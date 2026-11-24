@@ -3546,6 +3546,27 @@ function buildSanctuary(rand) {
   sanctPets = [];
   const plaza = CYL(6, 6.2, 0.2, 0xf2e6b8, 24); plaza.position.y = 0.02; plaza.castShadow = false; worldGroup.add(plaza);
   const statue = makeCreature(ENEMIES.licorne || ENEMIES.pegase); statue.g.scale.setScalar(1.6); statue.g.position.set(0, 0.2, 0); worldGroup.add(statue.g); colliders.push({x: 0, z: 0, r: 1.6});
+  // quand on la touche, la licorne s'envole et fait le tour de l'île pendant 15 s, puis revient se poser
+  { const L = statue.g, col = colliders[colliders.length - 1], fly = {t: -1}, FLY = 15, rr = R - 6, alt = 9; L.name = 'licorneSanctuaire';
+    const halo = glowSprite(0xffe0f6, 0.01); L.add(halo); halo.position.y = 2;
+    interactables.push({pos: new THREE.Vector3(0, 0, 0), r: 3.6, get label() { return fly.t >= 0 ? 'La licorne vole autour de l’île…' : 'Toucher la licorne'; }, action: () => {
+      if (fly.t >= 0) return; fly.t = 0; fly.start = performance.now(); col.r = 0; sfx('special'); sparks(new THREE.Vector3(0, 2, 0), 0xffe0f6, 20, 2); toast('La licorne s’envole !', '#ff9ad9'); }});
+    animated.push(t => {
+      if (fly.t < 0) return;
+      fly.t = (performance.now() - fly.start) / 1000; // 15 vraies secondes, même si l'affichage ralentit
+      const u = fly.t, up = Math.min(1, u / 1.5), down = Math.max(0, Math.min(1, (u - (FLY - 1.5)) / 1.5));
+      // décollage → tour de l'île → atterrissage
+      const a = Math.max(0, u - 1.5) / (FLY - 3) * Math.PI * 2 * 1.5, r = rr * Math.min(up, 1 - down);
+      L.position.set(Math.sin(a) * r, 0.2 + alt * Math.min(up, 1 - down) + Math.sin(t * 3) * 0.4 * Math.min(up, 1 - down), Math.cos(a) * r);
+      L.rotation.y = a + Math.PI / 2; L.rotation.z = -0.25 * Math.min(up, 1 - down);
+      // animation de vol : ailes qui battent, pattes qui galopent dans le vide, cabré au décollage, piqué à l'atterrissage
+      statue.anim(t, true, true);
+      L.rotation.x = up < 1 ? -0.45 * Math.sin(up * Math.PI) : down > 0 ? 0.35 * Math.sin(down * Math.PI) : Math.sin(t * 2) * 0.06;
+      halo.scale.setScalar(3 * Math.min(up, 1 - down) + 0.01);
+      if ((fly.sp = (fly.sp || 0) + 1) % 4 === 0 && up > 0.5 && down < 0.5) sparks(L.position.clone(), [0xff9ad9, 0x7fd6ff, 0xffe27a][fly.sp % 3], 2, 0);
+      if (u >= FLY) { fly.t = -1; L.position.set(0, 0.2, 0); L.rotation.set(0, 0, 0); statue.anim(t, false, false); col.r = 1.6; halo.scale.setScalar(0.01); }
+    });
+  }
   makeNPC(-3.5, 4, {skin: 0xf5c99b, shirt: 0x7ee0a1, pants: 0x3f6f4a, hair: 0xffe27a}, 'Gardienne du sanctuaire', () => openPanel('stable'), 'Ouvrir l’écurie');
   // filons de minerai : un peu de chaque univers (12 filons, réapparaissent en 5 s)
   const oreKeys = Object.keys(ORES).map(k => [rand(), k]).sort((a2, b2) => a2[0] - b2[0]).map(e => e[1]), avoidO = [{x: 0, z: R - 4, r: 6}, {x: -9, z: -10, r: 4}, {x: 0, z: 0, r: 8}];
