@@ -888,7 +888,7 @@ Object.assign(WORLDS, {
   riviere: {name: 'Rivières de Lave', uni: 'enfer', theme: 'riviere', R: 46, lvl: [120, 140], req: 120, enemies: ['salamandre', 'elemfeu'], extra: {serpentlave: 3}, tame: 'salamandre', ore: 'soufre'},
   citadelle: {name: 'Citadelle Démoniaque', uni: 'enfer', theme: 'citadelle', R: 46, lvl: [140, 160], req: 140, enemies: ['chevaliernoir', 'gargouillefeu'], extra: {seigneurdemon: 2}, tame: 'chevaliernoir', ore: 'soufre'},
   sanctuaire: {name: 'Sanctuaire des Montures', uni: 'origine', sanct: true, theme: 'sanctuaire', R: 40, req: 1},
-  base: {name: 'Base', uni: 'origine', baseIsle: true, theme: 'base', R: 46, req: 1}
+  base: {name: 'Base', uni: 'origine', baseIsle: true, theme: 'base', R: 62, req: 1}
 });
 Object.assign(UNIVERSES, {
   pirate: {name: 'Univers des Pirates', hub: 'hub_pirate', portals: ['crique', 'epave', 'tresor']},
@@ -3527,24 +3527,40 @@ function buildPart(id) {
   toast(houseDone() === HOUSE_PARTS.length ? 'Maison terminée ! Bravo !' : `Construit : ${p.name} (${houseDone()} / ${HOUSE_PARTS.length})`, '#7ee0a1');
   refreshHud(true); persist();
 }
+/* maison personnalisable : couleurs, nom et décorations (gratuit) */
+const HOUSE_STYLE_DEF = {wall: 0xa0703a, log: 0x7a5028, upper: 0xe8dcc0, roof: 0xc0392b, door: 0x6b4a2e};
+const HOUSE_COLORS = {
+  wall: ['Murs', [0xa0703a, 0xe8dcc0, 0xf2f2f2, 0xd9a066, 0x8a8a96, 0x5b8ac0, 0x7ee081, 0xff9ac0, 0x3a3a52]],
+  log: ['Rondins', [0x7a5028, 0x4a2e18, 0xc9a26a, 0x3a3a42, 0xf2f2f2, 0x8b1a1a]],
+  upper: ['Étage', [0xe8dcc0, 0xffffff, 0xffe27a, 0x9fdcff, 0xc9bfff, 0xa0703a, 0x7ee081]],
+  roof: ['Toit', [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0x3a3a42, 0x7b3fbf, 0xffc933, 0xff8a3d, 0x8b5a2b]],
+  door: ['Porte', [0x6b4a2e, 0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x1d1d28, 0xf2f2f2]]
+};
+const HOUSE_DECOS = {jardinieres: 'Jardinières fleuries', lanternes: 'Lanternes', drapeau: 'Drapeau sur le toit', banc: 'Banc', boite: 'Boîte aux lettres', statue: 'Statue dorée', guirlande: 'Guirlande lumineuse', citrouilles: 'Citrouilles', arbre: 'Grand arbre'};
+const houseStyle = () => { S.house.style = Object.assign({deco: {}, name: ''}, HOUSE_STYLE_DEF, S.house.style || {}); if (Array.isArray(S.house.style.deco)) S.house.style.deco = {}; return S.house.style; };
+function restyleHouse(fn) {
+  fn(houseStyle()); persist();
+  if (W.baseIsle) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
+  if (panelOpen === 'build') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
+}
 function buildHouse() {
-  const H = S.house, hx = 0, hz = -11, root = new THREE.Group(); root.position.set(hx, 0, hz); worldGroup.add(root);
+  const H = S.house, ST = houseStyle(), hx = 0, hz = -11, root = new THREE.Group(); root.position.set(hx, 0, hz); worldGroup.add(root);
   const add = (m, x, y, z) => { m.position.set(x, y, z); root.add(m); return m; };
   const up = H.etage ? 3.0 : 0, baseY = H.fond ? 0.4 : 0;
   // chantier : panneau + piquets
   if (!H.murs) { for (const [x, z] of [[-3.6, -2.6], [3.6, -2.6], [-3.6, 2.6], [3.6, 2.6]]) add(CYL(0.08, 0.08, 1.4, 0xc9a26a, 6), x, 0.7, z); for (const [x, z, w2, d2] of [[0, -2.6, 7.2, 0.04], [0, 2.6, 7.2, 0.04], [-3.6, 0, 0.04, 5.2], [3.6, 0, 0.04, 5.2]]) add(B(w2, 0.04, d2, 0xffc933, {basic: true}), x, 1.1, z); }
   if (H.fond) { add(B(7.6, 0.4, 5.6, 0x8a8a96), 0, 0.2, 0); add(B(2, 0.2, 1, 0x9a9aa6), 0, 0.1, 3.2); for (let i = 0; i < 12; i++) add(B(0.9, 0.05, 0.9, i % 2 ? 0x7a7a86 : 0x9a9aa6), -3 + (i % 6) * 1.2, 0.42, -1.2 + Math.floor(i / 6) * 2.4); }
   if (H.murs) {
-    const wallM = 0xa0703a, logM = 0x7a5028;
+    const wallM = ST.wall, logM = ST.log;
     add(B(7, 3, 5, wallM), 0, baseY + 1.5, 0);
     for (let i = 0; i < 6; i++) { add(B(7.08, 0.12, 0.06, logM), 0, baseY + 0.25 + i * 0.5, 2.53); add(B(7.08, 0.12, 0.06, logM), 0, baseY + 0.25 + i * 0.5, -2.53); add(B(0.06, 0.12, 5.08, logM), 3.53, baseY + 0.25 + i * 0.5, 0); add(B(0.06, 0.12, 5.08, logM), -3.53, baseY + 0.25 + i * 0.5, 0); }
     [[-3.5, -2.5], [3.5, -2.5], [-3.5, 2.5], [3.5, 2.5]].forEach(([x, z]) => add(CYL(0.22, 0.22, 3 + up, logM, 8), x, baseY + (3 + up) / 2, z));
     colliders.push({x: hx - 2, z: hz, r: 2.7}, {x: hx + 2, z: hz, r: 2.7});
   }
-  if (H.etage) { add(B(7, 3, 5, 0xe8dcc0), 0, baseY + 4.5, 0); add(B(7.2, 0.25, 5.2, 0x7a5028), 0, baseY + 3.05, 0); [-2, 0, 2].forEach(x => { add(B(0.9, 0.9, 0.1, 0x9fdcff, {basic: true, opacity: 0.85}), x, baseY + 4.6, 2.53); add(B(1.05, 1.05, 0.06, 0xffffff), x, baseY + 4.6, 2.5); }); }
-  if (H.toit) { const roof = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 7.8, 3), M(0xc0392b)); roof.castShadow = true; roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 2; roof.scale.set(1, 1, 0.62); add(roof, 0, baseY + 3 + up + 1.05, 0); add(B(7.9, 0.15, 0.2, 0x8a1f1f), 0, baseY + 3 + up + 2.7, 0); }
+  if (H.etage) { add(B(7, 3, 5, ST.upper), 0, baseY + 4.5, 0); add(B(7.2, 0.25, 5.2, ST.log), 0, baseY + 3.05, 0); [-2, 0, 2].forEach(x => { add(B(0.9, 0.9, 0.1, 0x9fdcff, {basic: true, opacity: 0.85}), x, baseY + 4.6, 2.53); add(B(1.05, 1.05, 0.06, 0xffffff), x, baseY + 4.6, 2.5); }); }
+  if (H.toit) { const roof = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 7.8, 3), M(ST.roof)); roof.castShadow = true; roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 2; roof.scale.set(1, 1, 0.62); add(roof, 0, baseY + 3 + up + 1.05, 0); add(B(7.9, 0.15, 0.2, 0x8a1f1f), 0, baseY + 3 + up + 2.7, 0); }
   if (H.porte) {
-    add(B(1.3, 2.1, 0.12, 0x6b4a2e), 0, baseY + 1.05, 2.56); add(SPH(0.07, 0xffc933, {basic: true}), 0.45, baseY + 1.05, 2.66);
+    add(B(1.3, 2.1, 0.12, ST.door), 0, baseY + 1.05, 2.56); add(SPH(0.07, 0xffc933, {basic: true}), 0.45, baseY + 1.05, 2.66);
     [-2.3, 2.3].forEach(x => { add(B(1.1, 1, 0.1, 0x9fdcff, {basic: true, opacity: 0.85}), x, baseY + 1.7, 2.56); add(B(1.25, 0.12, 0.14, 0xffffff), x, baseY + 1.15, 2.6); add(B(0.08, 1, 0.12, 0xffffff), x, baseY + 1.7, 2.6); });
     const lamp = add(SPH(0.18, 0xffd27a, {basic: true}), 0.95, baseY + 2.4, 2.75); void lamp;
     interactables.push({pos: new THREE.Vector3(hx, 0, hz + 3.6), r: 2.2, label: 'Dormir dans ta maison (vie et ki au maximum)', action: () => sleepNow()});
@@ -3559,6 +3575,20 @@ function buildHouse() {
     const drops = []; for (let k = 0; k < 6; k++) { const d = SPH(0.07, 0x9fe8ff, {basic: true}, 5, 4); root.add(d); drops.push(d); }
     animated.push(t => { water.material.color.setHSL(0.53, 0.65, 0.6 + Math.sin(t * 3) * 0.05); drops.forEach((d, k) => { const f = (t * 0.9 + k / 6) % 1, a = k / 6 * Math.PI * 2; d.position.set(fx + Math.cos(a) * f * 0.9, 1.8 + f * 0.4 - f * f * 1.3, fz + Math.sin(a) * f * 0.9); }); });
     colliders.push({x: hx + fx, z: hz + fz, r: 1.3});
+  }
+  // décorations choisies par le joueur
+  const D = ST.deco || {}, roofTop = baseY + 3 + up + 2.1;
+  if (H.murs) {
+    if (D.jardinieres) [-2.3, 2.3].forEach(x => { add(B(1.2, 0.3, 0.35, 0x8b5a2b), x, baseY + 0.95, 2.78); for (let i = 0; i < 4; i++) add(SPH(0.11, [0xff6b8a, 0xffe27a, 0xffffff, 0xa99bff][i], {basic: true}), x - 0.45 + i * 0.3, baseY + 1.18, 2.8); });
+    if (D.lanternes) [-1.7, 1.7].forEach(x => { add(CYL(0.06, 0.08, 1.8, 0x3a3a42, 6), x, 0.9, 3.9); add(B(0.32, 0.4, 0.32, 0xffd27a, {basic: true}), x, 1.95, 3.9); const gl = glowSprite(0xffd27a, 1.6); gl.position.set(x, 1.95, 3.9); root.add(gl); });
+    if (D.drapeau && H.toit) { add(CYL(0.05, 0.05, 2.4, 0x3a3a42, 6), -3.2, roofTop + 0.6, 0); const fl = add(B(1.1, 0.7, 0.05, ST.roof === 0xffc933 ? 0xc0392b : 0xffc933), -2.6, roofTop + 1.4, 0); animated.push(t => { fl.rotation.y = Math.sin(t * 2.5) * 0.3; }); }
+    if (D.banc) { add(B(1.8, 0.12, 0.5, 0x8b5a2b), 3.4, 0.5, 4.3); add(B(1.8, 0.5, 0.1, 0x8b5a2b), 3.4, 0.8, 4.05); [-0.75, 0.75].forEach(x => add(B(0.1, 0.5, 0.45, 0x3a3a42), 3.4 + x, 0.25, 4.3)); }
+    if (D.boite) { add(CYL(0.06, 0.06, 1.1, 0x6b4a2e, 6), -2.4, 0.55, 4.4); add(B(0.45, 0.35, 0.6, 0x2f5fa8), -2.4, 1.2, 4.4); add(B(0.05, 0.25, 0.12, 0xc0392b), -2.15, 1.35, 4.5); }
+    if (D.statue) { add(B(1.2, 0.6, 1.2, 0x9a9aa6), 5.2, 0.3, 2.4); add(B(0.6, 1.2, 0.4, 0xffc933, {shininess: 120}), 5.2, 1.2, 2.4); add(B(0.45, 0.45, 0.45, 0xffc933, {shininess: 120}), 5.2, 2.05, 2.4); colliders.push({x: hx + 5.2, z: hz + 2.4, r: 0.8}); }
+    if (D.guirlande) { const cols = [0xff6b8a, 0xffe27a, 0x7ee081, 0x5ff0ff, 0xb48cff], lights = []; for (let i = 0; i < 15; i++) lights.push(add(SPH(0.09, cols[i % 5], {basic: true}), -3.5 + i * 0.5, baseY + 3 + up - 0.1 - Math.sin(i / 14 * Math.PI) * 0.25, 2.62)); animated.push(t => lights.forEach((l, i) => { l.visible = Math.sin(t * 4 + i) > -0.6; })); }
+    if (D.citrouilles) [[-1.1, 3.3], [1.1, 3.3]].forEach(([x, z]) => { const p2 = add(SPH(0.32, 0xff8a3d), x, 0.25, z); p2.scale.y = 0.75; add(CYL(0.04, 0.04, 0.15, 0x3f8a5a, 5), x, 0.5, z); });
+    if (D.arbre) { const tk = add(CYL(0.35, 0.45, 3, 0x6b4a2e, 7), -6, 1.5, -3.2); void tk; add(mesh(new THREE.IcosahedronGeometry(2, 0), 0x3f9a45), -6, 4, -3.2); colliders.push({x: hx - 6, z: hz - 3.2, r: 0.8}); }
+    addLabel(add(new THREE.Group(), 0, 0, 0), baseY + 3 + up + 3.6, ST.name ? ST.name.replace(/[<>&]/g, '') : `Maison de ${account || 'l’invité'}`, 'portal');
   }
   // panneau du chantier
   const sign = new THREE.Group(); sign.position.set(hx + 3.4, 0, hz + 4.6); worldGroup.add(sign);
@@ -3644,8 +3674,9 @@ function outerInterior(k, add, deco) {
   else if (k === 'sanji') { box(4, 0.9, 1, 0xc9cfda, -2.5, 0.45, -5.2); deco(-2.5, -5.2, 2); box(1.2, 0.1, 0.8, 0x1d1d28, -3.5, 0.95, -5.2); add(glowSprite(0xff6a2a, 1.2), -3.5, 1.05, -5.2); box(0.5, 0.06, 0.5, 0x3a3a42, -3.5, 1.05, -5.2); for (let i = 0; i < 4; i++) box(0.35, 0.35, 0.04, 0x8d93a8, -4.5 + i * 0.7, 2.6, -5.75); for (let i = 0; i < 5; i++) add(CYL(0.3, 0.3, 0.04, 0xffffff, 12), -1, 0.95 + i * 0.05, -5.2); box(0.6, 0.15, 0.25, 0x7fd6ff, -0.2, 0.98, -5.2); }
   else if (k === 'nami') { [[-5, 2], [-5, 3.6], [5.5, 2.8]].forEach(([x, z]) => { add(CYL(0.4, 0.3, 0.5, 0xb5651d, 8), x, 0.25, z); add(mesh(new THREE.IcosahedronGeometry(0.6, 0), 0x3f9a45), x, 1.1, z); [0, 1, 2].forEach(i => add(SPH(0.12, 0xff8a3d), x + Math.cos(i * 2) * 0.45, 1.1 + (i % 2) * 0.2, z + Math.sin(i * 2) * 0.45)); deco(x, z, 0.7); }); box(2.2, 0.8, 1.4, 0x8b5a2b, -2, 0.4, -3); box(2, 0.02, 1.2, 0xf2ead2, -2, 0.82, -3); deco(-2, -3, 1.4); add(SPH(0.45, 0x5b8ac0, undefined, 12, 10), 2, 1.5, -4.5); add(CYL(0.05, 0.05, 1, 0x6b4a2e, 6), 2, 0.6, -4.5); [-4.5, -3, 0.5].forEach(x => box(1.2, 0.9, 0.04, 0xf2ead2, x, 2.5, -5.75)); }
   else if (k === 'usopp') { box(3, 0.8, 1.2, 0x6b4a2e, -2.5, 0.4, -4.6); deco(-2.5, -4.6, 1.6); [[-3.2, 0xc9cfda], [-2.4, 0xffc933], [-1.6, 0xd1405a]].forEach(([x, c]) => box(0.3, 0.3, 0.3, c, x, 0.95, -4.6)); [0, 1].forEach(i => { const x = 2.5 + i * 2; add(CYL(0.6, 0.6, 0.05, 0xffffff, 16), x, 2.4, -5.72).rotation.x = Math.PI / 2; add(CYL(0.4, 0.4, 0.06, 0xd1405a, 16), x, 2.4, -5.71).rotation.x = Math.PI / 2; add(CYL(0.15, 0.15, 0.07, 0xffffff, 12), x, 2.4, -5.7).rotation.x = Math.PI / 2; }); }
-  else if (k === 'fermier') { [[-5, -4.6], [-3.6, -4.6], [-5, -3.2]].forEach(([x, z]) => { box(1.3, 1, 1, 0xe8c86a, x, 0.5, z); deco(x, z, 0.9); }); [[2, -5], [3.2, -5]].forEach(([x, z], i) => { box(1, 0.6, 0.8, 0x8b5a2b, x, 0.3, z); for (let j = 0; j < 4; j++) box(0.18, 0.18, 0.4, i ? 0x3f9a45 : 0xff8a3d, x - 0.3 + j * 0.2, 0.68, z); deco(x, z, 0.8); }); [[-1, 3], [0, 3.5]].forEach(([x, z]) => { box(0.4, 0.35, 0.5, 0xffffff, x, 0.3, z); box(0.12, 0.12, 0.12, 0xd1405a, x, 0.55, z + 0.25); box(0.08, 0.06, 0.12, 0xffc933, x, 0.45, z + 0.32); }); }
+  else if (k === 'fermier') { [[-5, -4.6], [-3.6, -4.6], [-5, -3.2]].forEach(([x, z]) => { box(1.3, 1, 1, 0xe8c86a, x, 0.5, z); deco(x, z, 0.9); }); [[2, -5], [3.2, -5]].forEach(([x, z], i) => { box(1, 0.6, 0.8, 0x8b5a2b, x, 0.3, z); for (let j = 0; j < 4; j++) box(0.18, 0.18, 0.4, i ? 0x3f9a45 : 0xff8a3d, x - 0.3 + j * 0.2, 0.68, z); deco(x, z, 0.8); }); [[-1, 3], [0, 3.5]].forEach(([x, z]) => { box(0.4, 0.35, 0.5, 0xffffff, x, 0.3, z); box(0.12, 0.12, 0.12, 0xd1405a, x, 0.55, z + 0.25); box(0.08, 0.06, 0.12, 0xffc933, x, 0.45, z + 0.32); }); } else ring3Interior(k, add, deco);
 }
+
 function makeCottage(x, z, wall, roofC, scale) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(scale || 1);
   const wl = B(4.2, 2.8, 3.6, wall); wl.position.y = 1.4; g.add(wl);
@@ -3681,6 +3712,76 @@ function sleepNow() {
     dmgNum(player.pos, '+ki', '#ffe27a', 2.8); dmgNum(player.pos, '+vie', '#7ee0a1', 2.3);
     toast('Tu as bien dormi : vie et ki au maximum !', '#7ee0a1');
   }, 1700);
+}
+/* ---------- grand quartier de la Base : 16 PNJ de plus, avec leur maison et un objet de leur métier ---------- */
+const RING3 = [
+  {key: 'boulanger', owner: 'le Boulanger Léon', wall: 0xf6e6c8, floor: 0x9b7653, roof: 0xb5651d, npc: {skin: 0xf5c99b, shirt: 0xffffff, pants: 0x8b6a3e, hat: 0xffffff}, lines: ['Du pain tout chaud, ça redonne des forces !', 'Mon four ne s’éteint jamais.', 'Prends une baguette sur le comptoir.']},
+  {key: 'bibliotheque', owner: 'la Bibliothécaire Iris', wall: 0xe8e0d0, floor: 0x6b4a2e, roof: 0x5b6282, npc: {skin: 0xf5c99b, shirt: 0x5b6282, pants: 0x3a3a52, hair: 0x8b5a3c}, lines: ['Chut… on lit, ici.', 'Ce livre t’apprendra plein de choses (de l’expérience !).', 'Chaque île a son histoire.']},
+  {key: 'alchimiste', owner: 'l’Alchimiste Zéphyr', wall: 0xd8d0e8, floor: 0x5a4a6a, roof: 0x7b3fbf, npc: {skin: 0xf5c99b, shirt: 0x7b3fbf, pants: 0x3b2a66, hat: 0x3b2a66}, lines: ['Une goutte de ceci, une pincée de cela… boum !', 'Mes élixirs rendent la vie et le ki.', 'Ne touche pas aux fioles vertes.']},
+  {key: 'bijoutiere', owner: 'la Bijoutière Perle', wall: 0xf2ead8, floor: 0x8b6a5a, roof: 0xd1405a, npc: {skin: 0xd9a066, shirt: 0xd1405a, pants: 0x3a2a3a, hair: 0x1d1d28}, lines: ['Regarde ces pierres, elles brillent !', 'Un rubis et du jade pour toi.', 'Je taille les plus beaux joyaux des îles.']},
+  {key: 'charpentier', owner: 'le Charpentier Bruno', wall: 0xe0c89a, floor: 0x8b5a2b, roof: 0x6b4a2e, npc: {skin: 0xc68a5a, shirt: 0x8b5a2b, pants: 0x3a3a52, hair: 0x5a3a22}, lines: ['Une maison solide commence par du bon bois.', 'Je te donne des planches pour ta maison.', 'Toc toc toc… c’est mon marteau.']},
+  {key: 'tailleur_pierre', owner: 'la Tailleuse de pierre Rocca', wall: 0xc9c2b4, floor: 0x7a7a86, roof: 0x5a5a66, npc: {skin: 0xd9a066, shirt: 0x8a8278, pants: 0x4a4a5a, hair: 0x3a3a3a}, lines: ['La pierre, c’est éternel.', 'Prends ces blocs pour tes fondations.', 'J’ai sculpté les statues de l’arène… avant le chaos.']},
+  {key: 'cartographe', owner: 'le Cartographe Marco', wall: 0xf2e6c8, floor: 0xa0773f, roof: 0x2f5fa8, npc: {skin: 0xf5c99b, shirt: 0x2f5fa8, pants: 0x8b6a3e, hat: 0x8b6a3e}, lines: ['J’ai cartographié toutes les îles… sauf une.', 'Je te revends une vieille carte : voilà de l’or.', 'Le bateau te mène partout depuis le port.']},
+  {key: 'musicien', owner: 'le Musicien Tempo', wall: 0xe8d2f0, floor: 0x6a4a5a, roof: 0xff8a3d, npc: {skin: 0xc68a5a, shirt: 0xff8a3d, pants: 0x1d1d28, hair: 0x1d1d28}, lines: ['La musique change selon l’île, tu as remarqué ?', 'Prends ma guitare, elle tape fort !', 'Coupe le son avec M si je joue faux.']},
+  {key: 'astronome', owner: 'l’Astronome Céleste', wall: 0x2a2a4a, floor: 0x3a3a5a, roof: 0x1d2340, npc: {skin: 0xf5c99b, shirt: 0x1d2340, pants: 0x3b2a66, hat: 0x3b2a66}, lines: ['La nuit, on voit toutes les étoiles d’ici.', 'J’ai trouvé des éclats d’astralite.', 'Mets les graphismes Élevés pour voir la nuit.']},
+  {key: 'chasseur', owner: 'le Chasseur Artémis', wall: 0xc9a26a, floor: 0x6b4a2e, roof: 0x3f8a5a, npc: {skin: 0xc68a5a, shirt: 0x3f8a5a, pants: 0x5a4636, hat: 0x3f8a5a}, lines: ['Un bon arc et de la patience.', 'Tiens, mon arc elfique.', 'Les monstres de niveau 5 s’apprivoisent avec un câlin.']},
+  {key: 'apicultrice', owner: 'l’Apicultrice Mielle', wall: 0xfff0c0, floor: 0xb08a5a, roof: 0xffc933, npc: {skin: 0xf5c99b, shirt: 0xffc933, pants: 0x1d1d28, hat: 0xffffff}, lines: ['Bzzz… mes abeilles sont gentilles.', 'Le miel soigne tout : prends ces potions.', 'Ne cours pas près des ruches !']},
+  {key: 'potiere', owner: 'la Potière Argila', wall: 0xe8c8a8, floor: 0x9b6a4a, roof: 0xc0392b, npc: {skin: 0xd9a066, shirt: 0xc68a5a, pants: 0x6b4a2e, hair: 0x8b3a1a}, lines: ['Un peu d’argile, un tour de roue…', 'Je te vends un vase, et voilà de la pierre en plus.', 'Mes vases ne cassent jamais. Enfin presque.']},
+  {key: 'marchand', owner: 'le Marchand Fortuné', wall: 0xf2e6d8, floor: 0x8b6a3e, roof: 0x7b6cff, npc: {skin: 0xf5c99b, shirt: 0x7b6cff, pants: 0x3b2a66, hat: 0xffc933}, lines: ['Tout s’achète, tout se vend !', 'Une petite bourse pour toi, cadeau de la maison.', 'Les tenues spéciales coûtent 1 000 $ : économise !']},
+  {key: 'dresseuse', owner: 'la Dresseuse Fauna', wall: 0xd8e8c8, floor: 0x8b7a4a, roof: 0x5a8a3a, npc: {skin: 0xc68a5a, shirt: 0x5a8a3a, pants: 0x6b4a2e, hair: 0xe0a04a}, lines: ['Les montures, c’est toute ma vie.', 'Ce loup est apprivoisé : il est à toi.', 'Range tes montures dans les boîtes de l’écurie.']},
+  {key: 'artiste', owner: 'l’Artiste Pigment', wall: 0xfff8f0, floor: 0xb08a5a, roof: 0xff6b8a, npc: {skin: 0xf5c99b, shirt: 0xf2ead2, pants: 0x3a3a52, hat: 0xc0392b}, lines: ['Chaque île est un tableau.', 'Prends mon pinceau géant !', 'Change ta photo de profil en cliquant dessus.']},
+  {key: 'armuriere', owner: 'l’Armurière Bastion', wall: 0xc9cfda, floor: 0x5a5a66, roof: 0x3a3a42, npc: {skin: 0xd9a066, shirt: 0x8d93a8, pants: 0x3a3a42, hair: 0x1d1d28}, lines: ['Une bonne lame, c’est la moitié du combat.', 'Cette épée noire t’ira bien.', 'Combine deux armes pareilles pour monter leur niveau.']}
+];
+RING3.forEach((hs, i) => { hs.a = Math.PI / 2 + 0.32 + i * (Math.PI * 2 - 0.64) / (RING3.length - 1); hs.r = 53; VILLAGE_HOUSES.push(hs); WORLDS['maison_' + hs.key] = {name: `Maison de ${hs.owner}`, uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
+const giveP = n => { S.inv.potion = (S.inv.potion || 0) + n; renderHotbar(); };
+const tableAt = (g, c) => { const t = B(1.4, 0.8, 1, c || 0x8b5a2b); t.position.y = 0.4; g.add(t); };
+Object.assign(HOUSE_LOOT, {
+  boulanger: {name: 'du pain chaud', at: [3.2, -1.5], give() { S.hp = maxHp(); giveP(1); return 'du pain chaud : vie au maximum et 1 potion'; }, model(g) { tableAt(g); [0, 1, 2].forEach(i => { const b = CYL(0.12, 0.12, 0.9, 0xd9a050, 8); b.rotation.z = Math.PI / 2; b.position.set(0, 0.9, -0.3 + i * 0.3); g.add(b); }); }},
+  bibliotheque: {name: 'un livre de savoir', at: [3.2, -1.5], give() { const xp = Math.round(xpNeed() * 0.6); gainXp(xp); return `un livre de savoir : +${fmt(xp)} d’expérience`; }, model(g) { const st = CYL(0.12, 0.2, 1, 0x5a3a22, 6); st.position.y = 0.5; g.add(st); const bk = B(0.7, 0.12, 0.5, 0x7b3fbf); bk.position.y = 1.08; bk.rotation.x = -0.3; g.add(bk); }},
+  alchimiste: {name: 'un élixir', at: [3.2, -1.5], give() { S.mana = maxMana(); giveP(2); return 'un élixir : ki au maximum et 2 potions'; }, model(g) { tableAt(g, 0x5a3a6a); [0x7ee081, 0xb48cff, 0xff6b8a].forEach((c, i) => { const f = SPH(0.15, c, {transparent: true, opacity: 0.85}); f.position.set(-0.35 + i * 0.35, 0.98, 0); g.add(f); }); }},
+  bijoutiere: {name: 'des pierres précieuses', at: [3.2, -1.5], give() { S.ores.rubis = (S.ores.rubis || 0) + 2; S.ores.jade = (S.ores.jade || 0) + 1; return '2 rubis et 1 jade'; }, model(g) { tableAt(g, 0x5a3a3a); [[0xe0115f, -0.3], [0xe0115f, 0], [0x3fbf7a, 0.3]].forEach(([c, x]) => { const j = mesh(new THREE.OctahedronGeometry(0.14, 0), c, {basic: true}); j.position.set(x, 0.98, 0); g.add(j); }); }},
+  charpentier: {name: 'des planches', at: [3.2, -1.5], give() { S.res.bois = (S.res.bois || 0) + 20; return '20 bois'; }, model(g) { for (let i = 0; i < 5; i++) { const p = B(1.4, 0.1, 0.3, 0xc9a26a); p.position.set(0, 0.06 + i * 0.11, (i % 2) * 0.1); g.add(p); } }},
+  tailleur_pierre: {name: 'des blocs de pierre', at: [3.2, -1.5], give() { S.res.pierre = (S.res.pierre || 0) + 20; return '20 pierre'; }, model(g) { [[0, 0.25], [0.55, 0.25], [0.27, 0.75]].forEach(([x, y]) => { const b = B(0.5, 0.5, 0.5, 0x9a9aa6); b.position.set(x - 0.27, y, 0); g.add(b); }); }},
+  cartographe: {name: 'une vieille carte', at: [3.2, -1.5], give() { S.gold += 150; return 'une vieille carte, revendue 150 $'; }, model(g) { tableAt(g); const m = B(1, 0.02, 0.7, 0xf2ead2); m.position.y = 0.82; g.add(m); const x = B(0.12, 0.03, 0.12, 0xc0392b); x.position.set(0.2, 0.84, 0.1); g.add(x); }},
+  musicien: {name: 'la guitare', at: [3.2, -1.5], give() { giveWeapon('guitare', 1, 1); return 'une Guitare électrique'; }, model(g) { const b = B(0.6, 0.8, 0.15, 0xd1405a); b.position.y = 0.6; g.add(b); const n = B(0.12, 1, 0.08, 0x3a2a20); n.position.y = 1.45; g.add(n); }},
+  astronome: {name: 'des éclats d’étoile', at: [3.2, -1.5], give() { S.ores.astralite = (S.ores.astralite || 0) + 1; S.ores.cristal = (S.ores.cristal || 0) + 1; return '1 astralite et 1 cristal'; }, model(g) { tableAt(g, 0x3a3a5a); const a = mesh(new THREE.OctahedronGeometry(0.2, 0), 0xfff27a, {basic: true}); a.position.y = 1.05; g.add(a); const c = mesh(new THREE.OctahedronGeometry(0.16, 0), 0xff7ad9, {basic: true}); c.position.set(0.35, 1, 0); g.add(c); }},
+  chasseur: {name: 'l’arc elfique', at: [3.2, -1.5], give() { giveWeapon('arc_elfique', 1, 1); return 'un Arc elfique'; }, model(g) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 6, 14, Math.PI), M(0x3f8a5a)); r.position.y = 1; r.rotation.z = Math.PI / 2; g.add(r); const st = B(0.04, 1.1, 0.04, 0xf2f2f2); st.position.y = 1; g.add(st); }},
+  apicultrice: {name: 'des pots de miel', at: [3.2, -1.5], give() { giveP(3); return '3 potions au miel'; }, model(g) { tableAt(g); [0, 1, 2].forEach(i => { const p = CYL(0.15, 0.15, 0.3, 0xffc933, 8); p.position.set(-0.35 + i * 0.35, 0.95, 0); g.add(p); }); }},
+  potiere: {name: 'un vase', at: [3.2, -1.5], give() { S.res.pierre = (S.res.pierre || 0) + 15; S.gold += 50; return '15 pierre et 50 $'; }, model(g) { const v = CYL(0.25, 0.4, 0.8, 0xc0602a, 10); v.position.y = 0.4; g.add(v); const n = CYL(0.18, 0.25, 0.2, 0xc0602a, 10); n.position.y = 0.9; g.add(n); }},
+  marchand: {name: 'une bourse', at: [3.2, -1.5], give() { S.gold += 250; return 'une bourse de 250 $'; }, model(g) { tableAt(g); const b = SPH(0.3, 0x8b5a2b); b.position.y = 1.05; g.add(b); [0, 1, 2].forEach(i => { const c = CYL(0.1, 0.1, 0.03, 0xffc933, 10); c.position.set(0.35, 0.82 + i * 0.04, 0.2); g.add(c); }); }},
+  dresseuse: {name: 'un loup apprivoisé', at: [3.4, 2.6], give() { const bi = addMount(ENEMIES.loup ? 'loup' : Object.keys(MOUNTS)[0]); if (bi < 0) { S.gold += 100; return '100 $ (tes boîtes sont pleines)'; } return `un Loup apprivoisé (boîte ${bi + 1})`; }, model(g) { if (ENEMIES.loup) { const c = makeCreature(ENEMIES.loup); c.g.scale.multiplyScalar(0.8); c.g.rotation.y = -1; g.add(c.g); animated.push(t => c.anim(t, false)); } }},
+  artiste: {name: 'le pinceau géant', at: [3.2, -1.5], give() { giveWeapon('pinceau', 1, 1); return 'un Pinceau géant'; }, model(g) { const h = CYL(0.05, 0.05, 1.5, 0x8b5a2b, 6); h.position.y = 0.75; h.rotation.z = 0.2; g.add(h); const tip = CYL(0.12, 0.05, 0.3, 0xc0392b, 8); tip.position.set(-0.15, 1.55, 0); g.add(tip); }},
+  armuriere: {name: 'l’épée noire', at: [3.2, -1.5], give() { giveWeapon('epee_noire', 1, 1); return 'une Épée noire'; }, model(g) { const st = B(0.8, 0.1, 0.4, 0x5a5a66); st.position.y = 0.05; g.add(st); const bl = B(0.12, 1.4, 0.04, 0x3a3a42); bl.position.y = 0.9; g.add(bl); const gd = B(0.5, 0.08, 0.12, 0xffc933); gd.position.y = 0.25; g.add(gd); }}
+});
+function ring3Interior(k, add, deco) {
+  const box = (w, h, d, c, x, y, z) => add(B(w, h, d, c), x, y, z);
+  const shelf = (x, cols) => { box(2, 3, 0.5, 0x6b4a2e, x, 1.5, -5.6); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) box(0.3, 0.45, 0.35, cols[(r + i) % cols.length], x - 0.65 + i * 0.43, 0.5 + r * 0.95, -5.45); };
+  if (k === 'boulanger') { box(2.4, 2, 1.6, 0x9a8a7a, -4.5, 1, -4.8); box(1.2, 0.8, 0.1, 0xff8a3d, -4.5, 0.9, -3.95); add(glowSprite(0xff8a3d, 2.5), -4.5, 0.9, -3.8); deco(-4.5, -4.8, 1.6); shelf(1.5, [0xd9a050, 0xc08a3a, 0xf2d08a]); }
+  else if (k === 'bibliotheque') { shelf(-4.5, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933]); shelf(-1.8, [0x7b3fbf, 0xd1405a, 0x5b6282]); shelf(1.6, [0x3f8a5a, 0xc0392b, 0xffc933]); box(0.1, 3.4, 0.1, 0x8b5a2b, 3.2, 1.7, -5); }
+  else if (k === 'alchimiste') { const cau = add(CYL(0.8, 0.6, 0.9, 0x2a2a32, 12), -3, 0.5, -3.5); void cau; add(CYL(0.7, 0.7, 0.05, 0xb48cff, 12, {basic: true}), -3, 0.96, -3.5); deco(-3, -3.5, 1); shelf(1.5, [0x7ee081, 0xb48cff, 0xff6b8a, 0x5ff0ff]); }
+  else if (k === 'bijoutiere') { [-3.5, -1.5].forEach(x => { box(1.6, 1, 0.8, 0x5a3a3a, x, 0.5, -4.6); box(1.5, 0.4, 0.7, 0xbfe8ff, x, 1.2, -4.6); add(mesh(new THREE.OctahedronGeometry(0.15, 0), 0xe0115f, {basic: true}), x, 1.2, -4.6); deco(x, -4.6, 1); }); }
+  else if (k === 'charpentier') { box(2.6, 0.9, 1.2, 0x8b5a2b, -3, 0.45, -4.5); box(0.6, 0.05, 0.6, 0xc9cfda, -3, 0.95, -4.5); deco(-3, -4.5, 1.4); for (let i = 0; i < 6; i++) box(0.3, 2.5, 0.1, 0xc9a26a, 1 + i * 0.35, 1.25, -5.7); }
+  else if (k === 'tailleur_pierre') { [[-4, -4], [-2.5, -4.5], [-4.5, -2.5]].forEach(([x, z]) => { box(1, 1, 1, 0x9a9aa6, x, 0.5, z); deco(x, z, 0.8); }); const st = add(B(0.8, 2, 0.6, 0xd8d2c0), 1.5, 1, -4.5); void st; deco(1.5, -4.5, 0.6); }
+  else if (k === 'cartographe') { box(2.2, 0.8, 1.4, 0x8b5a2b, -2.5, 0.4, -3.5); box(2, 0.02, 1.2, 0xf2ead2, -2.5, 0.82, -3.5); deco(-2.5, -3.5, 1.4); add(SPH(0.5, 0x5b8ac0, undefined, 12, 10), 2, 1.5, -4.6); [-4.5, -3, 0.5].forEach(x => box(1.2, 0.9, 0.04, 0xf2ead2, x, 2.5, -5.75)); }
+  else if (k === 'musicien') { [[-4, -4, 0xd1405a], [-2.5, -4.5, 0x2f5fa8]].forEach(([x, z, c]) => { add(CYL(0.5, 0.5, 0.6, c, 12), x, 0.3, z); add(CYL(0.52, 0.52, 0.04, 0xf2f2f2, 12), x, 0.62, z); deco(x, z, 0.6); }); const harp = add(B(0.1, 1.8, 1, 0xffc933), 1.5, 0.9, -4.6); void harp; }
+  else if (k === 'astronome') { const tel = add(CYL(0.25, 0.3, 2.4, 0x8d93a8, 10), -3, 1.6, -3.5); tel.rotation.z = 0.7; add(CYL(0.08, 0.08, 1.4, 0x3a3a42, 6), -3, 0.7, -3.5); deco(-3, -3.5, 0.8); for (let i = 0; i < 14; i++) add(SPH(0.06, 0xfff27a, {basic: true}), -5 + Math.random() * 10, 2 + Math.random() * 2, -5.7); }
+  else if (k === 'chasseur') { [[-4, 0x8b5a3c], [-2, 0xb08a5a]].forEach(([x, c]) => { box(0.8, 0.6, 0.3, c, x, 2.6, -5.7); [-1, 1].forEach(s2 => { const h = add(CYL(0.04, 0.02, 0.6, 0xf2ead2, 5), x + s2 * 0.3, 3.1, -5.6); h.rotation.z = -s2 * 0.4; }); }); box(2.4, 0.06, 1.4, 0x8b5a3c, 1, 0.03, 1); }
+  else if (k === 'apicultrice') { [[-4, -4], [-2.6, -4.4], [-4.4, -2.6]].forEach(([x, z]) => { box(0.8, 1, 0.8, 0xffc933, x, 0.5, z); box(0.9, 0.12, 0.9, 0x8b5a2b, x, 1.05, z); deco(x, z, 0.7); }); }
+  else if (k === 'potiere') { add(CYL(0.6, 0.6, 0.7, 0x6b4a2e, 12), -3, 0.35, -3.5); add(CYL(0.25, 0.3, 0.4, 0xc0602a, 10), -3, 0.9, -3.5); deco(-3, -3.5, 0.8); for (let i = 0; i < 5; i++) add(CYL(0.2, 0.3, 0.6, [0xc0602a, 0x8b5a2b, 0x5b8ac0][i % 3], 10), -0.5 + i * 0.8, 0.3, -5.3); }
+  else if (k === 'marchand') { for (let i = 0; i < 5; i++) { box(1, 1, 1, 0x8b5a2b, -4.5 + (i % 3) * 1.1, 0.5 + Math.floor(i / 3), -4.8); } deco(-3.4, -4.8, 1.8); box(2.4, 1, 0.8, 0x6b4a2e, 1.5, 0.5, -4); deco(1.5, -4, 1.3); }
+  else if (k === 'dresseuse') { [[-5, -4.6], [-3.4, -4.6]].forEach(([x, z]) => { box(1.4, 1, 1, 0xe8c86a, x, 0.5, z); deco(x, z, 0.9); }); box(3, 0.6, 0.8, 0x6b4a2e, 1.5, 0.3, -5.2); deco(1.5, -5.2, 1.5); }
+  else if (k === 'artiste') { [[-4, 0xc0392b], [-2, 0x2f5fa8], [0, 0x3f8a5a]].forEach(([x, c]) => { box(1.1, 0.8, 0.04, 0xf2ead2, x, 2.5, -5.75); box(0.6, 0.4, 0.05, c, x, 2.5, -5.72); }); const easel = add(B(0.1, 1.8, 0.1, 0x8b5a2b), -3, 0.9, -2.5); void easel; box(1, 0.8, 0.05, 0xffffff, -3, 1.3, -2.45); deco(-3, -2.5, 0.6); }
+  else if (k === 'armuriere') { [-4, -2.4].forEach(x => { box(0.8, 1.4, 0.5, 0xc9cfda, x, 1.6, -4.6); box(0.6, 0.6, 0.4, 0x8d93a8, x, 0.6, -4.6); add(B(0.5, 0.5, 0.5, 0xc9cfda), x, 2.6, -4.6); deco(x, -4.6, 0.7); }); for (let i = 0; i < 4; i++) box(0.12, 1.6, 0.05, 0xd8dcf5, 1.5 + i * 0.5, 2.1, -5.7); }
+}
+function buildRing3Houses() {
+  const path = new THREE.Mesh(new THREE.RingGeometry(47.6, 49.2, 96), M(0xc9a26a)); path.rotation.x = -Math.PI / 2; path.position.y = 0.03; worldGroup.add(path);
+  RING3.forEach(hs => {
+    const x = Math.cos(hs.a) * hs.r, z = Math.sin(hs.a) * hs.r, g = makeCottage(x, z, hs.wall, hs.roof);
+    addLabel(g, 6.6, `Maison de ${hs.owner}`, 'npc');
+    const d = houseDoor(hs); interactables.push({pos: new THREE.Vector3(d.x, 0, d.z), r: 2.3, label: `Entrer chez ${hs.owner}`, action: () => enterHouse(hs)});
+    const nx = Math.cos(hs.a + 0.07) * (hs.r - 4.4), nz = Math.sin(hs.a + 0.07) * (hs.r - 4.4), nm = hs.owner.replace(/^(l’|le |la )/, ''); let n = 0;
+    makeNPC(nx, nz, hs.npc, nm.replace(/^./, c => c.toUpperCase()), () => { toast(`${nm} : « ${hs.lines[n % hs.lines.length]} »`, '#fff7d6'); n++; }, `Parler à ${nm}`);
+  });
 }
 function buildInterior() {
   const hs = VILLAGE_HOUSES.find(h => h.key === W.interior), add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
@@ -3881,7 +3982,7 @@ function buildBase(rand) {
   // décor : barrière, lanternes, fleurs, arbres
   for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < 0.25) continue; const post = B(0.2, 1.1, 0.2, 0xb08a5a); post.position.set(Math.cos(a) * (R - 1.5), 0.55, Math.sin(a) * (R - 1.5)); worldGroup.add(post); }
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; const po = CYL(0.08, 0.1, 2.4, 0x3a3a42, 6); po.position.set(Math.cos(a) * 8.6, 1.2, -2 + Math.sin(a) * 8.6); worldGroup.add(po); const l = SPH(0.25, 0xffd27a, {basic: true}); l.position.set(Math.cos(a) * 8.6, 2.5, -2 + Math.sin(a) * 8.6); worldGroup.add(l); }
-  buildVillage(rand); buildBaseNature(rand); buildOuterHouses();
+  buildVillage(rand); buildBaseNature(rand); buildOuterHouses(); buildRing3Houses();
   for (let i = 0; i < 10; i++) { const p = freeSpot(rand, 12, R - 3, [{x: 0, z: R - 4, r: 6}, {x: 0, z: 0, r: 23.5}]); tree(p.x, p.z, 0.8 + rand() * 0.4, rand() < 0.4 ? 'pine' : 'round', rand); }
   for (let i = 0; i < 30; i++) { const p = freeSpot(rand, 9, R - 2, []); const f = B(0.18, 0.18, 0.18, [0xff6b8a, 0xffe27a, 0xffffff, 0xa99bff][i % 4]); f.position.set(p.x, 0.1, p.z); f.castShadow = false; worldGroup.add(f); }
   makeDock('boat');
@@ -5380,6 +5481,16 @@ function renderPanel() {
       const cost = Object.entries(p.cost).map(([k, n]) => { const have = resHave(k), enough = have >= n; return `<span style="color:${built ? 'var(--muted)' : enough ? '#1f8a4c' : '#c22a3a'};font-weight:700">${fmt(n)} ${resName(k)}</span>${built ? '' : ` <small>(${fmt(have)})</small>`}`; }).join(' · ');
       return `<div class="item" style="${built ? 'background:#d9f7e2' : isNext ? 'border-width:3px' : 'opacity:.6'}"><b>${built ? '✓ ' : ''}${p.name}</b><small>${cost}</small>${p.bonus ? `<small>${p.bonus}</small>` : ''}${built ? '<small>Construit</small>' : isNext ? `<button class="btn green" data-act="build" data-id="${p.id}" ${ok && W.baseIsle ? '' : 'disabled'}>${ok ? 'Construire' : 'Ressources insuffisantes'}</button>` : '<small>Construis d’abord l’étape précédente</small>'}</div>`; }).join('') + '</div>';
     if (!W.baseIsle) h += '<small style="color:#c22a3a">Le chantier se trouve sur l’île Base (/base ou le bateau).</small>';
+    if (S.house.murs) {
+      const ST = houseStyle();
+      h += `<b>Personnaliser ta maison</b><small>Gratuit : change les couleurs, donne-lui un nom et ajoute des décorations.</small>`;
+      h += `<div class="item"><label for="hName"><b>Nom de la maison</b></label><div class="row" style="gap:6px"><input id="hName" maxlength="28" value="${(ST.name || '').replace(/"/g, '&quot;')}" placeholder="Maison de ${account || 'l’invité'}" style="flex:1;min-width:0;height:40px;border:3px solid var(--ink);border-radius:10px;padding:0 8px;font:inherit" data-enter="#hNameGo"><button class="btn" id="hNameGo" data-act="hname">Renommer</button></div></div>`;
+      Object.entries(HOUSE_COLORS).forEach(([k, [label, cols]]) => {
+        if ((k === 'upper' && !S.house.etage) || (k === 'roof' && !S.house.toit) || (k === 'door' && !S.house.porte)) return;
+        h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => `<button class="pfpic" style="width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="hstyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur" aria-pressed="${ST[k] === c}"></button>`).join('')}</div></div>`;
+      });
+      h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(HOUSE_DECOS).map(([k, n]) => `<button class="btn ${ST.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="hdeco" data-k="${k}" aria-pressed="${!!ST.deco[k]}">${ST.deco[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
+    }
   } else if (panelOpen === 'chest') {
     title.textContent = 'Coffre — Base';
     h += `<button class="btn" data-act="opensell">Vendre des armes (argent + force)</button>`;
@@ -5427,6 +5538,8 @@ function renderPanel() {
     <div class="item"><b>Arène</b><small>Île géante accessible en bateau. Il n’y a rien dessus, seulement un décor chaotique : fissures de lave, cratères, rochers déchiquetés, piliers brisés, armes géantes plantées dans le sol, arbres morts, rochers qui flottent et colonnes de fumée.</small></div>
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
+    <div class="item"><b>Personnaliser ta maison</b><small>Dans le chantier de ta maison (une fois les murs construits) : choisis les couleurs des murs, rondins, étage, toit et porte, donne un nom à ta maison (affiché au-dessus) et ajoute des décorations : jardinières, lanternes, drapeau, banc, boîte aux lettres, statue dorée, guirlande lumineuse, citrouilles, grand arbre.</small></div>
+    <div class="item"><b>Grand quartier de la Base</b><small>Un troisième chemin, tout au bord de la Base, avec 16 maisons visitables : boulanger, bibliothécaire, alchimiste, bijoutière, charpentier, tailleuse de pierre, cartographe, musicien, astronome, chasseur, apicultrice, potière, marchand, dresseuse, artiste et armurière. Chacun a un objet de son métier à récupérer chez lui (il revient 20 minutes après).</small></div>
     <div class="item"><b>Nouveau quartier de la Base</b><small>Un chemin extérieur fait le tour de la Base, avec 8 maisons visitables et leurs propriétaires : l’Agent Martin (matraque), Zoro (trois sabres + attaque spéciale « Oni Giri » avec G), la Capitaine Flamme (hache de pompier), le Docteur Soin (trousse de soins), Sanji (repas), Nami (Clima-Tact), Usopp (Kabuto) et le Fermier Paul (fourche).</small></div>
     <div class="item"><b>Armes des tenues</b><small>Chaque tenue personnalisée vient avec son arme (offerte à l’achat, ou bouton « Prendre l’arme »). Les armes marquées ★ ont une attaque spéciale : prends-les en main et appuie sur G. L’attaque spéciale ne marche que si tu portes la tenue qui va avec l’arme (par exemple les Trois sabres avec la Tenue de Zoro).</small></div>
     <div class="item"><b>Maisons du village</b><small>À la Base, entre dans les maisons du hameau (E devant la porte). Chacune a un objet du métier de son propriétaire à récupérer : lingots de fer chez le forgeron, perles chez le pêcheur, parchemin d’enchantement chez l’enchanteresse, potions chez la druidesse, tenue offerte chez le tailleur, sanglier apprivoisé chez le palefrenier. Il revient 20 minutes après.</small></div>
@@ -5469,6 +5582,9 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
+  else if (a === 'hstyle') { restyleHouse(st => { st[b.dataset.k] = +b.dataset.c; }); return; }
+  else if (a === 'hdeco') { restyleHouse(st => { st.deco[b.dataset.k] = !st.deco[b.dataset.k]; }); return; }
+  else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'autest') { sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
