@@ -238,6 +238,7 @@ body.touch #avatar{width:34px;height:34px}
 body.touch #topr{gap:6px}
 /* ---- mobile : rien ne se superpose ; barre d'outils en bas, menu replié dans « ☰ Menu » ---- */
 #bMenu{display:none}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#e8364a;color:#fff;font-size:12px;line-height:18px;text-align:center;font-weight:800;border:2px solid var(--ink);vertical-align:middle}
 body.touch #stats{left:8px;top:8px}
 body.touch #topr{top:8px;right:8px;gap:6px}
 body.touch #bMenu{display:block;min-height:42px;padding:6px 12px;font-size:14px}
@@ -3309,7 +3310,7 @@ async function mpStart() {
   MP.on = true; MP.chatSince = 0; MP.chatInit = false; mpClearRemotes();
   mkCloseStand(true); // objets restés sur un stand après une déconnexion : rendus
   if (!MP.timer) MP.timer = setInterval(mpTick, 250);
-  rtStart();
+  rtStart(); mpLoadFriends();
   const b = document.getElementById('bMp'); if (b) b.style.display = '';
 }
 function mpStop() {
@@ -3336,8 +3337,9 @@ async function mpTick() {
 }
 function mpOnSync(d) {
   MP.me = d.me; MP.session = d.session; MP.players = d.players || [];
-  if ((d.friend_requests || 0) > (MP.frReq || 0)) { toast('Nouvelle demande d’ami : ouvre Multijoueur (P)', '#ffc933'); if (panelOpen === 'mp') mpLoadFriends(); }
-  MP.frReq = d.friend_requests || 0;
+  if ((d.friend_requests || 0) !== (MP.frReq || 0)) {
+    MP.frReq = d.friend_requests || 0; mpLoadFriends(); // la liste à jour affiche le message et le compteur
+  }
   (d.chat || []).forEach(mpChatIn);
   MP.chatInit = true;
   (d.events || []).forEach(mpEventIn);
@@ -3657,11 +3659,34 @@ async function mpSendOffer() {
   renderPanel();
 }
 /* ---- amis : demandes, acceptation, rejoindre leur session ---- */
-async function mpLoadFriends() { try { const r = await api('GET', '/mp/friends'); if (r.ok) { MP.friends = r.data; if (panelOpen === 'mp') { MP.panelSig = ''; renderPanel(); } } } catch (e) {} }
+async function mpLoadFriends() { try { const r = await api('GET', '/mp/friends'); if (r.ok) {
+  const before = MP.friends ? MP.friends.incoming.map(f => f.id) : null, now = r.data.incoming;
+  const fresh = before ? now.filter(f => !before.includes(f.id)) : [];
+  if (fresh.length) { toast(`📬 ${fresh.map(f => f.pseudo).join(', ')} ${fresh.length > 1 ? 'veulent' : 'veut'} être ton ami : ouvre Multijoueur (P)`, '#ffc933'); sfx('item'); }
+  else if (!before && now.length) toast(`📬 Tu as ${now.length} demande${now.length > 1 ? 's' : ''} d’ami en attente : ouvre Multijoueur (P)`, '#ffc933');
+  MP.friends = r.data; MP.frReq = now.length; mpBadge(); if (panelOpen === 'mp') { MP.panelSig = ''; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } } } catch (e) {} }
+const agoTxt = ms => { if (!ms) return ''; const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
+// boîte de réception : les demandes d'ami reçues, à accepter ou refuser
+function mpInboxHtml() {
+  const F = MP.friends, list = F ? F.incoming : [], n = F ? list.length : (MP.frReq || 0);
+  let h = `<div class="item" id="mpInbox" style="border-width:3px;background:${n ? '#fff7d6' : '#f6f7fb'}"><b>📬 Demandes d’ami reçues${n ? ` <span class="badge">${n}</span>` : ''}</b>`;
+  if (!F) h += '<small>Chargement…</small>';
+  else if (!list.length) h += '<small>Aucune demande pour le moment. Quand un joueur t’envoie une demande d’ami, elle arrive ici.</small>';
+  else {
+    h += list.map(f => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;border-top:2px dashed #d9dbe6;padding-top:6px"><div style="flex:1;min-width:140px"><b>${f.online ? '🟢' : '⚪'} ${esc(f.pseudo)}</b><br><small>veut être ton ami · ${agoTxt(f.since)}</small></div><button class="btn green" data-act="fracc" data-id="${f.id}" style="padding:6px 12px">Accepter</button><button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:6px 12px">Refuser</button></div>`).join('');
+    if (list.length > 1) h += `<div class="row" style="gap:6px;justify-content:flex-end"><button class="btn green" data-act="fraccall" style="padding:4px 10px;font-size:13px">Tout accepter</button><button class="btn alt" data-act="frdelall" style="padding:4px 10px;font-size:13px">Tout refuser</button></div>`;
+  }
+  return h + '</div>';
+}
+// petit compteur rouge sur les boutons Multijoueur et Menu quand des demandes attendent
+function mpBadge() {
+  const n = MP.friends ? MP.friends.incoming.length : (MP.frReq || 0);
+  [['bMp', 'Multijoueur (P)'], ['bMenu', '☰ Menu']].forEach(([id, label]) => { const b = document.getElementById(id); if (!b) return; b.innerHTML = esc(label) + (n ? ` <span class="badge">${n}</span>` : ''); b.setAttribute('aria-label', label + (n ? ` (${n} demande${n > 1 ? 's' : ''} d’ami)` : '')); });
+}
 function mpFriendsHtml() {
   const F = MP.friends || {friends: [], incoming: [], outgoing: []};
   let h = `<b>Amis (${F.friends.length})</b><div class="row" style="gap:6px;flex-wrap:wrap"><input id="frPseudo" maxlength="32" placeholder="Pseudo d’un joueur" data-enter="#frGo" style="width:170px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn" id="frGo" data-act="frreq">Demander en ami</button></div>`;
-  if (F.incoming.length) h += F.incoming.map(f => `<div class="item" style="background:#eafbe9"><b>${esc(f.pseudo)} veut être ton ami</b><div class="row" style="gap:6px"><button class="btn green" data-act="fracc" data-id="${f.id}">Accepter</button><button class="btn alt" data-act="frdel" data-id="${f.id}">Refuser</button></div></div>`).join('');
+  // les demandes reçues sont dans la boîte « Demandes d’ami reçues », en haut du panneau
   h += F.friends.length ? '<div class="grid">' + F.friends.map(f => `<div class="item"><b>${f.online ? '🟢' : '⚪'} ${esc(f.pseudo)}</b><small>${f.online ? esc(mpWorldName(f.world)) : 'hors ligne'}${f.session ? ` · ${esc(f.session)}` : ''}${f.same_session ? ' · dans ta session' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${f.same_session ? (f.online && MP.players.some(p => p.id === f.user) ? `<button class="btn green" data-act="mpgoto" data-id="${f.user}" style="padding:4px 10px">Aller le voir</button>` : '') : `<button class="btn green" data-act="frjoin" data-id="${f.id}" style="padding:4px 10px">Rejoindre sa session</button>`}<button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:4px 10px">Retirer</button></div></div>`).join('') + '</div>' : '<small>Pas encore d’amis : envoie une demande avec le pseudo d’un joueur. Quand il accepte, il apparaît ici.</small>';
   if (F.outgoing.length) h += `<small>Demandes envoyées : ${F.outgoing.map(f => `${esc(f.pseudo)} <button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:1px 8px;font-size:12px">annuler</button>`).join(' · ')}</small>`;
   return h;
@@ -3669,7 +3694,8 @@ function mpFriendsHtml() {
 async function mpFriendAct(a, b) {
   try {
     if (a === 'frreq') { const ps = ($('#frPseudo').value || '').trim(); if (!ps) return; const r = await api('POST', '/mp/friends', {pseudo: ps}); toast(r.data.message || (r.ok ? 'Demande envoyée' : apiError(r.data)), r.ok ? '#7ee0a1' : '#ff9a8b'); }
-    else if (a === 'fracc') { const r = await api('POST', `/mp/friends/${b.dataset.id}/accept`); if (r.ok) toast('Vous êtes maintenant amis !', '#7ee0a1'); }
+    else if (a === 'fracc') { const r = await api('POST', `/mp/friends/${b.dataset.id}/accept`); const f = (MP.friends ? MP.friends.incoming : []).find(x => x.id === +b.dataset.id); if (r.ok) toast(`${f ? f.pseudo + ' et toi êtes' : 'Vous êtes'} maintenant amis !`, '#7ee0a1'); }
+    else if (a === 'fraccall' || a === 'frdelall') { const acc = a === 'fraccall'; for (const f of (MP.friends ? MP.friends.incoming : [])) await api('POST', `/mp/friends/${f.id}/${acc ? 'accept' : 'remove'}`); toast(acc ? 'Toutes les demandes sont acceptées' : 'Toutes les demandes sont refusées', acc ? '#7ee0a1' : '#c9bfff'); }
     else if (a === 'frdel') await api('POST', `/mp/friends/${b.dataset.id}/remove`);
     else if (a === 'frjoin') { const r = await api('POST', `/mp/friends/${b.dataset.id}/join`); if (r.ok) mpAfterSwitch(r.data); else toast(apiError(r.data), '#ff9a8b'); }
   } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
@@ -3729,6 +3755,7 @@ function mpPanel() {
   let h = `<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? 'session publique' : `privée, devient publique dans ${mm(s.public_in)}`}${s.owner ? ` · créée par ${esc(s.owner)}` : ''}</small>
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:24px;font-weight:800;letter-spacing:3px">${esc(s.code)}</span><small>le code change dans ${mm(s.code_left)}</small><button class="btn green" data-act="mpshare">Partager le code</button></div></div>`;
   h += `<small>Connexion : ${RT.connected ? '⚡ temps réel (WebSocket)' : 'standard (synchronisation 4 fois par seconde)'}</small>`;
+  h += mpInboxHtml();
   if (MP.visit) h += `<div class="item" style="background:#fff7d6"><b>Tu es invité chez ${esc(MP.visit.pseudo)}</b><button class="btn" data-act="mphome">Rentrer chez moi</button></div>`;
   if (MP.invites.length) h += '<b>Invitations</b>' + MP.invites.map((iv, i) => `<div class="item" style="background:#eafbe9"><b>${esc(iv.pseudo)} t’invite dans sa base</b><div class="row" style="gap:6px"><button class="btn green" data-act="mpvisit" data-i="${i}">Y aller</button><button class="btn alt" data-act="mpnoinv" data-i="${i}">Refuser</button></div></div>`).join('');
   h += `<b>Joueurs en ligne (${MP.players.length + 1})</b><div class="grid">` + `<div class="item"><b>${esc(account)} (toi)</b><small>${esc(mpWorldName(mpWorldKey()))}</small></div>` + MP.players.map(p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Nv ${p.lvl || 1} · ${esc(mpWorldName(p.world))}${p.world === mpWorldKey() ? ' · <b>avec toi</b>' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${p.world === mpWorldKey() ? '' : `<button class="btn green" data-act="mpgoto" data-id="${p.id}" style="padding:4px 10px">Aller le voir</button>`}<button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:4px 10px">Inviter dans ma base</button></div></div>`).join('') + '</div>';
@@ -6903,7 +6930,7 @@ function renderPanel() {
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
     <div class="item"><b>Versions du jeu</b><small>Chaque mise à jour a un numéro (1.0, 1.1, 1.2…). Ta version et l’historique des nouveautés : panneau Compte → « Historique des versions », ou la commande /version.</small></div>
     <div class="item"><b>Mini-carte</b><small>Flèche blanche : toi · points bleus : les autres joueurs de ta session · points rouges : les monstres · points verts : les PNJ · carrés orange : les maisons · formes grises : les structures (pontons, mine, stands, tables, fontaine, coffre…) · carrés violets : les portails · étoile dorée : un mini-jeu caché. <b>Clique (ou touche) la mini-carte</b> pour l’ouvrir en grand : elle montre aussi les arbres, les rochers, les filons de minerai et les noms. Tant que la grande carte est ouverte, tu ne bouges pas et les monstres ne peuvent pas te toucher (Échap ou Fermer pour revenir).</small></div>
-    <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (45 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes, l’ancien reste valable 15 minutes de plus) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une fois dans la même session, « Aller le voir » t’emmène dans le monde d’un joueur. Les sessions où il n’y a plus personne sont supprimées. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
+    <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (45 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes, l’ancien reste valable 15 minutes de plus) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une fois dans la même session, « Aller le voir » t’emmène dans le monde d’un joueur. Les sessions où il n’y a plus personne sont supprimées. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Les demandes que tu reçois arrivent dans la boîte « Demandes d’ami reçues », en haut du panneau Multijoueur (un compteur rouge s’affiche sur le bouton) : accepte ou refuse-les. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
     <div class="item"><b>Arène entre joueurs</b><small>Sur l’île Arène, mise de l’argent, de la force et/ou un objet pour entrer dans le combat contre les joueurs de ta session. Dès que deux joueurs ont misé, le combat commence (5 s). Le dernier debout remporte toutes les mises. Si un combattant se déconnecte, le combat est annulé et chacun récupère sa mise ; quitter l’île en plein combat compte comme un abandon. On ne peut se battre entre joueurs que là.</small></div>
     <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce. <b>Stands</b> (vendre à tout le monde) : installe-toi à n’importe quel stand libre, mets tes objets (armes à un niveau, minerais, bois et pierre, potions) au prix que tu veux en argent et/ou en force ; les joueurs de ta session sur l’île les achètent en s’approchant de ton stand. Si tu quittes l’île ou la session, ton stand disparaît et tes objets invendus te reviennent ; tes gains arrivent à ton prochain passage. <b>Tables</b> (vendre à une personne) : assieds-toi à une table ; quand un joueur s’assoit en face, proposez chacun ce que vous donnez, écrivez ce que vous demandez, et l’échange se fait quand vous acceptez tous les deux. Bouger te fait lever.</small></div>
     <div class="item"><b>Vue à la 1re personne</b><small>Touche V ou bouton « 1re personne » (en haut à droite) pour voir par les yeux de ton personnage, et de nouveau pour revenir à la vue de haut. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
@@ -6959,7 +6986,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
-  else if (['frreq', 'fracc', 'frdel', 'frjoin'].includes(a)) { mpFriendAct(a, b); return; }
+  else if (['frreq', 'fracc', 'frdel', 'frjoin', 'fraccall', 'frdelall'].includes(a)) { mpFriendAct(a, b); return; }
   else if (a === 'mkall') { MKT.seller = null; renderPanel(); return; }
   else if (a === 'mktab') { MKT.tab = b.dataset.k; MKT.focus = null; renderPanel(); return; }
   else if (a === 'mkrefresh') { mkRefresh(); return; }
@@ -7874,9 +7901,10 @@ const VERSIONS = [
   ['1.47', 'Grande carte au clic sur la mini-carte'],
   ['1.48', 'Son sur mobile'],
   ['1.49', 'Rejoindre un ami plus facilement ; sessions vides supprimées'],
-  ['1.50', 'Numéros de version (Compte ou /version)']
+  ['1.50', 'Numéros de version (Compte ou /version)'],
+  ['1.51', 'Boîte de réception « Demandes d’ami reçues » dans Multijoueur']
 ];
-const GAME_VERSION = '1.50'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.51'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

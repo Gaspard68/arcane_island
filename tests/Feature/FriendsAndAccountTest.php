@@ -39,7 +39,10 @@ class FriendsAndAccountTest extends TestCase
 
         $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('outgoing.0.pseudo', 'Bob')->assertJsonCount(0, 'friends');
         $this->as($b)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('friend_requests', 1);
-        $req = $this->as($b)->getJson('/api/mp/friends')->assertJsonPath('incoming.0.pseudo', 'Alice')->json('incoming.0.id');
+        $inbox = $this->as($b)->getJson('/api/mp/friends')->assertJsonPath('incoming.0.pseudo', 'Alice')->json('incoming.0');
+        $req = $inbox['id'];
+        $this->assertIsInt($inbox['since']); // date de la demande, pour « il y a 3 min »
+        $this->assertArrayHasKey('online', $inbox);
 
         // pas encore amis : impossible de rejoindre
         $this->as($b)->postJson("/api/mp/friends/{$req}/join")->assertStatus(404);

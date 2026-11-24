@@ -236,7 +236,8 @@ class MultiplayerController extends Controller
                 continue;
             }
             $p = $pres[$otherId] ?? null;
-            $row = ['id' => $f->id, 'user' => $otherId, 'pseudo' => $u->pseudo];
+            $row = ['id' => $f->id, 'user' => $otherId, 'pseudo' => $u->pseudo, 'since' => $f->created_at ? Carbon::parse($f->created_at)->getTimestampMs() : null,
+                'online' => $p && $p->seen_at > $now - 60_000];
             if ($f->status === 'accepted') {
                 $on = $p && $p->seen_at > $now - 60_000;
                 $friends[] = $row + ['online' => $on, 'world' => $on ? $p->world : null, 'same_session' => $u->mp_session_id && (int) $u->mp_session_id === (int) $me->mp_session_id,
