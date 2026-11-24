@@ -4718,11 +4718,11 @@ function houseOwned() {
   ROOM_ORDER.forEach(r => { const d = ROOMS[r], IN = rooms[r]; ['wall', 'floor', 'rug'].forEach(k => { o[`ic:${k}:${IN[k]}`] = 1; }); d.def.forEach(k => o[`f:${r}:${k}`] = 1); Object.keys(IN.furn).forEach(k => { if (IN.furn[k]) o[`f:${r}:${k}`] = 1; }); });
   return o;
 }
-// couleurs gratuites tant que la maison n'a pas atteint le niveau 5 (5 étapes construites), payantes ensuite
-const HOUSE_PAID_COLORS_LVL = 5;
+// couleurs gratuites tant que la maison n'a pas atteint le niveau 4 (4 étapes construites), payantes ensuite
+const HOUSE_PAID_COLORS_LVL = 4;
 const colorsFree = () => houseDone() < HOUSE_PAID_COLORS_LVL;
 const houseOwns = key => (/^(ec|ic):/.test(key) && colorsFree()) || !!houseOwned()[key];
-// au passage du niveau 5 : les couleurs en place deviennent possédées (les autres seront à acheter)
+// au passage du niveau 4 : les couleurs en place deviennent possédées (les autres seront à acheter)
 function houseKeepColors() { const o = houseOwned(), ST = houseStyle(), rooms = houseRooms(); Object.keys(HOUSE_COLORS).forEach(k => { if (ST[k] != null) o[`ec:${k}:${ST[k]}`] = o[`ec:${k}:${ST[k]}`] || 1; }); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => { o[`ic:${k}:${rooms[r][k]}`] = o[`ic:${k}:${rooms[r][k]}`] || 1; })); }
 function houseBuy(key, what) { if (/^(ec|ic):/.test(key) && colorsFree()) return true; if (houseOwns(key)) return true; if (!payHouse(what)) return false; houseOwned()[key] = 2; return true; }
 const lockMark = own => own ? '' : `<span style="position:absolute;right:-6px;top:-8px;background:#ffc933;color:#1d2340;border:2px solid var(--ink);border-radius:8px;font-size:10px;font-weight:800;padding:0 3px;line-height:14px">${HOUSE_EDIT_PRICE}$</span>`;
@@ -8411,9 +8411,10 @@ const VERSIONS = [
   ['1.66', 'Maison : on achète une fois chaque couleur, décoration et meuble (100 $), puis on les change gratuitement'],
   ['1.67', 'Commandes /enleverargent100 et /enleverpower100 (ou /argent-100 et /power-100) pour enlever de l’argent ou de la force'],
   ['1.68', 'Maison : toutes les couleurs sont payantes (100 $), même celles de départ ; seules les couleurs en place sont gardées'],
-  ['1.69', 'Maison : couleurs gratuites jusqu’au niveau 5 de la maison, payantes (100 $) à partir du niveau 5']
+  ['1.69', 'Maison : couleurs gratuites jusqu’au niveau 5 de la maison, payantes (100 $) à partir du niveau 5'],
+  ['1.70', 'Maison : les couleurs deviennent payantes à partir du niveau 4 (porte et fenêtres)']
 ];
-const GAME_VERSION = '1.69'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.70'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
