@@ -185,6 +185,26 @@ class MultiplayerTest extends TestCase
         $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 0)->assertJsonPath('items', []);
     }
 
+    public function test_arene_miser_un_animal(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->sync($a, 'arene');
+        $this->sync($b, 'arene');
+        // Alice mise seulement un animal (la quantité est ramenée à 1), Bob mise de l'argent
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 0, 'power' => 0, 'item' => ['kind' => 'mount', 'key' => 'loup', 'qty' => 5]]])->assertCreated();
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 80, 'power' => 0, 'item' => ['kind' => 'mount', 'key' => 'dragon', 'qty' => 1]]])->assertCreated();
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.pot.mounts', 2)->assertJsonPath('arena.round.pot.items', 0);
+        DB::table('arena_rounds')->update(['starts_at' => 0]);
+        $this->as($a)->postJson('/api/mp/arena/dead')->assertOk();
+        $this->sync($b, 'arene')->assertJsonPath('arena.round.winner', 'Bob');
+        $c = $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 80)->json('items');
+        $this->assertEqualsCanonicalizing(['loup', 'dragon'], array_column($c, 'key'));
+        $this->assertSame([1, 1], array_column($c, 'qty'));
+    }
+
     public function test_arene_deconnexion_chacun_recupere_sa_mise(): void
     {
         $a = $this->player('Alice');

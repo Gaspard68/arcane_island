@@ -555,12 +555,13 @@ class MultiplayerController extends Controller
         $out = ['round' => null, 'payout' => DB::table('arena_entries')->where('user_id', $me->id)->whereIn('result', ['refund', 'win'])->where('claimed', false)->exists()];
         if ($show) {
             $entries = DB::table('arena_entries')->where('round_id', $show->id)->get();
-            $pot = ['gold' => 0, 'power' => 0, 'items' => 0];
+            $pot = ['gold' => 0, 'power' => 0, 'items' => 0, 'mounts' => 0];
             foreach ($entries as $e) {
                 $st = json_decode($e->stake, true) ?: [];
                 $pot['gold'] += (int) ($st['gold'] ?? 0);
                 $pot['power'] += (int) ($st['power'] ?? 0);
-                $pot['items'] += isset($st['item']) ? 1 : 0;
+                $pot['items'] += isset($st['item']) && ($st['item']['kind'] ?? '') !== 'mount' ? 1 : 0;
+                $pot['mounts'] = ($pot['mounts'] ?? 0) + (($st['item']['kind'] ?? '') === 'mount' ? 1 : 0);
             }
             $mine = $entries->first(fn ($e) => (int) $e->user_id === (int) $me->id);
             $out['round'] = [
@@ -584,7 +585,7 @@ class MultiplayerController extends Controller
             'stake.gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'stake.power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'stake.item' => ['nullable', 'array'],
-            'stake.item.kind' => ['required_with:stake.item', 'in:weapon,ore,res,potion'],
+            'stake.item.kind' => ['required_with:stake.item', 'in:weapon,ore,res,potion,mount'],
             'stake.item.key' => ['required_with:stake.item', 'regex:/^[a-z0-9_]{1,40}$/'],
             'stake.item.level' => ['nullable', 'integer', 'min:1', 'max:50'],
             'stake.item.qty' => ['required_with:stake.item', 'integer', 'min:1', 'max:100000'],
@@ -596,6 +597,10 @@ class MultiplayerController extends Controller
             return response()->json(['message' => 'Il faut être sur l’île Arène.'], 422);
         }
         $stake = $data['stake'];
+        if (! empty($stake['item']) && $stake['item']['kind'] === 'mount') {
+            $stake['item']['qty'] = 1; // un animal à la fois
+            $stake['item']['level'] = 1;
+        }
         if (($stake['gold'] ?? 0) + ($stake['power'] ?? 0) <= 0 && empty($stake['item'])) {
             return response()->json(['message' => 'Mise quelque chose pour entrer (argent, force ou un objet).'], 422);
         }

@@ -3214,6 +3214,7 @@ function mkName(kind, key, lvl) {
   if (kind === 'ore') return ORES[key] ? ORES[key].name : key;
   if (kind === 'res') return resName(key);
   if (kind === 'potion') return 'Potion de soin';
+  if (kind === 'mount') return MOUNTS[key] ? `Animal : ${MOUNTS[key].name}` : key;
   return key;
 }
 const mkPrice = (g, p) => [g ? `${fmt(g)} $` : '', p ? `${fmt(p)} force` : ''].filter(Boolean).join(' + ') || 'gratuit';
@@ -3222,6 +3223,7 @@ function mkHave(kind, key, lvl) {
   if (kind === 'ore') return S.ores[key] || 0;
   if (kind === 'res') return S.res[key] || 0;
   if (kind === 'potion') return S.inv.potion || 0;
+  if (kind === 'mount') return allMounts().filter(o => o.m.type === key).length;
   return 0;
 }
 function mkTake(kind, key, lvl, n) {
@@ -3235,6 +3237,11 @@ function mkTake(kind, key, lvl, n) {
   } else if (kind === 'ore') S.ores[key] -= n;
   else if (kind === 'res') S.res[key] -= n;
   else if (kind === 'potion') S.inv.potion -= n;
+  else if (kind === 'mount') for (let k = 0; k < n; k++) { // on mise de préférence un animal qui n'est pas celui qu'on monte
+    const all = allMounts().filter(o => o.m.type === key), pick = all.find(o => o.m.uid !== S.selMount) || all[0]; if (!pick) break;
+    S.boxes[pick.bi].splice(pick.i, 1);
+    if (S.selMount === pick.m.uid) { if (player.riding) setRiding(false); const nx = allMounts()[0]; S.selMount = nx ? nx.m.uid : null; }
+  }
   return true;
 }
 function mkGive(kind, key, lvl, n) {
@@ -3242,6 +3249,10 @@ function mkGive(kind, key, lvl, n) {
   else if (kind === 'ore') S.ores[key] = (S.ores[key] || 0) + n;
   else if (kind === 'res') S.res[key] = (S.res[key] || 0) + n;
   else if (kind === 'potion') S.inv.potion = (S.inv.potion || 0) + n;
+  else if (kind === 'mount' && MOUNTS[key]) for (let k = 0; k < n; k++) if (addMount(key) < 0) { // boîtes pleines : l'animal attend dans le coffre de la Base
+    S.chestMounts = S.chestMounts || []; S.chestMounts.push({uid: S.uid++, type: key});
+    toast(`Boîtes pleines : ${MOUNTS[key].name} t’attend dans le coffre de la Base`, '#ffc933');
+  }
   renderHotbar();
 }
 function mkSellable() {
@@ -3860,7 +3871,7 @@ async function mpArenaClaim() {
     const r = await api('POST', '/mp/arena/claim');
     if (r.ok) {
       const c = r.data; S.gold += c.gold || 0; S.power += c.power || 0; (c.items || []).forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1));
-      const what = [mkPrice(c.gold, c.power), (c.items || []).length ? `${c.items.length} objet${c.items.length > 1 ? 's' : ''}` : ''].filter(x => x && x !== 'gratuit').join(' + ');
+      const what = [mkPrice(c.gold, c.power), (c.items || []).filter(it => it.kind !== 'mount').length ? `${c.items.filter(it => it.kind !== 'mount').length} objet(s)` : '', (c.items || []).filter(it => it.kind === 'mount').map(it => mkName('mount', it.key, 1)).join(', ')].filter(x => x && x !== 'gratuit').join(' + ');
       if (c.won) { toast(`Victoire dans l’arène ! Tu remportes ${what || 'les mises'}`, '#ffc933'); sfx('win'); }
       else if (c.refunded) toast(`Mise rendue : ${what || 'rien'}`, '#c9bfff');
       persist(); syncNow(true); refreshHud(true);
@@ -3873,7 +3884,7 @@ async function mpArenaEnter() {
   const sel = ($('#arItem') || {}).value, qty = Math.max(1, Math.floor(+(($('#arQty') || {}).value || 1)));
   if (gold > S.gold || power > S.power) return toast('Tu n’as pas assez pour cette mise', '#ff9a8b');
   let item = null;
-  if (sel) { const [kind, key, l] = sel.split('|'); if (qty > mkHave(kind, key, +l)) return toast('Tu n’as pas assez de cet objet', '#ff9a8b'); item = {kind, key, level: +l, qty}; }
+  if (sel) { const [kind, key, l] = sel.split('|'), q = kind === 'mount' ? 1 : qty; if (q > mkHave(kind, key, +l)) return toast('Tu n’as pas assez de cet objet', '#ff9a8b'); item = {kind, key, level: +l, qty: q}; }
   if (!gold && !power && !item) return toast('Mise quelque chose pour entrer (argent, force ou un objet)', '#ff9a8b');
   if (item && !mkTake(item.kind, item.key, item.level, item.qty)) return;
   S.gold -= gold; S.power -= power; persist();
@@ -3891,7 +3902,7 @@ function mpArenaHud() {
   if (!MP.on || !W || !W.arena) { el.style.display = 'none'; return; }
   el.style.display = '';
   if (!rd) { el.innerHTML = 'Arène : aucun combat · mise à l’entrée pour défier les joueurs de ta session (P → Arène)'; return; }
-  const pot = mkPrice(rd.pot.gold, rd.pot.power) + (rd.pot.items ? ` + ${rd.pot.items} objet${rd.pot.items > 1 ? 's' : ''}` : '');
+  const pot = mkPrice(rd.pot.gold, rd.pot.power) + (rd.pot.items ? ` + ${rd.pot.items} objet${rd.pot.items > 1 ? 's' : ''}` : '') + (rd.pot.mounts ? ` + ${rd.pot.mounts} ${rd.pot.mounts > 1 ? 'animaux' : 'animal'}` : '');
   const f = rd.fighters.map(x => `${x.alive ? '' : '✗ '}${esc(x.pseudo)}`).join(' · ');
   const cd = Math.ceil((MP.startAt - performance.now()) / 1000);
   el.innerHTML = rd.status === 'waiting' ? `Combat en attente d’adversaires · mises : ${pot}<br><span style="font-weight:400">${f}</span>`
@@ -3900,8 +3911,8 @@ function mpArenaHud() {
 }
 function mpArenaPanel() {
   if (!MP.on) return '<small>L’arène entre joueurs demande un <b>compte en ligne</b>.</small>';
-  const rd = mpRound(); let h = '<small>Mise de l’argent, de la force ou un objet pour entrer dans le combat contre les joueurs de ta session présents dans l’arène. Le dernier debout remporte toutes les mises. Si quelqu’un se déconnecte pendant le combat, il est annulé et chacun récupère sa mise. Quitter l’île en plein combat = abandon.</small>';
-  if (rd) h += `<div class="item"><b>${rd.status === 'waiting' ? 'Combat en attente' : rd.status === 'fighting' ? 'Combat en cours' : rd.status === 'done' ? 'Combat terminé' : 'Combat annulé'}</b><small>Mises : ${mkPrice(rd.pot.gold, rd.pot.power)}${rd.pot.items ? ` + ${rd.pot.items} objet(s)` : ''}</small><small>Combattants : ${rd.fighters.map(f => (f.alive ? '' : '✗ ') + esc(f.pseudo)).join(', ') || 'personne'}</small>${rd.winner ? `<small>Vainqueur : <b>${esc(rd.winner)}</b></small>` : ''}</div>`;
+  const rd = mpRound(); let h = '<small>Mise de l’argent, de la force, un objet ou un <b>animal</b> pour entrer dans le combat contre les joueurs de ta session présents dans l’arène. Le dernier debout remporte toutes les mises. Si quelqu’un se déconnecte pendant le combat, il est annulé et chacun récupère sa mise. Quitter l’île en plein combat = abandon.</small>';
+  if (rd) h += `<div class="item"><b>${rd.status === 'waiting' ? 'Combat en attente' : rd.status === 'fighting' ? 'Combat en cours' : rd.status === 'done' ? 'Combat terminé' : 'Combat annulé'}</b><small>Mises : ${mkPrice(rd.pot.gold, rd.pot.power)}${rd.pot.items ? ` + ${rd.pot.items} objet(s)` : ''}${rd.pot.mounts ? ` + ${rd.pot.mounts} ${rd.pot.mounts > 1 ? 'animaux' : 'animal'}` : ''}</small><small>Combattants : ${rd.fighters.map(f => (f.alive ? '' : '✗ ') + esc(f.pseudo)).join(', ') || 'personne'}</small>${rd.winner ? `<small>Vainqueur : <b>${esc(rd.winner)}</b></small>` : ''}</div>`;
   const inIt = rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting');
   if (!W || !W.arena) h += '<small>Va sur l’île <b>Arène</b> (bateau) pour combattre.</small>';
   else if (inIt) h += rd.status === 'waiting' ? `<small>Tu es inscrit : le combat commence dès qu’un autre joueur mise.</small><button class="btn alt" data-act="arleave">Quitter (mise rendue)</button>` : `<small>${rd.me.alive ? 'Bats-toi ! Frappe les autres combattants.' : 'Tu as été vaincu : regarde la fin du combat.'}</small>`;
@@ -3911,7 +3922,7 @@ function mpArenaPanel() {
     h += `<div class="item"><b>Ta mise</b><div class="row" style="flex-wrap:wrap;gap:8px">
       <label style="display:flex;flex-direction:column"><small>Argent ($) — tu as ${fmtG(S.gold)}</small><input id="arGold" type="number" min="0" value="0" style="width:130px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
       <label style="display:flex;flex-direction:column"><small>Force — tu as ${fmt(S.power)}</small><input id="arPower" type="number" min="0" value="0" style="width:110px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label></div>
-      <label for="arItem"><small>Objet (facultatif)</small></label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="arItem" style="height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;max-width:260px"><option value="">Aucun objet</option>${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${fmt(it.have)})</option>`).join('')}</select><input id="arQty" type="number" min="1" value="1" aria-label="Quantité" style="width:70px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></div>
+      <label for="arItem"><small>Objet ou animal (facultatif)</small></label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="arItem" style="height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;max-width:260px"><option value="">Aucun objet</option>${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${fmt(it.have)})</option>`).join('')}${[...new Set(allMounts().map(o => o.m.type))].filter(t => MOUNTS[t]).map(t => `<option value="mount|${t}|1">${esc(mkName('mount', t, 1))} (${mkHave('mount', t, 1)})</option>`).join('')}</select><input id="arQty" type="number" min="1" value="1" aria-label="Quantité" style="width:70px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></div>
       <button class="btn red" data-act="arenter" style="margin-top:8px">Miser et entrer dans le combat</button></div>`;
   }
   return h;
@@ -9455,9 +9466,10 @@ const VERSIONS = [
   ['1.93', 'Nouvel univers : l’Île Arcane (niveau 120) et ses 10 mondes magiques, 30 monstres apprivoisables, l’arcanite, 4 armes, l’enchantement Arcanique, la Robe d’arcaniste, la quête de l’Archimage et 2 mini-jeux'],
   ['1.94', 'Table d’échange sur la Base : échange en tête-à-tête avec un ami invité dans ta Base'],
   ['1.95', 'Correction : invité chez un ami, entrer dans une maison de sa Base (ou sa mine) ne te renvoie plus dans ta propre Base'],
-  ['1.96', 'Tables d’échange : mode vente à prix fixe, l’autre joueur achète en un clic (bouton « Acheter ») sans rien avoir à vendre']
+  ['1.96', 'Tables d’échange : mode vente à prix fixe, l’autre joueur achète en un clic (bouton « Acheter ») sans rien avoir à vendre'],
+  ['1.97', 'Arène : on peut miser ses animaux (montures) ; le vainqueur les remporte, ils sont rendus si le combat est annulé']
 ];
-const GAME_VERSION = '1.96'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.97'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
