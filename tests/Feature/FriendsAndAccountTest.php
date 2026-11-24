@@ -57,6 +57,22 @@ class FriendsAndAccountTest extends TestCase
         $this->as($b)->getJson('/api/mp/friends')->assertJsonCount(0, 'friends');
     }
 
+    public function test_pseudo_approchant_suggestions_et_ajout_par_joueur(): void
+    {
+        $a = $this->player('Alice');
+        $this->player('Zoé_Fun');
+        $this->player('Marcel');
+        $marcelId = DB::table('users')->where('pseudo', 'Marcel')->value('id');
+
+        // accent, espace et souligné oubliés : on trouve quand même le compte
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => ' zoe fun '])->assertCreated()->assertJsonPath('status', 'pending');
+        // faute de frappe : suggestions
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Marcell'])->assertStatus(404)->assertJsonPath('suggest.0', 'Marcel');
+        // ajout depuis la liste des joueurs (par identifiant)
+        $this->as($a)->postJson('/api/mp/friends', ['user' => $marcelId])->assertCreated();
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'xyzzyq'])->assertStatus(404)->assertJsonPath('suggest', []);
+    }
+
     public function test_supprimer_son_compte(): void
     {
         $a = $this->player('Alice');

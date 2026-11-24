@@ -253,13 +253,57 @@ class MultiplayerController extends Controller
         return response()->json(compact('friends', 'incoming', 'outgoing'));
     }
 
+    /** Pseudo simplifié pour comparer : minuscules, sans accents, espaces, tirets ni soulignés. */
+    private function pseudoKey(string $p): string
+    {
+        return preg_replace('/[^a-z0-9]/', '', strtolower(\Illuminate\Support\Str::ascii(trim($p))));
+    }
+
     public function friendRequest(Request $request): JsonResponse
     {
-        $data = $request->validate(['pseudo' => ['required', 'string', 'max:32']]);
+        $data = $request->validate(['pseudo' => ['required_without:user', 'nullable', 'string', 'max:32'], 'user' => ['nullable', 'integer']]);
         $me = $request->user();
-        $other = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower(trim($data['pseudo']))])->first();
+        $other = null;
+        if (! empty($data['user'])) {
+            $other = User::find($data['user']);
+        } else {
+            $typed = $data['pseudo'];
+            $other = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower(trim($typed))])->first();
+            if (! $other) { // pseudo tapé avec un espace, un accent ou une majuscule de différence
+                $key = $this->pseudoKey($typed);
+                $similar = [];
+                User::query()->select(['id', 'pseudo'])->orderBy('id')->chunk(500, function ($users) use ($key, $me, &$other, &$similar) {
+                    foreach ($users as $u) {
+                        if ((int) $u->id === (int) $me->id) {
+                            continue;
+                        }
+                        $k = $this->pseudoKey($u->pseudo);
+                        if ($k === $key) {
+                            $other = $u;
+
+                            return false;
+                        }
+                        $d = levenshtein($k, $key);
+                        if ($key !== '' && (str_contains($k, $key) || str_contains($key, $k) || $d <= max(1, intdiv(strlen($key), 4)))) {
+                            $similar[$u->pseudo] = $d;
+                        }
+                    }
+                });
+                if (! $other) {
+                    asort($similar);
+                    $suggest = array_slice(array_keys($similar), 0, 5);
+
+                    return response()->json([
+                        'message' => $suggest
+                            ? 'Aucun joueur « '.trim($typed).' ». Tu voulais dire : '.implode(', ', $suggest).' ?'
+                            : 'Aucun compte en ligne « '.trim($typed).' ». Vérifie le pseudo exact (Compte, en haut) : un joueur « invité » doit d’abord créer un compte.',
+                        'suggest' => $suggest,
+                    ], 404);
+                }
+            }
+        }
         if (! $other) {
-            return response()->json(['message' => 'Aucun joueur avec ce pseudo.'], 404);
+            return response()->json(['message' => 'Ce joueur n’existe plus.'], 404);
         }
         if ((int) $other->id === (int) $me->id) {
             return response()->json(['message' => 'Tu ne peux pas t’ajouter toi-même.'], 422);

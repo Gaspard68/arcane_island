@@ -3694,6 +3694,8 @@ function mpBadge() {
 function mpFriendsHtml() {
   const F = MP.friends || {friends: [], incoming: [], outgoing: []};
   let h = `<b>Amis (${F.friends.length})</b><div class="row" style="gap:6px;flex-wrap:wrap"><input id="frPseudo" maxlength="32" placeholder="Pseudo d’un joueur" data-enter="#frGo" style="width:170px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn" id="frGo" data-act="frreq">Demander en ami</button></div>`;
+  h += `<small>Ton pseudo à donner à tes amis : <b style="user-select:all">${esc(account || '')}</b>. Tu peux aussi ajouter un joueur de ta session avec « Ajouter en ami » dans la liste des joueurs en ligne.</small>`;
+  if (MP.frSuggest && MP.frSuggest.length) h += `<div class="row" style="gap:6px;flex-wrap:wrap"><small>Tu voulais dire :</small>${MP.frSuggest.map(p => `<button class="btn alt" data-act="frsug" data-ps="${esc(p)}" style="padding:2px 10px">${esc(p)}</button>`).join('')}</div>`;
   // les demandes reçues sont dans la boîte « Demandes d’ami reçues », en haut du panneau
   h += F.friends.length ? '<div class="grid">' + F.friends.map(f => `<div class="item"><b>${f.online ? '🟢' : '⚪'} ${esc(f.pseudo)}</b><small>${f.online ? esc(mpWorldName(f.world)) : 'hors ligne'}${f.session ? ` · ${esc(f.session)}` : ''}${f.same_session ? ' · dans ta session' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${f.same_session ? (f.online && MP.players.some(p => p.id === f.user) ? `<button class="btn green" data-act="mpgoto" data-id="${f.user}" style="padding:4px 10px">Aller le voir</button>` : '') : `<button class="btn green" data-act="frjoin" data-id="${f.id}" style="padding:4px 10px">Rejoindre sa session</button>`}<button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:4px 10px">Retirer</button></div></div>`).join('') + '</div>' : '<small>Pas encore d’amis : envoie une demande avec le pseudo d’un joueur. Quand il accepte, il apparaît ici.</small>';
   if (F.outgoing.length) h += `<small>Demandes envoyées : ${F.outgoing.map(f => `${esc(f.pseudo)} <button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:1px 8px;font-size:12px">annuler</button>`).join(' · ')}</small>`;
@@ -3707,6 +3709,11 @@ async function mpFriendAct(a, b) {
     if (a === 'frreq') {
       const ps = ($('#frPseudo').value || '').trim(); if (!ps) { toast('Tape le pseudo du joueur à ajouter', '#ff9a8b'); return; }
       const r = await api('POST', '/mp/friends', {pseudo: ps});
+      MP.frSuggest = r.ok ? null : (r.data && r.data.suggest) || null;
+      if (r.ok) { toast(r.data.message || 'Demande envoyée', '#7ee0a1'); const e = $('#frPseudo'); if (e) e.value = ''; } else fail(r);
+    } else if (a === 'frsug' || a === 'fradd') {
+      const r = await api('POST', '/mp/friends', a === 'frsug' ? {pseudo: b.dataset.ps} : {user: +b.dataset.id});
+      MP.frSuggest = null;
       if (r.ok) { toast(r.data.message || 'Demande envoyée', '#7ee0a1'); const e = $('#frPseudo'); if (e) e.value = ''; } else fail(r);
     } else if (a === 'fracc') {
       const f = (MP.friends ? MP.friends.incoming : []).find(x => x.id === +b.dataset.id);
@@ -3781,7 +3788,7 @@ function mpPanel() {
   h += mpInboxHtml();
   if (MP.visit) h += `<div class="item" style="background:#fff7d6"><b>Tu es invité chez ${esc(MP.visit.pseudo)}</b><button class="btn" data-act="mphome">Rentrer chez moi</button></div>`;
   if (MP.invites.length) h += '<b>Invitations</b>' + MP.invites.map((iv, i) => `<div class="item" style="background:#eafbe9"><b>${esc(iv.pseudo)} t’invite dans sa base</b><div class="row" style="gap:6px"><button class="btn green" data-act="mpvisit" data-i="${i}">Y aller</button><button class="btn alt" data-act="mpnoinv" data-i="${i}">Refuser</button></div></div>`).join('');
-  h += `<b>Joueurs en ligne (${MP.players.length + 1})</b><div class="grid">` + `<div class="item"><b>${esc(account)} (toi)</b><small>${esc(mpWorldName(mpWorldKey()))}</small></div>` + MP.players.map(p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Nv ${p.lvl || 1} · ${esc(mpWorldName(p.world))}${p.world === mpWorldKey() ? ' · <b>avec toi</b>' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${p.world === mpWorldKey() ? '' : `<button class="btn green" data-act="mpgoto" data-id="${p.id}" style="padding:4px 10px">Aller le voir</button>`}<button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:4px 10px">Inviter dans ma base</button></div></div>`).join('') + '</div>';
+  h += `<b>Joueurs en ligne (${MP.players.length + 1})</b><div class="grid">` + `<div class="item"><b>${esc(account)} (toi)</b><small>${esc(mpWorldName(mpWorldKey()))}</small></div>` + MP.players.map(p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Nv ${p.lvl || 1} · ${esc(mpWorldName(p.world))}${p.world === mpWorldKey() ? ' · <b>avec toi</b>' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${p.world === mpWorldKey() ? '' : `<button class="btn green" data-act="mpgoto" data-id="${p.id}" style="padding:4px 10px">Aller le voir</button>`}<button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:4px 10px">Inviter dans ma base</button>${MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +p.id) ? '' : `<button class="btn alt" data-act="fradd" data-id="${p.id}" style="padding:4px 10px">Ajouter en ami</button>`}</div></div>`).join('') + '</div>';
   h += `<small>Vous vous voyez dans les mondes, mais on ne peut se battre que dans l’<b>Arène</b> (en misant). Dans ta base, seuls tes invités te rejoignent. Le chat (Entrée) parle à toute la session.</small>`;
   h += mpFriendsHtml();
   h += `<b>Changer de session</b><small>Ta partie (niveau, objets, maison…) te suit dans n’importe quelle session.</small>
@@ -7009,7 +7016,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
-  else if (['frreq', 'fracc', 'frdel', 'frjoin', 'fraccall', 'frdelall'].includes(a)) { mpFriendAct(a, b); return; }
+  else if (['frreq', 'frsug', 'fradd', 'fracc', 'frdel', 'frjoin', 'fraccall', 'frdelall'].includes(a)) { mpFriendAct(a, b); return; }
   else if (a === 'mkall') { MKT.seller = null; renderPanel(); return; }
   else if (a === 'mktab') { MKT.tab = b.dataset.k; MKT.focus = null; renderPanel(); return; }
   else if (a === 'mkrefresh') { mkRefresh(); return; }
@@ -7926,9 +7933,10 @@ const VERSIONS = [
   ['1.49', 'Rejoindre un ami plus facilement ; sessions vides supprimées'],
   ['1.50', 'Numéros de version (Compte ou /version)'],
   ['1.51', 'Boîte de réception « Demandes d’ami reçues » dans Multijoueur'],
-  ['1.52', 'Correction : envoyer et accepter les demandes d’ami ne bloque plus']
+  ['1.52', 'Correction : envoyer et accepter les demandes d’ami ne bloque plus'],
+  ['1.53', 'Amis : pseudo trouvé même avec un accent ou un espace, suggestions, bouton « Ajouter en ami » sur les joueurs de la session']
 ];
-const GAME_VERSION = '1.52'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.53'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
