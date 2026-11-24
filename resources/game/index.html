@@ -4687,7 +4687,7 @@ function buildPart(id) {
   toast(houseDone() === HOUSE_PARTS.length ? 'Maison terminée ! Bravo !' : `Construit : ${p.name} (${houseDone()} / ${HOUSE_PARTS.length})`, '#7ee0a1');
   refreshHud(true); persist();
 }
-/* maison personnalisable : couleurs, nom et décorations (gratuit) */
+/* maison personnalisable : couleurs, nom et décorations (100 $ par changement) */
 const HOUSE_STYLE_DEF = {wall: 0xa0703a, log: 0x7a5028, upper: 0xe8dcc0, roof: 0xc0392b, door: 0x6b4a2e};
 const HOUSE_COLORS = {
   wall: ['Murs', [0xa0703a, 0xe8dcc0, 0xf2f2f2, 0xd9a066, 0x8a8a96, 0x5b8ac0, 0x7ee081, 0xff9ac0, 0x3a3a52]],
@@ -4698,6 +4698,13 @@ const HOUSE_COLORS = {
 };
 const HOUSE_DECOS = {jardinieres: 'Jardinières fleuries', lanternes: 'Lanternes', drapeau: 'Drapeau sur le toit', banc: 'Banc', boite: 'Boîte aux lettres', statue: 'Statue dorée', guirlande: 'Guirlande lumineuse', citrouilles: 'Citrouilles', arbre: 'Grand arbre'};
 const houseStyle = () => { S.house.style = Object.assign({deco: {}, name: ''}, HOUSE_STYLE_DEF, S.house.style || {}); if (Array.isArray(S.house.style.deco)) S.house.style.deco = {}; return S.house.style; };
+// personnaliser la maison coûte 100 $ par changement (enlever une décoration ou un meuble est gratuit)
+const HOUSE_EDIT_PRICE = 100;
+function payHouse(what) {
+  if (MP.visit) { toast('Tu es chez quelqu’un : tu ne peux pas modifier sa maison', '#ff9a8b'); return false; }
+  if (S.gold < HOUSE_EDIT_PRICE) { toast(`Il faut ${HOUSE_EDIT_PRICE} $ pour ${what} (tu as ${fmtG(S.gold)} $)`, '#ff9a8b'); return false; }
+  S.gold = Math.round((S.gold - HOUSE_EDIT_PRICE) * 100) / 100; sfx('coin', 0.05); toast(`−${HOUSE_EDIT_PRICE} $ : ${what}`, '#ffc933'); refreshHud(true); return true;
+}
 function restyleHouse(fn) {
   if (MP.visit) { toast('Tu es chez quelqu’un : tu ne peux pas modifier sa maison', '#ff9a8b'); return; }
   fn(houseStyle()); persist();
@@ -7241,7 +7248,7 @@ function renderPanel() {
     if (S.house.murs) {
       const ST = houseStyle();
       if (S.house.porte) h += `<button class="btn" data-act="hdecoin" style="margin:6px 0">Décorer l’intérieur</button>`;
-      h += `<b>Personnaliser ta maison</b><small>Gratuit : change les couleurs, donne-lui un nom et ajoute des décorations.</small>`;
+      h += `<b>Personnaliser ta maison</b><small><b>${HOUSE_EDIT_PRICE} $ par changement</b> : une couleur, un nom ou une décoration ajoutée. Enlever une décoration est gratuit. Tu as <b>${fmtG(S.gold)} $</b>.</small>`;
       h += `<div class="item"><label for="hName"><b>Nom de la maison</b></label><div class="row" style="gap:6px"><input id="hName" maxlength="28" value="${(ST.name || '').replace(/"/g, '&quot;')}" placeholder="Maison de ${account || 'l’invité'}" style="flex:1;min-width:0;height:40px;border:3px solid var(--ink);border-radius:10px;padding:0 8px;font:inherit" data-enter="#hNameGo"><button class="btn" id="hNameGo" data-act="hname">Renommer</button></div></div>`;
       Object.entries(HOUSE_COLORS).forEach(([k, [label, cols]]) => {
         if ((k === 'upper' && !S.house.etage) || (k === 'roof' && !S.house.toit) || (k === 'door' && !S.house.porte)) return;
@@ -7308,7 +7315,7 @@ function renderPanel() {
     title.textContent = 'Décorer ta maison';
     const rooms = houseRooms(); if (!ROOMS[decoRoom]) decoRoom = 'salon';
     const IN = rooms[decoRoom], RD = ROOMS[decoRoom];
-    h += `<small>Gratuit : choisis une pièce, ses couleurs et ses meubles. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
+    h += `<small><b>${HOUSE_EDIT_PRICE} $ par changement</b> : une couleur ou un meuble ajouté (enlever un meuble est gratuit). Tu as <b>${fmtG(S.gold)} $</b>. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:6px">${ROOM_ORDER.map(r => `<button class="btn ${r === decoRoom ? '' : 'alt'}" style="padding:6px 12px" data-act="iroom" data-k="${r}" aria-pressed="${r === decoRoom}">${ROOMS[r].name}</button>`).join('')}</div>`;
     h += `<b>${RD.name}</b>`;
     Object.entries(INSIDE_COLORS).forEach(([k, [label, cols]]) => { h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => `<button class="pfpic" style="width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="istyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur" aria-pressed="${IN[k] === c}"></button>`).join('')}</div></div>`; });
@@ -7443,12 +7450,12 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'mkbuy') { mkBuy(+b.dataset.id); return; }
   else if (a === 'mkcancel') { mkCancel(+b.dataset.id); return; }
   else if (a === 'iroom') { decoRoom = b.dataset.k; renderPanel(); return; }
-  else if (a === 'istyle') { const IN = houseRooms()[decoRoom]; IN[b.dataset.k] = +b.dataset.c; restyleHouse(() => {}); return; }
-  else if (a === 'ifurn') { const IN = houseRooms()[decoRoom]; IN.furn[b.dataset.k] = !IN.furn[b.dataset.k]; restyleHouse(() => {}); return; }
+  else if (a === 'istyle') { const IN = houseRooms()[decoRoom]; if (IN[b.dataset.k] === +b.dataset.c) return; if (!payHouse('nouvelle couleur')) return; IN[b.dataset.k] = +b.dataset.c; restyleHouse(() => {}); return; }
+  else if (a === 'ifurn') { const IN = houseRooms()[decoRoom], k = b.dataset.k; if (!IN.furn[k] && !payHouse(`meuble « ${ROOMS[decoRoom].furn[k]} »`)) return; IN.furn[k] = !IN.furn[k]; restyleHouse(() => {}); return; }
   else if (a === 'hdecoin') { decoRoom = inMyHouse() ? curRoom() : 'salon'; openPanel('deco'); return; }
-  else if (a === 'hstyle') { restyleHouse(st => { st[b.dataset.k] = +b.dataset.c; }); return; }
-  else if (a === 'hdeco') { restyleHouse(st => { st.deco[b.dataset.k] = !st.deco[b.dataset.k]; }); return; }
-  else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
+  else if (a === 'hstyle') { if (houseStyle()[b.dataset.k] === +b.dataset.c) return; if (!payHouse('nouvelle couleur')) return; restyleHouse(st => { st[b.dataset.k] = +b.dataset.c; }); return; }
+  else if (a === 'hdeco') { const k = b.dataset.k; if (!houseStyle().deco[k] && !payHouse(`décoration « ${HOUSE_DECOS[k]} »`)) return; restyleHouse(st => { st.deco[k] = !st.deco[k]; }); return; }
+  else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); if (v === (houseStyle().name || '')) return; if (v && !payHouse('nouveau nom')) return; restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'autest') { sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
@@ -8369,9 +8376,10 @@ const VERSIONS = [
   ['1.60', 'Armures à la forge (casque, plastron, jambières, bottes) en pierre, fer, cristal, mithril et ambre ; mini-jeu du marteau plus simple'],
   ['1.61', 'Sac à dos : 5 armes en main (touches 1 à 5) et 25 dans le sac ; au-delà, elles vont dans le coffre de la Base'],
   ['1.62', 'Animation quand on creuse un trésor : coups de pelle, terre qui vole, trou, éclat doré puis le coffre sort de terre'],
-  ['1.63', 'Correction : le toit de la maison n’est plus à l’envers']
+  ['1.63', 'Correction : le toit de la maison n’est plus à l’envers'],
+  ['1.64', 'Personnaliser la maison coûte 100 $ par changement (couleur, nom, décoration, meuble) ; enlever est gratuit']
 ];
-const GAME_VERSION = '1.63'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.64'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
