@@ -33,6 +33,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .chips{display:flex;gap:6px}
 .chip{flex:1;border:2px solid var(--ink);border-radius:10px;padding:3px 8px;font-weight:700;font-size:15px;background:#fff7d6}
 .chip small{display:block;font-size:10px;font-weight:600;color:var(--muted)}
+#updPanel{position:fixed;left:50%;bottom:215px;transform:translateX(-50%);z-index:26;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:10px 14px;background:#eafbe9;border-color:#3f8a5a;font-weight:700;max-width:calc(100vw - 32px);animation:updIn .4s ease-out}
+#updPanel .btn{padding:6px 12px;font-size:14px}
+@keyframes updIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+body.voyaging #updPanel{visibility:hidden}
 #envWarn{position:fixed;left:50%;top:74px;pointer-events:auto;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 14px;background:#ffe1e4;border-color:#c22a3a;text-align:center;max-width:calc(100vw - 32px);animation:envPulse 1s ease-in-out infinite;z-index:25}
 #envWarn b{color:#c22a3a;padding:0 18px}
 #envWarn .envX{position:absolute;top:2px;right:4px;width:26px;height:26px;border:0;background:none;font-size:22px;line-height:1;font-weight:800;color:#c22a3a;cursor:pointer;padding:0}
@@ -303,6 +307,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
 
 <div id="panelWrap"><div id="panel" class="card"><div id="panelHead"><h2 id="panelTitle"></h2><button class="btn alt" id="panelClose" aria-label="Fermer">Fermer</button></div><div id="panelBody"></div></div></div>
 <div id="mg"><div id="mgCard" class="card"></div></div>
+<div id="updPanel" class="card" role="status" style="display:none"><span>✨ Une nouvelle version d’Arcane Island est disponible !</span><div class="row" style="gap:6px"><button class="btn green" id="updGo">Mettre à jour</button><button class="btn alt" id="updLater">Plus tard</button></div></div>
 <div id="envWarn" class="card" style="display:none"></div>
 <div id="voy" hidden>
   <div class="vbar vbar-t"></div><div class="vbar vbar-b"></div>
@@ -5991,6 +5996,48 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
+
+/* =========================================================
+   NOUVELLE VERSION : petit panneau pour les joueurs connectés,
+   mise à jour sans quitter l'écran de jeu (on revient au même endroit)
+   ========================================================= */
+const RESUME_KEY = 'arcaneIsles.resume.v1';
+let gameVersion = null, updateShown = false;
+async function checkVersion() {
+  if (location.protocol === 'file:') return;
+  try {
+    const r = await fetch('/version', {cache: 'no-store'}); if (!r.ok) return;
+    const v = (await r.json()).version; if (!v) return;
+    if (!gameVersion) { gameVersion = v; return; }
+    if (v !== gameVersion && running && !updateShown) showUpdatePanel();
+  } catch (e) {}
+}
+function showUpdatePanel() {
+  updateShown = true; const el = $('#updPanel'); el.style.display = 'flex'; sfx('item');
+}
+function applyUpdate() {
+  const el = $('#updPanel'); el.querySelector('button').textContent = 'Mise à jour…'; el.querySelector('button').disabled = true;
+  persist();
+  try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({account, world: worldId, x: player.pos.x, z: player.pos.z, rot: player.rot, riding: player.riding, t: Date.now()})); } catch (e) {}
+  const fade = $('#fade'); fade.innerHTML = '<div style="font-size:24px;font-weight:800">Mise à jour…</div>'; fade.className = 'on';
+  setTimeout(() => location.reload(), 350);
+}
+$('#updGo').onclick = applyUpdate;
+$('#updLater').onclick = () => { $('#updPanel').style.display = 'none'; setTimeout(() => { updateShown = false; }, 10 * 60 * 1000); };
+setInterval(checkVersion, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+checkVersion();
+// au rechargement après une mise à jour : on reprend la partie là où elle était
+setTimeout(function resumeAfterUpdate() {
+  let r = null; try { r = JSON.parse(sessionStorage.getItem(RESUME_KEY)); sessionStorage.removeItem(RESUME_KEY); } catch (e) {}
+  if (!r || Date.now() - r.t > 5 * 60 * 1000) return;
+  const accs = loadJSON(ACC_KEY, {}), save = r.account ? (accs[r.account] && accs[r.account].save) : loadJSON(GUEST_KEY, null);
+  if (r.account && !accs[r.account]) return;
+  startGame(r.account || null, save);
+  if (WORLDS[r.world] && worldId === r.world) { player.pos.set(r.x, 0, r.z); player.rot = r.rot; camPos.copy(player.pos).add(new THREE.Vector3(0, 17, 14)); }
+  if (r.riding) setRiding(true);
+  toast('Nouvelle version installée ✨', '#7ee0a1');
+}, 0); // après la fin du chargement du script
 
 /* =========================================================
    CONNEXION / DÉMARRAGE

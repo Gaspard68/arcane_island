@@ -12,3 +12,10 @@ Route::get('/', function () {
         'Cache-Control' => 'no-cache',
     ]);
 });
+
+// Version du jeu (empreinte du fichier) : le jeu l'interroge régulièrement
+// pour proposer la nouvelle version aux joueurs connectés.
+Route::get('/version', function () {
+    return response()->json(['version' => md5_file(resource_path('game/index.html'))])
+        ->header('Cache-Control', 'no-store');
+});
