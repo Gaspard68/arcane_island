@@ -230,6 +230,7 @@ body.touch #mobile{display:block}
 #bFly{right:164px;bottom:96px;width:58px;height:58px;background:#a99bff;display:none}
 #bSp{right:4px;bottom:178px;width:62px;height:62px;background:#ff8a3d;display:none}
 #bSsj{right:70px;bottom:178px;width:62px;height:62px;background:#ffe27a;display:none}
+#bJump{right:174px;bottom:8px;width:58px;height:58px;background:#9fdcff}
 body.touch #banner,body.touch #wname,body.touch #quests,body.touch #mountBtns{display:none}
 body.touch #stats{width:200px;padding:8px;gap:4px}
 body.touch #pname{font-size:15px}
@@ -359,6 +360,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button id="bFly" aria-label="Voler">Voler</button>
       <button id="bSp" aria-label="Attaque spéciale de la monture">Spécial</button>
       <button id="bSsj" aria-label="Transformation">T</button>
+      <button id="bJump" aria-label="Sauter">Saut</button>
     </div>
     <button class="btn alt pe" id="bChat" style="width:44px;padding:0;display:none" aria-label="Ouvrir le chat">/</button>
   </div>
@@ -2734,24 +2736,32 @@ function updateSsjBtn() {
   $('#pcSsj').textContent = `${f.name} ${lbl} (T)`; $('#bSsj').textContent = f.aura ? '⚡' : 'T';
 }
 let auraG = null, auraT = 0;
+// halo de transformation (utilisé pour soi et pour les autres joueurs)
+function makeAura(f) {
+  const G = new THREE.Group(); G.userData.k = f.name;
+  const sh = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.4, 10, 1, true), new THREE.MeshBasicMaterial({color: f.aura, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending}));
+  sh.rotation.x = Math.PI; sh.position.y = 1.6; G.add(sh); G.userData.shell = sh;
+  const g1 = glowSprite(f.aura, 2.4); g1.material.opacity = 0.55; g1.position.y = 1.4; G.add(g1); G.userData.glow = g1;
+  G.userData.parts = Array.from({length: 14}, (_, i) => { const p = glowSprite(f.aura, 0.35); G.add(p); return {p, a: i / 14 * Math.PI * 2, o: Math.random()}; });
+  if (f.bolts) G.userData.bolts = [0, 1, 2].map(() => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, 0.04), new THREE.MeshBasicMaterial({color: f.bolts})); G.add(b); return b; });
+  G.userData.t = 0; return G;
+}
+function animAura(G, dt) {
+  const U = G.userData; U.t += dt; const t = U.t;
+  U.shell.scale.set(1 + Math.sin(t * 14) * 0.06, 1 + Math.sin(t * 9) * 0.08, 1 + Math.cos(t * 12) * 0.06); U.shell.rotation.y += dt * 2;
+  U.glow.scale.setScalar(2.3 + Math.sin(t * 10) * 0.3);
+  U.parts.forEach(q => { const u = (t * 0.9 + q.o) % 1; q.p.position.set(Math.cos(q.a + t) * 0.9 * (1 - u * 0.5), u * 3.2, Math.sin(q.a + t) * 0.9 * (1 - u * 0.5)); q.p.material.opacity = 1 - u; });
+  if (U.bolts) U.bolts.forEach(b => { b.visible = Math.random() < 0.35; if (b.visible) { b.position.set((Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 2, (Math.random() - 0.5) * 1.6); b.rotation.set(Math.random() * 3, 0, Math.random() * 3); } });
+}
+const formOf = (key, ss) => SAIYAN_FORMS[key] && ss > 0 ? SAIYAN_FORMS[key][Math.min(ss, SAIYAN_FORMS[key].length - 1)] : null;
 function saiyanTick(dt) {
   const f = saiyanForm();
   if (!f || !f.aura) { if (auraG) { playerGroup.remove(auraG); auraG = null; } return; }
   if (!auraG || auraG.userData.k !== f.name) {
     if (auraG) playerGroup.remove(auraG);
-    auraG = new THREE.Group(); auraG.userData.k = f.name;
-    const sh = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.4, 10, 1, true), new THREE.MeshBasicMaterial({color: f.aura, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending}));
-    sh.rotation.x = Math.PI; sh.position.y = 1.6; auraG.add(sh); auraG.userData.shell = sh;
-    const g1 = glowSprite(f.aura, 2.4); g1.material.opacity = 0.55; g1.position.y = 1.4; auraG.add(g1); auraG.userData.glow = g1;
-    auraG.userData.parts = Array.from({length: 14}, (_, i) => { const p = glowSprite(f.aura, 0.35); auraG.add(p); return {p, a: i / 14 * Math.PI * 2, o: Math.random()}; });
-    if (f.bolts) auraG.userData.bolts = [0, 1, 2].map(() => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, 0.04), new THREE.MeshBasicMaterial({color: f.bolts})); auraG.add(b); return b; });
-    playerGroup.add(auraG);
+    auraG = makeAura(f); playerGroup.add(auraG);
   }
-  auraT += dt; const U = auraG.userData;
-  U.shell.scale.set(1 + Math.sin(auraT * 14) * 0.06, 1 + Math.sin(auraT * 9) * 0.08, 1 + Math.cos(auraT * 12) * 0.06); U.shell.rotation.y += dt * 2;
-  U.glow.scale.setScalar(2.3 + Math.sin(auraT * 10) * 0.3);
-  U.parts.forEach(q => { const u = (auraT * 0.9 + q.o) % 1; q.p.position.set(Math.cos(q.a + auraT) * 0.9 * (1 - u * 0.5), u * 3.2, Math.sin(q.a + auraT) * 0.9 * (1 - u * 0.5)); q.p.material.opacity = 1 - u; });
-  if (U.bolts) U.bolts.forEach(b => { b.visible = Math.random() < 0.35; if (b.visible) { b.position.set((Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 2, (Math.random() - 0.5) * 1.6); b.rotation.set(Math.random() * 3, 0, Math.random() * 3); } });
+  auraT += dt; animAura(auraG, dt);
   if (f.drain && !panelOpen && !mgOpen) { S.mana -= f.drain * (1 + S.level * 0.04) * dt; /* plus le niveau est haut, plus la forme consomme */ if (S.mana <= 0) { S.mana = 0; setSaiyan(0, 'Plus de ki : retour à la forme normale'); } }
 }
 function cone0(r, h, c) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), new THREE.MeshPhongMaterial({color: c, flatShading: true})); }
@@ -2820,7 +2830,7 @@ function tree(x, z, s, kind, rand) {
   }
   g.position.set(x, 0, z); g.rotation.y = rand() * 6; worldGroup.add(g); harv(g, x, z, 'bois', 0.6 * s);
 }
-function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s, 0), color); r.position.set(x, s * 0.4, z); r.rotation.set(Math.random(), Math.random(), 0); worldGroup.add(r); harv(r, x, z, 'pierre', s * 0.9); return r; }
+function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s, 0), color); r.position.set(x, s * 0.4, z); r.rotation.set(Math.random(), Math.random(), 0); worldGroup.add(r); harv(r, x, z, 'pierre', s * 0.9); harvest[harvest.length - 1].col.top = s * 1.25; return r; } // top : on peut sauter dessus
 function freeSpot(rand, minR, maxR, avoid) {
   for (let i = 0; i < 40; i++) {
     const a = rand() * Math.PI * 2, d = minR + rand() * (maxR - minR), x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -3374,7 +3384,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -3477,7 +3487,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3527,6 +3537,7 @@ function mpSyncRemotes() {
       const h = mpMakeHero(p.o, p.ss || 0, p.ar || ''), root = new THREE.Group(); root.add(h.g);
       root.position.set(p.x, 0, p.z); root.userData.remote = true; worldGroup.add(root);
       R = {h, root, o: p.o, ss: p.ss || 0, ar: p.ar || '', x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
+      const fo = formOf(p.o, p.ss || 0); if (fo && fo.aura) { R.aura = makeAura(fo); root.add(R.aura); } // halo Super Saiyan visible par les autres
       R.label = addLabel(root, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
     R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
@@ -3659,7 +3670,9 @@ function mpFrame(dt) {
     if (!R.p) return;
     R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
     let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
-    R.root.position.set(R.x, 0, R.z); R.root.rotation.y = R.rot;
+    R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
+    R.root.position.set(R.x, R.jy, R.z); R.root.rotation.y = R.rot;
+    if (R.aura) animAura(R.aura, dt);
     const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
     h.g.position.set(0, moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0, 0);
     walkAnim(h, time, moving ? 1 : 0); h.armL.rotation.z = h.armR.rotation.z = 0;
@@ -5116,7 +5129,7 @@ function buildDragonIsland(rand) {
   [[-46, -20, 7, 4], [44, -28, 6, 5], [-38, 36, 5, 3.5], [40, 34, 4, 6], [0, -58, 9, 4]].forEach(a => lavaPool(...a));
   for (let k = 0; k < 4; k++) { const a0 = k * Math.PI / 2 + 0.6, pts = []; for (let i = 0; i <= 12; i++) { const r = R - 13 + i * 1.0, a = a0 + Math.sin(i * 0.7) * 0.05; pts.push([Math.sin(a) * r, 0.22, Math.cos(a) * r]); } const cv = drgCurve(pts); const rv = new THREE.Mesh(drgSweep(cv, 30, 8, () => [1.3, 0.06]), lavaM); worldGroup.add(rv); }
   // roches volcaniques déchiquetées
-  for (let i = 0; i < 46; i++) { const a = rand() * Math.PI * 2, r = R - 12 + rand() * 9; if (Math.abs(Math.sin(a)) < 0.12 && Math.cos(a) > 0) continue; const s = 1.2 + rand() * 3.2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM); m.scale.set(0.8 + rand() * 0.5, 0.6 + rand() * 0.7, 0.8 + rand() * 0.5); m.position.set(Math.sin(a) * r, s * 0.45, Math.cos(a) * r); m.rotation.set(rand(), rand() * 6, rand()); m.castShadow = m.receiveShadow = true; worldGroup.add(m); colliders.push({x: m.position.x, z: m.position.z, r: s * 0.85}); }
+  for (let i = 0; i < 46; i++) { const a = rand() * Math.PI * 2, r = R - 12 + rand() * 9; if (Math.abs(Math.sin(a)) < 0.12 && Math.cos(a) > 0) continue; const s = 1.2 + rand() * 3.2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM); m.scale.set(0.8 + rand() * 0.5, 0.6 + rand() * 0.7, 0.8 + rand() * 0.5); m.position.set(Math.sin(a) * r, s * 0.45, Math.cos(a) * r); m.rotation.set(rand(), rand() * 6, rand()); m.castShadow = m.receiveShadow = true; worldGroup.add(m); colliders.push({x: m.position.x, z: m.position.z, r: s * 0.85, top: s * 0.45 + s * m.scale.y * 0.85}); }
   // piliers brisés avec braseros
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.31, r = R - 16; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > R - 26 && Math.abs(x) < 8) continue; const h = 5 + (i % 3) * 2.5; const pil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, h, 10), rockM); pil.position.set(x, h / 2, z); pil.rotation.z = (rand() - 0.5) * 0.12; pil.castShadow = true; worldGroup.add(pil); colliders.push({x, z, r: 1.3}); const br = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.7, 0.6, 10), basalt); br.position.set(x, h + 0.3, z); worldGroup.add(br); const f = glowSprite(0xff7a2a, 3); f.position.set(x, h + 1.2, z); worldGroup.add(f); animated.push(t => { f.scale.setScalar(2.6 + Math.sin(t * 9 + i) * 0.5); if (Math.random() < 0.04) drgFire(f.position.clone(), new THREE.Vector3(0, 1, 0), 2, 1, false); }); }
   // squelette géant d'une ancienne bête (côtes, crâne)
@@ -6607,6 +6620,7 @@ window.addEventListener('keydown', e => {
   if (panelOpen || mgOpen) return;
   keys[k] = true;
   if (k === ' ') { atkHeld = true; e.preventDefault(); }
+  if (k === 'x' || k === 'shift') { if (!e.repeat) tryJump(); }
   if (k === 'e') interact();
   if (k === 'm') { AU.mute = !AU.mute; audioSave(); toast(AU.mute ? 'Son coupé (M)' : 'Son activé (M)', '#c9bfff'); }
   if (k === 'r') setRiding(!player.riding);
@@ -6651,6 +6665,7 @@ holdBtn($('#bMount'), () => setRiding(!player.riding));
 holdBtn($('#bPot'), () => usePotion());
 holdBtn($('#bFly'), () => tryFly());
 holdBtn($('#bSp'), () => mountSpecial());
+holdBtn($('#bJump'), () => tryJump());
 $('#pcSp').onclick = () => mountSpecial();
 $('#pcSsj').onclick = () => transform();
 $('#bSsj').addEventListener('pointerdown', e => { e.preventDefault(); transform(); });
@@ -8763,6 +8778,11 @@ const camPos = new THREE.Vector3(0, 20, 20), tmpV = new THREE.Vector3(), ray = n
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);  camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize); resize();
 
+// saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
+const JUMP_V = 11, GRAVITY = 26;
+function groundAt(x, z) { let h = 0; for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
+function tryJump() { if (busy() || player.dying) return; if (player.riding && mountObj && mountObj.def.fly) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V; sfx('swing', 0.05); } }
+const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
   const busy = chatOpen || panelOpen || mgOpen || mapOpen;
@@ -8814,8 +8834,12 @@ function update(dt) {
   }
   outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); saiyanTick(dt);
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
-  // collisions
-  for (const c of colliders) { const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
+  // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
+  const jy0 = player.jy || 0;
+  for (const c of colliders) { if (c.top != null && jy0 >= c.top - 0.25) continue; const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
+  // saut : gravité, atterrissage sur le sol ou sur un rocher
+  { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; player.jy = jy0 + player.vy * dt;
+    if (player.jy <= gH) { if (player.vy < -6) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; } }
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = R - 0.8;
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
@@ -8830,9 +8854,10 @@ function update(dt) {
   // animation joueur
   const fly = player.riding && mountObj.def.fly;
   playerGroup.position.copy(player.pos);
-  playerGroup.position.y = fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0;
+  playerGroup.position.y = (fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0) + (player.jy || 0);
   playerGroup.rotation.y = player.rot;
   if (player.riding) { mountObj.anim(time, moving, fly); P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
+  else if ((player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
   if (player.pending) { player.pending.t -= dt; if (player.pending.t <= 0) { const fn = player.pending.fn; player.pending = null; fn(); } }
@@ -9118,9 +9143,10 @@ const VERSIONS = [
   ['1.76', 'Caméra : le personnage reste toujours au centre de l’écran'],
   ['1.77', 'Le Roi Titan a 91 392 points de vie'],
   ['1.78', 'Nouvelle vue « vue du dragon » (V) : caméra derrière le personnage, tournée avec ← →'],
-  ['1.79', 'Île du Dragon : la vue de haut est la même que sur les autres îles (la vue du dragon reste au choix avec V)']
+  ['1.79', 'Île du Dragon : la vue de haut est la même que sur les autres îles (la vue du dragon reste au choix avec V)'],
+  ['1.80', 'Les autres joueurs voient le halo Super Saiyan ; on peut sauter (X, Maj ou bouton Saut) et monter sur les rochers']
 ];
-const GAME_VERSION = '1.79'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.80'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
