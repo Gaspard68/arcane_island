@@ -8793,9 +8793,6 @@ function update(dt) {
       mz = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) + (joy.active ? joy.y : 0);
       const c = Math.cos(tpYaw), s2 = Math.sin(tpYaw), rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
       if (IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
-    } else if (W && W.boss === 'dragon_ancien' && (mx || mz)) { // île du Dragon : les touches suivent la caméra qui tourne
-      const cy = Math.atan2(camera.position.x - camLook.x, camera.position.z - camLook.z), c = Math.cos(cy), s2 = Math.sin(cy);
-      const rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
     }
   }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -8944,10 +8941,6 @@ function update(dt) {
   let off;
   if (tpv) { // vue du dragon : derrière le personnage, plus bas pour voir loin devant
     camOff.set(Math.sin(tpYaw) * 22 * camZoom, 7 * camZoom + (drg ? drg.pos.y * 0.3 : 0), Math.cos(tpYaw) * 22 * camZoom); off = camOff;
-  } else if (drg) { // île du Dragon : derrière le joueur, dans l'axe du dragon géant
-    const dx = player.pos.x - drg.pos.x, dz = player.pos.z - drg.pos.z, dl = Math.hypot(dx, dz) || 1;
-    const want = new THREE.Vector3(dx / dl * 24 * camZoom, 6.5 * camZoom + drg.pos.y * 0.3, dz / dl * 24 * camZoom);
-    camOff.lerp(want, 1 - Math.pow(0.05, dt)); off = camOff;
   } else { off = camOff.set(0, 21 * camZoom, 17 * camZoom); }
   camPos.copy(look).add(off); camLook.copy(look);
   camera.position.copy(camPos);
@@ -9124,9 +9117,10 @@ const VERSIONS = [
   ['1.75', 'Bateau personnalisable : couleurs (coque, pont, voiles, dorures, drapeau), décorations et nom, achetés une fois (100 $)'],
   ['1.76', 'Caméra : le personnage reste toujours au centre de l’écran'],
   ['1.77', 'Le Roi Titan a 91 392 points de vie'],
-  ['1.78', 'Nouvelle vue « vue du dragon » (V) : caméra derrière le personnage, tournée avec ← →']
+  ['1.78', 'Nouvelle vue « vue du dragon » (V) : caméra derrière le personnage, tournée avec ← →'],
+  ['1.79', 'Île du Dragon : la vue de haut est la même que sur les autres îles (la vue du dragon reste au choix avec V)']
 ];
-const GAME_VERSION = '1.78'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.79'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
