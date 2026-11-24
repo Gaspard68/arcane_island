@@ -7938,9 +7938,39 @@ function audioInit() {
   audioApply();
   setInterval(musicTick, 50);
 }
-function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; }
+function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; if (typeof silentEl !== 'undefined' && silentEl && AU.mute) silentEl.pause(); }
 function audioSave() { saveJSON(AUDIO_KEY, AU); audioApply(); }
-['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, audioInit, {passive: true, capture: true}));
+/* Débloquer le son sur mobile : Chrome (Android) et Safari (iPhone) n'autorisent le son qu'au moment où l'on
+   LÈVE le doigt (touchend, click) ou au clavier, pas au simple contact (touchstart, pointerdown).
+   Sur iPhone, on passe aussi le son en mode « lecture » pour qu'il ne soit pas coupé par le bouton silencieux. */
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let silentEl = null;
+function silentWavUrl() { // 0,5 s de silence (WAV 8 kHz, 8 bits) fabriqué sur place, sans fichier à télécharger
+  const n = 4000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
+}
+function audioUnlock() {
+  audioInit(); if (!actx) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
+  // un son vide joué pendant le geste finit de déverrouiller le son sur les vieux iPhone
+  try { const src = actx.createBufferSource(); src.buffer = actx.createBuffer(1, 1, 22050); src.connect(actx.destination); src.start(0); } catch (e) {}
+  // iPhone sans navigator.audioSession : un son HTML silencieux en boucle fait ignorer le bouton silencieux
+  if (IS_IOS && !navigator.audioSession && !AU.mute) {
+    try { if (!silentEl) { silentEl = new Audio(silentWavUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto'; } if (silentEl.paused) { const q = silentEl.play(); if (q && q.catch) q.catch(() => {}); } } catch (e) {}
+  }
+}
+['touchend', 'click', 'pointerup', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, audioUnlock, {passive: true, capture: true}));
+['pointerdown', 'touchstart'].forEach(ev => window.addEventListener(ev, audioInit, {passive: true, capture: true})); // prépare le son dès le premier contact
+// en revenant dans le jeu (appel, autre appli…), le son est relancé au prochain geste ; on le met en pause en arrière-plan
+document.addEventListener('visibilitychange', () => {
+  if (!actx) return;
+  if (document.hidden) { if (silentEl) silentEl.pause(); }
+  else if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
+});
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function tone(freq, dur, o) {
   o = o || {}; if (!actx) return;
