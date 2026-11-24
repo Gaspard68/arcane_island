@@ -2543,6 +2543,10 @@ const SAIYAN_FORMS = {
 };
 const saiyanForm = () => S && SAIYAN_FORMS[outfitKey] ? SAIYAN_FORMS[outfitKey][Math.min(S.ssj || 0, SAIYAN_FORMS[outfitKey].length - 1)] : null;
 const saiyanMult = () => { const f = saiyanForm(); return f ? f.mult : 1; };
+// bonus de vitesse selon la transformation : proportionnel à sa puissance, jusqu'à +15 % (Ultra Instinct / Ultra Ego)
+const SAIYAN_MAX_MULT = 4;
+const saiyanSpeedBonus = f => f ? Math.round(15 * (f.mult - 1) / (SAIYAN_MAX_MULT - 1) * 10) / 10 : 0;
+const saiyanSpeed = () => 1 + saiyanSpeedBonus(saiyanForm()) / 100;
 function saiyanLook(key, acc, box, H) {
   const f = saiyanForm(); if (!f) return;
   const c = f.hair, glow = f.aura ? {emissive: new THREE.Color(c).multiplyScalar(0.3).getHex()} : undefined;
@@ -2582,7 +2586,7 @@ function transform() {
     setSaiyan(0, 'Retour à la forme normale'); return;
   }
   if (S.mana < 10) { toast('Pas assez de ki (mana) pour te transformer', '#ff9a8b'); return; }
-  const f = forms[next]; setSaiyan(next, `${f.name} ! Dégâts ×${String(f.mult).replace('.', ',')}`);
+  const f = forms[next]; setSaiyan(next, `${f.name} ! Dégâts ×${String(f.mult).replace('.', ',')} · vitesse +${String(saiyanSpeedBonus(f)).replace('.', ',')} %`);
   sfx('special'); setTimeout(() => sfx('level'), 150); spRing(player.pos.x, player.pos.z, 4, f.aura, 0.5); camShake = Math.max(camShake, 0.4);
 }
 function updateSsjBtn() {
@@ -5414,7 +5418,7 @@ function renderPanel() {
     <div class="item"><b>Voyages entre îles</b><small>Au port, le capitaine t’emmène sur une autre île : cinématique du départ du port, de la traversée (en mer, sous l’eau, dans les nuages ou dans l’espace), d’une escale si on change de transport (ex. bateau → sous-marin) et de l’arrivée au port. Bouton « Passer » ou Échap pour la sauter.</small></div>
     <div class="item"><b>Arène</b><small>Île géante accessible en bateau. Il n’y a rien dessus, seulement un décor chaotique : fissures de lave, cratères, rochers déchiquetés, piliers brisés, armes géantes plantées dans le sol, arbres morts, rochers qui flottent et colonnes de fumée.</small></div>
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
-    <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
+    <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +1,5 % en Super Saiyan à +15 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Nouveau quartier de la Base</b><small>Un chemin extérieur fait le tour de la Base, avec 8 maisons visitables et leurs propriétaires : l’Agent Martin (matraque), Zoro (trois sabres + attaque spéciale « Oni Giri » avec G), la Capitaine Flamme (hache de pompier), le Docteur Soin (trousse de soins), Sanji (repas), Nami (Clima-Tact), Usopp (Kabuto) et le Fermier Paul (fourche).</small></div>
     <div class="item"><b>Armes des tenues</b><small>Chaque tenue personnalisée vient avec son arme (offerte à l’achat, ou bouton « Prendre l’arme »). Les armes marquées ★ ont une attaque spéciale : prends-les en main et appuie sur G.</small></div>
     <div class="item"><b>Maisons du village</b><small>À la Base, entre dans les maisons du hameau (E devant la porte). Chacune a un objet du métier de son propriétaire à récupérer : lingots de fer chez le forgeron, perles chez le pêcheur, parchemin d’enchantement chez l’enchanteresse, potions chez la druidesse, tenue offerte chez le tailleur, sanglier apprivoisé chez le palefrenier. Il revient 20 minutes après.</small></div>
@@ -5972,7 +5976,7 @@ function update(dt) {
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const moving = ml > 0.1;
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
-  const spd = 7 * (player.riding ? mountObj.def.speed : 1);
+  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed();
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
     if (IS_TOUCH || !mouse.active) player.rot = Math.atan2(mx, mz);
