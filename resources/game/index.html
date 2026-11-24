@@ -2957,6 +2957,211 @@ function buildArena(rand) {
   });
   makeDock('boat');
 }
+/* =========================================================
+   ÎLE DU COMMERCE : tables, chaises et stands. Chaque joueur met ses objets
+   en vente au prix qu'il veut (argent et/ou force) ; les autres les achètent.
+   Le marché passe par le serveur (il faut un compte en ligne).
+   ========================================================= */
+THEMES.commerce = {ground: 0x8fd16a, sand: 0xf2e2b0, sea: 0x3aa8e6, sky: 0xbfe8ff};
+WORLDS.commerce = {name: 'Île du Commerce', uni: 'origine', market: true, theme: 'commerce', R: 40, req: 1};
+BOAT_DESTS.splice(BOAT_DESTS.indexOf('arene'), 0, 'commerce');
+const MKT = {listings: [], mine: [], tab: 'buy', loading: false, err: '', focus: null, maxActive: 20, busy: false};
+const MKT_KINDS = {weapon: 'Arme', ore: 'Minerai', res: 'Ressource', potion: 'Potion'};
+function mkName(kind, key, lvl) {
+  if (kind === 'weapon') return WEAPONS[key] ? `${WEAPONS[key].name} niv ${lvl || 1}` : key;
+  if (kind === 'ore') return ORES[key] ? ORES[key].name : key;
+  if (kind === 'res') return resName(key);
+  if (kind === 'potion') return 'Potion de soin';
+  return key;
+}
+const mkPrice = (g, p) => [g ? `${fmt(g)} $` : '', p ? `${fmt(p)} force` : ''].filter(Boolean).join(' + ') || 'gratuit';
+function mkHave(kind, key, lvl) {
+  if (kind === 'weapon') return S.weapons.includes(key) ? (wStock(key)[lvl] || 0) : 0;
+  if (kind === 'ore') return S.ores[key] || 0;
+  if (kind === 'res') return S.res[key] || 0;
+  if (kind === 'potion') return S.inv.potion || 0;
+  return 0;
+}
+function mkTake(kind, key, lvl, n) {
+  if (mkHave(kind, key, lvl) < n) return false;
+  if (kind === 'weapon') {
+    const st = wStock(key), total = Object.values(st).reduce((a, b) => a + b, 0);
+    if (S.weapons.length <= 1 && n >= total) { toast('Impossible de vendre ta dernière arme'); return false; }
+    st[lvl] -= n; if (!st[lvl]) delete st[lvl];
+    if (!Object.values(st).some(x => x > 0)) { const cur = curWeaponId(); S.weapons.splice(S.weapons.indexOf(key), 1); delete S.wstock[key]; delete S.enchants[key]; S.slot = Math.max(0, S.weapons.indexOf(cur)); }
+    equip();
+  } else if (kind === 'ore') S.ores[key] -= n;
+  else if (kind === 'res') S.res[key] -= n;
+  else if (kind === 'potion') S.inv.potion -= n;
+  return true;
+}
+function mkGive(kind, key, lvl, n) {
+  if (kind === 'weapon' && WEAPONS[key]) giveWeapon(key, n, lvl || 1);
+  else if (kind === 'ore') S.ores[key] = (S.ores[key] || 0) + n;
+  else if (kind === 'res') S.res[key] = (S.res[key] || 0) + n;
+  else if (kind === 'potion') S.inv.potion = (S.inv.potion || 0) + n;
+  renderHotbar();
+}
+function mkSellable() {
+  const out = [];
+  S.weapons.forEach(id => Object.entries(wStock(id)).forEach(([l, n]) => { if (n > 0 && WEAPONS[id] && WEAPONS[id].type !== 'book') out.push({kind: 'weapon', key: id, lvl: +l, have: n}); }));
+  Object.keys(ORES).forEach(k => { if ((S.ores[k] || 0) > 0) out.push({kind: 'ore', key: k, lvl: 1, have: S.ores[k]}); });
+  ['bois', 'pierre'].concat(Object.keys(WOODS)).forEach(k => { if ((S.res[k] || 0) > 0) out.push({kind: 'res', key: k, lvl: 1, have: S.res[k]}); });
+  if ((S.inv.potion || 0) > 0) out.push({kind: 'potion', key: 'potion', lvl: 1, have: S.inv.potion});
+  return out;
+}
+const mkOnline = () => ONLINE && online && session && session.token;
+async function mkRefresh(silent) {
+  if (!mkOnline()) return;
+  MKT.loading = true; if (!silent && panelOpen === 'market') renderPanel();
+  try {
+    // le vendeur récupère d'abord l'argent et la force de ce qu'il a vendu
+    const c = await api('POST', '/market/claim');
+    if (c.ok && c.data.sold && c.data.sold.length) {
+      S.gold += c.data.gold || 0; S.power += c.data.power || 0; persist(); syncNow(true);
+      toast(`Marché : ${c.data.sold.length} objet${c.data.sold.length > 1 ? 's' : ''} vendu${c.data.sold.length > 1 ? 's' : ''} → +${mkPrice(c.data.gold, c.data.power)}`, '#ffc933');
+      c.data.sold.forEach(l => log(`Vendu à ${l.buyer || 'un joueur'} : ${l.qty} × ${mkName(l.kind, l.key, l.level)} (${mkPrice(l.gold, l.power)})`, '#ffc933'));
+      refreshHud(true);
+    }
+    const r = await api('GET', '/market');
+    if (r.ok) { MKT.listings = r.data.listings || []; MKT.mine = r.data.mine || []; MKT.maxActive = r.data.max_active || 20; MKT.err = ''; }
+    else MKT.err = apiError(r.data);
+  } catch (e) { MKT.err = 'Impossible de joindre le marché. Réessaie.'; }
+  MKT.loading = false;
+  if (panelOpen === 'market') renderPanel();
+  if (W && W.market) mkShowStalls();
+}
+function openMarket(tab, focus) { MKT.tab = tab || MKT.tab; MKT.focus = focus || null; openPanel('market'); mkRefresh(); }
+async function mkSell() {
+  if (MKT.busy) return;
+  const sel = ($('#mkItem') || {}).value; if (!sel) return;
+  const [kind, key, l] = sel.split('|'), lvl = +l, have = mkHave(kind, key, lvl);
+  const qty = Math.floor(+($('#mkQty').value || 0)), gold = Math.floor(+($('#mkGold').value || 0)), power = Math.floor(+($('#mkPower').value || 0));
+  if (!(qty >= 1) || qty > have) return toast(`Quantité : entre 1 et ${have}`, '#ff9a8b');
+  if (gold < 0 || power < 0 || !isFinite(gold) || !isFinite(power)) return toast('Prix invalide', '#ff9a8b');
+  if (!mkTake(kind, key, lvl, qty)) return;
+  MKT.busy = true; persist();
+  try {
+    const r = await api('POST', '/market', {kind, key, level: lvl, qty, gold, power});
+    if (!r.ok) { mkGive(kind, key, lvl, qty); toast(apiError(r.data), '#ff9a8b'); }
+    else { toast(`En vente : ${qty} × ${mkName(kind, key, lvl)} pour ${mkPrice(gold, power)}`, '#7ee0a1'); MKT.tab = 'mine'; }
+  } catch (e) { mkGive(kind, key, lvl, qty); toast('Impossible de joindre le marché : objet rendu', '#ff9a8b'); }
+  MKT.busy = false; persist(); syncNow(true); refreshHud(true); mkRefresh(true);
+}
+async function mkBuy(id) {
+  const l = MKT.listings.find(x => x.id === id); if (!l || MKT.busy) return;
+  if (S.gold < l.gold || S.power < l.power) return toast(`Pas assez : il faut ${mkPrice(l.gold, l.power)}`, '#ff9a8b');
+  MKT.busy = true;
+  try {
+    const r = await api('POST', `/market/${id}/buy`);
+    if (r.ok) {
+      S.gold -= l.gold; S.power -= l.power; mkGive(l.kind, l.key, l.level, l.qty);
+      toast(`Acheté à ${l.seller} : ${l.qty} × ${mkName(l.kind, l.key, l.level)} (${mkPrice(l.gold, l.power)})`, '#7ee0a1'); sfx('item');
+    } else toast(apiError(r.data), '#ff9a8b');
+  } catch (e) { toast('Impossible de joindre le marché', '#ff9a8b'); }
+  MKT.busy = false; persist(); syncNow(true); refreshHud(true); mkRefresh(true);
+}
+async function mkCancel(id) {
+  if (MKT.busy) return; MKT.busy = true;
+  try {
+    const r = await api('POST', `/market/${id}/cancel`);
+    if (r.ok) { const l = r.data.listing; mkGive(l.kind, l.key, l.level, l.qty); toast(`Retiré de la vente : ${l.qty} × ${mkName(l.kind, l.key, l.level)} (rendu)`, '#c9bfff'); }
+    else toast(apiError(r.data), '#ff9a8b');
+  } catch (e) { toast('Impossible de joindre le marché', '#ff9a8b'); }
+  MKT.busy = false; persist(); syncNow(true); refreshHud(true); mkRefresh(true);
+}
+function mkPanel() {
+  let h = '';
+  if (!mkOnline()) return `<small>Le marché entre joueurs demande un <b>compte en ligne</b> : crée un compte (bouton Compte) pour vendre tes objets et acheter ceux des autres.</small>`;
+  h += `<small>Mets tes objets en vente au prix que tu veux (argent et/ou force). Les autres joueurs les achètent ici, et tu récupères tes gains à ton prochain passage au marché.</small>`;
+  h += `<div class="row" style="flex-wrap:wrap;gap:6px">${[['buy', 'Acheter'], ['sell', 'Vendre'], ['mine', `Mes ventes (${MKT.mine.filter(l => l.status === 'active').length})`]].map(([k, n]) => `<button class="btn ${MKT.tab === k ? '' : 'alt'}" data-act="mktab" data-k="${k}">${n}</button>`).join('')}<button class="btn alt" data-act="mkrefresh">↻ Actualiser</button></div>`;
+  h += `<small>Argent : <b>${fmtG(S.gold)} $</b> · Force : <b>${fmt(S.power)}</b>${MKT.loading ? ' · chargement…' : ''}</small>`;
+  if (MKT.err) h += `<small style="color:#c22a3a">${MKT.err}</small>`;
+  if (MKT.tab === 'buy') {
+    const L = MKT.listings.slice().sort((a, b) => (b.id === MKT.focus) - (a.id === MKT.focus));
+    h += L.length ? '<div class="grid">' + L.map(l => { const ok = S.gold >= l.gold && S.power >= l.power, wpn = l.kind === 'weapon' && WEAPONS[l.key];
+      return `<div class="item" style="${l.id === MKT.focus ? 'border-width:3px;background:#fff7d6' : ''}">${wpn ? `<div class="wtbig">${wThumb(l.key, wIconSvg(l.key))}</div>` : ''}<b>${l.qty > 1 ? l.qty + ' × ' : ''}${mkName(l.kind, l.key, l.level)}</b><small>${MKT_KINDS[l.kind] || ''} · vendu par <b>${l.seller || '?'}</b></small><small>Prix : <b>${mkPrice(l.gold, l.power)}</b></small><button class="btn green" data-act="mkbuy" data-id="${l.id}" ${ok && !MKT.busy ? '' : 'disabled'}>${ok ? 'Acheter' : 'Pas assez'}</button></div>`; }).join('') + '</div>'
+      : '<small>Aucun objet en vente pour le moment. Reviens plus tard, ou mets les tiens en vente !</small>';
+  } else if (MKT.tab === 'sell') {
+    const items = mkSellable();
+    if (!items.length) h += '<small>Tu n’as rien à vendre pour le moment.</small>';
+    else {
+      h += `<div class="item"><b>Mettre un objet en vente</b><label for="mkItem"><small>Objet</small></label><select id="mkItem" style="height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px">${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${mkName(it.kind, it.key, it.lvl)} — tu en as ${fmt(it.have)}</option>`).join('')}</select>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">
+          <label style="display:flex;flex-direction:column"><small>Quantité</small><input id="mkQty" type="number" min="1" value="1" style="width:90px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+          <label style="display:flex;flex-direction:column"><small>Prix en argent ($)</small><input id="mkGold" type="number" min="0" value="100" style="width:130px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+          <label style="display:flex;flex-direction:column"><small>Prix en force</small><input id="mkPower" type="number" min="0" value="0" style="width:110px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+        </div>
+        <button class="btn green" data-act="mksell" style="margin-top:8px" ${MKT.busy ? 'disabled' : ''}>Mettre en vente</button>
+        <small>L’objet quitte ton inventaire tant qu’il est en vente (tu peux le retirer dans « Mes ventes »). ${MKT.maxActive} objets en vente au maximum.</small></div>`;
+    }
+  } else {
+    const act = MKT.mine.filter(l => l.status === 'active');
+    h += act.length ? '<div class="grid">' + act.map(l => `<div class="item"><b>${l.qty > 1 ? l.qty + ' × ' : ''}${mkName(l.kind, l.key, l.level)}</b><small>Prix : <b>${mkPrice(l.gold, l.power)}</b></small><button class="btn alt" data-act="mkcancel" data-id="${l.id}" ${MKT.busy ? 'disabled' : ''}>Retirer de la vente</button></div>`).join('') + '</div>'
+      : '<small>Tu n’as rien en vente. Va dans « Vendre » pour proposer tes objets.</small>';
+  }
+  return h;
+}
+/* l'île : place pavée, fontaine, tables et chaises, auvents ; les annonces s'affichent sur les tables */
+const MK_TABLES = [];
+function mkItemModel(l) {
+  const g = new THREE.Group();
+  if (l.kind === 'weapon' && WEAPONS[l.key]) { const wm = makeWeaponMesh(l.key); const sp = []; wm.traverse(o => { if (o.isSprite) sp.push(o); }); sp.forEach(o => o.parent.remove(o)); wm.rotation.set(Math.PI / 2, 0, 0.4); wm.scale.setScalar(0.9); g.add(wm); }
+  else if (l.kind === 'ore') { const c = ORES[l.key] ? ORES[l.key].color : 0xffffff; for (let i = 0; i < 3; i++) { const cr = mesh(new THREE.OctahedronGeometry(0.16, 0), c, {basic: true}); cr.position.set((i - 1) * 0.28, 0.16, 0); cr.scale.y = 1.4; g.add(cr); } }
+  else if (l.kind === 'res') { const wood = l.key !== 'pierre'; for (let i = 0; i < 3; i++) { const m = wood ? CYL(0.1, 0.1, 0.6, WOODS[l.key] ? new THREE.Color(WOODS[l.key].color).getHex() : 0x8b5a2b, 6) : SPH(0.16, 0x9a9aa6); if (wood) m.rotation.z = Math.PI / 2; m.position.set(0, 0.1 + (wood ? i * 0.18 : 0), wood ? 0 : (i - 1) * 0.3); g.add(m); } }
+  else { for (let i = 0; i < 2; i++) { const b = CYL(0.1, 0.12, 0.3, 0xd1405a, 8, {basic: true}); b.position.set((i - 0.5) * 0.3, 0.15, 0); g.add(b); } }
+  return g;
+}
+function mkShowStalls() {
+  if (!W || !W.market) return;
+  const others = MKT.listings.slice(0, MK_TABLES.length - 1), mineAct = MKT.mine.filter(l => l.status === 'active');
+  MK_TABLES.forEach((T, i) => {
+    if (T.shown) { worldGroup.remove(T.shown); T.shown = null; } if (T.lab) { worldGroup.remove(T.lab); T.lab = null; } if (T.label) { T.label.el.remove(); const li = labels.indexOf(T.label); if (li >= 0) labels.splice(li, 1); T.label = null; }
+    const own = T.own, l = own ? mineAct[0] : others[i - 1];
+    T.it.label = own ? 'Ton stand : mettre tes objets en vente' : l ? `${mkName(l.kind, l.key, l.level)} — ${mkPrice(l.gold, l.power)} (vendeur : ${l.seller})` : 'Table libre';
+    T.it.action = own ? () => openMarket(mineAct.length ? 'mine' : 'sell') : l ? () => openMarket('buy', l.id) : () => openMarket('buy');
+    if (!l && !own) return;
+    const g = new THREE.Group(); g.position.set(T.x, 1.05, T.z); g.rotation.y = T.rot; worldGroup.add(g); T.shown = g;
+    if (own) mineAct.slice(0, 3).forEach((m, k) => { const md = mkItemModel(m); md.position.x = (k - 1) * 0.7; g.add(md); });
+    else g.add(mkItemModel(l));
+    const lab = new THREE.Group(); lab.position.set(T.x, 0, T.z); worldGroup.add(lab); T.lab = lab;
+    T.label = addLabel(lab, 2.3, own ? `<b>Ton stand</b><br><span style="font-size:11px">${mineAct.length} en vente</span>` : `<b>${mkName(l.kind, l.key, l.level).replace(/</g, '')}</b><br><span style="font-size:11px">${mkPrice(l.gold, l.power)} · ${String(l.seller || '').replace(/</g, '')}</span>`, own ? 'portal' : 'npc');
+  });
+}
+function buildMarket(rand) {
+  MK_TABLES.length = 0;
+  const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
+  // place pavée et fontaine
+  const plaza = add(CYL(R - 9, R - 8.6, 0.2, 0xd9c9a0, 48), 0, 0.02, 0); plaza.castShadow = false;
+  for (let i = 0; i < 60; i++) { const a = rand() * 6.28, d = rand() * (R - 10), t = add(B(0.9, 0.04, 0.9, [0xcbb98e, 0xe2d4ae][i % 2]), Math.cos(a) * d, 0.12, Math.sin(a) * d); t.rotation.y = rand(); t.castShadow = false; }
+  add(CYL(2.4, 2.6, 0.7, 0x9a9aa6, 18), 0, 0.35, 0); add(CYL(2.1, 2.1, 0.08, 0x5fc8e6, 18, {basic: true}), 0, 0.72, 0); add(CYL(0.25, 0.35, 2, 0x8a8a96, 8), 0, 1.4, 0); add(SPH(0.5, 0xffc933), 0, 2.6, 0); colliders.push({x: 0, z: 0, r: 2.6});
+  const drops = []; for (let k = 0; k < 8; k++) { const d = SPH(0.08, 0x9fe8ff, {basic: true}, 5, 4); worldGroup.add(d); drops.push(d); }
+  animated.push(t => drops.forEach((d, k) => { const u = (t * 0.8 + k / 8) % 1, a = k / 8 * 6.28; d.position.set(Math.cos(a) * u * 1.6, 2.6 + u * 1.2 - u * u * 3, Math.sin(a) * u * 1.6); }));
+  addLabel(add(new THREE.Group(), 0, 0, 0), 3.6, 'Marché', 'portal');
+  // tables et chaises en deux cercles ; quelques auvents de marché
+  const awn = [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf];
+  const table = (x, z, rot, k, own) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; worldGroup.add(g);
+    const top = B(2.2, 0.12, 1.2, own ? 0xc9a26a : 0x8b5a2b); top.position.y = 1; g.add(top);
+    [[-0.95, -0.45], [0.95, -0.45], [-0.95, 0.45], [0.95, 0.45]].forEach(([a, b]) => { const lg = B(0.1, 1, 0.1, 0x6b4a2e); lg.position.set(a, 0.5, b); g.add(lg); });
+    [-1, 1].forEach(s2 => { const ch = new THREE.Group(); ch.position.set(0, 0, s2 * 1.1); ch.rotation.y = s2 > 0 ? Math.PI : 0; const seat = B(0.7, 0.1, 0.7, 0x8b5a2b); seat.position.y = 0.55; ch.add(seat); const back = B(0.7, 0.8, 0.1, 0x8b5a2b); back.position.set(0, 0.95, 0.32); ch.add(back); [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]].forEach(([a, b]) => { const l2 = B(0.07, 0.55, 0.07, 0x6b4a2e); l2.position.set(a, 0.27, b); ch.add(l2); }); g.add(ch); });
+    if (own || k % 2 === 0) { const col = own ? 0xffc933 : awn[k % awn.length]; [-1, 1].forEach(s2 => { const p = B(0.1, 2.6, 0.1, 0x6b4a2e); p.position.set(s2 * 1.15, 1.3, -0.7); g.add(p); }); const roof = B(2.6, 0.08, 1.8, col); roof.position.set(0, 2.6, -0.1); roof.rotation.x = 0.25; g.add(roof); for (let i = 0; i < 5; i++) { const st = B(0.52, 0.09, 1.82, 0xffffff); st.position.set(-1.04 + i * 0.52, 2.61, -0.1); st.rotation.x = 0.25; if (i % 2) g.add(st); } }
+    colliders.push({x, z, r: 1.3});
+    const it = {pos: new THREE.Vector3(x + Math.sin(rot) * 1.9, 0, z + Math.cos(rot) * 1.9), r: 2.4, label: own ? 'Ton stand' : 'Table libre', action: () => openMarket(own ? 'sell' : 'buy')};
+    interactables.push(it); MK_TABLES.push({x, z, rot, own, it, shown: null, label: null});
+  };
+  // ton stand près du ponton, puis 15 tables pour les annonces des autres joueurs
+  table(-5, R - 13, Math.PI, 0, true);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.2, d = 10; table(Math.sin(a) * d, Math.cos(a) * d, a, i, false); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.5, d = 19; if (Math.abs(Math.sin(a)) < 0.25 && Math.cos(a) > 0) continue; table(Math.sin(a) * d, Math.cos(a) * d, a, i + 7, false); }
+  // commissaire-priseur
+  makeNPC(4.5, R - 12, {skin: 0xf5c99b, shirt: 0xffc933, pants: 0x3a3a52, hair: 0x5a3a22, hat: 0x1d2340}, 'Commissaire-priseur', () => openMarket('buy'), 'Ouvrir le marché');
+  // arbres, lanternes, bancs autour
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + 0.13, x = Math.cos(a) * (R - 4), z = Math.sin(a) * (R - 4); if (z > R - 10 && Math.abs(x) < 6) continue; tree(x, z, 0.9, i % 2 ? 'round' : 'pine', rand); }
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28, x = Math.cos(a) * (R - 8.5), z = Math.sin(a) * (R - 8.5); if (z > R - 12 && Math.abs(x) < 4) continue; add(CYL(0.07, 0.09, 2.2, 0x3a3a42, 6), x, 1.1, z); add(B(0.35, 0.42, 0.35, 0xffd27a, {basic: true}), x, 2.3, z); const gl = glowSprite(0xffd27a, 1.8); gl.position.set(x, 2.3, z); worldGroup.add(gl); colliders.push({x, z, r: 0.3}); }
+  makeDock('boat');
+  mkShowStalls(); mkRefresh(true);
+}
 function buildWorld(id) {
   clearWorld(); if (typeof NIGHT !== 'undefined') NIGHT.base = null;
   worldId = id; W = WORLDS[id]; R = W.R; const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
@@ -3041,7 +3246,7 @@ function buildWorld(id) {
       if (HQ()) addParticles(rand, 70, 0xfff6c9, 0.16, 'rise');
     } }
   const avoid = [{x: 0, z: 0, r: W.hub ? 15 : 9}];
-  if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena) avoid.push({x: 0, z: R - 4, r: 6});
+  if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) avoid.push({x: 0, z: R - 4, r: 6});
   if (W.baseIsle) avoid.push({x: 0, z: -2, r: 14}, {x: -5, z: -9.5, r: 3});
   if (W.sanct) avoid.push({x: 0, z: 0, r: 7});
   if (W.boss) avoid.push({x: 0, z: 0, r: R - 8});
@@ -3196,6 +3401,7 @@ function buildWorld(id) {
   else if (W.sanct) buildSanctuary(rand);
   else if (W.baseIsle) buildBase(rand);
   else if (W.arena) buildArena(rand);
+  else if (W.market) buildMarket(rand);
   else buildZone(rand, avoid);
   spawnTreasure();
 }
@@ -3205,7 +3411,7 @@ function buildWorld(id) {
 const TREASURE_RESPAWN_MS = 15 * 60 * 1000;
 const treasureReady = id => !(S.treasures && S.treasures[id] > Date.now());
 function spawnTreasure() {
-  if (!S || W.arena || !treasureReady(worldId)) return;
+  if (!S || W.arena || W.market || !treasureReady(worldId)) return;
   const T = THEMES[W.theme] || {}, p = freeSpot(Math.random, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
   const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
   const mound = mesh(new THREE.SphereGeometry(1.0, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Color(T.ground || 0x7ccf5a).multiplyScalar(0.72).getHex()); mound.scale.set(1.25, 0.32, 1.0); g.add(mound);
@@ -5898,7 +6104,7 @@ function renderPanel() {
     h += `<small>Le bateau (ou le dirigeable) relie les îles principales des ${Object.keys(UNIVERSES).length} univers et l’île du boss. Les mondes s’ouvrent avec les portails de chaque île.</small><div class="grid">`;
     for (const id of BOAT_DESTS) {
       const w = WORLDS[id], here = worldId === id, ok = S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos';
-      const sub = w.arena ? 'Île géante au décor chaotique' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
+      const sub = w.arena ? 'Île géante au décor chaotique' : w.market ? 'Marché : vends et achète des objets entre joueurs' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
       h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? ' · niveau ' + w.req + ' requis' : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? 'Vous êtes ici' : 'Embarquer'}</button></div>`;
     }
     h += '</div>';
@@ -5976,6 +6182,9 @@ function renderPanel() {
       });
       h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(HOUSE_DECOS).map(([k, n]) => `<button class="btn ${ST.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="hdeco" data-k="${k}" aria-pressed="${!!ST.deco[k]}">${ST.deco[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
     }
+  } else if (panelOpen === 'market') {
+    title.textContent = 'Marché de l’île du Commerce';
+    h += mkPanel();
   } else if (panelOpen === 'deco') {
     title.textContent = 'Décorer ta maison';
     const rooms = houseRooms(); if (!ROOMS[decoRoom]) decoRoom = 'salon';
@@ -6039,6 +6248,7 @@ function renderPanel() {
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
+    <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce : une place de marché avec fontaine, tables, chaises et stands. Avec un compte en ligne, mets tes objets en vente (armes à un niveau donné, minerais, bois et pierre, potions) au prix que tu veux, en argent et/ou en force, depuis ton stand ou le Commissaire-priseur. Les annonces des autres joueurs s’affichent sur les tables : approche-toi d’une table pour l’acheter. L’objet quitte ton inventaire pendant la vente (tu peux le retirer), et tu récupères l’argent et la force de tes ventes à ton prochain passage au marché. 20 objets en vente au maximum.</small></div>
     <div class="item"><b>Vue à la 1re personne</b><small>Touche V ou bouton « 1re personne » (en haut à droite) pour voir par les yeux de ton personnage, et de nouveau pour revenir à la vue de haut. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
     <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance. S’il touche un animal sauvage, il tourne autour de lui pendant 6 secondes : l’animal est immobilisé et chaque coup fait 15 dégâts de plus que le précédent (tous ses dégâts sont multipliés par ta transformation de Goku ou Vegeta), puis le disque revient. Il ne peut pas le faire deux lancers de suite : le lancer d’après rebondit seulement. Recharge : 1 seconde après l’avoir rattrapé. Sinon (boss, obstacles, filons), il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. Lancé, il coupe les arbres d’un coup et passe au travers ; son coup circulaire donne un coup de hache aux 3 arbres les plus proches à portée (4 coups pour en abattre un). En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
@@ -6087,6 +6297,11 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
+  else if (a === 'mktab') { MKT.tab = b.dataset.k; MKT.focus = null; renderPanel(); return; }
+  else if (a === 'mkrefresh') { mkRefresh(); return; }
+  else if (a === 'mksell') { mkSell(); return; }
+  else if (a === 'mkbuy') { mkBuy(+b.dataset.id); return; }
+  else if (a === 'mkcancel') { mkCancel(+b.dataset.id); return; }
   else if (a === 'iroom') { decoRoom = b.dataset.k; renderPanel(); return; }
   else if (a === 'istyle') { const IN = houseRooms()[decoRoom]; IN[b.dataset.k] = +b.dataset.c; restyleHouse(() => {}); return; }
   else if (a === 'ifurn') { const IN = houseRooms()[decoRoom]; IN.furn[b.dataset.k] = !IN.furn[b.dataset.k]; restyleHouse(() => {}); return; }
@@ -6591,7 +6806,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · décor chaotique' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -6689,7 +6904,7 @@ function update(dt) {
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions
   for (const c of colliders) { const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
-  const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
+  const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = R - 0.8;
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
@@ -7155,6 +7370,7 @@ function musicFor() {
   if (!running || !W) return 'village';
   if (W.boss) return 'boss';
   if (W.arena) return 'shadow';
+  if (W.market) return 'village';
   if (W.sanct) return 'sanct';
   if (W.baseIsle || W.interior) return 'village';
   const T = THEMES[W.theme] || {}, u = W.uni;
