@@ -2912,6 +2912,21 @@ function makeNPC(x, z, colors, name, action, label) {
   interactables.push({pos: new THREE.Vector3(x, 0, z), r: 3.2, label: label, action});
 }
 /* modèle d’un moyen de transport (bateau, sous-marin, dirigeable, vaisseau) — réutilisé par la cinématique de voyage */
+/* ===== BATEAU PERSONNALISABLE (1.75) : couleurs, décorations et nom, achetés une fois (100 $) ===== */
+const BOAT_STYLE_DEF = {hull: 0x9b6a3e, deck: 0xd8b98a, sail: 0xfff6e0, trim: 0xffc933, flag: 0xc0392b};
+const BOAT_COLORS = {
+  hull: ['Coque', [0x9b6a3e, 0x6b4a2e, 0x3a2a20, 0x1d1d28, 0x8b1a1a, 0x2f5fa8, 0x3f8a5a, 0xf2ead2, 0x5b6282, 0x7b3fbf]],
+  deck: ['Pont', [0xd8b98a, 0xc9a26a, 0xa0773f, 0x8b6a3e, 0xe8dcc0, 0x6b625a]],
+  sail: ['Voiles', [0xfff6e0, 0xffffff, 0x1d1d28, 0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf, 0xff9ac0, 0x5ff0ff]],
+  trim: ['Dorures', [0xffc933, 0xc9cfda, 0xd98a2a, 0x1d1d28, 0xffffff, 0x5ff0ff]],
+  flag: ['Drapeau', [0xc0392b, 0x1d1d28, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0xffffff, 0x7b3fbf, 0xff9ac0]]
+};
+const BOAT_DECOS = {proue: 'Figure de proue (dragon)', canons: 'Canons', lanternes: 'Guirlande de lanternes', boucliers: 'Boucliers', embleme: 'Emblème sur la voile', pavillon: 'Pavillon pirate', coffres: 'Coffres au trésor', fanions: 'Fanions colorés'};
+const boatStyle = () => { if (!S) return Object.assign({deco: {}, name: ''}, BOAT_STYLE_DEF); S.boatStyle = Object.assign({deco: {}, name: ''}, BOAT_STYLE_DEF, S.boatStyle && !Array.isArray(S.boatStyle) ? S.boatStyle : {}); if (Array.isArray(S.boatStyle.deco)) S.boatStyle.deco = {}; return S.boatStyle; };
+function boatOwned() { if (S.boatOwned && !Array.isArray(S.boatOwned)) return S.boatOwned; const o = S.boatOwned = {}, st = boatStyle(); Object.keys(BOAT_COLORS).forEach(k => o[`bc:${k}:${st[k]}`] = 1); Object.keys(st.deco).forEach(k => { if (st.deco[k]) o['bd:' + k] = 1; }); return o; }
+const boatOwns = key => !!boatOwned()[key];
+function boatBuy(key, what) { if (boatOwns(key)) return true; if (S.gold < HOUSE_EDIT_PRICE) { toast(`Il faut ${HOUSE_EDIT_PRICE} $ pour acheter ${what} (tu as ${fmtG(S.gold)} $)`, '#ff9a8b'); return false; } S.gold = Math.round((S.gold - HOUSE_EDIT_PRICE) * 100) / 100; sfx('coin', 0.05); boatOwned()[key] = 2; toast(`Acheté : ${what} (−${HOUSE_EDIT_PRICE} $) — tu peux maintenant l’utiliser quand tu veux`, '#ffc933'); refreshHud(true); return true; }
+function restyleBoat(fn) { fn(boatStyle()); persist(); if (W && !voyage && (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market)) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; } if (panelOpen === 'boatdeco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } }
 function makeVehicleMesh(kind) {
   const space = kind === 'space', g = new THREE.Group();
   if (kind === 'air') {
@@ -2964,7 +2979,7 @@ function makeVehicleMesh(kind) {
     return {g, deck: 1.0, enclosed: true, anim: t => { (g.userData.glows || []).forEach((sp, i) => sp.scale.setScalar(2 + Math.sin(t * 14 + i) * 0.35)); beacon.visible = Math.sin(t * 5) > 0; }, bob: t => 1.75 + Math.sin(t * 1.3) * 0.18};
   }
   // bateau : silhouette de galion (coque haute, château arrière, beaupré, trois mâts à voiles carrées) — l'avant est vers −z
-  const wood = 0x9b6a3e, dark = 0x5b3a22, deckC = 0xd8b98a, sailC = 0xfff6e0, trim = 0xffc933;
+  const BS = boatStyle(), wood = BS.hull, dark = new THREE.Color(BS.hull).multiplyScalar(0.58).getHex(), deckC = BS.deck, sailC = BS.sail, trim = BS.trim, BD = BS.deco || {};
   const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
   // coque : caisson principal, quille plus étroite, bande sombre et sabords
   add(B(3.0, 1.4, 6.4, wood), 0, 0.35, 0.2);
@@ -2996,7 +3011,16 @@ function makeVehicleMesh(kind) {
   });
   // nid-de-pie et fanion au sommet du grand mât
   const nest = add(CYL(0.42, 0.34, 0.32, dark, 10), 0, 1.02 + 7.2 * 0.86, 0.4);
-  void nest; const flag = add(B(0.9, 0.42, 0.04, 0xc0392b), 0.48, 1.02 + 7.2 + 0.1, 0.4);
+  void nest; const flag = add(B(0.9, 0.42, 0.04, BS.flag), 0.48, 1.02 + 7.2 + 0.1, 0.4);
+  // décorations achetées
+  if (BD.proue) { const neck = add(CYL(0.22, 0.32, 1.6, trim, 8), 0, 1.7, -5.55); neck.rotation.x = -0.7; const hd = add(B(0.5, 0.45, 0.9, trim), 0, 2.35, -6.2); hd.rotation.x = -0.2; [-1, 1].forEach(k => { const h2 = add(mesh(new THREE.ConeGeometry(0.07, 0.45, 5), trim), k * 0.18, 2.7, -5.95); h2.rotation.x = 0.6; add(SPH(0.06, 0xff4d2e, {basic: true}), k * 0.2, 2.45, -6.6); }); add(B(0.4, 0.12, 0.5, 0x1d1d28), 0, 2.15, -6.5); }
+  if (BD.canons) [-1, 1].forEach(k => { for (let i = 0; i < 3; i++) { const c = add(CYL(0.13, 0.16, 0.9, 0x2a2a32, 8), k * 1.85, 0.4, -1.3 + i * 1.25); c.rotation.z = Math.PI / 2; add(B(0.3, 0.3, 0.3, dark), k * 1.5, 0.4, -1.3 + i * 1.25); } });
+  if (BD.lanternes) { for (let i = 0; i < 9; i++) { const z = -4.6 + i * 0.6, y = 2.0 + 4.3 * (i / 8) - 1.6 * Math.sin(i / 8 * Math.PI); const l = add(SPH(0.12, [0xffd27a, 0xff8a3d, 0xff6b8a][i % 3], {basic: true}), 0.05, y, z); void l; } }
+  if (BD.boucliers) [-1, 1].forEach(k => { for (let i = 0; i < 5; i++) { const sh = add(CYL(0.32, 0.32, 0.07, [trim, BS.flag, BS.sail][i % 3], 12), k * 1.5, 1.25, -1.9 + i * 0.85); sh.rotation.z = Math.PI / 2; add(SPH(0.07, 0xc9cfda), k * 1.55, 1.25, -1.9 + i * 0.85); } });
+  if (BD.embleme) { const em = add(new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshLambertMaterial({color: BS.flag, side: THREE.DoubleSide})), 0, 1.02 + 7.2 * 0.36, 0.4 - 0.12 - 7.2 * 0.34 * 0.22 - 0.05); em.rotation.y = Math.PI; const em2 = add(B(0.5, 0.12, 0.02, trim), 0, 1.02 + 7.2 * 0.36, em.position.z - 0.02); em2.rotation.z = 0.78; const em3 = add(B(0.5, 0.12, 0.02, trim), 0, 1.02 + 7.2 * 0.36, em.position.z - 0.02); em3.rotation.z = -0.78; }
+  if (BD.pavillon) { add(CYL(0.04, 0.04, 1.3, dark, 5), 0, 3.0, 3.3); const pf = add(B(0.85, 0.55, 0.03, 0x1d1d28), 0.45, 3.4, 3.3); add(SPH(0.13, 0xffffff), 0.45, 3.45, 3.32); [-1, 1].forEach(k => { const bn = add(B(0.42, 0.06, 0.02, 0xffffff), 0.45, 3.25, 3.33); bn.rotation.z = k * 0.6; }); void pf; }
+  if (BD.coffres) [[-0.7, -1.2], [0.6, 0.6], [-0.5, 1.6]].forEach(([x, z]) => { add(B(0.6, 0.38, 0.42, 0x8b5a2b), x, 1.22, z); add(B(0.62, 0.08, 0.44, trim), x, 1.43, z); add(SPH(0.09, 0xffc933, {basic: true}), x, 1.5, z); });
+  if (BD.fanions) { for (let i = 0; i < 7; i++) { const z = 0.4 + (2.75 - 0.4) * (i / 6), y = 8.1 - 1.4 * (i / 6) - 0.4 * Math.sin(i / 6 * Math.PI); const f = add(mesh(new THREE.ConeGeometry(0.16, 0.38, 3), [0xc0392b, 0xffc933, 0x2f5fa8, 0x3f8a5a][i % 4]), 0, y - 0.22, z); f.rotation.x = Math.PI; } }
   // gréement : haubans entre les mâts, la proue et les flancs
   const lineMat = new THREE.LineBasicMaterial({color: 0x3a2a20});
   const rope = (a, b) => { const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]); g.add(new THREE.Line(geo, lineMat)); };
@@ -3006,6 +3030,7 @@ function makeVehicleMesh(kind) {
 }
 function makeBoat(z, kind) {
   const v = makeVehicleMesh(kind); v.g.position.set(0, v.bob(0), z); worldGroup.add(v.g);
+  if ((!kind || kind === 'boat') && S && boatStyle().name) addLabel(v.g, 10.5, '« ' + boatStyle().name.replace(/[<>&]/g, '') + ' »', 'portal');
   animated.push(t => { v.g.position.y = v.bob(t); v.anim(t); });
 }
 /* =========================================================
@@ -6752,6 +6777,7 @@ function runCommand(raw) {
     VERSIONS.slice(-4, -1).reverse().forEach(([v, t]) => log(`${v} : ${t}`, '#c9bfff'));
     log('Tout l’historique : Compte → Historique des versions', '#9fb0d0');
   }
+  else if (c === '/bateau') { openPanel('boatdeco'); return; }
   else if (c === '/forge') { if (!FORGE.game) openPanel('forge'); return; }
   else if (c === '/sac') { openPanel('bag'); return; }
   else if (c === '/armures') { FORGE.kind = 'armor'; openPanel('forge'); return; }
@@ -7830,8 +7856,20 @@ function renderPanel() {
     const inv = Object.entries(S.inv).filter(([, n]) => n > 0);
     h += inv.length ? inv.map(([k, n]) => `${ITEMS[k] || k} × <b>${n}</b>`).join(' · ') : 'Vide';
     h += '</div>';
+  } else if (panelOpen === 'boatdeco') {
+    title.textContent = 'Personnaliser ton bateau';
+    const BS = boatStyle();
+    h += `<small><b>Achète chaque couleur et chaque décoration une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les gratuitement quand tu veux. Celles marquées <b>${HOUSE_EDIT_PRICE}$</b> ne sont pas encore achetées. Renommer coûte ${HOUSE_EDIT_PRICE} $. Tu as <b>${fmtG(S.gold)} $</b>. Ton bateau t’attend au port de chaque île et t’emmène pendant les voyages.</small>`;
+    h += `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn alt" data-act="openboat">← Destinations</button></div>`;
+    h += `<div class="item"><label for="bName"><b>Nom du bateau</b></label><div class="row" style="gap:6px"><input id="bName" maxlength="24" value="${(BS.name || '').replace(/"/g, '&quot;')}" placeholder="Ex. La Perle des Îles" style="flex:1;min-width:0;height:40px;border:3px solid var(--ink);border-radius:10px;padding:0 8px;font:inherit" data-enter="#bNameGo"><button class="btn" id="bNameGo" data-act="bname">Renommer</button></div></div>`;
+    Object.entries(BOAT_COLORS).forEach(([k, [label, cols]]) => {
+      h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c2 => { const own = boatOwns(`bc:${k}:${c2}`); return `<button class="pfpic" style="position:relative;width:34px;background:#${c2.toString(16).padStart(6, '0')}" data-act="bstyle" data-k="${k}" data-c="${c2}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${BS[k] === c2}">${lockMark(own)}</button>`; }).join('')}</div></div>`;
+    });
+    h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(BOAT_DECOS).map(([k, n]) => `<button class="btn ${BS.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="bdeco" data-k="${k}" aria-pressed="${!!BS.deco[k]}">${BS.deco[k] ? '✓ ' : ''}${n}${boatOwns('bd:' + k) ? '' : ` · ${HOUSE_EDIT_PRICE} $`}</button>`).join('')}</div></div>`;
+    if (!(W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market)) h += '<small>Va au port d’une île pour voir ton bateau.</small>';
   } else if (panelOpen === 'boat') {
     title.textContent = 'Bateau — îles';
+    h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#eaf6ff"><b style="flex:1;min-width:180px">⛵ ${boatStyle().name ? '« ' + esc(boatStyle().name) + ' »' : 'Ton bateau'}</b><button class="btn" data-act="boatdeco">Personnaliser le bateau</button></div>`;
     h += `<small>Le bateau (ou le dirigeable) relie les îles principales des ${Object.keys(UNIVERSES).length} univers et l’île du boss. Les mondes s’ouvrent avec les portails de chaque île.</small><div class="grid">`;
     for (const id of BOAT_DESTS) {
       const w = WORLDS[id], here = worldId === id, ok = S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos';
@@ -7876,7 +7914,7 @@ function renderPanel() {
     h += sec2('Minerais', byUni(Object.keys(ORES), oreUni, id => c(`10 × ${ORES[id].name}`, '/give 10 ' + id, 1)));
     h += sec('Objets et ressources', Object.entries(ITEMS).map(([id, nm]) => c(`5 × ${nm}`, '/give 5 ' + id, 1)).concat([c('50 bois', '/give 50 bois', 1), c('50 pierre', '/give 50 pierre', 1)], Object.entries(WOODS).map(([k, w]) => c(`20 ${w.name}`, '/give 20 ' + k, 1)), [c('Pioche', '/give pioche', 1)]));
     h += sec2('Enchantements', byUni(Object.keys(ENCHANTS), id => ENCHANTS[id].uni, id => c(ENCHANTS[id].name, '/enchant ' + id, 1)), `S’applique à l’arme en main : ${WEAPONS[curWeaponId()].name}.`);
-    h += sec('Forge et sac à dos', [c('Ouvrir la forge', '/forge', 0), c('Forge : armures', '/armures', 0), c('Ouvrir le sac', '/sac', 0), c('Enlever l’armure', '/enleverarmure', 0), c('50 cristaux de la mine', '/give 50 cristal', 1)],
+    h += sec('Forge et sac à dos', [c('Personnaliser le bateau', '/bateau', 0), c('Ouvrir la forge', '/forge', 0), c('Forge : armures', '/armures', 0), c('Ouvrir le sac', '/sac', 0), c('Enlever l’armure', '/enleverarmure', 0), c('50 cristaux de la mine', '/give 50 cristal', 1)],
       `5 armes en main, 25 dans le sac. Forge : mini-jeu du marteau, ${FORGE_PERFECT} points = objet parfait.`);
     h += sec('Armures', Object.keys(FORGE_MATS).sort((a1, b1) => armorRed({m: a1}) - armorRed({m: b1})).flatMap(m => [c(`Armure complète ${FORGE_MATS[m].adj.m} (−${fmtPct(armorRed({m}))}/pièce)`, `/armurecomplete ${m === 'cristalmine' ? 'cristal' : m}`, 1), c(`… parfaite ★`, `/armurecomplete ${m === 'cristalmine' ? 'cristal' : m} parfaite`, 1)])
       .concat(Object.entries(ARMOR_SLOTS).map(([k, n]) => c(`${n} en cristal parfait`, `/armure ${k} cristal parfaite`, 1))),
@@ -8116,6 +8154,11 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'iroom') { decoRoom = b.dataset.k; renderPanel(); return; }
   else if (a === 'istyle') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k, c = +b.dataset.c; if (IN[k] === c) return; if (!icOwns(decoRoom, k, c) && !houseBuy(`ic:${k}:${c}`, 'cette couleur (pour toutes les pièces)')) return; IN[k] = c; restyleHouse(() => {}); return; }
   else if (a === 'ifurn') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k; if (!IN.furn[k] && !houseBuy(`f:${decoRoom}:${k}`, `le meuble « ${ROOMS[decoRoom].furn[k]} »`)) return; IN.furn[k] = !IN.furn[k]; restyleHouse(() => {}); return; }
+  else if (a === 'boatdeco') { openPanel('boatdeco'); return; }
+  else if (a === 'openboat') { openPanel('boat'); return; }
+  else if (a === 'bstyle') { const k = b.dataset.k, c2 = +b.dataset.c; if (boatStyle()[k] === c2) return; if (!boatBuy(`bc:${k}:${c2}`, 'cette couleur')) return; restyleBoat(st => { st[k] = c2; }); return; }
+  else if (a === 'bdeco') { const k = b.dataset.k; if (!boatStyle().deco[k] && !boatBuy('bd:' + k, `la décoration « ${BOAT_DECOS[k]} »`)) return; restyleBoat(st => { st.deco[k] = !st.deco[k]; }); return; }
+  else if (a === 'bname') { const v = ($('#bName').value || '').trim().slice(0, 24); if (v === (boatStyle().name || '')) return; if (v) { if (S.gold < HOUSE_EDIT_PRICE) { toast(`Il faut ${HOUSE_EDIT_PRICE} $ pour renommer le bateau`, '#ff9a8b'); return; } S.gold = Math.round((S.gold - HOUSE_EDIT_PRICE) * 100) / 100; refreshHud(true); } restyleBoat(st => { st.name = v; }); toast(v ? `Ton bateau s’appelle maintenant « ${v} »` : 'Nom du bateau effacé', '#7ee0a1'); return; }
   else if (a === 'hdecoin') { decoRoom = inMyHouse() ? curRoom() : 'salon'; openPanel('deco'); return; }
   else if (a === 'hstyle') { if (MP.visit) return; const k = b.dataset.k, c = +b.dataset.c; if (houseStyle()[k] === c) return; if (!houseBuy(`ec:${k}:${c}`, 'cette couleur')) return; restyleHouse(st => { st[k] = c; }); return; }
   else if (a === 'hdeco') { if (MP.visit) return; const k = b.dataset.k; if (!houseStyle().deco[k] && !houseBuy('d:' + k, `la décoration « ${HOUSE_DECOS[k]} »`)) return; restyleHouse(st => { st.deco[k] = !st.deco[k]; }); return; }
@@ -9064,9 +9107,10 @@ const VERSIONS = [
   ['1.71', 'Maison : au départ toutes les pièces ont les mêmes couleurs ; toutes les autres couleurs d’intérieur sont payantes (100 $, puis valables dans toutes les pièces)'],
   ['1.72', 'Île du Dragon (niveau 150) : île géante volcanique et Dragon Ancien réaliste (souffle de feu, coup de queue, envol et pluie de feu) ; récompense : Croc du Dragon Ancien'],
   ['1.73', 'Panneau des commandes mis à jour : forge, sac, armures (/armure, /armurecomplete), armes forgées (/forger), /maisontout, cristaux, Dragon'],
-  ['1.74', 'Armures dans tous les minerais (rubis, perle, jade, or, titane, astralite…) ; le Dragon Ancien a 15 attaques annoncées au sol']
+  ['1.74', 'Armures dans tous les minerais (rubis, perle, jade, or, titane, astralite…) ; le Dragon Ancien a 15 attaques annoncées au sol'],
+  ['1.75', 'Bateau personnalisable : couleurs (coque, pont, voiles, dorures, drapeau), décorations et nom, achetés une fois (100 $)']
 ];
-const GAME_VERSION = '1.74'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.75'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -9436,7 +9480,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
-const SAVE_MAPS = ['forged', 'armors', 'armor', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
+const SAVE_MAPS = ['forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
