@@ -69,7 +69,18 @@ class MultiplayerTest extends TestCase
         $this->as($a)->getJson('/api/mp/sessions')->assertJsonPath('current.public', true)->assertJsonPath('sessions.0.id', $s['id']);
     }
 
-    public function test_45_joueurs_maximum_par_session(): void
+    public function test_etat_trop_gros_garde_la_tenue(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $fx = array_fill(0, 60, ['k' => 'atk', 'st' => 'slashR', 'w' => 'epee', 'i' => 1, 'x' => 1.5, 'z' => 2.5, 'r' => 0.3, 'pad' => str_repeat('a', 200)]);
+        $this->sync($a, 'plaines', ['o' => 'paille', 'ss' => 2, 'ar' => 'casque:rubis:1', 'w' => 'epee', 'fx' => $fx]);
+        $this->sync($b, 'plaines')->assertJsonPath('players.0.o', 'paille')->assertJsonPath('players.0.ss', 2)->assertJsonPath('players.0.ar', 'casque:rubis:1')->assertJsonMissingPath('players.0.fx');
+    }
+
+        public function test_45_joueurs_maximum_par_session(): void
     {
         $owner = $this->player('Chef');
         $s = $this->as($owner)->postJson('/api/mp/hello')->json('session');

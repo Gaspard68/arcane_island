@@ -388,9 +388,14 @@ class MultiplayerController extends Controller
         $now = self::nowMs();
         $state = $data['state'] ?? [];
         $encoded = json_encode($state);
-        if (strlen($encoded) > 4000) {
-            $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max']));
+        if (strlen($encoded) > 8000) {
+            // trop gros : on enlève d'abord les effets d'attaque, mais on garde toujours l'apparence (tenue, transformation, armure, arme)
+            unset($state['fx'], $state['wd']);
             $encoded = json_encode($state);
+            if (strlen($encoded) > 8000) {
+                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand']));
+                $encoded = json_encode($state);
+            }
         }
 
         DB::table('mp_presence')->updateOrInsert(['user_id' => $me->id], [
