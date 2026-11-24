@@ -389,6 +389,7 @@ const WEAPONS = {
   baton_braise:{name:'Bâton de braise',type:'staff',icon:'staff',dmg:110,mana:14,cd:0.55,speed:20,color:0xff7a3d,effect:'burn',quest:true},
   trident_marees:{name:'Trident des marées',type:'staff',icon:'staff',dmg:75,mana:12,cd:0.5,speed:22,color:0x4fd8ff,effect:'wave',quest:true},
   sceptre_stellaire:{name:'Sceptre stellaire',type:'staff',icon:'staff',dmg:320,mana:16,cd:0.5,speed:26,color:0xc9bfff,effect:'pierce',quest:true},
+  disque:{name:'Disque',type:'melee',icon:'disc',dmg:42,range:12.5,arc:6.3,cd:0.8,color:0x5ff0ff,uni:'origine',price:3500,glow:true,disc:true,special:{name:'Lancer du disque',type:'disc'}},
   grimoire:{name:'Grimoire du Néant',type:'book',icon:'book',dmg:0,range:4.5,arc:2.6,cd:0.55,color:0x3b2a66,quest:true}
 };
 const ORES = {fer:{name:'Fer',color:0xb7b7c2},mithril:{name:'Mithril',color:0x8fe3ff},ambre:{name:'Ambre',color:0xffa63d},titane:{name:'Titane stellaire',color:0xdfe6ff},cristal:{name:'Cristal de nébuleuse',color:0xff7ad9},matiere:{name:'Matière noire',color:0x4b3a86},perle:{name:'Perle des abysses',color:0xe8f4ff},rubis:{name:'Rubis du désert',color:0xe0115f},etherite:{name:'Éthérite',color:0xbfe8ff},or:{name:'Or des pharaons',color:0xffd700},astralite:{name:'Astralite',color:0xfff27a}};
@@ -535,7 +536,7 @@ const SPECIALS = {
   seigneur:{name:'Jugement du tonnerre',type:'bolt',n:8,mult:2.4,color:0xfff27a},
   titan:{name:'Colère du Titan',type:'shock',r:10,mult:3.0,fx:'lift',color:0xffc933}
 };
-const SP_CD = {shock: 3.5, charge: 2.5, breath: 3, volley: 2.5, bolt: 4, pull: 4, heal: 6}; // temps de recharge (s), divisés par 2
+const SP_CD = {disc: 0.5, shock: 3.5, charge: 2.5, breath: 3, volley: 2.5, bolt: 4, pull: 4, heal: 6}; // temps de recharge (s), divisés par 2
 const SP_DESC = {shock: 'onde de choc autour de vous', charge: 'ruée en avant à travers les ennemis', breath: 'souffle en cône devant vous', volley: 'tir de projectiles', bolt: 'frappe les ennemis proches', pull: 'attire les ennemis vers vous', heal: 'soigne'};
 const SP_FX = {burn: 'brûle', slow: 'ralentit', root: 'immobilise', blind: 'aveugle', lift: 'projette en l’air', push: 'repousse'};
 function spDesc(id) { const sp = SPECIALS[id]; if (!sp) return ''; let d = SP_DESC[sp.type]; if (sp.type === 'heal') d += ` ${Math.round(sp.heal * 100)} % de vie`; else d += sp.fx ? `, ${SP_FX[sp.fx]}` : ''; if (sp.heal && sp.type !== 'heal') d += `, soigne ${Math.round(sp.heal * 100)} %`; return `${sp.name} : ${d} (recharge ${String(SP_CD[sp.type]).replace(".", ",")} s)`; }
@@ -985,6 +986,7 @@ QUESTS.code = {name: 'Le Sabre du code source', desc: 'Vaincre 2 IA rebelles (Co
 Object.assign(MINIGAMES, {debug: {name: 'Chasse aux bugs', type: 'catch', color: '#39ff88'}, binaire: {name: 'Code binaire', type: 'memory'}});
 QUESTS.grimoire.desc = `Réussir 5 des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes.`;
 const ICONS = {
+  disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
   pick:'<path d="M4 20L16 8"/><path d="M10 4c5 0 9 2 11 6"/><path d="M10 4c2 4 4 8 4 12"/>',
   sword:'<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>',
@@ -1248,6 +1250,9 @@ function makeWeaponMesh(id) {
     if (/vapeur/.test(nm)) [0.35, 0.55].forEach(y => add(CYL(0.06, 0.06, 0.05, 0xc9864a, 10), 0, y, 0.08));
     if (/tesla/.test(nm)) [0.4, 0.6, 0.8].forEach(y => { const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 6, 14), M(0x5ff0ff, {basic: true})), 0, y, 0.08); ring.rotation.x = Math.PI / 2; });
     const tip = new THREE.Object3D(); add(tip, 0, 0.25 + L, 0.08); ud.tip = tip;
+  } else if (w.disc) {
+    ud.kind = 'axe'; ud.rest = 0.3; ud.strike = 1.4;
+    const dm = makeDiscMesh(w.color); dm.rotation.x = Math.PI / 2; add(dm, 0, 0.35, 0.05);
   } else if (w.icon === 'star') {
     ud.kind = 'axe'; ud.rest = 0.3; ud.strike = 1.4;
     for (let i = 0; i < 3; i++) { const st = add(new THREE.Group(), 0, 0.05 + i * 0.06, 0); [0, 1].forEach(j => { const bl = B(0.34, 0.03, 0.08, w.color); bl.rotation.y = j * Math.PI / 2 + Math.PI / 4; st.add(bl); }); }
@@ -2641,7 +2646,7 @@ function clearLabels() { labels.forEach(l => l.el.remove()); labels = []; }
 function clearWorld() {
   scene.remove(worldGroup); worldGroup = new THREE.Group(); scene.add(worldGroup);
   enemies = []; oreNodes = []; interactables = []; portals = []; colliders = []; animated = []; harvest = [];
-  projectiles.forEach(p => scene.remove(p.mesh)); projectiles = [];
+  projectiles.forEach(p => scene.remove(p.mesh)); projectiles = []; if (typeof DISC !== 'undefined') discReset();
   fxs.forEach(f => scene.remove(f.mesh)); fxs = [];
   dmgs.forEach(d => d.el.remove()); dmgs = [];
   clearLabels();
@@ -4280,6 +4285,7 @@ const levelBonus = () => S.level * 0.1; // niveau × 0,1 = dégâts ajoutés aux
 const forceBonus = () => S.power * 0.05; // la force × 0,05 = dégâts ajoutés aux dégâts de l'arme
 const curWeaponId = () => S.weapons[clamp(S.slot, 0, S.weapons.length - 1)];
 function equip() {
+  if (typeof DISC !== 'undefined' && DISC.out) discReset();
   if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
   weaponMesh = makeWeaponMesh(curWeaponId()); (weaponMesh.userData.left ? P.handL : P.hand).add(weaponMesh);
   weaponMesh.rotation.x = weaponMesh.userData.rest; wristK = 0; bowDraw = 0;
@@ -4362,6 +4368,7 @@ function mountSpecial() {
   }
   if (player.hug) return;
   if (player.spCd > 0) { toast(`${sp.name} : encore ${Math.ceil(player.spCd)} s`); return; }
+  if (sp.type === 'disc') { if (!DISC.out) { throwDisc(); player.spCd = SP_CD.disc; } else discReturn(); updateSpBtn(); return; }
   player.spCd = SP_CD[sp.type]; player.combatT = 4; sfx('special');
   const base = spBase() * (sp.mult || 0), f = forward(), px = player.pos.x, pz = player.pos.z;
   if (IS_TOUCH || !mouse.active) { const t = nearestEnemy(14); if (t) { player.rot = Math.atan2(t.pos.x - px, t.pos.z - pz); f.copy(forward()); } }
@@ -4686,6 +4693,7 @@ function atkStyle(w) {
 function attack() {
   if (player.atkCd > 0 || player.pending) return;
   const id = curWeaponId(), w = WEAPONS[id];
+  if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
   if (IS_TOUCH || !mouse.active) { const t = nearestEnemy(9); if (t) player.rot = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z); }
   if (w.type === 'staff') {
     if (S.mana < w.mana) { toast('Pas assez de mana'); player.atkCd = 0.3; return; }
@@ -4702,7 +4710,7 @@ function releaseAttack(id, w, style) {
   sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing');
   const f = forward(), col = w.type === 'book' ? 0xb48cff : (S.enchants[id] ? new THREE.Color(ENCHANTS[S.enchants[id]].color).getHex() : (w.glow ? w.color : 0xffffff));
   if (w.type === 'melee' || w.type === 'book') {
-    if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range); else slashArc(style, w.range, w.arc, col);
+    if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range); else slashArc(style, w.range, w.arc, col);
     let hits = 0;
     for (const e of enemies) {
       if (e.dead) continue;
@@ -4733,6 +4741,80 @@ function releaseAttack(id, w, style) {
 }
 /* ---------- effets d'attaque ---------- */
 const ADD = THREE.AdditiveBlending;
+/* =========================================================
+   LE DISQUE : coup circulaire tout autour du joueur (5 m de portée),
+   et lancer (spécial, G) : il rebondit d'ennemi en ennemi puis revient
+   après 5 rebonds, ou s'il n'a rien touché pendant 5 secondes
+   ========================================================= */
+const METRE = 2.5; // un personnage mesure 1 m = 2,5 unités du jeu
+var DISC = {out: null, R: 5 * METRE, bounces: 5, idle: 5, speed: 26, back: 30};
+function discSpinFx(range, color) {
+  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = 1.0 + (player.riding ? 1 : 0); scene.add(g);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(range * 0.55, range, 64), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
+  const edge = new THREE.Mesh(new THREE.RingGeometry(range * 0.94, range, 64), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
+  [ring, edge].forEach(m => { m.rotation.x = -Math.PI / 2; g.add(m); });
+  const disc = makeDiscMesh(color); disc.scale.setScalar(1.6); g.add(disc);
+  fxs.push({mesh: g, mat: ring.material, life: 0.35, max: 0.35, upd: p => { const e = 1 - Math.pow(1 - p, 3); const k = 0.25 + e * 0.75; ring.scale.set(k, k, 1); edge.scale.set(k, k, 1); ring.material.opacity = 0.45 * (1 - p); edge.material.opacity = 0.9 * (1 - p); disc.position.set(Math.sin(e * Math.PI * 2) * range * k * 0.9, 0.2, Math.cos(e * Math.PI * 2) * range * k * 0.9); disc.rotation.y = p * 30; }});
+  spRing(player.pos.x, player.pos.z, range, color, 0.4);
+}
+function makeDiscMesh(color) {
+  const g = new THREE.Group();
+  const body = CYL(0.42, 0.42, 0.06, 0xd8dcf5, 24); g.add(body);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 28), M(color, {basic: true})); rim.rotation.x = Math.PI / 2; g.add(rim);
+  const hub = CYL(0.14, 0.14, 0.1, color, 16, {basic: true}); g.add(hub);
+  for (let i = 0; i < 6; i++) { const t = B(0.16, 0.05, 0.08, 0xffffff); const a = i / 6 * Math.PI * 2; t.position.set(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5); t.rotation.y = -a + 0.6; g.add(t); }
+  return g;
+}
+function throwDisc() {
+  const id = curWeaponId(), w = WEAPONS[id];
+  if (DISC.out) { toast('Le disque n’est pas encore revenu', '#ff9a8b'); return; }
+  if (IS_TOUCH || !mouse.active) { const t = nearestEnemy(DISC.R * 2); if (t) player.rot = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z); }
+  const f = forward(), m = makeDiscMesh(w.color); m.scale.setScalar(1.5);
+  m.position.copy(player.pos).addScaledVector(f, 1.2); m.position.y = 1.3 + (player.riding ? 1 : 0); scene.add(m);
+  const gl = glowSprite(w.color, 2.2); m.add(gl);
+  DISC.out = {mesh: m, id, w, dir: f.clone(), bounces: 0, idle: 0, t: 0, back: false, last: null, hitBack: new Set(), trail: 0};
+  if (weaponMesh) weaponMesh.visible = false;
+  player.atkStyle = 'slashR'; player.atkDur = ATK_DUR.slashR; player.atkT = 0; player.lastAtk = time; player.combatT = 4;
+  sfx('swing'); sfx('special');
+}
+function discReturn() { if (DISC.out) DISC.out.back = true; }
+function discCaught() { if (!DISC.out) return; scene.remove(DISC.out.mesh); DISC.out = null; if (weaponMesh) weaponMesh.visible = true; sfx('chest', 0.05); }
+function discReset() { if (DISC.out) { scene.remove(DISC.out.mesh); DISC.out = null; } if (weaponMesh) weaponMesh.visible = true; }
+function discTick(dt) {
+  const D = DISC.out; if (!D) return;
+  const m = D.mesh, pos = m.position; D.t += dt; D.idle += dt; m.rotation.y += dt * 22;
+  // trace lumineuse
+  if ((D.trail -= dt) <= 0) { D.trail = 0.04; sparks(pos.clone(), D.w.color, 1, 0); }
+  if (D.back || D.idle >= DISC.idle || D.t > 20) D.back = true;
+  if (D.back) {
+    const to = new THREE.Vector3(player.pos.x - pos.x, 0, player.pos.z - pos.z), d = to.length();
+    if (d < 1.2 || D.t > 25) { discCaught(); return; }
+    to.normalize(); pos.addScaledVector(to, Math.min(d, DISC.back * dt)); pos.y += ((1.3 + (player.riding ? 1 : 0)) - pos.y) * Math.min(1, dt * 6);
+    // il frappe aussi les ennemis qu'il traverse en revenant
+    for (const e of enemies) { if (e.dead || D.hitBack.has(e)) continue; if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < 0.9 + 0.6 * e.def.size) { D.hitBack.add(e); hitEnemy(e, D.w, D.id, to.clone()); } }
+    return;
+  }
+  pos.addScaledVector(D.dir, DISC.speed * dt);
+  let bounced = false;
+  // ennemi touché : dégâts puis rebond vers l'ennemi le plus proche (dans les 5 m)
+  for (const e of enemies) {
+    if (e.dead || e === D.last) continue;
+    if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) > 0.9 + 0.6 * e.def.size) continue;
+    hitEnemy(e, D.w, D.id, D.dir.clone()); D.last = e; D.idle = 0; bounced = true;
+    let next = null, nd = DISC.R;
+    for (const o of enemies) { if (o.dead || o === e) continue; const d2 = Math.hypot(o.pos.x - pos.x, o.pos.z - pos.z); if (d2 < nd) { nd = d2; next = o; } }
+    if (next) D.dir.set(next.pos.x - pos.x, 0, next.pos.z - pos.z).normalize();
+    else { const a = Math.atan2(-D.dir.x, -D.dir.z) + (Math.random() - 0.5) * 1.6; D.dir.set(Math.sin(a), 0, Math.cos(a)); }
+    break;
+  }
+  // rebond sur le bord de l'île et sur les obstacles
+  if (!bounced) {
+    const pd = Math.hypot(pos.x, pos.z);
+    if (pd > R - 0.5) { const n = new THREE.Vector3(pos.x / pd, 0, pos.z / pd); D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); pos.x = n.x * (R - 0.6); pos.z = n.z * (R - 0.6); bounced = true; D.last = null; }
+    else for (const c of colliders) { if (!c.r) continue; const dx = pos.x - c.x, dz = pos.z - c.z, dd = Math.hypot(dx, dz); if (dd < c.r + 0.3 && dd > 0.001) { const n = new THREE.Vector3(dx / dd, 0, dz / dd); if (D.dir.dot(n) < 0) { D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); bounced = true; D.last = null; } break; } }
+  }
+  if (bounced) { D.bounces++; sparks(pos.clone(), 0xffffff, 6, 0); sfx('hit', 0.05); if (D.bounces >= DISC.bounces) D.back = true; }
+}
 function slashArc(style, range, arc, color) {
   const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = (style === 'overhead' ? 0.2 : 1.05) + (player.riding ? 1 : 0); g.rotation.y = player.rot; scene.add(g);
   const vertical = style === 'overhead' || style === 'chop';
@@ -5678,6 +5760,7 @@ function renderPanel() {
     <div class="item"><b>Arène</b><small>Île géante accessible en bateau. Il n’y a rien dessus, seulement un décor chaotique : fissures de lave, cratères, rochers déchiquetés, piliers brisés, armes géantes plantées dans le sol, arbres morts, rochers qui flottent et colonnes de fumée.</small></div>
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
+    <div class="item"><b>Le Disque</b><small>Arme de l’univers Origine (forge, 3 500 $). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance : il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Il frappe aussi en revenant. Rappuie pour le rappeler plus tôt.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
     <div class="item"><b>Intérieur de ta maison</b><small>Une fois la porte construite, entre dans ta maison : dors dans ton lit, et utilise le chevalet « Décorer » (ou le bouton dans le chantier) pour choisir la couleur des murs, du plancher et du tapis, et les meubles : table, canapé, cheminée, bibliothèque, plantes, aquarium, tableau, piano (on peut en jouer), armure, cristal magique, étagère de potions, lustre.</small></div>
     <div class="item"><b>Personnaliser ta maison</b><small>Dans le chantier de ta maison (une fois les murs construits) : choisis les couleurs des murs, rondins, étage, toit et porte, donne un nom à ta maison (affiché au-dessus) et ajoute des décorations : jardinières, lanternes, drapeau, banc, boîte aux lettres, statue dorée, guirlande lumineuse, citrouilles, grand arbre.</small></div>
@@ -6373,6 +6456,7 @@ function update(dt) {
   // minerais
   for (const h of harvest) { if (h.shake > 0) { h.shake -= dt; h.obj.rotation.z = h.rz + Math.sin(h.shake * 60) * 0.06; if (h.shake <= 0) h.obj.rotation.z = h.rz; } if (h.respawn > 0) { h.respawn -= dt; if (h.respawn <= 0) { h.obj.visible = true; h.col.r = h.r0; h.hp = h.max; } } }
   for (const o of oreNodes) if (o.respawn > 0) { o.respawn -= dt; if (o.respawn <= 0) o.g.visible = true; }
+  discTick(dt);
   // projectiles
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i]; p.life -= dt; p.mesh.position.addScaledVector(p.vel, dt);
