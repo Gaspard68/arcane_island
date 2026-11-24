@@ -6619,8 +6619,8 @@ window.addEventListener('keydown', e => {
   if (k === 'enter' || k === '/') { openChat(k === '/' ? '/' : ''); e.preventDefault(); return; }
   if (panelOpen || mgOpen) return;
   keys[k] = true;
-  if (k === ' ') { atkHeld = true; e.preventDefault(); }
-  if (k === 'x' || k === 'shift') { if (!e.repeat) tryJump(); }
+  if (k === ' ' || k === 'shift') { e.preventDefault(); if (!e.repeat) tryJump(); } // 1.81 : Espace = sauter
+  if (k === 'x') atkHeld = true; // X (ou clic) = attaquer
   if (k === 'e') interact();
   if (k === 'm') { AU.mute = !AU.mute; audioSave(); toast(AU.mute ? 'Son coupé (M)' : 'Son activé (M)', '#c9bfff'); }
   if (k === 'r') setRiding(!player.riding);
@@ -6636,7 +6636,7 @@ window.addEventListener('keydown', e => {
   if (k === 'p') openMpPanel();
   if (/^[1-5]$/.test(k) && +k <= handCount()) { S.slot = +k - 1; equip(); }
 });
-window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') atkHeld = false; });
+window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'x') atkHeld = false; });
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
 canvas.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.active = true; } });
 window.addEventListener('mouseup', () => mouse.down = false);
@@ -8089,7 +8089,7 @@ function renderPanel() {
       : `<div class="item" style="background:#fff0f0"><b>Supprimer le compte</b><small>Efface ton compte en ligne et ta partie du serveur, puis libère ton pseudo.</small><button class="btn red" data-act="delask" style="align-self:flex-start">Supprimer mon compte…</button></div>`;
   } else if (panelOpen === 'help') {
     title.textContent = 'Comment jouer';
-    h += `<div class="item"><b>PC</b><small>ZQSD / WASD / flèches : bouger · Flèche haut : aller vers la souris · Flèche bas : s’éloigner de la souris · Souris : viser · Clic ou Espace : attaquer · 1–9 : armes · E : interagir / câlin pour apprivoiser · R : monture (ou fermer la fenêtre ouverte) · G : attaque spéciale de la monture · F : voler · H : potion · Entrée : chat · I / J / B : sac, quêtes, écurie · Molette : zoom</small></div>
+    h += `<div class="item"><b>PC</b><small>ZQSD / WASD / flèches : bouger · Flèche haut : aller vers la souris · Flèche bas : s’éloigner de la souris · Souris : viser · Clic ou X : attaquer · Espace ou Maj : sauter (monter sur les rochers) · 1–5 : armes · E : interagir / câlin pour apprivoiser · R : monture (ou fermer la fenêtre ouverte) · G : attaque spéciale de la monture · F : voler · H : potion · Entrée : chat · I / J / B : sac, quêtes, écurie · Molette : zoom</small></div>
     <div class="item"><b>Mobile</b><small>Joystick à gauche · Attaque (visée auto) · Action · Monture · Potion · Voler · Spécial (attaque de la monture) · bouton / pour le chat</small></div>
     <div class="item"><b>Commandes</b><small>Bouton « Commandes » (touche C) : toutes les commandes en un clic, rangées par univers, avec une recherche. Au chat : /aide · /activate · /desactivate · /vip · /argent100 · /power100 · /niveau30 · /give &lt;objet&gt; · /give epee niv 5 · /give armes niv 10 · /armeniv5 · /combiner · /give tout · /give 50 minerais · /give monture tout · /tp &lt;monde&gt; · /mondes · /boss · /soin · /enchant &lt;nom&gt; · /compte · /reinitialiser</small></div>
     <div class="item"><b>Construire ta maison</b><small>Sur l’île Base, le panneau « Chantier » (ou /maison) permet de construire une maison en 8 étapes : fondations, murs, toit, porte et fenêtres (pour te reposer), cheminée, étage, balcon doré, jardin et fontaine. Chaque étape coûte du bois, de la pierre, des minerais, de l’argent ou des potions.</small></div>
@@ -9144,9 +9144,10 @@ const VERSIONS = [
   ['1.77', 'Le Roi Titan a 91 392 points de vie'],
   ['1.78', 'Nouvelle vue « vue du dragon » (V) : caméra derrière le personnage, tournée avec ← →'],
   ['1.79', 'Île du Dragon : la vue de haut est la même que sur les autres îles (la vue du dragon reste au choix avec V)'],
-  ['1.80', 'Les autres joueurs voient le halo Super Saiyan ; on peut sauter (X, Maj ou bouton Saut) et monter sur les rochers']
+  ['1.80', 'Les autres joueurs voient le halo Super Saiyan ; on peut sauter (X, Maj ou bouton Saut) et monter sur les rochers'],
+  ['1.81', 'Espace sert maintenant à sauter ; on attaque avec le clic ou X']
 ];
-const GAME_VERSION = '1.80'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.81'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
