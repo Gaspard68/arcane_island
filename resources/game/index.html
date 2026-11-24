@@ -2181,12 +2181,16 @@ const player = {pos: new THREE.Vector3(0, 0, 2), rot: Math.PI, vel: new THREE.Ve
 const P = makeHumanoid({skin: 0xf5c99b, shirt: 0x7b6cff, pants: 0x2e3561, hair: 0x5a3a22});
 /* vue à la première personne (V ou bouton « Vue ») : on regarde par les yeux du personnage */
 const VIEW_KEY = 'arcaneIsles.view.v1';
-let fpv = false, fpvPitch = 0; try { fpv = localStorage.getItem(VIEW_KEY) === 'fp'; } catch (e) {}
+// vues : de haut (par défaut) → 1re personne → vue du dragon (caméra derrière le personnage, qui tourne avec ← →) → de haut
+let fpv = false, tpv = false, tpYaw = 0, fpvPitch = 0; try { const v0 = localStorage.getItem(VIEW_KEY); fpv = v0 === 'fp'; tpv = v0 === 'tp'; } catch (e) {}
+const viewBtnText = () => { const n = fpv ? 'Vue du dragon' : tpv ? 'Vue de haut' : '1re personne'; return IS_TOUCH ? n : n + ' (V)'; };
 function toggleView() {
-  fpv = !fpv; fpvPitch = 0; try { localStorage.setItem(VIEW_KEY, fpv ? 'fp' : 'top'); } catch (e) {}
+  if (!fpv && !tpv) fpv = true; else if (fpv) { fpv = false; tpv = true; tpYaw = player.rot + Math.PI; } else tpv = false;
+  fpvPitch = 0; try { localStorage.setItem(VIEW_KEY, fpv ? 'fp' : tpv ? 'tp' : 'top'); } catch (e) {}
   if (!fpv && document.pointerLockElement) document.exitPointerLock();
-  const b = document.getElementById('bView'); if (b) b.textContent = fpv ? (IS_TOUCH ? 'Vue de haut' : 'Vue de haut (V)') : (IS_TOUCH ? '1re personne' : '1re personne (V)');
-  toast(fpv ? (IS_TOUCH ? 'Vue à la 1re personne : joystick haut/bas pour avancer, gauche/droite pour tourner' : 'Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger') : 'Vue de haut', '#c9bfff');
+  const b = document.getElementById('bView'); if (b) b.textContent = viewBtnText();
+  toast(fpv ? (IS_TOUCH ? 'Vue à la 1re personne : joystick haut/bas pour avancer, gauche/droite pour tourner' : 'Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger')
+    : tpv ? (IS_TOUCH ? 'Vue du dragon : la caméra suit ton personnage par derrière' : 'Vue du dragon : caméra derrière toi, flèches ← → pour la tourner, ZQSD pour bouger') : 'Vue de haut', '#c9bfff');
 }
 const playerGroup = new THREE.Group(); playerGroup.add(P.g); scene.add(playerGroup);
 const aura = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 28), new THREE.MeshBasicMaterial({color: 0xffc933, transparent: true, opacity: 0.6, side: THREE.DoubleSide}));
@@ -7764,7 +7768,7 @@ function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if 
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
-$('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = fpv ? (IS_TOUCH ? 'Vue de haut' : 'Vue de haut (V)') : (IS_TOUCH ? '1re personne' : '1re personne (V)');
+$('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = viewBtnText();
 function costHtml(price, ore) {
   let s = `<b style="color:#b8860b">${fmt(price)} $</b>`;
   if (ore) for (const [k, n] of Object.entries(ore)) s += ` + ${n} ${ORES[k].name} <small>(vous : ${S.ores[k] || 0})</small>`;
@@ -8783,6 +8787,12 @@ function update(dt) {
       player.rot += turn * 2.4 * dt;
       const sn = Math.sin(player.rot), cs = Math.cos(player.rot);
       mx = fw * sn - st * cs; mz = fw * cs + st * sn;
+    } else if (tpv) { // vue du dragon : ← → tournent la caméra, ZQSD (et joystick) bougent par rapport à la caméra
+      const turn = (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0); tpYaw += turn * 2.2 * dt;
+      mx = (keys['d'] ? 1 : 0) - (keys['q'] || keys['a'] ? 1 : 0) + (joy.active ? joy.x : 0);
+      mz = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) + (joy.active ? joy.y : 0);
+      const c = Math.cos(tpYaw), s2 = Math.sin(tpYaw), rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
+      if (IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
     } else if (W && W.boss === 'dragon_ancien' && (mx || mz)) { // île du Dragon : les touches suivent la caméra qui tourne
       const cy = Math.atan2(camera.position.x - camLook.x, camera.position.z - camLook.z), c = Math.cos(cy), s2 = Math.sin(cy);
       const rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
@@ -8932,7 +8942,9 @@ function update(dt) {
   const look = P.g.getWorldPosition(tmpEye); look.y += 1.2;
   const drg = W && W.boss === 'dragon_ancien' ? enemies.find(e => e.D && !e.dead) : null;
   let off;
-  if (drg) { // île du Dragon : derrière le joueur, dans l'axe du dragon géant
+  if (tpv) { // vue du dragon : derrière le personnage, plus bas pour voir loin devant
+    camOff.set(Math.sin(tpYaw) * 22 * camZoom, 7 * camZoom + (drg ? drg.pos.y * 0.3 : 0), Math.cos(tpYaw) * 22 * camZoom); off = camOff;
+  } else if (drg) { // île du Dragon : derrière le joueur, dans l'axe du dragon géant
     const dx = player.pos.x - drg.pos.x, dz = player.pos.z - drg.pos.z, dl = Math.hypot(dx, dz) || 1;
     const want = new THREE.Vector3(dx / dl * 24 * camZoom, 6.5 * camZoom + drg.pos.y * 0.3, dz / dl * 24 * camZoom);
     camOff.lerp(want, 1 - Math.pow(0.05, dt)); off = camOff;
@@ -9111,9 +9123,10 @@ const VERSIONS = [
   ['1.74', 'Armures dans tous les minerais (rubis, perle, jade, or, titane, astralite…) ; le Dragon Ancien a 15 attaques annoncées au sol'],
   ['1.75', 'Bateau personnalisable : couleurs (coque, pont, voiles, dorures, drapeau), décorations et nom, achetés une fois (100 $)'],
   ['1.76', 'Caméra : le personnage reste toujours au centre de l’écran'],
-  ['1.77', 'Le Roi Titan a 91 392 points de vie']
+  ['1.77', 'Le Roi Titan a 91 392 points de vie'],
+  ['1.78', 'Nouvelle vue « vue du dragon » (V) : caméra derrière le personnage, tournée avec ← →']
 ];
-const GAME_VERSION = '1.77'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.78'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
