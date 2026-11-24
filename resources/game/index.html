@@ -5847,11 +5847,14 @@ function buildMineInterior() {
   animated.push(t => { const y = 1.8 + Math.sin(t * 0.4) * 1.6; bucket.position.y = y; rope.scale.y = (4.4 - y) / 4; rope.position.y = (4.4 + y) / 2; });
   // grotte de cristaux lumineux (nord-est)
   const cx = 26 * MK, cz = -22 * MK;
-  for (let i = 0; i < 40; i++) { const a = rand() * 6.28, d = rand() * 11, s = 0.5 + rand() * 1.6, col = [0x8fe3ff, 0xff7ad9, 0xb48cff, 0xfff27a][i % 4];
-    const cr = add(mesh(new THREE.OctahedronGeometry(s, 0), col, {basic: true, transparent: true, opacity: 0.85}), cx + Math.cos(a) * d, s * 1.2, cz + Math.sin(a) * d); cr.scale.y = 2.2; cr.rotation.set((rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.6);
+  // cristal cassable (pioche ou disque) : donne la ressource « cristal », plus de coups pour les gros
+  const crystal = (x, z, s, col, i) => {
+    const cr = add(mesh(new THREE.OctahedronGeometry(s, 0), col, {basic: true, transparent: true, opacity: 0.85}), x, s * 1.2, z); cr.scale.y = 2.2; cr.rotation.set((rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.6);
     let glow = null; if (i % 3 === 0) { const g = glowSprite(col, s * 4); g.position.copy(cr.position); worldGroup.add(g); glow = g; animated.push(t => { g.material.opacity = 0.5 + Math.sin(t * 1.5 + i) * 0.3; }); }
-    // cristal cassable (pioche ou disque) : donne la ressource « cristal », plus de coups pour les gros
-    harv(cr, cr.position.x, cr.position.z, 'cristalmine', s * 0.7); const hc = harvest[harvest.length - 1]; hc.hp = hc.max = 3 + Math.round(s * 2); hc.color = col; hc.extra = glow; }
+    harv(cr, x, z, 'cristalmine', s * 0.7); const hc = harvest[harvest.length - 1]; hc.hp = hc.max = 3 + Math.round(s * 2); hc.color = col; hc.extra = glow;
+  };
+  const CRY = [0x8fe3ff, 0xff7ad9, 0xb48cff, 0xfff27a];
+  for (let i = 0; i < 90; i++) { const a = rand() * 6.28, d = 2 + rand() * 14, s = 0.5 + rand() * 1.6; crystal(cx + Math.cos(a) * d, cz + Math.sin(a) * d, s, CRY[i % 4], i); } // 1.86 : grotte plus fournie (40 → 90)
   { const pl = new THREE.PointLight(0xb48cff, 1.4, 34); pl.position.set(cx, 3, cz); worldGroup.add(pl); }
   addLabel(add(new THREE.Group(), cx, 0, cz + 12), 3.5, 'Grotte de cristal', 'portal'); clear.push({x: cx, z: cz, r: 13});
   // lac souterrain (ouest)
@@ -5875,6 +5878,10 @@ function buildMineInterior() {
   // filons de minerai de tous les univers et rochers de pierre
   const oreKeys = Object.keys(ORES);
   for (let i = 0; i < 180; i++) { const p = freeSpot(rand, 6, R - 3, clear); makeOreNode(p.x, p.z, oreKeys[i % oreKeys.length]); }
+  // 1.86 : petits amas de cristaux un peu partout dans la mine (12 amas de 6 à 9 cristaux, chacun éclairé)
+  for (let k = 0; k < 12; k++) { const c0 = freeSpot(rand, 20, R - 10, clear), col = CRY[k % 4], n = 6 + Math.floor(rand() * 4);
+    for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = rand() * 3.2; crystal(c0.x + Math.cos(a) * d, c0.z + Math.sin(a) * d, 0.4 + rand() * 1.0, col, i); }
+    const pl = new THREE.PointLight(col, 0.8, 16); pl.position.set(c0.x, 2.5, c0.z); worldGroup.add(pl); clear.push({x: c0.x, z: c0.z, r: 5}); }
   for (let i = 0; i < 160; i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
 }
 /* intérieur de ta maison : plusieurs pièces, chacune avec ses couleurs et ses meubles (gratuit) */
@@ -9157,9 +9164,10 @@ const VERSIONS = [
   ['1.82', 'Garder Espace (ou le bouton Saut) enfoncé fait sauter en boucle'],
   ['1.83', 'Les montures sautent avec toi (même celles qui volent), un peu plus haut'],
   ['1.84', 'Les montures grimpent sur les rochers ; on peut marcher sur les plages ; la Grande mine est 2,5 fois plus grande'],
-  ['1.85', 'Le VIP s’achète une fois 1 000 000 $ (/vip), puis s’active ou se désactive gratuitement']
+  ['1.85', 'Le VIP s’achète une fois 1 000 000 $ (/vip), puis s’active ou se désactive gratuitement'],
+  ['1.86', 'Beaucoup plus de cristaux dans la mine : grotte de cristal plus fournie et petits amas de cristaux un peu partout']
 ];
-const GAME_VERSION = '1.85'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.86'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
