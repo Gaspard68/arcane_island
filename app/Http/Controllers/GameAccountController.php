@@ -37,8 +37,7 @@ class GameAccountController extends Controller
         ]);
 
         if (! empty($data['save'])) {
-            $this->tooBig($data['save']);
-            $user->gameSave()->create(['data' => $data['save'], 'saved_at' => $data['saved_at'] ?? 0]);
+            $user->gameSave()->create(['data' => $this->rawSave($request), 'saved_at' => $data['saved_at'] ?? 0]);
         }
 
         return $this->session($user, 201);
@@ -67,7 +66,7 @@ class GameAccountController extends Controller
 
         return response()->json([
             'pseudo' => $user->pseudo,
-            'save' => $save?->data,
+            'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
         ]);
     }
@@ -79,7 +78,7 @@ class GameAccountController extends Controller
             'saved_at' => ['required', 'integer', 'min:0'],
             'force' => ['nullable', 'boolean'],
         ]);
-        $this->tooBig($data['save']);
+        $raw = $this->rawSave($request);
 
         $user = $request->user();
         $current = $user->gameSave()->first(); // toujours relire en base
@@ -88,12 +87,12 @@ class GameAccountController extends Controller
         if ($current && $current->saved_at > $data['saved_at'] && empty($data['force'])) {
             return response()->json([
                 'message' => 'Une sauvegarde plus récente existe',
-                'save' => $current->data,
+                'save' => $this->decode($current->data),
                 'saved_at' => $current->saved_at,
             ], 409);
         }
 
-        $user->gameSave()->updateOrCreate([], ['data' => $data['save'], 'saved_at' => $data['saved_at']]);
+        $user->gameSave()->updateOrCreate([], ['data' => $raw, 'saved_at' => $data['saved_at']]);
 
         return response()->json(['ok' => true, 'saved_at' => $data['saved_at']]);
     }
@@ -112,13 +111,31 @@ class GameAccountController extends Controller
         return response()->json([
             'token' => $user->createToken('jeu')->plainTextToken,
             'pseudo' => $user->pseudo,
-            'save' => $save?->data,
+            'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
         ], $status);
     }
 
-    private function tooBig(array $save): void
+    /**
+     * La sauvegarde telle que le jeu l'a envoyée, en JSON brut.
+     * On ne passe pas par les tableaux PHP : un objet vide « {} » (par exemple les tenues
+     * d'un nouveau joueur) deviendrait une liste « [] », et le jeu perdrait ensuite ce qu'il y ajoute.
+     */
+    private function rawSave(Request $request): string
     {
-        abort_if(strlen(json_encode($save)) > self::MAX_SAVE_BYTES, 413, 'Sauvegarde trop volumineuse');
+        $body = json_decode($request->getContent());
+        $raw = json_encode($body->save ?? null, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        abort_if($raw === false || $raw === 'null', 422, 'Sauvegarde invalide');
+        abort_if(strlen($raw) > self::MAX_SAVE_BYTES, 413, 'Sauvegarde trop volumineuse');
+
+        return $raw;
+    }
+
+    /**
+     * Relit une sauvegarde en gardant les objets vides « {} » comme objets.
+     */
+    private function decode(?string $raw): mixed
+    {
+        return $raw === null ? null : json_decode($raw);
     }
 }

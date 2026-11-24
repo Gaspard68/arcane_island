@@ -6518,9 +6518,17 @@ function audioWatch(dt, moving) {
   // bruits de pas
   if (moving && !player.riding && !voyage) { auWatch.stepT -= dt; if (auWatch.stepT <= 0) { auWatch.stepT = 0.32; sfx(THEMES[W.theme] && THEMES[W.theme].water ? 'stepWater' : 'step', 0.2); } } else auWatch.stepT = 0;
 }
+/* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
+   (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
+const SAVE_MAPS = ['outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
+function fixSaveMaps(o) {
+  SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
+  ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
+  return o;
+}
 function startGame(user, save) {
   account = user;
-  S = Object.assign(defaultSave(), save || {});
+  S = fixSaveMaps(Object.assign(defaultSave(), save || {}));
   while (S.boxes.length < BOX_ALL) S.boxes.push([]);
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
   S.weapons.forEach(id => { const st = wStock(id); if (!Object.values(st).some(n => n > 0)) st[1] = 1; });

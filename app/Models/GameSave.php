@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Sauvegarde de partie d'un joueur (l'objet de jeu complet, en JSON).
+ * Sauvegarde de partie d'un joueur : l'objet de jeu complet, gardé en JSON brut
+ * (pour ne pas transformer les objets vides « {} » en listes « [] »).
  */
 #[Fillable(['data', 'saved_at'])]
 class GameSave extends Model
@@ -15,7 +16,6 @@ class GameSave extends Model
     protected function casts(): array
     {
         return [
-            'data' => 'array',
             'saved_at' => 'integer',
         ];
     }

@@ -52,4 +52,19 @@ class GameAccountTest extends TestCase
         $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('save.gold', 42);
         $this->withToken($token)->postJson('/api/logout')->assertOk();
     }
+
+    public function test_les_objets_vides_restent_des_objets_et_les_tenues_ne_se_perdent_pas(): void
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => 'Robin', 'password' => 'fleurs1'])->json('token');
+
+        // première sauvegarde : un nouveau joueur n'a encore aucune tenue (objet vide)
+        $this->withToken($token)->putJson('/api/save', ['save' => ['outfits' => new \stdClass, 'chest' => new \stdClass, 'gold' => 10], 'saved_at' => 1])->assertOk();
+        $raw = $this->withToken($token)->getJson('/api/me')->getContent();
+        $this->assertStringContainsString('"outfits":{}', $raw);
+        $this->assertStringContainsString('"chest":{}', $raw);
+
+        // puis il achète une tenue : elle doit être retrouvée après rechargement
+        $this->withToken($token)->putJson('/api/save', ['save' => ['outfits' => ['cowboy' => true], 'gold' => 0], 'saved_at' => 2])->assertOk();
+        $this->withToken($token)->getJson('/api/me')->assertJsonPath('save.outfits.cowboy', true);
+    }
 }
