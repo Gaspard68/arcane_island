@@ -231,6 +231,7 @@ body.touch #mobile{display:block}
 #bSp{right:4px;bottom:178px;width:62px;height:62px;background:#ff8a3d;display:none}
 #bSsj{right:70px;bottom:178px;width:62px;height:62px;background:#ffe27a;display:none}
 #bJump{right:174px;bottom:8px;width:58px;height:58px;background:#9fdcff}
+#bMineTp{right:174px;bottom:78px;width:58px;height:58px;background:#c9bfff;display:none}
 body.touch #banner,body.touch #wname,body.touch #quests,body.touch #mountBtns{display:none}
 body.touch #stats{width:200px;padding:8px;gap:4px}
 body.touch #pname{font-size:15px}
@@ -362,6 +363,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button id="bSp" aria-label="Attaque spéciale de la monture">Spécial</button>
       <button id="bSsj" aria-label="Transformation">T</button>
       <button id="bJump" aria-label="Sauter">Saut</button>
+      <button id="bMineTp" aria-label="Téléporteur de la mine">TP</button>
     </div>
     <button class="btn alt pe" id="bChat" style="width:44px;padding:0;display:none" aria-label="Ouvrir le chat">/</button>
   </div>
@@ -6736,6 +6738,7 @@ holdBtn($('#bMount'), () => setRiding(!player.riding));
 holdBtn($('#bPot'), () => usePotion());
 holdBtn($('#bFly'), () => tryFly());
 holdBtn($('#bSp'), () => mountSpecial());
+holdBtn($('#bMineTp'), () => openPanel('minetp'));
 holdBtn($('#bJump'), () => { jumpHeld = true; tryJump(); }, () => { jumpHeld = false; });
 $('#pcSp').onclick = () => mountSpecial();
 $('#pcSsj').onclick = () => transform();
@@ -8764,7 +8767,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { { const b = document.getElementById('pcMineTp'); if (b) b.style.display = W && W.interior === 'mine' ? '' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -9240,9 +9243,10 @@ const VERSIONS = [
   ['1.88', 'On peut apprivoiser le Dragon Ancien pour 10 000 $ : monture réaliste qui vole partout, dégâts ×2,5, −50 % de dégâts reçus, Souffle du Dragon Ancien'],
   ['1.89', 'Multijoueur : la tenue des autres joueurs ne peut plus disparaître quand leurs données sont trop grosses'],
   ['1.90', 'Multijoueur : les autres joueurs ont enfin les bonnes couleurs de tenue (avant, ils prenaient les couleurs de ta propre tenue)'],
-  ['1.91', 'Multijoueur : on voit la monture des autres joueurs (même le Dragon Ancien), qui marche ou vole avec eux']
+  ['1.91', 'Multijoueur : on voit la monture des autres joueurs (même le Dragon Ancien), qui marche ou vole avec eux'],
+  ['1.92', 'Mobile : bouton « TP » dans la mine pour ouvrir le téléporteur']
 ];
-const GAME_VERSION = '1.91'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.92'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
