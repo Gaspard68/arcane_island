@@ -2664,86 +2664,44 @@ function makeBoat(z, kind) {
   animated.push(t => { v.g.position.y = v.bob(t); v.anim(t); });
 }
 /* =========================================================
-   ÎLE GÉANTE : L'ARÈNE (colisée + 10 vagues de combat)
+   ÎLE GÉANTE : L'ARÈNE — rien dessus, seulement un décor chaotique
    ========================================================= */
-THEMES.arene = {ground: 0x9cbf5a, sand: 0xe8d08a, sea: 0x3aa8e6, sky: 0x9fd6ff};
-WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, lvl: [5, 7], req: 5};
+THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, fog: [40, 150]};
+WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1};
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene');
-const ARENA = {on: false, wave: 0, waves: 10, wait: 0, paid: true};
 function buildArena(rand) {
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
-  const gate = a => Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.14;
-  // sol du combat
-  const pit = add(CYL(20, 20.2, 0.2, 0xe8cf9a, 48), 0, 0.02, 0); pit.castShadow = false;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(7, 7.5, 48), M(0xc0392b, {basic: true})); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.14; worldGroup.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.RingGeometry(14, 14.4, 64), M(0xffc933, {basic: true})); ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.14; worldGroup.add(ring2);
-  // murs, gradins (3 étages) et mur extérieur avec arches
-  const N = 44, crowd = [], ccols = [0xd1405a, 0x2f5fa8, 0xffc933, 0x3f9a45, 0xf2f2f2, 0x7b6cff, 0xff8a3d];
-  for (let i = 0; i < N; i++) {
-    const a = i / N * Math.PI * 2; if (gate(a)) continue;
-    const ca = Math.cos(a), sa = Math.sin(a), seg = (r, w, h, d, c, y) => { const b = add(B(w, h, d, c), ca * r, y === undefined ? h / 2 : y, sa * r); b.rotation.y = -a + Math.PI / 2; return b; };
-    seg(21, 3.1, 3, 1, 0xb8a07a); colliders.push({x: ca * 21, z: sa * 21, r: 1.6});
-    for (let t = 0; t < 3; t++) { const r = 23 + t * 2.6, h = 1.6 + t * 1.6; seg(r, 3.4 + t * 0.4, h, 2.6, t % 2 ? 0xa89068 : 0xb8a07a); colliders.push({x: ca * r, z: sa * r, r: 1.7});
-      if (i % 2 === t % 2) for (let k = -1; k <= 1; k += 2) { const p = add(B(0.5, 0.8, 0.5, ccols[(i * 3 + t + k + 7) % ccols.length]), ca * r + Math.cos(a + Math.PI / 2) * k * 0.7, h + 0.4, sa * r + Math.sin(a + Math.PI / 2) * k * 0.7); const hd = add(B(0.36, 0.36, 0.36, 0xf5c99b), p.position.x, h + 1.0, p.position.z); crowd.push([p, hd, h, Math.random() * 6]); } }
-    seg(31.5, 4.4, 9, 1.4, 0xd9c8a0); colliders.push({x: ca * 31.5, z: sa * 31.5, r: 2.2});
-    if (i % 2 === 0) { const arch = seg(32.2, 1.8, 3.2, 0.2, 0x6b5a4a, 2.2); void arch; }
-    if (i % 4 === 0) { const t2 = add(CYL(0.12, 0.12, 1.6, 0x6b4a2e, 6), ca * 31.5, 9.8, sa * 31.5); void t2; const fl = glowSprite(0xffa23d, 2.2); fl.position.set(ca * 31.5, 10.9, sa * 31.5); worldGroup.add(fl); }
-    if (i % 4 === 2) { const pole = add(CYL(0.08, 0.08, 3, 0x5b4636, 6), ca * 31.5, 10.5, sa * 31.5); void pole; const fg = add(B(0.08, 1.2, 1.8, [0xd1405a, 0x2f5fa8, 0xffc933][i % 3]), ca * 31.5, 11.2, sa * 31.5); fg.position.x += Math.cos(a + Math.PI / 2) * 0.9; fg.position.z += Math.sin(a + Math.PI / 2) * 0.9; fg.rotation.y = -a; }
+  const clear = [{x: 0, z: R - 4, r: 9}];
+  const spot = (a, b) => freeSpot(rand, a, b, clear);
+  // fissures de lave qui zèbrent le sol
+  for (let i = 0; i < 26; i++) {
+    const p = spot(4, R - 6), len = 4 + rand() * 12, f = add(B(0.35 + rand() * 0.4, 0.06, len, 0xff5a1f, {basic: true}), p.x, 0.05, p.z); f.rotation.y = rand() * Math.PI; f.castShadow = false;
+    const g = glowSprite(0xff6a2a, 2.5); g.position.set(p.x, 0.4, p.z); worldGroup.add(g);
+    animated.push(t => { g.material.opacity = 0.35 + Math.sin(t * 2 + i) * 0.2; });
   }
-  // couloir d'entrée (sud) avec la grande porte
-  [-1, 1].forEach(k => { const pl = add(B(1.4, 11, 1.4, 0xc9b88f), k * 3.6, 5.5, 31.5); void pl; colliders.push({x: k * 3.6, z: 31.5, r: 1}); [23, 26, 28.5].forEach(z => colliders.push({x: k * 3.6, z, r: 1})); });
-  add(B(8.6, 1.6, 1.6, 0xc9b88f), 0, 10.4, 31.5); add(B(5, 1, 0.3, 0xffc933), 0, 10.4, 32.4);
-  addLabel(add(new THREE.Group(), 0, 0, 33), 12.5, 'ARÈNE', 'portal');
-  animated.push(t => { const cheer = ARENA.on ? 1 : 0.35; crowd.forEach(([b, hd, h, ph]) => { const j = Math.max(0, Math.sin(t * (ARENA.on ? 9 : 3) + ph)) * 0.35 * cheer; b.position.y = h + 0.4 + j; hd.position.y = h + 1.0 + j; }); });
-  // maître de l'arène et tableau des records
-  makeNPC(4.5, 17.5, {skin: 0xc68a5a, shirt: 0x8b1a1a, pants: 0x3a2a20, hat: 0xffc933}, 'Maître de l’arène', () => openPanel('arena'), 'Parler au maître de l’arène');
-  const board = add(B(3, 2, 0.2, 0x6b4a2e), -4.5, 1.6, 18.5); board.rotation.y = 0.3; addLabel(board, 2.2, `Record : vague ${S.arenaBest || 0} / 10`, 'npc');
-  // le reste de l'île géante : palmiers, statues de champions, rochers
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; if (Math.abs(Math.sin(a) - 1) < 0.1) continue; const x = Math.cos(a) * 42, z = Math.sin(a) * 42; const ped = add(B(3, 1.2, 3, 0xb8a07a), x, 0.6, z); void ped; const st = new THREE.Group(); const body = B(1.2, 2.2, 0.8, 0xd8d2c0); body.position.y = 2.3; st.add(body); const hd = B(0.9, 0.9, 0.9, 0xd8d2c0); hd.position.y = 3.9; st.add(hd); const sw = B(0.15, 2.4, 0.15, 0xd8d2c0); sw.position.set(0.8, 3.2, 0); sw.rotation.z = -0.3; st.add(sw); st.position.set(x, 0, z); st.lookAt(0, 0, 0); worldGroup.add(st); colliders.push({x, z, r: 2}); }
-  for (let i = 0; i < 26; i++) { const p = freeSpot(rand, 36, R - 4, [{x: 0, z: R - 4, r: 8}, {x: 0, z: 40, r: 6}]); if (rand() < 0.6) palmTree(p.x, p.z, rand); else rock(p.x, p.z, 0.8 + rand() * 0.8, 0x9a9080); }
-  const road = add(B(6, 0.06, R - 33, 0xd9c08a), 0, 0.04, (R + 33) / 2); road.castShadow = false;
+  // cratères
+  for (let i = 0; i < 14; i++) { const p = spot(6, R - 8), r = 2 + rand() * 4; const c = add(CYL(r, r * 0.8, 0.5, 0x3a322c, 14), p.x, -0.1, p.z); c.castShadow = false; const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.4, 5, 14), M(0x5a4e44)); rim.rotation.x = -Math.PI / 2; add(rim, p.x, 0.15, p.z); }
+  // rochers déchiquetés plantés dans tous les sens
+  for (let i = 0; i < 60; i++) { const p = spot(5, R - 4), s = 0.8 + rand() * 3.2, r = add(mesh(new THREE.ConeGeometry(s * 0.6, s * 2.4, 4 + Math.floor(rand() * 3)), [0x4a4048, 0x5a4e44, 0x3a3438, 0x6b5a4e][i % 4]), p.x, s * 0.9, p.z); r.rotation.set((rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 1.4); colliders.push({x: p.x, z: p.z, r: s * 0.5}); }
+  // piliers brisés et renversés
+  for (let i = 0; i < 22; i++) { const p = spot(8, R - 6), h = 2 + rand() * 6, fallen = rand() < 0.45, col = add(CYL(0.6, 0.7, h, 0x8a8278, 8), p.x, fallen ? 0.6 : h / 2, p.z); if (fallen) { col.rotation.z = Math.PI / 2; col.rotation.y = rand() * 6; } else { col.rotation.z = (rand() - 0.5) * 0.5; add(B(1.6, 0.4, 1.6, 0x8a8278), p.x, 0.2, p.z); } colliders.push({x: p.x, z: p.z, r: 1}); }
+  // armes géantes plantées dans le sol
+  for (let i = 0; i < 12; i++) { const p = spot(8, R - 6), sw = new THREE.Group(), L = 3 + rand() * 4; const bl = B(0.25, L, 0.08, 0x9aa0ad); bl.position.y = L / 2 - 0.6; sw.add(bl); const gd = B(1.2, 0.2, 0.25, 0x5a4e44); gd.position.y = L - 0.6; sw.add(gd); const hd = B(0.18, 1, 0.18, 0x3a2a20); hd.position.y = L; sw.add(hd); sw.position.set(p.x, 0, p.z); sw.rotation.set((rand() - 0.5) * 0.7, rand() * 6, (rand() - 0.5) * 0.7); worldGroup.add(sw); }
+  // arbres morts
+  for (let i = 0; i < 24; i++) { const p = spot(10, R - 5), tr = new THREE.Group(), h = 2.5 + rand() * 3; const tk = CYL(0.15, 0.35, h, 0x2a2420, 5); tk.position.y = h / 2; tr.add(tk); for (let k = 0; k < 3; k++) { const br = CYL(0.06, 0.12, 1.4 + rand(), 0x2a2420, 4); br.position.y = h * (0.5 + k * 0.18); br.rotation.z = (k % 2 ? 1 : -1) * (0.7 + rand() * 0.5); br.rotation.y = rand() * 6; tr.add(br); } tr.position.set(p.x, 0, p.z); tr.rotation.z = (rand() - 0.5) * 0.3; worldGroup.add(tr); colliders.push({x: p.x, z: p.z, r: 0.5}); }
+  // débris éparpillés
+  for (let i = 0; i < 120; i++) { const p = spot(3, R - 3), s = 0.2 + rand() * 0.6, d = add(B(s, s * 0.6, s * 0.8, [0x5a4e44, 0x8a8278, 0x3a3438][i % 3]), p.x, s * 0.3, p.z); d.rotation.set(rand() * 3, rand() * 3, rand() * 3); }
+  // rochers qui flottent dans les airs
+  const floaters = [];
+  for (let i = 0; i < 16; i++) { const p = spot(6, R - 8), s = 0.6 + rand() * 1.8, f = add(mesh(new THREE.DodecahedronGeometry(s, 0), 0x4a4048), p.x, 5 + rand() * 10, p.z); floaters.push([f, f.position.y, rand() * 6]); }
+  // colonnes de fumée
+  const smokes = [];
+  for (let i = 0; i < 8; i++) { const p = spot(10, R - 8); for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshPhongMaterial({color: 0x4a4448, transparent: true, opacity: 0.4, flatShading: true, depthWrite: false})); add(sp, p.x, 0, p.z); smokes.push([sp, p.x, p.z, k / 5 + i * 0.13]); } }
+  animated.push(t => {
+    floaters.forEach(([f, y0, ph]) => { f.position.y = y0 + Math.sin(t * 0.8 + ph) * 0.8; f.rotation.x = t * 0.3 + ph; f.rotation.y = t * 0.2; });
+    smokes.forEach(([sp, x, z, o]) => { const u = (t * 0.12 + o) % 1; sp.position.set(x + Math.sin(t * 0.5 + o * 9) * u * 2, u * 18, z); sp.scale.setScalar(0.8 + u * 3); sp.material.opacity = 0.45 * (1 - u); });
+  });
   makeDock('boat');
-  ARENA.on = false;
-}
-function palmTree(x, z, rand) {
-  const g = new THREE.Group(); let px = 0; for (let k = 0; k < 5; k++) { const sg = CYL(0.22, 0.28, 0.8, 0x9b7653, 6); px += 0.08; sg.position.set(px, 0.4 + k * 0.78, 0); g.add(sg); }
-  for (let k = 0; k < 5; k++) { const lf = B(0.5, 0.08, 2.2, 0x3f9a45); lf.position.set(px, 4, 0); lf.rotation.y = k / 5 * Math.PI * 2; lf.rotation.x = 0.45; lf.translateZ(1); g.add(lf); }
-  g.position.set(x, 0, z); g.rotation.y = rand() * 6; worldGroup.add(g); harv(g, x, z, 'bois', 0.5);
-}
-function arenaStart() {
-  if (!W.arena || ARENA.on) return;
-  ARENA.on = true; ARENA.wave = 0; ARENA.wait = 2.5; ARENA.paid = true; closePanel();
-  toast('Le combat commence ! Survis à 10 vagues de monstres', '#ffc933'); sfx('mgstart');
-  if (Math.hypot(player.pos.x, player.pos.z) > 19) player.pos.set(0, 0, 12);
-}
-function arenaQuit(msg) {
-  ARENA.on = false; enemies.forEach(e => { if (e.arena && !e.dead) { e.dead = true; e.respawn = 1e9; e.g.visible = false; e.label.el.style.display = 'none'; } });
-  if (msg) toast(msg, '#ff9a8b');
-}
-function spawnWave(n) {
-  ARENA.paid = false;
-  const lvl = Math.max(3, S.level - 8 + n * 2), pool = Object.keys(ENEMIES).filter(k => !ENEMIES[k].boss && ENEMIES[k].size <= 2.4);
-  W.lvl = [lvl, lvl + 2];
-  const count = 2 + n + (n >= 6 ? 1 : 0);
-  for (let i = 0; i < count; i++) {
-    spawnEnemy(pool[Math.floor(Math.random() * pool.length)], false);
-    const e = enemies[enemies.length - 1], a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 8;
-    e.arena = true; e.aggro = true; e.pos.set(Math.cos(a) * r, 0, Math.sin(a) * r); e.home.set(0, 0, 0);
-    if ((n === 5 || n === 10) && i === 0) { e.maxHp *= 5; e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.6); e.g.scale.multiplyScalar(1.6); e.champion = true; updateEnemyLabel(e); }
-  }
-  toast(`Vague ${n} / ${ARENA.waves}${n === 5 || n === 10 ? ' : un champion géant !' : ''}`, '#ffc933'); sfx('special');
-}
-function arenaTick(dt) {
-  if (!W || !W.arena || !ARENA.on) return;
-  if (enemies.some(e => e.arena && !e.dead)) return;
-  if (!ARENA.paid && ARENA.wave > 0) {
-    ARENA.paid = true; const n = ARENA.wave, g2 = 40 * n + 20, f = 3 * n;
-    S.gold += g2; S.power += f; S.arenaBest = Math.max(S.arenaBest || 0, n); sfx('win');
-    dmgNum(player.pos, `+${g2} $`, '#ffc933', 2.8); dmgNum(player.pos, `+${f} force`, '#ff9a6b', 3.3);
-    if (n >= ARENA.waves) { ARENA.on = false; S.gold += 1000; S.power += 50; S.arenaWins = (S.arenaWins || 0) + 1; toast('Champion de l’arène ! +1 000 $ et +50 force', '#ffc933'); refreshHud(true); persist(); return; }
-    toast(`Vague ${n} terminée ! +${g2} $ · +${f} force — la suivante arrive…`, '#7ee0a1'); ARENA.wait = 4; refreshHud(true); persist();
-  }
-  ARENA.wait -= dt; if (ARENA.wait <= 0) spawnWave(++ARENA.wave);
 }
 function buildWorld(id) {
   clearWorld();
@@ -2978,7 +2936,7 @@ function buildWorld(id) {
 const TREASURE_RESPAWN_MS = 15 * 60 * 1000;
 const treasureReady = id => !(S.treasures && S.treasures[id] > Date.now());
 function spawnTreasure() {
-  if (!S || !treasureReady(worldId)) return;
+  if (!S || W.arena || !treasureReady(worldId)) return;
   const T = THEMES[W.theme] || {}, p = freeSpot(Math.random, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
   const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
   const mound = mesh(new THREE.SphereGeometry(1.0, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Color(T.ground || 0x7ccf5a).multiplyScalar(0.72).getHex()); mound.scale.set(1.25, 0.32, 1.0); g.add(mound);
@@ -4464,7 +4422,7 @@ function updateBossBar() {
 }
 function killEnemy(e) {
   sfx('kill', 0.05);
-  e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.arena ? 1e9 : e.def.boss ? 45 : 12; e.label.el.style.display = 'none';
+  e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.slamMesh) { worldGroup.remove(e.slamMesh); worldGroup.remove(e.slamFill); e.slamMesh = e.slamFill = null; e.slamT = 0; }
   if (e.def.boss) {
@@ -4999,7 +4957,7 @@ function travel(target, spawn, msg, after, mode) {
   if (WORLDS[target] && WORLDS[target].sanct && !sanctActive()) { player.portalLock = 2; openPanel('sanctrent'); toast(`Le Sanctuaire se loue ${SANCT_PRICE} $ l’heure (gratuit en VIP)`, '#ffc933'); return; }
   mode = mode || (/tombé/.test(msg || '') ? 'death' : /envole/.test(msg || '') ? 'fly' : /bateau|mer/.test(msg || '') || (spawn === 'dock' && !/Téléportation/.test(msg || '')) ? 'boat' : 'portal');
   const arrive = () => {
-    const keepRide = player.riding; ARENA.on = false;
+    const keepRide = player.riding;
     buildWorld(target); S.world = target;
     if (spawn === 'dock' || WORLDS[target].boss || WORLDS[target].sanct || (WORLDS[target].baseIsle && spawn !== 'portal')) { player.pos.set(0, 0, WORLDS[target].R - 4); player.rot = Math.PI; }
     else { player.pos.set(0, 0, WORLDS[target].hub ? 0 : 2); player.rot = 0; }
@@ -5100,10 +5058,6 @@ function renderPanel() {
       h += `<div class="item"><b>${q.name}${S.done[id] ? ' — terminée' : ''}</b><small>${q.desc}</small><div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
     }
     h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). 5 réussis = Grimoire du Néant.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)}</small></div>`).join('')}</div></div>`;
-  } else if (panelOpen === 'arena') {
-    title.textContent = 'Arène — Maître de l’arène';
-    h += `<div class="item"><b>Le défi des 10 vagues</b><small>Des monstres de tous les univers entrent dans le colisée, vague après vague, de plus en plus forts (leur niveau suit le tien). Aux vagues 5 et 10, un champion géant apparaît. Chaque vague gagnée rapporte de l’argent et de la force ; finir les 10 vagues donne en plus 1 000 $ et 50 de force.</small><small>Record : <b>vague ${S.arenaBest || 0} / 10</b> · victoires : <b>${S.arenaWins || 0}</b></small></div>`;
-    h += ARENA.on ? `<div class="item" style="background:#fff7d6"><b>Combat en cours : vague ${ARENA.wave} / 10</b><button class="btn red" data-act="arenaquit">Abandonner</button></div>` : `<button class="btn green" data-act="arenastart" style="min-height:52px;font-size:18px">Entrer dans l’arène !</button>`;
   } else if (panelOpen === 'sound') {
     title.textContent = 'Son';
     const st = STYLES[MUS.style];
@@ -5162,7 +5116,7 @@ function renderPanel() {
     h += `<small>Le bateau (ou le dirigeable) relie les îles principales des ${Object.keys(UNIVERSES).length} univers et l’île du boss. Les mondes s’ouvrent avec les portails de chaque île.</small><div class="grid">`;
     for (const id of BOAT_DESTS) {
       const w = WORLDS[id], here = worldId === id, ok = S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos';
-      const sub = w.arena ? 'Île géante : colisée et 10 vagues de combat' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
+      const sub = w.arena ? 'Île géante au décor chaotique' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
       h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? ' · niveau ' + w.req + ' requis' : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? 'Vous êtes ici' : 'Embarquer'}</button></div>`;
     }
     h += '</div>';
@@ -5271,7 +5225,7 @@ function renderPanel() {
     <div class="item"><b>Construire ta maison</b><small>Sur l’île Base, le panneau « Chantier » (ou /maison) permet de construire une maison en 8 étapes : fondations, murs, toit, porte et fenêtres (pour te reposer), cheminée, étage, balcon doré, jardin et fontaine. Chaque étape coûte du bois, de la pierre, des minerais, de l’argent ou des potions.</small></div>
     <div class="item"><b>Bois et pierre</b><small>Dans chaque univers, les arbres donnent aussi un bois spécial (bois bugué sur l’île Informatique, bois tropical dans la jungle, bois givré, maudit, de réglisse, flotté…). Frappe les arbres avec une hache pour le bois, et les rochers avec une pioche (vendue à toutes les forges) pour la pierre. Ils repoussent après 15 s, et les filons de minerai réapparaissent après 5 s. Sur la Base, une petite forêt (nord-ouest) et une petite mine (nord-est, rochers et filons de fer, mithril et ambre) sont à côté du village. Vendre une arme donne aussi du bois et de la pierre (selon son niveau), et vendre une monture (écurie → « Vendre… ») en donne également.</small></div>
     <div class="item"><b>Voyages entre îles</b><small>Au port, le capitaine t’emmène sur une autre île : cinématique du départ du port, de la traversée (en mer, sous l’eau, dans les nuages ou dans l’espace), d’une escale si on change de transport (ex. bateau → sous-marin) et de l’arrivée au port. Bouton « Passer » ou Échap pour la sauter.</small></div>
-    <div class="item"><b>Arène</b><small>Île géante accessible en bateau (niveau 5). Au centre, un colisée avec ses gradins pleins de spectateurs. Parle au maître de l’arène pour lancer le défi des 10 vagues de monstres (champions géants aux vagues 5 et 10) : argent et force à chaque vague, 1 000 $ et 50 de force pour la victoire finale.</small></div>
+    <div class="item"><b>Arène</b><small>Île géante accessible en bateau. Il n’y a rien dessus, seulement un décor chaotique : fissures de lave, cratères, rochers déchiquetés, piliers brisés, armes géantes plantées dans le sol, arbres morts, rochers qui flottent et colonnes de fumée.</small></div>
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Goku : Super Saiyan (niv 10), SSJ 2 (20), SSJ 3 (30), SSJ 4 (45), SSJ God (60), SSJ Blue (75), Ultra Instinct (100). Vegeta : SSJ (10), SSJ 2 (20), Majin Vegeta (25), SSJ 4 (45), SSJ God (60), SSJ Blue (75), Ultra Ego (100). Chaque forme multiplie tes dégâts (×1,3 à ×4) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Nouveau quartier de la Base</b><small>Un chemin extérieur fait le tour de la Base, avec 8 maisons visitables et leurs propriétaires : l’Agent Martin (matraque), Zoro (trois sabres + attaque spéciale « Oni Giri » avec G), la Capitaine Flamme (hache de pompier), le Docteur Soin (trousse de soins), Sanji (repas), Nami (Clima-Tact), Usopp (Kabuto) et le Fermier Paul (fourche).</small></div>
@@ -5313,8 +5267,6 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'msell') { const u = sellMountAsk; sellMountAsk = null; if (u) sellMount(u); }
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
-  else if (a === 'arenastart') { arenaStart(); return; }
-  else if (a === 'arenaquit') { arenaQuit('Tu as abandonné le combat.'); closePanel(); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'autest') { sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
@@ -5758,7 +5710,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · colisée : 10 vagues de combat' : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · décor chaotique' : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -5842,7 +5794,7 @@ function update(dt) {
     for (const e of enemies) if (!e.dead && !D.hit.has(e) && e.pos.distanceTo(player.pos) < 2 + 0.6 * e.def.size) { D.hit.add(e); spHit(e, D.dmg, D.fx, D.dir); }
     if (D.t <= 0) player.dash = null;
   }
-  outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); saiyanTick(dt); arenaTick(dt);
+  outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); saiyanTick(dt);
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions
   for (const c of colliders) { const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
@@ -6251,7 +6203,7 @@ function musicFor() {
   if (mgOpen) return 'minigame';
   if (!running || !W) return 'village';
   if (W.boss) return 'boss';
-  if (W.arena) return ARENA.on ? 'boss' : 'forest';
+  if (W.arena) return 'shadow';
   if (W.sanct) return 'sanct';
   if (W.baseIsle || W.interior) return 'village';
   const T = THEMES[W.theme] || {}, u = W.uni;
