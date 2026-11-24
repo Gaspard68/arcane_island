@@ -4754,7 +4754,7 @@ const ADD = THREE.AdditiveBlending;
    après 5 rebonds, ou s'il n'a rien touché pendant 5 secondes
    ========================================================= */
 const METRE = 2.5; // un personnage mesure 1 m = 2,5 unités du jeu
-var DISC = {perBounce: 0.10, out: null, R: 5 * METRE, bounces: 5, idle: 5, speed: 26, back: 30};
+var DISC = {perBounce: 0.10, orbitTime: 6, orbitEvery: 0.5, orbitPlus: 15, longCd: 10, longLeft: 0, out: null, R: 5 * METRE, bounces: 5, idle: 5, speed: 26, back: 30};
 function discSpinFx(range, color) {
   const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = 1.0 + (player.riding ? 1 : 0); scene.add(g);
   const ring = new THREE.Mesh(new THREE.RingGeometry(range * 0.55, range, 64), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
@@ -4785,13 +4785,29 @@ function throwDisc() {
   sfx('swing'); sfx('special');
 }
 function discReturn() { if (DISC.out) DISC.out.back = true; }
-function discCaught() { if (!DISC.out) return; scene.remove(DISC.out.mesh); DISC.out = null; if (weaponMesh) weaponMesh.visible = true; sfx('chest', 0.05); }
+function discCaught() { if (!DISC.out) return;
+  // un animal touché : les deux prochaines utilisations se rechargent en 10 s
+  if (DISC.out.animal) DISC.longLeft = 2;
+  if (DISC.longLeft > 0) { DISC.longLeft--; player.spCd = Math.max(player.spCd, DISC.longCd); updateSpBtn(); }
+  scene.remove(DISC.out.mesh); DISC.out = null; if (weaponMesh) weaponMesh.visible = true; sfx('chest', 0.05); }
 function discReset() { if (DISC.out) { scene.remove(DISC.out.mesh); DISC.out = null; } if (weaponMesh) weaponMesh.visible = true; }
 function discTick(dt) {
   const D = DISC.out; if (!D) return;
   const m = D.mesh, pos = m.position; D.t += dt; D.idle += dt; m.rotation.y += dt * 22;
   // trace lumineuse
   if ((D.trail -= dt) <= 0) { D.trail = 0.04; sparks(pos.clone(), D.w.color, 1, 0); }
+  // il tourne autour de l'animal touché, l'immobilise et frappe de plus en plus fort pendant 6 s
+  if (D.orbit && !D.back) {
+    const O = D.orbit, e = O.e;
+    if (e.dead || O.t >= DISC.orbitTime) { D.orbit = null; D.back = true; }
+    else {
+      O.t += dt; D.idle = 0; e.root = Math.max(e.root, 0.3); e.kb.set(0, 0, 0);
+      const rr = 0.9 + 0.7 * e.def.size, a = O.t * 9;
+      pos.set(e.pos.x + Math.cos(a) * rr, 0.6 + e.def.h * e.def.size * 0.35, e.pos.z + Math.sin(a) * rr);
+      if ((O.next -= dt) <= 0) { O.next = DISC.orbitEvery; hitEnemy(e, D.w, D.id, new THREE.Vector3(), O.mult, DISC.orbitPlus * O.k); O.k++; sparks(pos.clone(), D.w.color, 4, 0); }
+      return;
+    }
+  }
   if (D.back || D.idle >= DISC.idle || D.t > 20) D.back = true;
   if (D.back) {
     const to = new THREE.Vector3(player.pos.x - pos.x, 0, player.pos.z - pos.z), d = to.length();
@@ -4809,6 +4825,8 @@ function discTick(dt) {
   for (const e of enemies) {
     if (e.dead || e === D.last) continue;
     if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) > 0.9 + 0.6 * e.def.size) continue;
+    // animal sauvage (pas un boss, pas une monture relâchée) : le disque se met à tourner autour
+    if (!e.def.boss && !e.released) { D.orbit = {e, t: 0, next: 0, k: 0, mult: 1 + DISC.perBounce * D.bounces}; D.animal = true; dmgNum(e.pos, 'Immobilisé !', '#5ff0ff', e.def.h * e.def.size * 0.9); return; }
     hitEnemy(e, D.w, D.id, D.dir.clone(), 1 + DISC.perBounce * D.bounces); D.last = e; D.idle = 0; bounced = true;
     let next = null, nd = DISC.R;
     for (const o of enemies) { if (o.dead || o === e) continue; const d2 = Math.hypot(o.pos.x - pos.x, o.pos.z - pos.z); if (d2 < nd) { nd = d2; next = o; } }
@@ -4885,7 +4903,7 @@ function staffCharge(color) {
   fxs.push({mesh: sp, mat: sp.material, life: ATK_DUR.staff * ATK_HIT.staff, max: ATK_DUR.staff * ATK_HIT.staff, upd: p => { sp.scale.setScalar(0.3 + p * 1.6); sp.material.opacity = 0.6 + p * 0.4; if (p >= 0.99 && sp.parent) sp.parent.remove(sp); }});
 }
 function projImpact(pos, color) { const s2 = glowSprite(color, 0.6); s2.position.copy(pos); scene.add(s2); fxs.push({mesh: s2, mat: s2.material, life: 0.2, max: 0.2, upd: p => { s2.scale.setScalar(0.6 + p * 2.2); s2.material.opacity = 1 - p; }}); }
-function hitEnemy(e, w, wid, dir, mult) {
+function hitEnemy(e, w, wid, dir, mult, flat) {
   const ench = S.enchants[wid];
   let d, crit = false;
   if (w.type === 'book') d = e.hp;
@@ -4893,6 +4911,7 @@ function hitEnemy(e, w, wid, dir, mult) {
     d = w.dmg * wMult(wid) * dmgVar() * (mfx().dmg || 1) + levelBonus() + forceBonus(); // variation de ±5 %, 15 % des coups
     d *= saiyanMult(); // transformation de Goku / Vegeta
     if (mult) d *= mult; // ex. disque : +10 % par rebond
+    if (flat) d += flat; // ex. disque qui tourne autour d'un animal : +15 à chaque coup
     if (ench === 'ionique') d *= 1.7;
     if (ench === 'sucre') d *= 1.25;
     if (ench === 'predateur' && e.def.size >= 1.4) d *= 1.5;
@@ -5782,7 +5801,7 @@ function renderPanel() {
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
-    <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance : il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
+    <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance. S’il touche un animal sauvage, il tourne autour de lui pendant 6 secondes : l’animal est immobilisé et chaque coup fait 15 dégâts de plus que le précédent, puis le disque revient ; après ça, ses deux utilisations suivantes se rechargent en 10 secondes. Sinon (boss, obstacles, filons), il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
     <div class="item"><b>Intérieur de ta maison</b><small>Une fois la porte construite, entre dans ta maison : dors dans ton lit, et utilise le chevalet « Décorer » (ou le bouton dans le chantier) pour choisir la couleur des murs, du plancher et du tapis, et les meubles : table, canapé, cheminée, bibliothèque, plantes, aquarium, tableau, piano (on peut en jouer), armure, cristal magique, étagère de potions, lustre.</small></div>
     <div class="item"><b>Personnaliser ta maison</b><small>Dans le chantier de ta maison (une fois les murs construits) : choisis les couleurs des murs, rondins, étage, toit et porte, donne un nom à ta maison (affiché au-dessus) et ajoute des décorations : jardinières, lanternes, drapeau, banc, boîte aux lettres, statue dorée, guirlande lumineuse, citrouilles, grand arbre.</small></div>
