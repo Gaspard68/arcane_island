@@ -4669,7 +4669,7 @@ function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $
 function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()) runCommand(v); }
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
-$('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
+$('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
   .map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
 $('#chatChips').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); const c = b.dataset.c; if (c.endsWith(' ')) { const i = $('#chatInput'); i.value = c; i.focus(); } else { $('#chatInput').value = c; sendChat(); } });
 function resolveGive(q) {
@@ -4756,6 +4756,10 @@ function runCommand(raw) {
   else if (c === '/acheterlot') { buyLevelPack(); return; }
   else if (c === '/vendre') { sellAsk = null; openPanel('sell'); if (!canSell()) log('Vente possible à la forge d’une île principale ou à la Base.', '#ff9a8b'); return; }
   else if (c === '/base') { log('Voyage : Base', '#7ee0a1'); travel('base', 'dock', 'Base'); }
+  else if (c === '/minijeux' || c === '/finirminijeux') { if (ok()) {
+    S.mgWins = S.mgWins || {}; Object.keys(MINIGAMES).forEach(id => { S.minigames[id] = true; S.mgWins[id] = Math.max(MG_TIMES, S.mgWins[id] || 0); });
+    checkQuest('grimoire'); refreshQuests(); if (W.mg) buildWorld(worldId);
+    log(`Les ${Object.keys(MINIGAMES).length} mini-jeux sont réussis 2 fois.${S.done.grimoire ? '' : ` Grimoire du Néant : il faut encore le niveau 200 (tu es niveau ${S.level}).`}`, '#7ee0a1'); toast('Tous les mini-jeux sont terminés !', '#7ee0a1'); } }
   else if (c === '/maisonfinie' || c === '/finirmaison') { if (ok()) {
     HOUSE_PARTS.forEach(p2 => { S.house[p2.id] = true; });
     if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
@@ -4780,6 +4784,7 @@ function runCommand(raw) {
     log('/activate · /desactivate — commandes test · /vip', '#c9bfff');
     log('/argent100 · /power100 · /niveau30 · /plusniveau15 (ajoute des niveaux) — tout nombre', '#c9bfff');
     log('/maisonfinie : termine ta maison d’un coup (toutes les étapes du chantier)', '#c9bfff');
+    log('/minijeux : réussit 2 fois tous les mini-jeux', '#c9bfff');
     log('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10', '#c9bfff');
     log('/armeniv5 — arme en main au niveau 5 · /combiner', '#c9bfff');
     log('/give monture pegase · /give monture tout · /give 5 or · /give 50 minerais · /give tout', '#c9bfff');
@@ -5821,7 +5826,7 @@ function renderPanel() {
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
     const sec2 = (name, inner, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}${inner}</div>`;
     const byUni = (list, uniOf, make) => ['all'].concat(UNI_ORDER, ['quete', 'boss']).map(u => grp(UNI_LABEL[u], list.filter(x => uniOf(x) === u).map(make))).join('');
-    h += sec('Tout d’un coup', [c('Toutes les armes, minerais et potions', '/give tout', 1), c(`Toutes les armes niv ${gl}`, '/give armes niv ' + gl, 1), c('Toutes les montures', '/give monture tout', 1), c('50 de chaque minerai', '/give 50 minerais', 1), c('20 potions', '/give 20 potion', 1), c('Terminer la maison', '/maisonfinie', 1)]);
+    h += sec('Tout d’un coup', [c('Toutes les armes, minerais et potions', '/give tout', 1), c(`Toutes les armes niv ${gl}`, '/give armes niv ' + gl, 1), c('Toutes les montures', '/give monture tout', 1), c('50 de chaque minerai', '/give 50 minerais', 1), c('20 potions', '/give 20 potion', 1), c('Terminer la maison', '/maisonfinie', 1), c('Finir tous les mini-jeux (2 fois)', '/minijeux', 1)]);
     h += sec2('Téléportation', byUni(Object.keys(WORLDS).filter(id => !WORLDS[id].interior), id => WORLDS[id].boss ? 'boss' : WORLDS[id].uni, id => { const w = WORLDS[id]; return c(w.name + (w.hub ? ' (île principale)' : w.lvl ? ` · Nv ${w.lvl[0]}` : ''), '/tp ' + id, 1); }), 'Liste aussi dans le chat avec /mondes.');
     h += sec2('Armes', `<div class="row" style="flex-wrap:wrap;gap:6px"><span style="font-weight:700">Niveau :</span>${Array.from({length: W_MAX}, (_, i) => `<button class="btn ${gl === i + 1 ? '' : 'alt'}" style="min-width:44px;padding:6px 8px" data-act="glvl" data-l="${i + 1}" aria-pressed="${gl === i + 1}">${i + 1}</button>`).join('')}</div>
       <div class="cmdgrid" style="margin-top:6px">${c(`Arme en main niv ${gl}`, '/armeniv' + gl, 1)}${c('Combiner toutes les armes', '/combiner', 0)}${c('2 exemplaires de l’arme en main', '/give 2 ' + curWeaponId(), 1)}</div>`
