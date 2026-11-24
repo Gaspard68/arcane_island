@@ -3457,9 +3457,11 @@ function buildMarket(rand) {
 const MP = {on: false, me: null, session: null, players: [], chatSince: 0, chatInit: false, timer: null, busy: false, atk: 0, remotes: new Map(), builtFor: null,
   visit: null, invites: [], table: null, trade: null, offer: null, tradeApplied: new Set(), arena: null, startAt: 0, claiming: false, sessions: null, lastPos: null, hidT: 0, panelSig: '', lastHttp: 0, forceHttp: false, seenEv: new Set(), chatSeen: new Set()};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// lieux qui appartiennent à une Base : la Base, la maison et ses pièces, les maisons du hameau, la Grande mine
+const isBasePlace = id => id === 'base' || id === 'mine_base' || /^maison_/.test(id || '') || !!(WORLDS[id] && WORLDS[id].interior === 'chez_moi');
 function mpWorldKey() {
   if (!W) return '';
-  if (worldId === 'base' || W.interior === 'chez_moi') return worldId + '@' + (MP.visit ? MP.visit.host : MP.me);
+  if (isBasePlace(worldId)) return worldId + '@' + (MP.visit ? MP.visit.host : MP.me);
   return worldId;
 }
 function mpWorldName(key) {
@@ -7984,7 +7986,7 @@ function travel(target, spawn, msg, after, mode) {
   const arrive = () => {
     const keepRide = player.riding;
     const prevWorld = worldId;
-    if (MP.visit && !(target === 'base' || (WORLDS[target] && WORLDS[target].interior === 'chez_moi'))) MP.visit = null;
+    if (MP.visit && !isBasePlace(target)) MP.visit = null; // 1.95 : on reste invité dans les maisons du hameau et la mine de son ami
     buildWorld(target); S.world = target; mpAfterTravel(prevWorld, target);
     if (spawn === 'dock' || WORLDS[target].boss || WORLDS[target].sanct || (WORLDS[target].baseIsle && spawn !== 'portal')) { player.pos.set(0, 0, WORLDS[target].R - 4); player.rot = Math.PI; }
     else { player.pos.set(0, 0, WORLDS[target].hub ? 0 : 2); player.rot = 0; }
@@ -9431,9 +9433,10 @@ const VERSIONS = [
   ['1.91', 'Multijoueur : on voit la monture des autres joueurs (même le Dragon Ancien), qui marche ou vole avec eux'],
   ['1.92', 'Mobile : bouton « TP » dans la mine pour ouvrir le téléporteur'],
   ['1.93', 'Nouvel univers : l’Île Arcane (niveau 120) et ses 10 mondes magiques, 30 monstres apprivoisables, l’arcanite, 4 armes, l’enchantement Arcanique, la Robe d’arcaniste, la quête de l’Archimage et 2 mini-jeux'],
-  ['1.94', 'Table d’échange sur la Base : échange en tête-à-tête avec un ami invité dans ta Base']
+  ['1.94', 'Table d’échange sur la Base : échange en tête-à-tête avec un ami invité dans ta Base'],
+  ['1.95', 'Correction : invité chez un ami, entrer dans une maison de sa Base (ou sa mine) ne te renvoie plus dans ta propre Base']
 ];
-const GAME_VERSION = '1.94'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.95'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
