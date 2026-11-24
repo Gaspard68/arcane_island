@@ -3562,13 +3562,14 @@ function mpMakeHero(key, ssj, ar) {
     if (need) { if (S) S.ssj = ssj; outfitKey = null; applyOutfit(key); }
     const mine = armorShown, swapAr = (ar || '') !== (mine || ''); if (swapAr) applyArmorLook(ar || '');
     const g = P.g.clone(true);
+    // 1.90 : copier les matériaux TOUT DE SUITE, sinon en te rhabillant le jeu repeignait aussi la copie avec tes couleurs
+    g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.mpOwn = true; } });
     if (swapAr) applyArmorLook(mine);
     if (need) { if (S) S.ssj = prevSsj; outfitKey = null; if (prevKey) applyOutfit(prevKey); else { applyOutfit('base'); outfitKey = null; } }
     const pick = (n, par, cpar) => cpar.children[par.children.indexOf(n)];
     const h = {g, armL: pick(P.armL, P.g, g), armR: pick(P.armR, P.g, g), legL: pick(P.legL, P.g, g), legR: pick(P.legR, P.g, g), torso: pick(P.torso, P.g, g), head: pick(P.head, P.g, g)};
     h.hand = pick(P.hand, P.armR, h.armR); h.handL = pick(P.handL, P.armL, h.armL);
     [h.hand, h.handL].forEach(x => { while (x.children.length) x.remove(x.children[0]); }); // pas l'arme du joueur local
-    g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.mpOwn = true; } });
     g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
     [h.armL, h.armR, h.legL, h.legR, h.torso, h.head].forEach(x => x.rotation.set(0, 0, 0));
     return h;
@@ -9218,9 +9219,10 @@ const VERSIONS = [
   ['1.86', 'Beaucoup plus de cristaux dans la mine : grotte de cristal plus fournie et petits amas de cristaux un peu partout'],
   ['1.87', 'Téléporteur dans la mine : bouton et pierres de téléportation vers les quatre coins de la grotte'],
   ['1.88', 'On peut apprivoiser le Dragon Ancien pour 10 000 $ : monture réaliste qui vole partout, dégâts ×2,5, −50 % de dégâts reçus, Souffle du Dragon Ancien'],
-  ['1.89', 'Multijoueur : la tenue des autres joueurs ne peut plus disparaître quand leurs données sont trop grosses']
+  ['1.89', 'Multijoueur : la tenue des autres joueurs ne peut plus disparaître quand leurs données sont trop grosses'],
+  ['1.90', 'Multijoueur : les autres joueurs ont enfin les bonnes couleurs de tenue (avant, ils prenaient les couleurs de ta propre tenue)']
 ];
-const GAME_VERSION = '1.89'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.90'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
