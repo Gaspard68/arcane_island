@@ -752,7 +752,7 @@ Object.assign(MINIGAMES, {
   glissade: {name: 'Glissade sur la banquise', type: 'reflex'},
   tombes: {name: 'Feux follets', type: 'catch', color: '#7ee0a1'}
 });
-QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes.`;
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, et être au moins niveau 200.`;
 
 /* =========================================================
    EXTENSION 2 : 5 UNIVERS (Pirates, Fées, Dinosaures, Mécanique, Enfer) + Sanctuaire
@@ -916,7 +916,7 @@ Object.assign(MINIGAMES, {
   engrenages: {name: 'Engrenages', type: 'reflex'},
   flammes: {name: 'Danse des flammes', type: 'reflex'}
 });
-QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes.`;
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, et être au moins niveau 200.`;
 function mountHome(id) { for (const [wid, w] of Object.entries(WORLDS)) { if (w.boss === id || (w.enemies || []).includes(id) || Object.keys(w.extra || {}).includes(id) || w.tame === id) return wid; } return 'plaines'; }
 
 /* =========================================================
@@ -985,7 +985,7 @@ UNIVERSES.info = {name: 'Univers Informatique', hub: 'hub_info', portals: ['circ
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('hub_celeste'), 0, 'hub_info');
 QUESTS.code = {name: 'Le Sabre du code source', desc: 'Vaincre 2 IA rebelles (Code Source).', target: 'ia', count: 2, reward: 'sabre_code'};
 Object.assign(MINIGAMES, {debug: {name: 'Chasse aux bugs', type: 'catch', color: '#39ff88'}, binaire: {name: 'Code binaire', type: 'memory'}});
-QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes.`;
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, et être au moins niveau 200.`;
 const ICONS = {
   disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
@@ -5113,7 +5113,7 @@ function killEnemy(e) {
 function checkQuest(qid) {
   const q = QUESTS[qid];
   const prog = q.minigames ? mgQuestProg() : S.quests[qid] || 0;
-  if (!S.done[qid] && prog >= q.count) {
+  if (!S.done[qid] && prog >= q.count && S.level >= (q.minLevel || 0)) {
     S.done[qid] = true; giveWeapon(q.reward);
     toast(`Quête terminée : ${q.name} !`, '#7ee0a1'); log(`Récompense : ${WEAPONS[q.reward].name}`, '#c9bfff');
     persist();
@@ -5731,7 +5731,7 @@ function renderPanel() {
       const p = q.minigames ? mgQuestProg() : (S.quests[id] || 0);
       h += `<div class="item"><b>${q.name}${S.done[id] ? ' — terminée' : ''}</b><small>${q.desc}</small><div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
     }
-    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Réussir 2 fois chaque mini-jeu = Grimoire du Néant (${mgQuestProg()} / ${Object.keys(MINIGAMES).length}).</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? 'réussi ' + mgWins(k) + ' fois ✓✓' : `réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
+    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Réussir 2 fois chaque mini-jeu et être au moins niveau 200 = Grimoire du Néant (${mgQuestProg()} / ${Object.keys(MINIGAMES).length} · niveau ${S.level} / 200).</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? 'réussi ' + mgWins(k) + ' fois ✓✓' : `réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
   } else if (panelOpen === 'sound') {
     title.textContent = 'Son';
     const st = STYLES[MUS.style];
@@ -5954,7 +5954,7 @@ function renderPanel() {
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
     <div class="item"><b>Montures</b><small>Tous les monstres s’apprivoisent avec un câlin : approchez-vous, appuyez sur E (ou Action) et ne bougez plus pendant 1,6 s. Un coup reçu interrompt le câlin.</small></div>
-    <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => `${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
+    <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => `${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés et atteint le niveau 200. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
   }
   body.innerHTML = h;
   if (panelOpen === 'cmds' && cmdFilter) applyCmdFilter();
@@ -6324,7 +6324,7 @@ function startMinigame(id) {
     mgClear(); setKey(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); countdown(); } });
     card.innerHTML = header(`Mini-jeu caché · ${mgWorldOf(id)}`) +
       `<div class="mgrules"><b>Comment jouer</b><ol>${R2.how.map(x => `<li>${x}</li>`).join('')}</ol></div>
-       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois${mgWins(id) < MG_TIMES && !S.done.grimoire ? ' : réussis-le encore une fois pour le Grimoire du Néant' : ''}.` : `Récompense : <b>+250 $</b>. Pour le Grimoire du Néant, il faut réussir 2 fois chaque mini-jeu (${mgQuestProg()} / ${Object.keys(MINIGAMES).length}).`}</div>
+       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois${mgWins(id) < MG_TIMES && !S.done.grimoire ? ' : réussis-le encore une fois pour le Grimoire du Néant' : ''}.` : `Récompense : <b>+250 $</b>. Pour le Grimoire du Néant, il faut réussir 2 fois chaque mini-jeu (${mgQuestProg()} / ${Object.keys(MINIGAMES).length}) et être au moins niveau 200.`}</div>
        <div class="row" style="gap:8px"><button class="btn green" id="mgGo" style="flex:1;min-height:52px;font-size:18px">Jouer</button><button class="btn alt" id="mgLater">Plus tard</button></div>`;
     bindQuit(); $('#mgGo').onclick = countdown; $('#mgLater').onclick = close;
   };
@@ -6501,6 +6501,7 @@ function updWname() { const w = WEAPONS[curWeaponId()], en = S.enchants[curWeapo
 }
 function refreshHud(force) {
   hudT -= 1; if (!force && hudT > 0) return; hudT = 6;
+  if (!S.done.grimoire && S.level >= (QUESTS.grimoire.minLevel || 0)) checkQuest('grimoire'); // niveau 200 atteint après les mini-jeux
   document.querySelectorAll('.hdmg[data-dmgid]').forEach(el => { const t = effDmgTxt(el.dataset.dmgid); if (el.textContent !== t) el.textContent = t; });
   const mh = maxHp(), mm = maxMana();
   $('#hpBar').style.width = (100 * clamp(S.hp / mh, 0, 1)) + '%'; $('#hpTxt').textContent = `${Math.ceil(Math.max(0, S.hp))} / ${mh}`;
