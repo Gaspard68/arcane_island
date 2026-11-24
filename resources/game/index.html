@@ -330,7 +330,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
     <div id="loginErr"></div>
     <button class="btn" id="loginGo">Jouer</button>
     <button class="btn alt" id="guestGo">Jouer en invité</button>
-    <p style="font-size:12px">Les comptes et la progression sont enregistrés sur cet appareil.</p>
+    <p style="font-size:12px" id="loginNote">Les comptes et la progression sont enregistrés sur cet appareil.</p>
   </div>
 </div>
 
@@ -1003,8 +1003,112 @@ function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^=
 let account = null, S = null, running = false;
 function persist() {
   if (!S) return;
+  S._t = Date.now();
+  // compte en ligne : copie sur cet appareil + envoi au serveur (regroupé toutes les quelques secondes)
+  if (online && account) { saveJSON(cacheKey(account), {save: S, t: S._t}); scheduleSync(); return; }
   if (account) { const a = loadJSON(ACC_KEY, {}); if (a[account]) { a[account].save = S; saveJSON(ACC_KEY, a); } }
   else saveJSON(GUEST_KEY, S);
+}
+/* =========================================================
+   COMPTES EN LIGNE : le compte et la partie sont sur le serveur,
+   on les retrouve depuis n'importe quel appareil
+   ========================================================= */
+const ONLINE = location.protocol !== 'file:';
+const SESSION_KEY = 'arcaneIsles.session.v1';
+let session = loadJSON(SESSION_KEY, null); // {token, pseudo}
+let online = false; // la partie en cours est-elle un compte en ligne ?
+const SYNC = {timer: null, dirty: false, busy: false, lastOk: 0, error: ''};
+const cacheKey = p => 'arcaneIsles.online.' + p;
+async function api(method, url, body, keepalive) {
+  const headers = {'Accept': 'application/json', 'Content-Type': 'application/json'};
+  if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
+  const r = await fetch('/api' + url, {method, headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keepalive});
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  return {status: r.status, ok: r.ok, data};
+}
+const apiError = d => (d && d.errors && Object.values(d.errors)[0] && Object.values(d.errors)[0][0]) || (d && d.message) || 'Erreur du serveur';
+function setSession(token, pseudo) { session = token ? {token, pseudo} : null; if (session) saveJSON(SESSION_KEY, session); else try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+// garde la plus récente entre la sauvegarde du serveur et la copie de cet appareil
+function newestSave(serverSave, serverT, pseudo) {
+  const c = loadJSON(cacheKey(pseudo), null);
+  if (c && c.save && (!serverSave || (c.t || 0) > (serverT || 0))) return {save: c.save, fromCache: true};
+  return {save: serverSave || null, fromCache: false};
+}
+function scheduleSync() { if (!online) return; SYNC.dirty = true; if (!SYNC.timer) SYNC.timer = setTimeout(() => { SYNC.timer = null; syncNow(); }, 4000); }
+async function syncNow(force, keepalive) {
+  if (!online || !S || !session) return false;
+  if (SYNC.busy && !keepalive) { scheduleSync(); return false; }
+  SYNC.busy = true; SYNC.dirty = false;
+  try {
+    const r = await api('PUT', '/save', {save: S, saved_at: S._t || Date.now(), force: !!force}, keepalive);
+    if (r.ok) { SYNC.lastOk = Date.now(); SYNC.error = ''; return true; }
+    if (r.status === 409 && r.data.save) {
+      // une partie plus récente a été jouée sur un autre appareil : on la reprend
+      S = r.data.save; S._t = r.data.saved_at; saveJSON(cacheKey(account), {save: S, t: S._t});
+      toast('Ta partie a avancé sur un autre appareil : elle est rechargée', '#ffc933'); startGame(account, S); return true;
+    }
+    if (r.status === 401) { SYNC.error = 'Session expirée : reconnecte-toi pour sauvegarder en ligne'; toast(SYNC.error, '#ff9a8b'); return false; }
+    SYNC.error = apiError(r.data); SYNC.dirty = true; return false;
+  } catch (e) { SYNC.error = 'Hors ligne : la partie sera envoyée dès que possible'; SYNC.dirty = true; setTimeout(scheduleSync, 15000); return false; }
+  finally { SYNC.busy = false; if (panelOpen === 'account') renderPanel(); }
+}
+// envoie la partie quand on quitte ou cache la page
+document.addEventListener('visibilitychange', () => { if (document.hidden && online && SYNC.dirty) syncNow(false, true); });
+window.addEventListener('pagehide', () => { if (online && SYNC.dirty) syncNow(false, true); });
+async function onlineLogin(u, p, register) {
+  const btn = $('#loginGo'), label = btn.textContent; btn.disabled = true; btn.textContent = register ? 'Création du compte…' : 'Connexion…';
+  try {
+    const legacy = loadJSON(ACC_KEY, {})[u], legacyOk = legacy && legacy.pass === hash(u + ':' + p);
+    let r = register ? await api('POST', '/register', {pseudo: u, password: p}) : await api('POST', '/login', {pseudo: u, password: p});
+    let moved = false;
+    // ancien compte créé sur cet appareil : on le transfère en ligne avec sa progression
+    if (!register && r.status === 422 && r.data.known === false && legacyOk) { r = await api('POST', '/register', {pseudo: u, password: p, save: legacy.save, saved_at: Date.now()}); moved = r.ok; }
+    if (!r.ok) return loginErr(apiError(r.data));
+    setSession(r.data.token, r.data.pseudo);
+    let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
+    if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
+    online = true; startGame(r.data.pseudo, pick.save);
+    if (pick.fromCache || !r.data.save) { persist(); syncNow(true); }
+    if (moved) toast('Ton compte de cet appareil est maintenant en ligne ✓', '#7ee0a1');
+  } catch (e) { loginErr('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.'); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+// connexion automatique : on retrouve son compte et sa partie en ouvrant le jeu
+async function autoLogin() {
+  if (!ONLINE || !session || !session.token) return false;
+  try {
+    const r = await api('GET', '/me');
+    if (r.status === 401) { setSession(null); return false; }
+    if (!r.ok) throw new Error('serveur');
+    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
+    online = true; startGame(r.data.pseudo, pick.save);
+    if (pick.fromCache) { persist(); syncNow(); }
+    return true;
+  } catch (e) {
+    const c = loadJSON(cacheKey(session.pseudo), null);
+    if (!c || !c.save) return false;
+    online = true; startGame(session.pseudo, c.save); SYNC.error = 'Hors ligne : la partie sera envoyée dès que possible';
+    toast('Serveur injoignable : tu joues avec la copie de cet appareil', '#ffc933'); setTimeout(scheduleSync, 15000);
+    return true;
+  }
+}
+async function onlineConvertGuest(u, p) {
+  const err = t => { $('#cvErr').textContent = t; };
+  try {
+    S._t = Date.now();
+    const r = await api('POST', '/register', {pseudo: u, password: p, save: S, saved_at: S._t});
+    if (!r.ok) return err(apiError(r.data));
+    setSession(r.data.token, r.data.pseudo); online = true; account = r.data.pseudo;
+    try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
+    persist(); $('#pname').textContent = account; SYNC.lastOk = Date.now();
+    log(`Compte créé : ${account}. Ta partie est sauvegardée en ligne.`, '#7ee0a1'); toast(`Bienvenue, ${account} ! Ta partie est en ligne`, '#7ee0a1');
+    renderPanel();
+  } catch (e) { err('Impossible de joindre le serveur. Réessaie.'); }
+}
+async function onlineLogout() {
+  await syncNow(false);
+  try { await api('POST', '/logout'); } catch (e) {}
+  setSession(null); online = false;
 }
 
 /* =========================================================
@@ -5004,6 +5108,7 @@ function convertGuest() {
   if (!/^[\wÀ-ÿ-]{3,16}$/.test(u)) return err('Pseudo : 3 à 16 lettres ou chiffres');
   if (p1.length < 4) return err('Mot de passe : 4 caractères minimum');
   if (p1 !== p2) return err('Les deux mots de passe ne sont pas identiques');
+  if (ONLINE) return onlineConvertGuest(u, p1);
   const a = loadJSON(ACC_KEY, {});
   if (a[u]) return err('Ce pseudo est déjà pris');
   a[u] = {pass: hash(u + ':' + p1), save: S}; saveJSON(ACC_KEY, a);
@@ -5020,7 +5125,7 @@ function oreUni(id) { const w = Object.values(WORLDS).find(w2 => w2.ore === id);
 function resetAccount() {
   closePanel(); player.hug = null; setRiding(false);
   S = defaultSave(); persist();
-  startGame(account, S);
+  startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
 function closePanel() { if (panelOpen) sfx('close', 0.1); resetAsk = false;  panelOpen = null; $('#panelWrap').style.display = 'none'; }
@@ -5210,7 +5315,8 @@ function renderPanel() {
   } else if (panelOpen === 'account') {
     title.textContent = 'Compte';
     const nm = account || 'Invité', mounts = allMounts().length;
-    h += `<div class="item"><b>${nm}</b><small>${account ? 'Compte enregistré sur cet appareil' : 'Partie invité enregistrée sur cet appareil'}</small><small>Niveau ${S.level} · ${fmtG(S.gold)} $ · ${S.weapons.length} arme${S.weapons.length > 1 ? 's' : ''} · ${mounts} monture${mounts > 1 ? 's' : ''} · ${Object.keys(S.done).length} quête${Object.keys(S.done).length > 1 ? 's' : ''} terminée${Object.keys(S.done).length > 1 ? 's' : ''}</small></div>`;
+    h += `<div class="item"><b>${nm}</b><small>${online ? 'Compte en ligne : ta partie est sauvegardée sur le serveur, accessible depuis n’importe quel appareil' : account ? 'Compte enregistré sur cet appareil' : 'Partie invité enregistrée sur cet appareil (crée un compte pour la retrouver partout)'}</small><small>Niveau ${S.level} · ${fmtG(S.gold)} $ · ${S.weapons.length} arme${S.weapons.length > 1 ? 's' : ''} · ${mounts} monture${mounts > 1 ? 's' : ''} · ${Object.keys(S.done).length} quête${Object.keys(S.done).length > 1 ? 's' : ''} terminée${Object.keys(S.done).length > 1 ? 's' : ''}</small></div>`;
+    if (online) h += `<div class="item" style="background:${SYNC.error ? '#fff0f0' : '#eafbe9'}"><b>${SYNC.error ? '⚠ ' + SYNC.error : '✓ Sauvegarde en ligne'}</b><small>${SYNC.lastOk ? `Dernier envoi au serveur : il y a ${fmtRealTime(Date.now() - SYNC.lastOk)}` : 'Ta partie est envoyée automatiquement au serveur toutes les quelques secondes.'}</small><button class="btn alt" data-act="syncnow">Sauvegarder maintenant</button></div>`;
     h += `<button class="btn" data-act="openprofile" style="align-self:flex-start">Personnaliser mon profil (photo)</button>`;
     { const lp = levelPrice(), can = S.gold >= lp, pl = packsLeft(), canP = S.gold >= LEVEL_PACK.price && pl > 0; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Acheter un niveau</b><small>Niveau actuel : ${S.level} · niveaux déjà achetés : ${S.lvlBought || 0}</small><small>Prix : 10 000 $ → 50 000 $ → 100 000 $ → 500 000 $ → 1 000 000 $ (puis reste à 1 000 000 $)</small><button class="btn" data-act="buylevel" ${can ? '' : 'disabled'}>Acheter le niveau ${S.level + 1} — ${fmtG(lp)} $</button>${S.gold < lp ? `<small style="color:#c22a3a">Il te manque ${fmtG(lp - S.gold)} $</small>` : ''}<button class="btn alt" data-act="buypack" ${canP ? '' : 'disabled'} style="margin-top:6px">Lot de 5 niveaux (→ niveau ${S.level + 5}) — ${fmtG(LEVEL_PACK.price)} $</button><small>Lots restants aujourd’hui : <b>${pl}/5</b> (remis à zéro à minuit)</small>${pl > 0 && S.gold < LEVEL_PACK.price ? `<small style="color:#c22a3a">Il te manque ${fmtG(LEVEL_PACK.price - S.gold)} $ pour le lot</small>` : ''}<small>Aucune limite de niveau.</small></div>`; }
     if (!account) h += `<div class="item" style="background:#eaf6ff;border-width:3px"><b>Transformer en compte normal</b><small>Ta partie d’invité (niveau, argent, armes, montures, quêtes…) est gardée et rangée dans un vrai compte avec pseudo et mot de passe. Tu pourras t’y reconnecter depuis l’écran d’accueil.</small>
@@ -5272,6 +5378,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'msell') { const u = sellMountAsk; sellMountAsk = null; if (u) sellMount(u); }
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
+  else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'autest') { sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
@@ -6017,8 +6124,8 @@ function showUpdatePanel() {
 }
 function applyUpdate() {
   const el = $('#updPanel'); el.querySelector('button').textContent = 'Mise à jour…'; el.querySelector('button').disabled = true;
-  persist();
-  try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({account, world: worldId, x: player.pos.x, z: player.pos.z, rot: player.rot, riding: player.riding, t: Date.now()})); } catch (e) {}
+  persist(); if (online) syncNow(false, true);
+  try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({account, online, world: worldId, x: player.pos.x, z: player.pos.z, rot: player.rot, riding: player.riding, t: Date.now()})); } catch (e) {}
   const fade = $('#fade'); fade.innerHTML = '<div style="font-size:24px;font-weight:800">Mise à jour…</div>'; fade.className = 'on';
   setTimeout(() => location.reload(), 350);
 }
@@ -6028,12 +6135,19 @@ setInterval(checkVersion, 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 checkVersion();
 // au rechargement après une mise à jour : on reprend la partie là où elle était
-setTimeout(function resumeAfterUpdate() {
+setTimeout(async function resumeAfterUpdate() {
+  if (ONLINE) $('#loginNote').textContent = 'Ton compte est sauvegardé en ligne : retrouve ta partie sur n’importe quel appareil.';
   let r = null; try { r = JSON.parse(sessionStorage.getItem(RESUME_KEY)); sessionStorage.removeItem(RESUME_KEY); } catch (e) {}
-  if (!r || Date.now() - r.t > 5 * 60 * 1000) return;
-  const accs = loadJSON(ACC_KEY, {}), save = r.account ? (accs[r.account] && accs[r.account].save) : loadJSON(GUEST_KEY, null);
-  if (r.account && !accs[r.account]) return;
-  startGame(r.account || null, save);
+  if (r && Date.now() - r.t > 5 * 60 * 1000) r = null;
+  // compte en ligne mémorisé sur cet appareil : connexion automatique
+  let started = false;
+  if (ONLINE && session) { const b = $('#loginGo'); b.disabled = true; b.textContent = 'Connexion…'; started = await autoLogin(); b.disabled = false; setTab(loginMode); }
+  if (!r) return;
+  if (!started) {
+    if (r.account && !(r.online)) { const accs = loadJSON(ACC_KEY, {}); if (!accs[r.account]) return; startGame(r.account, accs[r.account].save); }
+    else if (!r.account) { online = false; startGame(null, loadJSON(GUEST_KEY, null)); }
+    else return;
+  }
   if (WORLDS[r.world] && worldId === r.world) { player.pos.set(r.x, 0, r.z); player.rot = r.rot; camPos.copy(player.pos).add(new THREE.Vector3(0, 17, 14)); }
   if (r.riding) setRiding(true);
   toast('Nouvelle version installée ✨', '#7ee0a1');
@@ -6050,6 +6164,7 @@ $('#loginGo').onclick = () => {
   const u = $('#lu').value.trim(), p = $('#lp').value;
   if (!u || !p) return loginErr('Pseudo et mot de passe requis');
   if (!/^[\wÀ-ÿ-]{3,16}$/.test(u)) return loginErr('Pseudo : 3 à 16 lettres ou chiffres');
+  if (ONLINE) { if (loginMode === 'register' && p.length < 4) return loginErr('Mot de passe : 4 caractères minimum'); return onlineLogin(u, p, loginMode === 'register'); }
   const a = loadJSON(ACC_KEY, {});
   if (loginMode === 'register') {
     if (a[u]) return loginErr('Ce pseudo est déjà pris');
@@ -6062,8 +6177,8 @@ $('#lp').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginGo')
 $('#voySkip').onclick = () => voySkip();
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.dataset.open && b.dataset.act !== 'autest') sfx('click', 0.03); }, true);
 $('#avatar').onclick = () => { if (running) openPanel('profile'); };
-$('#guestGo').onclick = () => startGame(null, loadJSON(GUEST_KEY, null));
-$('#logout').onclick = () => { persist(); running = false; $('#envWarn').style.display = 'none'; setRiding(false); closePanel(); $('#hud').style.display = 'none'; $('#login').style.display = 'flex'; clearLabels(); };
+$('#guestGo').onclick = () => { online = false; startGame(null, loadJSON(GUEST_KEY, null)); };
+$('#logout').onclick = async () => { persist(); if (online) await onlineLogout(); running = false; $('#envWarn').style.display = 'none'; setRiding(false); closePanel(); $('#hud').style.display = 'none'; $('#login').style.display = 'flex'; clearLabels(); };
 /* =========================================================
    PROFIL : photos du personnage dans chaque tenue du jeu
    ========================================================= */

@@ -29,4 +29,14 @@ Puis ouvrir http://localhost:8765.
 3. Le script de déploiement par défaut de Forge suffit (`composer install`, `php artisan migrate --force`, `php artisan optimize`).
 4. Activer le « Quick Deploy » pour que chaque push sur `main` mette le site à jour.
 
-Le jeu n’a pas besoin de base de données : les comptes et les sauvegardes restent dans le navigateur de chaque joueur.
+Le script de déploiement doit lancer `php artisan migrate --force` : c’est ce qui crée les tables des comptes joueurs.
+
+## Comptes joueurs
+
+Les comptes sont enregistrés dans la base de données : on crée un compte (pseudo + mot de passe), on se connecte depuis n’importe quel appareil et on retrouve sa partie.
+
+- API (dans `routes/api.php`, contrôleur `GameAccountController`) : `POST /api/register`, `POST /api/login`, `GET /api/me`, `PUT /api/save`, `POST /api/logout`.
+- Authentification par jeton (Laravel Sanctum). Le jeu garde le jeton dans le navigateur : on reste connecté à la réouverture.
+- La partie est envoyée au serveur toutes les quelques secondes et quand on quitte la page. Une sauvegarde plus ancienne ne peut pas écraser une plus récente (réponse 409).
+- Le mode invité reste possible ; un invité peut transformer sa partie en compte depuis l’onglet Compte.
+- Tests : `php artisan test`.
