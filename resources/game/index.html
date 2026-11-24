@@ -4097,6 +4097,8 @@ function buildMyInterior() {
   if (F.armure) { add(B(0.6, 0.15, 0.6, 0x6b4a2e), -6.1, 0.08, -3.4); add(CYL(0.05, 0.05, 1.4, 0x3a3a42, 5), -6.1, 0.8, -3.4); add(B(0.8, 0.9, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 1.5, -3.4); add(B(0.45, 0.5, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 2.25, -3.4); add(B(0.5, 0.08, 0.1, 0x15151c), -5.86, 2.3, -3.4); add(B(0.1, 1.6, 0.08, 0xd8dcf5), -5.7, 1.4, -2.8); deco(-6.1, -3.4, 0.6); }
   if (F.cristal) { add(CYL(0.4, 0.5, 1, 0x8a8a96, 8), -1.6, 0.5, -5); const cr = add(mesh(new THREE.OctahedronGeometry(0.4, 0), 0xb48cff, {basic: true}), -1.6, 1.6, -5); const g = glowSprite(0xb48cff, 2.4); g.position.set(-1.6, 1.6, -5); worldGroup.add(g); animated.push(t => { cr.rotation.y = t; cr.position.y = 1.6 + Math.sin(t * 2) * 0.1; }); deco(-1.6, -5, 0.6); }
   if (F.potions) { add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.2, -1.6); add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.9, -1.6); for (let i = 0; i < 10; i++) add(CYL(0.09, 0.11, 0.3, [0xff6b8a, 0x5ff0ff, 0x7ee081, 0xffe27a, 0xb48cff][i % 5], 6, {basic: true}), 6.6, (i < 5 ? 2.4 : 3.1), -2.4 + (i % 5) * 0.4); }
+  // le coffre d'armes et d'animaux
+  buildChest(4.2, 0.6, -Math.PI / 2, 0.75);
   // panneau pour décorer + sortie
   const easel = new THREE.Group(); easel.position.set(2.4, 0, 4.6); const bd = B(1.2, 0.9, 0.08, 0xf2ead2); bd.position.y = 1.4; easel.add(bd); [-0.4, 0.4].forEach(x => { const lg = B(0.08, 1.6, 0.08, 0x6b4a2e); lg.position.set(x, 0.8, -0.1); easel.add(lg); }); worldGroup.add(easel);
   addLabel(easel, 2.4, 'Décorer', 'portal');
@@ -4104,20 +4106,26 @@ function buildMyInterior() {
   addLabel(add(new THREE.Group(), 0, 0, 5.6), 2.2, 'Sortie', 'portal');
   interactables.push({pos: new THREE.Vector3(0, 0, 5.6), r: 1.6, label: 'Sortir de ta maison', action: leaveMyHouse});
 }
-function buildBase(rand) {
-  const plaza = CYL(8, 8.3, 0.2, 0xd9c9a0, 28); plaza.position.set(0, 0.02, -2); plaza.castShadow = false; worldGroup.add(plaza);
-  buildHouse();
-  // coffre
+/* coffre d'armes et d'animaux */
+const chestHere = () => S.house.porte ? worldId === 'chez_moi' : !!W.baseIsle;
+const chestWhere = () => S.house.porte ? 'dans ta maison (porte sur la Base)' : 'à la Base';
+function buildChest(x, z, rot, sc) {
   const chest = new THREE.Group(); const body = B(1.8, 1.0, 1.1, 0x8b5a2b); body.position.y = 0.5; chest.add(body);
   [-0.7, 0.7].forEach(x => { const band = B(0.12, 1.04, 1.14, 0xffc933); band.position.set(x, 0.5, 0); chest.add(band); });
   const lidP = new THREE.Group(); lidP.position.set(0, 1.0, -0.55); chest.add(lidP);
   const lid = mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.8, 12, 1, false, 0, Math.PI), 0x6b4a2e); lid.rotation.z = Math.PI / 2; lid.position.z = 0.55; lidP.add(lid);
   const lock = B(0.25, 0.3, 0.08, 0xffc933); lock.position.set(0, 0.85, 0.58); chest.add(lock);
   const shine = glowSprite(0xffe27a, 2.2); shine.position.y = 1.3; chest.add(shine);
-  chest.position.set(4.5, 0, -3); chest.rotation.y = -0.5; worldGroup.add(chest); colliders.push({x: 4.5, z: -3, r: 1.2});
-  animated.push(t => { const near = player.pos.distanceTo(chest.position) < 3.5; lidP.rotation.x = lerp(lidP.rotation.x, near ? -1.1 : 0, 0.12); shine.material.opacity = 0.35 + Math.sin(t * 3) * 0.15 + (near ? 0.3 : 0); });
-  addLabel(chest, 2.4, `Coffre<br><span style="font-size:11px">${Object.keys(S.chest).length} arme${Object.keys(S.chest).length > 1 ? 's' : ''} · ${(S.chestMounts || []).length} / 3 animaux</span>`, 'npc');
-  interactables.push({pos: chest.position, r: 3.2, label: 'Ouvrir le coffre (armes et animaux)', action: () => openPanel('chest')});
+  chest.position.set(x, 0, z); chest.rotation.y = rot; chest.scale.setScalar(sc); worldGroup.add(chest); colliders.push({x, z, r: 1.2 * sc});
+  animated.push(t => { const near = player.pos.distanceTo(chest.position) < 3.5 * sc; lidP.rotation.x = lerp(lidP.rotation.x, near ? -1.1 : 0, 0.12); shine.material.opacity = 0.35 + Math.sin(t * 3) * 0.15 + (near ? 0.3 : 0); });
+  addLabel(chest, 2.4 * sc, `Coffre<br><span style="font-size:11px">${Object.keys(S.chest).length} arme${Object.keys(S.chest).length > 1 ? 's' : ''} · ${(S.chestMounts || []).length} / 3 animaux</span>`, 'npc');
+  interactables.push({pos: chest.position, r: 3.2 * sc, label: 'Ouvrir le coffre (armes et animaux)', action: () => openPanel('chest')});
+}
+function buildBase(rand) {
+  const plaza = CYL(8, 8.3, 0.2, 0xd9c9a0, 28); plaza.position.set(0, 0.02, -2); plaza.castShadow = false; worldGroup.add(plaza);
+  buildHouse();
+  // coffre : sur la Base tant que la maison n'a pas de porte, ensuite dans la maison
+  if (!S.house.porte) buildChest(4.5, -3, -0.5, 1);
   // seul portail : vers le Sanctuaire des Montures
   makePortal(-6, -3, THEMES.sanctuaire.ground, 'Sanctuaire', 'des Montures', 'sanctuaire', false);
   makeNPC(-9.2, 0.5, {skin: 0xf5c99b, shirt: 0x7ee0a1, pants: 0x3f6f4a, hat: 0x3f6f4a}, 'Gardien du Sanctuaire', () => openPanel('sanctrent'), `Louer le Sanctuaire (${SANCT_PRICE} $/h)`);
@@ -4416,7 +4424,7 @@ function mountSpecial() {
 /* coffre de la Base : jusqu'à 3 animaux (montures) peuvent y être rangés */
 const CHEST_MOUNTS_MAX = 3;
 function chestPutMount(uid) {
-  if (!W.baseIsle) { toast('Le coffre ne s’ouvre qu’à la Base', '#ff9a8b'); return; }
+  if (!chestHere()) { toast(`Le coffre est ${chestWhere()}`, '#ff9a8b'); return; }
   S.chestMounts = S.chestMounts || [];
   if (S.chestMounts.length >= CHEST_MOUNTS_MAX) { toast(`Le coffre est plein : ${CHEST_MOUNTS_MAX} animaux maximum`, '#ff9a8b'); return; }
   let found = null; S.boxes.forEach(b => { const i = b.findIndex(m => m.uid === uid); if (i >= 0) found = b.splice(i, 1)[0]; });
@@ -4653,7 +4661,7 @@ function runCommand(raw) {
     if (panelOpen === 'build') renderPanel();
     log(`Maison terminée : les ${HOUSE_PARTS.length} étapes sont construites.`, '#7ee0a1'); toast('Ta maison est terminée !', '#7ee0a1'); } }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
-  else if (c === '/coffre') { if (W.baseIsle) openPanel('chest'); else log('Le coffre d’armes est à la Base : /base ou le bateau.', '#ff9a8b'); }
+  else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
   else if (c === '/jour') { setTimeMode('day'); return; }
   else if (c === '/nuit') { setTimeMode('night'); return; }
   else if (c === '/heure' || c === '/synchro' || c === '/heureauto') { setTimeMode(null); return; }
@@ -5760,10 +5768,10 @@ function renderPanel() {
     h += `<div class="item"><b>Meubles</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(INSIDE_FURN).map(([k, n]) => `<button class="btn ${IN.furn[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="ifurn" data-k="${k}" aria-pressed="${!!IN.furn[k]}">${IN.furn[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
     if (worldId !== 'chez_moi') h += '<small>Entre dans ta maison (porte sur la Base) pour voir le résultat.</small>';
   } else if (panelOpen === 'chest') {
-    title.textContent = 'Coffre — Base';
+    title.textContent = S.house.porte ? 'Coffre — ta maison' : 'Coffre — Base';
     h += `<button class="btn" data-act="opensell">Vendre des armes (argent + force)</button>`;
     const lv = st => Object.entries(st).filter(([, n]) => n > 0).map(([l, n]) => `niv ${l} × ${n}`).join(' · ');
-    h += `<small>Range ici les armes que tu n’utilises pas : elles gardent leurs niveaux et leurs enchantements. Le coffre ne s’ouvre qu’à la Base.</small>`;
+    h += `<small>Range ici les armes que tu n’utilises pas : elles gardent leurs niveaux et leurs enchantements. Le coffre ne s’ouvre que ${chestWhere().replace(/^à /, 'à ')}.</small>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn alt" data-act="chestall">Tout ranger sauf l’arme en main</button><button class="btn alt" data-act="chesttakeall" ${Object.keys(S.chest).length ? '' : 'disabled'}>Tout reprendre</button></div>`;
     h += `<b>Sur toi (${S.weapons.length})</b><div class="grid">` + S.weapons.map(id => `<div class="item"><div class="wtbig">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${WEAPONS[id].name}${id === curWeaponId() ? ' · en main' : ''}</b><small>${lv(wStock(id))}${S.enchants[id] ? ' · ' + ENCHANTS[S.enchants[id]].name : ''}</small><button class="btn" data-act="store" data-id="${id}" ${S.weapons.length <= 1 ? 'disabled' : ''}>Ranger dans le coffre</button></div>`).join('') + '</div>';
     const inChest = Object.keys(S.chest);
@@ -5825,7 +5833,7 @@ function renderPanel() {
     <div class="item"><b>Acheter des niveaux</b><small>Onglet Compte ou /acheterniveau : le 1er niveau acheté coûte 10 000 $, le 2e 50 000 $, le 3e 100 000 $, le 4e 500 000 $, puis 1 000 000 $ chacun. Lot de 5 niveaux : 100 000 $ (/acheterlot), 5 lots maximum par jour. Pas de niveau maximum.</small></div>
     <div class="item"><b>Vendre des ressources</b><small>Dans le panneau Vendre (forge d’une île principale ou Base, ou /vendre) : bois 1 $, pierre 1,5 $, bois spéciaux 4 $, minerais de 2 $ (sucre) et 3,5 $ (fer) jusqu’à 50 $ (astralite) et 60 $ (soufre) l’unité.</small></div>
     <div class="item"><b>Vendre des armes</b><small>Dégâts d’un coup = dégâts de l’arme + niveau × 0,1 + force × 0,05 (niveau 50 = +5 ; 100 de force = +5). À la forge d’une île principale ou à la Base (bouton « Vendre des armes », ou /vendre). Une arme rapporte de l’argent et 2 × son niveau en force ; une potion rapporte 20 $ et 5 force. Chaque monstre vaincu donne autant de force que son niveau.</small></div>
-    <div class="item"><b>Base et coffre d’armes</b><small>L’île « Base » (bateau, /base, ou portail depuis le Sanctuaire) a un coffre : range-y les armes que tu n’utilises pas, elles gardent leurs niveaux et enchantements. Son seul portail mène au Sanctuaire des Montures.</small></div>
+    <div class="item"><b>Base et coffre d’armes</b><small>L’île « Base » (bateau, /base, ou portail depuis le Sanctuaire) a un coffre : range-y les armes que tu n’utilises pas, elles gardent leurs niveaux et enchantements. Dès que ta maison a sa porte, le coffre est rangé dans ta maison. Son seul portail mène au Sanctuaire des Montures.</small></div>
     <div class="item"><b>Relâcher et Sanctuaire</b><small>Dans l’écurie, choisissez une monture puis « Relâcher… ». Si tu loues le Sanctuaire des Montures (25 $ par heure de jeu, 1 h = 5 min réelles ; gardien près du portail de la Base ou /louer) ou si tu es VIP (gratuit et illimité), tu peux l’y envoyer : elle vit avec les autres et reste apprivoisée (touche E près d’elle pour la reprendre). À la fin de la location, tu reviens à la Base et tes montures t’attendent au Sanctuaire. Sinon, elle retourne dans son monde d’origine et redevient sauvage.</small></div>
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
@@ -5879,12 +5887,12 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'sellres') { sellResource(id, +b.dataset.n); }
   else if (a === 'sell') { if (canSell()) { const [wid, L] = id.split('|'); sellAsk = null; sellWeapon(wid, +L, +b.dataset.n); } }
   else if (a === 'build') { buildPart(id); }
-  else if (a === 'store') { if (W.baseIsle) storeWeapon(id); }
-  else if (a === 'take') { if (W.baseIsle) takeWeapon(id); }
+  else if (a === 'store') { if (chestHere()) storeWeapon(id); }
+  else if (a === 'take') { if (chestHere()) takeWeapon(id); }
   else if (a === 'chestmput') { chestPutMount(+b.dataset.uid); }
   else if (a === 'chestmtake') { chestTakeMount(+b.dataset.uid); }
-  else if (a === 'chestall') { if (W.baseIsle) S.weapons.slice().forEach(w => { if (w !== curWeaponId()) storeWeapon(w); }); }
-  else if (a === 'chesttakeall') { if (W.baseIsle) Object.keys(S.chest).forEach(takeWeapon); }
+  else if (a === 'chestall') { if (chestHere()) S.weapons.slice().forEach(w => { if (w !== curWeaponId()) storeWeapon(w); }); }
+  else if (a === 'chesttakeall') { if (chestHere()) Object.keys(S.chest).forEach(takeWeapon); }
   else if (a === 'convert') { convertGuest(); return; }
   else if (a === 'buylevel') { buyLevel(); return; }
   else if (a === 'buyoutfit') { buyOutfit(id); return; }
