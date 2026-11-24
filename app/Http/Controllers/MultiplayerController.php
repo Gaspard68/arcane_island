@@ -799,7 +799,7 @@ class MultiplayerController extends Controller
             'gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'items' => ['nullable', 'array', 'max:12'],
-            'items.*.kind' => ['required', 'in:weapon,ore,res,potion'],
+            'items.*.kind' => ['required', 'in:weapon,ore,res,potion,mount'],
             'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
             'items.*.level' => ['nullable', 'integer', 'min:1', 'max:50'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100000'],

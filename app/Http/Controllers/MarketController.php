@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class MarketController extends Controller
 {
-    private const KINDS = ['weapon', 'ore', 'res', 'potion'];
+    private const KINDS = ['weapon', 'ore', 'res', 'potion', 'mount'];
 
     private const MAX_ACTIVE = 20;
 

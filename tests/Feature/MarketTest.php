@@ -53,6 +53,20 @@ class MarketTest extends TestCase
         $this->as($vendeur)->postJson('/api/market/claim')->assertJsonPath('gold', 0);
     }
 
+    public function test_vendre_et_acheter_un_animal_au_marche(): void
+    {
+        $vendeur = $this->player('Vendeur');
+        $acheteur = $this->player('Acheteur');
+        $code = $this->as($vendeur)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($acheteur)->postJson('/api/mp/join', ['code' => $code])->assertOk();
+        $this->at($vendeur, 'commerce');
+        $id = $this->as($vendeur)->postJson('/api/market', ['kind' => 'mount', 'key' => 'loup', 'qty' => 1, 'gold' => 2000, 'power' => 0])->assertCreated()->json('listing.id');
+        $this->at($acheteur, 'commerce');
+        $this->as($acheteur)->getJson('/api/market')->assertJsonPath('listings.0.kind', 'mount')->assertJsonPath('listings.0.key', 'loup');
+        $this->as($acheteur)->postJson("/api/market/{$id}/buy")->assertOk()->assertJsonPath('listing.kind', 'mount');
+        $this->as($vendeur)->postJson('/api/market/claim')->assertJsonPath('gold', 2000);
+    }
+
     public function test_le_stand_disparait_si_le_vendeur_change_d_ile_ou_de_session(): void
     {
         $vendeur = $this->player('Vendeur');

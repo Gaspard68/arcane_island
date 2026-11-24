@@ -122,13 +122,13 @@ class MultiplayerTest extends TestCase
         $this->sync($a, 'base@'.$aliceId, ['table' => 100]);
         $id = $this->sync($b, 'base@'.$aliceId, ['table' => 100])->json('trade.id');
         // Alice met une épée en vente à 300 $
-        $this->as($a)->postJson("/api/mp/trade/$id", ['gold' => 0, 'power' => 0, 'ask_gold' => 300, 'items' => [['kind' => 'weapon', 'key' => 'epee', 'level' => 1, 'qty' => 1]]])->assertOk();
+        $this->as($a)->postJson("/api/mp/trade/$id", ['gold' => 0, 'power' => 0, 'ask_gold' => 300, 'items' => [['kind' => 'weapon', 'key' => 'epee', 'level' => 1, 'qty' => 1], ['kind' => 'mount', 'key' => 'loup', 'qty' => 1]]])->assertOk();
         // payer moins que le prix ne conclut rien
         $this->as($b)->postJson("/api/mp/trade/$id", ['gold' => 200, 'power' => 0])->assertOk();
         $this->as($b)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertJsonPath('trade.status', 'open');
         // payer le prix et accepter : achat conclu sans qu'Alice reclique
         $this->as($b)->postJson("/api/mp/trade/$id", ['gold' => 300, 'power' => 0])->assertOk()->assertJsonPath('trade.theirs.ask_gold', 300);
-        $this->as($b)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertJsonPath('trade.status', 'done')->assertJsonPath('trade.theirs.items.0.key', 'epee');
+        $this->as($b)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertJsonPath('trade.status', 'done')->assertJsonPath('trade.theirs.items.0.key', 'epee')->assertJsonPath('trade.theirs.items.1.kind', 'mount');
     }
 
     public function test_etat_trop_gros_garde_la_tenue(): void
