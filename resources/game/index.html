@@ -57,6 +57,7 @@ body.touch #bossBar{top:auto;bottom:240px;width:70vw}
 .q .bar{height:10px}
 #hotbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;max-width:min(94vw,820px);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 #hotbar .slot{flex-shrink:0}
+.hcol{display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0}.hdmg{display:inline-block;font-size:11px;font-weight:800;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:0 5px;line-height:15px;white-space:nowrap}
 .slot{position:relative;width:58px;height:58px;border:3px solid var(--ink);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--ink)}
 .slot.on{background:var(--gold);transform:translateY(-4px)}
 .slot svg{width:28px;height:28px}
@@ -65,8 +66,8 @@ body.touch #bossBar{top:auto;bottom:240px;width:70vw}
 .slot .k{position:absolute;left:4px;top:1px;font-size:10px;font-weight:700}
 .slot .n{position:absolute;right:3px;bottom:1px;font-size:10px;font-weight:700}
 .slot .dot{position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink)}
-#wname{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}
-#prompt{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);padding:6px 14px;font-weight:700;font-size:15px;display:none;white-space:nowrap;background:#fff7d6}
+#wname{position:absolute;left:50%;bottom:114px;transform:translateX(-50%);padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+#prompt{position:absolute;left:50%;bottom:154px;transform:translateX(-50%);padding:6px 14px;font-weight:700;font-size:15px;display:none;white-space:nowrap;background:#fff7d6}
 #chat{position:absolute;left:12px;bottom:12px;width:380px;display:flex;flex-direction:column;gap:6px}
 #log{background:rgba(29,35,64,.72);color:#fff;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;max-height:150px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 #log div{text-shadow:0 1px 0 #000}
@@ -5619,7 +5620,7 @@ function renderPanel() {
     title.textContent = 'Sac';
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opensell">Vendre des armes</button><small>${canSell() ? 'Marchand disponible ici.' : 'La vente se fait à la forge d’une île principale ou à la Base.'}</small></div>`;
     h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small><div class="grid">';
-    S.weapons.forEach((id, i) => { const w = WEAPONS[id], en = S.enchants[id]; h += `<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><b>${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? 'Tue tout en un coup' : wDmg(id) + ' dégâts'}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small><button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? 'En main' : 'Prendre'}</button>${combineBtns(id)}</div>`; });
+    S.weapons.forEach((id, i) => { const w = WEAPONS[id], en = S.enchants[id]; h += `<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? 'Tue tout en un coup' : wDmg(id) + ' dégâts'}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small><button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? 'En main' : 'Prendre'}</button>${combineBtns(id)}</div>`; });
     h += `</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers, ou vente d’armes et de montures)</small>`;
     h += '</div><b>Minerais</b><div>';
     h += Object.entries(ORES).map(([k, o]) => `${o.name} : <b>${S.ores[k] || 0}</b>`).join(' · ');
@@ -5723,7 +5724,7 @@ function renderPanel() {
     const lv = st => Object.entries(st).filter(([, n]) => n > 0).map(([l, n]) => `niv ${l} × ${n}`).join(' · ');
     h += `<small>Range ici les armes que tu n’utilises pas : elles gardent leurs niveaux et leurs enchantements. Le coffre ne s’ouvre qu’à la Base.</small>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn alt" data-act="chestall">Tout ranger sauf l’arme en main</button><button class="btn alt" data-act="chesttakeall" ${Object.keys(S.chest).length ? '' : 'disabled'}>Tout reprendre</button></div>`;
-    h += `<b>Sur toi (${S.weapons.length})</b><div class="grid">` + S.weapons.map(id => `<div class="item"><div class="wtbig">${wThumb(id, wIconSvg(id))}</div><b>${WEAPONS[id].name}${id === curWeaponId() ? ' · en main' : ''}</b><small>${lv(wStock(id))}${S.enchants[id] ? ' · ' + ENCHANTS[S.enchants[id]].name : ''}</small><button class="btn" data-act="store" data-id="${id}" ${S.weapons.length <= 1 ? 'disabled' : ''}>Ranger dans le coffre</button></div>`).join('') + '</div>';
+    h += `<b>Sur toi (${S.weapons.length})</b><div class="grid">` + S.weapons.map(id => `<div class="item"><div class="wtbig">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${WEAPONS[id].name}${id === curWeaponId() ? ' · en main' : ''}</b><small>${lv(wStock(id))}${S.enchants[id] ? ' · ' + ENCHANTS[S.enchants[id]].name : ''}</small><button class="btn" data-act="store" data-id="${id}" ${S.weapons.length <= 1 ? 'disabled' : ''}>Ranger dans le coffre</button></div>`).join('') + '</div>';
     const inChest = Object.keys(S.chest);
     const cm = S.chestMounts || [], own = allMounts();
     h += `<b>Animaux dans le coffre (${cm.length} / ${CHEST_MOUNTS_MAX})</b>` + (cm.length ? '<div class="grid">' + cm.map(m => `<div class="item" style="background:#eafbe9"><b>${MOUNTS[m.type] ? MOUNTS[m.type].name : m.type}</b><small>Apprivoisée, en sécurité</small><button class="btn" data-act="chestmtake" data-uid="${m.uid}">Reprendre</button></div>`).join('') + '</div>' : '<small>Aucun animal rangé.</small>');
@@ -6282,15 +6283,24 @@ function wThumb(id, fallback) {
   if (url === undefined && WEAPONS[id] && !WTHUMB.queue.includes(id)) { WTHUMB.queue.push(id); if (!WTHUMB.busy) { WTHUMB.busy = true; requestAnimationFrame(thumbStep); } }
   return `<span class="wtbox" data-wt="${id}">${url ? `<img src="${url}" alt="">` : fallback || ''}</span>`;
 }
+/* dégâts réels d'un coup (niveau de l'arme, niveau du joueur, force, monture, transformation, enchantement) */
+function effDmg(id) {
+  const w = WEAPONS[id]; if (!w) return 0; if (w.type === 'book') return Infinity;
+  let d = w.dmg * wMult(id) * (mfx().dmg || 1) + levelBonus() + forceBonus(); d *= saiyanMult();
+  const en = S.enchants[id]; if (en === 'ionique') d *= 1.7; if (en === 'sucre') d *= 1.25; if (en === 'enfer') d *= 1.3;
+  return Math.max(1, Math.round(d));
+}
+const effDmgTxt = id => { const d = effDmg(id); return d === Infinity ? '1 coup' : fmt(d) + ' dég.'; };
+const dmgBadge = id => `<span class="hdmg" data-dmgid="${id}" title="Dégâts par coup">${effDmgTxt(id)}</span>`;
 const wIconSvg = id => { const w = WEAPONS[id]; return w ? svg(w.icon) : ''; };
 function renderHotbar() {
   const hb = $('#hotbar'); let h = '';
   S.weapons.forEach((id, i) => {
     const w = WEAPONS[id], en = S.enchants[id];
     const col = id === 'grimoire' ? '#6b4ad1' : '#' + new THREE.Color(w.color).multiplyScalar(id === 'epee' || id === 'lance' ? 0.55 : 0.85).getHexString();
-    h += `<button class="slot ${S.slot === i ? 'on' : ''}" data-i="${i}" aria-label="${w.name}" style="color:${col}">${wThumb(id, svg(w.icon))}<span class="k">${i + 1}</span><span class="n">N${wLevel(id)}</span>${en ? `<span class="dot" style="background:${ENCHANTS[en].color}"></span>` : ''}</button>`;
+    h += `<div class="hcol"><button class="slot ${S.slot === i ? 'on' : ''}" data-i="${i}" aria-label="${w.name}" style="color:${col}">${wThumb(id, svg(w.icon))}<span class="k">${i + 1}</span><span class="n">N${wLevel(id)}</span>${en ? `<span class="dot" style="background:${ENCHANTS[en].color}"></span>` : ''}</button>${dmgBadge(id)}</div>`;
   });
-  h += `<button class="slot" data-pot="1" aria-label="Potion de soin" style="color:#d1405a">${svg('potion')}<span class="k">H</span><span class="n">${S.inv.potion || 0}</span></button>`;
+  h += `<div class="hcol"><button class="slot" data-pot="1" aria-label="Potion de soin" style="color:#d1405a">${svg('potion')}<span class="k">H</span><span class="n">${S.inv.potion || 0}</span></button><span class="hdmg" style="visibility:hidden">–</span></div>`;
   hb.innerHTML = h;
   const w = WEAPONS[curWeaponId()], en = S.enchants[curWeaponId()];
   updWname();
@@ -6315,6 +6325,7 @@ function updWname() { const w = WEAPONS[curWeaponId()], en = S.enchants[curWeapo
 }
 function refreshHud(force) {
   hudT -= 1; if (!force && hudT > 0) return; hudT = 6;
+  document.querySelectorAll('.hdmg[data-dmgid]').forEach(el => { const t = effDmgTxt(el.dataset.dmgid); if (el.textContent !== t) el.textContent = t; });
   const mh = maxHp(), mm = maxMana();
   $('#hpBar').style.width = (100 * clamp(S.hp / mh, 0, 1)) + '%'; $('#hpTxt').textContent = `${Math.ceil(Math.max(0, S.hp))} / ${mh}`;
   $('#mpBar').style.width = (100 * clamp(S.mana / mm, 0, 1)) + '%'; $('#mpTxt').textContent = `${Math.floor(S.mana)} / ${mm}`;
