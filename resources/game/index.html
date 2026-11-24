@@ -3359,7 +3359,7 @@ function mpOnSync(d) {
   const typing = (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('#panelBody').contains(document.activeElement)) || ['mpCode', 'mpName', 'frPseudo'].some(id => { const e = document.getElementById(id); return e && e.value.trim(); });
   if (!typing && (panelOpen === 'mp' || panelOpen === 'arena' || panelOpen === 'trade')) {
     const sig = JSON.stringify([panelOpen, MP.session && [MP.session.code, MP.session.online, MP.session.public], MP.players.map(p => [p.id, p.world]), MP.invites.length, MP.arena, MP.trade, MP.visit && MP.visit.host]);
-    if (sig !== MP.panelSig) { MP.panelSig = sig; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
+    if (sig !== MP.panelSig) { MP.panelSig = sig; mpSafeRender(); }
   }
 }
 /* =========================================================
@@ -3659,12 +3659,20 @@ async function mpSendOffer() {
   renderPanel();
 }
 /* ---- amis : demandes, acceptation, rejoindre leur session ---- */
+// redessine le panneau sans casser un clic en cours (le bouton serait remplacé pendant qu'on appuie dessus)
+function mpSafeRender() {
+  const wait = (MP.holdUntil || 0) - performance.now();
+  if (wait > 0) { clearTimeout(MP.renderT); MP.renderT = setTimeout(mpSafeRender, wait + 40); return; }
+  if (!panelOpen) return;
+  const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc;
+}
+$('#panelBody').addEventListener('pointerdown', () => { MP.holdUntil = performance.now() + 900; }, true);
 async function mpLoadFriends() { try { const r = await api('GET', '/mp/friends'); if (r.ok) {
   const before = MP.friends ? MP.friends.incoming.map(f => f.id) : null, now = r.data.incoming;
   const fresh = before ? now.filter(f => !before.includes(f.id)) : [];
   if (fresh.length) { toast(`📬 ${fresh.map(f => f.pseudo).join(', ')} ${fresh.length > 1 ? 'veulent' : 'veut'} être ton ami : ouvre Multijoueur (P)`, '#ffc933'); sfx('item'); }
   else if (!before && now.length) toast(`📬 Tu as ${now.length} demande${now.length > 1 ? 's' : ''} d’ami en attente : ouvre Multijoueur (P)`, '#ffc933');
-  MP.friends = r.data; MP.frReq = now.length; mpBadge(); if (panelOpen === 'mp') { MP.panelSig = ''; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } } } catch (e) {} }
+  MP.friends = r.data; MP.frReq = now.length; mpBadge(); if (panelOpen === 'mp') { MP.panelSig = ''; mpSafeRender(); } } } catch (e) {} }
 const agoTxt = ms => { if (!ms) return ''; const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
 // boîte de réception : les demandes d'ami reçues, à accepter ou refuser
 function mpInboxHtml() {
@@ -3692,14 +3700,29 @@ function mpFriendsHtml() {
   return h;
 }
 async function mpFriendAct(a, b) {
+  if (MP.frBusy) return; MP.frBusy = true;
+  const label = b.textContent; b.disabled = true; b.textContent = '…';
+  const fail = r => toast(r && r.status === 429 ? 'Trop de demandes d’un coup : attends quelques secondes et réessaie' : r && r.status === 401 ? 'Ta connexion a expiré : reconnecte-toi (Compte)' : r && r.status >= 500 ? 'Le serveur a eu un problème : réessaie dans un instant' : (r && r.data && r.data.message) || 'Action impossible', '#ff9a8b');
   try {
-    if (a === 'frreq') { const ps = ($('#frPseudo').value || '').trim(); if (!ps) return; const r = await api('POST', '/mp/friends', {pseudo: ps}); toast(r.data.message || (r.ok ? 'Demande envoyée' : apiError(r.data)), r.ok ? '#7ee0a1' : '#ff9a8b'); }
-    else if (a === 'fracc') { const r = await api('POST', `/mp/friends/${b.dataset.id}/accept`); const f = (MP.friends ? MP.friends.incoming : []).find(x => x.id === +b.dataset.id); if (r.ok) toast(`${f ? f.pseudo + ' et toi êtes' : 'Vous êtes'} maintenant amis !`, '#7ee0a1'); }
-    else if (a === 'fraccall' || a === 'frdelall') { const acc = a === 'fraccall'; for (const f of (MP.friends ? MP.friends.incoming : [])) await api('POST', `/mp/friends/${f.id}/${acc ? 'accept' : 'remove'}`); toast(acc ? 'Toutes les demandes sont acceptées' : 'Toutes les demandes sont refusées', acc ? '#7ee0a1' : '#c9bfff'); }
-    else if (a === 'frdel') await api('POST', `/mp/friends/${b.dataset.id}/remove`);
-    else if (a === 'frjoin') { const r = await api('POST', `/mp/friends/${b.dataset.id}/join`); if (r.ok) mpAfterSwitch(r.data); else toast(apiError(r.data), '#ff9a8b'); }
-  } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
-  mpLoadFriends();
+    if (a === 'frreq') {
+      const ps = ($('#frPseudo').value || '').trim(); if (!ps) { toast('Tape le pseudo du joueur à ajouter', '#ff9a8b'); return; }
+      const r = await api('POST', '/mp/friends', {pseudo: ps});
+      if (r.ok) { toast(r.data.message || 'Demande envoyée', '#7ee0a1'); const e = $('#frPseudo'); if (e) e.value = ''; } else fail(r);
+    } else if (a === 'fracc') {
+      const f = (MP.friends ? MP.friends.incoming : []).find(x => x.id === +b.dataset.id);
+      const r = await api('POST', `/mp/friends/${b.dataset.id}/accept`);
+      if (r.ok) toast(`${f ? f.pseudo + ' et toi êtes' : 'Vous êtes'} maintenant amis !`, '#7ee0a1'); else fail(r);
+    } else if (a === 'fraccall' || a === 'frdelall') {
+      const acc = a === 'fraccall'; let ok = 0, last = null;
+      for (const f of (MP.friends ? MP.friends.incoming : [])) { const r = await api('POST', `/mp/friends/${f.id}/${acc ? 'accept' : 'remove'}`); if (r.ok) ok++; else last = r; }
+      if (last) fail(last); else toast(acc ? `${ok} demande${ok > 1 ? 's' : ''} acceptée${ok > 1 ? 's' : ''}` : 'Toutes les demandes sont refusées', acc ? '#7ee0a1' : '#c9bfff');
+    } else if (a === 'frdel') {
+      const r = await api('POST', `/mp/friends/${b.dataset.id}/remove`); if (!r.ok) fail(r);
+    } else if (a === 'frjoin') {
+      const r = await api('POST', `/mp/friends/${b.dataset.id}/join`); if (r.ok) mpAfterSwitch(r.data); else fail(r);
+    }
+  } catch (e) { toast('Impossible de joindre le serveur : vérifie ta connexion et réessaie', '#ff9a8b'); }
+  finally { MP.frBusy = false; if (b.isConnected) { b.disabled = false; b.textContent = label; } MP.holdUntil = 0; mpLoadFriends(); }
 }
 async function deleteAccount() {
   const pw = ($('#delP') || {}).value || '', err = t => { const e = $('#delErr'); if (e) e.textContent = t; };
@@ -7902,9 +7925,10 @@ const VERSIONS = [
   ['1.48', 'Son sur mobile'],
   ['1.49', 'Rejoindre un ami plus facilement ; sessions vides supprimées'],
   ['1.50', 'Numéros de version (Compte ou /version)'],
-  ['1.51', 'Boîte de réception « Demandes d’ami reçues » dans Multijoueur']
+  ['1.51', 'Boîte de réception « Demandes d’ami reçues » dans Multijoueur'],
+  ['1.52', 'Correction : envoyer et accepter les demandes d’ami ne bloque plus']
 ];
-const GAME_VERSION = '1.51'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.52'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

@@ -43,6 +43,9 @@ return [
             ],
             'client_options' => [
                 // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+                // délais courts : si Reverb ne répond pas, le jeu ne reste jamais bloqué (il se rabat sur la synchro HTTP)
+                'connect_timeout' => 2,
+                'timeout' => 3,
             ],
         ],
 

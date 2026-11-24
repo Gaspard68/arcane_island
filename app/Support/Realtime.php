@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Envoi temps réel « au mieux » : si le serveur WebSocket (Reverb) ne répond pas,
- * la requête du joueur réussit quand même et le jeu récupère l'information
- * à sa prochaine synchronisation HTTP.
+ * Envoi temps réel « au mieux », après la réponse au joueur : si le serveur WebSocket (Reverb)
+ * ne répond pas, la requête du joueur réussit quand même, tout de suite, et le jeu récupère
+ * l'information à sa prochaine synchronisation HTTP.
  */
 class Realtime
 {
@@ -18,10 +18,19 @@ class Realtime
         if (! in_array(config('broadcasting.default'), ['reverb', 'pusher'], true)) {
             return;
         }
-        try {
-            broadcast(new MpPush((array) $channels, $name, $data));
-        } catch (Throwable $e) {
-            Log::debug('Temps réel indisponible : '.$e->getMessage());
+        $send = function () use ($channels, $name, $data) {
+            try {
+                broadcast(new MpPush((array) $channels, $name, $data));
+            } catch (Throwable $e) {
+                Log::debug('Temps réel indisponible : '.$e->getMessage());
+            }
+        };
+        // envoyé APRÈS la réponse au joueur : sa demande (ami, chat, échange…) répond tout de suite,
+        // même si le serveur WebSocket est lent ou injoignable
+        if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+            $send();
+        } else {
+            app()->terminating($send);
         }
     }
 
