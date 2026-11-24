@@ -230,16 +230,54 @@ body.touch #pname{font-size:15px}
 body.touch .chip{padding:2px 6px;font-size:13px;display:flex;align-items:baseline;gap:3px}body.touch .chip small{display:inline;font-size:9px}body.touch .chips{gap:4px}
 body.touch #avatar{width:34px;height:34px}
 body.touch #topr{gap:6px}
-body.touch #menuBtns{flex-direction:column;align-items:flex-end;max-width:none}
-body.touch #menuBtns .btn{font-size:12px;padding:4px 8px;min-height:36px}
-body.touch #mini{width:96px;height:96px}
-body.touch #hotbar{left:8px;top:214px;bottom:auto;transform:scale(.75);transform-origin:top left;max-width:calc((100vw - 16px) / .75)}
-body.touch #chat{left:60px;top:278px;bottom:auto;width:230px}
-body.touch #log{max-height:90px;font-size:12px}
-body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw;text-align:center}
-#bChat{position:absolute;left:8px;top:278px}
+/* ---- mobile : rien ne se superpose ; barre d'outils en bas, menu replié dans « ☰ Menu » ---- */
+#bMenu{display:none}
+body.touch #stats{left:8px;top:8px}
+body.touch #topr{top:8px;right:8px;gap:6px}
+body.touch #bMenu{display:block;min-height:42px;padding:6px 12px;font-size:14px}
+body.touch #menuBtns{display:none;position:absolute;right:0;top:50px;flex-direction:row;flex-wrap:wrap;justify-content:stretch;width:min(300px,calc(100vw - 16px));max-width:none;max-height:calc(100vh - 70px);overflow:auto;padding:8px;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);z-index:40}
+body.touch.menuOpen #menuBtns{display:flex}
+body.touch.menuOpen #hud{z-index:5} /* le menu ouvert passe devant les noms affichés dans le monde */
+body.touch #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:42px;flex:1 1 calc(50% - 6px)}
+body.touch #mini{width:84px;height:84px}
+body.touch #hotbar{left:50%;right:auto;top:auto;bottom:6px;transform:translateX(-50%) scale(.82);transform-origin:bottom center;max-width:calc((100vw - 12px) / .82);z-index:6}
+body.touch #mbtns{bottom:92px;right:10px}
+body.touch #joyzone{bottom:92px;height:calc(65% - 92px)}
+/* colonne du milieu : bandeau d'arène, alerte de tenue, messages, chat et invite d'action empilés,
+   calée entre le haut (stats, carte) et le bas (boutons) : ils ne peuvent pas se chevaucher */
+#tstack{display:none}
+body.touch #tstack{display:flex;position:absolute;left:8px;right:8px;top:var(--st-top,190px);bottom:var(--st-bottom,340px);flex-direction:column;justify-content:flex-end;gap:6px;overflow:hidden;pointer-events:none}
+body.touch #tstack > *{position:static!important;transform:none!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;max-width:100%!important;flex:none;align-self:center;pointer-events:auto}
+body.touch #tstack > #toast{width:100%;pointer-events:none}
+body.touch #tstack > #chat{align-self:flex-start;width:min(100%,300px)!important;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;pointer-events:none}
+body.touch #log{flex:0 1 auto;min-height:0;max-height:96px;font-size:12px}
+body.touch #chat #chatRow,body.touch #chat #chatChips{pointer-events:auto}
+body.touch #tstack > #prompt{font-size:13px;white-space:normal;text-align:center}
+body.touch #tstack > #envWarn{width:100%}
+#bChat{position:absolute;left:214px;top:8px}
+body.touch #bossBar{top:var(--st-top,190px)!important;bottom:auto;width:auto;max-width:92vw}
+body.touch.chatting #hud > #chat{position:absolute;left:8px;right:8px;bottom:92px;top:auto;width:auto!important;max-width:none;z-index:30;pointer-events:auto;display:flex;flex-direction:column}
+body.touch.chatting #log{max-height:calc(100vh - 480px)!important;min-height:60px}
+body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bChat{visibility:hidden} /* en écrivant, le chat prend la place du milieu */
+/* téléphone à l'horizontale */
+@media (max-height:500px){
+  #banner{display:none}
+  body.touch #stats{width:190px;padding:6px;gap:3px}
+  body.touch #mini{width:68px;height:68px}
+  body.touch #hotbar{transform:translateX(-50%) scale(.62);bottom:4px}
+  body.touch #mbtns{bottom:6px;right:8px;transform:scale(.85);transform-origin:bottom right}
+  body.touch #joyzone{bottom:0;width:30%;height:70%}
+  /* à l'horizontale, la colonne du milieu passe à gauche, sous les stats */
+  /* à l'horizontale : messages éphémères en haut au centre (entre les stats et la colonne de droite), chat seul à gauche */
+  body.touch #tstack{left:var(--st-left,260px);right:var(--st-right,250px);top:8px;justify-content:flex-start}
+  body.touch #hud > #chat{position:absolute;left:8px;width:min(30vw,260px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;pointer-events:none}
+  body.touch #hud > #chat #log{max-height:100%}
+  body.touch.chatting #hud > #chat{top:8px;bottom:auto;right:120px}
+  body.touch.chatting #stats,body.touch.chatting #tstack,body.touch.chatting #bChat{visibility:hidden} /* en écrivant à l'horizontale, le chat prend la place (le clavier couvre le bas) */
+  #bChat{left:206px;top:8px}
+  body.touch #bossBar{top:8px!important;max-width:44vw}
+}
 @media (max-width:820px){#banner{padding:4px 10px}#banner b{font-size:15px}#quests{display:none}#menuBtns{max-width:200px}#stats{width:220px}}
-@media (max-height:500px){#banner{display:none}body.touch #menuBtns{flex-direction:row;flex-wrap:wrap;max-width:300px}body.touch #mini{width:80px;height:80px}body.touch #hotbar{top:190px;transform:scale(.65)}body.touch #chat,body.touch #bChat{top:240px}body.touch #log{max-height:60px}body.touch #prompt{bottom:12px}}
 </style>
 </head>
 <body>
@@ -276,6 +314,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
   </div>
   <div id="banner" class="card"><b id="wTitle">—</b><small id="wSub">—</small></div>
   <div id="topr">
+    <button class="btn violet pe" id="bMenu" aria-expanded="false" aria-controls="menuBtns">☰ Menu</button>
     <div id="menuBtns" class="pe">
       <button class="btn alt" data-open="bag">Sac (I)</button>
       <button class="btn alt" data-open="quests">Quêtes (J)</button>
@@ -294,6 +333,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
   </div>
   <div id="bossBar" class="card" style="display:none"><div id="bossName">—</div><div class="bar" style="height:18px"><i id="bossHp" style="background:var(--hp)"></i><span id="bossTxt"></span></div></div>
   <div id="toast"></div>
+  <div id="tstack"></div>
   <div id="prompt" class="card"></div>
   <div id="wname" class="card"></div>
   <div id="hotbar" class="card pe"></div>
@@ -362,6 +402,32 @@ const fmt = n => Math.floor(n).toLocaleString('fr-FR');
 const fmtG = n => (Math.floor(n * 100 + 1e-6) / 100).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches || (('ontouchstart' in window) && !window.matchMedia('(pointer: fine)').matches);
 if (IS_TOUCH) document.body.classList.add('touch');
+/* mobile : la colonne du milieu se cale entre le haut (stats, carte) et le bas (boutons, barre d'outils) */
+function touchLayout() {
+  const st = document.getElementById('tstack'); if (!st || !document.body.classList.contains('touch')) return;
+  // ordre de haut en bas : chat (il rétrécit en premier s'il manque de place), arène, alerte, messages, invite d'action
+  const landNow = innerHeight <= 500, chat = document.getElementById('chat');
+  const chatting = document.body.classList.contains('chatting');
+  const want = (landNow || chatting ? [] : ['chat']).concat(['mpArena', 'envWarn', 'toast', 'prompt']).map(id => document.getElementById(id)).filter(Boolean);
+  if (want.some((e, i) => e.parentNode !== st || st.children[i] !== e)) want.forEach(e => st.appendChild(e));
+  if ((landNow || chatting) && chat && chat.parentNode !== st.parentNode) st.parentNode.appendChild(chat); // à l'horizontale (ou en écrivant), le chat est à part
+  const r = id => { const e = document.getElementById(id); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; };
+  const land = innerHeight <= 500, stats = r('stats'), topr = r('topr'), btns = [...document.querySelectorAll('#mbtns button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+  const top = Math.max(stats ? stats.bottom : 0, land || !topr ? 0 : topr.bottom) + 6;
+  const btnTop = btns.length ? Math.min(...btns.map(b => b.top)) : innerHeight - 100;
+  st.style.setProperty('--st-top', top + 'px'); document.documentElement.style.setProperty('--st-top', top + 'px');
+  const hb = r('hotbar'); // à l'horizontale, tout s'arrête au-dessus de la barre d'outils
+  st.style.setProperty('--st-bottom', (land ? (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) : Math.max(8, innerHeight - btnTop + 6)) + 'px');
+  if (land && chat && !chatting) { chat.style.top = top + 'px'; chat.style.bottom = (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) + 'px'; }
+  else if (chat) { chat.style.top = ''; chat.style.bottom = ''; }
+  if (land) {
+    const cb = r('bChat'), btnLeft = btns.length ? Math.min(...btns.map(b => b.left)) : innerWidth - 230;
+    st.style.setProperty('--st-left', ((cb ? cb.right : stats ? stats.right : 200) + 8) + 'px');
+    st.style.setProperty('--st-right', (innerWidth - Math.min(topr ? topr.left : innerWidth - 100, btnLeft) + 8) + 'px');
+  }
+}
+addEventListener('resize', touchLayout); addEventListener('orientationchange', () => setTimeout(touchLayout, 300));
+setInterval(touchLayout, 1000);
 
 /* =========================================================
    DONNÉES DU JEU
@@ -3495,7 +3561,7 @@ async function mpArenaEnter() {
 }
 function mpArenaHud() {
   let el = document.getElementById('mpArena');
-  if (!el) { el = document.createElement('div'); el.id = 'mpArena'; el.className = 'card'; el.style.cssText = 'position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:6px 14px;font-weight:700;font-size:13px;text-align:center;display:none;z-index:5;max-width:90vw'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'mpArena'; el.className = 'card'; el.style.cssText = 'position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:6px 14px;font-weight:700;font-size:13px;text-align:center;display:none;z-index:5;max-width:90vw'; document.body.appendChild(el); if (IS_TOUCH) touchLayout(); }
   const rd = mpRound();
   if (!MP.on || !W || !W.arena) { el.style.display = 'none'; return; }
   el.style.display = '';
@@ -5487,6 +5553,9 @@ $('#bSsj').addEventListener('pointerdown', e => { e.preventDefault(); transform(
 $('#pcMount').onclick = () => setRiding(!player.riding);
 $('#pcFly').onclick = () => tryFly();
 if (IS_TOUCH) { const b = $('#bChat'); b.style.display = ''; b.onclick = () => chatOpen ? closeChat() : openChat('/'); }
+// mobile : les boutons du menu sont rangés dans « ☰ Menu » (fermé dès qu'on choisit)
+$('#bMenu').onclick = () => { const open = document.body.classList.toggle('menuOpen'); $('#bMenu').setAttribute('aria-expanded', open); };
+$('#menuBtns').addEventListener('click', e => { if (e.target.closest('button')) { document.body.classList.remove('menuOpen'); $('#bMenu').setAttribute('aria-expanded', false); } });
 
 /* =========================================================
    CHAT & COMMANDES
@@ -5495,8 +5564,8 @@ function log(text, color) {
   const d = document.createElement('div'); d.textContent = text; if (color) d.style.color = color;
   const L = $('#log'); L.appendChild(d); while (L.children.length > 8) L.removeChild(L.firstChild);
 }
-function openChat(pre) { chatOpen = true; $('#chatRow').style.display = 'flex'; const i = $('#chatInput'); i.value = pre || ''; if (IS_TOUCH) { i.focus(); $('#chatChips').style.display = 'flex'; document.body.classList.add('chatting'); } setTimeout(() => i.focus(), 0); Object.keys(keys).forEach(k => keys[k] = false); atkHeld = false; }
-function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $('#chatChips').style.display = 'none'; document.body.classList.remove('chatting'); $('#chatInput').blur(); }
+function openChat(pre) { chatOpen = true; $('#chatRow').style.display = 'flex'; const i = $('#chatInput'); i.value = pre || ''; if (IS_TOUCH) { i.focus(); $('#chatChips').style.display = 'flex'; document.body.classList.add('chatting'); touchLayout(); } setTimeout(() => i.focus(), 0); Object.keys(keys).forEach(k => keys[k] = false); atkHeld = false; }
+function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $('#chatChips').style.display = 'none'; document.body.classList.remove('chatting'); $('#chatInput').blur(); if (IS_TOUCH) touchLayout(); }
 function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()) runCommand(v); }
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
@@ -7291,7 +7360,7 @@ function startMinigame(id) {
 function toast(text, color) {
   if (color === '#ff9a8b') sfx('error', 0.2);
   const el = document.createElement('div'); el.className = 'card toast'; el.textContent = text; if (color) el.style.background = color;
-  const T = $('#toast'); T.appendChild(el); while (T.children.length > 3) T.removeChild(T.firstChild);
+  const T = $('#toast'); T.appendChild(el); while (T.children.length > (IS_TOUCH ? 2 : 3)) T.removeChild(T.firstChild);
   setTimeout(() => el.remove(), 2600);
 }
 /* miniatures 3D des armes : chaque arme est rendue avec son vrai modèle (mis en cache) */
