@@ -316,6 +316,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
   </div>
   <div id="mountBtns" class="pe">
     <button class="btn alt" id="pcMount">Monture (R)</button>
+    <button class="btn violet" id="pcMineTp" style="display:none">Téléporteur</button>
     <button class="btn violet" id="pcFly" style="display:none">Voler (F)</button>
     <button class="btn red" id="pcSp" style="display:none">Spécial (G)</button>
     <button class="btn" id="pcSsj" style="display:none;background:#ffe27a">Transformation (T)</button>
@@ -5799,6 +5800,22 @@ WORLDS.mine_base = {name: 'Grande mine', uni: 'origine', theme: 'base', interior
 const MK = 2.5; // agrandissement de la mine
 WORLDS.chez_moi = {name: 'Ta maison', uni: 'origine', theme: 'base', interior: 'chez_moi', R: 6.6, req: 1};
 const MINE_DOOR = (() => { const mx = 14, mz = -19, toC = Math.atan2(-mx, -mz), hx2 = mx + Math.sin(toC + Math.PI) * 5.5, hz2 = mz + Math.cos(toC + Math.PI) * 5.5; return {x: hx2 + Math.sin(toC) * 6.4, z: hz2 + Math.cos(toC) * 6.4, rot: toC}; })();
+// 1.87 : téléporteur de la mine vers les quatre coins de la grotte (et l'entrée)
+const MINE_TP = [
+  {k: 'nord', name: 'Fond de la mine (nord)', x: 0, z: () => -(WORLDS.mine_base.R - 14)},
+  {k: 'est', name: 'Grotte de cristal (est)', x: 26 * 2.5 - 14, z: () => -22 * 2.5 + 14},
+  {k: 'ouest', name: 'Lac souterrain (ouest)', x: -27 * 2.5 + 2, z: () => -8 * 2.5 + 16},
+  {k: 'sud', name: 'Camp des mineurs (sud)', x: -20 * 2.5 + 9, z: () => 24 * 2.5 - 6},
+  {k: 'entree', name: 'Entrée de la mine', x: 0, z: () => WORLDS.mine_base.R - 9}
+];
+function mineTp(k) {
+  if (!W || W.interior !== 'mine') { toast('Le téléporteur ne marche que dans la Grande mine', '#ff9a8b'); return; }
+  const d = MINE_TP.find(t => t.k === k); if (!d) return;
+  if (player.riding && mountObj && Math.hypot(player.pos.x - d.x, player.pos.z - d.z()) < 3) return;
+  sparks(player.pos.clone().setY(1.2), 0xb48cff, 18, 1.6); sfx('portal', 0.1);
+  player.pos.set(d.x, 0, d.z()); player.jy = 0; player.vy = 0; player.rot = Math.atan2(-d.x, -d.z());
+  setTimeout(() => sparks(player.pos.clone().setY(1.2), 0xb48cff, 22, 1.8), 30); toast('Téléporté : ' + d.name, '#c9bfff'); closePanel();
+}
 function enterMine() { travel('mine_base', 'center', 'Grande mine', () => { player.pos.set(0, 0, WORLDS.mine_base.R - 9); player.rot = Math.PI; }, 'door'); }
 function leaveMine() { travel('base', 'portal', 'Base', () => { player.pos.set(MINE_DOOR.x, 0, MINE_DOOR.z); player.rot = MINE_DOOR.rot; }, 'door'); }
 function enterMyHouse() { travel('chez_moi', 'center', 'Ta maison', () => { player.pos.set(0, 0, 4.2); player.rot = Math.PI; }, 'door'); }
@@ -5871,6 +5888,11 @@ function buildMineInterior() {
   animated.push(t => { fire.scale.set(1, 0.85 + Math.sin(t * 12) * 0.2, 1); fpl.intensity = 0.9 + Math.sin(t * 9) * 0.25; });
   [[kx - 3, kz + 1.5], [kx - 2.2, kz - 2.4], [kx + 1.6, kz + 2.6]].forEach(([x, z], i) => { add(B(1, 1, 1, 0x8b5a2b), x, 0.5, z).rotation.y = i; colliders.push({x, z, r: 0.7}); });
   add(B(0.12, 1.1, 0.12, 0x6b4a2e), kx + 1, 0.55, kz + 4); clear.push({x: kx, z: kz, r: 7});
+  // pierres de téléportation (une à chaque coin et une à l'entrée) : Action / E pour choisir où aller
+  MINE_TP.forEach(d => { const x = d.x + 2.6, z = d.z(); const base = add(CYL(1.1, 1.3, 0.3, 0x3a3448, 12), x, 0.15, z); void base; const st = add(mesh(new THREE.OctahedronGeometry(0.55, 0), 0xb48cff, {basic: true, transparent: true, opacity: 0.9}), x, 1.6, z); st.scale.y = 1.6;
+    const g = glowSprite(0xb48cff, 3); g.position.set(x, 1.6, z); worldGroup.add(g); animated.push(t => { st.rotation.y = t * 1.2; st.position.y = 1.6 + Math.sin(t * 2) * 0.15; g.material.opacity = 0.55 + Math.sin(t * 3) * 0.2; });
+    colliders.push({x, z, r: 1.2}); addLabel(add(new THREE.Group(), x, 0, z), 3.2, 'Téléporteur', 'portal'); clear.push({x, z, r: 4});
+    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 3, label: 'Téléporteur : aller à un coin de la grotte', action: () => openPanel('minetp')}); });
   // vieux mineur
   makeNPC(-3.5, R - 10, {skin: 0xe8b48a, shirt: 0x6b4a2e, pants: 0x3a3a52, hair: 0xd8d8d8}, 'Barnabé le vieux mineur', (() => { let n = 0; const L = ['Bienvenue dans la grande mine ! Elle est bien plus grande qu’elle n’en a l’air de dehors.', 'Les filons brillent de toutes les couleurs : il y a des minerais de tous les univers ici.', 'Une pioche casse les rochers gris pour la pierre. Les filons, eux, se cassent avec n’importe quelle arme.', 'Va voir la grotte de cristal au nord-est, et le lac souterrain à l’ouest. Et ne tombe pas dans le puits !', 'Tout repousse vite ici : reviens quand tu veux.']; return () => { toast(`Barnabé : « ${L[n++ % L.length]} »`, '#fff7d6'); }; })(), 'Parler à Barnabé le vieux mineur');
   // stalagmites
@@ -6679,6 +6701,7 @@ $('#pcSp').onclick = () => mountSpecial();
 $('#pcSsj').onclick = () => transform();
 $('#bSsj').addEventListener('pointerdown', e => { e.preventDefault(); transform(); });
 $('#pcMount').onclick = () => setRiding(!player.riding);
+$('#pcMineTp').onclick = () => openPanel('minetp');
 $('#pcFly').onclick = () => tryFly();
 if (IS_TOUCH) { const b = $('#bChat'); b.style.display = ''; b.onclick = () => chatOpen ? closeChat() : openChat('/'); }
 // mobile : les boutons du menu sont rangés dans « ☰ Menu » (fermé dès qu'on choisit)
@@ -7889,6 +7912,9 @@ function renderPanel() {
     const inv = Object.entries(S.inv).filter(([, n]) => n > 0);
     h += inv.length ? inv.map(([k, n]) => `${ITEMS[k] || k} × <b>${n}</b>`).join(' · ') : 'Vide';
     h += '</div>';
+  } else if (panelOpen === 'minetp') {
+    title.textContent = 'Téléporteur de la mine';
+    h += '<small>Choisis où aller dans la Grande mine.</small><div class="grid">' + MINE_TP.map(d => { const here = Math.hypot(player.pos.x - d.x, player.pos.z - d.z()) < 8; return `<div class="item"><b>${d.name}</b><button class="btn ${here ? 'alt' : 'green'}" data-act="minetp" data-id="${d.k}" ${here ? 'disabled' : ''}>${here ? 'Tu es ici' : 'Y aller'}</button></div>`; }).join('') + '</div>';
   } else if (panelOpen === 'boatdeco') {
     title.textContent = 'Personnaliser ton bateau';
     const BS = boatStyle();
@@ -8188,6 +8214,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'istyle') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k, c = +b.dataset.c; if (IN[k] === c) return; if (!icOwns(decoRoom, k, c) && !houseBuy(`ic:${k}:${c}`, 'cette couleur (pour toutes les pièces)')) return; IN[k] = c; restyleHouse(() => {}); return; }
   else if (a === 'ifurn') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k; if (!IN.furn[k] && !houseBuy(`f:${decoRoom}:${k}`, `le meuble « ${ROOMS[decoRoom].furn[k]} »`)) return; IN.furn[k] = !IN.furn[k]; restyleHouse(() => {}); return; }
   else if (a === 'boatdeco') { openPanel('boatdeco'); return; }
+  else if (a === 'minetp') { mineTp(id); return; }
   else if (a === 'openboat') { openPanel('boat'); return; }
   else if (a === 'bstyle') { const k = b.dataset.k, c2 = +b.dataset.c; if (boatStyle()[k] === c2) return; if (!boatBuy(`bc:${k}:${c2}`, 'cette couleur')) return; restyleBoat(st => { st[k] = c2; }); return; }
   else if (a === 'bdeco') { const k = b.dataset.k; if (!boatStyle().deco[k] && !boatBuy('bd:' + k, `la décoration « ${BOAT_DECOS[k]} »`)) return; restyleBoat(st => { st.deco[k] = !st.deco[k]; }); return; }
@@ -8694,7 +8721,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { { const b = document.getElementById('pcMineTp'); if (b) b.style.display = W && W.interior === 'mine' ? '' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -9165,9 +9192,10 @@ const VERSIONS = [
   ['1.83', 'Les montures sautent avec toi (même celles qui volent), un peu plus haut'],
   ['1.84', 'Les montures grimpent sur les rochers ; on peut marcher sur les plages ; la Grande mine est 2,5 fois plus grande'],
   ['1.85', 'Le VIP s’achète une fois 1 000 000 $ (/vip), puis s’active ou se désactive gratuitement'],
-  ['1.86', 'Beaucoup plus de cristaux dans la mine : grotte de cristal plus fournie et petits amas de cristaux un peu partout']
+  ['1.86', 'Beaucoup plus de cristaux dans la mine : grotte de cristal plus fournie et petits amas de cristaux un peu partout'],
+  ['1.87', 'Téléporteur dans la mine : bouton et pierres de téléportation vers les quatre coins de la grotte']
 ];
-const GAME_VERSION = '1.86'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.87'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
