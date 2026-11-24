@@ -748,7 +748,9 @@ class MultiplayerController extends Controller
     private function tradeTick(User $me, object $s, string $world, array $state): ?array
     {
         $now = self::nowMs();
-        $table = ($world === self::COMMERCE && isset($state['table']) && is_numeric($state['table'])) ? (int) $state['table'] : null;
+        // tables d'échange : île du Commerce, et la table de la Base (entre le propriétaire et ses invités : même monde « base@id »)
+        $tradeWorld = $world === self::COMMERCE || str_starts_with($world, 'base@');
+        $table = ($tradeWorld && isset($state['table']) && is_numeric($state['table'])) ? (int) $state['table'] : null;
         // échange terminé pas encore appliqué chez moi : on le renvoie jusqu'à confirmation
         $done = DB::table('mp_trades')->where('status', 'done')->where(fn ($q) => $q->where(fn ($q2) => $q2->where('a_id', $me->id)->where('a_applied', false))->orWhere(fn ($q2) => $q2->where('b_id', $me->id)->where('b_applied', false)))->first();
         if ($done) {
@@ -759,7 +761,7 @@ class MultiplayerController extends Controller
             $otherId = (int) $open->a_id === (int) $me->id ? $open->b_id : $open->a_id;
             $op = $this->presenceOf($otherId);
             $ost = $op ? (json_decode($op->state, true) ?: []) : [];
-            $otherHere = $op && $op->seen_at > $now - self::ONLINE_MS && $op->world === self::COMMERCE && (int) ($ost['table'] ?? -1) === (int) $open->table_no;
+            $otherHere = $op && $op->seen_at > $now - self::ONLINE_MS && $op->world === $world && (int) ($ost['table'] ?? -1) === (int) $open->table_no;
             if ($table !== (int) $open->table_no || ! $otherHere) {
                 DB::table('mp_trades')->where('id', $open->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
                 Realtime::poke([(int) $open->a_id, (int) $open->b_id], 'trade');
@@ -767,7 +769,7 @@ class MultiplayerController extends Controller
             }
         }
         if (! $open && $table !== null) {
-            $partner = DB::table('mp_presence')->where('session_id', $s->id)->where('world', self::COMMERCE)->where('user_id', '!=', $me->id)
+            $partner = DB::table('mp_presence')->where('session_id', $s->id)->where('world', $world)->where('user_id', '!=', $me->id)
                 ->where('seen_at', '>', $now - self::ONLINE_MS)->get()
                 ->first(function ($p) use ($table) {
                     $st = json_decode($p->state, true) ?: [];

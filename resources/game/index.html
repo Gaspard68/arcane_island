@@ -3917,11 +3917,11 @@ function mpArenaPanel() {
 /* ---- tables d'échange en tête-à-tête (île du Commerce) ---- */
 function mpSit(T) {
   if (!MP.on) { toast('Les tables d’échange demandent un compte en ligne', '#ff9a8b'); return; }
-  const taken = MP.players.filter(p => p.world === 'commerce' && p.table === T.n);
+  const taken = MP.players.filter(p => p.world === mpWorldKey() && p.table === T.n);
   if (taken.length >= 2) { toast('Cette table est complète', '#ff9a8b'); return; }
   const seat = T.seats.slice().sort((a, b) => a.distanceTo(player.pos) - b.distanceTo(player.pos)).find(s2 => !taken.some(p => Math.hypot(p.x - s2.x, p.z - s2.z) < 0.6)) || T.seats[0];
   MP.table = T.n; MP.offer = null; player.pos.set(seat.x, 0, seat.z); player.rot = Math.atan2(T.x - seat.x, T.z - seat.z); MP.seatAt = seat.clone();
-  toast(`Assis à la table ${T.n + 1} : attends qu’un joueur s’asseye en face pour échanger`, '#7ee0a1'); openPanel('trade');
+  toast(`Assis à ${T.label || 'la table ' + (T.n + 1)} : attends qu’un joueur s’asseye en face pour échanger`, '#7ee0a1'); openPanel('trade');
 }
 function mpStand() { if (MP.table == null) return; MP.table = null; MP.offer = null; if (panelOpen === 'trade') closePanel(); toast('Tu te lèves de la table', '#c9bfff'); }
 const mpOfferOk = o => o && S.gold >= (o.gold || 0) && S.power >= (o.power || 0) && (o.items || []).every(it => mkHave(it.kind, it.key, it.level || 1) >= it.qty);
@@ -4131,6 +4131,7 @@ function mpAfterTravel(prev, target) {
   if (!MP.on) return;
   RT.live.clear(); rtEnsure();
   if (prev === 'commerce' && target !== 'commerce') { mkCloseStand(); MP.table = null; MP.trade = null; }
+  else if (MP.table != null && prev !== target) { MP.table = null; MP.trade = null; } // on quitte la table de la Base
   if (prev === 'arene' && target !== 'arene') { const rd = mpRound(); if (rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting')) api('POST', '/mp/arena/leave').catch(() => {}); }
   if (target === 'arene') setTimeout(() => { if (W && W.arena && !panelOpen) openPanel('arena'); }, 700);
   mpArenaHud();
@@ -6279,6 +6280,18 @@ function buildChest(x, z, rot, sc) {
   addLabel(chest, 2.4 * sc, `Coffre<br><span style="font-size:11px">${Object.keys(S.chest).length} arme${Object.keys(S.chest).length > 1 ? 's' : ''} · ${(S.chestMounts || []).length} / 3 animaux${S.chestPotions ? ` · ${S.chestPotions} potion${S.chestPotions > 1 ? 's' : ''}` : ''}</span>`, 'npc');
   interactables.push({pos: chest.position, r: 3.2 * sc, label: 'Ouvrir le coffre (armes et animaux)', action: () => openPanel('chest')});
 }
+// 1.94 : table d'échange de la Base (échange en tête-à-tête avec un ami invité dans ta Base)
+const BASE_TABLE_NO = 100;
+function buildBaseTradeTable(x, z) {
+  const a = 0.5, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; worldGroup.add(g);
+  const top = CYL(0.9, 0.9, 0.1, 0x8b5a2b, 14); top.position.y = 1; g.add(top); const leg = CYL(0.12, 0.25, 1, 0x6b4a2e, 8); leg.position.y = 0.5; g.add(leg);
+  const cloth = CYL(0.7, 0.7, 0.02, 0xc0392b, 14); cloth.position.y = 1.06; g.add(cloth);
+  const seats = [-1, 1].map(s2 => { const ch = new THREE.Group(); ch.position.set(s2 * 1.35, 0, 0); ch.rotation.y = s2 > 0 ? -Math.PI / 2 : Math.PI / 2; const seat = B(0.7, 0.1, 0.7, 0xa0773f); seat.position.y = 0.55; ch.add(seat); const back = B(0.7, 0.8, 0.1, 0xa0773f); back.position.set(0, 0.95, -0.32); ch.add(back); [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]].forEach(([p, q]) => { const l = B(0.08, 0.55, 0.08, 0x6b4a2e); l.position.set(p, 0.27, q); ch.add(l); }); g.add(ch); return new THREE.Vector3(x + Math.cos(a) * s2 * 1.35, 0, z - Math.sin(a) * s2 * 1.35); });
+  colliders.push({x, z, r: 1.0}); markStruct(x, z, 1.8, 1.8, 0, true);
+  addLabel(g, 2.0, 'Table d’échange', 'tame');
+  const T = {n: BASE_TABLE_NO, x, z, a, seats, label: 'la table d’échange de la Base'};
+  interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.6, get label() { return MP.table === BASE_TABLE_NO ? 'Se lever de la table' : 'S’asseoir à la table d’échange (avec un ami invité dans ta Base)'; }, action: () => MP.table === BASE_TABLE_NO ? mpStand() : mpSit(T)});
+}
 // forge de la Base : fabriquer ses outils (panneau « forge »)
 function buildBaseForge(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -0.9; worldGroup.add(g);
@@ -6303,6 +6316,7 @@ function buildBase(rand) {
   // coffre : sur la Base tant que la maison n'a pas de porte, ensuite dans la maison
   if (!S.house.porte) buildChest(4.5, -3, -0.5, 1);
   buildBaseForge(9.5, 4.5);
+  buildBaseTradeTable(-6.5, 6.5);
   // seul portail : vers le Sanctuaire des Montures
   makePortal(-6, -3, THEMES.sanctuaire.ground, 'Sanctuaire', 'des Montures', 'sanctuaire', false);
   makeNPC(-9.2, 0.5, {skin: 0xf5c99b, shirt: 0x7ee0a1, pants: 0x3f6f4a, hat: 0x3f6f4a}, 'Gardien du Sanctuaire', () => openPanel('sanctrent'), `Louer le Sanctuaire (${SANCT_PRICE} $/h)`);
@@ -9416,9 +9430,10 @@ const VERSIONS = [
   ['1.90', 'Multijoueur : les autres joueurs ont enfin les bonnes couleurs de tenue (avant, ils prenaient les couleurs de ta propre tenue)'],
   ['1.91', 'Multijoueur : on voit la monture des autres joueurs (même le Dragon Ancien), qui marche ou vole avec eux'],
   ['1.92', 'Mobile : bouton « TP » dans la mine pour ouvrir le téléporteur'],
-  ['1.93', 'Nouvel univers : l’Île Arcane (niveau 120) et ses 10 mondes magiques, 30 monstres apprivoisables, l’arcanite, 4 armes, l’enchantement Arcanique, la Robe d’arcaniste, la quête de l’Archimage et 2 mini-jeux']
+  ['1.93', 'Nouvel univers : l’Île Arcane (niveau 120) et ses 10 mondes magiques, 30 monstres apprivoisables, l’arcanite, 4 armes, l’enchantement Arcanique, la Robe d’arcaniste, la quête de l’Archimage et 2 mini-jeux'],
+  ['1.94', 'Table d’échange sur la Base : échange en tête-à-tête avec un ami invité dans ta Base']
 ];
-const GAME_VERSION = '1.93'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.94'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

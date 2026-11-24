@@ -69,6 +69,24 @@ class MultiplayerTest extends TestCase
         $this->as($a)->getJson('/api/mp/sessions')->assertJsonPath('current.public', true)->assertJsonPath('sessions.0.id', $s['id']);
     }
 
+    public function test_table_d_echange_de_la_base(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $aliceId = DB::table('users')->where('pseudo', 'Alice')->value('id');
+        // Bob est invité dans la Base d'Alice : même monde « base@id », assis à la table 100
+        $this->sync($a, 'base@'.$aliceId, ['table' => 100]);
+        $r = $this->sync($b, 'base@'.$aliceId, ['table' => 100]);
+        $this->assertNotNull($r->json('trade'));
+        $this->assertSame('Alice', $r->json('trade.partner'));
+        // dans deux Bases différentes : pas d'échange
+        $c = $this->player('Chloe');
+        $this->as($c)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $this->assertNull($this->sync($c, 'base@999', ['table' => 100])->json('trade'));
+    }
+
     public function test_etat_trop_gros_garde_la_tenue(): void
     {
         $a = $this->player('Alice');
