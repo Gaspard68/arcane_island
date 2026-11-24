@@ -6459,6 +6459,32 @@ function sellMount(uid) {
   const v = mountValue(found.type); S.gold += v.gold; S.res.bois += v.bois; S.res.pierre += v.pierre;
   toast(`Vendu : ${MOUNTS[found.type].name} → +${fmt(v.gold)} $ · +${v.bois} bois · +${v.pierre} pierre`, '#ffc933'); refreshHud(true); persist();
 }
+/* vendre d'un coup toutes les armes sur soi, sauf celle en main ; les armes de quête et les armes forgées sont gardées (2.04) */
+// on garde aussi un outil de chaque sorte (pioche, hache, pelle) pour pouvoir encore miner, couper du bois et creuser
+function sellAllList() {
+  const cur = curWeaponId(), keepTool = {}, ic = id => WEAPONS[id] && WEAPONS[id].icon;
+  if (['pick', 'axe', 'shovel'].includes(ic(cur))) keepTool[ic(cur)] = cur;
+  S.weapons.forEach(id => { const k = ic(id); if (['pick', 'axe', 'shovel'].includes(k) && !keepTool[k]) keepTool[k] = id; });
+  const kept = new Set(Object.values(keepTool));
+  return S.weapons.filter(id => id !== cur && WEAPONS[id] && !WEAPONS[id].quest && !WEAPONS[id].forged && !kept.has(id));
+}
+function sellAllTotal(list) {
+  const t = {n: 0, gold: 0, power: 0, bois: 0, pierre: 0};
+  list.forEach(id => Object.entries(wStock(id)).forEach(([L, n]) => { L = +L; if (n <= 0) return; const v = sellValue(id, L); t.n += n; t.gold += v.gold * n; t.power += v.power * n; t.bois += 3 * L * n; t.pierre += 2 * L * n; }));
+  return t;
+}
+function sellAllWeapons() {
+  if (!canSell()) { toast('Pas de marchand ici'); return; }
+  const list = sellAllList(); if (!list.length) return;
+  const t = sellAllTotal(list), cur = curWeaponId();
+  list.forEach(id => { S.weapons.splice(S.weapons.indexOf(id), 1); delete S.wstock[id]; delete S.enchants[id]; });
+  S.slot = Math.max(0, S.weapons.indexOf(cur));
+  S.gold += t.gold; S.power += t.power; S.res.bois += t.bois; S.res.pierre += t.pierre;
+  equip(); sfx('coin');
+  dmgNum(player.pos, `+${fmt(t.gold)} $`, '#ffc933', 2.6); dmgNum(player.pos, `+${fmt(t.power)} force`, '#ff9a6b', 3.1);
+  toast(`${t.n} arme${t.n > 1 ? 's' : ''} vendue${t.n > 1 ? 's' : ''} → +${fmt(t.gold)} $ · +${fmt(t.power)} force · +${fmt(t.bois)} bois · +${fmt(t.pierre)} pierre`, '#ffc933');
+  refreshHud(true); persist();
+}
 function sellAllMounts() {
   if (!canSell()) { toast('Vente à la forge d’une île principale ou à la Base'); return; }
   const keep = S.selMount, tot = {gold: 0, bois: 0, pierre: 0}; let n = 0;
@@ -8213,7 +8239,7 @@ function convertGuest() {
   log(`Compte créé : ${u}. Ta partie est sauvegardée dans ce compte.`, '#7ee0a1'); toast(`Bienvenue, ${u} ! Compte créé`, '#7ee0a1');
   renderPanel();
 }
-let delAsk = false, resetAsk = false, giveLvl = 1, lvlCombo = 0, cmdFilter = '', relAsk = false, sellAsk = null, sellMountAsk = null, sellAllMAsk = false;
+let delAsk = false, resetAsk = false, giveLvl = 1, lvlCombo = 0, cmdFilter = '', relAsk = false, sellAsk = null, sellMountAsk = null, sellAllMAsk = false, sellAllWAsk = false;
 const UNI_ORDER = BOAT_DESTS.map(id => WORLDS[id].uni).filter((u, i, a) => !WORLDS[BOAT_DESTS[i]].boss && a.indexOf(u) === i);
 const UNI_LABEL = Object.assign({all: 'Outils (toutes les forges)', quete: 'Récompenses de quête et de boss', boss: 'Île du boss'}, Object.fromEntries(Object.entries(UNIVERSES).map(([k, u]) => [k, u.name])));
 function mountUni(id) { for (const w of Object.values(WORLDS)) { if (w.boss === id) return 'boss'; if ((w.enemies || []).includes(id) || Object.keys(w.extra || {}).includes(id) || w.tame === id) return w.uni; } return 'origine'; }
@@ -8224,7 +8250,7 @@ function resetAccount() {
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
-function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
+function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; sellAllWAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
@@ -8413,6 +8439,10 @@ function renderPanel() {
     if (!canSell()) h += `<div class="item" style="background:#ffe1e1"><b>Pas de marchand ici</b><small>On vend à la forge d’une île principale ou au coffre de la Base.</small></div>`;
     else { const np = S.inv.potion || 0; h += `<div class="item"><b>Potions de soin : ${np}</b><small>${POTION_SELL.gold} $ et +${POTION_SELL.power} force chacune</small><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn" data-act="sellpot" data-n="1" ${np ? '' : 'disabled'}>Vendre 1</button><button class="btn alt" data-act="sellpot" data-n="${np}" ${np > 1 ? '' : 'disabled'}>Vendre les ${np}</button></div></div>`; }
     if (canSell()) { const rl = resList(); h += '<b>Ressources et minerais</b>' + (rl.length ? '<div class="grid">' + rl.map(k => { const have = resHave(k), pr = resPrice(k); return `<div class="item"><b>${resName(k)} : ${fmt(have)}</b><small>${fmtM(pr)} $ l’unité · tout : <b>${fmtM(pr * have)} $</b></small><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn" data-act="sellres" data-id="${k}" data-n="1">Vendre 1</button>${have >= 10 ? `<button class="btn alt" data-act="sellres" data-id="${k}" data-n="10">Vendre 10</button>` : ''}${have > 1 ? `<button class="btn alt" data-act="sellres" data-id="${k}" data-n="${have}">Tout vendre</button>` : ''}</div></div>`; }).join('') + '</div>' : '<small>Aucune ressource pour l’instant (hache, pioche, minerais des mondes).</small>'); }
+    if (canSell()) { const list = sellAllList(), t = sellAllTotal(list), cw = WEAPONS[curWeaponId()], kept = S.weapons.filter(id => id !== curWeaponId() && !list.includes(id));
+      const keptTxt = kept.length ? ` Gardées aussi : ${kept.map(id => WEAPONS[id].name).join(', ')} (outils, armes de quête et armes forgées).` : '';
+      h += sellAllWAsk && list.length ? `<div class="item" style="background:#ffe1e1;border-width:3px"><b>Vendre ${t.n} arme${t.n > 1 ? 's' : ''} ?</b><small>Toutes tes armes sur toi partent pour toujours, avec leurs niveaux et enchantements, sauf <b>${cw ? cw.name : 'celle en main'}</b> (en main).${keptTxt} Les armes du coffre de la Base ne sont pas touchées.</small><small>Tu reçois <b>${fmt(t.gold)} $</b>, <b>+${fmt(t.power)} force</b>, ${fmt(t.bois)} bois et ${fmt(t.pierre)} pierre.</small><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn red" data-act="wsellall">Oui, tout vendre</button><button class="btn alt" data-act="wsellallno">Annuler</button></div></div>`
+        : `<div class="item" style="background:#fff7d6"><b>Vendre toutes les armes</b><small>${list.length ? `${t.n} arme${t.n > 1 ? 's' : ''} à vendre pour <b>${fmt(t.gold)} $</b> et <b>+${fmt(t.power)} force</b>. On garde celle en main${kept.length ? ', un outil de chaque sorte (pioche, hache, pelle), les armes de quête et les armes forgées' : ''}.` : 'Rien à vendre : il ne reste que l’arme en main' + (kept.length ? ', tes outils et tes armes de quête ou forgées.' : '.')}</small><button class="btn red" data-act="wsellallask" style="align-self:flex-start" ${list.length ? '' : 'disabled'}>Tout vendre sauf celle en main…</button></div>`; }
     if (canSell()) h += '<b>Armes</b><div class="grid">' + S.weapons.map(id => { const w = WEAPONS[id], st = wStock(id), uniq = !!w.quest;
       return `<div class="item"><b>${w.name}${id === curWeaponId() ? ' · en main' : ''}</b>${uniq ? '<small style="color:#c22a3a"><b>Arme de quête</b> : on ne peut pas la racheter.</small>' : ''}` + Object.entries(st).filter(([, n]) => n > 0).sort((a, b) => b[0] - a[0]).map(([L, n]) => { L = +L; const v = sellValue(id, L), key = id + '|' + L, ask = sellAsk === key;
         return `<div style="border-top:1px dashed var(--ink);padding-top:6px"><small>niv ${L} × ${n} — <b>${fmt(v.gold)} $</b> et <b>+${fmt(v.power)} force</b> chacun</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px">${uniq && !ask ? `<button class="btn red" data-act="sellask" data-id="${key}">Vendre…</button>` : `<button class="btn ${ask ? 'red' : ''}" data-act="sell" data-id="${key}" data-n="1">${ask ? 'Confirmer la vente' : 'Vendre 1'}</button>${n > 1 && !uniq ? `<button class="btn alt" data-act="sell" data-id="${key}" data-n="${n}">Vendre les ${n} (${fmt(v.gold * n)} $)</button>` : ''}`}</div></div>`; }).join('') + '</div>'; }).join('') + '</div>';
@@ -8616,6 +8646,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'msell') { const u = sellMountAsk; sellMountAsk = null; if (u) sellMount(u); }
   else if (a === 'msellallask' || a === 'msellallno') { sellAllMAsk = a === 'msellallask'; }
   else if (a === 'msellall') { sellAllMAsk = false; sellAllMounts(); }
+  else if (a === 'wsellallask' || a === 'wsellallno') { sellAllWAsk = a === 'wsellallask'; }
+  else if (a === 'wsellall') { sellAllWAsk = false; sellAllWeapons(); }
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
@@ -9643,9 +9675,10 @@ const VERSIONS = [
   ['2.00', 'Animaux : on peut vendre et acheter ses montures entre joueurs, aux stands du marché et aux tables d’échange'],
   ['2.01', 'Son : 3 tests de bip et choix de la sortie (automatique, lecteur audio, classique) dans le panneau Son pour réparer le son sur iPhone'],
   ['2.02', 'Dragons refaits sur le modèle du Dragon Ancien : écailles, ailes veinées, squelette animé, à leurs couleurs (wyverne à 2 pattes, hydres à 3 têtes, gargouilles de pierre, dragon mécanique en métal, dragons de cristal et de givre…) · Mode vol : voyage animé à dos de dragon entre les îles (décollage, vol au-dessus des nuages, atterrissage) et survol de l’île (Voler → Décoller et survoler)'],
-  ['2.03', 'Écurie : bouton « Tout vendre sauf l’équipée » pour vendre d’un coup toutes ses montures (celles du Sanctuaire et du coffre sont gardées)']
+  ['2.03', 'Écurie : bouton « Tout vendre sauf l’équipée » pour vendre d’un coup toutes ses montures (celles du Sanctuaire et du coffre sont gardées)'],
+  ['2.04', 'Vente : bouton « Tout vendre sauf celle en main » pour vendre d’un coup toutes ses armes (on garde une pioche, une hache, une pelle, les armes de quête, les armes forgées et le coffre)']
 ];
-const GAME_VERSION = '2.03'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.04'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
