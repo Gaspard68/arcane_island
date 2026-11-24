@@ -4236,7 +4236,7 @@ function spawnTreasure() {
   });
   const hasShovel = () => WEAPONS[curWeaponId()] && WEAPONS[curWeaponId()].icon === 'shovel';
   const it = {pos: g.position, r: 2.6, get label() { return hasShovel() ? 'Creuser : trésor caché !' : S.weapons.includes('pelle') ? 'Trésor caché : prends ta pelle en main' : 'Trésor caché : il faut une pelle'; },
-    action: () => { if (hasShovel()) { sfx('chop'); setTimeout(() => sfx('chop'), 180); puff(g.position.x, g.position.z, 0xb08a5a); openTreasure(g, it, st); } else toast(S.weapons.includes('pelle') ? 'Prends ta pelle en main (touches 1 à 9) pour creuser' : 'Il faut une pelle pour creuser (60 $ dans toutes les forges)', '#ff9a8b'); }};
+    action: () => { if (hasShovel()) { sfx('chop'); setTimeout(() => sfx('chop'), 180); puff(g.position.x, g.position.z, 0xb08a5a); openTreasure(g, it, st); } else toast(S.weapons.includes('pelle') ? 'Prends ta pelle en main (touches 1 à 5) pour creuser' : 'Il faut une pelle pour creuser (60 $ dans toutes les forges)', '#ff9a8b'); }};
   interactables.push(it);
 }
 function openTreasure(g, it, st) {
@@ -5433,6 +5433,7 @@ function storeWeapon(id) {
 }
 function takeWeapon(id) {
   const ch = S.chest[id]; if (!ch) return;
+  if (!S.weapons.includes(id) && S.weapons.length >= CARRY_MAX) { toast(`Ton sac est plein (${BAG_MAX} armes + ${HAND_MAX} en main) : range d’abord une arme dans le coffre`, '#ff9a8b'); return; }
   if (!S.weapons.includes(id)) S.weapons.push(id);
   const st = wStock(id); Object.entries(ch).forEach(([l, n]) => st[l] = (st[l] || 0) + n); delete S.chest[id];
   renderHotbar(); persist(); toast(`${WEAPONS[id].name} reprise`);
@@ -5536,7 +5537,23 @@ function buyLevelPack() {
 }
 const levelBonus = () => S.level * 0.1; // niveau × 0,1 = dégâts ajoutés aux dégâts de l'arme
 const forceBonus = () => S.power * 0.05; // la force × 0,05 = dégâts ajoutés aux dégâts de l'arme
-const curWeaponId = () => S.weapons[clamp(S.slot, 0, S.weapons.length - 1)];
+/* sac à dos : les 5 premières armes de S.weapons sont en main (barre 1 à 5), les 25 suivantes dans le sac ; au-delà, coffre de la Base */
+const HAND_MAX = 5, BAG_MAX = 25, CARRY_MAX = HAND_MAX + BAG_MAX;
+const handCount = () => Math.min(HAND_MAX, S.weapons.length), bagCount = () => Math.max(0, S.weapons.length - HAND_MAX);
+const curWeaponId = () => S.weapons[clamp(S.slot, 0, handCount() - 1)];
+// prendre en main une arme du sac : elle prend la place de l'arme de la case choisie, qui va dans le sac
+function swapHand(bagIdx, handIdx) {
+  if (bagIdx < HAND_MAX || bagIdx >= S.weapons.length || handIdx < 0 || handIdx >= handCount()) return;
+  const t = S.weapons[handIdx]; S.weapons[handIdx] = S.weapons[bagIdx]; S.weapons[bagIdx] = t;
+  S.slot = handIdx; equip(); persist(); toast(`${WEAPONS[S.weapons[handIdx]].name} en main (case ${handIdx + 1}) · ${WEAPONS[t].name} dans le sac`, '#7ee0a1');
+}
+// trop d'armes sur soi (anciennes parties) : le surplus part dans le coffre de la Base
+function fitCarry() {
+  if (S.weapons.length <= CARRY_MAX) return 0;
+  const extra = S.weapons.splice(CARRY_MAX); S.chest = S.chest || {};
+  extra.forEach(id => { const st = wStock(id), ch = S.chest[id] = S.chest[id] || {}; Object.entries(st).forEach(([l, n]) => ch[l] = (ch[l] || 0) + n); delete S.wstock[id]; });
+  return extra.length;
+}
 function equip() {
   if (typeof DISC !== 'undefined' && DISC.out) discReset();
   if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
@@ -5700,8 +5717,14 @@ const wDmg = id => Math.round(WEAPONS[id].dmg * wMult(id));
 const combineNeed = lvl => lvl + 1;
 function giveWeapon(id, n, lvl) {
   sfx('item', 0.15);
+  const l = lvl || 1;
+  if (!S.weapons.includes(id) && S.weapons.length >= CARRY_MAX) { // main et sac pleins : direction le coffre de la Base
+    S.chest = S.chest || {}; const ch = S.chest[id] = S.chest[id] || {}; ch[l] = (ch[l] || 0) + (n || 1);
+    if (!giveWeapon.warned || performance.now() - giveWeapon.warned > 3000) { giveWeapon.warned = performance.now(); toast(`Sac plein (${BAG_MAX} armes + ${HAND_MAX} en main) : ${WEAPONS[id].name} est rangée dans le coffre de la Base`, '#ffc933'); }
+    return;
+  }
   if (!S.weapons.includes(id)) S.weapons.push(id);
-  const st = wStock(id), l = lvl || 1; st[l] = (st[l] || 0) + (n || 1);
+  const st = wStock(id); st[l] = (st[l] || 0) + (n || 1);
   if (S.slot !== undefined) renderHotbar();
 }
 /* ===== FORGE DE LA BASE : fabriquer ses propres outils et armes =====
@@ -5900,7 +5923,7 @@ window.addEventListener('keydown', e => {
   if (k === 'c') openPanel('cmds');
   if (k === 'v') toggleView();
   if (k === 'p') openMpPanel();
-  if (/^[1-9]$/.test(k) && +k <= S.weapons.length) { S.slot = +k - 1; equip(); }
+  if (/^[1-5]$/.test(k) && +k <= handCount()) { S.slot = +k - 1; equip(); }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') atkHeld = false; });
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
@@ -7098,8 +7121,10 @@ function renderPanel() {
     title.textContent = 'Sac';
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opensell">Vendre des armes</button><small>${canSell() ? 'Marchand disponible ici.' : 'La vente se fait à la forge d’une île principale ou à la Base.'}</small></div>`;
     h += '<b>Armures</b>' + armorListHtml();
-    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small><div class="grid">';
-    S.weapons.forEach((id, i) => { const w = WEAPONS[id], en = S.enchants[id]; h += `<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? 'Tue tout en un coup' : wDmg(id) + ' dégâts'}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small><button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? 'En main' : 'Prendre'}</button>${combineBtns(id)}</div>`; });
+    h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small>';
+    const card = (id, i) => { const w = WEAPONS[id], en = S.enchants[id], inHand = i < HAND_MAX; return `<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${inHand ? `<span class="badge" style="position:static;margin-right:4px">${i + 1}</span>` : ''}${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? 'Tue tout en un coup' : wDmg(id) + ' dégâts'}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small>${inHand ? `<button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? 'Tenue en main' : 'Tenir (touche ' + (i + 1) + ')'}</button>` : `<small style="font-weight:700">Prendre en main à la place de :</small><div class="row" style="gap:4px;flex-wrap:wrap">${S.weapons.slice(0, HAND_MAX).map((hid, k) => `<button class="btn alt" data-act="tohand" data-i="${i}" data-h="${k}" title="Case ${k + 1} : ${esc(WEAPONS[hid].name)}" style="padding:2px 9px">${k + 1}</button>`).join('')}</div>`}${combineBtns(id)}</div>`; };
+    h += `<b>En main (${handCount()} / ${HAND_MAX})</b> <small>touches 1 à ${HAND_MAX}</small><div class="grid">` + S.weapons.slice(0, HAND_MAX).map((id, i) => card(id, i)).join('') + '</div>';
+    h += `<b>Dans le sac (${bagCount()} / ${BAG_MAX})</b> <small>${bagCount() >= BAG_MAX ? 'Sac plein : les nouvelles armes vont dans le coffre de la Base.' : 'Choisis la case (1 à 5) où mettre l’arme : celle qui y était va dans le sac.'}</small><div class="grid">` + (bagCount() ? S.weapons.slice(HAND_MAX).map((id, j) => card(id, j + HAND_MAX)).join('') : '<small>Le sac est vide.</small>');
     h += `</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${S.res.cristalmine ? ` · Cristal : <b>${fmt(S.res.cristalmine)}</b>` : ''}${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers et les cristaux de la mine, ou vente d’armes et de montures)</small>`;
     h += '</div><b>Minerais</b><div>';
     h += Object.entries(ORES).map(([k, o]) => `${o.name} : <b>${S.ores[k] || 0}</b>`).join(' · ');
@@ -7397,7 +7422,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'gosanct') { travel('sanctuaire', 'dock', 'Sanctuaire des Montures'); return; }
   else if (a === 'selm') { relAsk = false; S.selMount = +b.dataset.uid; if (player.riding) setRiding(true); }
   else if (a === 'ride') { setRiding(!player.riding); }
-  else if (a === 'equip') { S.slot = +b.dataset.i; equip(); }
+  else if (a === 'equip') { const i = +b.dataset.i; if (i < HAND_MAX) { S.slot = i; equip(); } else swapHand(i, S.slot < handCount() ? S.slot : 0); }
+  else if (a === 'tohand') { swapHand(+b.dataset.i, +b.dataset.h); }
   else if (a === 'combine') { combineWeapon(id, +b.dataset.l); }
   else if (a === 'combineall') { let n = 0; S.weapons.forEach(w => n += combineAll(w)); if (!n) toast('Rien à combiner'); }
   else if (a === 'lvlcombo') { const n = +b.dataset.n; lvlCombo = n ? lvlCombo + n : 0; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
@@ -7876,7 +7902,7 @@ const dmgBadge = id => `<span class="hdmg" data-dmgid="${id}" title="Dégâts pa
 const wIconSvg = id => { const w = WEAPONS[id]; return w ? svg(w.icon) : ''; };
 function renderHotbar() {
   const hb = $('#hotbar'); let h = '';
-  S.weapons.forEach((id, i) => {
+  S.weapons.slice(0, HAND_MAX).forEach((id, i) => {
     const w = WEAPONS[id], en = S.enchants[id];
     const col = id === 'grimoire' ? '#6b4ad1' : '#' + new THREE.Color(w.color).multiplyScalar(id === 'epee' || id === 'lance' ? 0.55 : 0.85).getHexString();
     h += `<div class="hcol"><button class="slot ${S.slot === i ? 'on' : ''}" data-i="${i}" aria-label="${w.name}" style="color:${col}">${wThumb(id, svg(w.icon))}<span class="k">${i + 1}</span><span class="n">N${wLevel(id)}</span>${en ? `<span class="dot" style="background:${ENCHANTS[en].color}"></span>` : ''}</button>${dmgBadge(id)}</div>`;
@@ -8306,9 +8332,10 @@ const VERSIONS = [
   ['1.57', 'Forge dans la Base : fabrique tes outils et armes (pierre, fer, cristal, mithril, ambre), 30 % de chance d’une forge parfaite (+50 % de dégâts)'],
   ['1.58', 'Mini-jeu du marteau à la forge : arme parfaite si tu réussis (ou presque) — +50 % de dégâts, capacité spéciale, attaques plus rapides, 25 % de chance de minerais en double'],
   ['1.59', 'Armes en cristal à la forge (arc, bâton, marteau, dague) avec les cristaux de la mine ; tout objet forgé en cristal a l’aspect du cristal'],
-  ['1.60', 'Armures à la forge (casque, plastron, jambières, bottes) en pierre, fer, cristal, mithril et ambre ; mini-jeu du marteau plus simple']
+  ['1.60', 'Armures à la forge (casque, plastron, jambières, bottes) en pierre, fer, cristal, mithril et ambre ; mini-jeu du marteau plus simple'],
+  ['1.61', 'Sac à dos : 5 armes en main (touches 1 à 5) et 25 dans le sac ; au-delà, elles vont dans le coffre de la Base']
 ];
-const GAME_VERSION = '1.60'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.61'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -8694,6 +8721,7 @@ function startGame(user, save) {
   S.armors = S.armors && !Array.isArray(S.armors) ? S.armors : {}; S.armor = S.armor && !Array.isArray(S.armor) ? S.armor : {};
   Object.keys(S.armor).forEach(sl => { if (!S.armors[S.armor[sl]]) S.armor[sl] = null; });
   S.weapons = S.weapons.filter(id => WEAPONS[id]);
+  const moved = fitCarry(); if (moved) setTimeout(() => log(`Sac à dos : ${moved} arme${moved > 1 ? 's' : ''} en trop (plus de ${CARRY_MAX}) rangée${moved > 1 ? 's' : ''} dans le coffre de la Base.`, '#ffc933'), 500);
   S.weapons.forEach(id => { const st = wStock(id); if (!Object.values(st).some(n => n > 0)) st[1] = 1; });
   $('#login').style.display = 'none'; $('#hud').style.display = 'block';
   $('#pname').textContent = user || 'Invité';
