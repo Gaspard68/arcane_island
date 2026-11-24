@@ -1388,20 +1388,20 @@ function makeWeaponMesh(id) {
       const hd = CYL(0.04, 0.045, 0.32, hc, 6); hd.position.y = 0.05; sw.add(hd); const gd = B(0.16, 0.04, 0.16, 0xffc933); gd.position.y = 0.23; sw.add(gd);
       const bl = B(0.05, 1.25, 0.02, 0xe8ecf4, {shininess: 120}); bl.position.y = 0.88; sw.add(bl); });
   } else if (w.icon === 'pick') {
-    ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
+    ud.fwd = g; ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
     add(CYL(0.04, 0.045, 1.4, leather, 7), 0, 0.55, 0);
     const head = add(CYL(0.045, 0.06, 0.9, w.color, 7), 0, 1.22, 0); head.rotation.z = Math.PI / 2;
     [-1, 1].forEach(k => { const tip = add(mesh(new THREE.ConeGeometry(0.055, 0.22, 6), w.color), k * 0.54, 1.22, 0); tip.rotation.z = -k * Math.PI / 2; });
     add(B(0.12, 0.14, 0.12, 0x6b4a2e), 0, 1.22, 0);
   } else if (w.icon === 'shovel') {
-    ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
+    ud.fwd = g; ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
     add(CYL(0.04, 0.045, 1.5, leather, 7), 0, 0.6, 0);
     add(B(0.3, 0.06, 0.06, leather), 0, -0.15, 0);
     const blade = add(B(0.34, 0.42, 0.05, w.color), 0, 1.5, 0); blade.rotation.y = Math.PI / 2;
     const tip = add(mesh(new THREE.ConeGeometry(0.17, 0.16, 4), w.color), 0, 1.78, 0); tip.rotation.y = Math.PI / 4; tip.scale.z = 0.25;
     add(B(0.1, 0.12, 0.1, 0x6b4a2e), 0, 1.27, 0);
   } else if (w.icon === 'axe') {
-    ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
+    ud.fwd = g; ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
     add(CYL(0.04, 0.045, 1.5, leather, 7), 0, 0.6, 0);
     add(CYL(0.05, 0.05, 0.22, dark, 7), 0, 0.05, 0);
     const s = new THREE.Shape(); s.moveTo(0, -0.2); s.quadraticCurveTo(0.25, -0.32, 0.42, -0.36); s.quadraticCurveTo(0.5, 0, 0.42, 0.36); s.quadraticCurveTo(0.25, 0.32, 0, 0.2); s.lineTo(0, -0.2);
@@ -1416,7 +1416,7 @@ function makeWeaponMesh(id) {
     add(mesh(new THREE.ConeGeometry(0.06, 0.12, 6), steel), 0, 2.1, 0).rotation.x = Math.PI;
     if (!/os/.test(nm)) { const tas = add(B(0.03, 0.2, 0.03, 0xd1405a), 0.05, 1.98, 0); tas.rotation.z = 0.3; }
   } else {
-    ud.kind = 'sword'; ud.rest = 0.55; ud.strike = 2.65;
+    ud.fwd = g; ud.kind = 'sword'; ud.rest = 0.55; ud.strike = 2.65;
     const blade = add(B(0.11, 1.2, 0.035, w.color, gl), 0, 0.82, 0);
     add(B(0.03, 1.0, 0.04, new THREE.Color(w.color).multiplyScalar(0.7).getHex(), gl), 0, 0.75, 0);
     const tipC = add(mesh(new THREE.ConeGeometry(0.078, 0.2, 4), w.color, gl), 0, 1.52, 0); tipC.rotation.y = Math.PI / 4; tipC.scale.z = 0.45; void blade;
@@ -1427,6 +1427,8 @@ function makeWeaponMesh(id) {
   }
   return out;
 }
+// en main : la lame (hache, épée), le fer (pioche) et la pelle regardent vers l'avant, dans le sens de la frappe
+function holdForward(wm) { if (wm && wm.userData.fwd) wm.userData.fwd.rotation.y = -Math.PI / 2; return wm; }
 
 /* ---------- Monstres ---------- */
 /* =========================================================
@@ -3477,7 +3479,7 @@ function mpSyncRemotes() {
       R.label = addLabel(h.g, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
     R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
-    if (p.w !== R.w && WEAPONS[p.w]) { if (R.wm && R.wm.parent) R.wm.parent.remove(R.wm); R.wm = makeWeaponMesh(p.w); (R.wm.userData.left ? R.h.handL : R.h.hand).add(R.wm); R.wm.rotation.x = R.wm.userData.rest; R.w = p.w; }
+    if (p.w !== R.w && WEAPONS[p.w]) { if (R.wm && R.wm.parent) R.wm.parent.remove(R.wm); R.wm = holdForward(makeWeaponMesh(p.w)); (R.wm.userData.left ? R.h.handL : R.h.hand).add(R.wm); R.wm.rotation.x = R.wm.userData.rest; R.w = p.w; }
     if (p.a !== R.a) { R.a = p.a; R.swing = 0.3; }
     mpLabel(R);
   });
@@ -5385,7 +5387,7 @@ const curWeaponId = () => S.weapons[clamp(S.slot, 0, S.weapons.length - 1)];
 function equip() {
   if (typeof DISC !== 'undefined' && DISC.out) discReset();
   if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
-  weaponMesh = makeWeaponMesh(curWeaponId()); (weaponMesh.userData.left ? P.handL : P.hand).add(weaponMesh);
+  weaponMesh = holdForward(makeWeaponMesh(curWeaponId())); (weaponMesh.userData.left ? P.handL : P.hand).add(weaponMesh);
   weaponMesh.rotation.x = weaponMesh.userData.rest; wristK = 0; bowDraw = 0;
   renderHotbar(); updateFlyBtn();
 }
@@ -7934,9 +7936,10 @@ const VERSIONS = [
   ['1.50', 'Numéros de version (Compte ou /version)'],
   ['1.51', 'Boîte de réception « Demandes d’ami reçues » dans Multijoueur'],
   ['1.52', 'Correction : envoyer et accepter les demandes d’ami ne bloque plus'],
-  ['1.53', 'Amis : pseudo trouvé même avec un accent ou un espace, suggestions, bouton « Ajouter en ami » sur les joueurs de la session']
+  ['1.53', 'Amis : pseudo trouvé même avec un accent ou un espace, suggestions, bouton « Ajouter en ami » sur les joueurs de la session'],
+  ['1.54', 'Pioche, hache, pelle et épées tenues dans le bon sens : la lame vers l’avant']
 ];
-const GAME_VERSION = '1.53'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.54'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
