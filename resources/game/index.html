@@ -5139,7 +5139,7 @@ function buildDragonIsland(rand) {
   // le Dragon Ancien
   spawnEnemy(W.boss, false, rand);
   const b = enemies[enemies.length - 1]; b.pos.set(0, 0, -10); b.home.set(0, 0, -10); makeDragon(b);
-  b.label.y = DRAGON_LABEL_Y; b.label.el.style.visibility = 'hidden'; // le nom et la vie sont déjà dans la barre du boss
+  b.label.y = DRAGON_LABEL_Y; { const li = labels.indexOf(b.label); if (li >= 0) labels.splice(li, 1); b.label.el.remove(); } // le nom et la vie sont déjà dans la barre du boss
   spawnReleased(rand);
   makeDock('boat');
   function add2(m, x, y, z) { m.position.set(x, y, z); worldGroup.add(m); return m; }
@@ -8753,7 +8753,7 @@ function drawBigMap() {
 /* =========================================================
    BOUCLE DE JEU
    ========================================================= */
-const camLook = new THREE.Vector3(); let camZoom = IS_TOUCH ? 0.85 : 1, time = 0, frame = 0, saveT = 0; const tmpEye = new THREE.Vector3();
+const camLook = new THREE.Vector3(), camOff = new THREE.Vector3(0, 21, 17); let camZoom = IS_TOUCH ? 0.85 : 1, time = 0, frame = 0, saveT = 0; const tmpEye = new THREE.Vector3();
 const camPos = new THREE.Vector3(0, 20, 20), tmpV = new THREE.Vector3(), ray = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);  camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize); resize();
@@ -8927,21 +8927,21 @@ function update(dt) {
     camera.lookAt(camera.position.x + sn * Math.cos(fpvPitch), camera.position.y + Math.sin(fpvPitch), camera.position.z + cs * Math.cos(fpvPitch));
     camPos.copy(camera.position);
   } else {
+  // 1.76 : le personnage reste toujours au centre de l'écran (la caméra vise sa position réelle, même sur une monture volante)
+  const look = P.g.getWorldPosition(tmpEye); look.y += 1.2;
   const drg = W && W.boss === 'dragon_ancien' ? enemies.find(e => e.D && !e.dead) : null;
-  if (drg) { // île du Dragon : caméra de combat derrière le joueur, tournée vers le dragon géant
+  let off;
+  if (drg) { // île du Dragon : derrière le joueur, dans l'axe du dragon géant
     const dx = player.pos.x - drg.pos.x, dz = player.pos.z - drg.pos.z, dl = Math.hypot(dx, dz) || 1;
-    const target = new THREE.Vector3(player.pos.x + dx / dl * 22 * camZoom, 13 * camZoom + drg.pos.y * 0.25, player.pos.z + dz / dl * 22 * camZoom);
-    camPos.lerp(target, 1 - Math.pow(0.02, dt));
-    camLook.lerp(new THREE.Vector3(player.pos.x - dx * 0.38, 4 + drg.pos.y * 0.55, player.pos.z - dz * 0.38), 1 - Math.pow(0.02, dt));
-    camera.position.copy(camPos); camera.lookAt(camLook);
-  } else {
-  const off = new THREE.Vector3(0, 21 * camZoom, 17 * camZoom);
-  const target = player.pos.clone().add(off);
-  camPos.lerp(target, 1 - Math.pow(0.0015, dt));
-  camera.position.copy(camPos); camera.lookAt(player.pos.x, player.pos.y + 1, player.pos.z); camLook.copy(player.pos);
-  }
-  }
+    const want = new THREE.Vector3(dx / dl * 24 * camZoom, 6.5 * camZoom + drg.pos.y * 0.3, dz / dl * 24 * camZoom);
+    camOff.lerp(want, 1 - Math.pow(0.05, dt)); off = camOff;
+  } else { off = camOff.set(0, 21 * camZoom, 17 * camZoom); }
+  camPos.copy(look).add(off); camLook.copy(look);
+  camera.position.copy(camPos);
   if (camShake > 0.002) { camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake * 0.6; camShake *= Math.pow(0.0008, dt); } else camShake = 0;
+  camera.lookAt(look);
+  }
+  if (fpv && camShake > 0.002) { camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake * 0.6; camShake *= Math.pow(0.0008, dt); } else if (fpv) camShake = 0;
   grassTime.value = time;
   if (ULTRA()) {
     const a = time * 0.03, y = 20 + Math.sin(a * 0.8) * 14;
@@ -9108,9 +9108,10 @@ const VERSIONS = [
   ['1.72', 'Île du Dragon (niveau 150) : île géante volcanique et Dragon Ancien réaliste (souffle de feu, coup de queue, envol et pluie de feu) ; récompense : Croc du Dragon Ancien'],
   ['1.73', 'Panneau des commandes mis à jour : forge, sac, armures (/armure, /armurecomplete), armes forgées (/forger), /maisontout, cristaux, Dragon'],
   ['1.74', 'Armures dans tous les minerais (rubis, perle, jade, or, titane, astralite…) ; le Dragon Ancien a 15 attaques annoncées au sol'],
-  ['1.75', 'Bateau personnalisable : couleurs (coque, pont, voiles, dorures, drapeau), décorations et nom, achetés une fois (100 $)']
+  ['1.75', 'Bateau personnalisable : couleurs (coque, pont, voiles, dorures, drapeau), décorations et nom, achetés une fois (100 $)'],
+  ['1.76', 'Caméra : le personnage reste toujours au centre de l’écran']
 ];
-const GAME_VERSION = '1.75'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.76'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
