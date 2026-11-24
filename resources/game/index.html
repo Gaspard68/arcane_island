@@ -5704,21 +5704,61 @@ const FORGE_MATS = {
   mithril:     {name: 'mithril', adj: {f: 'de mithril', m: 'de mithril'}, mult: 3.0, color: 0x8fe3ff, cost: {ores: {mithril: 6}, res: {pierre: 10}}, gold: 800, glow: true},
   ambre:       {name: 'ambre',   adj: {f: 'd’ambre', m: 'd’ambre'}, mult: 4.0, color: 0xffa63d, cost: {ores: {ambre: 6}, res: {cristalmine: 6}}, gold: 2000, glow: true}
 };
-const FORGE_BOOST_CHANCE = 0.3, FORGE_BOOST = 1.5;
+const FORGE_BOOST = 1.5, FORGE_HASTE = 0.87, FORGE_LUCK = 0.25, FORGE_PERFECT = 70; // parfaite : +50 % de dégâts, attaques 15 % plus rapides, 25 % de chance de minerais en double
+// capacité spéciale (touche G) d'une arme forgée parfaite, selon l'outil
+const FORGE_SPECIALS = {
+  epee:   {name: 'Lame tourbillon', type: 'shock', r: 5.5, mult: 2.4},
+  hache:  {name: 'Fendoir sismique', type: 'shock', r: 6.5, mult: 2.6, fx: 'slow'},
+  pioche: {name: 'Éclats de roche', type: 'volley', n: 5, mult: 1.6},
+  pelle:  {name: 'Pelletée aveuglante', type: 'breath', r: 8, mult: 1.8, fx: 'blind'},
+  lance:  {name: 'Percée fulgurante', type: 'charge', mult: 2.6}
+};
+// mini-jeu : 5 coups de marteau ; la zone rétrécit et le curseur accélère à chaque coup
+const FG_WIDTH = [0.18, 0.15, 0.12, 0.1, 0.08], FG_PERIOD = [1.05, 0.92, 0.8, 0.7, 0.6];
 // une arme forgée est rangée dans la sauvegarde (S.forged) et recréée dans WEAPONS au chargement
 function forgedDef(d) {
   const base = WEAPONS[d.b] || WEAPONS.epee, m = FORGE_MATS[d.m] || FORGE_MATS.pierre;
-  return Object.assign({}, base, {name: d.n, dmg: d.d, color: d.c != null ? d.c : m.color, glow: m.glow ? (d.c != null ? d.c : m.color) : undefined, uni: 'all', price: Math.round(m.gold * 0.8), forged: true, boost: !!d.x, treasure: false, special: undefined, quest: undefined});
+  const col = d.c != null ? d.c : m.color, perfect = !!d.x, sp = perfect && FORGE_SPECIALS[d.b] ? Object.assign({}, FORGE_SPECIALS[d.b], {color: col}) : undefined;
+  return Object.assign({}, base, {name: d.n, dmg: d.d, color: col, glow: m.glow || perfect ? col : undefined, uni: 'all', price: Math.round(m.gold * 0.8), forged: true, boost: perfect, special: sp, haste: perfect ? FORGE_HASTE : undefined, lucky: perfect, treasure: false, quest: undefined});
 }
 function registerForged() { Object.entries((S && S.forged) || {}).forEach(([id, d]) => { WEAPONS[id] = forgedDef(d); }); }
 function forgeCostOk(m) { const c = m.cost; return S.gold >= m.gold && Object.entries(c.res || {}).every(([k, n]) => (S.res[k] || 0) >= n) && Object.entries(c.ores || {}).every(([k, n]) => (S.ores[k] || 0) >= n); }
 function forgeCostTxt(m) { const c = m.cost; return [`${fmt(m.gold)} $`].concat(Object.entries(c.ores || {}).map(([k, n]) => `${n} ${ORES[k].name}`), Object.entries(c.res || {}).map(([k, n]) => `${n} ${resName(k)}`)).join(' + '); }
 function forgeHave(m) { const c = m.cost; return Object.entries(c.ores || {}).map(([k, n]) => `${ORES[k].name} ${fmt(S.ores[k] || 0)}/${n}`).concat(Object.entries(c.res || {}).map(([k, n]) => `${resName(k)} ${fmt(S.res[k] || 0)}/${n}`)).join(' · '); }
-function forgeMake(type, mat) {
-  const m = FORGE_MATS[mat], base = WEAPONS[type]; if (!m || !base || !FORGE_TYPES[type]) return;
+// on paie les matériaux, puis le mini-jeu commence ; fermer la forge en cours de route termine le mini-jeu tel quel
+function forgeStart(type, mat) {
+  const m = FORGE_MATS[mat], base = WEAPONS[type]; if (!m || !base || !FORGE_TYPES[type] || FORGE.game) return;
   if (!forgeCostOk(m)) { toast('Il te manque des matériaux ou de l’argent', '#ff9a8b'); return; }
   S.gold -= m.gold; Object.entries(m.cost.res || {}).forEach(([k, n]) => S.res[k] -= n); Object.entries(m.cost.ores || {}).forEach(([k, n]) => S.ores[k] -= n);
-  const boost = Math.random() < FORGE_BOOST_CHANCE, nm0 = ($('#forgeName') && $('#forgeName').value || '').trim().replace(/[<>]/g, '').slice(0, 28);
+  const nm = ($('#forgeName') && $('#forgeName').value || '').trim().replace(/[<>]/g, '').slice(0, 28);
+  FORGE.game = {type, mat, name: nm, i: 0, score: 0, hits: [], t0: performance.now(), zone: fgZone(0), last: null};
+  persist(); renderPanel(); fgLoop();
+}
+function fgZone(i) { const w = FG_WIDTH[i]; return {c: w / 2 + 0.04 + Math.random() * (0.92 - w), w}; }
+function fgPos(G) { const u = ((performance.now() - G.t0) / 1000 / FG_PERIOD[G.i]) % 2; return u < 1 ? u : 2 - u; }
+function fgLoop() {
+  const G = FORGE.game; if (!G) return;
+  const cur = document.getElementById('fgCur'); if (cur) cur.style.left = (fgPos(G) * 100) + '%';
+  requestAnimationFrame(fgLoop);
+}
+// un coup de marteau : au centre (zone jaune) 20 points, dans la zone verte 14, juste à côté 6
+function fgStrike() {
+  const G = FORGE.game; if (!G || G.i >= 5) return;
+  const x = fgPos(G), d = Math.abs(x - G.zone.c), w = G.zone.w;
+  const pts = d <= w / 6 ? 20 : d <= w / 2 ? 14 : d <= w ? 6 : 0;
+  G.score += pts; G.hits.push(pts); G.last = pts === 20 ? 'Parfait !' : pts === 14 ? 'Bien' : pts === 6 ? 'Presque' : 'Raté';
+  sfx(pts ? 'mine' : 'hit', 0.02); if (forgeFx && pts >= 14) forgeFx(pts === 20);
+  G.i++;
+  if (G.i >= 5) { setTimeout(() => forgeFinish(), 350); renderPanel(); return; }
+  G.zone = fgZone(G.i); G.t0 = performance.now() - Math.random() * FG_PERIOD[G.i] * 1000; renderPanel();
+}
+function forgeFinish() {
+  const G = FORGE.game; if (!G) return; FORGE.game = null;
+  forgeMake(G.type, G.mat, G.score, G.name);
+}
+function forgeMake(type, mat, score, nm0) {
+  const m = FORGE_MATS[mat], base = WEAPONS[type]; if (!m || !base || !FORGE_TYPES[type]) return;
+  const boost = score >= FORGE_PERFECT; nm0 = nm0 || '';
   const fem = type === 'epee' || type === 'hache' || type === 'pioche' || type === 'pelle' || type === 'lance';
   let dmg = Math.round(base.dmg * m.mult * 10) / 10; if (boost) dmg = Math.round(dmg * FORGE_BOOST * 10) / 10;
   const name = (nm0 || `${FORGE_TYPES[type]} ${m.adj[fem ? 'f' : 'm']}`) + (boost ? ' ★' : '');
@@ -5726,8 +5766,9 @@ function forgeMake(type, mat) {
   S.forged = S.forged || {}; S.forged[id] = {b: type, m: mat, n: name, d: dmg, c: m.color, x: boost ? 1 : 0};
   WEAPONS[id] = forgedDef(S.forged[id]); giveWeapon(id, 1, 1);
   sfx('mine'); setTimeout(() => sfx('crack'), 180);
-  if (boost) { toast(`★ Forge parfaite ! ${name} : ${fmt(dmg)} dégâts (+50 %)`, '#ffc933'); log(`Forge parfaite : ${name} est renforcée (+50 % de dégâts de base).`, '#ffc933'); }
-  else toast(`Tu as forgé : ${name} (${fmt(dmg)} dégâts)`, '#7ee0a1');
+  FORGE.result = {id, score, boost};
+  if (boost) { const sp = WEAPONS[id].special; toast(`★ Arme parfaite (${score}/100) ! ${name} : ${fmt(dmg)} dégâts, capacité « ${sp ? sp.name : ''} » (G)`, '#ffc933'); log(`Arme parfaite : ${name} — +50 % de dégâts, capacité spéciale ${sp ? sp.name : ''} (touche G), attaques 15 % plus rapides, 25 % de chance de minerais en double.`, '#ffc933'); }
+  else toast(`Tu as forgé : ${name} (${fmt(dmg)} dégâts) — ${score}/100, il fallait ${FORGE_PERFECT} pour une arme parfaite`, '#7ee0a1');
   const fx = forgeFx; if (fx) fx(boost);
   refreshHud(true); persist(); renderPanel();
 }
@@ -5763,6 +5804,7 @@ const joy = {active: false, id: null, ox: 0, oy: 0, x: 0, y: 0};
 let atkHeld = false;
 window.addEventListener('keydown', e => {
   if (!running) return;
+  if (FORGE.game && panelOpen === 'forge' && (e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.tagName === 'INPUT')) { e.preventDefault(); if (!e.repeat) fgStrike(); return; }
   if (voyage) { const k0 = e.key.toLowerCase(); if (k0 === 'escape' || k0 === 'enter' || k0 === ' ') { e.preventDefault(); voySkip(); } return; }
   const k = e.key.toLowerCase();
   if (e.target && e.target.id === 'cmdFilter') { if (k === 'escape') closePanel(); return; }
@@ -6014,7 +6056,7 @@ function attack() {
   }
   const style = atkStyle(w);
   player.atkStyle = style; player.atkDur = ATK_DUR[style]; player.lastAtk = time;
-  player.atkCd = Math.max(w.cd * (S.enchants[id] === 'courant' ? 0.6 : 1), ATK_DUR[style] * 0.75); player.atkT = 0; player.combatT = 4;
+  player.atkCd = Math.max(w.cd * (S.enchants[id] === 'courant' ? 0.6 : 1) * (w.haste || 1), ATK_DUR[style] * 0.75); player.atkT = 0; player.combatT = 4;
   if (style === 'staff') staffCharge(w.color);
   // le coup part au bon moment de l'animation
   player.pending = {t: ATK_DUR[style] * ATK_HIT[style], fn: () => releaseAttack(id, w, style)}; MP.atk = (MP.atk + 1) % 1000;
@@ -6334,7 +6376,8 @@ function mineOre(o) {
   const need = oreHits(o.ore);
   if (o.hits < need) dmgNum(o.pos, `${o.hits} / ${need}`, '#cfd6e6', 1.6);
   if (o.hits >= need) {
-    const n = mfx().ore || 1;
+    let n = mfx().ore || 1; const cw = WEAPONS[curWeaponId()];
+    if (cw && cw.lucky && Math.random() < FORGE_LUCK) { n *= 2; dmgNum(o.pos, '★ Chance !', '#ffc933', 2.8); } // arme forgée parfaite : 25 % de chance de minerais en double
     S.ores[o.ore] = (S.ores[o.ore] || 0) + n; o.hits = 0; o.respawn = 5; o.g.visible = false; // réapparaît en 5 s (avant 15 s)
     dmgNum(o.pos, `+${n} ${ORES[o.ore].name}`, '#8fe3ff', 2);
   }
@@ -6900,7 +6943,7 @@ function resetAccount() {
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
-function closePanel() { if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false;  panelOpen = null; $('#panelWrap').style.display = 'none'; }
+function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false;  panelOpen = null; $('#panelWrap').style.display = 'none'; }
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
@@ -7079,15 +7122,28 @@ function renderPanel() {
     }
   } else if (panelOpen === 'forge') {
     title.textContent = 'Forge — crée tes propres outils';
-    const ft = FORGE.type, fm = FORGE.mat, mt = FORGE_MATS[fm], bw = WEAPONS[ft];
-    h += `<small>Choisis un outil et un matériau. <b>30 % de chance</b> que la forge soit parfaite : l’objet gagne <b>+50 % de dégâts de base</b> (★). Une pioche forgée casse les rochers et les cristaux, une hache coupe les arbres, une pelle creuse les trésors.</small>`;
+    const ft = FORGE.type, fm = FORGE.mat, mt = FORGE_MATS[fm], bw = WEAPONS[ft], G = FORGE.game;
+    if (G) {
+      const gm = FORGE_MATS[G.mat], z = G.zone;
+      h += `<div class="item" style="background:#2a2230;color:#fff;border-width:3px"><b style="color:#ffc933">Forge : ${FORGE_TYPES[G.type]} ${gm.adj.f} — coup ${Math.min(5, G.i + 1)} / 5</b><small style="color:#e8dcff">Frappe quand le marteau passe sur la zone verte (au centre jaune c’est parfait). Espace, Entrée ou le bouton. <b>${FORGE_PERFECT} points</b> = arme parfaite.</small>
+        <div id="fgBar" style="position:relative;height:46px;border:3px solid #ffc933;border-radius:10px;background:linear-gradient(90deg,#3a1d10,#8a3a12 50%,#3a1d10);overflow:hidden;margin:6px 0">
+          <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w) * 100}%;width:${z.w * 200}%;background:rgba(255,201,51,.18)"></div>
+          <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w / 2) * 100}%;width:${z.w * 100}%;background:#3fbf5a"></div>
+          <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w / 6) * 100}%;width:${z.w * 100 / 3}%;background:#ffe27a"></div>
+          <div id="fgCur" style="position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 8px #fff;left:${fgPos(G) * 100}%"></div>
+        </div>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><button class="btn green" data-act="fgstrike" style="font-size:18px;padding:8px 22px">🔨 Frapper !</button><span style="font-weight:700">Score : ${G.score} / 100</span>${G.last ? `<span style="font-weight:700;color:${G.last === 'Raté' ? '#ff9a8b' : '#ffe27a'}">${G.last}</span>` : ''}<span>${G.hits.map(p => p === 20 ? '★' : p === 14 ? '●' : p === 6 ? '◐' : '✕').join(' ')}</span></div></div>`;
+      $('#panelBody').innerHTML = h; return;
+    }
+    if (FORGE.result && WEAPONS[FORGE.result.id]) { const r = FORGE.result, w = WEAPONS[r.id]; h += `<div class="item" style="background:${r.boost ? '#fff1c2' : '#eef7ee'};border-width:3px"><b>${r.boost ? '★ Arme parfaite ! ' : ''}${esc(w.name)} — ${r.score}/100</b><small>${fmt(w.dmg)} dégâts${r.boost ? ` · capacité <b>${esc(w.special.name)}</b> (touche G) · attaques 15 % plus rapides · 25 % de chance de minerais en double` : ` · il fallait ${FORGE_PERFECT} points pour une arme parfaite`}</small></div>`; }
+    h += `<small>Choisis un outil et un matériau, puis réussis le <b>mini-jeu du marteau</b> (5 coups, de plus en plus durs). Avec <b>${FORGE_PERFECT} points sur 100</b> ou plus, l’arme est <b>parfaite ★</b> : <b>+50 % de dégâts de base</b>, une <b>capacité spéciale</b> (G), <b>attaques 15 % plus rapides</b> et <b>25 % de chance de minerais en double</b>. Une pioche forgée casse les rochers et les cristaux, une hache coupe les arbres, une pelle creuse les trésors.</small>`;
     h += `<b>Outil</b><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(FORGE_TYPES).map(([k, n]) => `<button class="btn ${k === ft ? '' : 'alt'}" data-act="forgetype" data-id="${k}" aria-pressed="${k === ft}" style="padding:4px 12px">${n}</button>`).join('')}</div>`;
     h += `<b>Matériau</b><div class="grid">${Object.entries(FORGE_MATS).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgemat" data-id="${k}" aria-pressed="${k === fm}" style="text-align:left;cursor:pointer;${k === fm ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · ×${String(m.mult).replace('.', ',')}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
     const dmg = Math.round(bw.dmg * mt.mult * 10) / 10, ok = forgeCostOk(mt);
-    h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>${FORGE_TYPES[ft]} ${mt.adj.f}</b><small>Dégâts : <b>${fmt(dmg)}</b> (ou <b>${fmt(Math.round(dmg * FORGE_BOOST * 10) / 10)}</b> si forge parfaite ★) · portée ${String(bw.range).replace('.', ',')} · coût : ${forgeCostTxt(mt)}</small>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgego" ${ok ? '' : 'disabled'}>Forger</button></div>${ok ? '' : '<small style="color:#b3261e">Il te manque des matériaux : casse des rochers (pierre), des cristaux dans la mine, ou mine les filons des mondes.</small>'}</div>`;
+    h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>${FORGE_TYPES[ft]} ${mt.adj.f}</b><small>Dégâts : <b>${fmt(dmg)}</b> (ou <b>${fmt(Math.round(dmg * FORGE_BOOST * 10) / 10)}</b> + capacité « ${FORGE_SPECIALS[ft].name} » si arme parfaite ★) · portée ${String(bw.range).replace('.', ',')} · coût : ${forgeCostTxt(mt)}</small>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgego" ${ok ? '' : 'disabled'}>Forger (mini-jeu)</button></div>${ok ? '' : '<small style="color:#b3261e">Il te manque des matériaux : casse des rochers (pierre), des cristaux dans la mine, ou mine les filons des mondes.</small>'}</div>`;
     const mine = S.weapons.filter(id => WEAPONS[id] && WEAPONS[id].forged);
-    if (mine.length) h += `<b>Tes objets forgés (${mine.length})</b><div class="grid">${mine.map(id => `<div class="item"><b>${esc(WEAPONS[id].name)}</b><small>${fmt(WEAPONS[id].dmg)} dégâts${WEAPONS[id].boost ? ' · <b style="color:#b8860b">renforcé +50 %</b>' : ''}</small></div>`).join('')}</div>`;
+    if (mine.length) h += `<b>Tes objets forgés (${mine.length})</b><div class="grid">${mine.map(id => `<div class="item"><b>${esc(WEAPONS[id].name)}</b><small>${fmt(WEAPONS[id].dmg)} dégâts${WEAPONS[id].boost ? ` · <b style="color:#b8860b">parfaite : ${esc(WEAPONS[id].special ? WEAPONS[id].special.name : '')}, +15 % vitesse, chance de minerais</b>` : ''}</small></div>`).join('')}</div>`;
   } else if (panelOpen === 'versions') {
     title.textContent = `Versions d’Arcane Island (actuelle : ${GAME_VERSION})`;
     h += '<div class="grid" style="grid-template-columns:1fr">' + VERSIONS.slice().reverse().map(([v, t], i) => `<div class="item" style="${i === 0 ? 'border-width:3px;background:#fff7d6' : ''}"><b>${v}${i === 0 ? ' — version actuelle' : ''}</b><small>${esc(t)}</small></div>`).join('') + '</div>';
@@ -7225,7 +7281,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok'].includes(a)) { mpAct(a, b); return; }
   else if (a === 'versions') { openPanel('versions'); return; }
   else if (a === 'forgetype' || a === 'forgemat') { const nmEl = $('#forgeName'); if (nmEl) FORGE.name = nmEl.value; FORGE[a === 'forgetype' ? 'type' : 'mat'] = id; renderPanel(); return; }
-  else if (a === 'forgego') { forgeMake(FORGE.type, FORGE.mat); FORGE.name = ''; return; }
+  else if (a === 'forgego') { FORGE.result = null; forgeStart(FORGE.type, FORGE.mat); FORGE.name = ''; return; }
+  else if (a === 'fgstrike') { fgStrike(); return; }
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
@@ -8156,9 +8213,10 @@ const VERSIONS = [
   ['1.54', 'Pioche, hache, pelle et épées tenues dans le bon sens : la lame vers l’avant'],
   ['1.55', 'Multijoueur : les autres joueurs voient ta tenue en entier (chapeau, accessoires, transformation), tes coups et tes attaques spéciales'],
   ['1.56', 'Le disque casse la pierre ; les cristaux de la mine se cassent (pioche ou disque) et donnent du cristal'],
-  ['1.57', 'Forge dans la Base : fabrique tes outils et armes (pierre, fer, cristal, mithril, ambre), 30 % de chance d’une forge parfaite (+50 % de dégâts)']
+  ['1.57', 'Forge dans la Base : fabrique tes outils et armes (pierre, fer, cristal, mithril, ambre), 30 % de chance d’une forge parfaite (+50 % de dégâts)'],
+  ['1.58', 'Mini-jeu du marteau à la forge : arme parfaite si tu réussis (ou presque) — +50 % de dégâts, capacité spéciale, attaques plus rapides, 25 % de chance de minerais en double']
 ];
-const GAME_VERSION = '1.57'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.58'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
