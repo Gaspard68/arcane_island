@@ -2073,6 +2073,7 @@ function makeCreatureHD(def) {
 }
 
 function makeCreature(def) {
+  if (def.shape === 'dragon' && !def.boss && !def.plainDragon) { const look = dragonLook(def); if (look) return makeDragonCreature(def, look); }
   if (!def.lowpoly && HQ()) return makeCreatureHD(def);
   const g = new THREE.Group(), c = def.color, dark = new THREE.Color(c).multiplyScalar(0.7).getHex();
   let anim = () => {};
@@ -4877,26 +4878,29 @@ function drgTex(kind) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   DRG.tex[kind] = t; return t;
 }
-function drgMats() {
-  if (DRG.mats) return DRG.mats;
+function drgMats(pal) {
+  if (!pal && DRG.mats) return DRG.mats;
+  DRG.matsBy = DRG.matsBy || {}; if (pal && DRG.matsBy[pal.key]) return DRG.matsBy[pal.key];
+  const c = Object.assign({limb: 0x6a1a12, dark: 0x2a0c08, horn: 0xd9c9a8, claw: 0x1a1412, wing: 0x8a2416, wingE: 0x3a0800, mouth: 0x4a0c08, eye: 0xffc030, rough: 0.48, metal: 0.18, wingOp: 0.94, bodyE: 0x000000}, pal || {});
   const env = getEnv();
   const mk = (o, cls) => { const m = new (cls || THREE.MeshStandardMaterial)(Object.assign({}, o)); void env; /* pas de carte d'environnement : elle délavait tout en blanc */ m.userData.baseE = m.emissive ? m.emissive.clone() : new THREE.Color(0); return m; };
   const sc = drgTex('scales').clone(), bp = drgTex('bump').clone(); sc.needsUpdate = bp.needsUpdate = true; sc.repeat.set(4, 2); bp.repeat.set(4, 2);
   const sc2 = drgTex('scales').clone(), bp2 = drgTex('bump').clone(); sc2.needsUpdate = bp2.needsUpdate = true; sc2.repeat.set(0.6, 1); bp2.repeat.set(0.6, 1);
   const mem = drgTex('membrane');
-  DRG.mats = {
-    body: mk({skinning: true, color: 0xffffff, vertexColors: true, map: sc, bumpMap: bp, bumpScale: 0.08, roughness: 0.48, metalness: 0.18}),
-    limb: mk({color: 0x6a1a12, map: sc2, bumpMap: bp2, bumpScale: 0.07, roughness: 0.52, metalness: 0.2}),
-    dark: mk({color: 0x2a0c08, map: sc2, bumpMap: bp2, bumpScale: 0.05, roughness: 0.45, metalness: 0.3}),
-    horn: mk({color: 0xd9c9a8, roughness: 0.32, metalness: 0.05}),
-    claw: mk({color: 0x1a1412, roughness: 0.25, metalness: 0.4}),
-    wing: mk({color: 0x8a2416, map: mem, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.05, emissive: 0x3a0800, transparent: true, opacity: 0.94}),
-    mouth: mk({color: 0x4a0c08, roughness: 0.85, emissive: 0x1a0200}),
-    eye: new THREE.MeshBasicMaterial({color: 0xffc030}),
+  const out = {
+    body: mk({skinning: true, color: 0xffffff, vertexColors: true, map: sc, bumpMap: bp, bumpScale: 0.08, roughness: c.rough, metalness: c.metal, emissive: c.bodyE}),
+    limb: mk({color: c.limb, map: sc2, bumpMap: bp2, bumpScale: 0.07, roughness: c.rough + 0.04, metalness: c.metal + 0.02, emissive: c.bodyE}),
+    dark: mk({color: c.dark, map: sc2, bumpMap: bp2, bumpScale: 0.05, roughness: c.rough - 0.03, metalness: c.metal + 0.12}),
+    horn: mk({color: c.horn, roughness: 0.32, metalness: 0.05}),
+    claw: mk({color: c.claw, roughness: 0.25, metalness: 0.4}),
+    wing: mk({color: c.wing, map: mem, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.05, emissive: c.wingE, transparent: true, opacity: c.wingOp}),
+    mouth: mk({color: c.mouth, roughness: 0.85, emissive: 0x1a0200}),
+    eye: new THREE.MeshBasicMaterial({color: c.eye}),
     pupil: new THREE.MeshBasicMaterial({color: 0x120400})
   };
-  DRG.mats.list = ['body', 'limb', 'dark', 'wing', 'mouth'].map(k => DRG.mats[k]);
-  return DRG.mats;
+  out.list = ['body', 'limb', 'dark', 'wing', 'mouth'].map(k => out[k]);
+  if (pal) DRG.matsBy[pal.key] = out; else DRG.mats = out;
+  return out;
 }
 // surface lisse balayée le long d'une courbe, rayon variable ; option : poids de squelette et couleurs (ventre plus clair)
 function drgSweep(curve, n, radial, rf, o) {
@@ -4929,8 +4933,10 @@ function drgHorn(pts, r0, mat, seg) { const m = new THREE.Mesh(drgSweep(drgCurve
 function drgMesh(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; }
 
 // construit le dragon (environ 23 unités de long, 9 de haut à l'échelle 1)
-function buildDragonModel() {
-  const M = drgMats(), root = new THREE.Group();
+// o (facultatif) : {pal, top, belly, wyvern (2 pattes, les ailes servent de bras), heads (3 = hydre), wingScale, hornScale, lite (moins de détails)}
+function buildDragonModel(o) {
+  o = o || {};
+  const M = drgMats(o.pal), root = new THREE.Group(), lite = !!o.lite;
   // colonne vertébrale : bout de la queue (arrière, -z) → museau (avant, +z)
   const spine = drgCurve([[0, 1.4, -16], [0.9, 1.9, -13], [0.3, 2.9, -10], [-0.4, 3.9, -7], [0, 4.8, -4.5], [0, 5.3, -1.5], [0, 5.5, 1.2], [0, 6.0, 3.4], [0, 7.3, 5.2], [0, 8.8, 6.4], [0, 9.7, 7.6]]);
   const prof = t => { // rayon le long du corps
@@ -4945,12 +4951,12 @@ function buildDragonModel() {
   const bones = boneT.map(() => new THREE.Bone());
   bones.forEach((b, i) => { const par = i === C ? -1 : i < C ? i + 1 : i - 1; if (par < 0) b.position.copy(Pw[i]); else { b.position.copy(Pw[i]).sub(Pw[par]); bones[par].add(b); } });
   const boneOf = t => { for (let i = 0; i < boneT.length - 1; i++) if (t <= boneT[i + 1]) { const w = Math.max(0, Math.min(1, (t - boneT[i]) / (boneT[i + 1] - boneT[i]))); return [i, i + 1, w]; } return [boneT.length - 1, boneT.length - 1, 0]; };
-  const bodyGeo = drgSweep(spine, 150, 30, prof, {belly: 0.82, u: 1, colors: true, top: 0x6e1c13, bellyCol: 0xa8743e, bellyMask: t => t < 0.05 ? 0 : 1, bones: t => boneOf(Math.max(boneT[0], t))});
+  const bodyGeo = drgSweep(spine, lite ? 70 : 150, lite ? 16 : 30, prof, {belly: 0.82, u: 1, colors: true, top: o.top || 0x6e1c13, bellyCol: o.belly || 0xa8743e, bellyMask: t => t < 0.05 ? 0 : 1, bones: t => boneOf(Math.max(boneT[0], t))});
   const body = new THREE.SkinnedMesh(bodyGeo, M.body); body.castShadow = true; body.receiveShadow = true; body.frustumCulled = false;
   body.add(bones[C]); body.updateMatrixWorld(true); body.bind(new THREE.Skeleton(bones)); root.add(body);
   const toBone = (i, obj, wp) => { obj.position.copy(wp).sub(Pw[i]); bones[i].add(obj); return obj; };
   // pointes dorsales (de plus en plus grandes vers le garrot)
-  for (let t = 0.05; t < 0.97; t += 0.028) {
+  for (let t = 0.05; t < 0.97; t += lite ? 0.05 : 0.028) {
     const P = spine.getPointAt(t), r = prof(t)[1], b = boneOf(t), bi = b[2] < 0.5 ? b[0] : b[1], s = 0.25 + prof(t)[0] * 0.38;
     const sp = drgHorn([[0, 0, 0], [0, s * 0.9, -s * 0.35], [0, s * 1.6, -s * 1.0]], s * 0.32, t > 0.46 && t < 0.76 ? M.dark : M.horn, 6);
     toBone(bi, sp, P.clone().add(new THREE.Vector3(0, r * 0.92, 0)));
@@ -4975,7 +4981,7 @@ function buildDragonModel() {
     legs.push({hip, knee, foot, front, side, phase: (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0)});
   };
   const pH = spine.getPointAt(boneT[HIP] + 0.01), pC = spine.getPointAt(0.62);
-  [-1, 1].forEach(s => { mkLeg(HIP, pH.clone().add(new THREE.Vector3(s * 1.55, -0.9, 0)), s, false); mkLeg(C, pC.clone().add(new THREE.Vector3(s * 1.45, -1.1, 0.2)), s, true); });
+  [-1, 1].forEach(s => { mkLeg(HIP, pH.clone().add(new THREE.Vector3(s * 1.55, -0.9, 0)), s, false); if (!o.wyvern) mkLeg(C, pC.clone().add(new THREE.Vector3(s * 1.45, -1.1, 0.2)), s, true); });
   // ailes : bras, avant-bras, doigts, membrane veinée translucide
   const wings = [];
   const pW = spine.getPointAt(0.66);
@@ -5006,17 +5012,19 @@ function buildDragonModel() {
     tri2(new THREE.Vector3(0, 0, 0), E, W2); tri2(new THREE.Vector3(0, 0, 0), W2, body1); tri2(body1, W2, last); tri2(body1, last, sag); tri2(body1, sag, body2);
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(m2, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv2, 2)); g2.computeVertexNormals();
     const mm2 = new THREE.Mesh(g2, M.wing); mm2.castShadow = true; sh.add(mm2);
+    if (o.wingScale) sh.scale.setScalar(o.wingScale);
+    if (o.wyvern) sh.scale.multiplyScalar(1.15); // wyverne : grandes ailes-bras
     wings.push({sh, fo, s});
   });
-  // tête : crâne, museau, mâchoire mobile, dents, cornes, yeux, naseaux
-  const head = new THREE.Group(); const neckEnd = spine.getPointAt(1), tan = spine.getTangentAt(1);
-  toBone(boneT.length - 1, head, neckEnd); head.rotation.x = 0.08; head.scale.setScalar(1.35); void tan;
+  // tête : crâne, museau, mâchoire mobile, dents, cornes, yeux, naseaux (l'hydre en a trois)
+  const eyes = [], hs = o.hornScale || 1;
+  const mkHead = (bi, wp, sc, ry) => {
+  const head = new THREE.Group(); toBone(bi, head, wp); head.rotation.x = 0.08; head.rotation.y = ry || 0; head.scale.setScalar(sc);
   const skull = drgCurve([[0, 0.1, -0.4], [0, 0.25, 0.6], [0, 0.15, 1.7], [0, -0.05, 2.8], [0, -0.12, 3.4]]);
   head.add(drgMesh(drgSweep(skull, 26, 22, t => { const r = 0.95 - 0.62 * Math.pow(t, 1.1) + 0.1 * Math.sin(t * Math.PI * 2) * (1 - t); return [r, r * (0.78 - t * 0.12)]; }, {belly: 0.55, u: 2}), M.limb));
   // arcades sourcilières et crête
   [-1, 1].forEach(k => { const br = drgMesh(new THREE.BoxGeometry(0.42, 0.18, 1.0), M.dark); br.position.set(k * 0.5, 0.62, 1.0); br.rotation.set(0.15, k * 0.25, k * -0.35); head.add(br); });
   // yeux ambrés à pupille fendue
-  const eyes = [];
   [-1, 1].forEach(k => { const ey = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), M.eye); ey.position.set(k * 0.6, 0.42, 1.18); ey.scale.set(0.7, 0.8, 1.1); head.add(ey);
     const pu = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.06), M.pupil); pu.position.set(k * 0.71, 0.42, 1.2); pu.rotation.y = k * 0.7; head.add(pu);
     const gl = glowSprite(0xffb020, 0.9); gl.position.set(k * 0.66, 0.42, 1.25); head.add(gl); eyes.push(gl); });
@@ -5024,7 +5032,7 @@ function buildDragonModel() {
   [-1, 1].forEach(k => { const n = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M.pupil); n.position.set(k * 0.17, 0.1, 3.32); head.add(n); });
   // grandes cornes recourbées + petites cornes + piquants des joues
   [-1, 1].forEach(k => {
-    head.add(drgHorn([[k * 0.45, 0.55, 0.3], [k * 0.75, 1.0, -0.6], [k * 0.9, 1.15, -1.7], [k * 0.75, 0.75, -2.7], [k * 0.6, 0.15, -3.1]], 0.3, M.horn, 16));
+    head.add(drgHorn([[k * 0.45, 0.55, 0.3], [k * 0.75, 0.55 + 0.45 * hs, -0.6], [k * 0.9, 0.55 + 0.6 * hs, -0.6 - 1.1 * hs], [k * 0.75, 0.55 + 0.2 * hs, -0.6 - 2.1 * hs], [k * 0.6, 0.15, -0.6 - 2.5 * hs]], 0.3, M.horn, lite ? 8 : 16));
     head.add(drgHorn([[k * 0.62, 0.3, 0.1], [k * 1.0, 0.35, -0.6], [k * 1.15, 0.2, -1.3]], 0.16, M.horn, 8));
     for (let i = 0; i < 4; i++) head.add(drgHorn([[k * 0.72, -0.1 - i * 0.12, 0.5 - i * 0.28], [k * (1.05 + i * 0.05), -0.18 - i * 0.12, 0.1 - i * 0.3], [k * (1.2 + i * 0.05), -0.25 - i * 0.12, -0.25 - i * 0.3]], 0.07, M.dark, 5));
     head.add(drgHorn([[k * 0.18, 0.05, 3.2], [k * 0.25, 0.25, 3.0], [k * 0.22, 0.42, 2.8]], 0.07, M.horn, 5)); // petites cornes du nez
@@ -5041,7 +5049,15 @@ function buildDragonModel() {
   [-1, 1].forEach(k => { for (let i = 0; i < 3; i++) jaw.add(drgHorn([[k * 0.4, -0.25, 0.4 + i * 0.4], [k * 0.55, -0.55, 0.3 + i * 0.4], [k * 0.6, -0.8, 0.1 + i * 0.4]], 0.07, M.dark, 5)); });
   // point de sortie du feu
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, -0.3, 3.6); head.add(muzzle);
-  const fireLight = new THREE.PointLight(0xff6a1a, 0, 30); fireLight.position.set(0, 0, 4); head.add(fireLight);
+  return {head, jaw, muzzle};
+  };
+  const {head, jaw, muzzle} = mkHead(boneT.length - 1, spine.getPointAt(1), 1.35);
+  if (o.heads === 3) [-1, 1].forEach(k => { // hydre : deux cous de plus qui partent du poitrail
+    const bi = 10, P0 = spine.getPointAt(boneT[bi]), pts = [[0, 0, 0], [k * 1.3, 1.1, 0.5], [k * 2.3, 2.6, 1.4], [k * 2.7, 3.7, 2.4]];
+    const nk = drgMesh(drgSweep(drgCurve(pts), lite ? 10 : 18, lite ? 10 : 14, t => { const r = 1.05 - 0.45 * t; return [r, r * 0.95]; }, {u: 2}), M.limb); toBone(bi, nk, P0);
+    mkHead(bi, P0.clone().add(new THREE.Vector3(pts[3][0], pts[3][1], pts[3][2])), 1.05, k * 0.35);
+  });
+  const fireLight = lite ? new THREE.Object3D() : new THREE.PointLight(0xff6a1a, 0, 30); fireLight.position.set(0, 0, 4); head.add(fireLight); // pas de lumière sur les petits dragons (trop coûteux)
   return {root, bones, C, HIP, legs, wings, head, jaw, eyes, muzzle, fireLight, neckBones: [8, 9, 10, 11, 12], tailBones: [0, 1, 2, 3, 4, 5]};
 }
 
@@ -5324,6 +5340,33 @@ function startDive(e) {
   dmgNum(new THREE.Vector3(e.pos.x, 0, e.pos.z), DRG_ATTACKS.dive + ' !', '#ffb070', 26);
 }
 // animation du squelette : marche, queue, cou qui suit le joueur, mâchoire, ailes (repliées ou battantes)
+/* tous les dragons du jeu reprennent le modèle du Dragon Ancien, à leurs couleurs et avec leur silhouette (2.02) */
+function dragonLook(def) {
+  const n = norm(def.name || '');
+  if (/griffon/.test(n)) return null; // le griffon est un oiseau-lion : il garde son modèle
+  const base = new THREE.Color(def.color), h = {}; base.getHSL(h);
+  const hsl = (dh, s, l) => new THREE.Color().setHSL((h.h + dh + 1) % 1, Math.max(0, Math.min(1, s)), Math.max(0, Math.min(1, l))).getHex();
+  const o = {lite: !HQ(), pal: {key: def.name, limb: hsl(0, h.s * 0.9 + 0.05, Math.max(0.16, h.l * 0.62)), dark: hsl(0, h.s * 0.8, Math.max(0.07, h.l * 0.25)), wing: hsl(-0.03, h.s * 0.85 + 0.1, Math.max(0.22, h.l * 0.75)), wingE: hsl(-0.03, h.s, 0.08), eye: def.accent || 0xffc030},
+    top: hsl(0, h.s * 0.95 + 0.05, Math.max(0.14, h.l * 0.55)), belly: hsl(0.07, Math.min(1, h.s * 0.7 + 0.25), Math.min(0.72, h.l * 0.8 + 0.25))};
+  if (/wyverne/.test(n)) Object.assign(o, {wyvern: true, hornScale: 0.7});
+  if (/hydre/.test(n)) Object.assign(o, {heads: 3, wingScale: 0.55, hornScale: 0.6});
+  if (/gargouille/.test(n)) { Object.assign(o, {wingScale: 0.75, hornScale: 1.2}); Object.assign(o.pal, {rough: 0.9, metal: 0.02, wingOp: 1, horn: 0x8a8578}); if (/feu/.test(n)) o.pal.bodyE = 0x2a0800; }
+  if (/meca/.test(n)) { Object.assign(o.pal, {rough: 0.28, metal: 0.85, horn: 0xc9ced8, claw: 0x3a3e48, wing: 0x5a6070, wingE: 0x001a2a, eye: 0x5ff0ff}); o.belly = 0xb8bfcc; }
+  if (/cristal|givre/.test(n)) { Object.assign(o.pal, {rough: 0.18, metal: 0.35, horn: 0xe8f8ff, wingOp: 0.6, wingE: 0x0a3a5a, eye: 0x9fffff}); o.belly = 0xeafaff; }
+  if (/tresor/.test(n)) Object.assign(o.pal, {metal: 0.6, rough: 0.3, horn: 0xfff0b0});
+  if (/bonbon/.test(n)) Object.assign(o.pal, {horn: 0xffffff, wingOp: 0.8});
+  return o;
+}
+const DRAGON_MOB_SCALE = 0.2;
+function makeDragonCreature(def, look) {
+  const D = buildDragonModel(look), g = new THREE.Group(), k = DRAGON_MOB_SCALE;
+  D.root.scale.setScalar(k); D.root.position.z = 0.5; g.add(D.root);
+  // matériaux propres à chaque monstre : le flash quand on le touche n'allume pas les autres dragons
+  const cl = new Map(); D.root.traverse(m => { if (!m.isMesh || !m.material || m.material.isMeshBasicMaterial) return; let c = cl.get(m.material); if (!c) { c = m.material.clone(); c.userData.baseE = (c.emissive || new THREE.Color(0)).clone(); cl.set(m.material, c); } m.material = c; });
+  g.userData.seat = 7.0 * k; g.userData.dragon = D;
+  g.scale.setScalar(def.size);
+  return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly), mats: [...cl.values()].filter(m => m.emissive)};
+}
 function dragonAnim(e, dt, moving) {
   const D = e.D, R2 = e.dr, t = time;
   R2.walk += ((moving ? 1 : 0) - R2.walk) * Math.min(1, dt * 4);
@@ -6574,6 +6617,7 @@ function mountBoxIndex(uid) { return S.boxes.findIndex(b => b.some(m => m.uid ==
 function boxCount() { return S.vip ? BOX_ALL : BOX_BASE; }
 function setRiding(on) {
   if (on && !player.riding) sfx('mount', 0.3);
+  if (!on && player.soar) { player.soar = false; player.glide = true; }
   if (mountObj) { playerGroup.remove(mountObj.g); mountObj = null; }
   player.riding = false;
   if (on) {
@@ -7188,6 +7232,7 @@ function atkStyle(w) {
 }
 function attack() {
   if (player.atkCd > 0 || player.pending) return;
+  if (player.soar) return; // pas d'attaque pendant le survol
   const id = curWeaponId(), w = WEAPONS[id];
   if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
   if (w.type === 'book' && W.arena) { toast('Le Grimoire du Néant ne fonctionne pas dans l’Arène', '#ff9a8b'); player.atkCd = 0.8; return; }
@@ -7533,6 +7578,7 @@ function mineOre(o) {
   }
 }
 function hurtPlayer(dmg, src) {
+  if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte
   if (mapOpen) return; // grande carte ouverte : les monstres ne peuvent pas te toucher
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
@@ -7966,6 +8012,67 @@ function vPhasePortalIn(to, from) {
     vCam.position.set(-1 + w * 2.5, 4.2, d); vCam.lookAt(w * 2.5, 2, 0);
   }};
 }
+/* ===== vol à dos de dragon (ou de toute monture volante) d'une île à l'autre (2.02) ===== */
+function vFlyMount(type) {
+  const rig = new THREE.Group(); let g, anim, seat;
+  if (type === 'dragon_ancien') { const D = buildDragonModel(); g = new THREE.Group(); D.root.scale.setScalar(DRAGON_MOUNT_SCALE); D.root.position.z = -0.6; g.add(D.root); anim = (t, mv, fl) => dragonMountAnim(D, t, mv, fl); seat = DRAGON_SEAT; }
+  else { const def = ENEMIES[type], cr = makeCreature(def); g = cr.g; anim = cr.anim; seat = (g.userData.seat || SEAT_HD[def.shape] || (MOUNTS[type] && MOUNTS[type].seat) || 1.4) * def.size; }
+  g.rotation.y = Math.PI / 2; rig.add(g); vRoot.add(rig); // face à +x, le sens du voyage
+  const sz = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), span = Math.max(4, Math.min(30, Math.max(sz.x, sz.z) * 0.6, seat * 4));
+  return {rig, g, anim, seat, span};
+}
+function vRide(m) { const H = voyage.hero; H.scale.setScalar(1); m.rig.add(H); H.position.set(0, m.seat, 0); H.rotation.set(0, Math.PI / 2, 0); H.visible = true; const L = voyage.heroLimbs; L.legL.rotation.set(-1.2, 0, -0.5); L.legR.rotation.set(-1.2, 0, 0.5); L.armL.rotation.set(-0.6, 0, 0); L.armR.rotation.set(-0.6, 0, 0); }
+function vPhaseFlyUp(from, type, name) {
+  return {dur: 4.2, kick: `Décollage — ${name}`, title: from.name, build() {
+    const env = envOf(from); this.deco = vEnv(env === 'under' ? 'sea' : env, from, (THEMES[from.theme] || {}).sea);
+    const isl = vIsland(from, -1); vRoot.add(isl); this.m = vFlyMount(type); vRide(this.m); this.flap = false;
+  }, tick(p, t) {
+    const run = vSeg(p, 0, 0.3), up = vSmooth(vSeg(p, 0.25, 1)), m = this.m;
+    m.rig.position.set(-30 + run * 6 + up * 38, 0.9 + up * 16 + (up > 0 ? Math.sin(t * 4) * 0.3 * up : 0), 0);
+    m.rig.rotation.z = 0.35 * Math.sin(Math.PI * vSeg(p, 0.25, 0.8));
+    m.anim(t, p < 0.3, p > 0.25);
+    if (p > 0.25 && !this.flap) { this.flap = true; sfx('swish'); }
+    vScroll(this.deco, up * 20, t);
+    const d = vFitDist(Math.max(12, m.span * 1.2)); vCam.position.set(m.rig.position.x - 8, m.rig.position.y + 4.5 + m.seat * 0.5, d); vCam.lookAt(m.rig.position.x + 2, m.rig.position.y + 1.5 + m.seat * 0.4, 0);
+  }};
+}
+function vPhaseFlyCross(from, to, type, name) {
+  return {dur: 6, kick: `En vol — ${name}`, title: `Vers ${to.name}`, build() {
+    this.deco = vEnv('sky', from, (THEMES[from.theme] || {}).sea);
+    this.m = vFlyMount(type); vRide(this.m);
+  }, tick(p, t) {
+    const m = this.m; m.rig.position.set(0, 6 + Math.sin(t * 1.6) * 1.2, 0); m.rig.rotation.z = Math.sin(t * 0.9) * 0.12; m.rig.rotation.x = Math.sin(t * 0.7) * 0.08;
+    m.anim(t, true, true); vScroll(this.deco, t * 34, t);
+    if (Math.floor(t * 1.4) !== this.lastFlap) { this.lastFlap = Math.floor(t * 1.4); sfx('swish', 0.2); }
+    // la caméra tourne doucement autour du dragon : de côté, puis de trois quarts arrière
+    const a = -0.35 + p * 1.2, d = vFitDist(Math.max(9, m.span * 1.15)), cy = 6 + m.seat * 0.7;
+    vCam.position.set(Math.sin(a) * -d * 0.9, cy + 2.5 + m.seat * 0.4 + Math.sin(p * Math.PI) * 3, Math.cos(a) * d); vCam.lookAt(0, cy, 0);
+  }};
+}
+function vPhaseFlyDown(to, type, name) {
+  return {dur: 4.4, kick: `Atterrissage — ${name}`, title: to.name, build() {
+    const env = envOf(to); this.deco = vEnv(env === 'under' ? 'sea' : env, to, (THEMES[to.theme] || {}).sea);
+    vRoot.add(vIsland(to, 1)); this.m = vFlyMount(type); vRide(this.m); this.landed = false;
+  }, tick(p, t) {
+    const dn = vSmooth(vSeg(p, 0, 0.75)), m = this.m;
+    m.rig.position.set(-26 + dn * 48, 18 * (1 - dn) + 0.9 + (dn < 1 ? Math.sin(t * 4) * 0.3 * (1 - dn) : 0), 0);
+    m.rig.rotation.z = -0.25 * Math.sin(Math.PI * dn);
+    m.anim(t, p > 0.75 && p < 0.9, p < 0.75);
+    if (p > 0.75 && !this.landed) { this.landed = true; sfx('heavy'); }
+    vScroll(this.deco, (1 - dn) * 20, t);
+    const d = vFitDist(Math.max(12, m.span * 1.2)); vCam.position.set(m.rig.position.x - 7, m.rig.position.y + 4.5 + m.seat * 0.5, d); vCam.lookAt(m.rig.position.x + 1.5, m.rig.position.y + 1.2 + m.seat * 0.4, 0);
+  }};
+}
+function startDragonTrip(fromId, toId, type, done) {
+  const from = WORLDS[fromId], to = WORLDS[toId], keyA = outfitKey || 'base', HA = vMakeHero(keyA), name = (MOUNTS[type] || {}).name || 'Dragon';
+  const phases = [vPhaseFlyUp(from, type, name), vPhaseFlyCross(from, to, type, name), vPhaseFlyDown(to, type, name)];
+  voyage = {phases, i: -1, t: 0, total: phases.reduce((a, p) => a + p.dur, 0), elapsed: 0, done, heroes: {A: HA, B: HA}, hero: HA.h, heroLimbs: HA.limbs, heroKey: 'A', keyA, keyB: keyA, missing: null, k1: 'fly', k2: 'fly'};
+  vCam.aspect = innerWidth / innerHeight; vCam.updateProjectionMatrix();
+  document.body.classList.add('voyaging'); $('#voy').hidden = false;
+  $('#voyFrom').textContent = from.name; $('#voyTo').textContent = to.name;
+  $('#voyIcons').innerHTML = `<span style="font-size:30px;line-height:1">🐉</span>`; $('#voyStop').style.display = 'none'; sfx('swish');
+  vNext();
+}
 function startPortalTrip(fromId, toId, done) {
   const from = WORLDS[fromId], to = WORLDS[toId], keyA = outfitKey || 'base', HA = vMakeHero(keyA);
   const phases = [vPhasePortalOut(from, to), vPhaseTunnel(from, to), vPhasePortalIn(to, from)];
@@ -8034,7 +8141,7 @@ function travel(target, spawn, msg, after, mode) {
   mode = mode || (/tombé/.test(msg || '') ? 'death' : /envole/.test(msg || '') ? 'fly' : /bateau|mer/.test(msg || '') || (spawn === 'dock' && !/Téléportation/.test(msg || '')) ? 'boat' : 'portal');
   const arrive = () => {
     const keepRide = player.riding;
-    const prevWorld = worldId;
+    const prevWorld = worldId; player.soar = false; player.jy = 0; player.vy = 0;
     if (MP.visit && !isBasePlace(target)) MP.visit = null; // 1.95 : on reste invité dans les maisons du hameau et la mine de son ami
     buildWorld(target); S.world = target; mpAfterTravel(prevWorld, target);
     if (spawn === 'dock' || WORLDS[target].boss || WORLDS[target].sanct || (WORLDS[target].baseIsle && spawn !== 'portal')) { player.pos.set(0, 0, WORLDS[target].R - 4); player.rot = Math.PI; }
@@ -8046,6 +8153,8 @@ function travel(target, spawn, msg, after, mode) {
   };
   // portail Base ↔ Sanctuaire : cinématique du passage magique
   if (mode === 'portal' && !voyage && W && WORLDS[target] && ((W.baseIsle && WORLDS[target].sanct) || (W.sanct && WORLDS[target].baseIsle))) { closePanel(); startPortalTrip(worldId, target, arrive); return; }
+  // vol à dos de monture volante : décollage, traversée au-dessus des nuages, atterrissage (2.02)
+  if (mode === 'fly' && !voyage && player.riding && mountObj && mountObj.def.fly && WORLDS[worldId] && worldId !== target) { closePanel(); player.soar = false; startDragonTrip(worldId, target, mountObj.type, arrive); return; }
   // voyage en bateau / sous-marin / dirigeable / vaisseau : cinématique complète
   if (mode === 'voyage') {
     closePanel();
@@ -8056,6 +8165,16 @@ function travel(target, spawn, msg, after, mode) {
   showTransition(target, mode, msg);
   closePanel();
   setTimeout(() => { arrive(); setTimeout(() => fade.classList.remove('on'), 1100); }, 450);
+}
+/* survol de l'île à dos de monture volante : on monte en altitude et on passe au-dessus de tout (2.02) */
+const SOAR_Y = 9;
+function soarSet(on) {
+  on = !!on && player.riding && mountObj && mountObj.def.fly && W && !W.interior;
+  if (on === !!player.soar) return;
+  player.soar = on;
+  if (on) { player.glide = false; sfx('swish'); toast(`${mountObj.def.name} s’élève au-dessus de l’île — rien ne peut t’atteindre là-haut (tu ne peux pas attaquer)`, '#c9bfff'); }
+  else { player.glide = true; toast('Descente…', '#c9bfff'); }
+  updateFlyBtn(); if (panelOpen === 'fly') renderPanel();
 }
 function tryFly() {
   if (!player.riding || !mountObj || !mountObj.def.fly) { toast('Montez un dragon, une méduse ou une raie pour voler'); return; }
@@ -8225,7 +8344,8 @@ function renderPanel() {
   } else if (panelOpen === 'fly') {
     const scope = mountObj.def.fly;
     title.textContent = `Voler avec ${mountObj.def.name}`;
-    h += `<small>${scope === 'all' ? 'La raie du vide traverse les univers.' : 'Vol d’île en île dans cet univers.'}</small><div class="grid">`;
+    h += `<div class="item" style="background:#efeaff;border-width:3px"><b>${player.soar ? 'Tu survoles l’île' : 'Survoler l’île'}</b><small>${player.soar ? 'Tu planes en altitude : rien ne te bloque et les monstres ne peuvent pas t’atteindre (mais tu ne peux pas attaquer).' : 'Monte en altitude et plane au-dessus des arbres, des rochers et des monstres.'}</small><button class="btn ${player.soar ? 'alt' : 'violet'}" data-act="soar" ${W.interior ? 'disabled' : ''}>${player.soar ? 'Atterrir' : 'Décoller et survoler'}</button></div>`;
+    h += `<small>${scope === 'all' ? 'La raie du vide traverse les univers.' : 'Vol d’île en île dans cet univers.'} Le voyage se fait en vol, à dos de ${esc(mountObj.def.name)}.</small><div class="grid">`;
     for (const [id, w] of Object.entries(WORLDS)) {
       if (w.interior) continue;
       if (scope !== 'all' && w.uni !== W.uni) continue;
@@ -8568,6 +8688,7 @@ $('#panelBody').addEventListener('click', e => {
     return;
   }
   else if (a === 'sail') { travel(id, 'dock', 'Le bateau prend la mer…', null, 'voyage'); return; }
+  else if (a === 'soar') { soarSet(!player.soar); closePanel(); return; }
   else if (a === 'fly') { travel(id, 'center', `${mountObj.def.name} s’envole…`); return; }
   persist(); refreshHud(true); renderPanel();
 });
@@ -9116,7 +9237,7 @@ window.addEventListener('resize', resize); resize();
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > R ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
-function tryJump() { if (busy() || player.dying) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
+function tryJump() { if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
@@ -9155,7 +9276,8 @@ function update(dt) {
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
-  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * (player.slowT > 0 ? 0.5 : 1);
+  if (player.soar && (!player.riding || !mountObj || !mountObj.def.fly || W.interior)) soarSet(false);
+  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1);
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
     if ((IS_TOUCH || !mouse.active) && !fpv) player.rot = Math.atan2(mx, mz);
@@ -9171,12 +9293,13 @@ function update(dt) {
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
-  for (const c of colliders) { if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
+  for (const c of colliders) { if (player.soar && jy0 > 2.5) break; /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
   // saut : gravité, atterrissage sur le sol ou sur un rocher
-  { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; player.jy = jy0 + player.vy * dt;
+  if (player.soar) { player.vy = 0; player.jy = jy0 + (SOAR_Y - jy0) * Math.min(1, dt * 1.8); }
+  else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
-    else if (player.jy <= gH) { if (player.vy < -6) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; } }
-  if (jumpHeld) tryJump();
+    else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; player.glide = false; } }
+  if (jumpHeld && !player.soar) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = W.interior ? R - 0.8 : R + 3.2; /* 1.84 : on peut marcher sur la plage */
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
@@ -9502,9 +9625,10 @@ const VERSIONS = [
   ['1.98', 'Son sur mobile réparé (iPhone : mode lecture choisi dès le départ, son relancé s’il reste bloqué) · Compte : changer son mot de passe'],
   ['1.99', 'Son sur iPhone : le jeu sort son son par un lecteur audio, comme une vidéo, pour ne plus être coupé par le bouton silencieux'],
   ['2.00', 'Animaux : on peut vendre et acheter ses montures entre joueurs, aux stands du marché et aux tables d’échange'],
-  ['2.01', 'Son : 3 tests de bip et choix de la sortie (automatique, lecteur audio, classique) dans le panneau Son pour réparer le son sur iPhone']
+  ['2.01', 'Son : 3 tests de bip et choix de la sortie (automatique, lecteur audio, classique) dans le panneau Son pour réparer le son sur iPhone'],
+  ['2.02', 'Dragons refaits sur le modèle du Dragon Ancien : écailles, ailes veinées, squelette animé, à leurs couleurs (wyverne à 2 pattes, hydres à 3 têtes, gargouilles de pierre, dragon mécanique en métal, dragons de cristal et de givre…) · Mode vol : voyage animé à dos de dragon entre les îles (décollage, vol au-dessus des nuages, atterrissage) et survol de l’île (Voler → Décoller et survoler)']
 ];
-const GAME_VERSION = '2.01'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.02'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
