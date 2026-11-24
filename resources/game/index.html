@@ -3014,6 +3014,12 @@ function makeBoat(z, kind) {
 THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, fog: [40, 150]};
 WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1};
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene');
+// 1.72 : île géante du Dragon Ancien (niveau 150)
+ENEMIES.dragon_ancien = {name: 'Dragon Ancien', shape: 'dragon', color: 0x6e1c13, accent: 0xff6a1a, size: 8, hp: 3200, dmg: 20, speed: 4.2, h: 22, boss: true};
+WORLDS.ile_dragon = {name: 'Île du Dragon', uni: 'origine', boss: 'dragon_ancien', theme: 'dragon', R: 78, lvl: [150, 150], req: 150};
+THEMES.dragon = {ground: 0x3a302c, sand: 0x2a2220, sea: 0x5a1606, sky: 0x5a2c24};
+BOAT_DESTS.push('ile_dragon');
+WEAPONS.croc_dragon = {name: 'Croc du Dragon Ancien', type: 'melee', icon: 'sword', dmg: 950, range: 4.4, arc: 2.3, cd: 0.42, color: 0xff6a1a, glow: true, quest: true, special: {name: 'Souffle du Dragon', type: 'breath', r: 15, mult: 5, color: 0xff6a1a, fx: 'burn'}};
 function buildArena(rand) {
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
   const clear = [{x: 0, z: R - 4, r: 9}];
@@ -4204,6 +4210,7 @@ function buildWorldInner(id) {
   }
 
   if (W.hub) buildHub(rand, T);
+  else if (W.boss === 'dragon_ancien') buildDragonIsland(rand);
   else if (W.boss) buildBossIsland(rand);
   else if (W.sanct) buildSanctuary(rand);
   else if (W.baseIsle) buildBase(rand);
@@ -4539,6 +4546,441 @@ function makeDock(kind, skin) {
   makeNPC(2.6, R - 3, {skin: skin || 0xf5c99b, shirt: 0x1d2340, pants: 0x1d2340, hat: 0x1d2340}, `Capitaine — ${veh}`, () => openPanel('boat'), lbl);
   interactables.push({pos: new THREE.Vector3(0, 0, R + 2), r: 4, label: lbl, action: () => openPanel('boat')});
 }
+/* =========================================================
+   ÎLE DU DRAGON (1.72) : île géante volcanique et Dragon Ancien réaliste
+   squelette articulé (SkinnedMesh), écailles en relief, ailes à membrane veinée,
+   combat : morsure, souffle de feu, coup de queue, envol et pluie de feu
+   ========================================================= */
+const DRG = {tex: {}};
+function drgTex(kind) {
+  if (DRG.tex[kind]) return DRG.tex[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  if (kind === 'scales' || kind === 'bump') {
+    x.fillStyle = kind === 'scales' ? '#d8d8d8' : '#505050'; x.fillRect(0, 0, 256, 256);
+    const cols = 16, rows = 16, w = 256 / cols, h = 256 / rows;
+    for (let r = -1; r <= rows + 1; r++) for (let q = -1; q <= cols; q++) {
+      const cx = (q + (r % 2 ? 0.5 : 0)) * w, cy = r * h;
+      const g = x.createRadialGradient(cx, cy - h * 0.35, 1, cx, cy, w * 0.8);
+      if (kind === 'scales') { const v = 175 + Math.floor(Math.random() * 80); g.addColorStop(0, `rgb(${v},${v},${v})`); g.addColorStop(0.7, `rgb(${Math.floor(v * 0.72)},${Math.floor(v * 0.7)},${Math.floor(v * 0.7)})`); g.addColorStop(1, 'rgb(40,36,36)'); }
+      else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#a0a0a0'); g.addColorStop(1, '#101010'); }
+      x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy, w * 0.6, h * 0.9, 0, 0, Math.PI * 2); x.fill();
+    }
+  } else if (kind === 'plates') {
+    x.fillStyle = '#e6d2b0'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 16; i++) { const g = x.createLinearGradient(i * 16, 0, i * 16 + 16, 0); g.addColorStop(0, '#fff4dc'); g.addColorStop(0.75, '#d2b890'); g.addColorStop(1, '#5a4430'); x.fillStyle = g; x.fillRect(i * 16, 0, 16, 256); }
+    x.globalAlpha = 0.25; for (let i = 0; i < 400; i++) { x.fillStyle = Math.random() < 0.5 ? '#000' : '#fff'; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  } else if (kind === 'membrane') {
+    const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#b0a0a0'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = 'rgba(60,10,10,0.55)'; x.lineCap = 'round';
+    const vein = (x0, y0, a, len, w, d) => { if (d > 5 || len < 6) return; const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo((x0 + x1) / 2 + (Math.random() - 0.5) * 14, (y0 + y1) / 2 + (Math.random() - 0.5) * 14, x1, y1); x.stroke(); vein(x1, y1, a - 0.35 - Math.random() * 0.3, len * 0.72, w * 0.7, d + 1); vein(x1, y1, a + 0.35 + Math.random() * 0.3, len * 0.72, w * 0.7, d + 1); };
+    for (let i = 0; i < 6; i++) vein(Math.random() * 40, Math.random() * 256, (Math.random() - 0.5) * 0.8, 70, 4, 0);
+  } else if (kind === 'rock') {
+    x.fillStyle = '#5a5250'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2500; i++) { const v = 40 + Math.random() * 70; x.fillStyle = `rgb(${v},${v * 0.92},${v * 0.88})`; x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 4); }
+    x.strokeStyle = 'rgba(20,10,8,0.6)'; for (let i = 0; i < 30; i++) { x.lineWidth = 1 + Math.random() * 2; x.beginPath(); let px = Math.random() * 256, py = Math.random() * 256; x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (Math.random() - 0.5) * 50; py += (Math.random() - 0.5) * 50; x.lineTo(px, py); } x.stroke(); }
+  } else if (kind === 'lava') {
+    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#ff9a2a'); g.addColorStop(0.5, '#ff4a0a'); g.addColorStop(1, '#ffb030'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${40 + Math.random() * 40},10,5,${0.5 + Math.random() * 0.4})`; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 26, 4 + Math.random() * 12, Math.random() * 3, 0, Math.PI * 2); x.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  DRG.tex[kind] = t; return t;
+}
+function drgMats() {
+  if (DRG.mats) return DRG.mats;
+  const env = getEnv();
+  const mk = (o, cls) => { const m = new (cls || THREE.MeshStandardMaterial)(Object.assign({}, o)); void env; /* pas de carte d'environnement : elle délavait tout en blanc */ m.userData.baseE = m.emissive ? m.emissive.clone() : new THREE.Color(0); return m; };
+  const sc = drgTex('scales').clone(), bp = drgTex('bump').clone(); sc.needsUpdate = bp.needsUpdate = true; sc.repeat.set(4, 2); bp.repeat.set(4, 2);
+  const sc2 = drgTex('scales').clone(), bp2 = drgTex('bump').clone(); sc2.needsUpdate = bp2.needsUpdate = true; sc2.repeat.set(0.6, 1); bp2.repeat.set(0.6, 1);
+  const mem = drgTex('membrane');
+  DRG.mats = {
+    body: mk({skinning: true, color: 0xffffff, vertexColors: true, map: sc, bumpMap: bp, bumpScale: 0.08, roughness: 0.48, metalness: 0.18}),
+    limb: mk({color: 0x6a1a12, map: sc2, bumpMap: bp2, bumpScale: 0.07, roughness: 0.52, metalness: 0.2}),
+    dark: mk({color: 0x2a0c08, map: sc2, bumpMap: bp2, bumpScale: 0.05, roughness: 0.45, metalness: 0.3}),
+    horn: mk({color: 0xd9c9a8, roughness: 0.32, metalness: 0.05}),
+    claw: mk({color: 0x1a1412, roughness: 0.25, metalness: 0.4}),
+    wing: mk({color: 0x8a2416, map: mem, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.05, emissive: 0x3a0800, transparent: true, opacity: 0.94}),
+    mouth: mk({color: 0x4a0c08, roughness: 0.85, emissive: 0x1a0200}),
+    eye: new THREE.MeshBasicMaterial({color: 0xffc030}),
+    pupil: new THREE.MeshBasicMaterial({color: 0x120400})
+  };
+  DRG.mats.list = ['body', 'limb', 'dark', 'wing', 'mouth'].map(k => DRG.mats[k]);
+  return DRG.mats;
+}
+// surface lisse balayée le long d'une courbe, rayon variable ; option : poids de squelette et couleurs (ventre plus clair)
+function drgSweep(curve, n, radial, rf, o) {
+  o = o || {};
+  const pos = [], uv = [], idx = [], col = [], skI = [], skW = [];
+  const up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), T = new THREE.Vector3(), Bv = new THREE.Vector3(), N = new THREE.Vector3();
+  const cTop = new THREE.Color(o.top || 0x6a1a12), cBel = new THREE.Color(o.bellyCol || 0xd9b98a), cc = new THREE.Color();
+  for (let i = 0; i <= n; i++) {
+    const t = i / n; curve.getPointAt(t, P); curve.getTangentAt(t, T).normalize();
+    Bv.crossVectors(T, up); if (Bv.lengthSq() < 1e-6) Bv.set(1, 0, 0); Bv.normalize(); N.crossVectors(Bv, T).normalize();
+    const r = rf(t), rx = r[0], ry = r[1];
+    for (let j = 0; j <= radial; j++) {
+      const a = j / radial * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), yy = sa < 0 ? sa * (o.belly || 1) : sa;
+      pos.push(P.x + Bv.x * ca * rx + N.x * yy * ry, P.y + Bv.y * ca * rx + N.y * yy * ry, P.z + Bv.z * ca * rx + N.z * yy * ry);
+      uv.push(t * (o.u || 1), j / radial);
+      if (o.colors) { const k = Math.max(0, Math.min(1, (-sa - 0.5) * 2.6)); cc.copy(cTop).lerp(cBel, k * (o.bellyMask ? o.bellyMask(t) : 1)); col.push(cc.r, cc.g, cc.b); }
+      if (o.bones) { const b = o.bones(t); skI.push(b[0], b[1], 0, 0); skW.push(1 - b[2], b[2], 0, 0); }
+    }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < radial; j++) { const a = i * (radial + 1) + j, b = a + radial + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (o.colors) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (o.bones) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skW, 4)); }
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const drgCurve = pts => new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.5);
+// corne, griffe ou dent recourbée qui s'affine jusqu'à la pointe
+function drgHorn(pts, r0, mat, seg) { const m = new THREE.Mesh(drgSweep(drgCurve(pts), seg || 10, 8, t => { const r = r0 * Math.pow(1 - t, 0.9) + 0.004; return [r, r]; }), mat); m.castShadow = true; return m; }
+function drgMesh(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; }
+
+// construit le dragon (environ 23 unités de long, 9 de haut à l'échelle 1)
+function buildDragonModel() {
+  const M = drgMats(), root = new THREE.Group();
+  // colonne vertébrale : bout de la queue (arrière, -z) → museau (avant, +z)
+  const spine = drgCurve([[0, 1.4, -16], [0.9, 1.9, -13], [0.3, 2.9, -10], [-0.4, 3.9, -7], [0, 4.8, -4.5], [0, 5.3, -1.5], [0, 5.5, 1.2], [0, 6.0, 3.4], [0, 7.3, 5.2], [0, 8.8, 6.4], [0, 9.7, 7.6]]);
+  const prof = t => { // rayon le long du corps
+    let r;
+    if (t < 0.44) r = 0.07 + 1.55 * Math.pow(t / 0.44, 1.5);
+    else if (t < 0.74) { const u = (t - 0.44) / 0.3; r = 1.62 + 0.95 * Math.sin(u * Math.PI) - 0.25 * u; }
+    else { const u = (t - 0.74) / 0.26; r = 1.37 - 0.55 * u + 0.08 * Math.sin(u * Math.PI); }
+    return [r * 1.08, r * 0.96];
+  };
+  const boneT = [0.03, 0.1, 0.17, 0.24, 0.31, 0.38, 0.47, 0.6, 0.72, 0.79, 0.86, 0.93, 1.0], C = 7, HIP = 6;
+  const Pw = boneT.map(t => spine.getPointAt(t));
+  const bones = boneT.map(() => new THREE.Bone());
+  bones.forEach((b, i) => { const par = i === C ? -1 : i < C ? i + 1 : i - 1; if (par < 0) b.position.copy(Pw[i]); else { b.position.copy(Pw[i]).sub(Pw[par]); bones[par].add(b); } });
+  const boneOf = t => { for (let i = 0; i < boneT.length - 1; i++) if (t <= boneT[i + 1]) { const w = Math.max(0, Math.min(1, (t - boneT[i]) / (boneT[i + 1] - boneT[i]))); return [i, i + 1, w]; } return [boneT.length - 1, boneT.length - 1, 0]; };
+  const bodyGeo = drgSweep(spine, 150, 30, prof, {belly: 0.82, u: 1, colors: true, top: 0x6e1c13, bellyCol: 0xa8743e, bellyMask: t => t < 0.05 ? 0 : 1, bones: t => boneOf(Math.max(boneT[0], t))});
+  const body = new THREE.SkinnedMesh(bodyGeo, M.body); body.castShadow = true; body.receiveShadow = true; body.frustumCulled = false;
+  body.add(bones[C]); body.updateMatrixWorld(true); body.bind(new THREE.Skeleton(bones)); root.add(body);
+  const toBone = (i, obj, wp) => { obj.position.copy(wp).sub(Pw[i]); bones[i].add(obj); return obj; };
+  // pointes dorsales (de plus en plus grandes vers le garrot)
+  for (let t = 0.05; t < 0.97; t += 0.028) {
+    const P = spine.getPointAt(t), r = prof(t)[1], b = boneOf(t), bi = b[2] < 0.5 ? b[0] : b[1], s = 0.25 + prof(t)[0] * 0.38;
+    const sp = drgHorn([[0, 0, 0], [0, s * 0.9, -s * 0.35], [0, s * 1.6, -s * 1.0]], s * 0.32, t > 0.46 && t < 0.76 ? M.dark : M.horn, 6);
+    toBone(bi, sp, P.clone().add(new THREE.Vector3(0, r * 0.92, 0)));
+  }
+  // pointe de la queue en fer de lance
+  { const P = spine.getPointAt(0.015), tip = new THREE.Group(); toBone(0, tip, P);
+    [-1, 1].forEach(k => { const f = drgHorn([[0, 0, 0], [k * 0.7, 0.05, -0.4], [k * 0.25, 0, -1.6]], 0.35, M.dark, 8); tip.add(f); }); }
+  // pattes musclées à griffes (accrochées au bassin et au poitrail)
+  const legs = [];
+  const mkLeg = (bi, wp, side, front) => {
+    const hip = new THREE.Group(); toBone(bi, hip, wp);
+    const L = front ? [[0, 0, 0], [side * 0.6, -1.3, -0.55], [side * 0.75, -2.4, -0.35]] : [[0, 0, 0], [side * 0.6, -1.3, 0.95], [side * 0.75, -2.3, 1.25]];
+    const up = drgMesh(drgSweep(drgCurve(L), 14, 14, t => { const r = (front ? 0.95 : 1.25) * (1 - t * 0.45) + 0.15 * Math.sin(t * Math.PI); return [r, r * 1.1]; }, {u: 2}), M.limb); hip.add(up);
+    const knee = new THREE.Group(); knee.position.set(L[2][0], L[2][1], L[2][2]); hip.add(knee);
+    const L2 = front ? [[0, 0, 0], [0, -1.0, 0.45], [0, -2.0, 0.6]] : [[0, 0, 0], [0, -0.85, -0.85], [0, -1.7, -0.75]];
+    const lo = drgMesh(drgSweep(drgCurve(L2), 12, 12, t => { const r = (front ? 0.62 : 0.7) * (1 - t * 0.35); return [r, r]; }, {u: 2}), M.limb); knee.add(lo);
+    const foot = new THREE.Group(); foot.position.set(L2[2][0], L2[2][1], L2[2][2]); knee.add(foot);
+    foot.add(drgMesh(new THREE.SphereGeometry(0.6, 16, 12), M.limb).translateZ(0.3).translateY(-0.05));
+    foot.children[0].scale.set(1.15, 0.55, 1.5);
+    [-0.42, 0, 0.42].forEach((dx, k) => { const toe = drgHorn([[dx, -0.05, 0.6], [dx * 1.2, -0.12, 1.05], [dx * 1.3, -0.34, 1.4]], 0.18, M.claw, 6); foot.add(toe); });
+    foot.add(drgHorn([[0, 0, -0.1], [0, -0.1, -0.45], [0, -0.32, -0.6]], 0.1, M.claw, 5));
+    legs.push({hip, knee, foot, front, side, phase: (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0)});
+  };
+  const pH = spine.getPointAt(boneT[HIP] + 0.01), pC = spine.getPointAt(0.62);
+  [-1, 1].forEach(s => { mkLeg(HIP, pH.clone().add(new THREE.Vector3(s * 1.55, -0.9, 0)), s, false); mkLeg(C, pC.clone().add(new THREE.Vector3(s * 1.45, -1.1, 0.2)), s, true); });
+  // ailes : bras, avant-bras, doigts, membrane veinée translucide
+  const wings = [];
+  const pW = spine.getPointAt(0.66);
+  [-1, 1].forEach(s => {
+    const sh = new THREE.Group(); toBone(C, sh, pW.clone().add(new THREE.Vector3(s * 1.1, 1.35, 0)));
+    const E = new THREE.Vector3(s * 4.6, 1.4, -0.6);
+    sh.add(drgMesh(drgSweep(drgCurve([[0, 0, 0], [s * 2.2, 1.0, -0.1], [E.x, E.y, E.z]]), 14, 10, t => { const r = 0.5 - t * 0.22 + 0.1 * Math.sin(t * Math.PI); return [r, r * 0.85]; }), M.limb));
+    const fo = new THREE.Group(); fo.position.copy(E); sh.add(fo);
+    const Wr = new THREE.Vector3(s * 4.2, -0.4, 1.2);
+    fo.add(drgMesh(drgSweep(drgCurve([[0, 0, 0], [s * 2.1, 0.4, 0.6], [Wr.x, Wr.y, Wr.z]]), 12, 8, t => { const r = 0.3 - t * 0.12; return [r, r]; }), M.limb));
+    const tips = [[s * 7.5, -1.6, -2.6], [s * 6.2, -3.0, -5.6], [s * 3.6, -3.6, -7.6], [s * 1.0, -3.3, -8.2]].map(p => new THREE.Vector3(p[0], p[1], p[2]));
+    tips.forEach(tp => { fo.add(drgHorn([[Wr.x, Wr.y, Wr.z], [(Wr.x + tp.x) / 2, (Wr.y + tp.y) / 2 + 0.25, (Wr.z + tp.z) / 2], [tp.x, tp.y, tp.z]], 0.16, M.dark, 10)); });
+    fo.add(drgHorn([[Wr.x, Wr.y, Wr.z], [Wr.x + s * 0.4, Wr.y + 0.5, Wr.z + 0.6], [Wr.x + s * 0.2, Wr.y + 0.4, Wr.z + 1.3]], 0.14, M.claw, 6)); // griffe du pouce
+    // membrane entre les doigts (bord arrière festonné)
+    const mem = [], muv = [];
+    const tri = (a, b, c) => { [a, b, c].forEach(p => { mem.push(p.x, p.y, p.z); muv.push(Math.abs(p.x) / 9, (-p.z + 2) / 11); }); };
+    for (let i = 0; i < tips.length - 1; i++) {
+      const a = tips[i], b = tips[i + 1], mid = a.clone().lerp(b, 0.5), inward = Wr.clone().sub(mid).multiplyScalar(0.28), sc = mid.clone().add(inward);
+      const q1 = a.clone().lerp(sc, 0.5).add(inward.clone().multiplyScalar(-0.15)), q2 = sc.clone().lerp(b, 0.5).add(inward.clone().multiplyScalar(-0.15));
+      tri(Wr, a, q1); tri(Wr, q1, sc); tri(Wr, sc, q2); tri(Wr, q2, b);
+    }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(mem, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(muv, 2)); mg.computeVertexNormals();
+    const mm = new THREE.Mesh(mg, M.wing); mm.castShadow = true; fo.add(mm);
+    // membrane entre le bras et le flanc
+    const last = tips[tips.length - 1].clone().add(E), W2 = Wr.clone().add(E), body1 = new THREE.Vector3(s * 0.15, -0.9, -2.2), body2 = new THREE.Vector3(s * 0.2, -1.2, -5.2);
+    const m2 = [], uv2 = []; const tri2 = (a, b, c) => [a, b, c].forEach(p => { m2.push(p.x, p.y, p.z); uv2.push(Math.abs(p.x) / 9, (-p.z + 2) / 11); });
+    const sag = last.clone().lerp(body2, 0.5).add(new THREE.Vector3(-s * 0.6, 0.3, 1.2));
+    tri2(new THREE.Vector3(0, 0, 0), E, W2); tri2(new THREE.Vector3(0, 0, 0), W2, body1); tri2(body1, W2, last); tri2(body1, last, sag); tri2(body1, sag, body2);
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(m2, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv2, 2)); g2.computeVertexNormals();
+    const mm2 = new THREE.Mesh(g2, M.wing); mm2.castShadow = true; sh.add(mm2);
+    wings.push({sh, fo, s});
+  });
+  // tête : crâne, museau, mâchoire mobile, dents, cornes, yeux, naseaux
+  const head = new THREE.Group(); const neckEnd = spine.getPointAt(1), tan = spine.getTangentAt(1);
+  toBone(boneT.length - 1, head, neckEnd); head.rotation.x = 0.08; head.scale.setScalar(1.35); void tan;
+  const skull = drgCurve([[0, 0.1, -0.4], [0, 0.25, 0.6], [0, 0.15, 1.7], [0, -0.05, 2.8], [0, -0.12, 3.4]]);
+  head.add(drgMesh(drgSweep(skull, 26, 22, t => { const r = 0.95 - 0.62 * Math.pow(t, 1.1) + 0.1 * Math.sin(t * Math.PI * 2) * (1 - t); return [r, r * (0.78 - t * 0.12)]; }, {belly: 0.55, u: 2}), M.limb));
+  // arcades sourcilières et crête
+  [-1, 1].forEach(k => { const br = drgMesh(new THREE.BoxGeometry(0.42, 0.18, 1.0), M.dark); br.position.set(k * 0.5, 0.62, 1.0); br.rotation.set(0.15, k * 0.25, k * -0.35); head.add(br); });
+  // yeux ambrés à pupille fendue
+  const eyes = [];
+  [-1, 1].forEach(k => { const ey = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), M.eye); ey.position.set(k * 0.6, 0.42, 1.18); ey.scale.set(0.7, 0.8, 1.1); head.add(ey);
+    const pu = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.06), M.pupil); pu.position.set(k * 0.71, 0.42, 1.2); pu.rotation.y = k * 0.7; head.add(pu);
+    const gl = glowSprite(0xffb020, 0.9); gl.position.set(k * 0.66, 0.42, 1.25); head.add(gl); eyes.push(gl); });
+  // naseaux
+  [-1, 1].forEach(k => { const n = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M.pupil); n.position.set(k * 0.17, 0.1, 3.32); head.add(n); });
+  // grandes cornes recourbées + petites cornes + piquants des joues
+  [-1, 1].forEach(k => {
+    head.add(drgHorn([[k * 0.45, 0.55, 0.3], [k * 0.75, 1.0, -0.6], [k * 0.9, 1.15, -1.7], [k * 0.75, 0.75, -2.7], [k * 0.6, 0.15, -3.1]], 0.3, M.horn, 16));
+    head.add(drgHorn([[k * 0.62, 0.3, 0.1], [k * 1.0, 0.35, -0.6], [k * 1.15, 0.2, -1.3]], 0.16, M.horn, 8));
+    for (let i = 0; i < 4; i++) head.add(drgHorn([[k * 0.72, -0.1 - i * 0.12, 0.5 - i * 0.28], [k * (1.05 + i * 0.05), -0.18 - i * 0.12, 0.1 - i * 0.3], [k * (1.2 + i * 0.05), -0.25 - i * 0.12, -0.25 - i * 0.3]], 0.07, M.dark, 5));
+    head.add(drgHorn([[k * 0.18, 0.05, 3.2], [k * 0.25, 0.25, 3.0], [k * 0.22, 0.42, 2.8]], 0.07, M.horn, 5)); // petites cornes du nez
+  });
+  // dents du haut
+  for (let i = 0; i < 9; i++) [-1, 1].forEach(k => { const z = 1.15 + i * 0.25, r = 0.5 - i * 0.035, tooth = new THREE.Mesh(new THREE.ConeGeometry(0.05 + (i === 1 ? 0.03 : 0), 0.22 + (i === 1 ? 0.16 : 0), 6), M.horn); tooth.position.set(k * r, -0.32, z); tooth.rotation.x = Math.PI; head.add(tooth); });
+  // intérieur de la gueule + langue
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 2.3), M.mouth); mouth.position.set(0, -0.3, 2.0); head.add(mouth);
+  // mâchoire inférieure (s'ouvre pour mordre et cracher le feu)
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.35); head.add(jaw);
+  jaw.add(drgMesh(drgSweep(drgCurve([[0, -0.15, 0], [0, -0.25, 1.0], [0, -0.2, 2.1], [0, -0.12, 2.85]]), 20, 16, t => { const r = 0.62 - 0.4 * t; return [r, r * 0.42]; }, {belly: 1, u: 2}), M.limb));
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 1.8), new THREE.MeshStandardMaterial({color: 0x9a2a3a, roughness: 0.6})); tongue.position.set(0, -0.05, 1.3); jaw.add(tongue);
+  for (let i = 0; i < 8; i++) [-1, 1].forEach(k => { const z = 0.9 + i * 0.24, r = 0.42 - i * 0.03, tooth = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 6), M.horn); tooth.position.set(k * r, 0.05, z); jaw.add(tooth); });
+  [-1, 1].forEach(k => { for (let i = 0; i < 3; i++) jaw.add(drgHorn([[k * 0.4, -0.25, 0.4 + i * 0.4], [k * 0.55, -0.55, 0.3 + i * 0.4], [k * 0.6, -0.8, 0.1 + i * 0.4]], 0.07, M.dark, 5)); });
+  // point de sortie du feu
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, -0.3, 3.6); head.add(muzzle);
+  const fireLight = new THREE.PointLight(0xff6a1a, 0, 30); fireLight.position.set(0, 0, 4); head.add(fireLight);
+  return {root, bones, C, HIP, legs, wings, head, jaw, eyes, muzzle, fireLight, neckBones: [8, 9, 10, 11, 12], tailBones: [0, 1, 2, 3, 4, 5]};
+}
+
+// remplace le modèle du boss par le dragon réaliste
+function makeDragon(e) {
+  while (e.g.children.length) e.g.remove(e.g.children[0]);
+  const D = buildDragonModel(), inner = new THREE.Group(); inner.add(D.root); inner.scale.setScalar(DRAGON_SCALE / e.def.size); e.g.add(inner);
+  e.D = D; e.mats = drgMats().list; e.anim = () => {};
+  e.dr = {state: 'idle', t: 0, atkCd: 3, bite: 0, jaw: 0, walk: 0, fly: 0, flyY: 0, yaw: 0, roared: false, flyCd: 18, breathT: 0, fxT: 0, marks: [], tailT: 0, flapT: 0};
+  e.col = {x: e.pos.x, z: e.pos.z, r: 4.2}; colliders.push(e.col);
+  e.g.rotation.y = 0; // face au port
+}
+const DRAGON_SCALE = 1.9, HEAD_FWD = 10 * 1.9; // taille réelle (environ 44 de long, 17 de haut)
+function drgSay(t, c) { dmgNum(new THREE.Vector3(drgFocus.x, 0, drgFocus.z), t, c || '#ff8a5a', 6); }
+const drgFocus = new THREE.Vector3();
+// sons : rugissement grave et souffle de feu (synthétisés)
+function drgSound(k) {
+  if (!actx || AU.mute || AU.sfx <= 0) return;
+  try {
+    if (k === 'roar') { noise(1.6, {type: 'lowpass', freq: 380, slide: 140, q: 3, vol: 0.55}); tone(70, 1.5, {type: 'sawtooth', slide: 42, vol: 0.22, filter: 420}); tone(105, 1.2, {type: 'sawtooth', slide: 60, vol: 0.14, filter: 600, at: 0.1}); }
+    else if (k === 'fire') noise(1.9, {type: 'bandpass', freq: 900, slide: 500, q: 0.7, vol: 0.4});
+    else if (k === 'stomp') { tone(55, 0.45, {slide: 35, vol: 0.45}); noise(0.4, {type: 'lowpass', freq: 300, vol: 0.4}); }
+    else if (k === 'flap') noise(0.35, {type: 'lowpass', freq: 260, slide: 120, vol: 0.3});
+    else if (k === 'boom') { tone(70, 0.6, {slide: 30, vol: 0.5}); noise(0.6, {type: 'lowpass', freq: 700, slide: 150, vol: 0.45}); }
+  } catch (err) {}
+}
+// zone dangereuse annoncée au sol (cône, cercle ou anneau rouge)
+function drgMark(kind, x, z, a, r, life, from) {
+  const geo = kind === 'cone' ? new THREE.CircleGeometry(r, 40, -Math.PI / 2 - 0.55, 1.1) : kind === 'ring' ? new THREE.RingGeometry(from || 0, r, 48) : new THREE.CircleGeometry(r, 36);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: 0xff2a10, transparent: true, opacity: 0.22, depthWrite: false})); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.15, z);
+  if (kind === 'cone') { m.rotation.z = a; }
+  const fill = m.clone(); fill.material = m.material.clone(); fill.material.opacity = 0.35; fill.position.y = 0.17; fill.scale.setScalar(0.01);
+  worldGroup.add(m); worldGroup.add(fill);
+  const mk = {m, fill, life, max: life}; return mk;
+}
+function drgMarkTick(mk, dt) { mk.life -= dt; const p = 1 - Math.max(0, mk.life) / mk.max; mk.fill.scale.setScalar(Math.max(0.01, p)); mk.m.material.opacity = 0.18 + Math.sin(time * 18) * 0.06; return mk.life <= 0; }
+function drgMarkDel(mk) { worldGroup.remove(mk.m); worldGroup.remove(mk.fill); }
+// particules de feu (sprites additifs qui passent du jaune au rouge puis à la fumée)
+function drgFire(from, dir, speed, spread, big) {
+  const sp = glowSprite(0xffd27a, big ? 2.2 : 1.4); sp.position.copy(from); scene.add(sp);
+  const v = dir.clone().multiplyScalar(speed).add(new THREE.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread * 0.6, (Math.random() - 0.5) * spread));
+  const life = 0.55 + Math.random() * 0.35, c = new THREE.Color();
+  fxs.push({mesh: sp, mat: sp.material, life, max: life, upd: p => {
+    sp.position.addScaledVector(v, 0.016); v.multiplyScalar(0.985); v.y += 0.05;
+    sp.scale.setScalar((big ? 2.2 : 1.4) * (1 + p * 4));
+    if (p < 0.25) c.setHex(0xfff2b0).lerp(new THREE.Color(0xffa030), p / 0.25); else if (p < 0.65) c.setHex(0xffa030).lerp(new THREE.Color(0xd8280a), (p - 0.25) / 0.4); else c.setHex(0x6a1a0a).lerp(new THREE.Color(0x201410), (p - 0.65) / 0.35);
+    sp.material.color.copy(c); sp.material.opacity = p < 0.65 ? 0.95 : 0.95 * (1 - (p - 0.65) / 0.35);
+  }});
+}
+function drgExplode(x, z, r) {
+  for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2; drgFire(new THREE.Vector3(x, 0.6, z), new THREE.Vector3(Math.cos(a), 0.6 + Math.random(), Math.sin(a)), 6 + Math.random() * 8, 2, true); }
+  spRing(x, z, r, 0xff6a1a, 0.5); camShake = Math.max(camShake, 0.35); drgSound('boom');
+  const L = new THREE.PointLight(0xff6a1a, 3, r * 4); L.position.set(x, 3, z); scene.add(L); fxs.push({mesh: L, mat: {}, life: 0.5, max: 0.5, upd: p => { L.intensity = 3 * (1 - p); }});
+}
+// boule de feu qui tombe du ciel sur une zone annoncée
+function drgMeteor(e, x, z) {
+  const mk = drgMark('circle', x, z, 0, 4.2, 1.15); e.dr.marks.push({mk, kind: 'meteor', x, z});
+  const ball = glowSprite(0xffa030, 3.5), start = new THREE.Vector3(e.pos.x, e.dr.flyY + 6, e.pos.z), end = new THREE.Vector3(x, 0.5, z); ball.position.copy(start); scene.add(ball);
+  fxs.push({mesh: ball, mat: ball.material, life: 1.1, max: 1.1, upd: p => { ball.position.lerpVectors(start, end, p * p); if (Math.random() < 0.6) drgFire(ball.position.clone(), new THREE.Vector3(0, 1, 0), 1, 1.5, false); }});
+}
+function drgCleanup(e) {
+  if (!e.dr) return; e.dr.marks.forEach(o => drgMarkDel(o.mk)); e.dr.marks = []; if (e.D) e.D.fireLight.intensity = 0;
+  if (e.col) e.col.r = 0;
+}
+function drgReset(e) { drgCleanup(e); e.dr = Object.assign(e.dr || {}, {state: 'idle', t: 0, atkCd: 3, bite: 0, jaw: 0, fly: 0, flyY: 0, roared: false, flyCd: 18, breathT: 0, marks: [], tailT: 0}); e.pos.set(0, 0, -10); e.g.rotation.y = 0; if (e.col) e.col.r = 4.2; }
+
+// comportement du Dragon Ancien (appelé à chaque image à la place de l'IA normale)
+function dragonUpdate(e, dt, d) {
+  const R2 = e.dr, D = e.D; if (!D) return true;
+  R2.t += dt; R2.atkCd -= dt; R2.flyCd -= dt;
+  const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, toP = Math.atan2(dx, dz);
+  let yaw = e.g.rotation.y, dyaw = Math.atan2(Math.sin(toP - yaw), Math.cos(toP - yaw));
+  const hpK = e.hp / e.maxHp, enraged = hpK < 0.5, fy = e.g.rotation.y;
+  const hx = e.pos.x + Math.sin(fy) * HEAD_FWD, hz = e.pos.z + Math.cos(fy) * HEAD_FWD, hd = Math.hypot(player.pos.x - hx, player.pos.z - hz); // distance à la tête
+  drgFocus.set(e.pos.x, 0, e.pos.z);
+  // marques au sol (souffle, queue, météores, atterrissage)
+  for (let i = R2.marks.length - 1; i >= 0; i--) {
+    const o = R2.marks[i]; if (!drgMarkTick(o.mk, dt)) continue;
+    drgMarkDel(o.mk); R2.marks.splice(i, 1);
+    if (o.kind === 'meteor') { drgExplode(o.x, o.z, 4.2); if (Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < 4.4) hurtPlayer(e.dmg * 0.9, e); }
+  }
+  let moving = false;
+  const turn = (sp) => { const k = Math.min(1, sp * dt); e.g.rotation.y += dyaw * k; };
+  if (R2.state === 'idle' || R2.state === 'walk') {
+    if (e.aggro && !R2.roared) { R2.roared = true; R2.state = 'roar'; R2.t = 0; drgSound('roar'); camShake = Math.max(camShake, 0.6); toast(`${e.def.name} rugit ! Attention à son souffle de feu`, '#ff8a5a'); }
+    else if (e.aggro && S.hp > 0) {
+      turn(enraged ? 1.6 : 1.2);
+      const facing = Math.abs(dyaw) < 0.5;
+      if (R2.flyCd <= 0 && (hpK < 0.75 || R2.t > 30)) { R2.state = 'takeoff'; R2.t = 0; R2.flyCd = enraged ? 22 : 30; drgSound('roar'); }
+      else if (R2.atkCd <= 0 && d < 14 && Math.abs(dyaw) > 1.6) { R2.state = 'tail'; R2.t = 0; R2.mk = drgMark('ring', e.pos.x, e.pos.z, 0, 15, 1.1, 3); R2.atkCd = enraged ? 3.2 : 4.5; }
+      else if (R2.atkCd <= 0 && hd < 8 && facing) { R2.state = 'bite'; R2.t = 0; R2.atkCd = enraged ? 1.6 : 2.3; }
+      else if (R2.atkCd <= 0 && hd > 5 && hd < 24 && facing && Math.random() < 2 * dt) { R2.state = 'breath'; R2.t = 0; R2.breathYaw = e.g.rotation.y; R2.bx = hx - Math.sin(fy) * 3; R2.bz = hz - Math.cos(fy) * 3; R2.mk = drgMark('cone', R2.bx, R2.bz, e.g.rotation.y, 24, 1.0); R2.atkCd = enraged ? 4 : 6; }
+      else if (hd > 6 && d > 9) { const sp = e.def.speed * (e.slow > 0 ? 0.5 : 1) * (e.root > 0 ? 0 : 1) * (facing ? 1 : 0.35); e.pos.x += Math.sin(e.g.rotation.y) * sp * dt; e.pos.z += Math.cos(e.g.rotation.y) * sp * dt; moving = true; }
+    } else { R2.walk *= 0.9; }
+  } else if (R2.state === 'roar') {
+    R2.jaw = 0.9; if (R2.t > 1.6) { R2.state = 'walk'; R2.atkCd = 1.5; }
+  } else if (R2.state === 'bite') {
+    turn(2.5); R2.jaw = R2.t < 0.35 ? R2.t / 0.35 : Math.max(0, 1 - (R2.t - 0.35) * 3);
+    if (R2.t > 0.35 && !R2.hitDone) { R2.hitDone = true; drgSound('stomp'); if (hd < 9) hurtPlayer(e.dmg, e); }
+    if (R2.t > 0.8) { R2.state = 'walk'; R2.hitDone = false; }
+  } else if (R2.state === 'tail') {
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.spin = 0; drgSound('stomp'); if (Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z) < 15) hurtPlayer(e.dmg * 1.3, e); camShake = Math.max(camShake, 0.3); }
+    if (!R2.mk) { const sp = Math.PI * 2 / 0.8 * dt; e.g.rotation.y += sp; R2.spin += sp; if (R2.spin >= Math.PI * 2) { R2.state = 'walk'; } }
+  } else if (R2.state === 'breath') {
+    // annonce (1 s) puis souffle de feu (2 s) : brûle tout dans le cône
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.breathT = 0; drgSound('fire'); }
+    R2.jaw = Math.min(1, R2.jaw + dt * 3);
+    if (!R2.mk) {
+      R2.breathT += dt; D.fireLight.intensity = 4 + Math.random() * 2;
+      const mw = new THREE.Vector3(); D.muzzle.getWorldPosition(mw); const dir = new THREE.Vector3(Math.sin(R2.breathYaw), -0.85, Math.cos(R2.breathYaw));
+      for (let i = 0; i < 4; i++) drgFire(mw, dir, 34, 5, Math.random() < 0.4);
+      R2.fxT -= dt;
+      if (R2.fxT <= 0) { R2.fxT = 0.25; const bx = player.pos.x - R2.bx, bz = player.pos.z - R2.bz, a = Math.atan2(bx, bz), da = Math.atan2(Math.sin(a - R2.breathYaw), Math.cos(a - R2.breathYaw)); if (Math.hypot(bx, bz) < 25 && Math.abs(da) < 0.58) hurtPlayer(e.dmg * 0.32, e); }
+      if (R2.breathT > 2) { R2.state = 'walk'; D.fireLight.intensity = 0; }
+    }
+  } else if (R2.state === 'takeoff') {
+    R2.fly = Math.min(1, R2.fly + dt); R2.flyY = Math.min(16, R2.flyY + dt * 8 * Math.min(1, R2.t)); if (e.col) e.col.r = 0;
+    if (R2.flyY >= 16) { R2.state = 'flying'; R2.t = 0; R2.ang = Math.atan2(e.pos.x, e.pos.z); R2.metT = 0.6; }
+  } else if (R2.state === 'flying') {
+    // tourne au-dessus de l'île et fait pleuvoir des boules de feu sur le joueur
+    R2.ang += dt * 0.42; const rr = 30; const tx = Math.sin(R2.ang) * rr, tz = Math.cos(R2.ang) * rr;
+    const vx = tx - e.pos.x, vz = tz - e.pos.z; e.pos.x += vx * Math.min(1, dt * 1.5); e.pos.z += vz * Math.min(1, dt * 1.5);
+    const head2 = Math.atan2(Math.cos(R2.ang), -Math.sin(R2.ang)); e.g.rotation.y += Math.atan2(Math.sin(head2 - e.g.rotation.y), Math.cos(head2 - e.g.rotation.y)) * Math.min(1, dt * 3);
+    R2.metT -= dt; if (R2.metT <= 0 && S.hp > 0) { R2.metT = enraged ? 0.8 : 1.1; drgMeteor(e, player.pos.x + (Math.random() - 0.5) * 3, player.pos.z + (Math.random() - 0.5) * 3); }
+    if (R2.t > (enraged ? 11 : 9)) { R2.state = 'dive'; R2.t = 0; R2.land = new THREE.Vector3(player.pos.x, 0, player.pos.z); const l = Math.hypot(R2.land.x, R2.land.z); if (l > R - 16) R2.land.multiplyScalar((R - 16) / l); R2.mk = drgMark('circle', R2.land.x, R2.land.z, 0, 11, 1.6); R2.from = e.pos.clone(); }
+  } else if (R2.state === 'dive') {
+    const p = Math.min(1, R2.t / 1.6); e.pos.x = R2.from.x + (R2.land.x - R2.from.x) * p; e.pos.z = R2.from.z + (R2.land.z - R2.from.z) * p; R2.flyY = 16 * (1 - p * p);
+    e.g.rotation.y += dyaw * Math.min(1, dt * 2);
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; }
+    if (p >= 1) { R2.flyY = 0; R2.fly = 0; R2.state = 'walk'; R2.atkCd = 2; if (e.col) e.col.r = 4.2; drgSound('boom'); camShake = Math.max(camShake, 0.8); spRing(e.pos.x, e.pos.z, 11, 0xffa060, 0.6); for (let i = 0; i < 14; i++) puff(e.pos.x + (Math.random() - 0.5) * 10, e.pos.z + (Math.random() - 0.5) * 10, 0x6a5a50); if (Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z) < 11) hurtPlayer(e.dmg * 1.1, e); }
+  }
+  // limites de l'île
+  const ed = Math.hypot(e.pos.x, e.pos.z); if (ed > R - 10) { e.pos.x *= (R - 10) / ed; e.pos.z *= (R - 10) / ed; }
+  e.pos.y = R2.flyY + (R2.fly > 0 ? Math.sin(time * 2.2) * 0.6 : 0);
+  if (e.col) { e.col.x = e.pos.x; e.col.z = e.pos.z; }
+  // coup reçu : la peau rougeoie un instant
+  if (e.flash > 0) { e.flash -= dt; const k = Math.max(0, e.flash) * 3; e.mats.forEach(m => m.emissive && m.emissive.setRGB(m.userData.baseE.r + k * 0.6, m.userData.baseE.g + k * 0.12, m.userData.baseE.b + k * 0.05)); e.flashOn = true; }
+  else if (e.flashOn) { e.mats.forEach(m => m.emissive && m.emissive.copy(m.userData.baseE)); e.flashOn = false; }
+  e.g.scale.setScalar(e.def.size);
+  dragonAnim(e, dt, moving);
+  return true;
+}
+// animation du squelette : marche, queue, cou qui suit le joueur, mâchoire, ailes (repliées ou battantes)
+function dragonAnim(e, dt, moving) {
+  const D = e.D, R2 = e.dr, t = time;
+  R2.walk += ((moving ? 1 : 0) - R2.walk) * Math.min(1, dt * 4);
+  const ph = t * 3.2;
+  const airborne = R2.flyY > 0.5 || R2.state === 'takeoff' || R2.state === 'flying' || R2.state === 'dive';
+  D.legs.forEach(L => {
+    const s = Math.sin(ph + L.phase) * R2.walk;
+    const tuck = airborne ? 1 : 0;
+    L.hip.rotation.x = s * 0.5 - tuck * (L.front ? 0.6 : -0.9);
+    L.knee.rotation.x = Math.max(0, -Math.sin(ph + L.phase)) * 0.7 * R2.walk + tuck * (L.front ? 1.0 : -0.4);
+    L.foot.rotation.x = -L.hip.rotation.x - L.knee.rotation.x * 0.6;
+  });
+  // queue qui ondule ; plus fort pendant le coup de queue
+  D.tailBones.forEach((bi, i) => { const b = D.bones[bi], k = (6 - i) / 6; b.rotation.y = Math.sin(t * 1.3 - i * 0.55) * 0.07 * (1 + R2.walk) + (R2.state === 'tail' && !R2.mk ? Math.sin(i * 0.4) * 0.25 : 0); b.rotation.x = Math.sin(t * 0.9 - i * 0.4) * 0.035 * k + (airborne ? 0.05 : 0); });
+  D.bones[D.HIP].rotation.z = Math.sin(ph) * 0.03 * R2.walk;
+  // le cou suit le joueur (dans une limite), s'abaisse pour souffler
+  const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, rel = Math.atan2(Math.sin(Math.atan2(dx, dz) - e.g.rotation.y), Math.cos(Math.atan2(dx, dz) - e.g.rotation.y));
+  const look = Math.max(-0.9, Math.min(0.9, rel)) * (R2.state === 'breath' ? 0.15 : 1), pitch = R2.state === 'breath' ? 0.14 : R2.state === 'roar' ? -0.12 : R2.state === 'bite' ? 0.12 * R2.jaw : Math.sin(t * 0.8) * 0.03;
+  D.neckBones.forEach((bi, i) => { const b = D.bones[bi]; b.rotation.y += (look / D.neckBones.length - b.rotation.y) * Math.min(1, dt * 3); b.rotation.x += (pitch - b.rotation.x) * Math.min(1, dt * 4); });
+  D.bones[D.C].rotation.x = Math.sin(t * 1.1) * 0.012 + (airborne ? -0.08 : 0); // respiration
+  if (R2.state !== 'roar' && R2.state !== 'bite' && R2.state !== 'breath') R2.jaw = Math.max(0, R2.jaw - dt * 2);
+  D.jaw.rotation.x = R2.jaw * 0.6 + Math.sin(t * 1.7) * 0.01;
+  D.eyes.forEach(g => g.material.opacity = 0.7 + Math.sin(t * 3) * 0.2);
+  // ailes : repliées au sol, battent en vol
+  const flap = airborne ? Math.sin(t * (R2.state === 'takeoff' ? 7 : 4.2)) : 0;
+  if (airborne && flap > 0.97 && !R2.flapped) { R2.flapped = true; drgSound('flap'); } if (flap < 0) R2.flapped = false;
+  D.wings.forEach(W2 => { const s = W2.s;
+    const fold = 1 - Math.min(1, R2.fly + (airborne ? 1 : 0));
+    W2.sh.rotation.z += ((airborne ? s * flap * 0.75 : s * 0.55) - W2.sh.rotation.z) * Math.min(1, dt * (airborne ? 12 : 3));
+    W2.sh.rotation.y += ((airborne ? -s * 0.1 : -s * 0.95) - W2.sh.rotation.y) * Math.min(1, dt * 3);
+    W2.sh.rotation.x += ((airborne ? 0 : 0.25) - W2.sh.rotation.x) * Math.min(1, dt * 3);
+    W2.fo.rotation.y += ((airborne ? s * flap * 0.15 : s * 0.75) * 1 - W2.fo.rotation.y) * Math.min(1, dt * 3);
+    W2.fo.rotation.z += ((airborne ? -s * flap * 0.35 : -s * 0.25) - W2.fo.rotation.z) * Math.min(1, dt * 6);
+    void fold;
+  });
+}
+
+// île géante et volcanique du dragon
+function buildDragonIsland(rand) {
+  const rockTex = drgTex('rock').clone(); rockTex.needsUpdate = true; rockTex.repeat.set(2, 2);
+  const rockM = new THREE.MeshStandardMaterial({color: 0x6a5a55, map: rockTex, bumpMap: rockTex, bumpScale: 0.15, roughness: 0.92, metalness: 0.05});
+  const basalt = new THREE.MeshStandardMaterial({color: 0x3a3230, map: rockTex, bumpMap: rockTex, bumpScale: 0.2, roughness: 0.95});
+  const boneM = new THREE.MeshStandardMaterial({color: 0x9a8c74, map: drgTex('rock'), roughness: 0.75});
+  const lavaT = drgTex('lava'); const lavaM = new THREE.MeshStandardMaterial({color: 0xffffff, map: lavaT, emissive: 0xff4a0a, emissiveMap: lavaT, emissiveIntensity: 1.4, roughness: 0.6});
+  animated.push(t => { lavaT.offset.set(t * 0.012, t * 0.02); lavaM.emissiveIntensity = 1.2 + Math.sin(t * 1.7) * 0.25; });
+  // grande arène centrale en basalte
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(R - 14, R - 13, 0.3, 64), basalt); floor.position.y = 0.0; floor.receiveShadow = true; worldGroup.add(floor);
+  const ringM = new THREE.Mesh(new THREE.RingGeometry(R - 15, R - 14, 64), new THREE.MeshBasicMaterial({color: 0xff6a1a, transparent: true, opacity: 0.5})); ringM.rotation.x = -Math.PI / 2; ringM.position.y = 0.17; worldGroup.add(ringM);
+  // rivières et lacs de lave (avec lumière)
+  const lavaPool = (x, z, rx, rz) => { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 40), lavaM); p.rotation.x = -Math.PI / 2; p.scale.set(rx, rz, 1); p.position.set(x, 0.2, z); worldGroup.add(p); colliders.push({x, z, r: Math.min(rx, rz) * 0.9}); const L = new THREE.PointLight(0xff5a1a, 1.6, Math.max(rx, rz) * 4); L.position.set(x, 2.5, z); worldGroup.add(L); animated.push(t => { L.intensity = 1.4 + Math.sin(t * 3 + x) * 0.35; }); };
+  [[-46, -20, 7, 4], [44, -28, 6, 5], [-38, 36, 5, 3.5], [40, 34, 4, 6], [0, -58, 9, 4]].forEach(a => lavaPool(...a));
+  for (let k = 0; k < 4; k++) { const a0 = k * Math.PI / 2 + 0.6, pts = []; for (let i = 0; i <= 12; i++) { const r = R - 13 + i * 1.0, a = a0 + Math.sin(i * 0.7) * 0.05; pts.push([Math.sin(a) * r, 0.22, Math.cos(a) * r]); } const cv = drgCurve(pts); const rv = new THREE.Mesh(drgSweep(cv, 30, 8, () => [1.3, 0.06]), lavaM); worldGroup.add(rv); }
+  // roches volcaniques déchiquetées
+  for (let i = 0; i < 46; i++) { const a = rand() * Math.PI * 2, r = R - 12 + rand() * 9; if (Math.abs(Math.sin(a)) < 0.12 && Math.cos(a) > 0) continue; const s = 1.2 + rand() * 3.2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM); m.scale.set(0.8 + rand() * 0.5, 0.6 + rand() * 0.7, 0.8 + rand() * 0.5); m.position.set(Math.sin(a) * r, s * 0.45, Math.cos(a) * r); m.rotation.set(rand(), rand() * 6, rand()); m.castShadow = m.receiveShadow = true; worldGroup.add(m); colliders.push({x: m.position.x, z: m.position.z, r: s * 0.85}); }
+  // piliers brisés avec braseros
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.31, r = R - 16; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > R - 26 && Math.abs(x) < 8) continue; const h = 5 + (i % 3) * 2.5; const pil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, h, 10), rockM); pil.position.set(x, h / 2, z); pil.rotation.z = (rand() - 0.5) * 0.12; pil.castShadow = true; worldGroup.add(pil); colliders.push({x, z, r: 1.3}); const br = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.7, 0.6, 10), basalt); br.position.set(x, h + 0.3, z); worldGroup.add(br); const f = glowSprite(0xff7a2a, 3); f.position.set(x, h + 1.2, z); worldGroup.add(f); animated.push(t => { f.scale.setScalar(2.6 + Math.sin(t * 9 + i) * 0.5); if (Math.random() < 0.04) drgFire(f.position.clone(), new THREE.Vector3(0, 1, 0), 2, 1, false); }); }
+  // squelette géant d'une ancienne bête (côtes, crâne)
+  { const sx = 30, sz = 10; for (let i = 0; i < 8; i++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(4.5 - Math.abs(i - 3.5) * 0.35, 0.28, 8, 24, Math.PI * 0.85), boneM); rib.position.set(sx, 0, sz - 7 + i * 2); rib.rotation.set(0, Math.PI / 2, Math.PI * 0.08); rib.castShadow = true; worldGroup.add(rib); }
+    const spineB = new THREE.Mesh(drgSweep(drgCurve([[sx, 0.4, sz - 10], [sx, 1.2, sz - 3], [sx, 1.0, sz + 6], [sx, 0.3, sz + 11]]), 30, 8, () => [0.45, 0.45]), boneM); spineB.castShadow = true; worldGroup.add(spineB);
+    const skullB = new THREE.Mesh(drgSweep(drgCurve([[sx, 1.2, sz + 11], [sx, 1.6, sz + 13], [sx, 1.0, sz + 16]]), 16, 14, t => [1.6 - t * 1.1, 1.1 - t * 0.7]), boneM); skullB.castShadow = true; worldGroup.add(skullB);
+    [-1, 1].forEach(k => worldGroup.add(drgHorn([[sx + k * 0.8, 2.2, sz + 12], [sx + k * 1.8, 3.4, sz + 10.5], [sx + k * 2.2, 3.0, sz + 8.6]], 0.4, boneM, 10)));
+    colliders.push({x: sx, z: sz, r: 4}); }
+  // nid du dragon avec ses œufs
+  { const nx = -26, nz = -30; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, s = 1.2 + rand() * 0.8, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), basalt); m.position.set(nx + Math.cos(a) * 6, s * 0.4, nz + Math.sin(a) * 6); m.rotation.set(rand(), rand(), rand()); m.castShadow = true; worldGroup.add(m); }
+    const eggM = new THREE.MeshStandardMaterial({color: 0x7a2418, map: drgTex('scales'), roughness: 0.4, metalness: 0.3, emissive: 0x3a0a00});
+    [[-1.5, 0], [1.4, 0.8], [0, -1.6]].forEach(([ox, oz], i) => { const egg = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), eggM); egg.scale.set(0.9, 1.3, 0.9); egg.position.set(nx + ox, 1.2, nz + oz); egg.rotation.z = (i - 1) * 0.2; egg.castShadow = true; worldGroup.add(egg); });
+    const g = glowSprite(0xff6a1a, 7); g.position.set(nx, 1.5, nz); worldGroup.add(g); colliders.push({x: nx, z: nz, r: 4});
+    addLabel(add2(new THREE.Group(), nx, 0, nz), 4, 'Nid du Dragon', 'portal'); }
+  // volcan fumant au nord
+  { const vol = new THREE.Mesh(new THREE.ConeGeometry(22, 34, 32, 6, true), rockM); vol.position.set(0, 16, -R - 6); vol.castShadow = true; worldGroup.add(vol);
+    const crater = new THREE.Mesh(new THREE.CircleGeometry(5, 24), lavaM); crater.rotation.x = -Math.PI / 2; crater.position.set(0, 32.5, -R - 6); worldGroup.add(crater);
+    const L = new THREE.PointLight(0xff5a1a, 3, 70); L.position.set(0, 36, -R - 6); worldGroup.add(L);
+    animated.push(t => { if (Math.random() < 0.25) { const sm = glowSprite(0x4a3a36, 6); sm.material.blending = THREE.NormalBlending; sm.position.set((Math.random() - 0.5) * 6, 34, -R - 6 + (Math.random() - 0.5) * 6); scene.add(sm); fxs.push({mesh: sm, mat: sm.material, life: 6, max: 6, upd: p => { sm.position.y += 0.05; sm.position.x += 0.02; sm.scale.setScalar(6 + p * 18); sm.material.opacity = 0.5 * (1 - p); }}); } }); }
+  // braises qui montent dans l'air
+  { const embers = []; for (let i = 0; i < (HQ() ? 70 : 30); i++) { const sp = glowSprite(0xff8a3d, 0.25 + Math.random() * 0.3); sp.position.set((rand() - 0.5) * R * 1.6, rand() * 14, (rand() - 0.5) * R * 1.6); worldGroup.add(sp); embers.push({sp, v: 0.6 + Math.random() * 1.4, ph: Math.random() * 6}); }
+    animated.push(t => embers.forEach(E => { E.sp.position.y += E.v * 0.016; E.sp.position.x += Math.sin(t + E.ph) * 0.01; if (E.sp.position.y > 16) E.sp.position.y = 0; E.sp.material.opacity = 0.5 + Math.sin(t * 4 + E.ph) * 0.4; })); }
+  // lumière rouge d'ambiance
+  { const L = new THREE.HemisphereLight(0xff8a5a, 0x2a0a06, 0.45); worldGroup.add(L); }
+  // le Dragon Ancien
+  spawnEnemy(W.boss, false, rand);
+  const b = enemies[enemies.length - 1]; b.pos.set(0, 0, -10); b.home.set(0, 0, -10); makeDragon(b);
+  b.label.y = DRAGON_LABEL_Y; b.label.el.style.visibility = 'hidden'; // le nom et la vie sont déjà dans la barre du boss
+  spawnReleased(rand);
+  makeDock('boat');
+  function add2(m, x, y, z) { m.position.set(x, y, z); worldGroup.add(m); return m; }
+}
+const DRAGON_LABEL_Y = 19;
+
 function buildBossIsland(rand) {
   const arena = CYL(R - 9, R - 8.6, 0.2, 0x5a5266, 36); arena.position.y = 0.02; arena.castShadow = false; worldGroup.add(arena);
   const rune = new THREE.Mesh(new THREE.RingGeometry(6, 6.6, 36), M(0xffc933, {basic: true})); rune.rotation.x = -Math.PI / 2; rune.position.set(0, 0.14, -4); worldGroup.add(rune);
@@ -6174,6 +6616,7 @@ function runCommand(raw) {
   else if ((m = c.match(/^\/graphismes?$/))) { const q = norm(rest); const map = {ultra: 'ultra', eleves: 'haute', haute: 'haute', normaux: 'normal', normal: 'normal'}; if (map[q]) { setGfx(map[q]); log('Graphismes : ' + q, '#7ee0a1'); } else log('Usage : /graphismes ultra | eleves | normaux', '#ff9a8b'); }
   else if (c === '/mondes') { UNI_ORDER.forEach(u => log(`${UNI_LABEL[u]} : ` + Object.keys(WORLDS).filter(id => WORLDS[id].uni === u && !WORLDS[id].boss && !WORLDS[id].interior).join(', '), '#c9bfff')); log('Boss : ile_boss — exemple : /tp pyramides', '#c9bfff'); }
   else if (c === '/reinitialiser' || c === '/reset') { openPanel('account'); resetAsk = true; renderPanel(); log('Confirmez la réinitialisation dans le panneau Compte.', '#ffc933'); return; }
+  else if (c === '/dragon') { if (ok()) { log('Téléportation : Île du Dragon', '#7ee0a1'); travel('ile_dragon', 'dock', 'Téléportation', null, 'tp'); } }
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
   else if (c === '/aide' || c === '/help') {
@@ -6482,6 +6925,7 @@ function hitEnemy(e, w, wid, dir, mult, flat) {
   if (e.hp <= 0) killEnemy(e); else updateEnemyLabel(e);
 }
 function updateBoss(e, dt, d) {
+  if (e.D) return dragonUpdate(e, dt, d); // Dragon Ancien
   // frappe au sol annoncée par un cercle rouge
   if (e.slamT > 0) {
     e.slamT -= dt; e.slamFill.scale.setScalar(Math.max(0.01, 1 - e.slamT / 1.3));
@@ -6514,7 +6958,13 @@ function killEnemy(e) {
   e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.slamMesh) { worldGroup.remove(e.slamMesh); worldGroup.remove(e.slamFill); e.slamMesh = e.slamFill = null; e.slamT = 0; }
-  if (e.def.boss) {
+  if (e.D) drgCleanup(e);
+  if (e.D) {
+    const first = !S.dragonKills; S.dragonKills = (S.dragonKills || 0) + 1; S.gold += 25000; gainXp(20000 * (S.vip ? 2 : 1));
+    giveWeapon('croc_dragon'); drgSound('roar'); camShake = Math.max(camShake, 0.8);
+    toast(`${e.def.name} vaincu ! +25 000 $ · Croc du Dragon Ancien${first ? ' (première victoire)' : ' +1 exemplaire'}`, '#ffc933');
+    log('Le Dragon Ancien réapparaît dans 45 s. Son Croc a une attaque spéciale : Souffle du Dragon (G).', '#ffe27a');
+  } else if (e.def.boss) {
     const first = !S.bossKills; S.bossKills = (S.bossKills || 0) + 1; S.gold += 5000; gainXp(4000 * (S.vip ? 2 : 1));
     giveWeapon('lame_titan');
     toast(`${e.def.name} vaincu ! +5 000 $ · Lame du Titan${first ? ' (première victoire)' : ' +1 exemplaire'}`, '#ffc933');
@@ -6590,7 +7040,7 @@ function findInteract() {
   let best = null, bd = 1e9;
   for (const it of interactables) { const d = it.pos.distanceTo(player.pos); if (d < it.r && d < bd) { bd = d; best = it; } }
   for (const e of enemies) {
-    if (e.dead) continue;
+    if (e.dead || !MOUNTS[e.kind]) continue; // le Dragon Ancien ne s'apprivoise pas
     const d = e.pos.distanceTo(player.pos), reach = 2.6 + 0.8 * e.def.size;
     if (d < reach && d - 1 < bd) { bd = d - 1; best = {label: `Faire un câlin à ${e.def.name} (apprivoiser)`, action: () => startHug(e)}; }
   }
@@ -7258,7 +7708,7 @@ function renderPanel() {
     h += sec2('Minerais', byUni(Object.keys(ORES), oreUni, id => c(`10 × ${ORES[id].name}`, '/give 10 ' + id, 1)));
     h += sec('Objets et ressources', Object.entries(ITEMS).map(([id, nm]) => c(`5 × ${nm}`, '/give 5 ' + id, 1)).concat([c('50 bois', '/give 50 bois', 1), c('50 pierre', '/give 50 pierre', 1)], Object.entries(WOODS).map(([k, w]) => c(`20 ${w.name}`, '/give 20 ' + k, 1)), [c('Pioche', '/give pioche', 1)]));
     h += sec2('Enchantements', byUni(Object.keys(ENCHANTS), id => ENCHANTS[id].uni, id => c(ENCHANTS[id].name, '/enchant ' + id, 1)), `S’applique à l’arme en main : ${WEAPONS[curWeaponId()].name}.`);
-    h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1)]);
+    h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
@@ -8085,7 +8535,7 @@ function drawBigMap() {
 /* =========================================================
    BOUCLE DE JEU
    ========================================================= */
-let camZoom = IS_TOUCH ? 0.85 : 1, time = 0, frame = 0, saveT = 0; const tmpEye = new THREE.Vector3();
+const camLook = new THREE.Vector3(); let camZoom = IS_TOUCH ? 0.85 : 1, time = 0, frame = 0, saveT = 0; const tmpEye = new THREE.Vector3();
 const camPos = new THREE.Vector3(0, 20, 20), tmpV = new THREE.Vector3(), ray = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);  camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize); resize();
@@ -8114,6 +8564,9 @@ function update(dt) {
       player.rot += turn * 2.4 * dt;
       const sn = Math.sin(player.rot), cs = Math.cos(player.rot);
       mx = fw * sn - st * cs; mz = fw * cs + st * sn;
+    } else if (W && W.boss === 'dragon_ancien' && (mx || mz)) { // île du Dragon : les touches suivent la caméra qui tourne
+      const cy = Math.atan2(camera.position.x - camLook.x, camera.position.z - camLook.z), c = Math.cos(cy), s2 = Math.sin(cy);
+      const rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
     }
   }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -8177,7 +8630,7 @@ function update(dt) {
         if (e.mats) e.mats.forEach(m => m.emissive.copy(m.userData.baseE));
         if (e.deathT <= 0) { e.g.visible = false; e.pos.y = 0; } }
       e.respawn -= dt;
-      if (e.respawn <= 0 && e.def.boss) { e.pos.set(0, 0, -4); e.home.set(0, 0, -4); resetEnemy(e); e.slamCd = 4; e.label.el.style.display = ''; updateEnemyLabel(e); toast(`${e.def.name} est de retour !`, '#ff8a8a'); }
+      if (e.respawn <= 0 && e.def.boss) { e.pos.set(0, 0, -4); e.home.set(0, 0, -4); resetEnemy(e); e.slamCd = 4; if (e.D) drgReset(e); e.label.el.style.display = ''; updateEnemyLabel(e); toast(`${e.def.name} est de retour !`, '#ff8a8a'); }
       else if (e.respawn <= 0) { const p = freeSpot(Math.random, 11, R - 3, [{x: player.pos.x, z: player.pos.z, r: 12}, {x: 0, z: 0, r: 10}]); e.pos.set(p.x, 0, p.z); e.home.set(p.x, 0, p.z); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); }
       continue;
     }
@@ -8255,10 +8708,19 @@ function update(dt) {
     camera.lookAt(camera.position.x + sn * Math.cos(fpvPitch), camera.position.y + Math.sin(fpvPitch), camera.position.z + cs * Math.cos(fpvPitch));
     camPos.copy(camera.position);
   } else {
+  const drg = W && W.boss === 'dragon_ancien' ? enemies.find(e => e.D && !e.dead) : null;
+  if (drg) { // île du Dragon : caméra de combat derrière le joueur, tournée vers le dragon géant
+    const dx = player.pos.x - drg.pos.x, dz = player.pos.z - drg.pos.z, dl = Math.hypot(dx, dz) || 1;
+    const target = new THREE.Vector3(player.pos.x + dx / dl * 22 * camZoom, 13 * camZoom + drg.pos.y * 0.25, player.pos.z + dz / dl * 22 * camZoom);
+    camPos.lerp(target, 1 - Math.pow(0.02, dt));
+    camLook.lerp(new THREE.Vector3(player.pos.x - dx * 0.38, 4 + drg.pos.y * 0.55, player.pos.z - dz * 0.38), 1 - Math.pow(0.02, dt));
+    camera.position.copy(camPos); camera.lookAt(camLook);
+  } else {
   const off = new THREE.Vector3(0, 21 * camZoom, 17 * camZoom);
   const target = player.pos.clone().add(off);
   camPos.lerp(target, 1 - Math.pow(0.0015, dt));
-  camera.position.copy(camPos); camera.lookAt(player.pos.x, player.pos.y + 1, player.pos.z);
+  camera.position.copy(camPos); camera.lookAt(player.pos.x, player.pos.y + 1, player.pos.z); camLook.copy(player.pos);
+  }
   }
   if (camShake > 0.002) { camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake * 0.6; camShake *= Math.pow(0.0008, dt); } else camShake = 0;
   grassTime.value = time;
@@ -8423,9 +8885,10 @@ const VERSIONS = [
   ['1.68', 'Maison : toutes les couleurs sont payantes (100 $), même celles de départ ; seules les couleurs en place sont gardées'],
   ['1.69', 'Maison : couleurs gratuites jusqu’au niveau 5 de la maison, payantes (100 $) à partir du niveau 5'],
   ['1.70', 'Maison : les couleurs deviennent payantes à partir du niveau 4 (porte et fenêtres)'],
-  ['1.71', 'Maison : au départ toutes les pièces ont les mêmes couleurs ; toutes les autres couleurs d’intérieur sont payantes (100 $, puis valables dans toutes les pièces)']
+  ['1.71', 'Maison : au départ toutes les pièces ont les mêmes couleurs ; toutes les autres couleurs d’intérieur sont payantes (100 $, puis valables dans toutes les pièces)'],
+  ['1.72', 'Île du Dragon (niveau 150) : île géante volcanique et Dragon Ancien réaliste (souffle de feu, coup de queue, envol et pluie de feu) ; récompense : Croc du Dragon Ancien']
 ];
-const GAME_VERSION = '1.71'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.72'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
