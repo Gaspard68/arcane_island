@@ -8141,7 +8141,7 @@ function renderPanel() {
     h += `<div class="item"><label for="auMusic"><b>Volume de la musique : <span id="auMusicV">${Math.round(AU.music * 100)} %</span></b></label><input id="auMusic" type="range" min="0" max="100" value="${Math.round(AU.music * 100)}" style="width:100%"></div>`;
     h += `<div class="item"><label for="auSfx"><b>Volume des bruitages : <span id="auSfxV">${Math.round(AU.sfx * 100)} %</span></b></label><input id="auSfx" type="range" min="0" max="100" value="${Math.round(AU.sfx * 100)}" style="width:100%"></div>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ${AU.mute ? 'red' : 'green'}" data-act="aumute">${AU.mute ? 'Son coupé — réactiver' : 'Couper le son (M)'}</button><button class="btn alt" data-act="autest">Tester un bruitage</button></div>`;
-    h += `<small>État du son : <b>${!actx ? 'pas encore démarré (touche l’écran)' : actx.state === 'running' ? 'actif ✓' : 'bloqué — touche « Tester un bruitage »'}</b>${IS_IOS ? ' · Sur iPhone, monte aussi le volume avec les boutons du téléphone.' : ''}</small>`;
+    h += `<small>État du son : <b>${!actx ? 'pas encore démarré (touche l’écran)' : actx.state === 'running' ? (auEl && auEl.paused && !AU.mute ? 'en attente — touche « Tester un bruitage »' : 'actif ✓') : 'bloqué — touche « Tester un bruitage »'}</b>${IS_IOS ? ` · sortie : ${auEl ? 'lecteur audio (marche même en mode silencieux)' : 'classique'}` : ''}${IS_IOS ? ' · Sur iPhone, monte aussi le volume avec les boutons du téléphone.' : ''}</small>`;
   } else if (panelOpen === 'sanctrent') {
     title.textContent = 'Louer le Sanctuaire';
     const left = sanctLeft();
@@ -9489,9 +9489,10 @@ const VERSIONS = [
   ['1.95', 'Correction : invité chez un ami, entrer dans une maison de sa Base (ou sa mine) ne te renvoie plus dans ta propre Base'],
   ['1.96', 'Tables d’échange : mode vente à prix fixe, l’autre joueur achète en un clic (bouton « Acheter ») sans rien avoir à vendre'],
   ['1.97', 'Arène : on peut miser ses animaux (montures) ; le vainqueur les remporte, ils sont rendus si le combat est annulé'],
-  ['1.98', 'Son sur mobile réparé (iPhone : mode lecture choisi dès le départ, son relancé s’il reste bloqué) · Compte : changer son mot de passe']
+  ['1.98', 'Son sur mobile réparé (iPhone : mode lecture choisi dès le départ, son relancé s’il reste bloqué) · Compte : changer son mot de passe'],
+  ['1.99', 'Son sur iPhone : le jeu sort son son par un lecteur audio, comme une vidéo, pour ne plus être coupé par le bouton silencieux']
 ];
-const GAME_VERSION = '1.98'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.99'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -9621,14 +9622,20 @@ function setProfile(field, val) {
    ========================================================= */
 const AUDIO_KEY = 'arcaneIsles.audio.v1';
 const AU = Object.assign({music: 0.5, sfx: 0.7, mute: false}, loadJSON(AUDIO_KEY, {}));
-let actx = null, auMaster = null, musicBus = null, musicFade = null, sfxBus = null, noiseBuf = null, verb = null, auTimer = null;
+let actx = null, auMaster = null, musicBus = null, musicFade = null, sfxBus = null, noiseBuf = null, verb = null, auTimer = null, auEl = null, auTries = 0;
 // iPhone : le mode « lecture » doit être choisi AVANT de créer le son, sinon le bouton silencieux le coupe (1.98)
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 function audioInit() {
   if (actx) { if (actx.state === 'suspended' || actx.state === 'interrupted') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); } return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
   try { actx = new C({latencyHint: 'interactive'}); } catch (e) { try { actx = new C(); } catch (e2) { return; } }
-  auMaster = actx.createGain(); auMaster.connect(actx.destination);
+  auMaster = actx.createGain();
+  // iPhone : le bouton silencieux coupe le son « Web Audio » mais pas les vidéos ni la musique d'une page.
+  // On fait donc sortir tout le son du jeu par un lecteur audio classique (comme une vidéo) : il n'est plus coupé (1.99).
+  if ((IS_IOS || AU.stream) && actx.createMediaStreamDestination) {
+    try { const dst = actx.createMediaStreamDestination(); auMaster.connect(dst); auEl = new Audio(); auEl.setAttribute('playsinline', ''); auEl.autoplay = false; auEl.srcObject = dst.stream; auTries = 0; }
+    catch (e) { auEl = null; auMaster.connect(actx.destination); }
+  } else auMaster.connect(actx.destination);
   const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(auMaster);
   musicBus = actx.createGain(); musicFade = actx.createGain(); sfxBus = actx.createGain();
   musicFade.connect(musicBus); musicBus.connect(comp); sfxBus.connect(comp);
@@ -9642,10 +9649,11 @@ function audioInit() {
 }
 // son bloqué malgré le geste (iPhone après un appel, un écran verrouillé…) : on le recrée au geste suivant
 function audioReset() {
+  try { if (auEl) { auEl.pause(); auEl.srcObject = null; } } catch (e) {} auEl = null;
   try { if (actx) actx.close(); } catch (e) {}
   actx = null; MUS.style = null; MUS.fading = false;
 }
-function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; if (typeof silentEl !== 'undefined' && silentEl && AU.mute) silentEl.pause(); }
+function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; if (typeof silentEl !== 'undefined' && silentEl && AU.mute) silentEl.pause(); if (auEl && AU.mute) auEl.pause(); }
 function audioSave() { saveJSON(AUDIO_KEY, AU); audioApply(); }
 /* Débloquer le son sur mobile : Chrome (Android) et Safari (iPhone) n'autorisent le son qu'au moment où l'on
    LÈVE le doigt (touchend, click) ou au clavier, pas au simple contact (touchstart, pointerdown).
@@ -9668,8 +9676,13 @@ function audioUnlock() {
   }
   // un son vide joué pendant le geste finit de déverrouiller le son sur les vieux iPhone
   try { const src = actx.createBufferSource(); src.buffer = actx.createBuffer(1, 1, 22050); src.connect(actx.destination); src.start(0); } catch (e) {}
-  // iPhone sans navigator.audioSession : un son HTML silencieux en boucle fait ignorer le bouton silencieux
-  if (IS_IOS && !AU.mute) {
+  // le lecteur audio du jeu (iPhone) doit être lancé pendant un geste ; s'il refuse 3 fois, retour au son classique
+  if (auEl && !AU.mute && auEl.paused) {
+    const el = auEl, q = el.play();
+    if (q && q.catch) q.catch(() => { if (el === auEl && ++auTries >= 3 && auMaster) { try { auMaster.connect(actx.destination); } catch (e) {} auEl = null; } });
+  }
+  // iPhone sans lecteur : un son HTML silencieux en boucle fait ignorer le bouton silencieux
+  if (IS_IOS && !auEl && !AU.mute) {
     try { if (!silentEl) { silentEl = new Audio(silentWavUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto'; } if (silentEl.paused) { const q = silentEl.play(); if (q && q.catch) q.catch(() => {}); } } catch (e) {}
   }
 }
@@ -9678,7 +9691,7 @@ function audioUnlock() {
 // en revenant dans le jeu (appel, autre appli…), le son est relancé au prochain geste ; on le met en pause en arrière-plan
 document.addEventListener('visibilitychange', () => {
   if (!actx) return;
-  if (document.hidden) { if (silentEl) silentEl.pause(); }
+  if (document.hidden) { if (silentEl) silentEl.pause(); if (auEl) auEl.pause(); }
   else if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
 });
 window.addEventListener('pageshow', e => { if (e.persisted && actx && actx.state !== 'running') audioReset(); }); // retour arrière dans Safari
