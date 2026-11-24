@@ -88,4 +88,18 @@ class FriendsAndAccountTest extends TestCase
         // le pseudo est de nouveau libre
         $this->flushHeaders()->postJson('/api/register', ['pseudo' => 'Alice', 'password' => 'autre12'])->assertCreated();
     }
+
+    public function test_changer_son_mot_de_passe(): void
+    {
+        $a = $this->player('Alice');
+        $this->app['auth']->forgetGuards();
+        $other = $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'secret1'])->json('token'); // autre appareil
+        $this->as($a)->putJson('/api/account/password', ['current' => 'mauvais', 'password' => 'nouveau1'])->assertStatus(422)->assertJsonPath('message', 'Mot de passe actuel incorrect.');
+        $this->as($a)->putJson('/api/account/password', ['current' => 'secret1', 'password' => 'abc'])->assertStatus(422);
+        $this->as($a)->putJson('/api/account/password', ['current' => 'secret1', 'password' => 'nouveau1'])->assertOk();
+        $this->as($a)->getJson('/api/me')->assertOk(); // cet appareil reste connecté
+        $this->as($other)->getJson('/api/me')->assertStatus(401); // l'autre doit se reconnecter
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'secret1'])->assertStatus(422);
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'nouveau1'])->assertOk();
+    }
 }

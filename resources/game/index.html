@@ -4073,6 +4073,20 @@ async function mpFriendAct(a, b) {
   } catch (e) { toast('Impossible de joindre le serveur : vérifie ta connexion et réessaie', '#ff9a8b'); }
   finally { MP.frBusy = false; if (b.isConnected) { b.disabled = false; b.textContent = label; } MP.holdUntil = 0; mpLoadFriends(); }
 }
+async function changePassword() {
+  const v = id => ($(id) || {}).value || '', oldP = v('#pwOld'), np = v('#pwNew'), np2 = v('#pwNew2');
+  const msg = (t, ok) => { const e = $('#pwErr'); if (e) { e.textContent = t; e.style.color = ok ? '#1f8a4c' : '#c22a3a'; } };
+  if (!oldP) return msg('Entre ton mot de passe actuel');
+  if (np.length < 4) return msg('Nouveau mot de passe : 4 caractères minimum');
+  if (np !== np2) return msg('Les deux nouveaux mots de passe ne sont pas pareils');
+  const b = $('#pwGo'); if (b) b.disabled = true;
+  try {
+    const r = await api('PUT', '/account/password', {current: oldP, password: np});
+    if (!r.ok) msg(apiError(r.data));
+    else { ['#pwOld', '#pwNew', '#pwNew2'].forEach(id => { const e = $(id); if (e) e.value = ''; }); msg('Mot de passe changé ✓', true); toast('Mot de passe changé', '#7ee0a1'); }
+  } catch (e) { msg('Impossible de joindre le serveur. Réessaie.'); }
+  if (b) b.disabled = false;
+}
 async function deleteAccount() {
   const pw = ($('#delP') || {}).value || '', err = t => { const e = $('#delErr'); if (e) e.textContent = t; };
   if (!pw) return err('Entre ton mot de passe');
@@ -8127,7 +8141,7 @@ function renderPanel() {
     h += `<div class="item"><label for="auMusic"><b>Volume de la musique : <span id="auMusicV">${Math.round(AU.music * 100)} %</span></b></label><input id="auMusic" type="range" min="0" max="100" value="${Math.round(AU.music * 100)}" style="width:100%"></div>`;
     h += `<div class="item"><label for="auSfx"><b>Volume des bruitages : <span id="auSfxV">${Math.round(AU.sfx * 100)} %</span></b></label><input id="auSfx" type="range" min="0" max="100" value="${Math.round(AU.sfx * 100)}" style="width:100%"></div>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ${AU.mute ? 'red' : 'green'}" data-act="aumute">${AU.mute ? 'Son coupé — réactiver' : 'Couper le son (M)'}</button><button class="btn alt" data-act="autest">Tester un bruitage</button></div>`;
-    if (!actx) h += `<small>Le son démarre au premier clic ou à la première touche.</small>`;
+    h += `<small>État du son : <b>${!actx ? 'pas encore démarré (touche l’écran)' : actx.state === 'running' ? 'actif ✓' : 'bloqué — touche « Tester un bruitage »'}</b>${IS_IOS ? ' · Sur iPhone, monte aussi le volume avec les boutons du téléphone.' : ''}</small>`;
   } else if (panelOpen === 'sanctrent') {
     title.textContent = 'Louer le Sanctuaire';
     const left = sanctLeft();
@@ -8388,6 +8402,12 @@ function renderPanel() {
     h += `<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres 4K plus larges, soleil qui tourne avec lumière dorée, eau qui reflète le ciel, herbe deux fois plus dense qui bouge au vent, ombres de contact sous les personnages, brume de profondeur. « Élevés » : ombres fines, herbe dense, vagues fluides. « Normaux » : plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', 'Ultra (réalisme)'], ['haute', 'Élevés'], ['normal', 'Normaux']].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += `<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? 'Le pseudo et le mot de passe sont gardés.' : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
+    if (online && account) h += `<div class="item"><b>Changer de mot de passe</b><small>Tes autres appareils devront se reconnecter avec le nouveau mot de passe.</small>
+      <div class="field"><label for="pwOld">Mot de passe actuel</label><input id="pwOld" type="password" autocomplete="current-password" data-enter="#pwGo"></div>
+      <div class="field"><label for="pwNew">Nouveau mot de passe</label><input id="pwNew" type="password" autocomplete="new-password" data-enter="#pwGo" placeholder="4 caractères minimum"></div>
+      <div class="field"><label for="pwNew2">Confirmer le nouveau mot de passe</label><input id="pwNew2" type="password" autocomplete="new-password" data-enter="#pwGo"></div>
+      <div id="pwErr" role="status" style="font-weight:600;min-height:18px"></div>
+      <button class="btn green" id="pwGo" data-act="chpw" style="align-self:flex-start">Changer le mot de passe</button></div>`;
     if (online) h += delAsk ? `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Supprimer définitivement le compte ${esc(nm)} ?</b><small>Ton compte, ta partie, tes amis et tes objets en vente sont effacés du serveur. Cette action ne peut pas être annulée.</small><div class="field"><label for="delP">Mot de passe pour confirmer</label><input id="delP" type="password" autocomplete="current-password" data-enter="#delGo"></div><div id="delErr" style="color:#c22a3a;font-weight:600;min-height:18px"></div><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn red" id="delGo" data-act="delacc">Supprimer mon compte</button><button class="btn alt" data-act="delno">Annuler</button></div></div>`
       : `<div class="item" style="background:#fff0f0"><b>Supprimer le compte</b><small>Efface ton compte en ligne et ta partie du serveur, puis libère ton pseudo.</small><button class="btn red" data-act="delask" style="align-self:flex-start">Supprimer mon compte…</button></div>`;
   } else if (panelOpen === 'help') {
@@ -8467,6 +8487,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
+  else if (a === 'chpw') { changePassword(); return; }
   else if (['frreq', 'frsug', 'fradd', 'fracc', 'frdel', 'frjoin', 'fraccall', 'frdelall'].includes(a)) { mpFriendAct(a, b); return; }
   else if (a === 'mkall') { MKT.seller = null; renderPanel(); return; }
   else if (a === 'mktab') { MKT.tab = b.dataset.k; MKT.focus = null; renderPanel(); return; }
@@ -8488,7 +8509,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'hdeco') { if (MP.visit) return; const k = b.dataset.k; if (!houseStyle().deco[k] && !houseBuy('d:' + k, `la décoration « ${HOUSE_DECOS[k]} »`)) return; restyleHouse(st => { st.deco[k] = !st.deco[k]; }); return; }
   else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); if (v === (houseStyle().name || '')) return; if (v && !payHouse('un nouveau nom')) return; restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
-  else if (a === 'autest') { sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
+  else if (a === 'autest') { audioUnlock(); if (AU.mute) { AU.mute = false; audioSave(); } setTimeout(() => renderPanel(), 700); sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
   else if (a === 'opensanctrent') { openPanel('sanctrent'); return; }
   else if (a === 'gosanct') { travel('sanctuaire', 'dock', 'Sanctuaire des Montures'); return; }
@@ -9467,9 +9488,10 @@ const VERSIONS = [
   ['1.94', 'Table d’échange sur la Base : échange en tête-à-tête avec un ami invité dans ta Base'],
   ['1.95', 'Correction : invité chez un ami, entrer dans une maison de sa Base (ou sa mine) ne te renvoie plus dans ta propre Base'],
   ['1.96', 'Tables d’échange : mode vente à prix fixe, l’autre joueur achète en un clic (bouton « Acheter ») sans rien avoir à vendre'],
-  ['1.97', 'Arène : on peut miser ses animaux (montures) ; le vainqueur les remporte, ils sont rendus si le combat est annulé']
+  ['1.97', 'Arène : on peut miser ses animaux (montures) ; le vainqueur les remporte, ils sont rendus si le combat est annulé'],
+  ['1.98', 'Son sur mobile réparé (iPhone : mode lecture choisi dès le départ, son relancé s’il reste bloqué) · Compte : changer son mot de passe']
 ];
-const GAME_VERSION = '1.97'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.98'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -9599,11 +9621,13 @@ function setProfile(field, val) {
    ========================================================= */
 const AUDIO_KEY = 'arcaneIsles.audio.v1';
 const AU = Object.assign({music: 0.5, sfx: 0.7, mute: false}, loadJSON(AUDIO_KEY, {}));
-let actx = null, auMaster = null, musicBus = null, musicFade = null, sfxBus = null, noiseBuf = null, verb = null;
+let actx = null, auMaster = null, musicBus = null, musicFade = null, sfxBus = null, noiseBuf = null, verb = null, auTimer = null;
+// iPhone : le mode « lecture » doit être choisi AVANT de créer le son, sinon le bouton silencieux le coupe (1.98)
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 function audioInit() {
-  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  if (actx) { if (actx.state === 'suspended' || actx.state === 'interrupted') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); } return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-  try { actx = new C(); } catch (e) { return; }
+  try { actx = new C({latencyHint: 'interactive'}); } catch (e) { try { actx = new C(); } catch (e2) { return; } }
   auMaster = actx.createGain(); auMaster.connect(actx.destination);
   const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(auMaster);
   musicBus = actx.createGain(); musicFade = actx.createGain(); sfxBus = actx.createGain();
@@ -9614,7 +9638,12 @@ function audioInit() {
   verb = actx.createConvolver(); verb.buffer = ir; const vg = actx.createGain(); vg.gain.value = 0.3; verb.connect(vg); vg.connect(comp);
   noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   audioApply();
-  setInterval(musicTick, 50);
+  if (!auTimer) auTimer = setInterval(musicTick, 50);
+}
+// son bloqué malgré le geste (iPhone après un appel, un écran verrouillé…) : on le recrée au geste suivant
+function audioReset() {
+  try { if (actx) actx.close(); } catch (e) {}
+  actx = null; MUS.style = null; MUS.fading = false;
 }
 function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; if (typeof silentEl !== 'undefined' && silentEl && AU.mute) silentEl.pause(); }
 function audioSave() { saveJSON(AUDIO_KEY, AU); audioApply(); }
@@ -9633,11 +9662,14 @@ function silentWavUrl() { // 0,5 s de silence (WAV 8 kHz, 8 bits) fabriqué sur 
 function audioUnlock() {
   audioInit(); if (!actx) return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
+  if (actx.state !== 'running') {
+    const c = actx, p = c.resume(); if (p && p.catch) p.catch(() => {});
+    setTimeout(() => { if (actx === c && c.state !== 'running' && !document.hidden) audioReset(); }, 600);
+  }
   // un son vide joué pendant le geste finit de déverrouiller le son sur les vieux iPhone
   try { const src = actx.createBufferSource(); src.buffer = actx.createBuffer(1, 1, 22050); src.connect(actx.destination); src.start(0); } catch (e) {}
   // iPhone sans navigator.audioSession : un son HTML silencieux en boucle fait ignorer le bouton silencieux
-  if (IS_IOS && !navigator.audioSession && !AU.mute) {
+  if (IS_IOS && !AU.mute) {
     try { if (!silentEl) { silentEl = new Audio(silentWavUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto'; } if (silentEl.paused) { const q = silentEl.play(); if (q && q.catch) q.catch(() => {}); } } catch (e) {}
   }
 }
@@ -9649,6 +9681,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (silentEl) silentEl.pause(); }
   else if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
 });
+window.addEventListener('pageshow', e => { if (e.persisted && actx && actx.state !== 'running') audioReset(); }); // retour arrière dans Safari
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function tone(freq, dur, o) {
   o = o || {}; if (!actx) return;
@@ -9820,7 +9853,7 @@ function musicTick() {
   if (want !== MUS.style && !MUS.fading) {
     MUS.fading = true; const now = actx.currentTime;
     musicFade.gain.cancelScheduledValues(now); musicFade.gain.setValueAtTime(musicFade.gain.value, now); musicFade.gain.linearRampToValueAtTime(0, now + (MUS.style ? 0.8 : 0.05));
-    setTimeout(() => { MUS.style = want; MUS.step = 0; MUS.motif = null; MUS.next = actx.currentTime + 0.05; const n2 = actx.currentTime; musicFade.gain.setValueAtTime(0, n2); musicFade.gain.linearRampToValueAtTime(1, n2 + 1.2); MUS.fading = false; if (panelOpen === 'sound') renderPanel(); }, MUS.style ? 850 : 60);
+    setTimeout(() => { if (!actx) { MUS.fading = false; return; } MUS.style = want; MUS.step = 0; MUS.motif = null; MUS.next = actx.currentTime + 0.05; const n2 = actx.currentTime; musicFade.gain.setValueAtTime(0, n2); musicFade.gain.linearRampToValueAtTime(1, n2 + 1.2); MUS.fading = false; if (panelOpen === 'sound') renderPanel(); }, MUS.style ? 850 : 60);
   }
   const st = STYLES[MUS.style]; if (!st || MUS.fading || AU.music <= 0 || AU.mute) { if (st) MUS.next = actx.currentTime + 0.05; return; }
   while (MUS.next < actx.currentTime + 0.25) { scheduleStep(st, MUS.step, MUS.next); MUS.next += 60 / st.bpm / 4; MUS.step++; }

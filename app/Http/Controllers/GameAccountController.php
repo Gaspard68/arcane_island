@@ -140,6 +140,28 @@ class GameAccountController extends Controller
     }
 
     /** Supprimer définitivement son compte (et sa partie), après avoir confirmé son mot de passe. */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'current' => ['required', 'string', 'max:100'],
+            'password' => ['required', 'string', 'min:4', 'max:100'],
+        ], [
+            'current.required' => 'Entre ton mot de passe actuel',
+            'password.required' => 'Entre un nouveau mot de passe',
+            'password.min' => 'Nouveau mot de passe : 4 caractères minimum',
+        ]);
+        $user = $request->user();
+        if (! Hash::check($data['current'], $user->password)) {
+            return response()->json(['message' => 'Mot de passe actuel incorrect.'], 422);
+        }
+        $user->password = $data['password'];
+        $user->save();
+        // les autres appareils devront se reconnecter avec le nouveau mot de passe ; celui-ci reste connecté
+        $user->tokens()->where('id', '!=', $user->currentAccessToken()->id)->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
     public function destroy(Request $request): JsonResponse
     {
         $data = $request->validate(['password' => ['required', 'string']]);

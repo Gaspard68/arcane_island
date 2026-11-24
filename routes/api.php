@@ -25,6 +25,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');
     Route::post('/logout', [GameAccountController::class, 'logout']);
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
+    Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
     Route::middleware('throttle:market')->group(function () {
