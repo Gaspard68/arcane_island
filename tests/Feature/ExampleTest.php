@@ -16,4 +16,13 @@ class ExampleTest extends TestCase
 
         $response->assertStatus(200);
     }
+
+    public function test_la_version_du_jeu_a_un_nom_et_correspond_a_la_derniere_ligne_de_l_historique(): void
+    {
+        $html = file_get_contents(resource_path('game/index.html'));
+        preg_match_all("/\\['(\\d+\\.\\d+)', '/", $html, $all);
+        $this->get('/version')->assertOk()
+            ->assertJsonPath('version', md5($html))
+            ->assertJsonPath('name', end($all[1]));
+    }
 }

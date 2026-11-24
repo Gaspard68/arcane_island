@@ -13,9 +13,13 @@ Route::get('/', function () {
     ]);
 });
 
-// Version du jeu (empreinte du fichier) : le jeu l'interroge régulièrement
+// Version du jeu (empreinte du fichier + nom comme « 1.50 ») : le jeu l'interroge régulièrement
 // pour proposer la nouvelle version aux joueurs connectés.
 Route::get('/version', function () {
-    return response()->json(['version' => md5_file(resource_path('game/index.html'))])
+    $file = resource_path('game/index.html');
+    // nom de version lisible (1.0, 1.1…), écrit dans le jeu : const GAME_VERSION = '…'
+    preg_match("/const GAME_VERSION = '([0-9.]+)'/", file_get_contents($file), $m);
+
+    return response()->json(['version' => md5_file($file), 'name' => $m[1] ?? null])
         ->header('Cache-Control', 'no-store');
 });

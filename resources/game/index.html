@@ -5605,7 +5605,7 @@ function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $
 function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()) runCommand(v); }
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
-$('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
+$('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
   .map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
 $('#chatChips').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); const c = b.dataset.c; if (c.endsWith(' ')) { const i = $('#chatInput'); i.value = c; i.focus(); } else { $('#chatInput').value = c; sendChat(); } });
 function resolveGive(q) {
@@ -5701,6 +5701,11 @@ function runCommand(raw) {
     if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
     if (panelOpen === 'build') renderPanel();
     log(`Maison terminée : les ${HOUSE_PARTS.length} étapes sont construites.`, '#7ee0a1'); toast('Ta maison est terminée !', '#7ee0a1'); } }
+  else if (c === '/version' || c === '/versions') {
+    log(`Arcane Island — version ${GAME_VERSION} : ${VERSIONS[VERSIONS.length - 1][1]}`, '#ffe27a');
+    VERSIONS.slice(-4, -1).reverse().forEach(([v, t]) => log(`${v} : ${t}`, '#c9bfff'));
+    log('Tout l’historique : Compte → Historique des versions', '#9fb0d0');
+  }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
   else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
   else if (c === '/jour') { setTimeMode('day'); return; }
@@ -6815,6 +6820,9 @@ function renderPanel() {
       });
       h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(HOUSE_DECOS).map(([k, n]) => `<button class="btn ${ST.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="hdeco" data-k="${k}" aria-pressed="${!!ST.deco[k]}">${ST.deco[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
     }
+  } else if (panelOpen === 'versions') {
+    title.textContent = `Versions d’Arcane Island (actuelle : ${GAME_VERSION})`;
+    h += '<div class="grid" style="grid-template-columns:1fr">' + VERSIONS.slice().reverse().map(([v, t], i) => `<div class="item" style="${i === 0 ? 'border-width:3px;background:#fff7d6' : ''}"><b>${v}${i === 0 ? ' — version actuelle' : ''}</b><small>${esc(t)}</small></div>`).join('') + '</div>';
   } else if (panelOpen === 'mp') {
     title.textContent = 'Multijoueur';
     h += mpPanel();
@@ -6867,6 +6875,7 @@ function renderPanel() {
     const nm = account || 'Invité', mounts = allMounts().length;
     h += `<div class="item"><b>${nm}</b><small>${online ? 'Compte en ligne : ta partie est sauvegardée sur le serveur, accessible depuis n’importe quel appareil' : account ? 'Compte enregistré sur cet appareil' : 'Partie invité enregistrée sur cet appareil (crée un compte pour la retrouver partout)'}</small><small>Niveau ${S.level} · ${fmtG(S.gold)} $ · ${S.weapons.length} arme${S.weapons.length > 1 ? 's' : ''} · ${mounts} monture${mounts > 1 ? 's' : ''} · ${Object.keys(S.done).length} quête${Object.keys(S.done).length > 1 ? 's' : ''} terminée${Object.keys(S.done).length > 1 ? 's' : ''}</small></div>`;
     if (online) h += `<div class="item" style="background:${SYNC.error ? '#fff0f0' : '#eafbe9'}"><b>${SYNC.error ? '⚠ ' + SYNC.error : '✓ Sauvegarde en ligne'}</b><small>${SYNC.lastOk ? `Dernier envoi au serveur : il y a ${fmtRealTime(Date.now() - SYNC.lastOk)}` : 'Ta partie est envoyée automatiquement au serveur toutes les quelques secondes.'}</small><button class="btn alt" data-act="syncnow">Sauvegarder maintenant</button></div>`;
+    h += `<div class="item"><b>Version du jeu : ${GAME_VERSION}</b><small>${esc(VERSIONS[VERSIONS.length - 1][1])}</small><button class="btn alt" data-act="versions" style="align-self:flex-start">Historique des versions</button></div>`;
     h += `<button class="btn" data-act="openprofile" style="align-self:flex-start">Personnaliser mon profil (photo)</button>`;
     { const lp = levelPrice(), can = S.gold >= lp, pl = packsLeft(), canP = S.gold >= LEVEL_PACK.price && pl > 0; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Acheter un niveau</b><small>Niveau actuel : ${S.level} · niveaux déjà achetés : ${S.lvlBought || 0}</small><small>Prix : 10 000 $ → 50 000 $ → 100 000 $ → 500 000 $ → 1 000 000 $ (puis reste à 1 000 000 $)</small><button class="btn" data-act="buylevel" ${can ? '' : 'disabled'}>Acheter le niveau ${S.level + 1} — ${fmtG(lp)} $</button>${S.gold < lp ? `<small style="color:#c22a3a">Il te manque ${fmtG(lp - S.gold)} $</small>` : ''}<button class="btn alt" data-act="buypack" ${canP ? '' : 'disabled'} style="margin-top:6px">Lot de 5 niveaux (→ niveau ${S.level + 5}) — ${fmtG(LEVEL_PACK.price)} $</button><small>Lots restants aujourd’hui : <b>${pl}/5</b> (remis à zéro à minuit)</small>${pl > 0 && S.gold < LEVEL_PACK.price ? `<small style="color:#c22a3a">Il te manque ${fmtG(LEVEL_PACK.price - S.gold)} $ pour le lot</small>` : ''}<small>Aucune limite de niveau.</small></div>`; }
     if (!account) h += `<div class="item" style="background:#eaf6ff;border-width:3px"><b>Transformer en compte normal</b><small>Ta partie d’invité (niveau, argent, armes, montures, quêtes…) est gardée et rangée dans un vrai compte avec pseudo et mot de passe. Tu pourras t’y reconnecter depuis l’écran d’accueil.</small>
@@ -6892,6 +6901,7 @@ function renderPanel() {
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
+    <div class="item"><b>Versions du jeu</b><small>Chaque mise à jour a un numéro (1.0, 1.1, 1.2…). Ta version et l’historique des nouveautés : panneau Compte → « Historique des versions », ou la commande /version.</small></div>
     <div class="item"><b>Mini-carte</b><small>Flèche blanche : toi · points bleus : les autres joueurs de ta session · points rouges : les monstres · points verts : les PNJ · carrés orange : les maisons · formes grises : les structures (pontons, mine, stands, tables, fontaine, coffre…) · carrés violets : les portails · étoile dorée : un mini-jeu caché. <b>Clique (ou touche) la mini-carte</b> pour l’ouvrir en grand : elle montre aussi les arbres, les rochers, les filons de minerai et les noms. Tant que la grande carte est ouverte, tu ne bouges pas et les monstres ne peuvent pas te toucher (Échap ou Fermer pour revenir).</small></div>
     <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (45 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes, l’ancien reste valable 15 minutes de plus) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une fois dans la même session, « Aller le voir » t’emmène dans le monde d’un joueur. Les sessions où il n’y a plus personne sont supprimées. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
     <div class="item"><b>Arène entre joueurs</b><small>Sur l’île Arène, mise de l’argent, de la force et/ou un objet pour entrer dans le combat contre les joueurs de ta session. Dès que deux joueurs ont misé, le combat commence (5 s). Le dernier debout remporte toutes les mises. Si un combattant se déconnecte, le combat est annulé et chacun récupère sa mise ; quitter l’île en plein combat compte comme un abandon. On ne peut se battre entre joueurs que là.</small></div>
@@ -6945,6 +6955,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
   else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok'].includes(a)) { mpAct(a, b); return; }
+  else if (a === 'versions') { openPanel('versions'); return; }
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
@@ -7809,6 +7820,64 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 /* =========================================================
+   VERSIONS DU JEU (1.0, 1.1, 1.2…) : à chaque mise à jour, ajouter une ligne
+   en bas de la liste ; la dernière ligne est la version actuelle.
+   ========================================================= */
+const VERSIONS = [
+  ['1.0', 'Première version : îles, armes, magie, montures, quêtes, mini-jeux'],
+  ['1.1', 'Île Arène au décor chaotique'],
+  ['1.2', 'Panneau « nouvelle version disponible »'],
+  ['1.3', 'Vrais comptes en ligne : ta partie depuis n’importe quel appareil'],
+  ['1.4', 'Goku et Vegeta : toutes les transformations'],
+  ['1.5', 'Personnages spéciaux à 1 000 $, transformations et commandes sur mobile'],
+  ['1.6', 'Cycle jour et nuit'],
+  ['1.7', 'Commandes pour mettre le jour ou la nuit'],
+  ['1.8', 'Correction : les tenues ne se perdent plus après une mise à jour'],
+  ['1.9', 'Transformations : bonus de vitesse'],
+  ['1.10', 'Transformations : vitesse jusqu’à +35 %'],
+  ['1.11', 'Attaques spéciales des armes avec leur tenue'],
+  ['1.12', '16 PNJ avec maisons visitables, maison personnalisable'],
+  ['1.13', 'Grande mine et intérieur de maison personnalisable'],
+  ['1.14', 'Modèles 3D des armes dans l’inventaire'],
+  ['1.15', 'Nouvelle arme : le Disque'],
+  ['1.16', 'Disque : il quitte la main quand on le lance'],
+  ['1.17', 'Disque : seulement dans les trésors (5 %)'],
+  ['1.18', 'Dégâts affichés sous chaque arme'],
+  ['1.19', 'Disque : casse les minerais et rebondit dessus'],
+  ['1.20', 'Disque : +10 % par rebond, minerais cassés au retour'],
+  ['1.21', 'Disque : dégâts −35 %'],
+  ['1.22', 'Minerais rares : plus de coups pour les casser'],
+  ['1.23', 'Disque : tourne autour des animaux et les immobilise'],
+  ['1.24', 'Commande test /maisonfinie'],
+  ['1.25', 'Le coffre est rangé dans la maison'],
+  ['1.26', 'Maison à 5 pièces personnalisables'],
+  ['1.27', 'Potions dans le coffre ; recharge du Disque'],
+  ['1.28', 'Disque : la transformation multiplie le bonus'],
+  ['1.29', 'Disque : coupe les arbres et passe au travers'],
+  ['1.30', 'Disque : le coup circulaire coupe les arbres'],
+  ['1.31', 'Disque : seulement les 3 arbres les plus proches'],
+  ['1.32', 'Île Informatique : vaisseau spatial'],
+  ['1.33', 'Grimoire du Néant : réussir 2 fois chaque mini-jeu'],
+  ['1.34', 'Grimoire du Néant : niveau 200 minimum'],
+  ['1.35', 'Commande test /minijeux'],
+  ['1.36', '2 mondes sous-marins ; Grimoire : 10 victoires sur le Roi Titan'],
+  ['1.37', 'Bateau des cinématiques en forme de galion'],
+  ['1.38', 'Chiffres sur la barre d’XP'],
+  ['1.39', 'Sanctuaire : la licorne s’envole'],
+  ['1.40', 'Vue à la première personne'],
+  ['1.41', '1re personne : tourner avec les flèches'],
+  ['1.42', 'Île du Commerce : marché entre joueurs'],
+  ['1.43', 'Multijoueur : sessions, chat, arène avec mises, échanges, amis'],
+  ['1.44', 'Multijoueur en temps réel (WebSockets)'],
+  ['1.45', 'Mobile réorganisé : barre d’outils en bas'],
+  ['1.46', 'Mini-carte en couleurs'],
+  ['1.47', 'Grande carte au clic sur la mini-carte'],
+  ['1.48', 'Son sur mobile'],
+  ['1.49', 'Rejoindre un ami plus facilement ; sessions vides supprimées'],
+  ['1.50', 'Numéros de version (Compte ou /version)']
+];
+const GAME_VERSION = '1.50'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+/* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
    ========================================================= */
@@ -7818,13 +7887,14 @@ async function checkVersion() {
   if (location.protocol === 'file:') return;
   try {
     const r = await fetch('/version', {cache: 'no-store'}); if (!r.ok) return;
-    const v = (await r.json()).version; if (!v) return;
+    const j = await r.json(), v = j.version; if (!v) return;
     if (!gameVersion) { gameVersion = v; return; }
-    if (v !== gameVersion && running && !updateShown) showUpdatePanel();
+    if (v !== gameVersion && running && !updateShown) showUpdatePanel(j.name);
   } catch (e) {}
 }
-function showUpdatePanel() {
+function showUpdatePanel(name) {
   updateShown = true; const el = $('#updPanel'); el.style.display = 'flex'; sfx('item');
+  if (name && name !== GAME_VERSION) el.querySelector('span').textContent = `✨ La version ${name} d’Arcane Island est disponible ! (tu as la ${GAME_VERSION})`;
 }
 function applyUpdate() {
   const el = $('#updPanel'); el.querySelector('button').textContent = 'Mise à jour…'; el.querySelector('button').disabled = true;
