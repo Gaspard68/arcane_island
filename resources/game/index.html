@@ -8782,7 +8782,7 @@ window.addEventListener('resize', resize); resize();
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = 0; for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
-function tryJump() { if (busy() || player.dying) return; if (player.riding && mountObj && mountObj.def.fly) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V; sfx('swing', 0.05); } }
+function tryJump() { if (busy() || player.dying) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
@@ -8858,7 +8858,7 @@ function update(dt) {
   playerGroup.position.copy(player.pos);
   playerGroup.position.y = (fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0) + (player.jy || 0);
   playerGroup.rotation.y = player.rot;
-  if (player.riding) { mountObj.anim(time, moving, fly); P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
+  if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : 0; /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
   else if ((player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
@@ -9148,9 +9148,10 @@ const VERSIONS = [
   ['1.79', 'Île du Dragon : la vue de haut est la même que sur les autres îles (la vue du dragon reste au choix avec V)'],
   ['1.80', 'Les autres joueurs voient le halo Super Saiyan ; on peut sauter (X, Maj ou bouton Saut) et monter sur les rochers'],
   ['1.81', 'Espace sert maintenant à sauter ; on attaque avec le clic ou X'],
-  ['1.82', 'Garder Espace (ou le bouton Saut) enfoncé fait sauter en boucle']
+  ['1.82', 'Garder Espace (ou le bouton Saut) enfoncé fait sauter en boucle'],
+  ['1.83', 'Les montures sautent avec toi (même celles qui volent), un peu plus haut']
 ];
-const GAME_VERSION = '1.82'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.83'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
