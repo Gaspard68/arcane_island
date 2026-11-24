@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -33,6 +34,8 @@ class MultiplayerController extends Controller
 
     private const COUNTDOWN_MS = 5_000;
 
+    public const EMPTY_AFTER_MS = 300_000;    // session sans personne depuis 5 min = supprimée
+
     private const ARENA = 'arene';
 
     private const COMMERCE = 'commerce';
@@ -43,7 +46,7 @@ class MultiplayerController extends Controller
 
     public static function nowMs(): int
     {
-        return (int) floor(microtime(true) * 1000);
+        return (int) now()->getTimestampMs();
     }
 
     private function newCode(): string
@@ -81,12 +84,42 @@ class MultiplayerController extends Controller
             $s = $this->createSession($user);
             $user->forceFill(['mp_session_id' => $s->id])->save();
         }
-        if (now()->greaterThan($s->code_expires_at)) {
-            DB::table('mp_sessions')->where('id', $s->id)->update(['code' => $this->newCode(), 'code_expires_at' => now()->addMinutes(self::CODE_TTL_MIN)]);
-            $s = DB::table('mp_sessions')->find($s->id);
+
+        return now()->greaterThan($s->code_expires_at) ? $this->refreshCode($s) : $s;
+    }
+
+    /** Nouveau code toutes les 15 min ; l'ancien reste valable 15 min de plus (un ami vient peut-être de le recevoir). */
+    private function refreshCode(object $s): object
+    {
+        $stillFresh = now()->lessThan(Carbon::parse($s->code_expires_at)->addMinutes(self::CODE_TTL_MIN));
+        DB::table('mp_sessions')->where('id', $s->id)->update(['prev_code' => $stillFresh ? $s->code : null, 'code' => $this->newCode(), 'code_expires_at' => now()->addMinutes(self::CODE_TTL_MIN)]);
+
+        return DB::table('mp_sessions')->find($s->id);
+    }
+
+    /**
+     * Supprime les sessions où il n'y a plus personne depuis 5 min. On garde celles qui contiennent encore
+     * quelque chose à un joueur (objet en vente, mise ou gain d'arène pas récupéré, échange pas appliqué).
+     */
+    public function pruneEmptySessions(): int
+    {
+        $cut = self::nowMs() - self::EMPTY_AFTER_MS;
+        $busy = DB::table('mp_presence')->where('seen_at', '>', $cut)->distinct()->pluck('session_id');
+        $ids = DB::table('mp_sessions')->where('created_at', '<', now()->subMinutes(5))->whereNotIn('id', $busy)->limit(200)->pluck('id');
+        $n = 0;
+        foreach ($ids as $id) {
+            $keep = DB::table('market_listings')->where('session_id', $id)->where('status', 'active')->exists()
+                || DB::table('arena_rounds')->where('session_id', $id)->whereIn('status', ['waiting', 'fighting'])->exists()
+                || DB::table('arena_entries')->join('arena_rounds', 'arena_rounds.id', '=', 'arena_entries.round_id')->where('arena_rounds.session_id', $id)
+                    ->whereIn('arena_entries.result', ['refund', 'win'])->where('arena_entries.claimed', false)->exists()
+                || DB::table('mp_trades')->where('session_id', $id)->where('status', 'done')->where(fn ($q) => $q->where('a_applied', false)->orWhere('b_applied', false))->exists();
+            if (! $keep) {
+                DB::table('mp_sessions')->where('id', $id)->delete(); // les joueurs rattachés en recevront une nouvelle à leur retour
+                $n++;
+            }
         }
 
-        return $s;
+        return $n;
     }
 
     private function onlineCount(int $sessionId, ?int $exceptUser = null): int
@@ -123,9 +156,11 @@ class MultiplayerController extends Controller
     public function sessions(Request $request): JsonResponse
     {
         $me = $request->user();
+        $this->pruneEmptySessions();
         $mine = $this->sessionOf($me);
         $list = DB::table('mp_sessions')->where('public_at', '<=', now())->orderByDesc('id')->limit(100)->get()
             ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id])
+            ->filter(fn ($x) => $x['online'] > 0 || $x['mine']) // pas de session vide dans la liste
             ->sortByDesc('online')->values()->take(30);
 
         return response()->json(['sessions' => $list, 'current' => $this->sessionInfo($mine, $me)]);
@@ -147,9 +182,16 @@ class MultiplayerController extends Controller
         $data = $request->validate(['code' => ['nullable', 'string', 'max:12'], 'id' => ['nullable', 'integer']]);
         $me = $request->user();
         if (! empty($data['code'])) {
-            $s = DB::table('mp_sessions')->where('code', strtoupper(trim($data['code'])))->where('code_expires_at', '>', now())->first();
+            // code tapé : majuscules, sans espaces ni tirets
+            $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $data['code']));
+            $s = DB::table('mp_sessions')->where('code', $code)->first();
+            if ($s && now()->greaterThan($s->code_expires_at)) {
+                $s = $this->refreshCode($s); // personne n'était là pour changer le code : on le fait maintenant
+                $s = $s->code === $code || $s->prev_code === $code ? $s : null;
+            }
+            $s = $s ?: DB::table('mp_sessions')->where('prev_code', $code)->where('code_expires_at', '>', now())->first();
             if (! $s) {
-                return response()->json(['message' => 'Code inconnu ou expiré (il change toutes les 15 minutes).'], 404);
+                return response()->json(['message' => 'Code inconnu ou expiré : demande le code affiché en ce moment dans le panneau Multijoueur de ton ami (il change toutes les 15 minutes), ou ajoute-le en ami pour rejoindre sa session d’un bouton.'], 404);
             }
         } else {
             $s = DB::table('mp_sessions')->where('id', $data['id'] ?? 0)->where('public_at', '<=', now())->first();
@@ -315,6 +357,7 @@ class MultiplayerController extends Controller
             DB::table('mp_presence')->where('seen_at', '<', $now - 3_600_000)->delete();
             DB::table('mp_messages')->where('created_at', '<', now()->subDay())->delete();
             DB::table('mp_events')->where('created_at', '<', now()->subHour())->delete();
+            $this->pruneEmptySessions();
         }
 
         $players = DB::table('mp_presence')->where('session_id', $s->id)->where('user_id', '!=', $me->id)

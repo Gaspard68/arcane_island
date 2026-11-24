@@ -51,13 +51,21 @@ class MultiplayerTest extends TestCase
         $this->as($a)->postJson('/api/mp/chat', ['text' => 'Salut <b>Bob</b> !'])->assertCreated();
         $this->sync($b, 'plaines')->assertJsonPath('chat.0.pseudo', 'Alice')->assertJsonPath('chat.0.text', 'Salut <b>Bob</b> !');
 
-        // le code change toutes les 15 minutes
+        // le code change toutes les 15 minutes ; l'ancien reste valable 15 min de plus, puis il est refusé
+        $this->as($b)->postJson('/api/mp/sessions')->assertOk(); // Bob part dans sa propre session
         $this->travel(16)->minutes();
+        $newCode = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->assertNotSame($s['code'], $newCode);
+        $this->as($b)->postJson('/api/mp/join', ['code' => ' '.strtolower($s['code']).' '])->assertOk()->assertJsonPath('session.id', $s['id']);
+        $this->as($b)->postJson('/api/mp/sessions')->assertOk();
+        $this->travel(16)->minutes();
+        $this->as($a)->postJson('/api/mp/hello');
         $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertStatus(404);
-        $this->assertNotSame($s['code'], $this->as($a)->postJson('/api/mp/hello')->json('session.code'));
+        $this->travel(-32)->minutes();
 
         // publique au bout d'une heure
-        $this->travel(50)->minutes();
+        $this->travel(61)->minutes();
+        $this->sync($a, 'plaines'); // Alice est là : la session n'est pas vide
         $this->as($a)->getJson('/api/mp/sessions')->assertJsonPath('current.public', true)->assertJsonPath('sessions.0.id', $s['id']);
     }
 
@@ -162,5 +170,36 @@ class MultiplayerTest extends TestCase
         }
         $this->as($a)->putJson('/api/save', ['save' => ['level' => 2], 'saved_at' => 5])->assertOk();
         $this->as($a)->postJson('/api/mp/chat', ['text' => 'toujours là'])->assertCreated();
+    }
+
+    public function test_les_sessions_vides_sont_supprimees(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $sa = $this->as($a)->postJson('/api/mp/hello')->json('session.id');
+        $sb = $this->as($b)->postJson('/api/mp/hello')->json('session.id');
+        $this->sync($a, 'plaines');
+        $this->sync($b, 'commerce');
+        $this->as($b)->postJson('/api/market', ['kind' => 'ore', 'key' => 'fer', 'qty' => 3, 'gold' => 5, 'power' => 0])->assertCreated();
+
+        // 6 minutes plus tard, Alice est toujours là, Bob est parti en laissant un objet en vente
+        $this->travel(6)->minutes();
+        $this->sync($a, 'plaines');
+        $this->assertSame(0, app(\App\Http\Controllers\MultiplayerController::class)->pruneEmptySessions());
+        $this->assertDatabaseHas('mp_sessions', ['id' => $sa]);
+        $this->assertDatabaseHas('mp_sessions', ['id' => $sb]); // gardée : l'objet de Bob y est encore
+
+        // une fois l'objet rendu, la session vide de Bob est supprimée ; Bob en reçoit une nouvelle en revenant
+        $this->as($b)->postJson('/api/market/close')->assertJsonPath('returned.0.key', 'fer');
+        $this->assertSame(1, app(\App\Http\Controllers\MultiplayerController::class)->pruneEmptySessions());
+        $this->assertDatabaseMissing('mp_sessions', ['id' => $sb]);
+        $this->assertNotSame($sb, $this->as($b)->postJson('/api/mp/hello')->json('session.id'));
+
+        // les sessions vides n'apparaissent pas dans la liste
+        $this->travel(61)->minutes();
+        $this->sync($a, 'plaines');
+        $ids = collect($this->as($a)->getJson('/api/mp/sessions')->json('sessions'))->pluck('id');
+        $this->assertTrue($ids->contains($sa));
+        $this->assertCount(1, $ids);
     }
 }
