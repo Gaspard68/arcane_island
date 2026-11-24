@@ -6459,6 +6459,14 @@ function sellMount(uid) {
   const v = mountValue(found.type); S.gold += v.gold; S.res.bois += v.bois; S.res.pierre += v.pierre;
   toast(`Vendu : ${MOUNTS[found.type].name} → +${fmt(v.gold)} $ · +${v.bois} bois · +${v.pierre} pierre`, '#ffc933'); refreshHud(true); persist();
 }
+function sellAllMounts() {
+  if (!canSell()) { toast('Vente à la forge d’une île principale ou à la Base'); return; }
+  const keep = S.selMount, tot = {gold: 0, bois: 0, pierre: 0}; let n = 0;
+  S.boxes.forEach((b, bi) => { S.boxes[bi] = b.filter(m => { if (m.uid === keep) return true; const v = mountValue(m.type); tot.gold += v.gold; tot.bois += v.bois; tot.pierre += v.pierre; n++; return false; }); });
+  if (!n) return;
+  S.gold += tot.gold; S.res.bois += tot.bois; S.res.pierre += tot.pierre;
+  sfx('coin'); toast(`${n} monture${n > 1 ? 's' : ''} vendue${n > 1 ? 's' : ''} → +${fmt(tot.gold)} $ · +${fmt(tot.bois)} bois · +${fmt(tot.pierre)} pierre`, '#ffc933'); refreshHud(true); persist();
+}
 function sellWeapon(id, L, n) {
   const st = wStock(id), have = st[L] || 0; n = Math.min(n, have); if (n <= 0) return;
   const total = Object.values(st).reduce((a, b) => a + b, 0);
@@ -8205,7 +8213,7 @@ function convertGuest() {
   log(`Compte créé : ${u}. Ta partie est sauvegardée dans ce compte.`, '#7ee0a1'); toast(`Bienvenue, ${u} ! Compte créé`, '#7ee0a1');
   renderPanel();
 }
-let delAsk = false, resetAsk = false, giveLvl = 1, lvlCombo = 0, cmdFilter = '', relAsk = false, sellAsk = null, sellMountAsk = null;
+let delAsk = false, resetAsk = false, giveLvl = 1, lvlCombo = 0, cmdFilter = '', relAsk = false, sellAsk = null, sellMountAsk = null, sellAllMAsk = false;
 const UNI_ORDER = BOAT_DESTS.map(id => WORLDS[id].uni).filter((u, i, a) => !WORLDS[BOAT_DESTS[i]].boss && a.indexOf(u) === i);
 const UNI_LABEL = Object.assign({all: 'Outils (toutes les forges)', quete: 'Récompenses de quête et de boss', boss: 'Île du boss'}, Object.fromEntries(Object.entries(UNIVERSES).map(([k, u]) => [k, u.name])));
 function mountUni(id) { for (const w of Object.values(WORLDS)) { if (w.boss === id) return 'boss'; if ((w.enemies || []).includes(id) || Object.keys(w.extra || {}).includes(id) || w.tame === id) return w.uni; } return 'origine'; }
@@ -8216,7 +8224,7 @@ function resetAccount() {
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
-function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false;  panelOpen = null; $('#panelWrap').style.display = 'none'; }
+function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
@@ -8289,6 +8297,12 @@ function renderPanel() {
         else h += `<div class="mslot"></div>`;
       }
       h += '</div></div>';
+    }
+    { // vendre d'un coup toutes les montures des boîtes, sauf celle qui est équipée (celles du Sanctuaire et du coffre ne sont pas touchées)
+      const others = allMounts().filter(o => o.m.uid !== S.selMount), tot = others.reduce((a, o) => { const v = mountValue(o.m.type); a.gold += v.gold; a.bois += v.bois; a.pierre += v.pierre; return a; }, {gold: 0, bois: 0, pierre: 0});
+      const eq = findMount(S.selMount);
+      if (sellAllMAsk && others.length) h += `<div class="item" style="background:#ffe1e1;border-width:3px"><b>Vendre ${others.length} monture${others.length > 1 ? 's' : ''} ?</b><small>Toutes les montures de tes boîtes partent pour toujours${eq ? `, sauf <b>${MOUNTS[eq.type].name}</b> (équipée)` : ''}. Celles du Sanctuaire et du coffre de la Base sont gardées.</small><small>Tu reçois <b>${fmt(tot.gold)} $</b>, <b>${fmt(tot.bois)} bois</b> et <b>${fmt(tot.pierre)} pierre</b>.</small>${canSell() ? '' : '<small style="color:#c22a3a">Vente possible seulement à la forge d’une île principale ou à la Base.</small>'}<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn red" data-act="msellall" ${canSell() ? '' : 'disabled'}>Oui, tout vendre</button><button class="btn alt" data-act="msellallno">Annuler</button></div></div>`;
+      else h += `<div class="item"><b>Vendre toutes les montures</b><small>${others.length ? `${others.length} monture${others.length > 1 ? 's' : ''} à vendre pour <b>${fmt(tot.gold)} $</b> + ${fmt(tot.bois)} bois + ${fmt(tot.pierre)} pierre. On garde la monture équipée et celles du Sanctuaire.` : 'Aucune autre monture à vendre : il ne reste que celle qui est équipée.'}</small><button class="btn alt" data-act="msellallask" style="align-self:flex-start" ${others.length ? '' : 'disabled'}>Tout vendre sauf l’équipée…</button></div>`;
     }
     const sm = findMount(S.selMount);
     if (sm && sellMountAsk === sm.uid) { const v = mountValue(sm.type); h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>Vendre ${MOUNTS[sm.type].name} ?</b><small>Tu reçois <b>${fmt(v.gold)} $</b>, <b>${v.bois} bois</b> et <b>${v.pierre} pierre</b>. La monture part pour toujours.</small>${canSell() ? '' : '<small style="color:#c22a3a">Vente possible seulement à la forge d’une île principale ou à la Base.</small>'}<div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="msell" ${canSell() ? '' : 'disabled'}>Vendre</button><button class="btn alt" data-act="msellno">Annuler</button></div></div>`; }
@@ -8600,6 +8614,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'ench') { const en = ENCHANTS[id]; if (canPay(en.price, en.ore)) { pay(en.price, en.ore); S.enchants[curWeaponId()] = id; toast(`${WEAPONS[curWeaponId()].name} : ${en.name} !`, '#c9bfff'); } }
   else if (a === 'msellask' || a === 'msellno') { sellMountAsk = a === 'msellask' ? S.selMount : null; }
   else if (a === 'msell') { const u = sellMountAsk; sellMountAsk = null; if (u) sellMount(u); }
+  else if (a === 'msellallask' || a === 'msellallno') { sellAllMAsk = a === 'msellallask'; }
+  else if (a === 'msellall') { sellAllMAsk = false; sellAllMounts(); }
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
@@ -9626,9 +9642,10 @@ const VERSIONS = [
   ['1.99', 'Son sur iPhone : le jeu sort son son par un lecteur audio, comme une vidéo, pour ne plus être coupé par le bouton silencieux'],
   ['2.00', 'Animaux : on peut vendre et acheter ses montures entre joueurs, aux stands du marché et aux tables d’échange'],
   ['2.01', 'Son : 3 tests de bip et choix de la sortie (automatique, lecteur audio, classique) dans le panneau Son pour réparer le son sur iPhone'],
-  ['2.02', 'Dragons refaits sur le modèle du Dragon Ancien : écailles, ailes veinées, squelette animé, à leurs couleurs (wyverne à 2 pattes, hydres à 3 têtes, gargouilles de pierre, dragon mécanique en métal, dragons de cristal et de givre…) · Mode vol : voyage animé à dos de dragon entre les îles (décollage, vol au-dessus des nuages, atterrissage) et survol de l’île (Voler → Décoller et survoler)']
+  ['2.02', 'Dragons refaits sur le modèle du Dragon Ancien : écailles, ailes veinées, squelette animé, à leurs couleurs (wyverne à 2 pattes, hydres à 3 têtes, gargouilles de pierre, dragon mécanique en métal, dragons de cristal et de givre…) · Mode vol : voyage animé à dos de dragon entre les îles (décollage, vol au-dessus des nuages, atterrissage) et survol de l’île (Voler → Décoller et survoler)'],
+  ['2.03', 'Écurie : bouton « Tout vendre sauf l’équipée » pour vendre d’un coup toutes ses montures (celles du Sanctuaire et du coffre sont gardées)']
 ];
-const GAME_VERSION = '2.02'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.03'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
