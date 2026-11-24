@@ -188,6 +188,12 @@ body.voyaging #hud, body.voyaging .lbl, body.voyaging #envWarn{visibility:hidden
 .field{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:14px}
 .field input{height:48px;border:3px solid var(--ink);border-radius:12px;padding:0 12px;font-family:inherit;font-size:16px}
 #loginErr{color:#c22a3a;font-weight:600;min-height:20px;text-align:center}
+#bigMap{position:fixed;inset:0;z-index:22;display:none;align-items:center;justify-content:center;background:rgba(29,35,64,.55);padding:12px}
+#bigMapCard{display:flex;flex-direction:column;gap:8px;padding:12px;width:min(940px,100%);height:min(100%,1000px);max-height:100%}
+#bigMapBox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#bigMapC{border-radius:50%;cursor:pointer}
+#bigMapLeg{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:13px;font-weight:700}#bigMapLeg span{display:flex;align-items:center;gap:5px}#bigMapLeg i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink)}
+#mini{cursor:pointer}
 #mg{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;background:rgba(29,35,64,.6);padding:16px}
 .mgsym{width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0}
 #mgCard{width:min(540px,100%);max-height:100%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
@@ -327,7 +333,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button class="btn alt" data-open="sound" id="soundBtn" title="Musique et bruitages (M)">Son</button>
       <button class="btn red" id="logout">Quitter</button>
     </div>
-    <canvas id="mini" width="150" height="150" title="Mini-carte : toi (flèche blanche), joueurs en bleu, monstres en rouge, PNJ en vert, maisons en orange, structures en gris, portails en violet" aria-label="Mini-carte"></canvas>
+    <canvas id="mini" class="pe" width="150" height="150" role="button" tabindex="0" title="Clique pour voir la grande carte. Mini-carte : toi (flèche blanche), joueurs en bleu, monstres en rouge, PNJ en vert, maisons en orange, structures en gris, portails en violet" aria-label="Mini-carte"></canvas>
     <div id="clock" class="card" title="Heure du jeu : 12 h de jour, 12 h de nuit (1 h de jeu = 5 min)">☀️ 06:00</div>
     <div id="quests" class="card"></div>
   </div>
@@ -359,6 +365,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
 
 <div id="panelWrap"><div id="panel" class="card"><div id="panelHead"><h2 id="panelTitle"></h2><button class="btn alt" id="panelClose" aria-label="Fermer">Fermer</button></div><div id="panelBody"></div></div></div>
 <div id="mg"><div id="mgCard" class="card"></div></div>
+<div id="bigMap" role="dialog" aria-modal="true" aria-labelledby="bigMapT"><div id="bigMapCard" class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 id="bigMapT" style="margin:0;font-size:20px">Carte</h2><button class="btn alt" id="bigMapX">Fermer</button></div><div id="bigMapBox"><canvas id="bigMapC" aria-label="Carte de l’île"></canvas></div><div id="bigMapLeg"><span><i style="background:#fff;border-radius:2px"></i>toi</span><span><i style="background:#3a8dff"></i>joueurs</span><span><i style="background:#ff3b4e"></i>monstres</span><span><i style="background:#3ccf78"></i>PNJ</span><span><i style="background:#ff9a3d;border-radius:2px"></i>maisons</span><span><i style="background:#a9aec2;border-radius:2px"></i>structures</span><span><i style="background:#a99bff;border-radius:2px"></i>portails</span><span><i style="background:#2f8a3a"></i>arbres</span><span><i style="background:#8a8a96"></i>rochers</span><span><i style="background:#8fe3ff;transform:rotate(45deg);border-radius:1px"></i>minerais</span></div><small style="text-align:center">Tu es à l’abri : les monstres ne peuvent pas te toucher tant que la carte est ouverte.</small></div></div>
 <div id="updPanel" class="card" role="status" style="display:none"><span>✨ Une nouvelle version d’Arcane Island est disponible !</span><div class="row" style="gap:6px"><button class="btn green" id="updGo">Mettre à jour</button><button class="btn alt" id="updLater">Plus tard</button></div></div>
 <div id="envWarn" class="card" style="display:none"></div>
 <div id="voy" hidden>
@@ -2889,7 +2896,7 @@ function makeNPC(x, z, colors, name, action, label) {
   const h = makeHumanoid(colors); h.g.position.set(x, 0, z); h.g.lookAt(0, 0, 0); worldGroup.add(h.g);
   animated.push(t => { h.head.rotation.y = Math.sin(t * 0.8 + x) * 0.3; h.armL.rotation.z = Math.sin(t * 2 + z) * 0.1; });
   colliders.push({x, z, r: 0.6});
-  addLabel(h.g, 3.4, name, 'npc');
+  addLabel(h.g, 3.4, name, 'npc'); h.g.userData.npcName = String(name).replace(/<[^>]*>/g, '').split(' — ')[0];
   interactables.push({pos: new THREE.Vector3(x, 0, z), r: 3.2, label: label, action});
 }
 /* modèle d’un moyen de transport (bateau, sous-marin, dirigeable, vaisseau) — réutilisé par la cinématique de voyage */
@@ -5505,7 +5512,8 @@ window.addEventListener('keydown', e => {
   if (e.target && e.target.id === 'cmdIn') { if (k === 'enter') { e.preventDefault(); document.querySelector('[data-act="cmdrun"]').click(); } else if (k === 'escape') closePanel(); return; }
   if (chatOpen) { if (k === 'enter') { sendChat(); e.preventDefault(); } else if (k === 'escape') closeChat(); return; }
   if (mgOpen) return;
-  if (k === 'escape') { if (panelOpen) closePanel(); return; }
+  if (k === 'escape') { if (mapOpen) { closeBigMap(); return; } if (panelOpen) closePanel(); return; }
+  if (mapOpen) return;
   if (k === 'r' && panelOpen && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) { closePanel(); return; } // R ferme la fenêtre ouverte
   if (k === 'enter' || k === '/') { openChat(k === '/' ? '/' : ''); e.preventDefault(); return; }
   if (panelOpen || mgOpen) return;
@@ -5562,6 +5570,11 @@ $('#pcMount').onclick = () => setRiding(!player.riding);
 $('#pcFly').onclick = () => tryFly();
 if (IS_TOUCH) { const b = $('#bChat'); b.style.display = ''; b.onclick = () => chatOpen ? closeChat() : openChat('/'); }
 // mobile : les boutons du menu sont rangés dans « ☰ Menu » (fermé dès qu'on choisit)
+$('#mini').addEventListener('click', () => mapOpen ? closeBigMap() : openBigMap());
+$('#mini').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mapOpen ? closeBigMap() : openBigMap(); } });
+$('#bigMapX').onclick = closeBigMap;
+$('#bigMap').addEventListener('click', e => { if (e.target.id === 'bigMap' || e.target.id === 'bigMapC' || e.target.id === 'bigMapBox') closeBigMap(); });
+addEventListener('resize', () => { if (mapOpen) drawBigMap(); });
 $('#bMenu').onclick = () => { const open = document.body.classList.toggle('menuOpen'); $('#bMenu').setAttribute('aria-expanded', open); };
 $('#menuBtns').addEventListener('click', e => { if (e.target.closest('button')) { document.body.classList.remove('menuOpen'); $('#bMenu').setAttribute('aria-expanded', false); } });
 
@@ -6050,6 +6063,7 @@ function mineOre(o) {
   }
 }
 function hurtPlayer(dmg, src) {
+  if (mapOpen) return; // grande carte ouverte : les monstres ne peuvent pas te toucher
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
   sfx('hurt', 0.12);
@@ -6863,7 +6877,7 @@ function renderPanel() {
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
-    <div class="item"><b>Mini-carte</b><small>Flèche blanche : toi · points bleus : les autres joueurs de ta session · points rouges : les monstres · points verts : les PNJ · carrés orange : les maisons · formes grises : les structures (pontons, mine, stands, tables, fontaine, coffre…) · carrés violets : les portails · étoile dorée : un mini-jeu caché.</small></div>
+    <div class="item"><b>Mini-carte</b><small>Flèche blanche : toi · points bleus : les autres joueurs de ta session · points rouges : les monstres · points verts : les PNJ · carrés orange : les maisons · formes grises : les structures (pontons, mine, stands, tables, fontaine, coffre…) · carrés violets : les portails · étoile dorée : un mini-jeu caché. <b>Clique (ou touche) la mini-carte</b> pour l’ouvrir en grand : elle montre aussi les arbres, les rochers, les filons de minerai et les noms. Tant que la grande carte est ouverte, tu ne bouges pas et les monstres ne peuvent pas te toucher (Échap ou Fermer pour revenir).</small></div>
     <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (45 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
     <div class="item"><b>Arène entre joueurs</b><small>Sur l’île Arène, mise de l’argent, de la force et/ou un objet pour entrer dans le combat contre les joueurs de ta session. Dès que deux joueurs ont misé, le combat commence (5 s). Le dernier debout remporte toutes les mises. Si un combattant se déconnecte, le combat est annulé et chacun récupère sa mise ; quitter l’île en plein combat compte comme un abandon. On ne peut se battre entre joueurs que là.</small></div>
     <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce. <b>Stands</b> (vendre à tout le monde) : installe-toi à n’importe quel stand libre, mets tes objets (armes à un niveau, minerais, bois et pierre, potions) au prix que tu veux en argent et/ou en force ; les joueurs de ta session sur l’île les achètent en s’approchant de ton stand. Si tu quittes l’île ou la session, ton stand disparaît et tes objets invendus te reviennent ; tes gains arrivent à ton prochain passage. <b>Tables</b> (vendre à une personne) : assieds-toi à une table ; quand un joueur s’assoit en face, proposez chacun ce que vous donnez, écrivez ce que vous demandez, et l’échange se fait quand vous acceptez tous les deux. Bouger te fait lever.</small></div>
@@ -7460,27 +7474,63 @@ function refreshHud(force) {
   $('#avatar').style.borderColor = S.vip ? '#ffc933' : '#1d2340';
 }
 const mini = $('#mini').getContext('2d');
-function drawMini() {
-  const c = mini, s = 150, k = (s / 2 - 6) / (R + 6), T = THEMES[W.theme];
+/* carte : la mini-carte en haut à droite, et la grande carte (clic sur la mini-carte) qui montre tout ce qu'il y a sur l'île */
+function drawMap(c, s, big) {
+  const k = (s / 2 - 6) / (R + 6), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
   c.clearRect(0, 0, s, s);
   c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
   c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, R * k, 0, 7); c.fill();
   const P2 = (x, z) => [s / 2 + x * k, s / 2 + z * k];
-  const box = (x, z, w, d, rot, fill, round) => { const [cx, cy] = P2(x, z); c.save(); c.translate(cx, cy); c.rotate(-(rot || 0)); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2; c.beginPath(); if (round) c.arc(0, 0, Math.max(2, w * k / 2), 0, 7); else c.rect(-Math.max(3, w * k) / 2, -Math.max(3, d * k) / 2, Math.max(3, w * k), Math.max(3, d * k)); c.fill(); c.stroke(); c.restore(); };
+  const box = (x, z, w, d, rot, fill, round) => { const [cx, cy] = P2(x, z); c.save(); c.translate(cx, cy); c.rotate(-(rot || 0)); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2 * u; c.beginPath(); if (round) c.arc(0, 0, Math.max(2 * u, w * k / 2), 0, 7); else c.rect(-Math.max(3 * u, w * k) / 2, -Math.max(3 * u, d * k) / 2, Math.max(3 * u, w * k), Math.max(3 * u, d * k)); c.fill(); c.stroke(); c.restore(); };
+  const dot = (x, z, r, fill, line) => { const [px2, py2] = P2(x, z); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = (line == null ? 1 : line) * u; c.beginPath(); c.arc(px2, py2, r * u, 0, 7); c.fill(); if (line !== 0) c.stroke(); };
+  // noms : taille fixe, et un nom n'est écrit que s'il ne chevauche pas un nom déjà écrit
+  const placed = [];
+  const text = (x, z, t, dy, col) => {
+    const [tx, ty0] = P2(x, z), ty = ty0 + dy * u; c.font = '700 12px Fredoka, sans-serif'; const w = c.measureText(t).width + 6, h = 15;
+    const rc = {l: tx - w / 2, r: tx + w / 2, t: ty - h + 3, b: ty + 3};
+    if (placed.some(q => q.l < rc.r && rc.l < q.r && q.t < rc.b && rc.t < q.b)) return; placed.push(rc);
+    c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(29,35,64,.9)'; c.strokeText(t, tx, ty); c.fillStyle = col || '#fff'; c.fillText(t, tx, ty);
+  };
+  if (big) {
+    // tout ce qu'il y a sur l'île : arbres, rochers (pierre), filons de minerai
+    harvest.forEach(h => { if (h.respawn > 0) return; if (h.kind === 'bois') dot(h.pos.x, h.pos.z, Math.max(2, h.r0 * k / u * 1.3), '#2f8a3a', 0.6); else dot(h.pos.x, h.pos.z, Math.max(1.6, h.r0 * k / u), '#8a8a96', 0.6); });
+    oreNodes.forEach(o => { if (o.respawn > 0) return; const [ox, oy] = P2(o.pos.x, o.pos.z), r = 4 * u; c.fillStyle = '#' + new THREE.Color(ORES[o.ore] ? ORES[o.ore].color : 0xffffff).getHexString(); c.strokeStyle = '#1d2340'; c.lineWidth = 1 * u; c.beginPath(); c.moveTo(ox, oy - r); c.lineTo(ox + r, oy); c.lineTo(ox, oy + r); c.lineTo(ox - r, oy); c.closePath(); c.fill(); c.stroke(); });
+  }
   // structures (gris) et maisons (orange)
   mapStructs.forEach(st => box(st.x, st.z, st.w, st.d, st.rot, '#a9aec2', st.round));
   const npcs = [];
-  worldGroup.children.forEach(o => { const u = o.userData; if (u.mapHouse) box(o.position.x, o.position.z, u.mapHouse.w, u.mapHouse.d, o.rotation.y, '#ff9a3d'); else if (u.isHuman && !u.remote && o.visible) npcs.push(o); });
-  portals.forEach(p => { const [x, y] = P2(p.pos.x, p.pos.z); c.fillStyle = '#a99bff'; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2; c.fillRect(x - 4, y - 4, 8, 8); c.strokeRect(x - 4, y - 4, 8, 8); });
-  if (mgSpot) { const [x, y] = P2(mgSpot.x, mgSpot.z), r1 = 8 + Math.sin(time * 4) * 1.5, r2 = r1 * 0.45; c.fillStyle = mgSpot.done ? '#7ee0a1' : '#ffe27a'; c.strokeStyle = '#1d2340'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r2 : r1; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
-  const dot = (x, z, r, fill) => { const [px2, py2] = P2(x, z); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = 1; c.beginPath(); c.arc(px2, py2, r, 0, 7); c.fill(); c.stroke(); };
+  worldGroup.children.forEach(o => { const ud = o.userData; if (ud.mapHouse) box(o.position.x, o.position.z, ud.mapHouse.w, ud.mapHouse.d, o.rotation.y, '#ff9a3d'); else if (ud.isHuman && !ud.remote && o.visible) npcs.push(o); });
+  portals.forEach(p => { const [x, y] = P2(p.pos.x, p.pos.z), r = 4 * u; c.fillStyle = '#a99bff'; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2 * u; c.fillRect(x - r, y - r, 2 * r, 2 * r); c.strokeRect(x - r, y - r, 2 * r, 2 * r); });
+  if (mgSpot) { const [x, y] = P2(mgSpot.x, mgSpot.z), r1 = (8 + Math.sin(time * 4) * 1.5) * u, r2 = r1 * 0.45; c.fillStyle = mgSpot.done ? '#7ee0a1' : '#ffe27a'; c.strokeStyle = '#1d2340'; c.lineWidth = 2 * u; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r2 : r1; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
   // PNJ (vert), monstres (rouge), autres joueurs (bleu)
   npcs.forEach(o => dot(o.position.x, o.position.z, 3, '#3ccf78'));
   enemies.forEach(e => { if (e.dead) return; dot(e.pos.x, e.pos.z, e.def.boss ? 6 : 2.6, '#ff3b4e'); });
-  if (typeof MP !== 'undefined') MP.remotes.forEach(R2 => { if (R2.p) dot(R2.x, R2.z, 3.6, '#3a8dff'); });
+  const remotes = typeof MP !== 'undefined' ? [...MP.remotes.values()].filter(R2 => R2.p) : [];
+  remotes.forEach(R2 => dot(R2.x, R2.z, 3.6, '#3a8dff'));
+  if (big) { // noms sur la grande carte
+    text(player.pos.x, player.pos.z, 'toi', -9, '#ffffff');
+    portals.forEach(p => { const w = WORLDS[p.target]; if (w) text(p.pos.x, p.pos.z, w.name, -7, '#e6deff'); });
+    remotes.forEach(R2 => text(R2.x, R2.z, R2.p.pseudo, -6, '#cfe2ff'));
+    enemies.forEach(e => { if (!e.dead && e.def.boss) text(e.pos.x, e.pos.z, e.def.name, -8, '#ffc2c8'); });
+    npcs.forEach(o => { if (o.userData.npcName) text(o.position.x, o.position.z, o.userData.npcName.split(' ')[0], -5, '#c9f7d8'); });
+  }
   const [px, py] = P2(player.pos.x, player.pos.z);
-  c.save(); c.translate(px, py); c.rotate(-player.rot + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#1d2340'; c.lineWidth = 2;
+  c.save(); c.translate(px, py); c.scale(u, u); c.rotate(-player.rot + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#1d2340'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(0, -6); c.lineTo(5, 5); c.lineTo(-5, 5); c.closePath(); c.fill(); c.stroke(); c.restore();
+}
+function drawMini() { drawMap(mini, 150, false); }
+/* grande carte : un clic sur la mini-carte. Tant qu'elle est ouverte, on ne bouge pas et les monstres ne peuvent pas nous toucher */
+let mapOpen = false;
+function openBigMap() {
+  if (!running || mapOpen) return;
+  mapOpen = true; atkHeld = false; Object.keys(keys).forEach(k2 => keys[k2] = false); joy.active = false;
+  $('#bigMapT').textContent = W.name; $('#bigMap').style.display = 'flex'; drawBigMap(); sfx('open', 0.1);
+}
+function closeBigMap() { if (!mapOpen) return; mapOpen = false; $('#bigMap').style.display = 'none'; sfx('close', 0.1); }
+function drawBigMap() {
+  const cv = $('#bigMapC'), box = cv.parentElement.getBoundingClientRect(), css = Math.floor(Math.max(200, Math.min(box.width, box.height, 900))), dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== css * dpr) { cv.width = css * dpr; cv.height = css * dpr; cv.style.width = css + 'px'; cv.style.height = css + 'px'; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); drawMap(c, css, true);
 }
 
 /* =========================================================
@@ -7493,7 +7543,7 @@ window.addEventListener('resize', resize); resize();
 
 function update(dt) {
   time += dt; frame++;
-  const busy = chatOpen || panelOpen || mgOpen;
+  const busy = chatOpen || panelOpen || mgOpen || mapOpen;
   // déplacement
   let mx = 0, mz = 0;
   if (!busy) {
@@ -7690,7 +7740,7 @@ function update(dt) {
     d.el.style.opacity = 1 - Math.max(0, d.t - 0.5) / 0.4;
     if (d.t > 0.9) { d.el.remove(); dmgs.splice(i, 1); }
   }
-  if (frame % 3 === 0) { drawMini(); updateBossBar(); }
+  if (frame % 3 === 0) { drawMini(); updateBossBar(); if (mapOpen) drawBigMap(); }
   refreshHud();
   saveT += dt; if (saveT > 5) { saveT = 0; persist(); }
 }
