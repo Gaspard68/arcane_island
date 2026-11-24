@@ -2862,15 +2862,46 @@ function makeVehicleMesh(kind) {
     const frontFoot = B(0.45, 0.08, 0.45, dark); frontFoot.position.set(0, -1.52, -2.2); g.add(frontFoot);
     return {g, deck: 1.0, enclosed: true, anim: t => { (g.userData.glows || []).forEach((sp, i) => sp.scale.setScalar(2 + Math.sin(t * 14 + i) * 0.35)); beacon.visible = Math.sin(t * 5) > 0; }, bob: t => 1.75 + Math.sin(t * 1.3) * 0.18};
   }
-  const hull = B(3.2, 1.2, 6.5, space ? 0x8d93c8 : 0x9b6a3e); hull.position.y = 0.3; g.add(hull);
-  const deck = B(2.8, 0.15, 6.0, space ? 0xd8dcf5 : 0xd8b98a); deck.position.y = 0.95; g.add(deck);
-  const bow = mesh(new THREE.ConeGeometry(1.6, 2, 4), space ? 0x8d93c8 : 0x9b6a3e); bow.rotation.x = -Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.6); bow.position.set(0, 0.4, -4.1); g.add(bow);
-  const mast = CYL(0.12, 0.14, 5, 0x6b4a2e, 6); mast.position.y = 3.4; g.add(mast);
-  const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3), new THREE.MeshPhongMaterial({color: space ? 0xa99bff : 0xffffff, side: THREE.DoubleSide, flatShading: true}));
-  sail.position.set(0, 3.6, 0.1); sail.rotation.y = Math.PI / 2; sail.castShadow = true; g.add(sail);
-  const cabin = B(1.8, 1.0, 1.6, space ? 0x5ff0ff : 0xc0392b); cabin.position.set(0, 1.5, 2.0); g.add(cabin);
-  if (space) { [-1, 1].forEach(k => { const j = CYL(0.3, 0.4, 0.8, 0x5ff0ff, 8, {basic: true}); j.rotation.x = Math.PI / 2; j.position.set(k * 1.0, 0.3, 3.4); g.add(j); }); }
-  return {g, deck: 1.02, anim: t => { g.rotation.z = Math.sin(t * 1.1) * 0.04; }, bob: t => -0.2 + Math.sin(t * 1.5) * 0.15};
+  // bateau : silhouette de galion (coque haute, château arrière, beaupré, trois mâts à voiles carrées) — l'avant est vers −z
+  const wood = 0x9b6a3e, dark = 0x5b3a22, deckC = 0xd8b98a, sailC = 0xfff6e0, trim = 0xffc933;
+  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  // coque : caisson principal, quille plus étroite, bande sombre et sabords
+  add(B(3.0, 1.4, 6.4, wood), 0, 0.35, 0.2);
+  add(B(2.2, 0.8, 6.0, dark), 0, -0.45, 0.2);
+  [-1, 1].forEach(k => { add(B(0.06, 0.22, 6.4, dark), k * 1.52, 0.75, 0.2); for (let i = 0; i < 4; i++) add(B(0.06, 0.28, 0.36, 0x2a1a10), k * 1.53, 0.35, -1.9 + i * 1.25); });
+  // proue relevée et beaupré
+  const bow = add(mesh(new THREE.ConeGeometry(1.55, 2.8, 4), wood), 0, 0.55, -4.3); bow.rotation.x = -Math.PI / 2 + 0.18; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.62);
+  add(B(2.6, 0.6, 1.3, wood), 0, 1.25, -2.9); add(B(2.4, 0.1, 1.2, deckC), 0, 1.58, -2.9);
+  const sprit = add(CYL(0.11, 0.07, 3.4, dark, 6), 0, 2.0, -5.0); sprit.rotation.x = -(Math.PI / 2 - 0.35); // pointe vers l'avant et vers le haut
+  // pont principal et bastingages
+  add(B(2.8, 0.15, 6.0, deckC), 0, 0.95, 0.2);
+  [-1, 1].forEach(k => { add(B(0.1, 0.1, 4.2, dark), k * 1.42, 1.42, -0.2); for (let i = 0; i < 6; i++) add(B(0.08, 0.42, 0.08, dark), k * 1.42, 1.2, -2.2 + i * 0.8); });
+  // château arrière : haut, avec fenêtres de poupe, rambarde, lanterne et gouvernail
+  add(B(3.0, 1.3, 1.9, wood), 0, 1.6, 2.65); add(B(2.8, 0.12, 1.8, deckC), 0, 2.28, 2.65);
+  add(B(3.2, 0.3, 0.25, trim), 0, 2.3, 3.62);
+  for (let i = 0; i < 4; i++) add(B(0.4, 0.45, 0.05, 0xffe9a8, {basic: true}), -1.05 + i * 0.7, 1.6, 3.62);
+  [-1, 1].forEach(k => { add(B(0.08, 0.08, 1.8, dark), k * 1.42, 2.62, 2.65); for (let i = 0; i < 3; i++) add(B(0.07, 0.34, 0.07, dark), k * 1.42, 2.45, 1.95 + i * 0.7); });
+  add(B(2.9, 0.08, 0.08, dark), 0, 2.62, 3.5);
+  add(CYL(0.05, 0.05, 0.8, dark, 5), 0, 2.7, 3.45); const lant = add(B(0.28, 0.34, 0.28, 0xffd27a, {basic: true}), 0, 3.2, 3.45);
+  add(B(0.18, 1.6, 0.7, dark), 0, -0.1, 3.75);
+  // mâts, vergues et voiles carrées gonflées par le vent
+  const sails = [];
+  const sail = (w, h, x, y, z) => { const geo = new THREE.PlaneGeometry(w, h, 6, 4), pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const u = pa.getX(i) / (w / 2), v = pa.getY(i) / (h / 2); pa.setZ(i, -(1 - u * u) * (1 - v * v * 0.6) * h * 0.22); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({color: sailC, side: THREE.DoubleSide, flatShading: true})); m.castShadow = true; add(m, x, y, z); add(CYL(0.06, 0.06, w + 0.5, dark, 5), x, y + h / 2 + 0.05, z + 0.02).rotation.z = Math.PI / 2; sails.push(m); return m; };
+  [[-2.3, 5.4, 1.02], [0.4, 7.2, 1.02], [2.75, 4.6, 2.3]].forEach(([z, h, y0], mi) => {
+    add(CYL(0.1, 0.15, h, dark, 7), 0, y0 + h / 2, z);
+    const big = mi === 1 ? 3.4 : mi === 0 ? 2.8 : 2.2;
+    sail(big, h * 0.34, 0, y0 + h * 0.36, z - 0.12);
+    sail(big * 0.78, h * 0.26, 0, y0 + h * 0.7, z - 0.12);
+  });
+  // nid-de-pie et fanion au sommet du grand mât
+  const nest = add(CYL(0.42, 0.34, 0.32, dark, 10), 0, 1.02 + 7.2 * 0.86, 0.4);
+  void nest; const flag = add(B(0.9, 0.42, 0.04, 0xc0392b), 0.48, 1.02 + 7.2 + 0.1, 0.4);
+  // gréement : haubans entre les mâts, la proue et les flancs
+  const lineMat = new THREE.LineBasicMaterial({color: 0x3a2a20});
+  const rope = (a, b) => { const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]); g.add(new THREE.Line(geo, lineMat)); };
+  rope([0, 8.1, 0.4], [0, 2.3, -6.6]); rope([0, 6.3, -2.3], [0, 2.2, -6.4]); rope([0, 8.1, 0.4], [0, 6.8, 2.75]); rope([0, 6.3, -2.3], [0, 8.1, 0.4]);
+  [-1, 1].forEach(k => { rope([0, 7.4, 0.4], [k * 1.5, 1.4, 1.1]); rope([0, 7.4, 0.4], [k * 1.5, 1.4, -0.3]); rope([0, 5.8, -2.3], [k * 1.5, 1.4, -1.6]); rope([0, 6.0, 2.75], [k * 1.5, 2.6, 3.3]); });
+  return {g, deck: 1.02, anim: t => { g.rotation.z = Math.sin(t * 1.1) * 0.04; sails.forEach((m, i) => { m.scale.z = 1 + Math.sin(t * 2.2 + i) * 0.12; }); flag.rotation.y = Math.sin(t * 3) * 0.35; lant.material.color.setHSL(0.12, 1, 0.7 + Math.sin(t * 6) * 0.05); }, bob: t => -0.2 + Math.sin(t * 1.5) * 0.15};
 }
 function makeBoat(z, kind) {
   const v = makeVehicleMesh(kind); v.g.position.set(0, v.bob(0), z); worldGroup.add(v.g);
