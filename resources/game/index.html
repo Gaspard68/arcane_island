@@ -3389,7 +3389,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -3492,7 +3492,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3506,7 +3506,7 @@ function rtStateIn(d, meta) {
   RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
   const R = MP.remotes.get(id);
   if (d.w && !WEAPONS[d.w] && d.wd && forgeBase(d.wd.b)) WEAPONS[d.w] = forgedDef(d.wd);
-  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && (R.ar || '') === (d.ar || '') && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
+  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && (R.ar || '') === (d.ar || '') && R.w === d.w) { Object.assign(R.p, d); R.p.mt = d.mt || null; /* descendu de sa monture */ R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
   else mpSyncRemotes();
 }
 // messages du chat et événements : ils peuvent arriver deux fois (WebSocket puis synchro HTTP), on ignore les doublons
@@ -3669,6 +3669,18 @@ function mpLabel(R) {
   if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
 }
 function mpBubble(pseudo, text) { MP.remotes.forEach(R => { if (R.p && R.p.pseudo === pseudo) { R.bubble = text.slice(0, 90); R.bubbleT = 6; mpLabel(R); } }); }
+// 1.91 : monture des autres joueurs (même modèle et même hauteur de selle que pour soi)
+function remoteMount(R, type) {
+  if (R.mount) { R.root.remove(R.mount.g); R.mount = null; }
+  R.mtype = type || null;
+  if (!type || !MOUNTS[type] || !ENEMIES[type]) return;
+  let g, anim;
+  if (type === 'dragon_ancien') { const Dm = buildDragonModel(); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); }
+  else { const cr = makeCreature(ENEMIES[type]); cr.g.scale.multiplyScalar(1.05); g = cr.g; anim = cr.anim; }
+  R.root.add(g);
+  const seat = (HQ() && (g.userData.seat || SEAT_HD[ENEMIES[type].shape]) || MOUNTS[type].seat) * ENEMIES[type].size;
+  R.mount = {g, anim, def: MOUNTS[type], type, seat};
+}
 function mpFrame(dt) {
   if (!MP.on || !MP.remotes.size) return;
   const k = 1 - Math.pow(0.002, dt);
@@ -3676,12 +3688,19 @@ function mpFrame(dt) {
     if (!R.p) return;
     R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
     let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
+    if ((R.p.mt || null) !== (R.mtype || null)) remoteMount(R, R.p.mt || null);
+    const rfly = !!(R.mount && R.mount.def.fly);
     R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
-    R.root.position.set(R.x, R.jy, R.z); R.root.rotation.y = R.rot;
+    R.root.position.set(R.x, R.jy + (rfly ? 1.2 + Math.sin(time * 2) * 0.25 : 0), R.z); R.root.rotation.y = R.rot;
     if (R.aura) animAura(R.aura, dt);
     const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
+    if (R.mount) { // à cheval : assis sur la selle, jambes écartées, la monture marche ou vole
+      h.g.position.set(0, R.mount.seat, 0); R.mount.anim(time, moving, rfly);
+      h.legL.rotation.x = h.legR.rotation.x = -1.2; h.legL.rotation.z = 0.5; h.legR.rotation.z = -0.5; h.armL.rotation.x = -0.4; h.armL.rotation.z = h.armR.rotation.z = 0;
+    } else {
     h.g.position.set(0, moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0, 0);
-    walkAnim(h, time, moving ? 1 : 0); h.armL.rotation.z = h.armR.rotation.z = 0;
+    walkAnim(h, time, moving ? 1 : 0); h.armL.rotation.z = h.armR.rotation.z = 0; h.legL.rotation.z = h.legR.rotation.z = 0;
+    }
     const attacking = R.atkT < 1;
     if (attacking) { R.atkT = Math.min(1, R.atkT + dt / (ATK_DUR[R.st] || 0.3)); poseAttack(R.st, R.atkT, h, false); }
     else { h.armR.rotation.x = lerp(h.armR.rotation.x, -0.3 + (moving ? Math.sin(time * 10) * 0.5 : 0), 0.3); h.torso.rotation.y = lerp(h.torso.rotation.y, 0, 0.3); h.torso.rotation.x = lerp(h.torso.rotation.x, 0, 0.3); h.head.rotation.x = 0; }
@@ -9220,9 +9239,10 @@ const VERSIONS = [
   ['1.87', 'Téléporteur dans la mine : bouton et pierres de téléportation vers les quatre coins de la grotte'],
   ['1.88', 'On peut apprivoiser le Dragon Ancien pour 10 000 $ : monture réaliste qui vole partout, dégâts ×2,5, −50 % de dégâts reçus, Souffle du Dragon Ancien'],
   ['1.89', 'Multijoueur : la tenue des autres joueurs ne peut plus disparaître quand leurs données sont trop grosses'],
-  ['1.90', 'Multijoueur : les autres joueurs ont enfin les bonnes couleurs de tenue (avant, ils prenaient les couleurs de ta propre tenue)']
+  ['1.90', 'Multijoueur : les autres joueurs ont enfin les bonnes couleurs de tenue (avant, ils prenaient les couleurs de ta propre tenue)'],
+  ['1.91', 'Multijoueur : on voit la monture des autres joueurs (même le Dragon Ancien), qui marche ou vole avec eux']
 ];
-const GAME_VERSION = '1.90'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.91'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
