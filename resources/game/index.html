@@ -6264,6 +6264,7 @@ const FORGE_MATS = {
   mithril:     {name: 'mithril', adj: {f: 'de mithril', m: 'de mithril'}, mult: 3.0, color: 0x8fe3ff, cost: {ores: {mithril: 6}, res: {pierre: 10}}, gold: 800, glow: true},
   ambre:       {name: 'ambre',   adj: {f: 'd’ambre', m: 'd’ambre'}, mult: 4.0, color: 0xffa63d, cost: {ores: {ambre: 6}, res: {cristalmine: 6}}, gold: 2000, glow: true}
 };
+const forgeMatOf = x => !x ? null : FORGE_MATS[x] ? x : (x === 'cristal' || x === 'cristaux') ? 'cristalmine' : null;
 const FORGE_BOOST = 1.5, FORGE_HASTE = 0.87, FORGE_LUCK = 0.25, FORGE_PERFECT = 70; // parfaite : +50 % de dégâts, attaques 15 % plus rapides, 25 % de chance de minerais en double
 // capacité spéciale (touche G) d'une arme forgée parfaite, selon l'outil
 const FORGE_SPECIALS = {
@@ -6604,6 +6605,22 @@ function runCommand(raw) {
     VERSIONS.slice(-4, -1).reverse().forEach(([v, t]) => log(`${v} : ${t}`, '#c9bfff'));
     log('Tout l’historique : Compte → Historique des versions', '#9fb0d0');
   }
+  else if (c === '/forge') { if (!FORGE.game) openPanel('forge'); return; }
+  else if (c === '/sac') { openPanel('bag'); return; }
+  else if (c === '/armures') { FORGE.kind = 'armor'; openPanel('forge'); return; }
+  else if (c === '/enleverarmure') { S.armor = {}; applyArmor(); persist(); log('Armure enlevée (tes pièces restent dans le Sac).', '#c9bfff'); return; }
+  else if (c === '/armure' || c === '/armurecomplete') { if (ok()) {
+      // /armure plastron cristal parfaite · /armurecomplete ambre parfaite
+      const w = norm(rest).split(' ').filter(Boolean), perfect = w.some(x => /^parfait/.test(x)), mat = forgeMatOf(w.find(x => forgeMatOf(x))) || 'fer';
+      const slots = c === '/armurecomplete' ? Object.keys(ARMOR_SLOTS) : [Object.keys(ARMOR_SLOTS).find(k => w.includes(k) || w.includes(norm(ARMOR_SLOTS[k]))) || 'plastron'];
+      slots.forEach(sl => { forgeArmorMake(sl, mat, perfect ? 100 : 0, ''); const ids = Object.keys(S.armors).filter(id => S.armors[id].s === sl); S.armor[sl] = ids[ids.length - 1]; });
+      applyArmor(); persist(); log(`Armure ${c === '/armurecomplete' ? 'complète' : ARMOR_SLOTS[slots[0]]} ${FORGE_MATS[mat].adj.m}${perfect ? ' parfaite ★' : ''} portée : −${fmtPct(armorTotal())} de dégâts reçus.`, '#7ee0a1'); } return; }
+  else if (c === '/forger') { if (ok()) {
+      // /forger epee cristal parfaite · /forger arc parfaite (les armes en cristal sont toujours en cristal)
+      const w = norm(rest).split(' ').filter(Boolean), perfect = w.some(x => /^parfait/.test(x)), alias = {arc: 'arc_c', baton: 'baton_c', marteau: 'marteau_c', dague: 'dague_c'};
+      const t0 = w.map(x => alias[x] || x).find(x => FORGE_TYPES[x]) || 'epee', mat = CRYSTAL_ONLY[t0] ? 'cristalmine' : forgeMatOf(w.find(x => forgeMatOf(x))) || 'fer';
+      forgeMake(t0, mat, perfect ? 100 : 0, ''); equip(); } return; }
+  else if (c === '/maisontout') { if (ok()) { const o = houseOwned(); Object.entries(HOUSE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ec:${k}:${col}`] = 2)); Object.entries(INSIDE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ic:${k}:${col}`] = 2)); Object.keys(HOUSE_DECOS).forEach(k => o['d:' + k] = 2); ROOM_ORDER.forEach(r => Object.keys(ROOMS[r].furn).forEach(k => o[`f:${r}:${k}`] = 2)); persist(); log('Maison : toutes les couleurs, décorations et meubles sont débloqués.', '#7ee0a1'); if (panelOpen) renderPanel(); } return; }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
   else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
   else if (c === '/jour') { setTimeMode('day'); return; }
@@ -6624,7 +6641,11 @@ function runCommand(raw) {
     log('/activate · /desactivate — commandes test · /vip', '#c9bfff');
     log('/argent100 · /power100 · /niveau30 · /plusniveau15 (ajoute des niveaux) — tout nombre', '#c9bfff');
     log('/enleverargent100 · /enleverpower100 (ou /argent-100 · /power-100) : enlève de l’argent ou de la force', '#c9bfff');
-    log('/maisonfinie : termine ta maison d’un coup (toutes les étapes du chantier)', '#c9bfff');
+    log('/maisonfinie : termine ta maison d’un coup · /maisontout : débloque toutes les couleurs, décorations et meubles', '#c9bfff');
+    log('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos', '#c9bfff');
+    log('/armure plastron cristal parfaite · /armurecomplete ambre parfaite — armures (pierre, fer, cristal, mithril, ambre)', '#c9bfff');
+    log('/forger epee cristal parfaite · /forger arc parfaite — arme forgée (épée, hache, pioche, pelle, lance, arc, bâton, marteau, dague)', '#c9bfff');
+    log('/give 50 cristal (cristaux de la mine) · /dragon (Île du Dragon, niveau 150)', '#c9bfff');
     log('/minijeux : réussit 2 fois tous les mini-jeux', '#c9bfff');
     log('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10', '#c9bfff');
     log('/armeniv5 — arme en main au niveau 5 · /combiner', '#c9bfff');
@@ -7708,9 +7729,16 @@ function renderPanel() {
     h += sec2('Minerais', byUni(Object.keys(ORES), oreUni, id => c(`10 × ${ORES[id].name}`, '/give 10 ' + id, 1)));
     h += sec('Objets et ressources', Object.entries(ITEMS).map(([id, nm]) => c(`5 × ${nm}`, '/give 5 ' + id, 1)).concat([c('50 bois', '/give 50 bois', 1), c('50 pierre', '/give 50 pierre', 1)], Object.entries(WOODS).map(([k, w]) => c(`20 ${w.name}`, '/give 20 ' + k, 1)), [c('Pioche', '/give pioche', 1)]));
     h += sec2('Enchantements', byUni(Object.keys(ENCHANTS), id => ENCHANTS[id].uni, id => c(ENCHANTS[id].name, '/enchant ' + id, 1)), `S’applique à l’arme en main : ${WEAPONS[curWeaponId()].name}.`);
+    h += sec('Forge et sac à dos', [c('Ouvrir la forge', '/forge', 0), c('Forge : armures', '/armures', 0), c('Ouvrir le sac', '/sac', 0), c('Enlever l’armure', '/enleverarmure', 0), c('50 cristaux de la mine', '/give 50 cristal', 1)],
+      `5 armes en main, 25 dans le sac. Forge : mini-jeu du marteau, ${FORGE_PERFECT} points = objet parfait.`);
+    h += sec('Armures', Object.keys(FORGE_MATS).flatMap(m => [c(`Armure complète ${FORGE_MATS[m].adj.m}`, `/armurecomplete ${FORGE_MATS[m].name}`, 1), c(`… parfaite ★`, `/armurecomplete ${FORGE_MATS[m].name} parfaite`, 1)])
+      .concat(Object.entries(ARMOR_SLOTS).map(([k, n]) => c(`${n} en cristal parfait`, `/armure ${k} cristal parfaite`, 1))),
+      `Protection actuelle : −${fmtPct(armorTotal())} de dégâts reçus (maximum ${Math.round(ARMOR_MAX * 100)} %). Une nouvelle armure est portée tout de suite.`);
+    h += sec('Armes forgées', Object.entries(FORGE_TYPES).flatMap(([k, n]) => CRYSTAL_ONLY[k] ? [c(`${n} de cristal parfait`, `/forger ${k.replace('_c', '')} parfaite`, 1)] : [c(`${n} de fer`, `/forger ${k} fer`, 1), c(`${n} de cristal parfaite`, `/forger ${k} cristal parfaite`, 1)]),
+      'Arme parfaite : +50 % de dégâts, capacité spéciale (G), attaques plus rapides, 25 % de chance de minerais en double.');
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
-    h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
+    h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
     h += sec('Autres', [c('Liste des commandes dans le chat', '/aide', 0), c('Liste des mondes dans le chat', '/mondes', 0), c('Ouvrir ce panneau', '/commandes', 0)]);
@@ -8886,9 +8914,10 @@ const VERSIONS = [
   ['1.69', 'Maison : couleurs gratuites jusqu’au niveau 5 de la maison, payantes (100 $) à partir du niveau 5'],
   ['1.70', 'Maison : les couleurs deviennent payantes à partir du niveau 4 (porte et fenêtres)'],
   ['1.71', 'Maison : au départ toutes les pièces ont les mêmes couleurs ; toutes les autres couleurs d’intérieur sont payantes (100 $, puis valables dans toutes les pièces)'],
-  ['1.72', 'Île du Dragon (niveau 150) : île géante volcanique et Dragon Ancien réaliste (souffle de feu, coup de queue, envol et pluie de feu) ; récompense : Croc du Dragon Ancien']
+  ['1.72', 'Île du Dragon (niveau 150) : île géante volcanique et Dragon Ancien réaliste (souffle de feu, coup de queue, envol et pluie de feu) ; récompense : Croc du Dragon Ancien'],
+  ['1.73', 'Panneau des commandes mis à jour : forge, sac, armures (/armure, /armurecomplete), armes forgées (/forger), /maisontout, cristaux, Dragon']
 ];
-const GAME_VERSION = '1.72'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.73'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
