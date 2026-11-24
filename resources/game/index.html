@@ -3945,29 +3945,48 @@ const mpOfferTxt = o => [o.gold ? fmt(o.gold) + ' $' : '', o.power ? fmt(o.power
 function mpTradePanel() {
   if (MP.table == null) return '<small>Assieds-toi à une table de l’île du Commerce pour échanger en tête-à-tête avec un autre joueur.</small>';
   const t = MP.trade;
-  let h = `<small>Table ${MP.table + 1}. Proposez chacun ce que vous donnez (argent, force, objets) et écrivez ce que vous demandez. Quand vous acceptez tous les deux, l’échange se fait. Bouger te fait lever de la table.</small>`;
+  let h = `<small>Table ${MP.table + 1}. <b>Vendre</b> : mets tes objets et fixe ton prix, l’autre n’a plus qu’à cliquer sur « Acheter ». <b>Échanger</b> : proposez chacun ce que vous donnez, et l’échange se fait quand vous acceptez tous les deux. Bouger te fait lever de la table.</small>`;
   if (!t || t.status !== 'open') return h + '<div class="item"><b>En attente…</b><small>Un autre joueur de ta session doit s’asseoir en face de toi.</small></div><button class="btn alt" data-act="trstand">Se lever</button>';
   if (!MP.offer) MP.offer = {gold: 0, power: 0, items: [], note: ''};
   const o = t.theirs, mine = MP.offer, sent = t.mine;
-  h += `<div class="item" style="background:#eef7ff"><b>${esc(t.partner)} donne :</b><small>${esc(mpOfferTxt(o))}</small>${o.note ? `<small>« ${esc(o.note)} »</small>` : ''}<small>${t.their_ok ? '✓ a accepté' : 'n’a pas encore accepté'}</small></div>`;
+  const ask = mpAsk(o), forSale = ask && (o.gold || o.power || (o.items || []).length);
+  h += `<div class="item" style="background:#eef7ff"><b>${esc(t.partner)} ${forSale ? 'vend' : 'donne'} :</b><small>${esc(mpOfferTxt(o))}</small>${o.note ? `<small>« ${esc(o.note)} »</small>` : ''}`
+    + (forSale ? `<small>Prix : <b>${mkPrice(o.ask_gold || 0, o.ask_power || 0)}</b></small><button class="btn green" data-act="trbuy" ${S.gold >= (o.ask_gold || 0) && S.power >= (o.ask_power || 0) ? '' : 'disabled'}>${S.gold >= (o.ask_gold || 0) && S.power >= (o.ask_power || 0) ? `Acheter pour ${mkPrice(o.ask_gold || 0, o.ask_power || 0)}` : 'Pas assez pour acheter'}</button><small>Tu paies seulement le prix, sans rien vendre.</small>` : `<small>${t.their_ok ? '✓ a accepté' : 'n’a pas encore accepté'}</small>`) + `</div>`;
   const items = mkSellable();
   h += `<div class="item"><b>Tu donnes :</b><div class="row" style="flex-wrap:wrap;gap:8px">
     <label style="display:flex;flex-direction:column"><small>Argent ($)</small><input id="trGold" type="number" min="0" value="${mine.gold}" style="width:120px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
-    <label style="display:flex;flex-direction:column"><small>Force</small><input id="trPower" type="number" min="0" value="${mine.power}" style="width:100px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label></div>
+    <label style="display:flex;flex-direction:column"><small>Force</small><input id="trPower" type="number" min="0" value="${mine.power}" style="width:100px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+    <label style="display:flex;flex-direction:column"><small>Ton prix ($)</small><input id="trAskG" type="number" min="0" value="${mine.ask_gold || 0}" style="width:120px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+    <label style="display:flex;flex-direction:column"><small>Ton prix (force)</small><input id="trAskP" type="number" min="0" value="${mine.ask_power || 0}" style="width:100px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label></div>
+    <small>Pour <b>vendre</b> : ajoute tes objets et mets un prix, puis « Proposer ». Laisse le prix à 0 pour un échange classique.</small>
     ${mine.items.map((it, i) => `<div class="row" style="gap:6px;align-items:center"><small>${it.qty} × ${esc(mkName(it.kind, it.key, it.level))}</small><button class="btn alt" data-act="trdel" data-i="${i}" style="padding:2px 8px">✕</button></div>`).join('')}
     ${items.length ? `<div class="row" style="gap:6px;flex-wrap:wrap"><select id="trItem" style="height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;max-width:240px">${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${fmt(it.have)})</option>`).join('')}</select><input id="trQty" type="number" min="1" value="1" aria-label="Quantité" style="width:70px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"><button class="btn alt" data-act="tradd">Ajouter</button></div>` : ''}
     <label for="trNote"><small>Ce que tu demandes / message</small></label><input id="trNote" maxlength="200" value="${esc(mine.note)}" placeholder="ex. je veux ta Lame du Titan" style="height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px">
     <button class="btn" data-act="troffer" style="margin-top:6px">Proposer</button>
-    <small>Proposé : ${esc(mpOfferTxt(sent))}${sent.note ? ` · « ${esc(sent.note)} »` : ''}</small></div>`;
+    <small>Proposé : ${esc(mpOfferTxt(sent))}${mpAsk(sent) ? ` · prix ${mkPrice(sent.ask_gold || 0, sent.ask_power || 0)}` : ''}${sent.note ? ` · « ${esc(sent.note)} »` : ''}</small></div>`;
   const canOk = mpOfferOk(sent);
   h += `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ${t.my_ok ? 'alt' : 'green'}" data-act="trok" ${canOk ? '' : 'disabled'}>${t.my_ok ? 'Annuler mon accord' : 'Accepter l’échange'}</button><button class="btn alt" data-act="trstand">Se lever</button></div>${canOk ? '' : '<small style="color:#c22a3a">Tu n’as plus tout ce que tu proposes.</small>'}`;
   return h;
 }
-function mpReadOffer() { if (!MP.offer) return; const g = $('#trGold'), p = $('#trPower'), n = $('#trNote'); if (g) MP.offer.gold = Math.max(0, Math.floor(+g.value || 0)); if (p) MP.offer.power = Math.max(0, Math.floor(+p.value || 0)); if (n) MP.offer.note = n.value.slice(0, 200); }
+const mpAsk = o => !!o && ((o.ask_gold || 0) + (o.ask_power || 0)) > 0;
+async function mpBuyAtTable() {
+  const t = MP.trade; if (!t || t.status !== 'open') return; const o = t.theirs;
+  if (!mpAsk(o)) return; const g = o.ask_gold || 0, p = o.ask_power || 0;
+  if (S.gold < g || S.power < p) return toast(`Pas assez : il faut ${mkPrice(g, p)}`, '#ff9a8b');
+  MP.offer = {gold: g, power: p, items: [], note: '', ask_gold: 0, ask_power: 0};
+  try {
+    const r = await api('POST', `/mp/trade/${t.id}`, {gold: g, power: p, items: [], note: '', ask_gold: 0, ask_power: 0});
+    if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+    const r2 = await api('POST', `/mp/trade/${t.id}/ok`, {ok: true});
+    if (r2.ok) { mpOnTrade(r2.data.trade); if (r2.data.trade.status !== 'done') toast('Achat demandé : en attente', '#ffc933'); } else toast(apiError(r2.data), '#ff9a8b');
+  } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
+  renderPanel();
+}
+function mpReadOffer() { if (!MP.offer) return; const ag = $('#trAskG'), ap = $('#trAskP'); if (ag) MP.offer.ask_gold = Math.max(0, Math.floor(+ag.value || 0)); if (ap) MP.offer.ask_power = Math.max(0, Math.floor(+ap.value || 0)); const g = $('#trGold'), p = $('#trPower'), n = $('#trNote'); if (g) MP.offer.gold = Math.max(0, Math.floor(+g.value || 0)); if (p) MP.offer.power = Math.max(0, Math.floor(+p.value || 0)); if (n) MP.offer.note = n.value.slice(0, 200); }
 async function mpSendOffer() {
   mpReadOffer(); const t = MP.trade, o = MP.offer; if (!t || !o) return;
   if (!mpOfferOk(o)) return toast('Tu n’as pas tout ce que tu proposes', '#ff9a8b');
-  try { const r = await api('POST', `/mp/trade/${t.id}`, {gold: o.gold, power: o.power, items: o.items, note: o.note}); if (r.ok) { MP.trade = r.data.trade; toast('Proposition envoyée', '#7ee0a1'); } else toast(apiError(r.data), '#ff9a8b'); } catch (e) {}
+  try { const r = await api('POST', `/mp/trade/${t.id}`, {gold: o.gold, power: o.power, items: o.items, note: o.note, ask_gold: o.ask_gold || 0, ask_power: o.ask_power || 0}); if (r.ok) { MP.trade = r.data.trade; toast('Proposition envoyée', '#7ee0a1'); } else toast(apiError(r.data), '#ff9a8b'); } catch (e) {}
   renderPanel();
 }
 /* ---- amis : demandes, acceptation, rejoindre leur session ---- */
@@ -4126,6 +4145,7 @@ function mpAct(a, b) {
   else if (a === 'tradd') { mpReadOffer(); const [kind, key, l] = ($('#trItem').value || '').split('|'), qty = Math.max(1, Math.floor(+($('#trQty').value || 1))); if (!key) return; if (qty > mkHave(kind, key, +l)) return toast('Tu n’en as pas assez', '#ff9a8b'); MP.offer.items.push({kind, key, level: +l, qty}); renderPanel(); }
   else if (a === 'trdel') { mpReadOffer(); MP.offer.items.splice(+b.dataset.i, 1); renderPanel(); }
   else if (a === 'troffer') mpSendOffer();
+  else if (a === 'trbuy') { mpBuyAtTable(); return; }
   else if (a === 'trok') { const t = MP.trade; if (!t) return; api('POST', `/mp/trade/${t.id}/ok`, {ok: !t.my_ok}).then(r => { if (r.ok) mpOnTrade(r.data.trade); renderPanel(); }).catch(() => {}); }
 }
 // en changeant de monde : stand fermé en quittant le Commerce, combat abandonné en quittant l'Arène, visite terminée
@@ -8424,7 +8444,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
-  else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok'].includes(a)) { mpAct(a, b); return; }
+  else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok','trbuy'].includes(a)) { mpAct(a, b); return; }
   else if (a === 'versions') { openPanel('versions'); return; }
   else if (a === 'forgetype' || a === 'forgemat') { const nmEl = $('#forgeName'); if (nmEl) FORGE.name = nmEl.value; FORGE[a === 'forgetype' ? 'type' : 'mat'] = id; renderPanel(); return; }
   else if (a === 'forgego') { FORGE.result = null; forgeStart(FORGE.type, FORGE.mat); FORGE.name = ''; return; }
@@ -9434,9 +9454,10 @@ const VERSIONS = [
   ['1.92', 'Mobile : bouton « TP » dans la mine pour ouvrir le téléporteur'],
   ['1.93', 'Nouvel univers : l’Île Arcane (niveau 120) et ses 10 mondes magiques, 30 monstres apprivoisables, l’arcanite, 4 armes, l’enchantement Arcanique, la Robe d’arcaniste, la quête de l’Archimage et 2 mini-jeux'],
   ['1.94', 'Table d’échange sur la Base : échange en tête-à-tête avec un ami invité dans ta Base'],
-  ['1.95', 'Correction : invité chez un ami, entrer dans une maison de sa Base (ou sa mine) ne te renvoie plus dans ta propre Base']
+  ['1.95', 'Correction : invité chez un ami, entrer dans une maison de sa Base (ou sa mine) ne te renvoie plus dans ta propre Base'],
+  ['1.96', 'Tables d’échange : mode vente à prix fixe, l’autre joueur achète en un clic (bouton « Acheter ») sans rien avoir à vendre']
 ];
-const GAME_VERSION = '1.95'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.96'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

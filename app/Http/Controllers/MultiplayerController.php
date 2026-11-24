@@ -730,7 +730,7 @@ class MultiplayerController extends Controller
     {
         $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
         $other = $side === 'a' ? 'b' : 'a';
-        $dec = fn ($v) => $v ? json_decode($v, true) : ['gold' => 0, 'power' => 0, 'items' => [], 'note' => ''];
+        $dec = fn ($v) => $v ? json_decode($v, true) : ['gold' => 0, 'power' => 0, 'items' => [], 'note' => '', 'ask_gold' => 0, 'ask_power' => 0];
 
         return [
             'id' => $t->id,
@@ -799,6 +799,8 @@ class MultiplayerController extends Controller
             'items.*.level' => ['nullable', 'integer', 'min:1', 'max:50'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100000'],
             'note' => ['nullable', 'string', 'max:200'],
+            'ask_gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'ask_power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
         ]);
         $me = $request->user();
         $t = DB::table('mp_trades')->where('id', $id)->where('status', 'open')->where(fn ($q) => $q->where('a_id', $me->id)->orWhere('b_id', $me->id))->first();
@@ -806,7 +808,7 @@ class MultiplayerController extends Controller
             return response()->json(['message' => 'Cet échange est terminé.'], 409);
         }
         $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
-        $offer = ['gold' => $data['gold'], 'power' => $data['power'], 'items' => array_values($data['items'] ?? []), 'note' => trim($data['note'] ?? '')];
+        $offer = ['gold' => $data['gold'], 'power' => $data['power'], 'items' => array_values($data['items'] ?? []), 'note' => trim($data['note'] ?? ''), 'ask_gold' => (int) ($data['ask_gold'] ?? 0), 'ask_power' => (int) ($data['ask_power'] ?? 0)];
         DB::table('mp_trades')->where('id', $id)->update([$side.'_offer' => json_encode($offer), 'a_ok' => false, 'b_ok' => false, 'updated_at' => now()]);
         Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');
 
@@ -826,6 +828,17 @@ class MultiplayerController extends Controller
             $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
             DB::table('mp_trades')->where('id', $id)->update([$side.'_ok' => $data['ok'], 'updated_at' => now()]);
             $t = DB::table('mp_trades')->find($id);
+            // vente à prix fixe : le vendeur a fixé son prix, l'acheteur qui le paie et accepte conclut l'achat tout seul
+            foreach (['a' => 'b', 'b' => 'a'] as $seller => $buyer) {
+                $so = $t->{$seller.'_offer'} ? json_decode($t->{$seller.'_offer'}, true) : null;
+                $bo = $t->{$buyer.'_offer'} ? json_decode($t->{$buyer.'_offer'}, true) : null;
+                $ask = $so ? (int) ($so['ask_gold'] ?? 0) + (int) ($so['ask_power'] ?? 0) : 0;
+                if ($ask > 0 && $t->{$buyer.'_ok'} && ! $t->{$seller.'_ok'} && $bo
+                    && (int) ($bo['gold'] ?? 0) >= (int) ($so['ask_gold'] ?? 0) && (int) ($bo['power'] ?? 0) >= (int) ($so['ask_power'] ?? 0)) {
+                    DB::table('mp_trades')->where('id', $id)->update([$seller.'_ok' => true, 'updated_at' => now()]);
+                    $t = DB::table('mp_trades')->find($id);
+                }
+            }
             if ($t->a_ok && $t->b_ok) {
                 DB::table('mp_trades')->where('id', $id)->update(['status' => 'done', 'updated_at' => now()]);
                 $t = DB::table('mp_trades')->find($id);

@@ -87,6 +87,50 @@ class MultiplayerTest extends TestCase
         $this->assertNull($this->sync($c, 'base@999', ['table' => 100])->json('trade'));
     }
 
+    public function test_acheter_a_la_table_sans_rien_vendre(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $aliceId = DB::table('users')->where('pseudo', 'Alice')->value('id');
+        $this->sync($a, 'base@'.$aliceId, ['table' => 100]);
+        $id = $this->sync($b, 'base@'.$aliceId, ['table' => 100])->json('trade.id');
+        // Alice vend une épée contre 500 $ ; Bob paie seulement, sans rien vendre
+        $this->as($a)->postJson("/api/mp/trade/$id", ['gold' => 0, 'power' => 0, 'items' => [['kind' => 'weapon', 'key' => 'epee', 'level' => 1, 'qty' => 1]]])->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/$id", ['gold' => 500, 'power' => 0, 'items' => []])->assertOk();
+        $this->as($a)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertJsonPath('trade.status', 'done')->assertJsonPath('trade.theirs.items.0.key', 'epee');
+        // et Bob peut aussi accepter un cadeau sans rien proposer du tout
+        $this->as($a)->postJson("/api/mp/trade/$id/applied")->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/$id/applied")->assertOk();
+        $this->sync($a, 'base@'.$aliceId, ['table' => 100]);
+        $id2 = $this->sync($b, 'base@'.$aliceId, ['table' => 100])->json('trade.id');
+        $this->assertNotSame($id, $id2);
+        $this->as($a)->postJson("/api/mp/trade/$id2", ['gold' => 100, 'power' => 0])->assertOk();
+        $this->as($a)->postJson("/api/mp/trade/$id2/ok", ['ok' => true])->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/$id2/ok", ['ok' => true])->assertJsonPath('trade.status', 'done');
+    }
+
+    public function test_achat_a_prix_fixe_en_un_clic(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $aliceId = DB::table('users')->where('pseudo', 'Alice')->value('id');
+        $this->sync($a, 'base@'.$aliceId, ['table' => 100]);
+        $id = $this->sync($b, 'base@'.$aliceId, ['table' => 100])->json('trade.id');
+        // Alice met une épée en vente à 300 $
+        $this->as($a)->postJson("/api/mp/trade/$id", ['gold' => 0, 'power' => 0, 'ask_gold' => 300, 'items' => [['kind' => 'weapon', 'key' => 'epee', 'level' => 1, 'qty' => 1]]])->assertOk();
+        // payer moins que le prix ne conclut rien
+        $this->as($b)->postJson("/api/mp/trade/$id", ['gold' => 200, 'power' => 0])->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertJsonPath('trade.status', 'open');
+        // payer le prix et accepter : achat conclu sans qu'Alice reclique
+        $this->as($b)->postJson("/api/mp/trade/$id", ['gold' => 300, 'power' => 0])->assertOk()->assertJsonPath('trade.theirs.ask_gold', 300);
+        $this->as($b)->postJson("/api/mp/trade/$id/ok", ['ok' => true])->assertJsonPath('trade.status', 'done')->assertJsonPath('trade.theirs.items.0.key', 'epee');
+    }
+
     public function test_etat_trop_gros_garde_la_tenue(): void
     {
         $a = $this->player('Alice');
