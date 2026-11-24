@@ -1007,7 +1007,7 @@ const ACC_KEY = 'arcaneIsles.accounts.v1', GUEST_KEY = 'arcaneIsles.guest.v1';
 function defaultSave() {
   return {level:1,xp:0,gold:50,power:0,hp:125,mana:56,weapons:['epee'],wstock:{epee:{1:1}},slot:0,enchants:{},inv:{potion:3},ores:{},
     boxes:[[],[],[],[],[],[],[],[],[],[]],selMount:null,quests:{sylves:0,maree:0,braise:0,stellaire:0},done:{},minigames:{},
-    world:'hub_origine',cheats:false,vip:false,uid:1,unlockedCosmos:false,sanct:[],wild:{},chest:{},res:{bois:0,pierre:0},house:{},lvlBought:0,outfits:{},sanctUntil:0,chestMounts:[],chestPotions:0,treasures:{},houseLoot:{}};
+    world:'hub_origine',cheats:false,vip:false,uid:1,unlockedCosmos:false,sanct:[],wild:{},chest:{},res:{bois:0,pierre:0},house:{},lvlBought:0,outfits:{},sanctUntil:0,chestMounts:[],chestPotions:0,mgWins:{},treasures:{},houseLoot:{}};
 }
 function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v || d; } catch (e) { return d; } }
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -3176,7 +3176,7 @@ const HUB_STYLE = {
   fee: {plaza: 0xf2e6ff, inner: 0xff9ad9, glow: true, dock: 'air', names: ['Forgeronne des fées', 'Marraine fée', 'Elfe — quêtes', 'Écurie enchantée']},
   dino: {plaza: 0xb09a6a, inner: 0xd98a2a, glow: true, dock: 'boat', names: ['Tailleur de silex', 'Chamane des os', 'Paléontologue — quêtes', 'Enclos des dinos']},
   meca: {plaza: 0x9a9080, inner: 0x5ff0ff, glow: true, dock: 'air', names: ['Mécanicienne', 'Inventeur fou', 'Ingénieur — quêtes', 'Garage des montures']},
-  info: {plaza: 0x1d2340, inner: 0x5ff0ff, glow: true, dock: 'air', names: ['Technicienne — forge', 'Hackeuse — enchantements', 'IA guide — quêtes', 'Garage numérique']},
+  info: {plaza: 0x1d2340, inner: 0x5ff0ff, glow: true, dock: 'space', names: ['Technicienne — forge', 'Hackeuse — enchantements', 'IA guide — quêtes', 'Garage numérique']},
   enfer: {plaza: 0x3a2020, inner: 0xff4d2a, glow: true, dock: 'boat', names: ['Forgeron des enfers', 'Démoniste', 'Ange déchu — quêtes', 'Écurie infernale']}
 };
 function addParticles(rand, n, color, size, mode, spread) {
@@ -5627,6 +5627,7 @@ function endVoyage() {
 function voySkip() { if (voyage && !voyage.ending) endVoyage(); }
 function travel(target, spawn, msg, after, mode) {
   const fade = $('#fade');
+  if (WORLDS[target] && uniLocked(WORLDS[target]) && !(W && W.uni === 'info')) { player.portalLock = 2; toast(`L’île Informatique est verrouillée. ${infoLockTxt()}`, '#ff9a8b'); return; }
   if (WORLDS[target] && WORLDS[target].sanct && !sanctActive()) { player.portalLock = 2; openPanel('sanctrent'); toast(`Le Sanctuaire se loue ${SANCT_PRICE} $ l’heure (gratuit en VIP)`, '#ffc933'); return; }
   mode = mode || (/tombé/.test(msg || '') ? 'death' : /envole/.test(msg || '') ? 'fly' : /bateau|mer/.test(msg || '') || (spawn === 'dock' && !/Téléportation/.test(msg || '')) ? 'boat' : 'portal');
   const arrive = () => {
@@ -5731,7 +5732,7 @@ function renderPanel() {
       const p = q.minigames ? Object.keys(S.minigames).length : (S.quests[id] || 0);
       h += `<div class="item"><b>${q.name}${S.done[id] ? ' — terminée' : ''}</b><small>${q.desc}</small><div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
     }
-    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). 5 réussis = Grimoire du Néant.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)}</small></div>`).join('')}</div></div>`;
+    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). 5 réussis = Grimoire du Néant. Réussir 2 fois chaque mini-jeu (sauf ceux de l’Informatique) ouvre l’île Informatique : ${infoLockTxt()}.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · réussi ${mgWins(k)} fois${infoMgList().includes(k) ? (mgWins(k) >= INFO_MG_TIMES ? ' ✓✓' : ` (${mgWins(k)} / 2)`) : ''}</small></div>`).join('')}</div></div>`;
   } else if (panelOpen === 'sound') {
     title.textContent = 'Son';
     const st = STYLES[MUS.style];
@@ -5789,9 +5790,9 @@ function renderPanel() {
     title.textContent = 'Bateau — îles';
     h += `<small>Le bateau (ou le dirigeable) relie les îles principales des ${Object.keys(UNIVERSES).length} univers et l’île du boss. Les mondes s’ouvrent avec les portails de chaque île.</small><div class="grid">`;
     for (const id of BOAT_DESTS) {
-      const w = WORLDS[id], here = worldId === id, ok = S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos';
+      const w = WORLDS[id], here = worldId === id, lockMg = uniLocked(w), ok = (S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos') && !lockMg;
       const sub = w.arena ? 'Île géante au décor chaotique' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
-      h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? ' · niveau ' + w.req + ' requis' : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? 'Vous êtes ici' : 'Embarquer'}</button></div>`;
+      h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? ' · niveau ' + w.req + ' requis' : ''}${lockMg ? `<br>🔒 ${infoLockTxt()}` : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? 'Vous êtes ici' : 'Embarquer'}</button></div>`;
     }
     h += '</div>';
   } else if (panelOpen === 'fly') {
@@ -5801,8 +5802,8 @@ function renderPanel() {
     for (const [id, w] of Object.entries(WORLDS)) {
       if (w.interior) continue;
       if (scope !== 'all' && w.uni !== W.uni) continue;
-      const ok = S.level >= w.req;
-      h += `<div class="item"><b>${w.name}</b><small>${UNIVERSES[w.uni].name}${w.lvl ? ' · Nv ' + w.lvl[0] + '–' + w.lvl[1] : ' · île principale'}</small><button class="btn violet" data-act="fly" data-id="${id}" ${id === worldId || !ok ? 'disabled' : ''}>${id === worldId ? 'Ici' : ok ? 'S’envoler' : 'Niveau ' + w.req}</button></div>`;
+      const lockMg = uniLocked(w), ok = S.level >= w.req && !lockMg;
+      h += `<div class="item"><b>${w.name}</b><small>${UNIVERSES[w.uni].name}${w.lvl ? ' · Nv ' + w.lvl[0] + '–' + w.lvl[1] : ' · île principale'}${lockMg ? `<br>🔒 ${infoLockTxt()}` : ''}</small><button class="btn violet" data-act="fly" data-id="${id}" ${id === worldId || !ok ? 'disabled' : ''}>${id === worldId ? 'Ici' : lockMg ? 'Verrouillé' : ok ? 'S’envoler' : 'Niveau ' + w.req}</button></div>`;
     }
     h += '</div>';
   } else if (panelOpen === 'cmds') {
@@ -6305,6 +6306,14 @@ const MG_GAMES = {
 // chaque monde reçoit son propre jeu
 Object.entries({lucioles: 'fireflies', course: 'race', tombeau: 'pairs', vent: 'flappy', lave: 'lavapath', billard: 'billiard', meteores: 'shooter', perles: 'claw', bonbons: 'catcher', lianes: 'vines', idole: 'rotate', glissade: 'icepuzzle', tombes: 'whack', tresor: 'dig', etoiles: 'dots', oeufs: 'shell', engrenages: 'gears', flammes: 'rhythm', debug: 'oddone', binaire: 'binary'}).forEach(([id, t]) => { if (MINIGAMES[id]) MINIGAMES[id].type = t; });
 Object.entries(MG_GAMES).forEach(([k, g]) => { MG_RULES[k] = {sym: g.sym, how: g.how}; });
+/* l'univers Informatique s'ouvre quand chaque mini-jeu (hors ceux de l'Informatique) a été réussi 2 fois */
+const INFO_MG_TIMES = 2;
+const mgWins = id => (S.mgWins && S.mgWins[id]) || (S.minigames[id] ? 1 : 0);
+const infoMgList = () => Object.keys(MINIGAMES).filter(id => { const w = Object.values(WORLDS).find(x => x.mg === id); return !w || w.uni !== 'info'; });
+const infoMgDone = () => infoMgList().filter(id => mgWins(id) >= INFO_MG_TIMES).length;
+const infoUnlocked = () => infoMgDone() >= infoMgList().length;
+const infoLockTxt = () => `Mini-jeux réussis 2 fois : ${infoMgDone()} / ${infoMgList().length}`;
+const uniLocked = w => w && w.uni === 'info' && !infoUnlocked() && !S.cheats;
 function mgWorldOf(id) { const w = Object.values(WORLDS).find(x => x.mg === id); return w ? w.name : ''; }
 function startMinigame(id) {
   sfx('mgstart');
@@ -6320,7 +6329,7 @@ function startMinigame(id) {
     mgClear(); setKey(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); countdown(); } });
     card.innerHTML = header(`Mini-jeu caché · ${mgWorldOf(id)}`) +
       `<div class="mgrules"><b>Comment jouer</b><ol>${R2.how.map(x => `<li>${x}</li>`).join('')}</ol></div>
-       <div class="mgreward">${already ? '✓ Déjà réussi : tu peux rejouer pour le plaisir.' : `Récompense : <b>+250 $</b> et <b>1 mini-jeu</b> de plus pour le Grimoire du Néant (${done} / 5).`}</div>
+       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois${mgWins(id) < INFO_MG_TIMES && infoMgList().includes(id) ? ' : réussis-le encore une fois pour l’île Informatique' : ''}.` : `Récompense : <b>+250 $</b> et <b>1 mini-jeu</b> de plus pour le Grimoire du Néant (${done} / 5).`}</div>
        <div class="row" style="gap:8px"><button class="btn green" id="mgGo" style="flex:1;min-height:52px;font-size:18px">Jouer</button><button class="btn alt" id="mgLater">Plus tard</button></div>`;
     bindQuit(); $('#mgGo').onclick = countdown; $('#mgLater').onclick = close;
   };
@@ -6337,6 +6346,7 @@ function startMinigame(id) {
     sfx(win ? 'win' : 'lose');
     mgClear(); setKey(e => { if (e.key === 'Enter') { e.preventDefault(); close(); } });
     const first = win && !S.minigames[id];
+    if (win) { const was = infoUnlocked(); S.mgWins = S.mgWins || {}; S.mgWins[id] = mgWins(id) + 1; persist(); if (!was && infoUnlocked()) setTimeout(() => toast('Tous les mini-jeux réussis 2 fois : l’île Informatique est ouverte (vaisseau spatial) !', '#39ff88'), 600); }
     if (first) { S.minigames[id] = true; S.gold += 250; checkQuest('grimoire'); refreshQuests(); persist(); }
     card.innerHTML = header(mgWorldOf(id)) + `<div class="mgresult ${win ? 'ok' : 'ko'}"><div style="font-size:44px;line-height:1">${win ? '★' : '✗'}</div><h2 style="margin:4px 0">${win ? 'Réussi !' : 'Raté…'}</h2><div>${detail}</div>${first ? `<div style="margin-top:6px"><b>+250 $</b> · Grimoire : ${Object.keys(S.minigames).length} / 5 mini-jeux</div>` : win ? '<div style="margin-top:6px">Déjà réussi avant : pas de nouvelle récompense.</div>' : '<div style="margin-top:6px">Tu peux réessayer tout de suite.</div>'}</div>
       <div class="row" style="gap:8px"><button class="btn ${win ? 'alt' : 'green'}" id="mgAgain" style="flex:1">Rejouer</button><button class="btn ${win ? 'green' : 'alt'}" id="mgClose" style="flex:1">Fermer</button></div>`;
@@ -7099,7 +7109,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
-const SAVE_MAPS = ['outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
+const SAVE_MAPS = ['mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
