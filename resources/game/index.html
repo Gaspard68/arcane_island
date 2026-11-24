@@ -2789,12 +2789,12 @@ let harvestTip = false;
 function hitHarvest(h) {
   h.hp--; h.shake = 0.25; sfx(h.kind === 'bois' ? 'chop' : 'mine', 0.05); if (h.hp <= 0) sfx('crack');
   const p = h.pos.clone(); p.y = 0.8;
-  if (h.kind === 'bois') { sparks(p, 0xb07a3e, 6, 1.2); puff(h.pos.x, h.pos.z, 0xc9a26a); } else if (h.kind === 'cristal') { p.y = 1.6; sparks(p, h.color || 0xb48cff, 10, 1.2); } else { sparks(p, 0xb7b7c2, 8, 0.8); puff(h.pos.x, h.pos.z, 0xbfbfbf); }
+  if (h.kind === 'bois') { sparks(p, 0xb07a3e, 6, 1.2); puff(h.pos.x, h.pos.z, 0xc9a26a); } else if (h.kind === 'cristalmine') { p.y = 1.6; sparks(p, h.color || 0xb48cff, 10, 1.2); } else { sparks(p, 0xb7b7c2, 8, 0.8); puff(h.pos.x, h.pos.z, 0xbfbfbf); }
   if (h.hp > 0) return;
-  const n = h.kind === 'cristal' ? 1 + Math.floor(Math.random() * 2) + Math.floor(h.big / 1.5) : Math.round((2 + Math.floor(Math.random() * 3)) * h.big);
-  S.res[h.kind] = (S.res[h.kind] || 0) + n; dmgNum(h.pos, `+${n} ${h.kind}`, h.kind === 'bois' ? '#e0b070' : h.kind === 'cristal' ? '#d9b8ff' : '#dfe3ee', 2.4);
+  const n = h.kind === 'cristalmine' ? 1 + Math.floor(Math.random() * 2) + Math.floor(h.big / 1.5) : Math.round((2 + Math.floor(Math.random() * 3)) * h.big);
+  S.res[h.kind] = (S.res[h.kind] || 0) + n; dmgNum(h.pos, `+${n} ${resName(h.kind)}`, h.kind === 'bois' ? '#e0b070' : h.kind === 'cristalmine' ? '#d9b8ff' : '#dfe3ee', 2.4);
   if (h.special) { const n2 = 1 + Math.floor(Math.random() * 2); S.res[h.special] = (S.res[h.special] || 0) + n2; dmgNum(h.pos, `+${n2} ${WOODS[h.special].name}`, WOODS[h.special].color, 3.0); }
-  h.obj.visible = false; h.col.r = 0; h.respawn = h.kind === 'cristal' ? 40 : 15; if (h.extra) h.extra.visible = false; refreshHud(true); // repousse en 15 s (avant 45 s) ; un cristal en 40 s
+  h.obj.visible = false; h.col.r = 0; h.respawn = h.kind === 'cristalmine' ? 40 : 15; if (h.extra) h.extra.visible = false; refreshHud(true); // repousse en 15 s (avant 45 s) ; un cristal en 40 s
 }
 function tree(x, z, s, kind, rand) {
   const g = new THREE.Group();
@@ -3086,9 +3086,9 @@ function mkGive(kind, key, lvl, n) {
 }
 function mkSellable() {
   const out = [];
-  S.weapons.forEach(id => Object.entries(wStock(id)).forEach(([l, n]) => { if (n > 0 && WEAPONS[id] && WEAPONS[id].type !== 'book') out.push({kind: 'weapon', key: id, lvl: +l, have: n}); }));
+  S.weapons.forEach(id => Object.entries(wStock(id)).forEach(([l, n]) => { if (n > 0 && WEAPONS[id] && WEAPONS[id].type !== 'book' && !WEAPONS[id].forged) out.push({kind: 'weapon', key: id, lvl: +l, have: n}); }));
   Object.keys(ORES).forEach(k => { if ((S.ores[k] || 0) > 0) out.push({kind: 'ore', key: k, lvl: 1, have: S.ores[k]}); });
-  ['bois', 'pierre', 'cristal'].concat(Object.keys(WOODS)).forEach(k => { if ((S.res[k] || 0) > 0) out.push({kind: 'res', key: k, lvl: 1, have: S.res[k]}); });
+  ['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)).forEach(k => { if ((S.res[k] || 0) > 0) out.push({kind: 'res', key: k, lvl: 1, have: S.res[k]}); });
   if ((S.inv.potion || 0) > 0) out.push({kind: 'potion', key: 'potion', lvl: 1, have: S.inv.potion});
   return out;
 }
@@ -3207,7 +3207,7 @@ function mkItemModel(l) {
   const g = new THREE.Group();
   if (l.kind === 'weapon' && WEAPONS[l.key]) { const wm = makeWeaponMesh(l.key); const sp = []; wm.traverse(o => { if (o.isSprite) sp.push(o); }); sp.forEach(o => o.parent.remove(o)); wm.rotation.set(Math.PI / 2, 0, 0.4); wm.scale.setScalar(0.8); g.add(wm); }
   else if (l.kind === 'ore') { const c = ORES[l.key] ? ORES[l.key].color : 0xffffff; for (let i = 0; i < 3; i++) { const cr = mesh(new THREE.OctahedronGeometry(0.14, 0), c, {basic: true}); cr.position.set((i - 1) * 0.22, 0.14, 0); cr.scale.y = 1.4; g.add(cr); } }
-  else if (l.kind === 'res' && l.key === 'cristal') { for (let i = 0; i < 3; i++) { const m = mesh(new THREE.OctahedronGeometry(0.14, 0), [0x8fe3ff, 0xff7ad9, 0xb48cff][i], {basic: true}); m.scale.y = 1.8; m.position.set((i - 1) * 0.24, 0.25, 0); g.add(m); } }
+  else if (l.kind === 'res' && l.key === 'cristalmine') { for (let i = 0; i < 3; i++) { const m = mesh(new THREE.OctahedronGeometry(0.14, 0), [0x8fe3ff, 0xff7ad9, 0xb48cff][i], {basic: true}); m.scale.y = 1.8; m.position.set((i - 1) * 0.24, 0.25, 0); g.add(m); } }
   else if (l.kind === 'res') { const wood = l.key !== 'pierre'; for (let i = 0; i < 3; i++) { const m = wood ? CYL(0.08, 0.08, 0.5, WOODS[l.key] ? new THREE.Color(WOODS[l.key].color).getHex() : 0x8b5a2b, 6) : SPH(0.13, 0x9a9aa6); if (wood) m.rotation.z = Math.PI / 2; m.position.set(0, 0.08 + (wood ? i * 0.15 : 0), wood ? 0 : (i - 1) * 0.26); g.add(m); } }
   else { for (let i = 0; i < 2; i++) { const b = CYL(0.08, 0.1, 0.26, 0xd1405a, 8, {basic: true}); b.position.set((i - 0.5) * 0.24, 0.13, 0); g.add(b); } }
   return g;
@@ -3329,7 +3329,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -3432,7 +3432,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3445,6 +3445,7 @@ function rtStateIn(d, meta) {
   const id = +(meta && meta.user_id); if (!id || id === MP.me) return;
   RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
   const R = MP.remotes.get(id);
+  if (d.w && !WEAPONS[d.w] && d.wd && WEAPONS[d.wd.b]) WEAPONS[d.w] = forgedDef(d.wd);
   if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
   else mpSyncRemotes();
 }
@@ -3484,6 +3485,7 @@ function mpSyncRemotes() {
       R.label = addLabel(root, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
     R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
+    if (p.w && !WEAPONS[p.w] && p.wd && WEAPONS[p.wd.b]) WEAPONS[p.w] = forgedDef(p.wd); // objet forgé par l'autre joueur
     if (p.w !== R.w && WEAPONS[p.w]) { if (R.wm && R.wm.parent) R.wm.parent.remove(R.wm); R.wm = holdForward(makeWeaponMesh(p.w)); (R.wm.userData.left ? R.h.handL : R.h.hand).add(R.wm); R.wm.rotation.x = R.wm.userData.rest; R.w = p.w; }
     mpAtkFromState(R, p);
     if (p.fx) p.fx.forEach(f => mpFxIn(p.id, f));
@@ -3535,6 +3537,7 @@ function mpFxIn(id, d) {
   R.fxSeen = d.i; R.fxAt = performance.now();
   const near = Math.hypot(R.x - player.pos.x, R.z - player.pos.z) < 30;
   if (d.k === 'atk') {
+    if (d.w && !WEAPONS[d.w] && d.wd && WEAPONS[d.wd.b]) WEAPONS[d.w] = forgedDef(d.wd);
     const w = WEAPONS[d.w]; if (!w) return;
     R.st = d.st || 'slashR'; R.atkT = 0; R.trot = d.r; R.rot = d.r;
     const delay = (ATK_DUR[R.st] || 0.3) * (ATK_HIT[R.st] || 0.4) * 1000;
@@ -4621,9 +4624,9 @@ const HOUSE_PARTS = [
   {id: 'balcon', name: 'Balcon doré', cost: {bois: 15, ambre: 5, gold: 1000}},
   {id: 'jardin', name: 'Jardin et fontaine', cost: {pierre: 30, perle: 5, bois_bug: 6, bois_tropical: 6}}
 ];
-const RES_NAMES = {bois: 'bois', pierre: 'pierre', cristal: 'cristal', gold: '$', potion: 'potions'};
+const RES_NAMES = {bois: 'bois', pierre: 'pierre', cristalmine: 'cristal', gold: '$', potion: 'potions'};
 Object.entries(WOODS).forEach(([k, w]) => RES_NAMES[k] = w.name);
-function isRes(k) { return k === 'bois' || k === 'pierre' || k === 'cristal' || !!WOODS[k]; }
+function isRes(k) { return k === 'bois' || k === 'pierre' || k === 'cristalmine' || !!WOODS[k]; }
 function resHave(k) { return isRes(k) ? (S.res[k] || 0) : k === 'gold' ? S.gold : k === 'potion' ? (S.inv.potion || 0) : (S.ores[k] || 0); }
 function resName(k) { return RES_NAMES[k] || (ORES[k] ? ORES[k].name : k); }
 function resTake(k, n) { if (isRes(k)) S.res[k] -= n; else if (k === 'gold') S.gold -= n; else if (k === 'potion') S.inv.potion -= n; else S.ores[k] -= n; }
@@ -5139,7 +5142,7 @@ function buildMineInterior() {
     const cr = add(mesh(new THREE.OctahedronGeometry(s, 0), col, {basic: true, transparent: true, opacity: 0.85}), cx + Math.cos(a) * d, s * 1.2, cz + Math.sin(a) * d); cr.scale.y = 2.2; cr.rotation.set((rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.6);
     let glow = null; if (i % 3 === 0) { const g = glowSprite(col, s * 4); g.position.copy(cr.position); worldGroup.add(g); glow = g; animated.push(t => { g.material.opacity = 0.5 + Math.sin(t * 1.5 + i) * 0.3; }); }
     // cristal cassable (pioche ou disque) : donne la ressource « cristal », plus de coups pour les gros
-    harv(cr, cr.position.x, cr.position.z, 'cristal', s * 0.7); const hc = harvest[harvest.length - 1]; hc.hp = hc.max = 3 + Math.round(s * 2); hc.color = col; hc.extra = glow; }
+    harv(cr, cr.position.x, cr.position.z, 'cristalmine', s * 0.7); const hc = harvest[harvest.length - 1]; hc.hp = hc.max = 3 + Math.round(s * 2); hc.color = col; hc.extra = glow; }
   { const pl = new THREE.PointLight(0xb48cff, 1.2, 22); pl.position.set(cx, 3, cz); worldGroup.add(pl); }
   addLabel(add(new THREE.Group(), cx, 0, cz + 8), 3.5, 'Grotte de cristal', 'portal'); clear.push({x: cx, z: cz, r: 9});
   // lac souterrain (ouest)
@@ -5327,11 +5330,30 @@ function buildChest(x, z, rot, sc) {
   addLabel(chest, 2.4 * sc, `Coffre<br><span style="font-size:11px">${Object.keys(S.chest).length} arme${Object.keys(S.chest).length > 1 ? 's' : ''} · ${(S.chestMounts || []).length} / 3 animaux${S.chestPotions ? ` · ${S.chestPotions} potion${S.chestPotions > 1 ? 's' : ''}` : ''}</span>`, 'npc');
   interactables.push({pos: chest.position, r: 3.2 * sc, label: 'Ouvrir le coffre (armes et animaux)', action: () => openPanel('chest')});
 }
+// forge de la Base : fabriquer ses outils (panneau « forge »)
+function buildBaseForge(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -0.9; worldGroup.add(g);
+  const add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); return m; };
+  add(B(3, 1.4, 2, 0x6f6c66), 0, 0.7, -0.6); add(B(3.2, 0.2, 2.2, 0x5a5650), 0, 1.45, -0.6);
+  add(B(1.6, 0.7, 0.1, 0xff6a2a, {basic: true}), 0, 0.8, 0.42);
+  add(CYL(0.45, 0.6, 2.6, 0x4a4a52, 8), 0, 2.8, -1.1);
+  add(B(0.6, 0.5, 0.5, 0x3a2a20), 2.2, 0.25, 0.6); add(B(0.45, 0.3, 0.35, 0x3a3a42), 2.2, 0.65, 0.6); add(B(1.0, 0.22, 0.42, 0x4a4a52), 2.2, 0.9, 0.6);
+  const glow = glowSprite(0xff8a3d, 3); add(glow, 0, 1.0, 0.6);
+  const fl = new THREE.PointLight(0xff7a2a, 1, 9); fl.position.set(0, 1.4, 1); g.add(fl);
+  animated.push(t => { fl.intensity = 0.9 + Math.sin(t * 13) * 0.25; glow.scale.setScalar(2.8 + Math.sin(t * 11) * 0.4); });
+  // gerbe d'étincelles quand on forge
+  forgeFx = boost => { const p = new THREE.Vector3(); g.localToWorld(p.set(2.2, 1.1, 0.6)); sparks(p, boost ? 0xffc933 : 0xff8a3d, boost ? 30 : 14, 1.5); if (boost) spRing(p.x, p.z, 2.5, 0xffc933, 0.6); };
+  colliders.push({x, z, r: 1.6});
+  addLabel(add(new THREE.Group(), 0, 0, 0), 3.4, 'Forge', 'portal');
+  interactables.push({pos: new THREE.Vector3(x, 0, z), r: 3.2, label: 'Forger un outil', action: () => openPanel('forge')});
+  markStruct(x, z, 3.2, 2.2, -0.9);
+}
 function buildBase(rand) {
   const plaza = CYL(8, 8.3, 0.2, 0xd9c9a0, 28); plaza.position.set(0, 0.02, -2); plaza.castShadow = false; worldGroup.add(plaza);
   buildHouse();
   // coffre : sur la Base tant que la maison n'a pas de porte, ensuite dans la maison
   if (!S.house.porte) buildChest(4.5, -3, -0.5, 1);
+  buildBaseForge(9.5, 4.5);
   // seul portail : vers le Sanctuaire des Montures
   makePortal(-6, -3, THEMES.sanctuaire.ground, 'Sanctuaire', 'des Montures', 'sanctuaire', false);
   makeNPC(-9.2, 0.5, {skin: 0xf5c99b, shirt: 0x7ee0a1, pants: 0x3f6f4a, hat: 0x3f6f4a}, 'Gardien du Sanctuaire', () => openPanel('sanctrent'), `Louer le Sanctuaire (${SANCT_PRICE} $/h)`);
@@ -5355,8 +5377,8 @@ const ORE_PRICE = {sucre: 2, fer: 3.5, doublon: 4, mithril: 6, poussiere: 7, per
 const fmtM = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', {maximumFractionDigits: 2});
 /* plus un minerai est rare (cher), plus il faut de coups pour casser son filon : de 2 à 8 coups */
 function oreHits(k) { const p = ORE_PRICE[k] || 5; return p <= 4 ? 2 : p <= 10 ? 3 : p <= 17.5 ? 4 : p <= 27.5 ? 5 : p <= 35 ? 6 : p <= 50 ? 7 : 8; }
-function resPrice(k) { return k === 'bois' ? 1 : k === 'pierre' ? 1.5 : k === 'cristal' ? 8 : WOODS[k] ? 4 : ORE_PRICE[k] || 5; }
-function resList() { const out = []; ['bois', 'pierre', 'cristal'].concat(Object.keys(WOODS)).forEach(k => { if ((S.res[k] || 0) > 0) out.push(k); }); Object.keys(ORES).forEach(k => { if ((S.ores[k] || 0) > 0) out.push(k); }); return out; }
+function resPrice(k) { return k === 'bois' ? 1 : k === 'pierre' ? 1.5 : k === 'cristalmine' ? 8 : WOODS[k] ? 4 : ORE_PRICE[k] || 5; }
+function resList() { const out = []; ['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)).forEach(k => { if ((S.res[k] || 0) > 0) out.push(k); }); Object.keys(ORES).forEach(k => { if ((S.ores[k] || 0) > 0) out.push(k); }); return out; }
 function sellResource(k, n) {
   if (!canSell()) { toast('Vente à la forge d’une île principale ou à la Base'); return; }
   n = Math.min(n, resHave(k)); if (n <= 0) return;
@@ -5672,6 +5694,44 @@ function giveWeapon(id, n, lvl) {
   const st = wStock(id), l = lvl || 1; st[l] = (st[l] || 0) + (n || 1);
   if (S.slot !== undefined) renderHotbar();
 }
+/* ===== FORGE DE LA BASE : fabriquer ses propres outils et armes =====
+   chaque objet forgé a 30 % de chance d'être « renforcé » : +50 % des dégâts de base de l'arme */
+const FORGE_TYPES = {epee: 'Épée', hache: 'Hache', pioche: 'Pioche', pelle: 'Pelle', lance: 'Lance'};
+const FORGE_MATS = {
+  pierre:      {name: 'pierre',  adj: {f: 'de pierre', m: 'de pierre'}, mult: 1.0, color: 0x9a9aa6, cost: {res: {pierre: 12, bois: 4}}, gold: 40},
+  fer:         {name: 'fer',     adj: {f: 'de fer forgé', m: 'de fer forgé'}, mult: 1.6, color: 0xc9cfda, cost: {ores: {fer: 6}, res: {bois: 4}}, gold: 120},
+  cristalmine: {name: 'cristal', adj: {f: 'de cristal', m: 'de cristal'}, mult: 2.3, color: 0xb48cff, cost: {res: {cristalmine: 10, bois: 4}}, gold: 300, glow: true},
+  mithril:     {name: 'mithril', adj: {f: 'de mithril', m: 'de mithril'}, mult: 3.0, color: 0x8fe3ff, cost: {ores: {mithril: 6}, res: {pierre: 10}}, gold: 800, glow: true},
+  ambre:       {name: 'ambre',   adj: {f: 'd’ambre', m: 'd’ambre'}, mult: 4.0, color: 0xffa63d, cost: {ores: {ambre: 6}, res: {cristalmine: 6}}, gold: 2000, glow: true}
+};
+const FORGE_BOOST_CHANCE = 0.3, FORGE_BOOST = 1.5;
+// une arme forgée est rangée dans la sauvegarde (S.forged) et recréée dans WEAPONS au chargement
+function forgedDef(d) {
+  const base = WEAPONS[d.b] || WEAPONS.epee, m = FORGE_MATS[d.m] || FORGE_MATS.pierre;
+  return Object.assign({}, base, {name: d.n, dmg: d.d, color: d.c != null ? d.c : m.color, glow: m.glow ? (d.c != null ? d.c : m.color) : undefined, uni: 'all', price: Math.round(m.gold * 0.8), forged: true, boost: !!d.x, treasure: false, special: undefined, quest: undefined});
+}
+function registerForged() { Object.entries((S && S.forged) || {}).forEach(([id, d]) => { WEAPONS[id] = forgedDef(d); }); }
+function forgeCostOk(m) { const c = m.cost; return S.gold >= m.gold && Object.entries(c.res || {}).every(([k, n]) => (S.res[k] || 0) >= n) && Object.entries(c.ores || {}).every(([k, n]) => (S.ores[k] || 0) >= n); }
+function forgeCostTxt(m) { const c = m.cost; return [`${fmt(m.gold)} $`].concat(Object.entries(c.ores || {}).map(([k, n]) => `${n} ${ORES[k].name}`), Object.entries(c.res || {}).map(([k, n]) => `${n} ${resName(k)}`)).join(' + '); }
+function forgeHave(m) { const c = m.cost; return Object.entries(c.ores || {}).map(([k, n]) => `${ORES[k].name} ${fmt(S.ores[k] || 0)}/${n}`).concat(Object.entries(c.res || {}).map(([k, n]) => `${resName(k)} ${fmt(S.res[k] || 0)}/${n}`)).join(' · '); }
+function forgeMake(type, mat) {
+  const m = FORGE_MATS[mat], base = WEAPONS[type]; if (!m || !base || !FORGE_TYPES[type]) return;
+  if (!forgeCostOk(m)) { toast('Il te manque des matériaux ou de l’argent', '#ff9a8b'); return; }
+  S.gold -= m.gold; Object.entries(m.cost.res || {}).forEach(([k, n]) => S.res[k] -= n); Object.entries(m.cost.ores || {}).forEach(([k, n]) => S.ores[k] -= n);
+  const boost = Math.random() < FORGE_BOOST_CHANCE, nm0 = ($('#forgeName') && $('#forgeName').value || '').trim().replace(/[<>]/g, '').slice(0, 28);
+  const fem = type === 'epee' || type === 'hache' || type === 'pioche' || type === 'pelle' || type === 'lance';
+  let dmg = Math.round(base.dmg * m.mult * 10) / 10; if (boost) dmg = Math.round(dmg * FORGE_BOOST * 10) / 10;
+  const name = (nm0 || `${FORGE_TYPES[type]} ${m.adj[fem ? 'f' : 'm']}`) + (boost ? ' ★' : '');
+  const id = 'forge_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  S.forged = S.forged || {}; S.forged[id] = {b: type, m: mat, n: name, d: dmg, c: m.color, x: boost ? 1 : 0};
+  WEAPONS[id] = forgedDef(S.forged[id]); giveWeapon(id, 1, 1);
+  sfx('mine'); setTimeout(() => sfx('crack'), 180);
+  if (boost) { toast(`★ Forge parfaite ! ${name} : ${fmt(dmg)} dégâts (+50 %)`, '#ffc933'); log(`Forge parfaite : ${name} est renforcée (+50 % de dégâts de base).`, '#ffc933'); }
+  else toast(`Tu as forgé : ${name} (${fmt(dmg)} dégâts)`, '#7ee0a1');
+  const fx = forgeFx; if (fx) fx(boost);
+  refreshHud(true); persist(); renderPanel();
+}
+let forgeFx = null; const FORGE = {type: 'epee', mat: 'pierre', name: ''};
 function combineWeapon(id, lvl) {
   const st = wStock(id), need = combineNeed(lvl);
   if (lvl >= W_MAX || (st[lvl] || 0) < need) return false;
@@ -5802,7 +5862,8 @@ function resolveGive0(q) {
   if (m) { if (/^\d+$/.test(m[1])) { n = +m[1]; s = m[2]; } else { s = m[1]; n = +m[2]; } }
   const k = norm(s); if (!k) return null;
   const exact = (id, name) => norm(id) === k || norm(name) === k;
-  if (k === 'bois' || k === 'pierre' || k === 'cristal' || k === 'cristaux') return {kind: 'res', id: k === 'cristaux' ? 'cristal' : k, name: k === 'cristaux' ? 'cristal' : k, n};
+  if (k === 'bois' || k === 'pierre') return {kind: 'res', id: k, name: k, n};
+  if (k === 'cristal' || k === 'cristaux' || k === 'cristalmine') return {kind: 'res', id: 'cristalmine', name: 'cristal', n};
   for (const [id, wd] of Object.entries(WOODS)) if (norm(id) === k || norm(wd.name) === k || norm(id.replace('_', ' ')) === k) return {kind: 'res', id, name: wd.name, n};
   for (const [id, o] of Object.entries(ORES)) if (exact(id, o.name)) return {kind: 'ore', id, name: o.name, n};
   for (const [id, nm] of Object.entries(ITEMS)) if (exact(id, nm)) return {kind: 'item', id, name: nm, n};
@@ -5957,7 +6018,7 @@ function attack() {
   if (style === 'staff') staffCharge(w.color);
   // le coup part au bon moment de l'animation
   player.pending = {t: ATK_DUR[style] * ATK_HIT[style], fn: () => releaseAttack(id, w, style)}; MP.atk = (MP.atk + 1) % 1000;
-  mpFx({k: 'atk', st: style, w: id, c: w.type === 'book' ? 0xb48cff : (S.enchants[id] ? new THREE.Color(ENCHANTS[S.enchants[id]].color).getHex() : (w.glow ? w.color : 0xffffff))});
+  mpFx({k: 'atk', st: style, w: id, wd: S.forged && S.forged[id] || undefined, c: w.type === 'book' ? 0xb48cff : (S.enchants[id] ? new THREE.Color(ENCHANTS[S.enchants[id]].color).getHex() : (w.glow ? w.color : 0xffffff))});
 }
 function releaseAttack(id, w, style) {
   sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing');
@@ -5980,7 +6041,7 @@ function releaseAttack(id, w, style) {
     if (w.disc) harvest.filter(h => h.kind !== 'bois' && h.respawn <= 0).map(h => [h, Math.hypot(h.pos.x - player.pos.x, h.pos.z - player.pos.z) - h.r0]).filter(([, d]) => d < w.range).sort((a2, b2) => a2[1] - b2[1]).slice(0, 3).forEach(([h]) => hitHarvest(h));
     if (w.disc) harvest.filter(h => h.kind === 'bois' && h.respawn <= 0).map(h => [h, Math.hypot(h.pos.x - player.pos.x, h.pos.z - player.pos.z) - h.r0]).filter(([, d]) => d < w.range).sort((a2, b2) => a2[1] - b2[1]).slice(0, 3).forEach(([h]) => hitHarvest(h));
     const tool = w.disc ? null : w.icon === 'pick' ? 'pierre' : w.icon === 'axe' ? 'bois' : null;
-    if (tool) { let best = null, bd = 1e9; for (const h of harvest) { if (h.respawn > 0 || (h.kind !== tool && !(tool === 'pierre' && h.kind === 'cristal'))) continue; const dx = h.pos.x - player.pos.x, dz = h.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d > w.range + h.r0 + 0.8) continue; let da = Math.atan2(dx, dz) - player.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 1.2 && d > 1.5) continue; if (d < bd) { bd = d; best = h; } } if (best) hitHarvest(best); }
+    if (tool) { let best = null, bd = 1e9; for (const h of harvest) { if (h.respawn > 0 || (h.kind !== tool && !(tool === 'pierre' && h.kind === 'cristalmine'))) continue; const dx = h.pos.x - player.pos.x, dz = h.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d > w.range + h.r0 + 0.8) continue; let da = Math.atan2(dx, dz) - player.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 1.2 && d > 1.5) continue; if (d < bd) { bd = d; best = h; } } if (best) hitHarvest(best); }
     else if (!harvestTip) { for (const h of harvest) if (h.respawn <= 0 && h.pos.distanceTo(player.pos) < w.range + h.r0 + 0.5) { harvestTip = true; toast('Astuce : une pioche casse les rochers (pierre) et les cristaux de la mine, une hache coupe les arbres (bois)'); break; } }
     if (style === 'chop' || style === 'overhead') { const px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); camShake = Math.max(camShake, style === 'chop' ? 0.35 : 0.2); }
     if (hits) { hitStop = Math.max(hitStop, style === 'chop' ? 0.075 : 0.045); camShake = Math.max(camShake, 0.12 + hits * 0.03); }
@@ -6926,7 +6987,7 @@ function renderPanel() {
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opensell">Vendre des armes</button><small>${canSell() ? 'Marchand disponible ici.' : 'La vente se fait à la forge d’une île principale ou à la Base.'}</small></div>`;
     h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small><div class="grid">';
     S.weapons.forEach((id, i) => { const w = WEAPONS[id], en = S.enchants[id]; h += `<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? 'Tue tout en un coup' : wDmg(id) + ' dégâts'}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small><button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? 'En main' : 'Prendre'}</button>${combineBtns(id)}</div>`; });
-    h += `</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${S.res.cristal ? ` · Cristal : <b>${fmt(S.res.cristal)}</b>` : ''}${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers et les cristaux de la mine, ou vente d’armes et de montures)</small>`;
+    h += `</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${S.res.cristalmine ? ` · Cristal : <b>${fmt(S.res.cristalmine)}</b>` : ''}${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers et les cristaux de la mine, ou vente d’armes et de montures)</small>`;
     h += '</div><b>Minerais</b><div>';
     h += Object.entries(ORES).map(([k, o]) => `${o.name} : <b>${S.ores[k] || 0}</b>`).join(' · ');
     h += '</div><b>Objets</b><div>';
@@ -7000,7 +7061,7 @@ function renderPanel() {
     const done = houseDone(), nx = nextPart();
     h += `<small>Construis ta maison étape par étape avec tes ressources : bois et pierre (hache, pioche, ventes), bois spéciaux des îles (comme le bois bugué de l’île Informatique), minerais des mondes et argent. Chaque étape apparaît sur la Base.</small>`;
     h += `<div class="bar" style="height:18px"><i style="width:${100 * done / HOUSE_PARTS.length}%;background:#7ee0a1"></i><span>${done} / ${HOUSE_PARTS.length} étapes</span></div>`;
-    h += `<div class="row" style="flex-wrap:wrap;gap:10px;font-weight:700"><span>Bois : ${fmt(S.res.bois || 0)}</span><span>Pierre : ${fmt(S.res.pierre || 0)}</span>${S.res.cristal ? `<span>Cristal : ${fmt(S.res.cristal)}</span>` : ''}<span>Argent : ${fmtG(S.gold)} $</span>${Object.entries(WOODS).filter(([k]) => S.res[k]).map(([k, w]) => `<span>${w.name} : ${fmt(S.res[k])}</span>`).join('')}</div>`;
+    h += `<div class="row" style="flex-wrap:wrap;gap:10px;font-weight:700"><span>Bois : ${fmt(S.res.bois || 0)}</span><span>Pierre : ${fmt(S.res.pierre || 0)}</span>${S.res.cristalmine ? `<span>Cristal : ${fmt(S.res.cristalmine)}</span>` : ''}<span>Argent : ${fmtG(S.gold)} $</span>${Object.entries(WOODS).filter(([k]) => S.res[k]).map(([k, w]) => `<span>${w.name} : ${fmt(S.res[k])}</span>`).join('')}</div>`;
     h += '<div class="grid">' + HOUSE_PARTS.map(p => { const built = !!S.house[p.id], isNext = nx && nx.id === p.id, ok = canBuild(p);
       const cost = Object.entries(p.cost).map(([k, n]) => { const have = resHave(k), enough = have >= n; return `<span style="color:${built ? 'var(--muted)' : enough ? '#1f8a4c' : '#c22a3a'};font-weight:700">${fmt(n)} ${resName(k)}</span>${built ? '' : ` <small>(${fmt(have)})</small>`}`; }).join(' · ');
       return `<div class="item" style="${built ? 'background:#d9f7e2' : isNext ? 'border-width:3px' : 'opacity:.6'}"><b>${built ? '✓ ' : ''}${p.name}</b><small>${cost}</small>${p.bonus ? `<small>${p.bonus}</small>` : ''}${built ? '<small>Construit</small>' : isNext ? `<button class="btn green" data-act="build" data-id="${p.id}" ${ok && W.baseIsle ? '' : 'disabled'}>${ok ? 'Construire' : 'Ressources insuffisantes'}</button>` : '<small>Construis d’abord l’étape précédente</small>'}</div>`; }).join('') + '</div>';
@@ -7016,6 +7077,17 @@ function renderPanel() {
       });
       h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(HOUSE_DECOS).map(([k, n]) => `<button class="btn ${ST.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="hdeco" data-k="${k}" aria-pressed="${!!ST.deco[k]}">${ST.deco[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
     }
+  } else if (panelOpen === 'forge') {
+    title.textContent = 'Forge — crée tes propres outils';
+    const ft = FORGE.type, fm = FORGE.mat, mt = FORGE_MATS[fm], bw = WEAPONS[ft];
+    h += `<small>Choisis un outil et un matériau. <b>30 % de chance</b> que la forge soit parfaite : l’objet gagne <b>+50 % de dégâts de base</b> (★). Une pioche forgée casse les rochers et les cristaux, une hache coupe les arbres, une pelle creuse les trésors.</small>`;
+    h += `<b>Outil</b><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(FORGE_TYPES).map(([k, n]) => `<button class="btn ${k === ft ? '' : 'alt'}" data-act="forgetype" data-id="${k}" aria-pressed="${k === ft}" style="padding:4px 12px">${n}</button>`).join('')}</div>`;
+    h += `<b>Matériau</b><div class="grid">${Object.entries(FORGE_MATS).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgemat" data-id="${k}" aria-pressed="${k === fm}" style="text-align:left;cursor:pointer;${k === fm ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · ×${String(m.mult).replace('.', ',')}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
+    const dmg = Math.round(bw.dmg * mt.mult * 10) / 10, ok = forgeCostOk(mt);
+    h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>${FORGE_TYPES[ft]} ${mt.adj.f}</b><small>Dégâts : <b>${fmt(dmg)}</b> (ou <b>${fmt(Math.round(dmg * FORGE_BOOST * 10) / 10)}</b> si forge parfaite ★) · portée ${String(bw.range).replace('.', ',')} · coût : ${forgeCostTxt(mt)}</small>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgego" ${ok ? '' : 'disabled'}>Forger</button></div>${ok ? '' : '<small style="color:#b3261e">Il te manque des matériaux : casse des rochers (pierre), des cristaux dans la mine, ou mine les filons des mondes.</small>'}</div>`;
+    const mine = S.weapons.filter(id => WEAPONS[id] && WEAPONS[id].forged);
+    if (mine.length) h += `<b>Tes objets forgés (${mine.length})</b><div class="grid">${mine.map(id => `<div class="item"><b>${esc(WEAPONS[id].name)}</b><small>${fmt(WEAPONS[id].dmg)} dégâts${WEAPONS[id].boost ? ' · <b style="color:#b8860b">renforcé +50 %</b>' : ''}</small></div>`).join('')}</div>`;
   } else if (panelOpen === 'versions') {
     title.textContent = `Versions d’Arcane Island (actuelle : ${GAME_VERSION})`;
     h += '<div class="grid" style="grid-template-columns:1fr">' + VERSIONS.slice().reverse().map(([v, t], i) => `<div class="item" style="${i === 0 ? 'border-width:3px;background:#fff7d6' : ''}"><b>${v}${i === 0 ? ' — version actuelle' : ''}</b><small>${esc(t)}</small></div>`).join('') + '</div>';
@@ -7152,6 +7224,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
   else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok'].includes(a)) { mpAct(a, b); return; }
   else if (a === 'versions') { openPanel('versions'); return; }
+  else if (a === 'forgetype' || a === 'forgemat') { const nmEl = $('#forgeName'); if (nmEl) FORGE.name = nmEl.value; FORGE[a === 'forgetype' ? 'type' : 'mat'] = id; renderPanel(); return; }
+  else if (a === 'forgego') { forgeMake(FORGE.type, FORGE.mat); FORGE.name = ''; return; }
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
@@ -8081,9 +8155,10 @@ const VERSIONS = [
   ['1.53', 'Amis : pseudo trouvé même avec un accent ou un espace, suggestions, bouton « Ajouter en ami » sur les joueurs de la session'],
   ['1.54', 'Pioche, hache, pelle et épées tenues dans le bon sens : la lame vers l’avant'],
   ['1.55', 'Multijoueur : les autres joueurs voient ta tenue en entier (chapeau, accessoires, transformation), tes coups et tes attaques spéciales'],
-  ['1.56', 'Le disque casse la pierre ; les cristaux de la mine se cassent (pioche ou disque) et donnent du cristal']
+  ['1.56', 'Le disque casse la pierre ; les cristaux de la mine se cassent (pioche ou disque) et donnent du cristal'],
+  ['1.57', 'Forge dans la Base : fabrique tes outils et armes (pierre, fer, cristal, mithril, ambre), 30 % de chance d’une forge parfaite (+50 % de dégâts)']
 ];
-const GAME_VERSION = '1.56'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.57'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -8453,7 +8528,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
-const SAVE_MAPS = ['mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
+const SAVE_MAPS = ['forged', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
@@ -8464,6 +8539,9 @@ function startGame(user, save) {
   S = fixSaveMaps(Object.assign(defaultSave(), save || {}));
   while (S.boxes.length < BOX_ALL) S.boxes.push([]);
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
+  if (S.res.cristal) { S.res.cristalmine = (S.res.cristalmine || 0) + S.res.cristal; delete S.res.cristal; } // 1.56 : ancienne clé du cristal de la mine
+  S.forged = S.forged && !Array.isArray(S.forged) ? S.forged : {}; registerForged();
+  S.weapons = S.weapons.filter(id => WEAPONS[id]);
   S.weapons.forEach(id => { const st = wStock(id); if (!Object.values(st).some(n => n > 0)) st[1] = 1; });
   $('#login').style.display = 'none'; $('#hud').style.display = 'block';
   $('#pname').textContent = user || 'Invité';
