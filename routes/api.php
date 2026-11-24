@@ -2,25 +2,54 @@
 
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MarketController;
+use App\Http\Controllers\MultiplayerController;
 use Illuminate\Support\Facades\Route;
 
 // Comptes joueurs : créer un compte, se connecter, retrouver et enregistrer sa partie.
-Route::middleware('throttle:10,1')->group(function () {
+Route::middleware('throttle:auth')->group(function () {
     Route::post('/register', [GameAccountController::class, 'register']);
     Route::post('/login', [GameAccountController::class, 'login']);
 });
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [GameAccountController::class, 'me']);
-    Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:120,1');
+    Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');
     Route::post('/logout', [GameAccountController::class, 'logout']);
+    Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
-    Route::middleware('throttle:90,1')->group(function () {
+    Route::middleware('throttle:market')->group(function () {
         Route::get('/market', [MarketController::class, 'index']);
         Route::post('/market', [MarketController::class, 'store']);
         Route::post('/market/claim', [MarketController::class, 'claim']);
+        Route::post('/market/close', [MarketController::class, 'close']);
         Route::post('/market/{id}/buy', [MarketController::class, 'buy'])->whereNumber('id');
         Route::post('/market/{id}/cancel', [MarketController::class, 'cancel'])->whereNumber('id');
+    });
+
+    // Multijoueur : sessions, présence (synchronisée plusieurs fois par seconde), chat, arène, tables d'échange.
+    Route::prefix('mp')->group(function () {
+        Route::post('/sync', [MultiplayerController::class, 'sync'])->middleware('throttle:mp-sync');
+        Route::post('/arena/hit', [MultiplayerController::class, 'arenaHit'])->middleware('throttle:mp-hit');
+        Route::middleware('throttle:mp')->group(function () {
+            Route::post('/hello', [MultiplayerController::class, 'hello']);
+            Route::get('/sessions', [MultiplayerController::class, 'sessions']);
+            Route::post('/sessions', [MultiplayerController::class, 'create']);
+            Route::post('/join', [MultiplayerController::class, 'join']);
+            Route::post('/chat', [MultiplayerController::class, 'chat']);
+            Route::post('/invite', [MultiplayerController::class, 'invite']);
+            Route::post('/arena/enter', [MultiplayerController::class, 'arenaEnter']);
+            Route::post('/arena/dead', [MultiplayerController::class, 'arenaDead']);
+            Route::post('/arena/leave', [MultiplayerController::class, 'arenaLeaveRoute']);
+            Route::post('/arena/claim', [MultiplayerController::class, 'arenaClaim']);
+            Route::post('/trade/{id}', [MultiplayerController::class, 'tradeOffer'])->whereNumber('id');
+            Route::post('/trade/{id}/ok', [MultiplayerController::class, 'tradeOk'])->whereNumber('id');
+            Route::post('/trade/{id}/applied', [MultiplayerController::class, 'tradeApplied'])->whereNumber('id');
+            Route::get('/friends', [MultiplayerController::class, 'friends']);
+            Route::post('/friends', [MultiplayerController::class, 'friendRequest']);
+            Route::post('/friends/{id}/accept', [MultiplayerController::class, 'friendAccept'])->whereNumber('id');
+            Route::post('/friends/{id}/remove', [MultiplayerController::class, 'friendRemove'])->whereNumber('id');
+            Route::post('/friends/{id}/join', [MultiplayerController::class, 'friendJoin'])->whereNumber('id');
+        });
     });
 });

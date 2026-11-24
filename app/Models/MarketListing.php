@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Un objet mis en vente sur le marché de l'île du Commerce.
  */
-#[Fillable(['kind', 'item_key', 'level', 'qty', 'price_gold', 'price_power', 'status', 'buyer_id', 'sold_at', 'claimed'])]
+#[Fillable(['kind', 'item_key', 'level', 'qty', 'price_gold', 'price_power', 'status', 'buyer_id', 'sold_at', 'claimed', 'returned'])]
 class MarketListing extends Model
 {
     protected function casts(): array
@@ -20,6 +20,7 @@ class MarketListing extends Model
             'price_gold' => 'integer',
             'price_power' => 'integer',
             'claimed' => 'boolean',
+            'returned' => 'boolean',
             'sold_at' => 'datetime',
         ];
     }

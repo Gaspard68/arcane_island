@@ -283,6 +283,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
       <button class="btn violet" data-open="cmds">Commandes (C)</button>
       <button class="btn alt" data-open="account">Compte</button>
       <button class="btn alt" data-open="help">Aide</button>
+      <button class="btn green" id="bMp">Multijoueur (P)</button>
       <button class="btn alt" id="bView">1re personne (V)</button>
       <button class="btn alt" data-open="sound" id="soundBtn" title="Musique et bruitages (M)">Son</button>
       <button class="btn red" id="logout">Quitter</button>
@@ -1104,7 +1105,7 @@ async function onlineLogin(u, p, register) {
     setSession(r.data.token, r.data.pseudo);
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
     if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
-    online = true; startGame(r.data.pseudo, pick.save);
+    online = true; startGame(r.data.pseudo, pick.save); mpStart();
     if (pick.fromCache || !r.data.save) { persist(); syncNow(true); }
     if (moved) toast('Ton compte de cet appareil est maintenant en ligne ✓', '#7ee0a1');
   } catch (e) { loginErr('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.'); }
@@ -1118,7 +1119,7 @@ async function autoLogin() {
     if (r.status === 401) { setSession(null); return false; }
     if (!r.ok) throw new Error('serveur');
     const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
-    online = true; startGame(r.data.pseudo, pick.save);
+    online = true; startGame(r.data.pseudo, pick.save); mpStart();
     if (pick.fromCache) { persist(); syncNow(); }
     return true;
   } catch (e) {
@@ -1135,7 +1136,7 @@ async function onlineConvertGuest(u, p) {
     S._t = Date.now();
     const r = await api('POST', '/register', {pseudo: u, password: p, save: S, saved_at: S._t});
     if (!r.ok) return err(apiError(r.data));
-    setSession(r.data.token, r.data.pseudo); online = true; account = r.data.pseudo;
+    setSession(r.data.token, r.data.pseudo); online = true; account = r.data.pseudo; setTimeout(() => mpStart(), 0);
     try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
     persist(); $('#pname').textContent = account; SYNC.lastOk = Date.now();
     log(`Compte créé : ${account}. Ta partie est sauvegardée en ligne.`, '#7ee0a1'); toast(`Bienvenue, ${account} ! Ta partie est en ligne`, '#7ee0a1');
@@ -1143,6 +1144,7 @@ async function onlineConvertGuest(u, p) {
   } catch (e) { err('Impossible de joindre le serveur. Réessaie.'); }
 }
 async function onlineLogout() {
+  if (typeof mpStop === 'function') { if (W && W.market) await mkCloseStand(); mpStop(); }
   await syncNow(false);
   try { await api('POST', '/logout'); } catch (e) {}
   setSession(null); online = false;
@@ -2965,7 +2967,7 @@ function buildArena(rand) {
 THEMES.commerce = {ground: 0x8fd16a, sand: 0xf2e2b0, sea: 0x3aa8e6, sky: 0xbfe8ff};
 WORLDS.commerce = {name: 'Île du Commerce', uni: 'origine', market: true, theme: 'commerce', R: 40, req: 1};
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('arene'), 0, 'commerce');
-const MKT = {listings: [], mine: [], tab: 'buy', loading: false, err: '', focus: null, maxActive: 20, busy: false};
+const MKT = {listings: [], mine: [], tab: 'buy', loading: false, err: '', focus: null, maxActive: 20, busy: false, myStand: null, seller: null, stallSig: ''};
 const MKT_KINDS = {weapon: 'Arme', ore: 'Minerai', res: 'Ressource', potion: 'Potion'};
 function mkName(kind, key, lvl) {
   if (kind === 'weapon') return WEAPONS[key] ? `${WEAPONS[key].name} niv ${lvl || 1}` : key;
@@ -3031,12 +3033,25 @@ async function mkRefresh(silent) {
   if (panelOpen === 'market') renderPanel();
   if (W && W.market) mkShowStalls();
 }
+async function mkCloseStand(silent) {
+  MKT.myStand = null; MKT.stallSig = '';
+  if (!mkOnline()) return;
+  try {
+    const r = await api('POST', '/market/close');
+    if (r.ok && r.data.returned && r.data.returned.length) {
+      r.data.returned.forEach(l => mkGive(l.kind, l.key, l.level, l.qty)); persist(); syncNow(true);
+      toast(`Ton stand est fermé : ${r.data.returned.length} objet${r.data.returned.length > 1 ? 's' : ''} invendu${r.data.returned.length > 1 ? 's' : ''} rendu${r.data.returned.length > 1 ? 's' : ''}`, '#c9bfff');
+    }
+  } catch (e) {}
+  MKT.mine = MKT.mine.filter(l => l.status !== 'active');
+}
 function openMarket(tab, focus) { MKT.tab = tab || MKT.tab; MKT.focus = focus || null; openPanel('market'); mkRefresh(); }
 async function mkSell() {
   if (MKT.busy) return;
   const sel = ($('#mkItem') || {}).value; if (!sel) return;
   const [kind, key, l] = sel.split('|'), lvl = +l, have = mkHave(kind, key, lvl);
   const qty = Math.floor(+($('#mkQty').value || 0)), gold = Math.floor(+($('#mkGold').value || 0)), power = Math.floor(+($('#mkPower').value || 0));
+  if (MKT.myStand == null) return toast('Installe-toi d’abord à un stand libre de l’île du Commerce', '#ff9a8b');
   if (!(qty >= 1) || qty > have) return toast(`Quantité : entre 1 et ${have}`, '#ff9a8b');
   if (gold < 0 || power < 0 || !isFinite(gold) || !isFinite(power)) return toast('Prix invalide', '#ff9a8b');
   if (!mkTake(kind, key, lvl, qty)) return;
@@ -3073,18 +3088,20 @@ async function mkCancel(id) {
 function mkPanel() {
   let h = '';
   if (!mkOnline()) return `<small>Le marché entre joueurs demande un <b>compte en ligne</b> : crée un compte (bouton Compte) pour vendre tes objets et acheter ceux des autres.</small>`;
-  h += `<small>Mets tes objets en vente au prix que tu veux (argent et/ou force). Les autres joueurs les achètent ici, et tu récupères tes gains à ton prochain passage au marché.</small>`;
+  h += `<small>Installe-toi à un stand libre et mets tes objets en vente au prix que tu veux (argent et/ou force) : tous les joueurs de ta session sur l’île peuvent les acheter. Si tu quittes l’île ou la session, ton stand disparaît et tes objets invendus te reviennent. Pour vendre à une seule personne, assieds-toi à une table.</small>`;
   h += `<div class="row" style="flex-wrap:wrap;gap:6px">${[['buy', 'Acheter'], ['sell', 'Vendre'], ['mine', `Mes ventes (${MKT.mine.filter(l => l.status === 'active').length})`]].map(([k, n]) => `<button class="btn ${MKT.tab === k ? '' : 'alt'}" data-act="mktab" data-k="${k}">${n}</button>`).join('')}<button class="btn alt" data-act="mkrefresh">↻ Actualiser</button></div>`;
   h += `<small>Argent : <b>${fmtG(S.gold)} $</b> · Force : <b>${fmt(S.power)}</b>${MKT.loading ? ' · chargement…' : ''}</small>`;
   if (MKT.err) h += `<small style="color:#c22a3a">${MKT.err}</small>`;
   if (MKT.tab === 'buy') {
-    const L = MKT.listings.slice().sort((a, b) => (b.id === MKT.focus) - (a.id === MKT.focus));
+    if (MKT.seller) h += `<div class="row" style="gap:6px;align-items:center"><b>Stand de ${esc(MKT.seller)}</b><button class="btn alt" data-act="mkall" style="padding:4px 10px">Tous les stands</button></div>`;
+    const L = MKT.listings.filter(l => !MKT.seller || l.seller === MKT.seller).sort((a, b) => (b.id === MKT.focus) - (a.id === MKT.focus));
     h += L.length ? '<div class="grid">' + L.map(l => { const ok = S.gold >= l.gold && S.power >= l.power, wpn = l.kind === 'weapon' && WEAPONS[l.key];
-      return `<div class="item" style="${l.id === MKT.focus ? 'border-width:3px;background:#fff7d6' : ''}">${wpn ? `<div class="wtbig">${wThumb(l.key, wIconSvg(l.key))}</div>` : ''}<b>${l.qty > 1 ? l.qty + ' × ' : ''}${mkName(l.kind, l.key, l.level)}</b><small>${MKT_KINDS[l.kind] || ''} · vendu par <b>${l.seller || '?'}</b></small><small>Prix : <b>${mkPrice(l.gold, l.power)}</b></small><button class="btn green" data-act="mkbuy" data-id="${l.id}" ${ok && !MKT.busy ? '' : 'disabled'}>${ok ? 'Acheter' : 'Pas assez'}</button></div>`; }).join('') + '</div>'
-      : '<small>Aucun objet en vente pour le moment. Reviens plus tard, ou mets les tiens en vente !</small>';
+      return `<div class="item" style="${l.id === MKT.focus ? 'border-width:3px;background:#fff7d6' : ''}">${wpn ? `<div class="wtbig">${wThumb(l.key, wIconSvg(l.key))}</div>` : ''}<b>${l.qty > 1 ? l.qty + ' × ' : ''}${mkName(l.kind, l.key, l.level)}</b><small>${MKT_KINDS[l.kind] || ''} · stand de <b>${esc(l.seller || '?')}</b></small><small>Prix : <b>${mkPrice(l.gold, l.power)}</b></small><button class="btn green" data-act="mkbuy" data-id="${l.id}" ${ok && !MKT.busy ? '' : 'disabled'}>${ok ? 'Acheter' : 'Pas assez'}</button></div>`; }).join('') + '</div>'
+      : '<small>Aucun objet en vente pour le moment sur les stands de ta session.</small>';
   } else if (MKT.tab === 'sell') {
     const items = mkSellable();
-    if (!items.length) h += '<small>Tu n’as rien à vendre pour le moment.</small>';
+    if (MKT.myStand == null) h += '<small><b>Choisis d’abord un stand libre</b> sur l’île du Commerce (approche-toi d’un stand marqué « libre »).</small>';
+    else if (!items.length) h += '<small>Tu n’as rien à vendre pour le moment.</small>';
     else {
       h += `<div class="item"><b>Mettre un objet en vente</b><label for="mkItem"><small>Objet</small></label><select id="mkItem" style="height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px">${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${mkName(it.kind, it.key, it.lvl)} — tu en as ${fmt(it.have)}</option>`).join('')}</select>
         <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">
@@ -3103,33 +3120,50 @@ function mkPanel() {
   return h;
 }
 /* l'île : place pavée, fontaine, tables et chaises, auvents ; les annonces s'affichent sur les tables */
-const MK_TABLES = [];
+/* ---- île du Commerce : 12 stands (chacun peut s'installer à un stand libre et y vendre à toute la session)
+   et 8 tables avec chaises (échange en tête-à-tête avec un joueur), indépendantes des stands ---- */
+const MK_STANDS = [], MK_SEATS = [];
 function mkItemModel(l) {
   const g = new THREE.Group();
-  if (l.kind === 'weapon' && WEAPONS[l.key]) { const wm = makeWeaponMesh(l.key); const sp = []; wm.traverse(o => { if (o.isSprite) sp.push(o); }); sp.forEach(o => o.parent.remove(o)); wm.rotation.set(Math.PI / 2, 0, 0.4); wm.scale.setScalar(0.9); g.add(wm); }
-  else if (l.kind === 'ore') { const c = ORES[l.key] ? ORES[l.key].color : 0xffffff; for (let i = 0; i < 3; i++) { const cr = mesh(new THREE.OctahedronGeometry(0.16, 0), c, {basic: true}); cr.position.set((i - 1) * 0.28, 0.16, 0); cr.scale.y = 1.4; g.add(cr); } }
-  else if (l.kind === 'res') { const wood = l.key !== 'pierre'; for (let i = 0; i < 3; i++) { const m = wood ? CYL(0.1, 0.1, 0.6, WOODS[l.key] ? new THREE.Color(WOODS[l.key].color).getHex() : 0x8b5a2b, 6) : SPH(0.16, 0x9a9aa6); if (wood) m.rotation.z = Math.PI / 2; m.position.set(0, 0.1 + (wood ? i * 0.18 : 0), wood ? 0 : (i - 1) * 0.3); g.add(m); } }
-  else { for (let i = 0; i < 2; i++) { const b = CYL(0.1, 0.12, 0.3, 0xd1405a, 8, {basic: true}); b.position.set((i - 0.5) * 0.3, 0.15, 0); g.add(b); } }
+  if (l.kind === 'weapon' && WEAPONS[l.key]) { const wm = makeWeaponMesh(l.key); const sp = []; wm.traverse(o => { if (o.isSprite) sp.push(o); }); sp.forEach(o => o.parent.remove(o)); wm.rotation.set(Math.PI / 2, 0, 0.4); wm.scale.setScalar(0.8); g.add(wm); }
+  else if (l.kind === 'ore') { const c = ORES[l.key] ? ORES[l.key].color : 0xffffff; for (let i = 0; i < 3; i++) { const cr = mesh(new THREE.OctahedronGeometry(0.14, 0), c, {basic: true}); cr.position.set((i - 1) * 0.22, 0.14, 0); cr.scale.y = 1.4; g.add(cr); } }
+  else if (l.kind === 'res') { const wood = l.key !== 'pierre'; for (let i = 0; i < 3; i++) { const m = wood ? CYL(0.08, 0.08, 0.5, WOODS[l.key] ? new THREE.Color(WOODS[l.key].color).getHex() : 0x8b5a2b, 6) : SPH(0.13, 0x9a9aa6); if (wood) m.rotation.z = Math.PI / 2; m.position.set(0, 0.08 + (wood ? i * 0.15 : 0), wood ? 0 : (i - 1) * 0.26); g.add(m); } }
+  else { for (let i = 0; i < 2; i++) { const b = CYL(0.08, 0.1, 0.26, 0xd1405a, 8, {basic: true}); b.position.set((i - 0.5) * 0.24, 0.13, 0); g.add(b); } }
   return g;
+}
+// qui tient quel stand : les joueurs présents sur l'île annoncent leur stand dans leur état
+function mkStandOwners() {
+  const own = {}; if (MKT.myStand != null) own[MKT.myStand] = {me: true, pseudo: account};
+  (MP.players || []).forEach(p => { if (p.world === 'commerce' && p.stand != null && own[p.stand] == null) own[p.stand] = {pseudo: p.pseudo}; });
+  return own;
 }
 function mkShowStalls() {
   if (!W || !W.market) return;
-  const others = MKT.listings.slice(0, MK_TABLES.length - 1), mineAct = MKT.mine.filter(l => l.status === 'active');
-  MK_TABLES.forEach((T, i) => {
-    if (T.shown) { worldGroup.remove(T.shown); T.shown = null; } if (T.lab) { worldGroup.remove(T.lab); T.lab = null; } if (T.label) { T.label.el.remove(); const li = labels.indexOf(T.label); if (li >= 0) labels.splice(li, 1); T.label = null; }
-    const own = T.own, l = own ? mineAct[0] : others[i - 1];
-    T.it.label = own ? 'Ton stand : mettre tes objets en vente' : l ? `${mkName(l.kind, l.key, l.level)} — ${mkPrice(l.gold, l.power)} (vendeur : ${l.seller})` : 'Table libre';
-    T.it.action = own ? () => openMarket(mineAct.length ? 'mine' : 'sell') : l ? () => openMarket('buy', l.id) : () => openMarket('buy');
-    if (!l && !own) return;
-    const g = new THREE.Group(); g.position.set(T.x, 1.05, T.z); g.rotation.y = T.rot; worldGroup.add(g); T.shown = g;
-    if (own) mineAct.slice(0, 3).forEach((m, k) => { const md = mkItemModel(m); md.position.x = (k - 1) * 0.7; g.add(md); });
-    else g.add(mkItemModel(l));
-    const lab = new THREE.Group(); lab.position.set(T.x, 0, T.z); worldGroup.add(lab); T.lab = lab;
-    T.label = addLabel(lab, 2.3, own ? `<b>Ton stand</b><br><span style="font-size:11px">${mineAct.length} en vente</span>` : `<b>${mkName(l.kind, l.key, l.level).replace(/</g, '')}</b><br><span style="font-size:11px">${mkPrice(l.gold, l.power)} · ${String(l.seller || '').replace(/</g, '')}</span>`, own ? 'portal' : 'npc');
+  const owners = mkStandOwners(), sig = JSON.stringify([owners, MKT.listings.map(l => l.id), MKT.mine.map(l => l.id + l.status)]);
+  if (sig === MKT.stallSig) return; MKT.stallSig = sig;
+  MK_STANDS.forEach(T => {
+    if (T.shown) { worldGroup.remove(T.shown); T.shown = null; }
+    const o = owners[T.n], items = !o ? [] : o.me ? MKT.mine.filter(l => l.status === 'active') : MKT.listings.filter(l => l.seller === o.pseudo);
+    T.label.el.innerHTML = !o ? `<b>Stand ${T.n + 1}</b><br><span style="font-size:11px">libre</span>` : `<b>${o.me ? 'Ton stand' : 'Stand de ' + esc(o.pseudo)}</b><br><span style="font-size:11px">${items.length} objet${items.length > 1 ? 's' : ''} en vente</span>`;
+    T.label.el.className = 'lbl ' + (o ? (o.me ? 'portal' : 'npc') : 'tame');
+    if (!items.length) return;
+    const g = new THREE.Group(); g.position.set(T.x, 1.12, T.z); g.rotation.y = T.rot; worldGroup.add(g); T.shown = g;
+    items.slice(0, 4).forEach((l, k) => { const md = mkItemModel(l); md.position.x = (k - 1.5) * 0.62; g.add(md); });
   });
 }
+function mkStandAct(T) {
+  const o = mkStandOwners()[T.n];
+  if (!mkOnline()) { openMarket('buy'); return; }
+  if (!o) { if (MKT.myStand != null && MKT.mine.some(l => l.status === 'active')) { toast('Tu tiens déjà un stand : retire tes objets avant d’en changer', '#ff9a8b'); return; } MKT.myStand = T.n; MKT.stallSig = ''; toast(`Tu t’installes au stand ${T.n + 1} : mets tes objets en vente`, '#7ee0a1'); openMarket('sell'); return; }
+  if (o.me) { openMarket(MKT.mine.some(l => l.status === 'active') ? 'mine' : 'sell'); return; }
+  MKT.seller = o.pseudo; openMarket('buy');
+}
+function mkStandLabel(T) {
+  const o = mkStandOwners()[T.n];
+  return !o ? `Stand ${T.n + 1} libre : t’installer ici pour vendre` : o.me ? 'Ton stand : gérer tes objets en vente' : `Stand de ${o.pseudo} : voir ses objets`;
+}
 function buildMarket(rand) {
-  MK_TABLES.length = 0;
+  MK_STANDS.length = 0; MK_SEATS.length = 0; MKT.stallSig = '';
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
   // place pavée et fontaine
   const plaza = add(CYL(R - 9, R - 8.6, 0.2, 0xd9c9a0, 48), 0, 0.02, 0); plaza.castShadow = false;
@@ -3138,31 +3172,419 @@ function buildMarket(rand) {
   const drops = []; for (let k = 0; k < 8; k++) { const d = SPH(0.08, 0x9fe8ff, {basic: true}, 5, 4); worldGroup.add(d); drops.push(d); }
   animated.push(t => drops.forEach((d, k) => { const u = (t * 0.8 + k / 8) % 1, a = k / 8 * 6.28; d.position.set(Math.cos(a) * u * 1.6, 2.6 + u * 1.2 - u * u * 3, Math.sin(a) * u * 1.6); }));
   addLabel(add(new THREE.Group(), 0, 0, 0), 3.6, 'Marché', 'portal');
-  // tables et chaises en deux cercles ; quelques auvents de marché
-  const awn = [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf];
-  const table = (x, z, rot, k, own) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; worldGroup.add(g);
-    const top = B(2.2, 0.12, 1.2, own ? 0xc9a26a : 0x8b5a2b); top.position.y = 1; g.add(top);
-    [[-0.95, -0.45], [0.95, -0.45], [-0.95, 0.45], [0.95, 0.45]].forEach(([a, b]) => { const lg = B(0.1, 1, 0.1, 0x6b4a2e); lg.position.set(a, 0.5, b); g.add(lg); });
-    [-1, 1].forEach(s2 => { const ch = new THREE.Group(); ch.position.set(0, 0, s2 * 1.1); ch.rotation.y = s2 > 0 ? Math.PI : 0; const seat = B(0.7, 0.1, 0.7, 0x8b5a2b); seat.position.y = 0.55; ch.add(seat); const back = B(0.7, 0.8, 0.1, 0x8b5a2b); back.position.set(0, 0.95, 0.32); ch.add(back); [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]].forEach(([a, b]) => { const l2 = B(0.07, 0.55, 0.07, 0x6b4a2e); l2.position.set(a, 0.27, b); ch.add(l2); }); g.add(ch); });
-    if (own || k % 2 === 0) { const col = own ? 0xffc933 : awn[k % awn.length]; [-1, 1].forEach(s2 => { const p = B(0.1, 2.6, 0.1, 0x6b4a2e); p.position.set(s2 * 1.15, 1.3, -0.7); g.add(p); }); const roof = B(2.6, 0.08, 1.8, col); roof.position.set(0, 2.6, -0.1); roof.rotation.x = 0.25; g.add(roof); for (let i = 0; i < 5; i++) { const st = B(0.52, 0.09, 1.82, 0xffffff); st.position.set(-1.04 + i * 0.52, 2.61, -0.1); st.rotation.x = 0.25; if (i % 2) g.add(st); } }
-    colliders.push({x, z, r: 1.3});
-    const it = {pos: new THREE.Vector3(x + Math.sin(rot) * 1.9, 0, z + Math.cos(rot) * 1.9), r: 2.4, label: own ? 'Ton stand' : 'Table libre', action: () => openMarket(own ? 'sell' : 'buy')};
-    interactables.push(it); MK_TABLES.push({x, z, rot, own, it, shown: null, label: null});
-  };
-  // ton stand près du ponton, puis 15 tables pour les annonces des autres joueurs
-  table(-5, R - 13, Math.PI, 0, true);
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.2, d = 10; table(Math.sin(a) * d, Math.cos(a) * d, a, i, false); }
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.5, d = 19; if (Math.abs(Math.sin(a)) < 0.25 && Math.cos(a) > 0) continue; table(Math.sin(a) * d, Math.cos(a) * d, a, i + 7, false); }
-  // commissaire-priseur
-  makeNPC(4.5, R - 12, {skin: 0xf5c99b, shirt: 0xffc933, pants: 0x3a3a52, hair: 0x5a3a22, hat: 0x1d2340}, 'Commissaire-priseur', () => openMarket('buy'), 'Ouvrir le marché');
-  // arbres, lanternes, bancs autour
+  // 8 tables avec deux chaises autour de la fontaine : échange en tête-à-tête
+  for (let n = 0; n < 8; n++) {
+    const a = n / 8 * Math.PI * 2 + Math.PI / 8, d = 8.5, x = Math.sin(a) * d, z = Math.cos(a) * d, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; worldGroup.add(g);
+    const top = CYL(0.9, 0.9, 0.1, 0x8b5a2b, 14); top.position.y = 1; g.add(top); const leg = CYL(0.12, 0.25, 1, 0x6b4a2e, 8); leg.position.y = 0.5; g.add(leg);
+    const seats = [-1, 1].map(s2 => { const ch = new THREE.Group(); ch.position.set(s2 * 1.35, 0, 0); ch.rotation.y = s2 > 0 ? -Math.PI / 2 : Math.PI / 2; const seat = B(0.7, 0.1, 0.7, 0xa0773f); seat.position.y = 0.55; ch.add(seat); const back = B(0.7, 0.8, 0.1, 0xa0773f); back.position.set(0, 0.95, -0.32); ch.add(back); [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]].forEach(([p, q]) => { const l2 = B(0.07, 0.55, 0.07, 0x6b4a2e); l2.position.set(p, 0.27, q); ch.add(l2); }); g.add(ch); return new THREE.Vector3(x + Math.cos(a) * s2 * 1.35, 0, z - Math.sin(a) * s2 * 1.35); });
+    colliders.push({x, z, r: 1.0});
+    addLabel(g, 2.0, `Table ${n + 1}`, 'tame');
+    const T = {n, x, z, a, seats}; MK_SEATS.push(T);
+    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.6, get label() { return MP.table === n ? 'Se lever de la table' : `S’asseoir à la table ${n + 1} (échange en tête-à-tête)`; }, action: () => MP.table === n ? mpStand() : mpSit(T)});
+  }
+  // 12 stands de marché en cercle : chacun peut s'y installer
+  const awn = [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf, 0xff8a3d];
+  let n = 0;
+  for (let i = 0; i < 13; i++) {
+    const a = i / 13 * Math.PI * 2, d = 19, x = Math.sin(a) * d, z = Math.cos(a) * d;
+    if (z > R - 26 && Math.abs(x) < 6) continue; // passage vers le ponton
+    if (n >= 12) break;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a + Math.PI; worldGroup.add(g);
+    const counter = B(2.8, 1.05, 1.0, 0x8b5a2b); counter.position.y = 0.52; g.add(counter); const ctop = B(3.0, 0.1, 1.15, 0xc9a26a); ctop.position.y = 1.08; g.add(ctop);
+    [-1, 1].forEach(s2 => { const p = B(0.12, 2.8, 0.12, 0x6b4a2e); p.position.set(s2 * 1.4, 1.4, 0.5); g.add(p); });
+    const col = awn[n % awn.length], roof = B(3.2, 0.08, 1.7, col); roof.position.set(0, 2.8, 0.1); roof.rotation.x = -0.22; g.add(roof);
+    for (let k = 0; k < 6; k++) if (k % 2) { const st = B(0.53, 0.09, 1.72, 0xffffff); st.position.set(-1.33 + k * 0.53, 2.81, 0.1); st.rotation.x = -0.22; g.add(st); }
+    colliders.push({x, z, r: 1.4});
+    const lab = new THREE.Group(); lab.position.set(x, 0, z); worldGroup.add(lab);
+    const T = {n, x, z, rot: a + Math.PI, shown: null, label: addLabel(lab, 3.4, '', 'tame')};
+    const fx = x - Math.sin(a) * 1.9, fz = z - Math.cos(a) * 1.9;
+    interactables.push({pos: new THREE.Vector3(fx, 0, fz), r: 2.2, get label() { return mkStandLabel(T); }, action: () => mkStandAct(T)});
+    MK_STANDS.push(T); n++;
+  }
+  makeNPC(4.5, R - 12, {skin: 0xf5c99b, shirt: 0xffc933, pants: 0x3a3a52, hair: 0x5a3a22, hat: 0x1d2340}, 'Commissaire-priseur', () => { MKT.seller = null; openMarket('buy'); }, 'Voir tous les stands');
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + 0.13, x = Math.cos(a) * (R - 4), z = Math.sin(a) * (R - 4); if (z > R - 10 && Math.abs(x) < 6) continue; tree(x, z, 0.9, i % 2 ? 'round' : 'pine', rand); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28, x = Math.cos(a) * (R - 8.5), z = Math.sin(a) * (R - 8.5); if (z > R - 12 && Math.abs(x) < 4) continue; add(CYL(0.07, 0.09, 2.2, 0x3a3a42, 6), x, 1.1, z); add(B(0.35, 0.42, 0.35, 0xffd27a, {basic: true}), x, 2.3, z); const gl = glowSprite(0xffd27a, 1.8); gl.position.set(x, 2.3, z); worldGroup.add(gl); colliders.push({x, z, r: 0.3}); }
   makeDock('boat');
   mkShowStalls(); mkRefresh(true);
 }
+/* =========================================================
+   MULTIJOUEUR : sessions (45 joueurs max, code de partage qui change,
+   publiques au bout d'1 h), autres joueurs visibles dans chaque monde,
+   chat, invitations dans sa base, arène avec mises, tables d'échange.
+   Synchronisation avec le serveur 4 fois par seconde.
+   ========================================================= */
+const MP = {on: false, me: null, session: null, players: [], chatSince: 0, chatInit: false, timer: null, busy: false, atk: 0, remotes: new Map(), builtFor: null,
+  visit: null, invites: [], table: null, trade: null, offer: null, tradeApplied: new Set(), arena: null, startAt: 0, claiming: false, sessions: null, lastPos: null, hidT: 0, panelSig: ''};
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function mpWorldKey() {
+  if (!W) return '';
+  if (worldId === 'base' || W.interior === 'chez_moi') return worldId + '@' + (MP.visit ? MP.visit.host : MP.me);
+  return worldId;
+}
+function mpWorldName(key) {
+  const [w, owner] = String(key || '').split('@'); const ww = WORLDS[w];
+  if (owner) { const who = +owner === MP.me ? 'chez toi' : 'chez ' + ((MP.players.find(p => p.id === +owner) || {}).pseudo || 'un joueur'); return `${ww ? ww.name : w} (${who})`; }
+  return key === 'voyage' ? 'en voyage' : ww ? ww.name : w;
+}
+async function mpStart() {
+  if (!mkOnline()) return;
+  try { const r = await api('POST', '/mp/hello'); if (!r.ok) return; MP.me = r.data.me; MP.session = r.data.session; } catch (e) { return; }
+  MP.on = true; MP.chatSince = 0; MP.chatInit = false; mpClearRemotes();
+  mkCloseStand(true); // objets restés sur un stand après une déconnexion : rendus
+  if (!MP.timer) MP.timer = setInterval(mpTick, 250);
+  const b = document.getElementById('bMp'); if (b) b.style.display = '';
+}
+function mpStop() {
+  MP.on = false; if (MP.timer) clearInterval(MP.timer); MP.timer = null; mpClearRemotes();
+  MP.players = []; MP.visit = null; MP.table = null; MP.trade = null; MP.arena = null; MKT.myStand = null; mpArenaHud();
+}
+async function mpTick() {
+  if (!MP.on || MP.busy || !S || !running || !online) return;
+  if (document.hidden && (MP.hidT++ % 8)) return; // en arrière-plan : toutes les 2 s
+  MP.busy = true;
+  const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level};
+  if (MP.table != null) st.table = MP.table;
+  if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
+  try {
+    const r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
+    if (r.ok) mpOnSync(r.data); else if (r.status === 401) mpStop();
+  } catch (e) {}
+  MP.busy = false;
+}
+function mpOnSync(d) {
+  MP.me = d.me; MP.session = d.session; MP.players = d.players || [];
+  if ((d.friend_requests || 0) > (MP.frReq || 0)) { toast('Nouvelle demande d’ami : ouvre Multijoueur (P)', '#ffc933'); if (panelOpen === 'mp') mpLoadFriends(); }
+  MP.frReq = d.friend_requests || 0;
+  (d.chat || []).forEach(m => {
+    MP.chatSince = Math.max(MP.chatSince, m.id);
+    if (!MP.chatInit) log(`${m.pseudo} : ${m.text}`, '#9fb0d0');
+    else if (!m.mine) { log(`${m.pseudo} : ${m.text}`, '#bfe8ff'); mpBubble(m.pseudo, m.text); sfx('item', 0.05); }
+  });
+  MP.chatInit = true;
+  (d.events || []).forEach(e => {
+    if (e.type === 'hit') mpTakeHit(e.payload || {});
+    else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); toast(`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
+  });
+  mpOnTrade(d.trade);
+  const prevRound = MP.arena && MP.arena.round;
+  MP.arena = d.arena || null;
+  const rd = MP.arena && MP.arena.round;
+  if (rd && rd.status === 'fighting' && rd.starts_in != null) MP.startAt = performance.now() + rd.starts_in;
+  if (rd && rd.status === 'done' && (!prevRound || prevRound.status !== 'done') && W && W.arena) toast(`Combat terminé : ${rd.winner} gagne toutes les mises !`, '#ffc933');
+  if (rd && rd.status === 'cancelled' && prevRound && prevRound.status === 'fighting' && W && W.arena) toast('Un combattant s’est déconnecté : combat annulé, chacun récupère sa mise', '#c9bfff');
+  if (MP.arena && MP.arena.payout) mpArenaClaim();
+  mpArenaHud();
+  mpSyncRemotes();
+  if (W && W.market) mkShowStalls();
+  // rafraîchit les panneaux ouverts sans effacer ce qu'on est en train de taper
+  const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('#panelBody').contains(document.activeElement);
+  if (!typing && (panelOpen === 'mp' || panelOpen === 'arena' || panelOpen === 'trade')) {
+    const sig = JSON.stringify([panelOpen, MP.session && [MP.session.code, MP.session.online, MP.session.public], MP.players.map(p => [p.id, p.world]), MP.invites.length, MP.arena, MP.trade, MP.visit && MP.visit.host]);
+    if (sig !== MP.panelSig) { MP.panelSig = sig; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
+  }
+}
+/* ---- les autres joueurs dans le monde ---- */
+function mpRemoveRemote(R) { if (R.h.g.parent) R.h.g.parent.remove(R.h.g); if (R.label) { R.label.el.remove(); const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); } }
+function mpClearRemotes() { MP.remotes.forEach(mpRemoveRemote); MP.remotes.clear(); }
+function mpSyncRemotes() {
+  if (MP.builtFor !== worldGroup) { MP.remotes.forEach(R => { if (R.label) { const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); R.label.el.remove(); } }); MP.remotes.clear(); MP.builtFor = worldGroup; }
+  const key = mpWorldKey(), here = voyage ? [] : MP.players.filter(p => p.world === key), ids = new Set(here.map(p => p.id));
+  MP.remotes.forEach((R, id) => { if (!ids.has(id)) { mpRemoveRemote(R); MP.remotes.delete(id); } });
+  here.forEach(p => {
+    let R = MP.remotes.get(p.id);
+    if (!R || R.o !== p.o) {
+      if (R) mpRemoveRemote(R);
+      const o = OUTFITS[p.o] || OUTFITS.base, h = makeHumanoid({skin: 0xf5c99b, shirt: o.shirt || 0x7b6cff, pants: o.pants || 0x2e3561, hair: 0x5a3a22});
+      h.g.position.set(p.x, 0, p.z); worldGroup.add(h.g);
+      R = {h, o: p.o, x: p.x, z: p.z, rot: p.rot || 0, w: null, wm: null, a: p.a, swing: 0, bubble: '', bubbleT: 0, html: ''};
+      R.label = addLabel(h.g, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
+    }
+    R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
+    if (p.w !== R.w && WEAPONS[p.w]) { if (R.wm && R.wm.parent) R.wm.parent.remove(R.wm); R.wm = makeWeaponMesh(p.w); (R.wm.userData.left ? R.h.handL : R.h.hand).add(R.wm); R.wm.rotation.x = R.wm.userData.rest; R.w = p.w; }
+    if (p.a !== R.a) { R.a = p.a; R.swing = 0.3; }
+    mpLabel(R);
+  });
+}
+function mpFighterIds() { const rd = MP.arena && MP.arena.round; return rd && rd.status === 'fighting' ? new Set(rd.fighters.filter(f => f.alive).map(f => f.id)) : new Set(); }
+function mpLabel(R) {
+  const p = R.p, fight = W && W.arena && mpFighterIds().has(p.id);
+  let h = `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>`;
+  if (fight) h += `<div class="hp" style="width:70px"><i style="width:${Math.max(0, Math.min(100, 100 * (p.hp || 0) / (p.max || 1)))}%"></i></div>`;
+  if (R.bubble) h = `<div style="background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;margin-bottom:2px;max-width:220px;white-space:normal;font-size:12px">${esc(R.bubble)}</div>` + h;
+  if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
+}
+function mpBubble(pseudo, text) { MP.remotes.forEach(R => { if (R.p && R.p.pseudo === pseudo) { R.bubble = text.slice(0, 90); R.bubbleT = 6; mpLabel(R); } }); }
+function mpFrame(dt) {
+  if (!MP.on || !MP.remotes.size) return;
+  const k = 1 - Math.pow(0.002, dt);
+  MP.remotes.forEach(R => {
+    if (!R.p) return;
+    R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
+    let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
+    R.h.g.position.set(R.x, 0, R.z); R.h.g.rotation.y = R.rot;
+    walkAnim(R.h, time, Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m ? 1 : 0);
+    if (R.swing > 0) { R.swing -= dt; R.h.armR.rotation.x = -2.4 * Math.sin(Math.max(0, R.swing) / 0.3 * Math.PI); }
+    if (R.bubbleT > 0) { R.bubbleT -= dt; if (R.bubbleT <= 0) { R.bubble = ''; mpLabel(R); } }
+  });
+}
+/* ---- chat ---- */
+function mpSay(text) { api('POST', '/mp/chat', {text: text.slice(0, 200)}).catch(() => toast('Message non envoyé (connexion)', '#ff9a8b')); }
+/* ---- arène : combats entre joueurs avec mises ---- */
+const mpRound = () => MP.arena && MP.arena.round;
+const mpInFight = () => { const rd = mpRound(); return !!(MP.on && W && W.arena && rd && rd.status === 'fighting' && rd.me && rd.me.entered && rd.me.alive && performance.now() >= MP.startAt); };
+function mpHitRemote(R, dmg) {
+  api('POST', '/mp/arena/hit', {to: R.p.id, dmg: Math.max(1, Math.min(1e9, Math.round(dmg)))}).catch(() => {});
+  dmgNum(R.h.g.position, Math.round(dmg), '#ffe27a', 2.4); sparks(R.h.g.position.clone().setY(1.2), 0xffe27a, 8, 0);
+}
+function mpMeleeHits(w, id, style) {
+  if (!mpInFight()) return; const alive = mpFighterIds();
+  MP.remotes.forEach(R => {
+    if (!alive.has(R.p.id)) return;
+    const dx = R.x - player.pos.x, dz = R.z - player.pos.z, d = Math.hypot(dx, dz);
+    if (d > w.range + 0.6) return;
+    let da = Math.atan2(dx, dz) - player.rot; da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) > (style === 'thrust' ? Math.max(w.arc, 0.7) : w.arc) / 2 && d > 1.4) return;
+    mpHitRemote(R, effDmg(id));
+  });
+}
+function mpProjHit(p) {
+  if (p.sp || !mpInFight()) return; const alive = mpFighterIds();
+  MP.remotes.forEach(R => {
+    if (!alive.has(R.p.id) || p.life <= 0) return; p.mpHit = p.mpHit || new Set(); if (p.mpHit.has(R.p.id)) return;
+    if (Math.hypot(R.x - p.mesh.position.x, R.z - p.mesh.position.z) < 0.9) { p.mpHit.add(R.p.id); mpHitRemote(R, effDmg(p.id)); if (!(p.w && p.w.effect === 'pierce')) p.life = 0; }
+  });
+}
+function mpTakeHit(pl) {
+  if (!mpInFight()) return;
+  const dmg = Math.round(pl.dmg * (mfx().armor || 1)); S.hp -= dmg; sfx('hurt', 0.12); player.hurtFlash = 0.2; player.combatT = 4;
+  dmgNum(player.pos, '-' + dmg, '#ff4d5e', 2.4);
+  if (S.hp <= 0) {
+    S.hp = maxHp(); S.mana = maxMana(); const rd = mpRound(); if (rd && rd.me) rd.me.alive = false;
+    api('POST', '/mp/arena/dead').catch(() => {}); sfx('die');
+    toast(`Vaincu par ${pl.by || 'un joueur'} : ta mise est perdue`, '#ff9a8b');
+  }
+  refreshHud(true);
+}
+async function mpArenaClaim() {
+  if (MP.claiming) return; MP.claiming = true;
+  try {
+    const r = await api('POST', '/mp/arena/claim');
+    if (r.ok) {
+      const c = r.data; S.gold += c.gold || 0; S.power += c.power || 0; (c.items || []).forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1));
+      const what = [mkPrice(c.gold, c.power), (c.items || []).length ? `${c.items.length} objet${c.items.length > 1 ? 's' : ''}` : ''].filter(x => x && x !== 'gratuit').join(' + ');
+      if (c.won) { toast(`Victoire dans l’arène ! Tu remportes ${what || 'les mises'}`, '#ffc933'); sfx('win'); }
+      else if (c.refunded) toast(`Mise rendue : ${what || 'rien'}`, '#c9bfff');
+      persist(); syncNow(true); refreshHud(true);
+    }
+  } catch (e) {}
+  MP.claiming = false;
+}
+async function mpArenaEnter() {
+  const gold = Math.max(0, Math.floor(+($('#arGold').value || 0))), power = Math.max(0, Math.floor(+($('#arPower').value || 0)));
+  const sel = ($('#arItem') || {}).value, qty = Math.max(1, Math.floor(+(($('#arQty') || {}).value || 1)));
+  if (gold > S.gold || power > S.power) return toast('Tu n’as pas assez pour cette mise', '#ff9a8b');
+  let item = null;
+  if (sel) { const [kind, key, l] = sel.split('|'); if (qty > mkHave(kind, key, +l)) return toast('Tu n’as pas assez de cet objet', '#ff9a8b'); item = {kind, key, level: +l, qty}; }
+  if (!gold && !power && !item) return toast('Mise quelque chose pour entrer (argent, force ou un objet)', '#ff9a8b');
+  if (item && !mkTake(item.kind, item.key, item.level, item.qty)) return;
+  S.gold -= gold; S.power -= power; persist();
+  const refund = () => { S.gold += gold; S.power += power; if (item) mkGive(item.kind, item.key, item.level, item.qty); };
+  try {
+    const r = await api('POST', '/mp/arena/enter', {stake: {gold, power, item: item || undefined}});
+    if (r.ok) toast('Tu es inscrit au combat : il commence dès qu’un autre joueur mise', '#7ee0a1'); else { refund(); toast(apiError(r.data), '#ff9a8b'); }
+  } catch (e) { refund(); toast('Impossible de joindre le serveur : mise rendue', '#ff9a8b'); }
+  persist(); syncNow(true); refreshHud(true); renderPanel();
+}
+function mpArenaHud() {
+  let el = document.getElementById('mpArena');
+  if (!el) { el = document.createElement('div'); el.id = 'mpArena'; el.className = 'card'; el.style.cssText = 'position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:6px 14px;font-weight:700;font-size:13px;text-align:center;display:none;z-index:5;max-width:90vw'; document.body.appendChild(el); }
+  const rd = mpRound();
+  if (!MP.on || !W || !W.arena) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  if (!rd) { el.innerHTML = 'Arène : aucun combat · mise à l’entrée pour défier les joueurs de ta session (P → Arène)'; return; }
+  const pot = mkPrice(rd.pot.gold, rd.pot.power) + (rd.pot.items ? ` + ${rd.pot.items} objet${rd.pot.items > 1 ? 's' : ''}` : '');
+  const f = rd.fighters.map(x => `${x.alive ? '' : '✗ '}${esc(x.pseudo)}`).join(' · ');
+  const cd = Math.ceil((MP.startAt - performance.now()) / 1000);
+  el.innerHTML = rd.status === 'waiting' ? `Combat en attente d’adversaires · mises : ${pot}<br><span style="font-weight:400">${f}</span>`
+    : rd.status === 'fighting' ? `${cd > 0 ? `Le combat commence dans ${cd} s !` : 'COMBAT !'} · à gagner : ${pot}<br><span style="font-weight:400">${f}</span>`
+    : rd.status === 'done' ? `Vainqueur : ${esc(rd.winner)} (${pot})` : 'Combat annulé : mises rendues';
+}
+function mpArenaPanel() {
+  if (!MP.on) return '<small>L’arène entre joueurs demande un <b>compte en ligne</b>.</small>';
+  const rd = mpRound(); let h = '<small>Mise de l’argent, de la force ou un objet pour entrer dans le combat contre les joueurs de ta session présents dans l’arène. Le dernier debout remporte toutes les mises. Si quelqu’un se déconnecte pendant le combat, il est annulé et chacun récupère sa mise. Quitter l’île en plein combat = abandon.</small>';
+  if (rd) h += `<div class="item"><b>${rd.status === 'waiting' ? 'Combat en attente' : rd.status === 'fighting' ? 'Combat en cours' : rd.status === 'done' ? 'Combat terminé' : 'Combat annulé'}</b><small>Mises : ${mkPrice(rd.pot.gold, rd.pot.power)}${rd.pot.items ? ` + ${rd.pot.items} objet(s)` : ''}</small><small>Combattants : ${rd.fighters.map(f => (f.alive ? '' : '✗ ') + esc(f.pseudo)).join(', ') || 'personne'}</small>${rd.winner ? `<small>Vainqueur : <b>${esc(rd.winner)}</b></small>` : ''}</div>`;
+  const inIt = rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting');
+  if (!W || !W.arena) h += '<small>Va sur l’île <b>Arène</b> (bateau) pour combattre.</small>';
+  else if (inIt) h += rd.status === 'waiting' ? `<small>Tu es inscrit : le combat commence dès qu’un autre joueur mise.</small><button class="btn alt" data-act="arleave">Quitter (mise rendue)</button>` : `<small>${rd.me.alive ? 'Bats-toi ! Frappe les autres combattants.' : 'Tu as été vaincu : regarde la fin du combat.'}</small>`;
+  else if (rd && rd.status === 'fighting') h += '<small>Un combat est en cours : attends la fin pour miser.</small>';
+  else {
+    const items = mkSellable();
+    h += `<div class="item"><b>Ta mise</b><div class="row" style="flex-wrap:wrap;gap:8px">
+      <label style="display:flex;flex-direction:column"><small>Argent ($) — tu as ${fmtG(S.gold)}</small><input id="arGold" type="number" min="0" value="0" style="width:130px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+      <label style="display:flex;flex-direction:column"><small>Force — tu as ${fmt(S.power)}</small><input id="arPower" type="number" min="0" value="0" style="width:110px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label></div>
+      <label for="arItem"><small>Objet (facultatif)</small></label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="arItem" style="height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;max-width:260px"><option value="">Aucun objet</option>${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${fmt(it.have)})</option>`).join('')}</select><input id="arQty" type="number" min="1" value="1" aria-label="Quantité" style="width:70px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></div>
+      <button class="btn red" data-act="arenter" style="margin-top:8px">Miser et entrer dans le combat</button></div>`;
+  }
+  return h;
+}
+/* ---- tables d'échange en tête-à-tête (île du Commerce) ---- */
+function mpSit(T) {
+  if (!MP.on) { toast('Les tables d’échange demandent un compte en ligne', '#ff9a8b'); return; }
+  const taken = MP.players.filter(p => p.world === 'commerce' && p.table === T.n);
+  if (taken.length >= 2) { toast('Cette table est complète', '#ff9a8b'); return; }
+  const seat = T.seats.slice().sort((a, b) => a.distanceTo(player.pos) - b.distanceTo(player.pos)).find(s2 => !taken.some(p => Math.hypot(p.x - s2.x, p.z - s2.z) < 0.6)) || T.seats[0];
+  MP.table = T.n; MP.offer = null; player.pos.set(seat.x, 0, seat.z); player.rot = Math.atan2(T.x - seat.x, T.z - seat.z); MP.seatAt = seat.clone();
+  toast(`Assis à la table ${T.n + 1} : attends qu’un joueur s’asseye en face pour échanger`, '#7ee0a1'); openPanel('trade');
+}
+function mpStand() { if (MP.table == null) return; MP.table = null; MP.offer = null; if (panelOpen === 'trade') closePanel(); toast('Tu te lèves de la table', '#c9bfff'); }
+const mpOfferOk = o => o && S.gold >= (o.gold || 0) && S.power >= (o.power || 0) && (o.items || []).every(it => mkHave(it.kind, it.key, it.level || 1) >= it.qty);
+function mpOnTrade(t) {
+  const was = MP.trade; MP.trade = t || null;
+  if (t && (!was || was.id !== t.id)) { MP.offer = {gold: 0, power: 0, items: [], note: ''}; if (t.status === 'open') { toast(`${t.partner} s’est assis en face : échange possible`, '#ffc933'); if (panelOpen !== 'trade') openPanel('trade'); } }
+  if (t && t.status === 'done' && !MP.tradeApplied.has(t.id)) {
+    MP.tradeApplied.add(t.id);
+    const m = t.mine, o = t.theirs;
+    S.gold = Math.max(0, S.gold - (m.gold || 0)); S.power = Math.max(0, S.power - (m.power || 0)); (m.items || []).forEach(it => mkTake(it.kind, it.key, it.level || 1, it.qty));
+    S.gold += o.gold || 0; S.power += o.power || 0; (o.items || []).forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty));
+    persist(); syncNow(true); refreshHud(true); sfx('item');
+    toast(`Échange avec ${t.partner} terminé ! Tu reçois ${mpOfferTxt(o)}`, '#7ee0a1');
+    api('POST', `/mp/trade/${t.id}/applied`).catch(() => {});
+    MP.offer = {gold: 0, power: 0, items: [], note: ''};
+  }
+}
+const mpOfferTxt = o => [o.gold ? fmt(o.gold) + ' $' : '', o.power ? fmt(o.power) + ' force' : ''].concat((o.items || []).map(it => `${it.qty} × ${mkName(it.kind, it.key, it.level || 1)}`)).filter(Boolean).join(', ') || 'rien';
+function mpTradePanel() {
+  if (MP.table == null) return '<small>Assieds-toi à une table de l’île du Commerce pour échanger en tête-à-tête avec un autre joueur.</small>';
+  const t = MP.trade;
+  let h = `<small>Table ${MP.table + 1}. Proposez chacun ce que vous donnez (argent, force, objets) et écrivez ce que vous demandez. Quand vous acceptez tous les deux, l’échange se fait. Bouger te fait lever de la table.</small>`;
+  if (!t || t.status !== 'open') return h + '<div class="item"><b>En attente…</b><small>Un autre joueur de ta session doit s’asseoir en face de toi.</small></div><button class="btn alt" data-act="trstand">Se lever</button>';
+  if (!MP.offer) MP.offer = {gold: 0, power: 0, items: [], note: ''};
+  const o = t.theirs, mine = MP.offer, sent = t.mine;
+  h += `<div class="item" style="background:#eef7ff"><b>${esc(t.partner)} donne :</b><small>${esc(mpOfferTxt(o))}</small>${o.note ? `<small>« ${esc(o.note)} »</small>` : ''}<small>${t.their_ok ? '✓ a accepté' : 'n’a pas encore accepté'}</small></div>`;
+  const items = mkSellable();
+  h += `<div class="item"><b>Tu donnes :</b><div class="row" style="flex-wrap:wrap;gap:8px">
+    <label style="display:flex;flex-direction:column"><small>Argent ($)</small><input id="trGold" type="number" min="0" value="${mine.gold}" style="width:120px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+    <label style="display:flex;flex-direction:column"><small>Force</small><input id="trPower" type="number" min="0" value="${mine.power}" style="width:100px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label></div>
+    ${mine.items.map((it, i) => `<div class="row" style="gap:6px;align-items:center"><small>${it.qty} × ${esc(mkName(it.kind, it.key, it.level))}</small><button class="btn alt" data-act="trdel" data-i="${i}" style="padding:2px 8px">✕</button></div>`).join('')}
+    ${items.length ? `<div class="row" style="gap:6px;flex-wrap:wrap"><select id="trItem" style="height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;max-width:240px">${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${fmt(it.have)})</option>`).join('')}</select><input id="trQty" type="number" min="1" value="1" aria-label="Quantité" style="width:70px;height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"><button class="btn alt" data-act="tradd">Ajouter</button></div>` : ''}
+    <label for="trNote"><small>Ce que tu demandes / message</small></label><input id="trNote" maxlength="200" value="${esc(mine.note)}" placeholder="ex. je veux ta Lame du Titan" style="height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px">
+    <button class="btn" data-act="troffer" style="margin-top:6px">Proposer</button>
+    <small>Proposé : ${esc(mpOfferTxt(sent))}${sent.note ? ` · « ${esc(sent.note)} »` : ''}</small></div>`;
+  const canOk = mpOfferOk(sent);
+  h += `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ${t.my_ok ? 'alt' : 'green'}" data-act="trok" ${canOk ? '' : 'disabled'}>${t.my_ok ? 'Annuler mon accord' : 'Accepter l’échange'}</button><button class="btn alt" data-act="trstand">Se lever</button></div>${canOk ? '' : '<small style="color:#c22a3a">Tu n’as plus tout ce que tu proposes.</small>'}`;
+  return h;
+}
+function mpReadOffer() { if (!MP.offer) return; const g = $('#trGold'), p = $('#trPower'), n = $('#trNote'); if (g) MP.offer.gold = Math.max(0, Math.floor(+g.value || 0)); if (p) MP.offer.power = Math.max(0, Math.floor(+p.value || 0)); if (n) MP.offer.note = n.value.slice(0, 200); }
+async function mpSendOffer() {
+  mpReadOffer(); const t = MP.trade, o = MP.offer; if (!t || !o) return;
+  if (!mpOfferOk(o)) return toast('Tu n’as pas tout ce que tu proposes', '#ff9a8b');
+  try { const r = await api('POST', `/mp/trade/${t.id}`, {gold: o.gold, power: o.power, items: o.items, note: o.note}); if (r.ok) { MP.trade = r.data.trade; toast('Proposition envoyée', '#7ee0a1'); } else toast(apiError(r.data), '#ff9a8b'); } catch (e) {}
+  renderPanel();
+}
+/* ---- amis : demandes, acceptation, rejoindre leur session ---- */
+async function mpLoadFriends() { try { const r = await api('GET', '/mp/friends'); if (r.ok) { MP.friends = r.data; if (panelOpen === 'mp') { MP.panelSig = ''; renderPanel(); } } } catch (e) {} }
+function mpFriendsHtml() {
+  const F = MP.friends || {friends: [], incoming: [], outgoing: []};
+  let h = `<b>Amis (${F.friends.length})</b><div class="row" style="gap:6px;flex-wrap:wrap"><input id="frPseudo" maxlength="32" placeholder="Pseudo d’un joueur" data-enter="#frGo" style="width:170px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn" id="frGo" data-act="frreq">Demander en ami</button></div>`;
+  if (F.incoming.length) h += F.incoming.map(f => `<div class="item" style="background:#eafbe9"><b>${esc(f.pseudo)} veut être ton ami</b><div class="row" style="gap:6px"><button class="btn green" data-act="fracc" data-id="${f.id}">Accepter</button><button class="btn alt" data-act="frdel" data-id="${f.id}">Refuser</button></div></div>`).join('');
+  h += F.friends.length ? '<div class="grid">' + F.friends.map(f => `<div class="item"><b>${f.online ? '🟢' : '⚪'} ${esc(f.pseudo)}</b><small>${f.online ? esc(mpWorldName(f.world)) : 'hors ligne'}${f.session ? ` · ${esc(f.session)}` : ''}${f.same_session ? ' · dans ta session' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${f.same_session ? '' : `<button class="btn green" data-act="frjoin" data-id="${f.id}" style="padding:4px 10px">Rejoindre sa session</button>`}<button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:4px 10px">Retirer</button></div></div>`).join('') + '</div>' : '<small>Pas encore d’amis : envoie une demande avec le pseudo d’un joueur. Quand il accepte, il apparaît ici.</small>';
+  if (F.outgoing.length) h += `<small>Demandes envoyées : ${F.outgoing.map(f => `${esc(f.pseudo)} <button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:1px 8px;font-size:12px">annuler</button>`).join(' · ')}</small>`;
+  return h;
+}
+async function mpFriendAct(a, b) {
+  try {
+    if (a === 'frreq') { const ps = ($('#frPseudo').value || '').trim(); if (!ps) return; const r = await api('POST', '/mp/friends', {pseudo: ps}); toast(r.data.message || (r.ok ? 'Demande envoyée' : apiError(r.data)), r.ok ? '#7ee0a1' : '#ff9a8b'); }
+    else if (a === 'fracc') { const r = await api('POST', `/mp/friends/${b.dataset.id}/accept`); if (r.ok) toast('Vous êtes maintenant amis !', '#7ee0a1'); }
+    else if (a === 'frdel') await api('POST', `/mp/friends/${b.dataset.id}/remove`);
+    else if (a === 'frjoin') { const r = await api('POST', `/mp/friends/${b.dataset.id}/join`); if (r.ok) mpAfterSwitch(r.data); else toast(apiError(r.data), '#ff9a8b'); }
+  } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
+  mpLoadFriends();
+}
+async function deleteAccount() {
+  const pw = ($('#delP') || {}).value || '', err = t => { const e = $('#delErr'); if (e) e.textContent = t; };
+  if (!pw) return err('Entre ton mot de passe');
+  try {
+    if (W && W.market) await mkCloseStand();
+    const r = await api('DELETE', '/account', {password: pw});
+    if (!r.ok) return err(apiError(r.data));
+    const name = account; mpStop(); online = false; setSession(null); clearTimeout(SYNC.timer); SYNC.dirty = false;
+    try { localStorage.removeItem(cacheKey(name)); } catch (e) {}
+    alert(`Le compte ${name} a été supprimé.`); location.reload();
+  } catch (e) { err('Impossible de joindre le serveur. Réessaie.'); }
+}
+/* ---- panneau Multijoueur : session, code, joueurs, invitations ---- */
+function openMpPanel() { openPanel('mp'); if (MP.on) { mpLoadSessions(); mpLoadFriends(); } else if (mkOnline()) mpStart().then(() => { mpLoadSessions(); mpLoadFriends(); }); }
+async function mpLoadSessions() { try { const r = await api('GET', '/mp/sessions'); if (r.ok) { MP.sessions = r.data.sessions; MP.session = r.data.current; if (panelOpen === 'mp') renderPanel(); } } catch (e) {} }
+function mpAfterSwitch(d) {
+  MP.session = d.session; MP.chatSince = 0; MP.chatInit = false; MP.table = null; MP.trade = null; MP.arena = null; MP.visit = null; MKT.myStand = null; MKT.listings = []; MKT.mine = [];
+  (d.market_returned || []).forEach(l => mkGive(l.kind, l.key, l.level, l.qty));
+  if ((d.market_returned || []).length) toast('Ton stand est fermé : objets invendus rendus', '#c9bfff');
+  mpClearRemotes(); persist(); syncNow(true); mpLoadFriends();
+  log(`Tu es dans la session « ${d.session.name} ». Ta partie reste la même.`, '#7ee0a1'); toast(`Session : ${d.session.name}`, '#7ee0a1');
+  if (worldId === 'base' || (W && W.interior === 'chez_moi') || (W && W.arena)) buildWorld(worldId);
+  mpLoadSessions();
+}
+async function mpJoin(body) {
+  try { const r = await api('POST', '/mp/join', body); if (r.ok) mpAfterSwitch(r.data); else toast(apiError(r.data), '#ff9a8b'); } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
+}
+async function mpShare() {
+  const s = MP.session; if (!s) return;
+  const txt = `Rejoins-moi sur Arcane Island ! Code de session : ${s.code} (Multijoueur → Rejoindre avec un code)`;
+  try { if (navigator.share && IS_TOUCH) { await navigator.share({title: 'Arcane Island', text: txt}); return; } } catch (e) {}
+  try { await navigator.clipboard.writeText(txt); toast(`Code ${s.code} copié : envoie-le à tes amis`, '#7ee0a1'); } catch (e) { toast(`Code de session : ${s.code}`, '#7ee0a1'); }
+}
+function mpPanel() {
+  if (!mkOnline()) return '<small>Le multijoueur demande un <b>compte en ligne</b> : crée un compte (bouton Compte) pour jouer avec les autres.</small>';
+  if (!MP.on || !MP.session) return '<small>Connexion au multijoueur…</small>';
+  const s = MP.session, mm = n => `${Math.floor(n / 60)} min ${String(n % 60).padStart(2, '0')}`;
+  let h = `<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? 'session publique' : `privée, devient publique dans ${mm(s.public_in)}`}${s.owner ? ` · créée par ${esc(s.owner)}` : ''}</small>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:24px;font-weight:800;letter-spacing:3px">${esc(s.code)}</span><small>le code change dans ${mm(s.code_left)}</small><button class="btn green" data-act="mpshare">Partager le code</button></div></div>`;
+  if (MP.visit) h += `<div class="item" style="background:#fff7d6"><b>Tu es invité chez ${esc(MP.visit.pseudo)}</b><button class="btn" data-act="mphome">Rentrer chez moi</button></div>`;
+  if (MP.invites.length) h += '<b>Invitations</b>' + MP.invites.map((iv, i) => `<div class="item" style="background:#eafbe9"><b>${esc(iv.pseudo)} t’invite dans sa base</b><div class="row" style="gap:6px"><button class="btn green" data-act="mpvisit" data-i="${i}">Y aller</button><button class="btn alt" data-act="mpnoinv" data-i="${i}">Refuser</button></div></div>`).join('');
+  h += `<b>Joueurs en ligne (${MP.players.length + 1})</b><div class="grid">` + `<div class="item"><b>${esc(account)} (toi)</b><small>${esc(mpWorldName(mpWorldKey()))}</small></div>` + MP.players.map(p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Nv ${p.lvl || 1} · ${esc(mpWorldName(p.world))}</small><button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:4px 10px">Inviter dans ma base</button></div>`).join('') + '</div>';
+  h += `<small>Vous vous voyez dans les mondes, mais on ne peut se battre que dans l’<b>Arène</b> (en misant). Dans ta base, seuls tes invités te rejoignent. Le chat (Entrée) parle à toute la session.</small>`;
+  h += mpFriendsHtml();
+  h += `<b>Changer de session</b><small>Ta partie (niveau, objets, maison…) te suit dans n’importe quelle session.</small>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><input id="mpCode" maxlength="8" placeholder="CODE" data-enter="#mpJoinGo" style="width:120px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;text-transform:uppercase;padding:0 8px"><button class="btn" id="mpJoinGo" data-act="mpjoin">Rejoindre avec un code</button></div>`;
+  const pub = (MP.sessions || []).filter(x => !x.mine);
+  h += pub.length ? '<div class="grid">' + pub.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${x.online} / ${x.max} en ligne · publique</small><button class="btn" data-act="mpjoinid" data-id="${x.id}" ${x.online >= x.max ? 'disabled' : ''}>${x.online >= x.max ? 'Pleine' : 'Rejoindre'}</button></div>`).join('') + '</div>' : '<small>Aucune autre session publique pour le moment (une session devient publique 1 h après sa création).</small>';
+  h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="mpName" maxlength="38" placeholder="Nom de la nouvelle session" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn violet" data-act="mpcreate">Créer une session</button></div>`;
+  return h;
+}
+function mpAct(a, b) {
+  if (a === 'mpshare') mpShare();
+  else if (a === 'mpjoin') { const c = ($('#mpCode').value || '').trim(); if (c) mpJoin({code: c}); }
+  else if (a === 'mpjoinid') mpJoin({id: +b.dataset.id});
+  else if (a === 'mpcreate') api('POST', '/mp/sessions', {name: ($('#mpName').value || '').trim() || undefined}).then(r => r.ok ? mpAfterSwitch(r.data) : toast(apiError(r.data), '#ff9a8b')).catch(() => {});
+  else if (a === 'mpinvite') api('POST', '/mp/invite', {to: +b.dataset.id, house: S.house}).then(r => toast(r.ok ? 'Invitation envoyée' : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b')).catch(() => {});
+  else if (a === 'mpvisit') { const iv = MP.invites[+b.dataset.i]; if (!iv) return; MP.invites.splice(+b.dataset.i, 1); MP.visit = {host: iv.host, pseudo: iv.pseudo, house: iv.house || {}}; closePanel(); travel('base', 'portal', `Base de ${iv.pseudo}`, () => { player.pos.set(0, 0, 4); player.rot = Math.PI; }); }
+  else if (a === 'mpnoinv') { MP.invites.splice(+b.dataset.i, 1); renderPanel(); }
+  else if (a === 'mphome') { MP.visit = null; closePanel(); travel('base', 'portal', 'Ta base'); }
+  else if (a === 'arenter') mpArenaEnter();
+  else if (a === 'arleave') api('POST', '/mp/arena/leave').then(() => toast('Tu quittes le combat : mise rendue', '#c9bfff')).catch(() => {});
+  else if (a === 'trstand') mpStand();
+  else if (a === 'tradd') { mpReadOffer(); const [kind, key, l] = ($('#trItem').value || '').split('|'), qty = Math.max(1, Math.floor(+($('#trQty').value || 1))); if (!key) return; if (qty > mkHave(kind, key, +l)) return toast('Tu n’en as pas assez', '#ff9a8b'); MP.offer.items.push({kind, key, level: +l, qty}); renderPanel(); }
+  else if (a === 'trdel') { mpReadOffer(); MP.offer.items.splice(+b.dataset.i, 1); renderPanel(); }
+  else if (a === 'troffer') mpSendOffer();
+  else if (a === 'trok') { const t = MP.trade; if (!t) return; api('POST', `/mp/trade/${t.id}/ok`, {ok: !t.my_ok}).then(r => { if (r.ok) mpOnTrade(r.data.trade); renderPanel(); }).catch(() => {}); }
+}
+// en changeant de monde : stand fermé en quittant le Commerce, combat abandonné en quittant l'Arène, visite terminée
+function mpAfterTravel(prev, target) {
+  if (!MP.on) return;
+  if (prev === 'commerce' && target !== 'commerce') { mkCloseStand(); MP.table = null; MP.trade = null; }
+  if (prev === 'arene' && target !== 'arene') { const rd = mpRound(); if (rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting')) api('POST', '/mp/arena/leave').catch(() => {}); }
+  if (target === 'arene') setTimeout(() => { if (W && W.arena && !panelOpen) openPanel('arena'); }, 700);
+  mpArenaHud();
+}
 function buildWorld(id) {
+  // en visite chez un autre joueur : sa base et sa maison s'affichent (sa sauvegarde n'est jamais touchée)
+  if (typeof MP !== 'undefined' && MP.visit && (id === 'base' || (WORLDS[id] && WORLDS[id].interior === 'chez_moi'))) {
+    const own = S.house; S.house = JSON.parse(JSON.stringify(MP.visit.house || {}));
+    try { return buildWorldInner(id); } finally { S.house = own; }
+  }
+  return buildWorldInner(id);
+}
+function buildWorldInner(id) {
   clearWorld(); if (typeof NIGHT !== 'undefined') NIGHT.base = null;
   worldId = id; W = WORLDS[id]; R = W.R; const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
   if (W.interior) { buildInterior(); return; }
@@ -3857,6 +4279,7 @@ const HOUSE_COLORS = {
 const HOUSE_DECOS = {jardinieres: 'Jardinières fleuries', lanternes: 'Lanternes', drapeau: 'Drapeau sur le toit', banc: 'Banc', boite: 'Boîte aux lettres', statue: 'Statue dorée', guirlande: 'Guirlande lumineuse', citrouilles: 'Citrouilles', arbre: 'Grand arbre'};
 const houseStyle = () => { S.house.style = Object.assign({deco: {}, name: ''}, HOUSE_STYLE_DEF, S.house.style || {}); if (Array.isArray(S.house.style.deco)) S.house.style.deco = {}; return S.house.style; };
 function restyleHouse(fn) {
+  if (MP.visit) { toast('Tu es chez quelqu’un : tu ne peux pas modifier sa maison', '#ff9a8b'); return; }
   fn(houseStyle()); persist();
   if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
   if (panelOpen === 'build' || panelOpen === 'deco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
@@ -4514,7 +4937,7 @@ function buildMyInterior() {
 }
 let decoRoom = 'salon';
 /* coffre d'armes et d'animaux */
-const chestHere = () => S.house.porte ? worldId === 'chez_moi' : !!W.baseIsle;
+const chestHere = () => !(typeof MP !== 'undefined' && MP.visit) && (S.house.porte ? worldId === 'chez_moi' : !!W.baseIsle);
 const chestWhere = () => S.house.porte ? 'dans ta maison (porte sur la Base)' : 'à la Base';
 function buildChest(x, z, rot, sc) {
   const chest = new THREE.Group(); const body = B(1.8, 1.0, 1.1, 0x8b5a2b); body.position.y = 0.5; chest.add(body);
@@ -4926,6 +5349,7 @@ window.addEventListener('keydown', e => {
   if (k === 'b') openPanel('stable');
   if (k === 'c') openPanel('cmds');
   if (k === 'v') toggleView();
+  if (k === 'p') openMpPanel();
   if (/^[1-9]$/.test(k) && +k <= S.weapons.length) { S.slot = +k - 1; equip(); }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') atkHeld = false; });
@@ -5009,7 +5433,7 @@ function resolveGive0(q) {
 }
 function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
-  if (!t.startsWith('/')) { log(`${account || 'Invité'} : ${t}`, '#ffffff'); return; }
+  if (!t.startsWith('/')) { log(`${account || 'Invité'} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log('Chat : connexion au multijoueur en cours…', '#9fb0d0'); return; }
   const parts = t.split(/\s+/), c = norm(parts[0]), rest = parts.slice(1).join(' ');
   const ok = () => { if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
@@ -5139,7 +5563,7 @@ function attack() {
   player.atkCd = Math.max(w.cd * (S.enchants[id] === 'courant' ? 0.6 : 1), ATK_DUR[style] * 0.75); player.atkT = 0; player.combatT = 4;
   if (style === 'staff') staffCharge(w.color);
   // le coup part au bon moment de l'animation
-  player.pending = {t: ATK_DUR[style] * ATK_HIT[style], fn: () => releaseAttack(id, w, style)};
+  player.pending = {t: ATK_DUR[style] * ATK_HIT[style], fn: () => releaseAttack(id, w, style)}; MP.atk = (MP.atk + 1) % 1000;
 }
 function releaseAttack(id, w, style) {
   sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing');
@@ -5157,6 +5581,7 @@ function releaseAttack(id, w, style) {
       hitEnemy(e, w, id, f); hits++;
     }
     for (const o of oreNodes) { if (o.respawn > 0) continue; if (o.pos.distanceTo(player.pos) < w.range + 1.2) mineOre(o); }
+    mpMeleeHits(w, id, style);
     // coup circulaire du disque : un coup de hache sur les 3 arbres les plus proches à portée (5 m)
     if (w.disc) harvest.filter(h => h.kind === 'bois' && h.respawn <= 0).map(h => [h, Math.hypot(h.pos.x - player.pos.x, h.pos.z - player.pos.z) - h.r0]).filter(([, d]) => d < w.range).sort((a2, b2) => a2[1] - b2[1]).slice(0, 3).forEach(([h]) => hitHarvest(h));
     const tool = w.disc ? null : w.icon === 'pick' ? 'pierre' : w.icon === 'axe' ? 'bois' : null;
@@ -5944,7 +6369,9 @@ function travel(target, spawn, msg, after, mode) {
   mode = mode || (/tombé/.test(msg || '') ? 'death' : /envole/.test(msg || '') ? 'fly' : /bateau|mer/.test(msg || '') || (spawn === 'dock' && !/Téléportation/.test(msg || '')) ? 'boat' : 'portal');
   const arrive = () => {
     const keepRide = player.riding;
-    buildWorld(target); S.world = target;
+    const prevWorld = worldId;
+    if (MP.visit && !(target === 'base' || (WORLDS[target] && WORLDS[target].interior === 'chez_moi'))) MP.visit = null;
+    buildWorld(target); S.world = target; mpAfterTravel(prevWorld, target);
     if (spawn === 'dock' || WORLDS[target].boss || WORLDS[target].sanct || (WORLDS[target].baseIsle && spawn !== 'portal')) { player.pos.set(0, 0, WORLDS[target].R - 4); player.rot = Math.PI; }
     else { player.pos.set(0, 0, WORLDS[target].hub ? 0 : 2); player.rot = 0; }
     player.portalLock = 1.2;
@@ -5994,7 +6421,7 @@ function convertGuest() {
   log(`Compte créé : ${u}. Ta partie est sauvegardée dans ce compte.`, '#7ee0a1'); toast(`Bienvenue, ${u} ! Compte créé`, '#7ee0a1');
   renderPanel();
 }
-let resetAsk = false, giveLvl = 1, lvlCombo = 0, cmdFilter = '', relAsk = false, sellAsk = null, sellMountAsk = null;
+let delAsk = false, resetAsk = false, giveLvl = 1, lvlCombo = 0, cmdFilter = '', relAsk = false, sellAsk = null, sellMountAsk = null;
 const UNI_ORDER = BOAT_DESTS.map(id => WORLDS[id].uni).filter((u, i, a) => !WORLDS[BOAT_DESTS[i]].boss && a.indexOf(u) === i);
 const UNI_LABEL = Object.assign({all: 'Outils (toutes les forges)', quete: 'Récompenses de quête et de boss', boss: 'Île du boss'}, Object.fromEntries(Object.entries(UNIVERSES).map(([k, u]) => [k, u.name])));
 function mountUni(id) { for (const w of Object.values(WORLDS)) { if (w.boss === id) return 'boss'; if ((w.enemies || []).includes(id) || Object.keys(w.extra || {}).includes(id) || w.tame === id) return w.uni; } return 'origine'; }
@@ -6005,11 +6432,11 @@ function resetAccount() {
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
-function closePanel() { if (panelOpen) sfx('close', 0.1); resetAsk = false;  panelOpen = null; $('#panelWrap').style.display = 'none'; }
+function closePanel() { if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false;  panelOpen = null; $('#panelWrap').style.display = 'none'; }
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
-$('#bView').onclick = () => toggleView(); $('#bView').textContent = fpv ? (IS_TOUCH ? 'Vue de haut' : 'Vue de haut (V)') : (IS_TOUCH ? '1re personne' : '1re personne (V)');
+$('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = fpv ? (IS_TOUCH ? 'Vue de haut' : 'Vue de haut (V)') : (IS_TOUCH ? '1re personne' : '1re personne (V)');
 function costHtml(price, ore) {
   let s = `<b style="color:#b8860b">${fmt(price)} $</b>`;
   if (ore) for (const [k, n] of Object.entries(ore)) s += ` + ${n} ${ORES[k].name} <small>(vous : ${S.ores[k] || 0})</small>`;
@@ -6182,6 +6609,15 @@ function renderPanel() {
       });
       h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(HOUSE_DECOS).map(([k, n]) => `<button class="btn ${ST.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="hdeco" data-k="${k}" aria-pressed="${!!ST.deco[k]}">${ST.deco[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
     }
+  } else if (panelOpen === 'mp') {
+    title.textContent = 'Multijoueur';
+    h += mpPanel();
+  } else if (panelOpen === 'arena') {
+    title.textContent = 'Arène : combat entre joueurs';
+    h += mpArenaPanel();
+  } else if (panelOpen === 'trade') {
+    title.textContent = 'Table d’échange';
+    h += mpTradePanel();
   } else if (panelOpen === 'market') {
     title.textContent = 'Marché de l’île du Commerce';
     h += mkPanel();
@@ -6236,6 +6672,8 @@ function renderPanel() {
     h += `<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres 4K plus larges, soleil qui tourne avec lumière dorée, eau qui reflète le ciel, herbe deux fois plus dense qui bouge au vent, ombres de contact sous les personnages, brume de profondeur. « Élevés » : ombres fines, herbe dense, vagues fluides. « Normaux » : plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', 'Ultra (réalisme)'], ['haute', 'Élevés'], ['normal', 'Normaux']].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += `<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? 'Le pseudo et le mot de passe sont gardés.' : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
+    if (online) h += delAsk ? `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Supprimer définitivement le compte ${esc(nm)} ?</b><small>Ton compte, ta partie, tes amis et tes objets en vente sont effacés du serveur. Cette action ne peut pas être annulée.</small><div class="field"><label for="delP">Mot de passe pour confirmer</label><input id="delP" type="password" autocomplete="current-password" data-enter="#delGo"></div><div id="delErr" style="color:#c22a3a;font-weight:600;min-height:18px"></div><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn red" id="delGo" data-act="delacc">Supprimer mon compte</button><button class="btn alt" data-act="delno">Annuler</button></div></div>`
+      : `<div class="item" style="background:#fff0f0"><b>Supprimer le compte</b><small>Efface ton compte en ligne et ta partie du serveur, puis libère ton pseudo.</small><button class="btn red" data-act="delask" style="align-self:flex-start">Supprimer mon compte…</button></div>`;
   } else if (panelOpen === 'help') {
     title.textContent = 'Comment jouer';
     h += `<div class="item"><b>PC</b><small>ZQSD / WASD / flèches : bouger · Flèche haut : aller vers la souris · Flèche bas : s’éloigner de la souris · Souris : viser · Clic ou Espace : attaquer · 1–9 : armes · E : interagir / câlin pour apprivoiser · R : monture (ou fermer la fenêtre ouverte) · G : attaque spéciale de la monture · F : voler · H : potion · Entrée : chat · I / J / B : sac, quêtes, écurie · Molette : zoom</small></div>
@@ -6248,7 +6686,9 @@ function renderPanel() {
     <div class="item"><b>Dormir</b><small>Le ki, c’est ta mana. Dors dans un lit (maisons du village, ou ta propre maison une fois la porte construite) : vie et ki au maximum, et tu te réveilles en forme normale.</small></div>
     <div class="item"><b>Goku et Vegeta</b><small>Avec la tenue de Goku ou de Vegeta, appuie sur T (ou le bouton) pour te transformer : chaque appui passe à la forme suivante débloquée, puis revient à la normale. Toutes les formes sont disponibles dès le niveau 1. Goku : Super Saiyan, SSJ 2, SSJ 3, SSJ 4, SSJ God, SSJ Blue, Ultra Instinct. Vegeta : SSJ, SSJ 2, Majin Vegeta, SSJ 4, SSJ God, SSJ Blue, Ultra Ego. Chaque forme multiplie tes dégâts (×1,3 à ×4), te rend plus rapide (de +3,5 % en Super Saiyan à +35 % en Ultra Instinct / Ultra Ego) et consomme du ki (mana) ; sans ki, tu redeviens normal. Armes : Poings de Goku (Kamehameha, G) et Poings de Vegeta (Final Flash, G).</small></div>
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
-    <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce : une place de marché avec fontaine, tables, chaises et stands. Avec un compte en ligne, mets tes objets en vente (armes à un niveau donné, minerais, bois et pierre, potions) au prix que tu veux, en argent et/ou en force, depuis ton stand ou le Commissaire-priseur. Les annonces des autres joueurs s’affichent sur les tables : approche-toi d’une table pour l’acheter. L’objet quitte ton inventaire pendant la vente (tu peux le retirer), et tu récupères l’argent et la force de tes ventes à ton prochain passage au marché. 20 objets en vente au maximum.</small></div>
+    <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (45 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
+    <div class="item"><b>Arène entre joueurs</b><small>Sur l’île Arène, mise de l’argent, de la force et/ou un objet pour entrer dans le combat contre les joueurs de ta session. Dès que deux joueurs ont misé, le combat commence (5 s). Le dernier debout remporte toutes les mises. Si un combattant se déconnecte, le combat est annulé et chacun récupère sa mise ; quitter l’île en plein combat compte comme un abandon. On ne peut se battre entre joueurs que là.</small></div>
+    <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce. <b>Stands</b> (vendre à tout le monde) : installe-toi à n’importe quel stand libre, mets tes objets (armes à un niveau, minerais, bois et pierre, potions) au prix que tu veux en argent et/ou en force ; les joueurs de ta session sur l’île les achètent en s’approchant de ton stand. Si tu quittes l’île ou la session, ton stand disparaît et tes objets invendus te reviennent ; tes gains arrivent à ton prochain passage. <b>Tables</b> (vendre à une personne) : assieds-toi à une table ; quand un joueur s’assoit en face, proposez chacun ce que vous donnez, écrivez ce que vous demandez, et l’échange se fait quand vous acceptez tous les deux. Bouger te fait lever.</small></div>
     <div class="item"><b>Vue à la 1re personne</b><small>Touche V ou bouton « 1re personne » (en haut à droite) pour voir par les yeux de ton personnage, et de nouveau pour revenir à la vue de haut. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
     <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance. S’il touche un animal sauvage, il tourne autour de lui pendant 6 secondes : l’animal est immobilisé et chaque coup fait 15 dégâts de plus que le précédent (tous ses dégâts sont multipliés par ta transformation de Goku ou Vegeta), puis le disque revient. Il ne peut pas le faire deux lancers de suite : le lancer d’après rebondit seulement. Recharge : 1 seconde après l’avoir rattrapé. Sinon (boss, obstacles, filons), il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. Lancé, il coupe les arbres d’un coup et passe au travers ; son coup circulaire donne un coup de hache aux 3 arbres les plus proches à portée (4 coups pour en abattre un). En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
@@ -6297,6 +6737,12 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
+  else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok'].includes(a)) { mpAct(a, b); return; }
+  else if (a === 'delask') { delAsk = true; renderPanel(); return; }
+  else if (a === 'delno') { delAsk = false; renderPanel(); return; }
+  else if (a === 'delacc') { deleteAccount(); return; }
+  else if (['frreq', 'fracc', 'frdel', 'frjoin'].includes(a)) { mpFriendAct(a, b); return; }
+  else if (a === 'mkall') { MKT.seller = null; renderPanel(); return; }
   else if (a === 'mktab') { MKT.tab = b.dataset.k; MKT.focus = null; renderPanel(); return; }
   else if (a === 'mkrefresh') { mkRefresh(); return; }
   else if (a === 'mksell') { mkSell(); return; }
@@ -6327,7 +6773,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'sellpot') { if (canSell()) sellPotion(+b.dataset.n); }
   else if (a === 'sellres') { sellResource(id, +b.dataset.n); }
   else if (a === 'sell') { if (canSell()) { const [wid, L] = id.split('|'); sellAsk = null; sellWeapon(wid, +L, +b.dataset.n); } }
-  else if (a === 'build') { buildPart(id); }
+  else if (a === 'build') { if (MP.visit) { toast('Tu es chez quelqu’un : rentre chez toi pour construire', '#ff9a8b'); return; } buildPart(id); }
   else if (a === 'potput' || a === 'pottake') { if (chestHere()) {
     const put = a === 'potput', have = put ? (S.inv.potion || 0) : (S.chestPotions || 0), n = b.dataset.n === 'all' ? have : Math.min(have, +b.dataset.n);
     if (n > 0) { S.inv.potion = (S.inv.potion || 0) + (put ? -n : n); S.chestPotions = (S.chestPotions || 0) + (put ? n : -n); toast(put ? `${n} potion${n > 1 ? 's' : ''} rangée${n > 1 ? 's' : ''} dans le coffre` : `${n} potion${n > 1 ? 's' : ''} reprise${n > 1 ? 's' : ''}`, '#ff9ab0'); renderHotbar(); }
@@ -6806,7 +7252,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -6887,6 +7333,7 @@ function update(dt) {
   }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const moving = ml > 0.1;
+  if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed();
   if (moving) {
@@ -6987,6 +7434,7 @@ function update(dt) {
     if (p.kind === 'staff') { p.mesh.children[1].rotation.x += dt * 6; p.mesh.children[1].rotation.y += dt * 4; p.mesh.children.forEach(c => { if (c.userData.orbit !== undefined) { const a = time * 12 + c.userData.orbit * 2.1; c.position.set(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0); } }); p.trailT -= dt; if (p.trailT <= 0) { p.trailT = 0.025; const tp = glowSprite(p.col, 0.45); tp.position.copy(p.mesh.position); scene.add(tp); fxs.push({mesh: tp, mat: tp.material, life: 0.3, max: 0.3, upd: q => { tp.material.opacity = 0.8 * (1 - q); tp.scale.setScalar(0.45 * (1 - q * 0.6)); }}); } }
     else if (!p.kind) p.mesh.rotation.x += dt * 8;
     const wasAlive = p.life > 0;
+    mpProjHit(p);
     for (const e of enemies) {
       if (e.dead || p.hit.has(e)) continue;
       const ddx = e.pos.x - p.mesh.position.x, ddz = e.pos.z - p.mesh.position.z;
@@ -6998,6 +7446,7 @@ function update(dt) {
   // effets
   for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.life -= dt; if (f.upd) f.upd(clamp(1 - f.life / f.max, 0, 1)); else { f.mat.opacity = 0.7 * f.life / f.max; f.mesh.scale.setScalar(1 + (1 - f.life / f.max) * 0.25); } if (f.life <= 0) { scene.remove(f.mesh); fxs.splice(i, 1); } }
   animated.forEach(fn => fn(time));
+  mpFrame(dt);
   // portails
   player.portalLock -= dt;
   if (player.portalLock <= 0) for (const p of portals) {

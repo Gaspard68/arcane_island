@@ -17,44 +17,65 @@ class MarketTest extends TestCase
         return $token;
     }
 
-    public function test_un_joueur_vend_un_objet_et_un_autre_l_achete(): void
+    private function as(string $token): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->flushHeaders()->withToken($token);
+    }
+
+    private function at(string $token, string $world): void
+    {
+        $this->as($token)->postJson('/api/mp/sync', ['world' => $world, 'state' => ['x' => 0, 'z' => 0]])->assertOk();
+    }
+
+    public function test_un_stand_est_visible_par_la_session_tant_que_le_vendeur_est_sur_l_ile(): void
     {
         $vendeur = $this->player('Vendeur');
         $acheteur = $this->player('Acheteur');
+        $code = $this->as($vendeur)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($acheteur)->postJson('/api/mp/join', ['code' => $code])->assertOk();
 
-        $id = $this->withToken($vendeur)->postJson('/api/market', ['kind' => 'weapon', 'key' => 'katana', 'level' => 3, 'qty' => 1, 'gold' => 500, 'power' => 20])
-            ->assertCreated()->assertJsonPath('listing.seller', 'Vendeur')->json('listing.id');
-        $this->app['auth']->forgetGuards();
+        // pas de stand hors de l'île du Commerce
+        $this->at($vendeur, 'plaines');
+        $this->as($vendeur)->postJson('/api/market', ['kind' => 'weapon', 'key' => 'katana', 'level' => 3, 'qty' => 1, 'gold' => 500, 'power' => 20])->assertStatus(422);
 
-        // l'acheteur voit l'annonce, le vendeur ne la voit pas dans « à acheter » mais dans « mes ventes »
-        $this->withToken($acheteur)->getJson('/api/market')->assertOk()
-            ->assertJsonPath('listings.0.key', 'katana')->assertJsonPath('listings.0.level', 3)->assertJsonPath('listings.0.gold', 500);
-        $this->app['auth']->forgetGuards();
-        $this->withToken($vendeur)->getJson('/api/market')->assertJsonCount(0, 'listings')->assertJsonPath('mine.0.id', $id);
-        $this->app['auth']->forgetGuards();
+        $this->at($vendeur, 'commerce');
+        $id = $this->as($vendeur)->postJson('/api/market', ['kind' => 'weapon', 'key' => 'katana', 'level' => 3, 'qty' => 1, 'gold' => 500, 'power' => 20])
+            ->assertCreated()->json('listing.id');
 
-        $this->withToken($vendeur)->postJson("/api/market/{$id}/buy")->assertStatus(422);
-        $this->app['auth']->forgetGuards();
-        $this->withToken($acheteur)->postJson("/api/market/{$id}/buy")->assertOk()->assertJsonPath('listing.buyer', 'Acheteur');
-        $this->app['auth']->forgetGuards();
-        // un objet ne se vend qu'une fois
-        $this->withToken($acheteur)->postJson("/api/market/{$id}/buy")->assertStatus(409);
-        $this->app['auth']->forgetGuards();
-
-        // le vendeur récupère ses gains une seule fois
-        $this->withToken($vendeur)->postJson('/api/market/claim')->assertOk()->assertJsonPath('gold', 500)->assertJsonPath('power', 20);
-        $this->app['auth']->forgetGuards();
-        $this->withToken($vendeur)->postJson('/api/market/claim')->assertOk()->assertJsonPath('gold', 0)->assertJsonCount(0, 'sold');
+        $this->at($acheteur, 'commerce');
+        $this->as($acheteur)->getJson('/api/market')->assertJsonPath('listings.0.key', 'katana')->assertJsonPath('listings.0.gold', 500);
+        $this->as($vendeur)->postJson("/api/market/{$id}/buy")->assertStatus(422);
+        $this->as($acheteur)->postJson("/api/market/{$id}/buy")->assertOk()->assertJsonPath('listing.buyer', 'Acheteur');
+        $this->as($acheteur)->postJson("/api/market/{$id}/buy")->assertStatus(409);
+        $this->as($vendeur)->postJson('/api/market/claim')->assertJsonPath('gold', 500)->assertJsonPath('power', 20);
+        $this->as($vendeur)->postJson('/api/market/claim')->assertJsonPath('gold', 0);
     }
 
-    public function test_retirer_un_objet_et_limites(): void
+    public function test_le_stand_disparait_si_le_vendeur_change_d_ile_ou_de_session(): void
     {
         $vendeur = $this->player('Vendeur');
-        $id = $this->withToken($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'mithril', 'qty' => 10, 'gold' => 100, 'power' => 0])->json('listing.id');
-        $this->withToken($vendeur)->postJson("/api/market/{$id}/cancel")->assertOk()->assertJsonPath('listing.status', 'cancelled');
-        $this->withToken($vendeur)->postJson("/api/market/{$id}/cancel")->assertStatus(409);
-        $this->withToken($vendeur)->postJson('/api/market', ['kind' => 'monture', 'key' => 'x', 'qty' => 1, 'gold' => 1, 'power' => 0])->assertStatus(422);
+        $autre = $this->player('Autre');
+        $code = $this->as($vendeur)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($autre)->postJson('/api/mp/join', ['code' => $code]);
+        $this->at($vendeur, 'commerce');
+        $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'mithril', 'qty' => 10, 'gold' => 100, 'power' => 0])->assertCreated();
+        $this->at($autre, 'commerce');
+        $this->as($autre)->getJson('/api/market')->assertJsonCount(1, 'listings');
+
+        // le vendeur part sur une autre île : son stand n'est plus visible, puis il le ferme et récupère ses objets
+        $this->at($vendeur, 'plaines');
+        $this->as($autre)->getJson('/api/market')->assertJsonCount(0, 'listings');
+        $this->as($vendeur)->postJson('/api/market/close')->assertJsonPath('returned.0.key', 'mithril')->assertJsonPath('returned.0.qty', 10);
+        $this->as($vendeur)->postJson('/api/market/close')->assertJsonCount(0, 'returned');
+
+        // changer de session ferme aussi le stand
+        $this->at($vendeur, 'commerce');
+        $this->as($vendeur)->postJson('/api/market', ['kind' => 'potion', 'key' => 'potion', 'qty' => 3, 'gold' => 10, 'power' => 0])->assertCreated();
+        $this->as($vendeur)->postJson('/api/mp/sessions')->assertOk()->assertJsonPath('market_returned.0.qty', 3);
+        $this->flushHeaders();
         $this->app['auth']->forgetGuards();
-        $this->flushHeaders()->getJson('/api/market')->assertStatus(401);
+        $this->getJson('/api/market')->assertStatus(401);
     }
 }

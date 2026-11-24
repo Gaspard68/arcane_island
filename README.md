@@ -37,6 +37,10 @@ Les comptes sont enregistrés dans la base de données : on crée un compte (pse
 
 - API (dans `routes/api.php`, contrôleur `GameAccountController`) : `POST /api/register`, `POST /api/login`, `GET /api/me`, `PUT /api/save`, `POST /api/logout`.
 - Marché entre joueurs (île du Commerce, contrôleur `MarketController`, table `market_listings`) : `GET /api/market`, `POST /api/market` (mettre en vente), `POST /api/market/{id}/buy`, `POST /api/market/{id}/cancel`, `POST /api/market/claim` (le vendeur récupère ses gains). Une annonce n’est vendue qu’une fois et le vendeur n’est payé qu’une fois.
+- Stands liés à la session et à la présence du vendeur sur l'île : `POST /api/market/close` ferme le stand et rend les objets invendus.
+- Multijoueur (contrôleur `MultiplayerController`, tables `mp_*`, `arena_*`, `friendships`) : le jeu appelle `POST /api/mp/sync` 4 fois par seconde (présence, chat, événements, échanges, arène). Sessions de 45 joueurs max, code de partage qui change toutes les 15 min, publiques au bout d'1 h (`/api/mp/hello`, `/sessions`, `/join`), chat (`/chat`), invitations dans sa base (`/invite`), arène avec mises (`/arena/enter|hit|dead|leave|claim`), tables d'échange (`/trade/{id}`, `/ok`, `/applied`), amis (`/friends`, `/accept`, `/remove`, `/join`). Suppression du compte : `DELETE /api/account` (mot de passe).
+- Pas de serveur de websockets à installer : tout passe par des requêtes HTTP. Sur Forge, prévoir assez de workers PHP-FPM (par ex. 20 ou plus) car chaque joueur en ligne fait environ 4 requêtes par seconde.
+- Limites de requêtes séparées (`AppServiceProvider`) : `auth`, `save`, `account`, `market`, `mp-sync`, `mp`, `mp-hit`.
 - Authentification par jeton (Laravel Sanctum). Le jeu garde le jeton dans le navigateur : on reste connecté à la réouverture.
 - La partie est envoyée au serveur toutes les quelques secondes et quand on quitte la page. Une sauvegarde plus ancienne ne peut pas écraser une plus récente (réponse 409).
 - Le mode invité reste possible ; un invité peut transformer sa partie en compte depuis l’onglet Compte.

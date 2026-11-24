@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Limites de requêtes, chacune avec son propre compteur : la synchronisation multijoueur
+        // (plusieurs fois par seconde) ne doit pas épuiser la limite de la sauvegarde, du chat, etc.
+        $by = fn (string $name, int $perMinute) => RateLimiter::for($name, fn (Request $r) => Limit::perMinute($perMinute)->by($name.'|'.($r->user()?->id ?: $r->ip())));
+        $by('auth', 10);        // inscription, connexion
+        $by('save', 120);       // sauvegarde de la partie
+        $by('account', 10);     // suppression du compte
+        $by('market', 120);     // stands de l'île du Commerce
+        $by('mp-sync', 400);    // synchronisation multijoueur (4 par seconde)
+        $by('mp', 200);         // sessions, chat, amis, invitations, échanges, arène
+        $by('mp-hit', 600);     // coups dans l'arène
     }
 }

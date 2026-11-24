@@ -1,0 +1,732 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Multijoueur d'Arcane Island (synchronisation par requêtes régulières, sans serveur de websockets) :
+ * - sessions de 45 joueurs maximum, avec un code de partage qui change toutes les 15 min,
+ *   privées puis publiques au bout d'1 h réelle ;
+ * - présence (qui est où, position, vie…) pour voir les autres joueurs dans les mondes ;
+ * - chat de session, invitations dans sa base ;
+ * - arène : combats entre joueurs avec mises (si quelqu'un se déconnecte, chacun récupère sa mise) ;
+ * - tables de l'île du Commerce : échange en tête-à-tête entre deux joueurs.
+ * La partie de chaque joueur reste dans sa sauvegarde : changer de session ne fait rien perdre.
+ */
+class MultiplayerController extends Controller
+{
+    public const MAX_PLAYERS = 45;
+
+    public const ONLINE_MS = 10_000;          // vu il y a moins de 10 s = en ligne
+
+    public const ARENA_DROP_MS = 12_000;      // combattant muet depuis 12 s = déconnecté
+
+    private const CODE_TTL_MIN = 15;
+
+    private const PUBLIC_AFTER_MIN = 60;
+
+    private const COUNTDOWN_MS = 5_000;
+
+    private const ARENA = 'arene';
+
+    private const COMMERCE = 'commerce';
+
+    private const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    /* ------------------------------------------------------------ sessions */
+
+    public static function nowMs(): int
+    {
+        return (int) floor(microtime(true) * 1000);
+    }
+
+    private function newCode(): string
+    {
+        do {
+            $code = '';
+            for ($i = 0; $i < 6; $i++) {
+                $code .= self::CODE_CHARS[random_int(0, strlen(self::CODE_CHARS) - 1)];
+            }
+        } while (DB::table('mp_sessions')->where('code', $code)->exists());
+
+        return $code;
+    }
+
+    private function createSession(User $owner, ?string $name = null): object
+    {
+        $id = DB::table('mp_sessions')->insertGetId([
+            'name' => Str::limit(trim($name ?: 'Session de '.$owner->pseudo), 38, ''),
+            'code' => $this->newCode(),
+            'code_expires_at' => now()->addMinutes(self::CODE_TTL_MIN),
+            'owner_id' => $owner->id,
+            'public_at' => now()->addMinutes(self::PUBLIC_AFTER_MIN),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return DB::table('mp_sessions')->find($id);
+    }
+
+    /** Session actuelle du joueur (créée s'il n'en a pas), avec un code à jour. */
+    public function sessionOf(User $user): object
+    {
+        $s = $user->mp_session_id ? DB::table('mp_sessions')->find($user->mp_session_id) : null;
+        if (! $s) {
+            $s = $this->createSession($user);
+            $user->forceFill(['mp_session_id' => $s->id])->save();
+        }
+        if (now()->greaterThan($s->code_expires_at)) {
+            DB::table('mp_sessions')->where('id', $s->id)->update(['code' => $this->newCode(), 'code_expires_at' => now()->addMinutes(self::CODE_TTL_MIN)]);
+            $s = DB::table('mp_sessions')->find($s->id);
+        }
+
+        return $s;
+    }
+
+    private function onlineCount(int $sessionId, ?int $exceptUser = null): int
+    {
+        return DB::table('mp_presence')->where('session_id', $sessionId)->where('seen_at', '>', self::nowMs() - 60_000)
+            ->when($exceptUser, fn ($q) => $q->where('user_id', '!=', $exceptUser))->count();
+    }
+
+    private function sessionInfo(object $s, User $me): array
+    {
+        $publicIn = max(0, now()->diffInSeconds($s->public_at, false));
+
+        return [
+            'id' => $s->id,
+            'name' => $s->name,
+            'code' => $s->code,
+            'code_left' => (int) max(0, now()->diffInSeconds($s->code_expires_at, false)),
+            'public' => $publicIn <= 0,
+            'public_in' => (int) $publicIn,
+            'owner' => $s->owner_id ? DB::table('users')->where('id', $s->owner_id)->value('pseudo') : null,
+            'is_owner' => (int) $s->owner_id === (int) $me->id,
+            'online' => $this->onlineCount($s->id),
+            'max' => self::MAX_PLAYERS,
+        ];
+    }
+
+    public function hello(Request $request): JsonResponse
+    {
+        $me = $request->user();
+
+        return response()->json(['me' => (int) $me->id, 'session' => $this->sessionInfo($this->sessionOf($me), $me)]);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $mine = $this->sessionOf($me);
+        $list = DB::table('mp_sessions')->where('public_at', '<=', now())->orderByDesc('id')->limit(100)->get()
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id])
+            ->sortByDesc('online')->values()->take(30);
+
+        return response()->json(['sessions' => $list, 'current' => $this->sessionInfo($mine, $me)]);
+    }
+
+    public function create(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:38']]);
+        $me = $request->user();
+        $returned = $this->leaveSession($me);
+        $s = $this->createSession($me, $data['name'] ?? null);
+        $me->forceFill(['mp_session_id' => $s->id])->save();
+
+        return response()->json(['session' => $this->sessionInfo($s, $me), 'market_returned' => $returned]);
+    }
+
+    public function join(Request $request): JsonResponse
+    {
+        $data = $request->validate(['code' => ['nullable', 'string', 'max:12'], 'id' => ['nullable', 'integer']]);
+        $me = $request->user();
+        if (! empty($data['code'])) {
+            $s = DB::table('mp_sessions')->where('code', strtoupper(trim($data['code'])))->where('code_expires_at', '>', now())->first();
+            if (! $s) {
+                return response()->json(['message' => 'Code inconnu ou expiré (il change toutes les 15 minutes).'], 404);
+            }
+        } else {
+            $s = DB::table('mp_sessions')->where('id', $data['id'] ?? 0)->where('public_at', '<=', now())->first();
+            if (! $s) {
+                return response()->json(['message' => 'Cette session n’est pas publique : demande son code.'], 404);
+            }
+        }
+        return $this->joinSession($me, $s);
+    }
+
+    private function joinSession(User $me, object $s): JsonResponse
+    {
+        if ((int) $s->id === (int) $me->mp_session_id) {
+            return response()->json(['session' => $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => []]);
+        }
+        if ($this->onlineCount($s->id, $me->id) >= self::MAX_PLAYERS) {
+            return response()->json(['message' => 'Session pleine ('.self::MAX_PLAYERS.' joueurs maximum).'], 422);
+        }
+        $returned = $this->leaveSession($me);
+        $me->forceFill(['mp_session_id' => $s->id])->save();
+
+        return response()->json(['session' => $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => $returned]);
+    }
+
+    /* ------------------------------------------------------------ amis */
+
+    public function friends(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $now = self::nowMs();
+        $rows = DB::table('friendships')->where('user_id', $me->id)->orWhere('friend_id', $me->id)->get();
+        $ids = $rows->map(fn ($f) => (int) $f->user_id === (int) $me->id ? (int) $f->friend_id : (int) $f->user_id)->unique()->values();
+        $users = DB::table('users')->whereIn('id', $ids)->get(['id', 'pseudo', 'mp_session_id'])->keyBy('id');
+        $pres = DB::table('mp_presence')->whereIn('user_id', $ids)->get()->keyBy('user_id');
+        $friends = [];
+        $incoming = [];
+        $outgoing = [];
+        foreach ($rows as $f) {
+            $otherId = (int) $f->user_id === (int) $me->id ? (int) $f->friend_id : (int) $f->user_id;
+            $u = $users[$otherId] ?? null;
+            if (! $u) {
+                continue;
+            }
+            $p = $pres[$otherId] ?? null;
+            $row = ['id' => $f->id, 'user' => $otherId, 'pseudo' => $u->pseudo];
+            if ($f->status === 'accepted') {
+                $on = $p && $p->seen_at > $now - 60_000;
+                $friends[] = $row + ['online' => $on, 'world' => $on ? $p->world : null, 'same_session' => $u->mp_session_id && (int) $u->mp_session_id === (int) $me->mp_session_id,
+                    'session' => $u->mp_session_id ? DB::table('mp_sessions')->where('id', $u->mp_session_id)->value('name') : null];
+            } elseif ((int) $f->friend_id === (int) $me->id) {
+                $incoming[] = $row;
+            } else {
+                $outgoing[] = $row;
+            }
+        }
+        usort($friends, fn ($a, $b) => [$b['online'], $a['pseudo']] <=> [$a['online'], $b['pseudo']]);
+
+        return response()->json(compact('friends', 'incoming', 'outgoing'));
+    }
+
+    public function friendRequest(Request $request): JsonResponse
+    {
+        $data = $request->validate(['pseudo' => ['required', 'string', 'max:32']]);
+        $me = $request->user();
+        $other = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower(trim($data['pseudo']))])->first();
+        if (! $other) {
+            return response()->json(['message' => 'Aucun joueur avec ce pseudo.'], 404);
+        }
+        if ((int) $other->id === (int) $me->id) {
+            return response()->json(['message' => 'Tu ne peux pas t’ajouter toi-même.'], 422);
+        }
+        $mine = DB::table('friendships')->where('user_id', $me->id)->where('friend_id', $other->id)->first();
+        $theirs = DB::table('friendships')->where('user_id', $other->id)->where('friend_id', $me->id)->first();
+        if (($mine && $mine->status === 'accepted') || ($theirs && $theirs->status === 'accepted')) {
+            return response()->json(['message' => $other->pseudo.' est déjà ton ami.'], 422);
+        }
+        if ($theirs) { // il m'avait déjà demandé : on devient amis
+            DB::table('friendships')->where('id', $theirs->id)->update(['status' => 'accepted', 'updated_at' => now()]);
+
+            return response()->json(['message' => 'Vous êtes maintenant amis !', 'status' => 'accepted']);
+        }
+        if ($mine) {
+            return response()->json(['message' => 'Demande déjà envoyée à '.$other->pseudo.'.'], 422);
+        }
+        DB::table('friendships')->insert(['user_id' => $me->id, 'friend_id' => $other->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['message' => 'Demande d’ami envoyée à '.$other->pseudo.'.', 'status' => 'pending'], 201);
+    }
+
+    public function friendAccept(Request $request, int $id): JsonResponse
+    {
+        $n = DB::table('friendships')->where('id', $id)->where('friend_id', $request->user()->id)->where('status', 'pending')->update(['status' => 'accepted', 'updated_at' => now()]);
+
+        return $n ? response()->json(['ok' => true]) : response()->json(['message' => 'Demande introuvable.'], 404);
+    }
+
+    public function friendRemove(Request $request, int $id): JsonResponse
+    {
+        $me = $request->user()->id;
+        DB::table('friendships')->where('id', $id)->where(fn ($q) => $q->where('user_id', $me)->orWhere('friend_id', $me))->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Rejoindre la session d'un ami (même si elle est privée). */
+    public function friendJoin(Request $request, int $id): JsonResponse
+    {
+        $me = $request->user();
+        $f = DB::table('friendships')->where('id', $id)->where('status', 'accepted')->where(fn ($q) => $q->where('user_id', $me->id)->orWhere('friend_id', $me->id))->first();
+        if (! $f) {
+            return response()->json(['message' => 'Ce joueur n’est pas ton ami.'], 404);
+        }
+        $friend = User::find((int) $f->user_id === (int) $me->id ? $f->friend_id : $f->user_id);
+        $s = $friend && $friend->mp_session_id ? DB::table('mp_sessions')->find($friend->mp_session_id) : null;
+        if (! $s) {
+            return response()->json(['message' => 'Ton ami n’a pas encore de session.'], 404);
+        }
+
+        return $this->joinSession($me, $s);
+    }
+
+    /** Quitter sa session : stand fermé (objets rendus), échanges annulés, combat abandonné ou mise rendue. */
+    private function leaveSession(User $me): array
+    {
+        $returned = MarketController::closeStandOf($me->id);
+        DB::table('mp_trades')->where('status', 'open')->where(fn ($q) => $q->where('a_id', $me->id)->orWhere('b_id', $me->id))->update(['status' => 'cancelled', 'updated_at' => now()]);
+        $this->arenaLeave($me);
+        DB::table('mp_presence')->where('user_id', $me->id)->delete();
+
+        return $returned;
+    }
+
+    /* ------------------------------------------------------------ synchronisation */
+
+    public function sync(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'world' => ['required', 'string', 'max:60'],
+            'state' => ['nullable', 'array'],
+            'chat_since' => ['nullable', 'integer', 'min:0'],
+        ]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        $now = self::nowMs();
+        $state = $data['state'] ?? [];
+        $encoded = json_encode($state);
+        if (strlen($encoded) > 4000) {
+            $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max']));
+            $encoded = json_encode($state);
+        }
+
+        DB::table('mp_presence')->updateOrInsert(['user_id' => $me->id], [
+            'session_id' => $s->id, 'pseudo' => $me->pseudo, 'world' => $data['world'], 'state' => $encoded, 'seen_at' => $now,
+        ]);
+
+        // nettoyage léger de temps en temps
+        if (random_int(1, 200) === 1) {
+            DB::table('mp_presence')->where('seen_at', '<', $now - 3_600_000)->delete();
+            DB::table('mp_messages')->where('created_at', '<', now()->subDay())->delete();
+            DB::table('mp_events')->where('created_at', '<', now()->subHour())->delete();
+        }
+
+        $players = DB::table('mp_presence')->where('session_id', $s->id)->where('user_id', '!=', $me->id)
+            ->where('seen_at', '>', $now - self::ONLINE_MS)->get()
+            ->map(fn ($p) => ['id' => (int) $p->user_id, 'pseudo' => $p->pseudo, 'world' => $p->world, 'age' => $now - $p->seen_at] + (json_decode($p->state, true) ?: []));
+
+        $since = (int) ($data['chat_since'] ?? 0);
+        $chatQ = DB::table('mp_messages')->where('session_id', $s->id)->orderByDesc('id');
+        $chat = ($since > 0 ? $chatQ->where('id', '>', $since)->limit(50) : $chatQ->limit(15))->get()->reverse()->values()
+            ->map(fn ($m) => ['id' => $m->id, 'pseudo' => $m->pseudo, 'text' => $m->text, 'mine' => (int) $m->user_id === (int) $me->id]);
+
+        $events = DB::table('mp_events')->where('to_user_id', $me->id)->orderBy('id')->limit(100)->get();
+        if ($events->isNotEmpty()) {
+            DB::table('mp_events')->whereIn('id', $events->pluck('id'))->delete();
+        }
+
+        return response()->json([
+            'now' => $now,
+            'me' => (int) $me->id,
+            'session' => $this->sessionInfo($s, $me),
+            'players' => $players,
+            'chat' => $chat,
+            'events' => $events->map(fn ($e) => ['type' => $e->type, 'from' => $e->from_user_id ? (int) $e->from_user_id : null, 'payload' => $e->payload ? json_decode($e->payload, true) : null]),
+            'trade' => $this->tradeTick($me, $s, $data['world'], $state),
+            'arena' => $this->arenaTick($me, $s),
+            'friend_requests' => DB::table('friendships')->where('friend_id', $me->id)->where('status', 'pending')->count(),
+        ]);
+    }
+
+    public function chat(Request $request): JsonResponse
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'max:200']]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        $text = trim(preg_replace('/\s+/u', ' ', $data['text']));
+        if ($text === '') {
+            return response()->json(['message' => 'Message vide'], 422);
+        }
+        $id = DB::table('mp_messages')->insertGetId(['session_id' => $s->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'text' => $text, 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['id' => $id], 201);
+    }
+
+    /** Inviter un joueur de sa session dans sa base (on envoie l'apparence de sa maison). */
+    public function invite(Request $request): JsonResponse
+    {
+        $data = $request->validate(['to' => ['required', 'integer'], 'house' => ['nullable', 'array']]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        $to = DB::table('mp_presence')->where('user_id', $data['to'])->where('session_id', $s->id)->where('seen_at', '>', self::nowMs() - self::ONLINE_MS)->first();
+        if (! $to) {
+            return response()->json(['message' => 'Ce joueur n’est plus en ligne dans ta session.'], 404);
+        }
+        $house = json_encode($data['house'] ?? []);
+        if (strlen($house) > 60_000) {
+            $house = '{}';
+        }
+        $this->event($s->id, $to->user_id, $me->id, 'invite', ['host' => $me->id, 'pseudo' => $me->pseudo, 'house' => json_decode($house, true)]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function event(int $sessionId, int $to, ?int $from, string $type, array $payload = []): void
+    {
+        DB::table('mp_events')->insert(['session_id' => $sessionId, 'to_user_id' => $to, 'from_user_id' => $from, 'type' => $type, 'payload' => json_encode($payload), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /* ------------------------------------------------------------ arène */
+
+    private function currentRound(int $sessionId): ?object
+    {
+        return DB::table('arena_rounds')->where('session_id', $sessionId)->whereIn('status', ['waiting', 'fighting'])->orderByDesc('id')->first();
+    }
+
+    private function presenceOf(int $userId): ?object
+    {
+        return DB::table('mp_presence')->where('user_id', $userId)->first();
+    }
+
+    /** Fin du combat s'il ne reste qu'un combattant (il gagne toutes les mises). */
+    private function checkWinner(object $round): void
+    {
+        $alive = DB::table('arena_entries')->where('round_id', $round->id)->where('alive', true)->get();
+        if ($alive->count() > 1) {
+            return;
+        }
+        if ($alive->count() === 1) {
+            $w = $alive->first();
+            DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'done', 'winner_id' => $w->user_id, 'updated_at' => now()]);
+            DB::table('arena_entries')->where('round_id', $round->id)->update(['result' => DB::raw("CASE WHEN user_id = ".(int) $w->user_id." THEN 'win' ELSE 'lose' END")]);
+        } else {
+            $this->cancelRound($round);
+        }
+    }
+
+    private function cancelRound(object $round): void
+    {
+        DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
+        DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->update(['result' => 'refund']);
+    }
+
+    private function arenaTick(User $me, object $s): array
+    {
+        $now = self::nowMs();
+        $round = $this->currentRound($s->id);
+        if ($round) {
+            DB::transaction(function () use (&$round, $now) {
+                $round = DB::table('arena_rounds')->lockForUpdate()->find($round->id);
+                $entries = DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->get();
+                foreach ($entries as $e) {
+                    $p = $this->presenceOf($e->user_id);
+                    $gone = ! $p || $p->seen_at < $now - self::ARENA_DROP_MS;
+                    $away = $p && ! $gone && $p->world !== self::ARENA;
+                    if ($round->status === 'fighting' && $e->alive && $gone) {
+                        // un combattant s'est déconnecté : combat annulé, chacun garde ses objets
+                        $this->cancelRound($round);
+
+                        return;
+                    }
+                    if ($round->status === 'waiting' && ($gone || $away)) {
+                        DB::table('arena_entries')->where('id', $e->id)->update(['alive' => false, 'result' => 'refund']);
+                    } elseif ($round->status === 'fighting' && $e->alive && $away) {
+                        DB::table('arena_entries')->where('id', $e->id)->update(['alive' => false]); // parti en plein combat : abandon
+                    }
+                }
+                if ($round->status === 'fighting') {
+                    $this->checkWinner($round);
+                } elseif ($round->status === 'waiting' && DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->count() >= 2) {
+                    DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'fighting', 'starts_at' => $now + self::COUNTDOWN_MS, 'updated_at' => now()]);
+                }
+            });
+            $round = DB::table('arena_rounds')->find($round->id);
+            if (! in_array($round->status, ['waiting', 'fighting'], true)) {
+                $round = null;
+            }
+        }
+        $show = $round ?: DB::table('arena_rounds')->where('session_id', $s->id)->where('updated_at', '>', now()->subSeconds(15))->orderByDesc('id')->first();
+        $out = ['round' => null, 'payout' => DB::table('arena_entries')->where('user_id', $me->id)->whereIn('result', ['refund', 'win'])->where('claimed', false)->exists()];
+        if ($show) {
+            $entries = DB::table('arena_entries')->where('round_id', $show->id)->get();
+            $pot = ['gold' => 0, 'power' => 0, 'items' => 0];
+            foreach ($entries as $e) {
+                $st = json_decode($e->stake, true) ?: [];
+                $pot['gold'] += (int) ($st['gold'] ?? 0);
+                $pot['power'] += (int) ($st['power'] ?? 0);
+                $pot['items'] += isset($st['item']) ? 1 : 0;
+            }
+            $mine = $entries->first(fn ($e) => (int) $e->user_id === (int) $me->id);
+            $out['round'] = [
+                'id' => $show->id,
+                'status' => $show->status,
+                'starts_in' => $show->starts_at ? max(0, $show->starts_at - $now) : null,
+                'winner' => $show->winner_id ? DB::table('users')->where('id', $show->winner_id)->value('pseudo') : null,
+                'fighters' => $entries->filter(fn ($e) => $e->result !== 'refund' || $show->status === 'cancelled')->map(fn ($e) => ['id' => (int) $e->user_id, 'pseudo' => $e->pseudo, 'alive' => (bool) $e->alive])->values(),
+                'pot' => $pot,
+                'me' => $mine ? ['entered' => $mine->result !== 'refund' || $show->status === 'cancelled', 'alive' => (bool) $mine->alive] : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function arenaEnter(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'stake' => ['required', 'array'],
+            'stake.gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
+            'stake.power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
+            'stake.item' => ['nullable', 'array'],
+            'stake.item.kind' => ['required_with:stake.item', 'in:weapon,ore,res,potion'],
+            'stake.item.key' => ['required_with:stake.item', 'regex:/^[a-z0-9_]{1,40}$/'],
+            'stake.item.level' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'stake.item.qty' => ['required_with:stake.item', 'integer', 'min:1', 'max:100000'],
+        ]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        $p = $this->presenceOf($me->id);
+        if (! $p || $p->world !== self::ARENA || (int) $p->session_id !== (int) $s->id) {
+            return response()->json(['message' => 'Il faut être sur l’île Arène.'], 422);
+        }
+        $stake = $data['stake'];
+        if (($stake['gold'] ?? 0) + ($stake['power'] ?? 0) <= 0 && empty($stake['item'])) {
+            return response()->json(['message' => 'Mise quelque chose pour entrer (argent, force ou un objet).'], 422);
+        }
+
+        return DB::transaction(function () use ($me, $s, $stake) {
+            $round = $this->currentRound($s->id);
+            if ($round && $round->status === 'fighting') {
+                return response()->json(['message' => 'Un combat est en cours : attends la fin pour entrer.'], 409);
+            }
+            if (! $round) {
+                $id = DB::table('arena_rounds')->insertGetId(['session_id' => $s->id, 'status' => 'waiting', 'created_at' => now(), 'updated_at' => now()]);
+                $round = DB::table('arena_rounds')->find($id);
+            }
+            if (DB::table('arena_entries')->where('round_id', $round->id)->where('user_id', $me->id)->whereNull('result')->exists()) {
+                return response()->json(['message' => 'Tu es déjà inscrit à ce combat.'], 409);
+            }
+            DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+            return response()->json(['ok' => true, 'round' => $round->id], 201);
+        });
+    }
+
+    public function arenaHit(Request $request): JsonResponse
+    {
+        $data = $request->validate(['to' => ['required', 'integer'], 'dmg' => ['required', 'integer', 'min:1', 'max:1000000000']]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        $round = $this->currentRound($s->id);
+        if (! $round || $round->status !== 'fighting' || self::nowMs() < $round->starts_at) {
+            return response()->json(['message' => 'Pas de combat en cours'], 409);
+        }
+        $both = DB::table('arena_entries')->where('round_id', $round->id)->whereIn('user_id', [$me->id, $data['to']])->where('alive', true)->whereNull('result')->count();
+        if ($both !== 2) {
+            return response()->json(['message' => 'Ce joueur ne combat pas'], 409);
+        }
+        $this->event($s->id, $data['to'], $me->id, 'hit', ['dmg' => $data['dmg'], 'by' => $me->pseudo]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function arenaDead(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        DB::transaction(function () use ($me, $s) {
+            $round = $this->currentRound($s->id);
+            if (! $round || $round->status !== 'fighting') {
+                return;
+            }
+            DB::table('arena_entries')->where('round_id', $round->id)->where('user_id', $me->id)->update(['alive' => false]);
+            $this->checkWinner($round);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function arenaLeave(User $me): void
+    {
+        $s = $me->mp_session_id ? DB::table('mp_sessions')->find($me->mp_session_id) : null;
+        if (! $s) {
+            return;
+        }
+        DB::transaction(function () use ($me, $s) {
+            $round = $this->currentRound($s->id);
+            if (! $round) {
+                return;
+            }
+            $q = DB::table('arena_entries')->where('round_id', $round->id)->where('user_id', $me->id)->whereNull('result');
+            if ($round->status === 'waiting') {
+                $q->update(['alive' => false, 'result' => 'refund']);
+            } else {
+                $q->update(['alive' => false]);
+                $this->checkWinner($round);
+            }
+        });
+    }
+
+    public function arenaLeaveRoute(Request $request): JsonResponse
+    {
+        $this->arenaLeave($request->user());
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Gains de l'arène : mise rendue (combat annulé ou quitté avant le début) ou toutes les mises (victoire). */
+    public function arenaClaim(Request $request): JsonResponse
+    {
+        $me = $request->user();
+
+        return DB::transaction(function () use ($me) {
+            $mine = DB::table('arena_entries')->where('user_id', $me->id)->whereNotNull('result')->where('claimed', false)->lockForUpdate()->get();
+            $gold = 0;
+            $power = 0;
+            $items = [];
+            $won = 0;
+            $refunded = 0;
+            foreach ($mine as $e) {
+                if ($e->result === 'refund') {
+                    $refunded++;
+                    $st = json_decode($e->stake, true) ?: [];
+                    $gold += (int) ($st['gold'] ?? 0);
+                    $power += (int) ($st['power'] ?? 0);
+                    if (! empty($st['item'])) {
+                        $items[] = $st['item'];
+                    }
+                } elseif ($e->result === 'win') {
+                    $won++;
+                    foreach (DB::table('arena_entries')->where('round_id', $e->round_id)->get() as $o) {
+                        $st = json_decode($o->stake, true) ?: [];
+                        $gold += (int) ($st['gold'] ?? 0);
+                        $power += (int) ($st['power'] ?? 0);
+                        if (! empty($st['item'])) {
+                            $items[] = $st['item'];
+                        }
+                    }
+                }
+            }
+            DB::table('arena_entries')->whereIn('id', $mine->pluck('id'))->update(['claimed' => true]);
+
+            return response()->json(compact('gold', 'power', 'items', 'won', 'refunded'));
+        });
+    }
+
+    /* ------------------------------------------------------------ tables d'échange (île du Commerce) */
+
+    private function tradeView(object $t, User $me): array
+    {
+        $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
+        $other = $side === 'a' ? 'b' : 'a';
+        $dec = fn ($v) => $v ? json_decode($v, true) : ['gold' => 0, 'power' => 0, 'items' => [], 'note' => ''];
+
+        return [
+            'id' => $t->id,
+            'table' => $t->table_no,
+            'status' => $t->status,
+            'partner' => DB::table('users')->where('id', $t->{$other.'_id'})->value('pseudo'),
+            'mine' => $dec($t->{$side.'_offer'}),
+            'theirs' => $dec($t->{$other.'_offer'}),
+            'my_ok' => (bool) $t->{$side.'_ok'},
+            'their_ok' => (bool) $t->{$other.'_ok'},
+            'applied' => (bool) $t->{$side.'_applied'},
+        ];
+    }
+
+    private function tradeTick(User $me, object $s, string $world, array $state): ?array
+    {
+        $now = self::nowMs();
+        $table = ($world === self::COMMERCE && isset($state['table']) && is_numeric($state['table'])) ? (int) $state['table'] : null;
+        // échange terminé pas encore appliqué chez moi : on le renvoie jusqu'à confirmation
+        $done = DB::table('mp_trades')->where('status', 'done')->where(fn ($q) => $q->where(fn ($q2) => $q2->where('a_id', $me->id)->where('a_applied', false))->orWhere(fn ($q2) => $q2->where('b_id', $me->id)->where('b_applied', false)))->first();
+        if ($done) {
+            return $this->tradeView($done, $me);
+        }
+        $open = DB::table('mp_trades')->where('status', 'open')->where(fn ($q) => $q->where('a_id', $me->id)->orWhere('b_id', $me->id))->first();
+        if ($open) {
+            $otherId = (int) $open->a_id === (int) $me->id ? $open->b_id : $open->a_id;
+            $op = $this->presenceOf($otherId);
+            $ost = $op ? (json_decode($op->state, true) ?: []) : [];
+            $otherHere = $op && $op->seen_at > $now - self::ONLINE_MS && $op->world === self::COMMERCE && (int) ($ost['table'] ?? -1) === (int) $open->table_no;
+            if ($table !== (int) $open->table_no || ! $otherHere) {
+                DB::table('mp_trades')->where('id', $open->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
+                $open = null;
+            }
+        }
+        if (! $open && $table !== null) {
+            $partner = DB::table('mp_presence')->where('session_id', $s->id)->where('world', self::COMMERCE)->where('user_id', '!=', $me->id)
+                ->where('seen_at', '>', $now - self::ONLINE_MS)->get()
+                ->first(function ($p) use ($table) {
+                    $st = json_decode($p->state, true) ?: [];
+
+                    return (int) ($st['table'] ?? -1) === $table && ! DB::table('mp_trades')->where('status', 'open')->where(fn ($q) => $q->where('a_id', $p->user_id)->orWhere('b_id', $p->user_id))->exists();
+                });
+            if ($partner) {
+                $a = min($me->id, $partner->user_id);
+                $b = max($me->id, $partner->user_id);
+                $id = DB::table('mp_trades')->insertGetId(['session_id' => $s->id, 'table_no' => $table, 'a_id' => $a, 'b_id' => $b, 'created_at' => now(), 'updated_at' => now()]);
+                $open = DB::table('mp_trades')->find($id);
+            }
+        }
+
+        return $open ? $this->tradeView($open, $me) : null;
+    }
+
+    public function tradeOffer(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
+            'power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
+            'items' => ['nullable', 'array', 'max:12'],
+            'items.*.kind' => ['required', 'in:weapon,ore,res,potion'],
+            'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
+            'items.*.level' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'note' => ['nullable', 'string', 'max:200'],
+        ]);
+        $me = $request->user();
+        $t = DB::table('mp_trades')->where('id', $id)->where('status', 'open')->where(fn ($q) => $q->where('a_id', $me->id)->orWhere('b_id', $me->id))->first();
+        if (! $t) {
+            return response()->json(['message' => 'Cet échange est terminé.'], 409);
+        }
+        $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
+        $offer = ['gold' => $data['gold'], 'power' => $data['power'], 'items' => array_values($data['items'] ?? []), 'note' => trim($data['note'] ?? '')];
+        DB::table('mp_trades')->where('id', $id)->update([$side.'_offer' => json_encode($offer), 'a_ok' => false, 'b_ok' => false, 'updated_at' => now()]);
+
+        return response()->json(['trade' => $this->tradeView(DB::table('mp_trades')->find($id), $me)]);
+    }
+
+    public function tradeOk(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate(['ok' => ['required', 'boolean']]);
+        $me = $request->user();
+
+        return DB::transaction(function () use ($me, $id, $data) {
+            $t = DB::table('mp_trades')->where('id', $id)->lockForUpdate()->first();
+            if (! $t || $t->status !== 'open' || ! in_array((int) $me->id, [(int) $t->a_id, (int) $t->b_id], true)) {
+                return response()->json(['message' => 'Cet échange est terminé.'], 409);
+            }
+            $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
+            DB::table('mp_trades')->where('id', $id)->update([$side.'_ok' => $data['ok'], 'updated_at' => now()]);
+            $t = DB::table('mp_trades')->find($id);
+            if ($t->a_ok && $t->b_ok) {
+                DB::table('mp_trades')->where('id', $id)->update(['status' => 'done', 'updated_at' => now()]);
+                $t = DB::table('mp_trades')->find($id);
+            }
+
+            return response()->json(['trade' => $this->tradeView($t, $me)]);
+        });
+    }
+
+    public function tradeApplied(Request $request, int $id): JsonResponse
+    {
+        $me = $request->user();
+        $t = DB::table('mp_trades')->find($id);
+        if ($t && in_array((int) $me->id, [(int) $t->a_id, (int) $t->b_id], true)) {
+            DB::table('mp_trades')->where('id', $id)->update([((int) $t->a_id === (int) $me->id ? 'a' : 'b').'_applied' => true]);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+}

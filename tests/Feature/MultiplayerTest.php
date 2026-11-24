@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\MultiplayerController;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class MultiplayerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function player(string $pseudo): string
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->app['auth']->forgetGuards();
+
+        return $token;
+    }
+
+    private function as(string $token): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->flushHeaders()->withToken($token);
+    }
+
+    private function sync(string $token, string $world, array $state = [], int $since = 0)
+    {
+        return $this->as($token)->postJson('/api/mp/sync', ['world' => $world, 'state' => $state + ['x' => 1, 'z' => 2, 'rot' => 0, 'hp' => 100, 'max' => 100], 'chat_since' => $since])->assertOk();
+    }
+
+    public function test_session_code_rejoindre_voir_les_autres_et_discuter(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->assertOk()->json('session');
+        $this->assertSame('Session de Alice', $s['name']);
+        $this->assertFalse($s['public']);
+        $this->assertSame(6, strlen($s['code']));
+
+        // une session privée ne se rejoint qu'avec son code
+        $this->as($b)->postJson('/api/mp/join', ['id' => $s['id']])->assertStatus(404);
+        $this->as($b)->postJson('/api/mp/join', ['code' => 'ZZZZZZ'])->assertStatus(404);
+        $this->as($b)->postJson('/api/mp/join', ['code' => strtolower($s['code'])])->assertOk()->assertJsonPath('session.id', $s['id']);
+
+        $this->sync($a, 'plaines', ['o' => 'base']);
+        $this->sync($b, 'plaines')->assertJsonPath('players.0.pseudo', 'Alice')->assertJsonPath('players.0.world', 'plaines')->assertJsonPath('players.0.o', 'base');
+
+        $this->as($a)->postJson('/api/mp/chat', ['text' => 'Salut <b>Bob</b> !'])->assertCreated();
+        $this->sync($b, 'plaines')->assertJsonPath('chat.0.pseudo', 'Alice')->assertJsonPath('chat.0.text', 'Salut <b>Bob</b> !');
+
+        // le code change toutes les 15 minutes
+        $this->travel(16)->minutes();
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertStatus(404);
+        $this->assertNotSame($s['code'], $this->as($a)->postJson('/api/mp/hello')->json('session.code'));
+
+        // publique au bout d'une heure
+        $this->travel(50)->minutes();
+        $this->as($a)->getJson('/api/mp/sessions')->assertJsonPath('current.public', true)->assertJsonPath('sessions.0.id', $s['id']);
+    }
+
+    public function test_45_joueurs_maximum_par_session(): void
+    {
+        $owner = $this->player('Chef');
+        $s = $this->as($owner)->postJson('/api/mp/hello')->json('session');
+        $now = MultiplayerController::nowMs();
+        for ($i = 0; $i < 45; $i++) {
+            $uid = DB::table('users')->insertGetId(['pseudo' => 'J'.$i, 'name' => 'J'.$i, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('mp_presence')->insert(['session_id' => $s['id'], 'user_id' => $uid, 'pseudo' => 'J'.$i, 'world' => 'plaines', 'state' => '{}', 'seen_at' => $now]);
+        }
+        $this->as($this->player('Retard'))->postJson('/api/mp/join', ['code' => $s['code']])->assertStatus(422)->assertJsonPath('message', 'Session pleine (45 joueurs maximum).');
+    }
+
+    public function test_arene_le_gagnant_remporte_les_mises(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+
+        $this->sync($a, 'plaines');
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 100, 'power' => 0]])->assertStatus(422); // pas sur l'île
+        $this->sync($a, 'arene');
+        $this->sync($b, 'arene');
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 0, 'power' => 0]])->assertStatus(422); // mise vide
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 100, 'power' => 5]])->assertCreated();
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 50, 'power' => 0, 'item' => ['kind' => 'weapon', 'key' => 'katana', 'level' => 2, 'qty' => 1]]])->assertCreated();
+
+        $r = $this->sync($a, 'arene')->json('arena.round');
+        $this->assertSame('fighting', $r['status']);
+        $this->assertSame(150, $r['pot']['gold']);
+        DB::table('arena_rounds')->update(['starts_at' => 0]); // compte à rebours terminé
+
+        $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        $this->as($a)->postJson('/api/mp/arena/hit', ['to' => $bobId, 'dmg' => 40])->assertOk();
+        $this->sync($b, 'arene')->assertJsonPath('events.0.type', 'hit')->assertJsonPath('events.0.payload.dmg', 40);
+
+        $this->as($b)->postJson('/api/mp/arena/dead')->assertOk();
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.status', 'done')->assertJsonPath('arena.round.winner', 'Alice')->assertJsonPath('arena.payout', true);
+        $this->as($a)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 150)->assertJsonPath('power', 5)->assertJsonPath('items.0.key', 'katana')->assertJsonPath('won', 1);
+        $this->as($a)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 0);
+        $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 0)->assertJsonPath('items', []);
+    }
+
+    public function test_arene_deconnexion_chacun_recupere_sa_mise(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->sync($a, 'arene');
+        $this->sync($b, 'arene');
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 100, 'power' => 0]]);
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 70, 'power' => 3]]);
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.status', 'fighting');
+
+        // Bob ne donne plus de nouvelles depuis 20 s
+        DB::table('mp_presence')->where('pseudo', 'Bob')->update(['seen_at' => MultiplayerController::nowMs() - 20_000]);
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.status', 'cancelled');
+        $this->as($a)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 100)->assertJsonPath('refunded', 1);
+        $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 70)->assertJsonPath('power', 3);
+    }
+
+    public function test_table_d_echange_en_tete_a_tete(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+
+        $this->sync($a, 'commerce', ['table' => 3])->assertJsonPath('trade', null);
+        $t = $this->sync($b, 'commerce', ['table' => 3])->json('trade');
+        $this->assertSame('Alice', $t['partner']);
+
+        $this->as($a)->postJson("/api/mp/trade/{$t['id']}", ['gold' => 0, 'power' => 0, 'items' => [['kind' => 'weapon', 'key' => 'katana', 'level' => 2, 'qty' => 1]], 'note' => 'Je veux 300 $'])->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/{$t['id']}", ['gold' => 300, 'power' => 0, 'items' => []])->assertOk();
+        $this->as($a)->postJson("/api/mp/trade/{$t['id']}/ok", ['ok' => true])->assertJsonPath('trade.status', 'open');
+        $this->as($b)->postJson("/api/mp/trade/{$t['id']}/ok", ['ok' => true])->assertJsonPath('trade.status', 'done')
+            ->assertJsonPath('trade.theirs.items.0.key', 'katana')->assertJsonPath('trade.mine.gold', 300);
+
+        // l'échange terminé est renvoyé jusqu'à ce que chacun l'applique
+        $this->sync($a, 'commerce', ['table' => 3])->assertJsonPath('trade.status', 'done')->assertJsonPath('trade.theirs.gold', 300);
+        $this->as($a)->postJson("/api/mp/trade/{$t['id']}/applied")->assertOk();
+        $this->as($b)->postJson("/api/mp/trade/{$t['id']}/applied")->assertOk();
+        // toujours assis ensemble : un nouvel échange s'ouvre
+        $this->assertNotSame($t['id'], $this->sync($a, 'commerce', ['table' => 3])->assertJsonPath('trade.status', 'open')->json('trade.id'));
+
+        // se lever de la table annule un échange en cours
+        $this->sync($a, 'commerce', ['table' => 5]);
+        $t2 = $this->sync($b, 'commerce', ['table' => 5])->json('trade');
+        $this->sync($a, 'commerce', []);
+        $this->assertSame('cancelled', DB::table('mp_trades')->where('id', $t2['id'])->value('status'));
+    }
+
+    public function test_la_synchronisation_n_epuise_pas_la_limite_de_sauvegarde(): void
+    {
+        $a = $this->player('Alice');
+        for ($i = 0; $i < 130; $i++) {
+            $this->as($a)->postJson('/api/mp/sync', ['world' => 'plaines', 'state' => ['x' => $i]])->assertOk();
+        }
+        $this->as($a)->putJson('/api/save', ['save' => ['level' => 2], 'saved_at' => 5])->assertOk();
+        $this->as($a)->postJson('/api/mp/chat', ['text' => 'toujours là'])->assertCreated();
+    }
+}

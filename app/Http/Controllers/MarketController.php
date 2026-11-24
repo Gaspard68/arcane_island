@@ -8,8 +8,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Marché entre joueurs (île du Commerce) : chacun met ses objets en vente au prix qu'il veut
- * (argent et/ou force), les autres les achètent, et le vendeur récupère ses gains.
+ * Stands de l'île du Commerce : chacun expose ses objets au prix qu'il veut (argent et/ou force),
+ * les joueurs de la même session les achètent, et le vendeur récupère ses gains.
+ * Un stand n'existe que tant que son vendeur est sur l'île dans cette session : s'il change d'île
+ * ou de session, le stand disparaît et les objets invendus lui reviennent.
  * Les objets eux-mêmes vivent dans la sauvegarde du jeu : le serveur garantit qu'une annonce
  * n'est vendue qu'une seule fois et que le vendeur n'est payé qu'une fois.
  */
@@ -21,10 +23,40 @@ class MarketController extends Controller
 
     private const MAX_PRICE = 1_000_000_000_000;
 
+    /** Vendeurs présents en ce moment sur l'île du Commerce dans cette session. */
+    private static function presentSellers(int $sessionId): array
+    {
+        return DB::table('mp_presence')->where('session_id', $sessionId)->where('world', 'commerce')
+            ->where('seen_at', '>', MultiplayerController::nowMs() - 15_000)->pluck('user_id')->all();
+    }
+
+    private static function isPresent(int $userId, int $sessionId): bool
+    {
+        return in_array($userId, array_map('intval', self::presentSellers($sessionId)), true);
+    }
+
+    /** Ferme le stand d'un joueur : ses annonces actives sont retirées et ses objets lui sont rendus. */
+    public static function closeStandOf(int $userId): array
+    {
+        return DB::transaction(function () use ($userId) {
+            $act = MarketListing::with('seller')->where('seller_id', $userId)->where('status', 'active')->lockForUpdate()->get();
+            MarketListing::whereIn('id', $act->pluck('id'))->update(['status' => 'cancelled', 'returned' => true]);
+
+            return $act->map->toGame()->all();
+        });
+    }
+
+    public function close(Request $request): JsonResponse
+    {
+        return response()->json(['returned' => self::closeStandOf($request->user()->id)]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $me = $request->user();
-        $active = MarketListing::with('seller')->where('status', 'active')->latest('id')->limit(200)->get();
+        $s = app(MultiplayerController::class)->sessionOf($me);
+        $present = self::presentSellers((int) $s->id);
+        $active = MarketListing::with('seller')->where('status', 'active')->where('session_id', $s->id)->whereIn('seller_id', $present)->latest('id')->limit(200)->get();
         $mine = MarketListing::with(['seller', 'buyer'])->where('seller_id', $me->id)
             ->where(fn ($q) => $q->where('status', 'active')->orWhere(fn ($q2) => $q2->where('status', 'sold')->where('claimed', false)))
             ->latest('id')->get();
@@ -48,6 +80,10 @@ class MarketController extends Controller
         ], ['kind.in' => 'Objet impossible à vendre']);
 
         $me = $request->user();
+        $s = app(MultiplayerController::class)->sessionOf($me);
+        if (! self::isPresent((int) $me->id, (int) $s->id)) {
+            return response()->json(['message' => 'Ton stand n’existe que sur l’île du Commerce.'], 422);
+        }
         if (MarketListing::where('seller_id', $me->id)->where('status', 'active')->count() >= self::MAX_ACTIVE) {
             return response()->json(['message' => 'Tu as déjà '.self::MAX_ACTIVE.' objets en vente : retires-en un d’abord.'], 422);
         }
@@ -60,6 +96,7 @@ class MarketController extends Controller
             'price_gold' => $data['gold'],
             'price_power' => $data['power'],
         ]);
+        $listing->session_id = $s->id;
         $listing->seller()->associate($me)->save();
 
         return response()->json(['listing' => $listing->load('seller')->toGame()], 201);
@@ -68,13 +105,14 @@ class MarketController extends Controller
     public function buy(Request $request, int $id): JsonResponse
     {
         $me = $request->user();
+        $s = app(MultiplayerController::class)->sessionOf($me);
 
-        return DB::transaction(function () use ($me, $id) {
+        return DB::transaction(function () use ($me, $id, $s) {
             $listing = MarketListing::whereKey($id)->lockForUpdate()->first();
-            if (! $listing || $listing->status !== 'active') {
+            if (! $listing || $listing->status !== 'active' || (int) $listing->session_id !== (int) $s->id || ! self::isPresent((int) $listing->seller_id, (int) $s->id)) {
                 return response()->json(['message' => 'Cet objet n’est plus en vente.'], 409);
             }
-            if ($listing->seller_id === $me->id) {
+            if ((int) $listing->seller_id === (int) $me->id) {
                 return response()->json(['message' => 'Tu ne peux pas acheter ton propre objet.'], 422);
             }
             $listing->fill(['status' => 'sold', 'buyer_id' => $me->id, 'sold_at' => now()])->save();
@@ -92,7 +130,7 @@ class MarketController extends Controller
             if (! $listing || $listing->status !== 'active') {
                 return response()->json(['message' => 'Cet objet n’est plus en vente (il a peut-être été acheté).'], 409);
             }
-            $listing->fill(['status' => 'cancelled'])->save();
+            $listing->fill(['status' => 'cancelled', 'returned' => true])->save();
 
             return response()->json(['listing' => $listing->load('seller')->toGame()]);
         });

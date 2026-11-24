@@ -138,4 +138,19 @@ class GameAccountController extends Controller
     {
         return $raw === null ? null : json_decode($raw);
     }
+
+    /** Supprimer définitivement son compte (et sa partie), après avoir confirmé son mot de passe. */
+    public function destroy(Request $request): JsonResponse
+    {
+        $data = $request->validate(['password' => ['required', 'string']]);
+        $user = $request->user();
+        if (! Hash::check($data['password'], $user->password)) {
+            return response()->json(['message' => 'Mot de passe incorrect.'], 422);
+        }
+        \App\Http\Controllers\MarketController::closeStandOf($user->id);
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->json(['ok' => true]);
+    }
 }

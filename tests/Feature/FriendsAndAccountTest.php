@@ -1,0 +1,72 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class FriendsAndAccountTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function player(string $pseudo): string
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->app['auth']->forgetGuards();
+
+        return $token;
+    }
+
+    private function as(string $token): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->flushHeaders()->withToken($token);
+    }
+
+    public function test_demande_d_ami_acceptee_puis_rejoindre_sa_session(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $sa = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/hello');
+
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'inconnu'])->assertStatus(404);
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'alice'])->assertStatus(422);
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'bob'])->assertCreated();
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Bob'])->assertStatus(422); // déjà demandé
+
+        $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('outgoing.0.pseudo', 'Bob')->assertJsonCount(0, 'friends');
+        $this->as($b)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('friend_requests', 1);
+        $req = $this->as($b)->getJson('/api/mp/friends')->assertJsonPath('incoming.0.pseudo', 'Alice')->json('incoming.0.id');
+
+        // pas encore amis : impossible de rejoindre
+        $this->as($b)->postJson("/api/mp/friends/{$req}/join")->assertStatus(404);
+        $this->as($b)->postJson("/api/mp/friends/{$req}/accept")->assertOk();
+        $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('friends.0.pseudo', 'Bob');
+
+        // Bob rejoint la session privée d'Alice d'un bouton
+        $this->as($b)->postJson("/api/mp/friends/{$req}/join")->assertOk()->assertJsonPath('session.id', $sa['id']);
+        $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('friends.0.same_session', true);
+
+        $this->as($a)->postJson("/api/mp/friends/{$req}/remove")->assertOk();
+        $this->as($b)->getJson('/api/mp/friends')->assertJsonCount(0, 'friends');
+    }
+
+    public function test_supprimer_son_compte(): void
+    {
+        $a = $this->player('Alice');
+        $this->as($a)->putJson('/api/save', ['save' => ['level' => 5], 'saved_at' => 10])->assertOk();
+        $this->as($a)->postJson('/api/mp/hello');
+        $this->as($a)->deleteJson('/api/account', ['password' => 'mauvais'])->assertStatus(422);
+        $this->as($a)->deleteJson('/api/account', ['password' => 'secret1'])->assertOk();
+
+        $this->assertDatabaseMissing('users', ['pseudo' => 'Alice']);
+        $this->assertSame(0, DB::table('game_saves')->count());
+        $this->assertSame(0, DB::table('personal_access_tokens')->count());
+        $this->as($a)->getJson('/api/me')->assertStatus(401);
+        // le pseudo est de nouveau libre
+        $this->flushHeaders()->postJson('/api/register', ['pseudo' => 'Alice', 'password' => 'autre12'])->assertCreated();
+    }
+}
