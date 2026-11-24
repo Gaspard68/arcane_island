@@ -3060,6 +3060,10 @@ WORLDS.ile_dragon = {name: 'Île du Dragon', uni: 'origine', boss: 'dragon_ancie
 THEMES.dragon = {ground: 0x3a302c, sand: 0x2a2220, sea: 0x5a1606, sky: 0x5a2c24};
 BOAT_DESTS.push('ile_dragon');
 ENEMIES.titan.fixedHp = 91392; // 1.77 : vie du Roi Titan
+// 1.88 : le Dragon Ancien s'apprivoise pour 10 000 $ ; c'est la monture la plus puissante (modèle réaliste réduit)
+const DRAGON_TAME_PRICE = 10000, DRAGON_MOUNT_SCALE = 0.5, DRAGON_SEAT = 3.55;
+MOUNTS.dragon_ancien = {name: 'Dragon Ancien', speed: 2.3, seat: DRAGON_SEAT / 8, fly: 'all', perk: 'Vole partout, même entre univers · dégâts ×2,5 · −50 % de dégâts reçus', fx: {dmg: 2.5, armor: 0.5}};
+SPECIALS.dragon_ancien = {name: 'Souffle du Dragon Ancien', type: 'breath', r: 18, mult: 5, fx: 'burn', color: 0xff6a1a};
 WEAPONS.croc_dragon = {name: 'Croc du Dragon Ancien', type: 'melee', icon: 'sword', dmg: 950, range: 4.4, arc: 2.3, cd: 0.42, color: 0xff6a1a, glow: true, quest: true, special: {name: 'Souffle du Dragon', type: 'breath', r: 15, mult: 5, color: 0xff6a1a, fx: 'burn'}};
 function buildArena(rand) {
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
@@ -4907,6 +4911,7 @@ function dragonUpdate(e, dt, d) {
   const turn = (sp) => { const k = Math.min(1, sp * dt); e.g.rotation.y += dyaw * k; };
   const tick = (gap) => { R2.fxT = (R2.fxT || 0) - dt; if (R2.fxT <= 0) { R2.fxT = gap; return true; } return false; };
   const S2 = R2.state;
+  if (player.hug && player.hug.e === e) { e.aggro = false; R2.atkCd = Math.max(R2.atkCd, 1.5); } // câlin en cours : le dragon reste calme
   if (S2 === 'idle' || S2 === 'walk') {
     if (e.aggro && !R2.roared) { R2.roared = true; go('roar'); drgSound('roar'); camShake = Math.max(camShake, 0.6); toast(`${e.def.name} rugit ! Regarde le sol : chaque attaque est annoncée en rouge`, '#ff8a5a'); }
     else if (e.aggro && S.hp > 0) {
@@ -5114,6 +5119,16 @@ function dragonAnim(e, dt, moving) {
   });
 }
 
+// monture Dragon Ancien : pattes, queue, cou, ailes (repliées à terre, battantes en vol)
+function dragonMountAnim(D, t, moving, fly) {
+  const ph = t * 3.4, w = moving ? 1 : 0;
+  D.legs.forEach(L => { const s2 = Math.sin(ph + L.phase) * w; L.hip.rotation.x = s2 * 0.5 - (fly ? (L.front ? 0.6 : -0.9) : 0); L.knee.rotation.x = Math.max(0, -Math.sin(ph + L.phase)) * 0.7 * w + (fly ? (L.front ? 1.0 : -0.4) : 0); L.foot.rotation.x = -L.hip.rotation.x - L.knee.rotation.x * 0.6; });
+  D.tailBones.forEach((bi, i) => { const b = D.bones[bi]; b.rotation.y = Math.sin(t * 1.3 - i * 0.55) * 0.07 * (1 + w); b.rotation.x = Math.sin(t * 0.9 - i * 0.4) * 0.03; });
+  D.neckBones.forEach((bi, i) => { D.bones[bi].rotation.x = Math.sin(t * 0.8 + i * 0.3) * 0.02 + (fly ? 0.04 : 0); D.bones[bi].rotation.y = Math.sin(t * 0.5) * 0.04; });
+  const flap = fly ? Math.sin(t * 4.2) : 0;
+  D.wings.forEach(W2 => { const s2 = W2.s; W2.sh.rotation.z = fly ? s2 * flap * 0.75 : s2 * 0.55; W2.sh.rotation.y = fly ? -s2 * 0.1 : -s2 * 0.95; W2.sh.rotation.x = fly ? 0 : 0.25; W2.fo.rotation.y = fly ? s2 * flap * 0.15 : s2 * 0.75; W2.fo.rotation.z = fly ? -s2 * flap * 0.35 : -s2 * 0.25; });
+  D.eyes.forEach(g => g.material.opacity = 0.7 + Math.sin(t * 3) * 0.2);
+}
 // île géante et volcanique du dragon
 function buildDragonIsland(rand) {
   const rockTex = drgTex('rock').clone(); rockTex.needsUpdate = true; rockTex.repeat.set(2, 2);
@@ -6308,8 +6323,13 @@ function setRiding(on) {
     const m = findMount(S.selMount);
     if (!m) { toast('Aucune monture choisie — ouvrez l’écurie (B)'); return; }
     if (mountBoxIndex(m.uid) >= boxCount()) { toast('Cette monture est dans une boîte VIP verrouillée — tapez /vip'); P.g.position.y = 0; updateFlyBtn(); return; }
+    if (m.type === 'dragon_ancien') { // le vrai modèle du Dragon Ancien, en plus petit
+      const Dm = buildDragonModel(), g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g);
+      mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type};
+    } else {
     const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g);
     mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type};
+    }
     player.riding = true;
   }
   P.g.position.y = player.riding ? (HQ() && (mountObj.g.userData.seat || SEAT_HD[ENEMIES[mountObj.type].shape]) || mountObj.def.seat) * ENEMIES[mountObj.type].size : 0;
@@ -7292,15 +7312,16 @@ function findInteract() {
   for (const e of enemies) {
     if (e.dead || !MOUNTS[e.kind]) continue; // le Dragon Ancien ne s'apprivoise pas
     const d = e.pos.distanceTo(player.pos), reach = 2.6 + 0.8 * e.def.size;
-    if (d < reach && d - 1 < bd) { bd = d - 1; best = {label: `Faire un câlin à ${e.def.name} (apprivoiser)`, action: () => startHug(e)}; }
+    if (d < reach && d - 1 < bd) { bd = d - 1; best = {label: `Faire un câlin à ${e.def.name} (apprivoiser${e.D ? ` · ${fmt(DRAGON_TAME_PRICE)} $` : ''})`, action: () => startHug(e)}; }
   }
   if (player.hug) best = {label: `Câlin à ${player.hug.e.def.name}… ${Math.round(100 * player.hug.t / hugTime(player.hug.e))} %`, action: () => {}};
   return best;
 }
 function interact() { if (curInteract) curInteract.action(); }
-const HUG_TIME = 1.6, hugTime = e => e.def.boss ? 5 : HUG_TIME;
+const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
 function startHug(e) {
   if (e.dead || player.hug) return;
+  if (e.D && S.gold < DRAGON_TAME_PRICE) { toast(`Apprivoiser le Dragon Ancien coûte ${fmt(DRAGON_TAME_PRICE)} $ (tu as ${fmtG(S.gold)} $)`, '#ff9a8b'); return; }
   player.hug = {e, t: 0, heart: 0};
   e.aggro = false; e.root = 0.4;
 }
@@ -7316,11 +7337,13 @@ function updateHug(dt, moving) {
 }
 function tame(e) {
   if (e.dead) return;
+  if (e.D && S.gold < DRAGON_TAME_PRICE) { toast(`Il faut ${fmt(DRAGON_TAME_PRICE)} $ pour apprivoiser le Dragon Ancien`, '#ff9a8b'); return; }
   const bi = addMount(e.kind);
   if (bi >= 0 && e.released) forgetWild(e);
   if (bi < 0) { toast(S.vip ? 'Toutes les boîtes sont pleines' : `Boîtes pleines — /vip débloque ${BOX_VIP} boîtes de plus`); return; }
-  e.dead = true; e.deathT = 0.01; e.respawn = 20; e.label.el.style.display = 'none'; e.g.visible = false;
-  dmgNum(e.pos, '♥♥♥', '#ff6b8a', 2.5);
+  if (e.D) { S.gold = Math.round((S.gold - DRAGON_TAME_PRICE) * 100) / 100; drgCleanup(e); refreshHud(true); toast(`Dragon Ancien apprivoisé ! (−${fmt(DRAGON_TAME_PRICE)} $) Il réapparaîtra sur l’île dans 45 s`, '#ffc933'); }
+  e.dead = true; e.deathT = 0.01; e.respawn = e.D ? 45 : 20; e.label.el.style.display = 'none'; e.g.visible = false;
+  dmgNum(e.pos, '♥♥♥', '#ff6b8a', e.D ? 18 : 2.5);
   toast(`Nouvelle monture : ${MOUNTS[e.kind].name} ! (boîte ${bi + 1})`, '#ffc933');
   persist();
 }
@@ -9193,9 +9216,10 @@ const VERSIONS = [
   ['1.84', 'Les montures grimpent sur les rochers ; on peut marcher sur les plages ; la Grande mine est 2,5 fois plus grande'],
   ['1.85', 'Le VIP s’achète une fois 1 000 000 $ (/vip), puis s’active ou se désactive gratuitement'],
   ['1.86', 'Beaucoup plus de cristaux dans la mine : grotte de cristal plus fournie et petits amas de cristaux un peu partout'],
-  ['1.87', 'Téléporteur dans la mine : bouton et pierres de téléportation vers les quatre coins de la grotte']
+  ['1.87', 'Téléporteur dans la mine : bouton et pierres de téléportation vers les quatre coins de la grotte'],
+  ['1.88', 'On peut apprivoiser le Dragon Ancien pour 10 000 $ : monture réaliste qui vole partout, dégâts ×2,5, −50 % de dégâts reçus, Souffle du Dragon Ancien']
 ];
-const GAME_VERSION = '1.87'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.88'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
