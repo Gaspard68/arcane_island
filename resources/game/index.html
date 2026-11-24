@@ -4707,15 +4707,19 @@ function houseOwned() {
   const H = S.house;
   if (H.owned && !Array.isArray(H.owned)) {
     // 1.68 : toutes les couleurs sont payantes, même celles de départ ; on garde seulement les couleurs achetées (2) et celles en place
-    if (H.ownedV !== 2) { const o0 = H.owned, ST0 = houseStyle(), rooms0 = houseRooms(), inUse = new Set(); Object.keys(HOUSE_COLORS).forEach(k => inUse.add(`ec:${k}:${ST0[k]}`)); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => inUse.add(`ic:${k}:${rooms0[r][k]}`)));
-      Object.keys(o0).forEach(key => { if (/^(ec|ic):/.test(key) && o0[key] !== 2 && !inUse.has(key)) delete o0[key]; }); H.ownedV = 2; }
+    if (H.ownedV === 2) { // 1.71 : les couleurs d'intérieur en place ne valent que pour leur pièce (avant, elles étaient gratuites dans toutes les pièces)
+      const o1 = H.owned, rooms1 = houseRooms(); Object.keys(o1).forEach(key => { if (/^ic:/.test(key) && o1[key] !== 2) delete o1[key]; });
+      ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => { o1[`icr:${r}:${k}:${rooms1[r][k]}`] = 1; })); H.ownedV = 3; }
+    if (!H.ownedV || H.ownedV < 2) { const o0 = H.owned, ST0 = houseStyle(), rooms0 = houseRooms(), inUse = new Set(); Object.keys(HOUSE_COLORS).forEach(k => inUse.add(`ec:${k}:${ST0[k]}`)); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => inUse.add(`ic:${k}:${rooms0[r][k]}`)));
+      Object.keys(o0).forEach(key => { if (/^(ec|ic):/.test(key) && o0[key] !== 2 && !inUse.has(key)) delete o0[key]; });
+      Object.keys(o0).forEach(key => { if (/^ic:/.test(key) && o0[key] !== 2) delete o0[key]; }); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => { o0[`icr:${r}:${k}:${rooms0[r][k]}`] = 1; })); H.ownedV = 3; }
     return H.owned;
   }
-  const o = H.owned = {}, ST = houseStyle(); H.ownedV = 2;
+  const o = H.owned = {}, ST = houseStyle(); H.ownedV = 3;
   Object.keys(HOUSE_COLORS).forEach(k => { if (ST[k] != null) o[`ec:${k}:${ST[k]}`] = 1; }); // seulement les couleurs en place : toutes les autres s'achètent
   Object.keys(ST.deco || {}).forEach(k => { if (ST.deco[k]) o['d:' + k] = 1; });
   const rooms = houseRooms();
-  ROOM_ORDER.forEach(r => { const d = ROOMS[r], IN = rooms[r]; ['wall', 'floor', 'rug'].forEach(k => { o[`ic:${k}:${IN[k]}`] = 1; }); d.def.forEach(k => o[`f:${r}:${k}`] = 1); Object.keys(IN.furn).forEach(k => { if (IN.furn[k]) o[`f:${r}:${k}`] = 1; }); });
+  ROOM_ORDER.forEach(r => { const d = ROOMS[r], IN = rooms[r]; ['wall', 'floor', 'rug'].forEach(k => { o[`icr:${r}:${k}:${IN[k]}`] = 1; }); /* couleur en place : seulement pour cette pièce */ d.def.forEach(k => o[`f:${r}:${k}`] = 1); Object.keys(IN.furn).forEach(k => { if (IN.furn[k]) o[`f:${r}:${k}`] = 1; }); });
   return o;
 }
 // couleurs gratuites tant que la maison n'a pas atteint le niveau 4 (4 étapes construites), payantes ensuite
@@ -4723,7 +4727,9 @@ const HOUSE_PAID_COLORS_LVL = 4;
 const colorsFree = () => houseDone() < HOUSE_PAID_COLORS_LVL;
 const houseOwns = key => (/^(ec|ic):/.test(key) && colorsFree()) || !!houseOwned()[key];
 // au passage du niveau 4 : les couleurs en place deviennent possédées (les autres seront à acheter)
-function houseKeepColors() { const o = houseOwned(), ST = houseStyle(), rooms = houseRooms(); Object.keys(HOUSE_COLORS).forEach(k => { if (ST[k] != null) o[`ec:${k}:${ST[k]}`] = o[`ec:${k}:${ST[k]}`] || 1; }); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => { o[`ic:${k}:${rooms[r][k]}`] = o[`ic:${k}:${rooms[r][k]}`] || 1; })); }
+function houseKeepColors() { const o = houseOwned(), ST = houseStyle(), rooms = houseRooms(); Object.keys(HOUSE_COLORS).forEach(k => { if (ST[k] != null) o[`ec:${k}:${ST[k]}`] = o[`ec:${k}:${ST[k]}`] || 1; }); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => { o[`icr:${r}:${k}:${rooms[r][k]}`] = 1; })); }
+// couleur d'intérieur : achetée (sert dans toutes les pièces) ou déjà en place dans cette pièce
+const icOwns = (room, k, c) => colorsFree() || houseOwned()[`ic:${k}:${c}`] === 2 || !!houseOwned()[`icr:${room}:${k}:${c}`];
 function houseBuy(key, what) { if (/^(ec|ic):/.test(key) && colorsFree()) return true; if (houseOwns(key)) return true; if (!payHouse(what)) return false; houseOwned()[key] = 2; return true; }
 const lockMark = own => own ? '' : `<span style="position:absolute;right:-6px;top:-8px;background:#ffc933;color:#1d2340;border:2px solid var(--ink);border-radius:8px;font-size:10px;font-weight:800;padding:0 3px;line-height:14px">${HOUSE_EDIT_PRICE}$</span>`;
 function payHouse(what) {
@@ -5264,6 +5270,9 @@ const ROOMS = {
     furn: {etabli: 'Établi', enclume: 'Enclume', forge: 'Petite forge', armes: 'Présentoir de tes armes', minerais: 'Présentoir de minerais', tonneaux: 'Tonneaux', outils: 'Outils au mur', lanterne: 'Lanternes'}}
 };
 const ROOM_ORDER = ['salon', 'cuisine', 'chambre', 'salle_de_bain', 'atelier'];
+// 1.71 : au départ, toutes les pièces ont les mêmes couleurs (murs, sol, tapis) ; les anciennes couleurs de départ de chaque pièce sont gardées pour la migration
+const ROOM_START = {wall: 0xefe0c0, floor: 0xa0773f, rug: 0xc0392b};
+const ROOM_OLD_DEF = {}; ROOM_ORDER.forEach(r => { ROOM_OLD_DEF[r] = {wall: ROOMS[r].wall, floor: ROOMS[r].floor, rug: ROOMS[r].rug}; Object.assign(ROOMS[r], ROOM_START); });
 // portes entre les pièces : position dans la pièce et pièce d'arrivée
 const ROOM_DOORS = {
   salon: [{to: 'cuisine', x: -6.75, z: 3.4, side: 'W'}, {to: 'chambre', x: 6.75, z: 3.4, side: 'E'}, {to: 'salle_de_bain', x: 4.6, z: -5.75, side: 'N'}],
@@ -5280,6 +5289,7 @@ const curRoom = () => (W && W.room) || 'salon';
 function houseRooms() {
   const H = S.house; H.rooms = H.rooms && !Array.isArray(H.rooms) ? H.rooms : {};
   if (H.inside && !H.rooms.salon) { H.rooms.salon = H.inside; delete H.inside; } // ancienne sauvegarde (une seule pièce)
+  if (H.roomsV !== 2) { ROOM_ORDER.forEach(r => { const cur = H.rooms[r]; if (cur) ['wall', 'floor', 'rug'].forEach(k => { if (cur[k] === ROOM_OLD_DEF[r][k]) cur[k] = ROOM_START[k]; }); }); H.roomsV = 2; } // couleurs jamais changées → couleur commune
   ROOM_ORDER.forEach(r => {
     const d = ROOMS[r], cur = H.rooms[r] || {};
     // un {} vide peut revenir du serveur sous forme de [] : on garde « aucun meuble » dans ce cas
@@ -7347,7 +7357,7 @@ function renderPanel() {
     h += `<small>${colorsFree() ? `<b>Couleurs gratuites</b> jusqu’au niveau ${HOUSE_PAID_COLORS_LVL} de la maison (tu es au niveau ${houseDone()}) ; ensuite, chaque couleur s’achète ${HOUSE_EDIT_PRICE} $. ` : ''}<b>Achète chaque ${colorsFree() ? '' : 'couleur et chaque '}meuble une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les ou range-les gratuitement quand tu veux.${colorsFree() ? '' : ' Une couleur achetée sert dans toutes les pièces.'} Tu as <b>${fmtG(S.gold)} $</b>. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:6px">${ROOM_ORDER.map(r => `<button class="btn ${r === decoRoom ? '' : 'alt'}" style="padding:6px 12px" data-act="iroom" data-k="${r}" aria-pressed="${r === decoRoom}">${ROOMS[r].name}</button>`).join('')}</div>`;
     h += `<b>${RD.name}</b>`;
-    Object.entries(INSIDE_COLORS).forEach(([k, [label, cols]]) => { h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => { const own = houseOwns(`ic:${k}:${c}`); return `<button class="pfpic" style="position:relative;width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="istyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${IN[k] === c}">${lockMark(own)}</button>`; }).join('')}</div></div>`; });
+    Object.entries(INSIDE_COLORS).forEach(([k, [label, cols]]) => { h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => { const own = icOwns(decoRoom, k, c); return `<button class="pfpic" style="position:relative;width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="istyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${IN[k] === c}">${lockMark(own)}</button>`; }).join('')}</div></div>`; });
     h += `<div class="item"><b>Meubles</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(RD.furn).map(([k, n]) => `<button class="btn ${IN.furn[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="ifurn" data-k="${k}" aria-pressed="${!!IN.furn[k]}">${IN.furn[k] ? '✓ ' : ''}${n}${houseOwns(`f:${decoRoom}:${k}`) ? '' : ` · ${HOUSE_EDIT_PRICE} $`}</button>`).join('')}</div>${decoRoom === 'chambre' ? '<small>Le lit est toujours là : on y dort.</small>' : decoRoom === 'salon' ? '<small>Le coffre d’armes et d’animaux est toujours dans le salon.</small>' : ''}</div>`;
     if (!inMyHouse()) h += '<small>Entre dans ta maison (porte sur la Base) pour voir le résultat.</small>';
     else if (curRoom() !== decoRoom) h += `<small>Tu es dans : ${ROOMS[curRoom()].name}. Va dans la pièce « ${RD.name} » pour voir le résultat.</small>`;
@@ -7479,7 +7489,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'mkbuy') { mkBuy(+b.dataset.id); return; }
   else if (a === 'mkcancel') { mkCancel(+b.dataset.id); return; }
   else if (a === 'iroom') { decoRoom = b.dataset.k; renderPanel(); return; }
-  else if (a === 'istyle') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k, c = +b.dataset.c; if (IN[k] === c) return; if (!houseBuy(`ic:${k}:${c}`, 'cette couleur')) return; IN[k] = c; restyleHouse(() => {}); return; }
+  else if (a === 'istyle') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k, c = +b.dataset.c; if (IN[k] === c) return; if (!icOwns(decoRoom, k, c) && !houseBuy(`ic:${k}:${c}`, 'cette couleur (pour toutes les pièces)')) return; IN[k] = c; restyleHouse(() => {}); return; }
   else if (a === 'ifurn') { if (MP.visit) return; const IN = houseRooms()[decoRoom], k = b.dataset.k; if (!IN.furn[k] && !houseBuy(`f:${decoRoom}:${k}`, `le meuble « ${ROOMS[decoRoom].furn[k]} »`)) return; IN.furn[k] = !IN.furn[k]; restyleHouse(() => {}); return; }
   else if (a === 'hdecoin') { decoRoom = inMyHouse() ? curRoom() : 'salon'; openPanel('deco'); return; }
   else if (a === 'hstyle') { if (MP.visit) return; const k = b.dataset.k, c = +b.dataset.c; if (houseStyle()[k] === c) return; if (!houseBuy(`ec:${k}:${c}`, 'cette couleur')) return; restyleHouse(st => { st[k] = c; }); return; }
@@ -8412,9 +8422,10 @@ const VERSIONS = [
   ['1.67', 'Commandes /enleverargent100 et /enleverpower100 (ou /argent-100 et /power-100) pour enlever de l’argent ou de la force'],
   ['1.68', 'Maison : toutes les couleurs sont payantes (100 $), même celles de départ ; seules les couleurs en place sont gardées'],
   ['1.69', 'Maison : couleurs gratuites jusqu’au niveau 5 de la maison, payantes (100 $) à partir du niveau 5'],
-  ['1.70', 'Maison : les couleurs deviennent payantes à partir du niveau 4 (porte et fenêtres)']
+  ['1.70', 'Maison : les couleurs deviennent payantes à partir du niveau 4 (porte et fenêtres)'],
+  ['1.71', 'Maison : au départ toutes les pièces ont les mêmes couleurs ; toutes les autres couleurs d’intérieur sont payantes (100 $, puis valables dans toutes les pièces)']
 ];
-const GAME_VERSION = '1.70'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.71'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
