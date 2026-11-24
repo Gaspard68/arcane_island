@@ -8145,6 +8145,10 @@ function renderPanel() {
     h += `<div class="item"><label for="auMusic"><b>Volume de la musique : <span id="auMusicV">${Math.round(AU.music * 100)} %</span></b></label><input id="auMusic" type="range" min="0" max="100" value="${Math.round(AU.music * 100)}" style="width:100%"></div>`;
     h += `<div class="item"><label for="auSfx"><b>Volume des bruitages : <span id="auSfxV">${Math.round(AU.sfx * 100)} %</span></b></label><input id="auSfx" type="range" min="0" max="100" value="${Math.round(AU.sfx * 100)}" style="width:100%"></div>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ${AU.mute ? 'red' : 'green'}" data-act="aumute">${AU.mute ? 'Son coupé — réactiver' : 'Couper le son (M)'}</button><button class="btn alt" data-act="autest">Tester un bruitage</button></div>`;
+    h += `<div class="item" style="background:#eaf6ff"><b>Le son ne marche pas ?</b><small>Touche chaque bouton et regarde lequel fait un bip :</small>
+      <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn alt" data-act="sndt" data-k="direct">Test 1 : bip direct</button><button class="btn alt" data-act="sndt" data-k="lecteur">Test 2 : bip du jeu</button><button class="btn alt" data-act="sndt" data-k="file">Test 3 : bip fichier</button></div>
+      <small>Sortie du son :</small><div class="row" style="flex-wrap:wrap;gap:6px">${[['auto', 'Automatique'], ['lecteur', 'Lecteur audio'], ['direct', 'Classique']].map(([k, n]) => `<button class="btn ${(AU.out || 'auto') === k ? 'green' : 'alt'}" data-act="sndout" data-k="${k}" aria-pressed="${(AU.out || 'auto') === k}">${n}</button>`).join('')}</div>
+      <small style="font-family:monospace;font-size:11px">${esc(soundDiag())}</small></div>`;
     h += `<small>État du son : <b>${!actx ? 'pas encore démarré (touche l’écran)' : actx.state === 'running' ? (auEl && auEl.paused && !AU.mute ? 'en attente — touche « Tester un bruitage »' : 'actif ✓') : 'bloqué — touche « Tester un bruitage »'}</b>${IS_IOS ? ` · sortie : ${auEl ? 'lecteur audio (marche même en mode silencieux)' : 'classique'}` : ''}${IS_IOS ? ' · Sur iPhone, monte aussi le volume avec les boutons du téléphone.' : ''}</small>`;
   } else if (panelOpen === 'sanctrent') {
     title.textContent = 'Louer le Sanctuaire';
@@ -8513,6 +8517,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'hdeco') { if (MP.visit) return; const k = b.dataset.k; if (!houseStyle().deco[k] && !houseBuy('d:' + k, `la décoration « ${HOUSE_DECOS[k]} »`)) return; restyleHouse(st => { st.deco[k] = !st.deco[k]; }); return; }
   else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); if (v === (houseStyle().name || '')) return; if (v && !payHouse('un nouveau nom')) return; restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
+  else if (a === 'sndt') { soundTest(b.dataset.k); return; }
+  else if (a === 'sndout') { AU.out = b.dataset.k; audioSave(); audioReset(); audioUnlock(); toast('Sortie du son changée', '#7ee0a1'); setTimeout(() => renderPanel(), 600); return; }
   else if (a === 'autest') { audioUnlock(); if (AU.mute) { AU.mute = false; audioSave(); } setTimeout(() => renderPanel(), 700); sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
   else if (a === 'opensanctrent') { openPanel('sanctrent'); return; }
@@ -9495,9 +9501,10 @@ const VERSIONS = [
   ['1.97', 'Arène : on peut miser ses animaux (montures) ; le vainqueur les remporte, ils sont rendus si le combat est annulé'],
   ['1.98', 'Son sur mobile réparé (iPhone : mode lecture choisi dès le départ, son relancé s’il reste bloqué) · Compte : changer son mot de passe'],
   ['1.99', 'Son sur iPhone : le jeu sort son son par un lecteur audio, comme une vidéo, pour ne plus être coupé par le bouton silencieux'],
-  ['2.00', 'Animaux : on peut vendre et acheter ses montures entre joueurs, aux stands du marché et aux tables d’échange']
+  ['2.00', 'Animaux : on peut vendre et acheter ses montures entre joueurs, aux stands du marché et aux tables d’échange'],
+  ['2.01', 'Son : 3 tests de bip et choix de la sortie (automatique, lecteur audio, classique) dans le panneau Son pour réparer le son sur iPhone']
 ];
-const GAME_VERSION = '2.00'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.01'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -9627,6 +9634,7 @@ function setProfile(field, val) {
    ========================================================= */
 const AUDIO_KEY = 'arcaneIsles.audio.v1';
 const AU = Object.assign({music: 0.5, sfx: 0.7, mute: false}, loadJSON(AUDIO_KEY, {}));
+let AU_ERR = '';
 let actx = null, auMaster = null, musicBus = null, musicFade = null, sfxBus = null, noiseBuf = null, verb = null, auTimer = null, auEl = null, auTries = 0;
 // iPhone : le mode « lecture » doit être choisi AVANT de créer le son, sinon le bouton silencieux le coupe (1.98)
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
@@ -9637,7 +9645,8 @@ function audioInit() {
   auMaster = actx.createGain();
   // iPhone : le bouton silencieux coupe le son « Web Audio » mais pas les vidéos ni la musique d'une page.
   // On fait donc sortir tout le son du jeu par un lecteur audio classique (comme une vidéo) : il n'est plus coupé (1.99).
-  if ((IS_IOS || AU.stream) && actx.createMediaStreamDestination) {
+  const useEl = AU.out === 'lecteur' || (AU.out !== 'direct' && (IS_IOS || AU.stream));
+  if (useEl && actx.createMediaStreamDestination) {
     try { const dst = actx.createMediaStreamDestination(); auMaster.connect(dst); auEl = new Audio(); auEl.setAttribute('playsinline', ''); auEl.autoplay = false; auEl.srcObject = dst.stream; auTries = 0; }
     catch (e) { auEl = null; auMaster.connect(actx.destination); }
   } else auMaster.connect(actx.destination);
@@ -9653,6 +9662,31 @@ function audioInit() {
   if (!auTimer) auTimer = setInterval(musicTick, 50);
 }
 // son bloqué malgré le geste (iPhone après un appel, un écran verrouillé…) : on le recrée au geste suivant
+// ---- diagnostic du son (panneau Son) : trois façons de jouer un bip, pour savoir laquelle marche sur ce téléphone
+function beepWavUrl() {
+  const sr = 22050, n = Math.floor(sr * 0.45), b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const env = Math.min(1, i / 400, (n - i) / 2000); v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 660 * i / sr) * 0.5 * env * 32767, true); }
+  return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
+}
+let beepUrl = null;
+function soundTest(k) {
+  audioUnlock();
+  try {
+    if (k === 'file') { if (!beepUrl) beepUrl = beepWavUrl(); const a = new Audio(beepUrl); a.setAttribute('playsinline', ''); const q = a.play(); if (q && q.catch) q.catch(e => { AU_ERR = 'fichier : ' + (e && e.name || 'refusé'); renderPanel(); }); }
+    else if (actx) {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.frequency.value = k === 'direct' ? 520 : 780;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      o.connect(g); g.connect(k === 'direct' ? actx.destination : auMaster); o.start(t); o.stop(t + 0.5);
+    }
+  } catch (e) { AU_ERR = k + ' : ' + e.message; }
+  setTimeout(() => { if (panelOpen === 'sound') renderPanel(); }, 600);
+}
+function soundDiag() {
+  const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.');
+  return [actx ? `moteur ${actx.state}, ${actx.sampleRate} Hz` : 'moteur pas démarré', auEl ? `lecteur ${auEl.paused ? 'en pause' : 'en lecture'}` : 'sans lecteur', navigator.audioSession ? `session ${navigator.audioSession.type}` : 'pas de session audio', ios ? `iOS ${ios}` : '', AU_ERR ? `erreur ${AU_ERR}` : ''].filter(Boolean).join(' · ');
+}
 function audioReset() {
   try { if (auEl) { auEl.pause(); auEl.srcObject = null; } } catch (e) {} auEl = null;
   try { if (actx) actx.close(); } catch (e) {}
@@ -9684,7 +9718,7 @@ function audioUnlock() {
   // le lecteur audio du jeu (iPhone) doit être lancé pendant un geste ; s'il refuse 3 fois, retour au son classique
   if (auEl && !AU.mute && auEl.paused) {
     const el = auEl, q = el.play();
-    if (q && q.catch) q.catch(() => { if (el === auEl && ++auTries >= 3 && auMaster) { try { auMaster.connect(actx.destination); } catch (e) {} auEl = null; } });
+    if (q && q.catch) q.catch(e => { AU_ERR = 'lecteur : ' + (e && e.name || 'refusé'); if (el === auEl && ++auTries >= 3 && auMaster) { try { auMaster.connect(actx.destination); } catch (e) {} auEl = null; } });
   }
   // iPhone sans lecteur : un son HTML silencieux en boucle fait ignorer le bouton silencieux
   if (IS_IOS && !auEl && !AU.mute) {
