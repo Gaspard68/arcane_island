@@ -6735,7 +6735,11 @@ function runCommand(raw) {
   let m;
   if (c === '/activate') { S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
   else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes test désactivées.', '#ffc933'); }
-  else if (c === '/vip') { S.vip = !S.vip; log(S.vip ? 'Fonctions VIP activées : XP ×2, aura dorée, +' + BOX_VIP + ' boîtes (toutes les boîtes), voyage rapide.' : 'Fonctions VIP désactivées.', '#ffc933'); if (!S.vip) { log(`Sans VIP : ${BOX_BASE} boîtes sur ${BOX_ALL} disponibles.`, '#c9cfe6'); if (S.boxes.slice(BOX_BASE).some(b => b.length)) log('Les montures des boîtes VIP restent gardées, mais verrouillées.', '#c9cfe6'); const bi = mountBoxIndex(S.selMount); if (bi >= BOX_BASE) { if (player.riding) setRiding(false); const nx = allMounts().find(x => x.bi < BOX_BASE); S.selMount = nx ? nx.m.uid : null; } } }
+  else if (c === '/vip') {
+    // 1.85 : le VIP s'achète une fois 1 000 000 $ ; ensuite /vip l'active ou le désactive gratuitement
+    if (!S.vipOwned) { if (S.gold < VIP_PRICE) { log(`Le VIP coûte ${fmt(VIP_PRICE)} $ (une seule fois). Tu as ${fmtG(S.gold)} $.`, '#ff9a8b'); toast(`VIP : ${fmt(VIP_PRICE)} $ requis`, '#ff9a8b'); return; }
+      S.gold = Math.round((S.gold - VIP_PRICE) * 100) / 100; S.vipOwned = true; sfx('level'); toast(`VIP acheté ! (−${fmt(VIP_PRICE)} $) — tape /vip pour l’activer ou le désactiver`, '#ffc933'); refreshHud(true); }
+    S.vip = !S.vip; log(S.vip ? 'Fonctions VIP activées : XP ×2, aura dorée, +' + BOX_VIP + ' boîtes (toutes les boîtes), voyage rapide.' : 'Fonctions VIP désactivées.', '#ffc933'); if (!S.vip) { log(`Sans VIP : ${BOX_BASE} boîtes sur ${BOX_ALL} disponibles.`, '#c9cfe6'); if (S.boxes.slice(BOX_BASE).some(b => b.length)) log('Les montures des boîtes VIP restent gardées, mais verrouillées.', '#c9cfe6'); const bi = mountBoxIndex(S.selMount); if (bi >= BOX_BASE) { if (player.riding) setRiding(false); const nx = allMounts().find(x => x.bi < BOX_BASE); S.selMount = nx ? nx.m.uid : null; } } }
   else if ((m = c.match(/^\/argent(\d+)$/))) { if (ok()) { S.gold += +m[1]; log(`+${fmt(+m[1])} $`, '#ffc933'); } }
   else if ((m = c.match(/^\/(?:enleverargent|retirerargent|argent-)(\d+)$/))) { if (ok()) { const n = Math.min(+m[1], S.gold); S.gold = Math.round((S.gold - n) * 100) / 100; log(`−${fmt(n)} $ (il te reste ${fmtG(S.gold)} $)`, '#ffc933'); } }
   else if ((m = c.match(/^\/(?:enleverpower|retirerpower|enleverforce|retirerforce|enleverpouvoir|retirerpouvoir|power-)(\d+)$/))) { if (ok()) { const n = Math.min(+m[1], S.power); S.power -= n; log(`−${fmt(n)} de force (il te reste ${fmt(S.power)})`, '#ff9a6b'); } }
@@ -6833,7 +6837,7 @@ function runCommand(raw) {
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
   else if (c === '/aide' || c === '/help') {
     log('/commandes (C) — panneau avec toutes les commandes', '#c9bfff');
-    log('/activate · /desactivate — commandes test · /vip', '#c9bfff');
+    log('/activate · /desactivate — commandes test · /vip (s’achète une fois 1 000 000 $, puis on l’active ou le désactive)', '#c9bfff');
     log('/argent100 · /power100 · /niveau30 · /plusniveau15 (ajoute des niveaux) — tout nombre', '#c9bfff');
     log('/enleverargent100 · /enleverpower100 (ou /argent-100 · /power-100) : enlève de l’argent ou de la force', '#c9bfff');
     log('/maisonfinie : termine ta maison d’un coup · /maisontout : débloque toutes les couleurs, décorations et meubles', '#c9bfff');
@@ -7917,7 +7921,7 @@ function renderPanel() {
     const sec = (name, items, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>`;
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
       ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}
-      ${c(S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
+      ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
     if (t) h += `<small>Activez les commandes test pour utiliser les boutons grisés. Cliquez un bouton pour lancer sa commande.</small>`;
     h += `<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += `<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
@@ -9152,9 +9156,10 @@ const VERSIONS = [
   ['1.81', 'Espace sert maintenant à sauter ; on attaque avec le clic ou X'],
   ['1.82', 'Garder Espace (ou le bouton Saut) enfoncé fait sauter en boucle'],
   ['1.83', 'Les montures sautent avec toi (même celles qui volent), un peu plus haut'],
-  ['1.84', 'Les montures grimpent sur les rochers ; on peut marcher sur les plages ; la Grande mine est 2,5 fois plus grande']
+  ['1.84', 'Les montures grimpent sur les rochers ; on peut marcher sur les plages ; la Grande mine est 2,5 fois plus grande'],
+  ['1.85', 'Le VIP s’achète une fois 1 000 000 $ (/vip), puis s’active ou se désactive gratuitement']
 ];
-const GAME_VERSION = '1.84'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.85'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -9524,6 +9529,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
+const VIP_PRICE = 1000000;
 const SAVE_MAPS = ['forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
@@ -9537,6 +9543,7 @@ function startGame(user, save) {
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
   if (S.res.cristal) { S.res.cristalmine = (S.res.cristalmine || 0) + S.res.cristal; delete S.res.cristal; } // 1.56 : ancienne clé du cristal de la mine
   S.forged = S.forged && !Array.isArray(S.forged) ? S.forged : {}; registerForged();
+  if (S.vip && !S.vipOwned) S.vipOwned = true; // VIP déjà actif avant qu'il devienne payant : gardé
   S.armors = S.armors && !Array.isArray(S.armors) ? S.armors : {}; S.armor = S.armor && !Array.isArray(S.armor) ? S.armor : {};
   Object.keys(S.armor).forEach(sl => { if (!S.armors[S.armor[sl]]) S.armor[sl] = null; });
   S.weapons = S.weapons.filter(id => WEAPONS[id]);
