@@ -68,6 +68,10 @@ body.touch #bossBar{top:auto;bottom:240px;width:70vw}
 #log{background:rgba(29,35,64,.72);color:#fff;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;max-height:150px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 #log div{text-shadow:0 1px 0 #000}
 #chatRow{display:none;gap:6px}
+#chatChips{display:none;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto;pointer-events:auto}
+#chatChips button{border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 13px inherit;padding:6px 9px;color:var(--ink)}
+body.touch.chatting #log{max-height:38vh!important;overflow:auto}
+body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 #chatInput{flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px}
 #mountBtns{position:absolute;left:12px;top:262px;display:flex;gap:6px}
 #mountBtns .btn{font-size:13px;padding:6px 10px}
@@ -289,6 +293,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
   <div id="chat" class="pe">
     <div id="log"></div>
     <div id="chatRow"><label for="chatInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="chatInput" autocomplete="off" placeholder="/aide, /activate, /argent100…"><button class="btn" id="chatSend">OK</button></div>
+    <div id="chatChips"></div>
   </div>
   <div id="mobile">
     <div id="joyzone"><div id="joyBase"><div id="joyKnob"></div></div></div>
@@ -2102,7 +2107,9 @@ function outfitFor(w) {
   return 'base';
 }
 /* tenues payantes : la tenue de base est gratuite, les autres coûtent 250 $ */
-const OUTFIT_PRICE = 250;
+const OUTFIT_PRICE = 250, SPECIAL_OUTFIT_PRICE = 1000;
+// les personnages spéciaux (leur arme a une attaque spéciale) coûtent 1 000 $
+const outfitPrice = k => { const w = typeof OUTFIT_WEAPONS !== 'undefined' && OUTFIT_WEAPONS[k] && WEAPONS[OUTFIT_WEAPONS[k][0]]; return w && w.special ? SPECIAL_OUTFIT_PRICE : OUTFIT_PRICE; };
 const hasOutfit = k => k === 'base' || !!(S && S.outfits && S.outfits[k]);
 const outfitOk = w => hasOutfit(outfitFor(w));
 const customOutfit = () => S && S.custom && OUTFITS[S.custom] && hasOutfit(S.custom) ? S.custom : null;
@@ -2120,9 +2127,10 @@ function outfitPlaces(k) {
 }
 function buyOutfit(k) {
   if (!OUTFITS[k] || hasOutfit(k)) return;
-  if (S.gold < OUTFIT_PRICE) { toast(`Il te faut ${fmt(OUTFIT_PRICE)} $ pour ${OUTFITS[k].name}`, '#ff9a8b'); return; }
-  S.gold = Math.round((S.gold - OUTFIT_PRICE) * 100) / 100; S.outfits = S.outfits || {}; S.outfits[k] = true;
-  toast(`${OUTFITS[k].name} achetée ! (−${fmt(OUTFIT_PRICE)} $)`, '#7ee0a1');
+  const price = outfitPrice(k);
+  if (S.gold < price) { toast(`Il te faut ${fmt(price)} $ pour ${OUTFITS[k].name}`, '#ff9a8b'); return; }
+  S.gold = Math.round((S.gold - price) * 100) / 100; S.outfits = S.outfits || {}; S.outfits[k] = true;
+  toast(`${OUTFITS[k].name} achetée ! (−${fmt(price)} $)`, '#7ee0a1');
   if (W && outfitFor(W) === k) { applyOutfit(k); envT = 0; envAcc = 0; }
   if (OUTFITS[k].custom) { S.custom = k; applyOutfit(wornFor(W)); const wid = outfitWeaponOf(k); if (wid && !ownsWeapon(wid)) { giveWeapon(wid, 1, 1); toast(`Arme offerte avec la tenue : ${WEAPONS[wid].name}${WEAPONS[wid].special ? ' (attaque spéciale : G)' : ''}`, '#7ee0a1'); } }
   refreshHud(true); persist(); if (panelOpen) { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
@@ -2577,7 +2585,7 @@ function transform() {
 }
 function updateSsjBtn() {
   const forms = S && SAIYAN_FORMS[outfitKey], f = saiyanForm(), on = !!forms;
-  $('#pcSsj').style.display = on && !IS_TOUCH ? '' : 'none'; $('#bSsj').style.display = on ? '' : 'none';
+  $('#pcSsj').style.display = on && !IS_TOUCH ? '' : 'none'; $('#bSsj').style.display = on ? 'block' : 'none';
   if (!on) return;
   const nx = forms[(S.ssj || 0) + 1], lbl = nx && S.level >= nx.lvl ? `→ ${nx.name}` : '→ Normal';
   $('#pcSsj').textContent = `${f.name} ${lbl} (T)`; $('#bSsj').textContent = f.aura ? '⚡' : 'T';
@@ -4006,10 +4014,10 @@ const curSpecial = () => (player.riding && mountObj && SPECIALS[mountObj.type]) 
 function updateFlyBtn() {
   const can = player.riding && mountObj && mountObj.def.fly;
   $('#pcFly').style.display = can && !IS_TOUCH ? '' : 'none';
-  $('#bFly').style.display = can ? '' : 'none';
+  $('#bFly').style.display = can ? 'block' : 'none';
   const sp = curSpecial();
   $('#pcSp').style.display = sp && !IS_TOUCH ? '' : 'none';
-  $('#bSp').style.display = sp ? '' : 'none';
+  $('#bSp').style.display = sp ? 'block' : 'none';
   updateSpBtn();
 }
 function updateSpBtn() {
@@ -4228,10 +4236,14 @@ function log(text, color) {
   const d = document.createElement('div'); d.textContent = text; if (color) d.style.color = color;
   const L = $('#log'); L.appendChild(d); while (L.children.length > 8) L.removeChild(L.firstChild);
 }
-function openChat(pre) { chatOpen = true; $('#chatRow').style.display = 'flex'; const i = $('#chatInput'); i.value = pre || ''; setTimeout(() => i.focus(), 0); Object.keys(keys).forEach(k => keys[k] = false); atkHeld = false; }
-function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $('#chatInput').blur(); }
+function openChat(pre) { chatOpen = true; $('#chatRow').style.display = 'flex'; const i = $('#chatInput'); i.value = pre || ''; if (IS_TOUCH) { i.focus(); $('#chatChips').style.display = 'flex'; document.body.classList.add('chatting'); } setTimeout(() => i.focus(), 0); Object.keys(keys).forEach(k => keys[k] = false); atkHeld = false; }
+function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $('#chatChips').style.display = 'none'; document.body.classList.remove('chatting'); $('#chatInput').blur(); }
 function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()) runCommand(v); }
 $('#chatSend').onclick = sendChat;
+// commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
+$('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/louer', '/acheterniveau', '/mondes']
+  .map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
+$('#chatChips').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); const c = b.dataset.c; if (c.endsWith(' ')) { const i = $('#chatInput'); i.value = c; i.focus(); } else { $('#chatInput').value = c; sendChat(); } });
 function resolveGive(q) {
   const r = resolveGive0(q); if (r) r.lvl = r.lvl || 1; return r;
 }
@@ -5311,7 +5323,7 @@ function renderPanel() {
     h += `<b>Cadrage</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(PROFILE_FRAMES).map(([k, n]) => `<button class="btn ${p.frame === k ? '' : 'alt'}" data-act="pfframe" data-id="${k}" aria-pressed="${p.frame === k}">${n}</button>`).join('')}</div>`;
     h += `<b>Fond</b><div class="row" style="flex-wrap:wrap;gap:8px">${PROFILE_BGS.map(([c, n]) => `<button class="pfpic" style="width:40px;background:${c}" data-act="pfbg" data-id="${c}" title="${n}" aria-label="Fond ${n}" aria-pressed="${p.bg === c}"></button>`).join('')}</div>`;
     h += `<b>Tenues (${owned}/${Object.keys(OUTFITS).length})</b><small>La tenue de base est gratuite, les autres coûtent <b>${fmt(OUTFIT_PRICE)} $</b>. En arrivant sur une île ou dans un de ses mondes, tu mets automatiquement sa tenue si tu l’as. Sans elle, tu perds des PV : 5 par seconde, 10 après 5 s, puis 20 après 15 s. Clique une tenue que tu possèdes pour la mettre sur ta photo.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => !o2.custom).map(([k, o]) => { const own = hasOutfit(k), pl = outfitPlaces(k); return `<div class="item" style="padding:6px;gap:4px;${p.outfit === k && own ? 'outline:4px solid #ffc933;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-pressed="${p.outfit === k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${pl.length ? `<small style="text-align:center;font-size:11px">Pour : ${pl.join(', ')}</small>` : ''}${own ? `<small style="text-align:center;color:#1f8a4c;font-weight:700">Possédée</small>` : `<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= OUTFIT_PRICE ? '' : 'disabled'}>Acheter ${fmt(OUTFIT_PRICE)} $</button>`}</div>`; }).join('')}</div>`;
-    { const cur = customOutfit(); h += `<b>Tenues personnalisées</b><small>Elles remplacent la <b>tenue de base</b> partout où tu la portes (Havrebrume, Base, Plaines, Forêt, Sanctuaire…), et aussi quand il te manque la tenue d’une île. Chacune coûte <b>${fmt(OUTFIT_PRICE)} $</b>.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => o2.custom).map(([k, o]) => { const own = hasOutfit(k); return `<div class="item" style="padding:6px;gap:4px;${cur === k ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${outfitWeaponOf(k) ? `<small style="text-align:center;font-size:11px">Arme : ${WEAPONS[outfitWeaponOf(k)].name}${WEAPONS[outfitWeaponOf(k)].special ? ' ★' : ''}</small>` : ''}${own && outfitWeaponOf(k) && !ownsWeapon(outfitWeaponOf(k)) ? `<button class="btn alt" style="padding:3px 6px;font-size:12px" data-act="outfitweapon" data-id="${k}">Prendre l’arme</button>` : ''}${own ? `<button class="btn ${cur === k ? 'alt' : 'green'}" style="padding:4px 8px;font-size:13px" data-act="wearcustom" data-id="${k}">${cur === k ? 'Retirer' : 'Porter'}</button>` : `<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= OUTFIT_PRICE ? '' : 'disabled'}>Acheter ${fmt(OUTFIT_PRICE)} $</button>`}</div>`; }).join('')}</div>`; }
+    { const cur = customOutfit(); h += `<b>Tenues personnalisées</b><small>Elles remplacent la <b>tenue de base</b> partout où tu la portes (Havrebrume, Base, Plaines, Forêt, Sanctuaire…), et aussi quand il te manque la tenue d’une île. Elles coûtent <b>${fmt(OUTFIT_PRICE)} $</b>, et <b>${fmt(SPECIAL_OUTFIT_PRICE)} $</b> pour les personnages spéciaux dont l’arme a une attaque spéciale (★).</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => o2.custom).map(([k, o]) => { const own = hasOutfit(k); return `<div class="item" style="padding:6px;gap:4px;${cur === k ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${outfitWeaponOf(k) ? `<small style="text-align:center;font-size:11px">Arme : ${WEAPONS[outfitWeaponOf(k)].name}${WEAPONS[outfitWeaponOf(k)].special ? ' ★' : ''}</small>` : ''}${own && outfitWeaponOf(k) && !ownsWeapon(outfitWeaponOf(k)) ? `<button class="btn alt" style="padding:3px 6px;font-size:12px" data-act="outfitweapon" data-id="${k}">Prendre l’arme</button>` : ''}${own ? `<button class="btn ${cur === k ? 'alt' : 'green'}" style="padding:4px 8px;font-size:13px" data-act="wearcustom" data-id="${k}">${cur === k ? 'Retirer' : 'Porter'}</button>` : `<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= outfitPrice(k) ? '' : 'disabled'}>Acheter ${fmt(outfitPrice(k))} $</button>`}</div>`; }).join('')}</div>`; }
   } else if (panelOpen === 'account') {
     title.textContent = 'Compte';
     const nm = account || 'Invité', mounts = allMounts().length;
@@ -5343,8 +5355,9 @@ function renderPanel() {
     <div class="item"><b>Armes des tenues</b><small>Chaque tenue personnalisée vient avec son arme (offerte à l’achat, ou bouton « Prendre l’arme »). Les armes marquées ★ ont une attaque spéciale : prends-les en main et appuie sur G.</small></div>
     <div class="item"><b>Maisons du village</b><small>À la Base, entre dans les maisons du hameau (E devant la porte). Chacune a un objet du métier de son propriétaire à récupérer : lingots de fer chez le forgeron, perles chez le pêcheur, parchemin d’enchantement chez l’enchanteresse, potions chez la druidesse, tenue offerte chez le tailleur, sanglier apprivoisé chez le palefrenier. Il revient 20 minutes après.</small></div>
     <div class="item"><b>Trésors cachés</b><small>Chaque monde et chaque île cache un petit coffre à moitié enterré (un éclat doré brille de temps en temps). Approche-toi avec une pelle en main (60 $ dans toutes les forges) et appuie sur E pour le creuser : une arme niveau 1 au hasard, ou de l’argent (jusqu’à 150 $), ou les deux (25 % de chance). Il réapparaît ailleurs 15 minutes après.</small></div>
+    <div class="item"><b>Sur mobile</b><small>Bouton « / » à gauche : ouvre la barre de commandes avec des boutons de commandes rapides (/aide, /activate, /argent1000, /give…). Boutons ronds à droite : « Spécial » (attaque spéciale de la monture ou de l’arme) et « T » / ⚡ (transformation de Goku et Vegeta).</small></div>
     <div class="item"><b>Son</b><small>Chaque lieu a sa musique (village, îles, mondes sous-marins, espace, volcans, boss…), qui s’accélère pendant les combats. Les bruitages suivent tes actions. Bouton « Son » ou /son pour régler les volumes, touche M pour couper le son.</small></div>
-    <div class="item"><b>Tenues personnalisées</b><small>Dans Profil et tenues : Tenue de Luffy, Tenue de Zoro, Ninja de l’ombre, Sorcier étoilé, Cowboy, Super-héros, et 40 autres (roi, samouraï, viking, pharaon, robot, vampire, dragon, abeille, Père Noël, gladiateur…), 250 $ chacune. Une fois achetée, « Porter » la met à la place de la tenue de base.</small></div>
+    <div class="item"><b>Tenues personnalisées</b><small>Dans Profil et tenues : Tenue de Luffy, Tenue de Zoro, Ninja de l’ombre, Sorcier étoilé, Cowboy, Super-héros, et 40 autres (roi, samouraï, viking, pharaon, robot, vampire, dragon, abeille, Père Noël, gladiateur…), 250 $ chacune. Les personnages spéciaux dont l’arme a une attaque spéciale (Luffy, Zoro, l’équipage, Ace, Shanks, Law, Mihawk, Goku, Vegeta) coûtent 1 000 $. Une fois achetée, « Porter » la met à la place de la tenue de base.</small></div>
     <div class="item"><b>Tenues</b><small>La tenue de base est gratuite, les autres coûtent 250 $ (panneau Profil et tenues, ou /tenues). Chaque île et chacun de ses mondes demandent leur tenue (ex. combinaison spatiale pour la Station Orbitale et tous les mondes du Cosmos, combinaison de plongée pour la Cité de Corail et les mondes sous-marins, armure ignifugée pour les volcans). Sans elle, tu perds 5 PV par seconde, 10 après 5 s, puis 20 après 15 s.</small></div>
     <div class="item"><b>Profil</b><small>Clique sur ta photo en haut à gauche (ou /profil) : choisis une photo de ton personnage dans n’importe quelle tenue du jeu (plongée, spatiale, pirate…), le cadrage (portrait, buste, en pied) et la couleur du fond.</small></div>
     <div class="item"><b>Acheter des niveaux</b><small>Onglet Compte ou /acheterniveau : le 1er niveau acheté coûte 10 000 $, le 2e 50 000 $, le 3e 100 000 $, le 4e 500 000 $, puis 1 000 000 $ chacun. Lot de 5 niveaux : 100 000 $ (/acheterlot), 5 lots maximum par jour. Pas de niveau maximum.</small></div>
@@ -5409,7 +5422,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'buyoutfit') { buyOutfit(id); return; }
   else if (a === 'outfitweapon') { const wid = outfitWeaponOf(id); if (wid && hasOutfit(id) && !ownsWeapon(wid)) { giveWeapon(wid, 1, 1); toast(`${WEAPONS[wid].name} récupérée !`, '#7ee0a1'); } const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'wearcustom') { S.ssj = 0; S.custom = S.custom === id ? null : id; applyOutfit(wornFor(W)); persist(); const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
-  else if (a === 'pfout' && !hasOutfit(id)) { toast(`Achète d’abord ${OUTFITS[id].name} (${fmt(OUTFIT_PRICE)} $)`, '#ff9a8b'); return; }
+  else if (a === 'pfout' && !hasOutfit(id)) { toast(`Achète d’abord ${OUTFITS[id].name} (${fmt(outfitPrice(id))} $)`, '#ff9a8b'); return; }
   else if (a === 'pfout' || a === 'pfframe' || a === 'pfbg') { setProfile(a === 'pfout' ? 'outfit' : a === 'pfframe' ? 'frame' : 'bg', id); return; }
   else if (a === 'openprofile') { openPanel('profile'); return; }
   else if (a === 'buypack') { buyLevelPack(); return; }
