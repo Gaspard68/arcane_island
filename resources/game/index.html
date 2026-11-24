@@ -6619,7 +6619,7 @@ window.addEventListener('keydown', e => {
   if (k === 'enter' || k === '/') { openChat(k === '/' ? '/' : ''); e.preventDefault(); return; }
   if (panelOpen || mgOpen) return;
   keys[k] = true;
-  if (k === ' ' || k === 'shift') { e.preventDefault(); if (!e.repeat) tryJump(); } // 1.81 : Espace = sauter
+  if (k === ' ' || k === 'shift') { e.preventDefault(); jumpHeld = true; tryJump(); } // Espace = sauter ; maintenu : saute en boucle
   if (k === 'x') atkHeld = true; // X (ou clic) = attaquer
   if (k === 'e') interact();
   if (k === 'm') { AU.mute = !AU.mute; audioSave(); toast(AU.mute ? 'Son coupé (M)' : 'Son activé (M)', '#c9bfff'); }
@@ -6636,7 +6636,8 @@ window.addEventListener('keydown', e => {
   if (k === 'p') openMpPanel();
   if (/^[1-5]$/.test(k) && +k <= handCount()) { S.slot = +k - 1; equip(); }
 });
-window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'x') atkHeld = false; });
+window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'x') atkHeld = false; if (k === ' ' || k === 'shift') jumpHeld = false; });
+window.addEventListener('blur', () => { jumpHeld = false; });
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
 canvas.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.active = true; } });
 window.addEventListener('mouseup', () => mouse.down = false);
@@ -6665,7 +6666,7 @@ holdBtn($('#bMount'), () => setRiding(!player.riding));
 holdBtn($('#bPot'), () => usePotion());
 holdBtn($('#bFly'), () => tryFly());
 holdBtn($('#bSp'), () => mountSpecial());
-holdBtn($('#bJump'), () => tryJump());
+holdBtn($('#bJump'), () => { jumpHeld = true; tryJump(); }, () => { jumpHeld = false; });
 $('#pcSp').onclick = () => mountSpecial();
 $('#pcSsj').onclick = () => transform();
 $('#bSsj').addEventListener('pointerdown', e => { e.preventDefault(); transform(); });
@@ -8779,7 +8780,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 window.addEventListener('resize', resize); resize();
 
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
-const JUMP_V = 11, GRAVITY = 26;
+const JUMP_V = 11, GRAVITY = 26; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = 0; for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (busy() || player.dying) return; if (player.riding && mountObj && mountObj.def.fly) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V; sfx('swing', 0.05); } }
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
@@ -8840,6 +8841,7 @@ function update(dt) {
   // saut : gravité, atterrissage sur le sol ou sur un rocher
   { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; player.jy = jy0 + player.vy * dt;
     if (player.jy <= gH) { if (player.vy < -6) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; } }
+  if (jumpHeld) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = R - 0.8;
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
@@ -9145,9 +9147,10 @@ const VERSIONS = [
   ['1.78', 'Nouvelle vue « vue du dragon » (V) : caméra derrière le personnage, tournée avec ← →'],
   ['1.79', 'Île du Dragon : la vue de haut est la même que sur les autres îles (la vue du dragon reste au choix avec V)'],
   ['1.80', 'Les autres joueurs voient le halo Super Saiyan ; on peut sauter (X, Maj ou bouton Saut) et monter sur les rochers'],
-  ['1.81', 'Espace sert maintenant à sauter ; on attaque avec le clic ou X']
+  ['1.81', 'Espace sert maintenant à sauter ; on attaque avec le clic ou X'],
+  ['1.82', 'Garder Espace (ou le bouton Saut) enfoncé fait sauter en boucle']
 ];
-const GAME_VERSION = '1.81'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.82'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
