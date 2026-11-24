@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -227,6 +228,7 @@ class MultiplayerController extends Controller
         }
         if ($theirs) { // il m'avait déjà demandé : on devient amis
             DB::table('friendships')->where('id', $theirs->id)->update(['status' => 'accepted', 'updated_at' => now()]);
+            Realtime::poke((int) $other->id, 'friends');
 
             return response()->json(['message' => 'Vous êtes maintenant amis !', 'status' => 'accepted']);
         }
@@ -234,6 +236,7 @@ class MultiplayerController extends Controller
             return response()->json(['message' => 'Demande déjà envoyée à '.$other->pseudo.'.'], 422);
         }
         DB::table('friendships')->insert(['user_id' => $me->id, 'friend_id' => $other->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::poke((int) $other->id, 'friends');
 
         return response()->json(['message' => 'Demande d’ami envoyée à '.$other->pseudo.'.', 'status' => 'pending'], 201);
     }
@@ -241,6 +244,9 @@ class MultiplayerController extends Controller
     public function friendAccept(Request $request, int $id): JsonResponse
     {
         $n = DB::table('friendships')->where('id', $id)->where('friend_id', $request->user()->id)->where('status', 'pending')->update(['status' => 'accepted', 'updated_at' => now()]);
+        if ($n) {
+            Realtime::poke((int) DB::table('friendships')->where('id', $id)->value('user_id'), 'friends');
+        }
 
         return $n ? response()->json(['ok' => true]) : response()->json(['message' => 'Demande introuvable.'], 404);
     }
@@ -331,7 +337,7 @@ class MultiplayerController extends Controller
             'session' => $this->sessionInfo($s, $me),
             'players' => $players,
             'chat' => $chat,
-            'events' => $events->map(fn ($e) => ['type' => $e->type, 'from' => $e->from_user_id ? (int) $e->from_user_id : null, 'payload' => $e->payload ? json_decode($e->payload, true) : null]),
+            'events' => $events->map(fn ($e) => ['id' => (int) $e->id, 'type' => $e->type, 'from' => $e->from_user_id ? (int) $e->from_user_id : null, 'payload' => $e->payload ? json_decode($e->payload, true) : null]),
             'trade' => $this->tradeTick($me, $s, $data['world'], $state),
             'arena' => $this->arenaTick($me, $s),
             'friend_requests' => DB::table('friendships')->where('friend_id', $me->id)->where('status', 'pending')->count(),
@@ -348,6 +354,7 @@ class MultiplayerController extends Controller
             return response()->json(['message' => 'Message vide'], 422);
         }
         $id = DB::table('mp_messages')->insertGetId(['session_id' => $s->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'text' => $text, 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::session((int) $s->id, 'chat', ['id' => $id, 'pseudo' => $me->pseudo, 'text' => $text, 'uid' => (int) $me->id]);
 
         return response()->json(['id' => $id], 201);
     }
@@ -373,7 +380,9 @@ class MultiplayerController extends Controller
 
     private function event(int $sessionId, int $to, ?int $from, string $type, array $payload = []): void
     {
-        DB::table('mp_events')->insert(['session_id' => $sessionId, 'to_user_id' => $to, 'from_user_id' => $from, 'type' => $type, 'payload' => json_encode($payload), 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('mp_events')->insertGetId(['session_id' => $sessionId, 'to_user_id' => $to, 'from_user_id' => $from, 'type' => $type, 'payload' => json_encode($payload), 'created_at' => now(), 'updated_at' => now()]);
+        // tout de suite par WebSocket ; la synchronisation HTTP le redonne aussi (le jeu ignore les doublons)
+        Realtime::player($to, 'event', ['id' => $id, 'type' => $type, 'from' => $from, 'payload' => $payload]);
     }
 
     /* ------------------------------------------------------------ arène */
@@ -415,6 +424,7 @@ class MultiplayerController extends Controller
         $now = self::nowMs();
         $round = $this->currentRound($s->id);
         if ($round) {
+            $before = $round->status;
             DB::transaction(function () use (&$round, $now) {
                 $round = DB::table('arena_rounds')->lockForUpdate()->find($round->id);
                 $entries = DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->get();
@@ -441,6 +451,9 @@ class MultiplayerController extends Controller
                 }
             });
             $round = DB::table('arena_rounds')->find($round->id);
+            if ($round->status !== $before) {
+                Realtime::pokeSession((int) $s->id, 'arena');
+            }
             if (! in_array($round->status, ['waiting', 'fighting'], true)) {
                 $round = null;
             }
@@ -507,6 +520,7 @@ class MultiplayerController extends Controller
                 return response()->json(['message' => 'Tu es déjà inscrit à ce combat.'], 409);
             }
             DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'created_at' => now(), 'updated_at' => now()]);
+            Realtime::pokeSession((int) $s->id, 'arena');
 
             return response()->json(['ok' => true, 'round' => $round->id], 201);
         });
@@ -542,6 +556,7 @@ class MultiplayerController extends Controller
             DB::table('arena_entries')->where('round_id', $round->id)->where('user_id', $me->id)->update(['alive' => false]);
             $this->checkWinner($round);
         });
+        Realtime::pokeSession((int) $s->id, 'arena');
 
         return response()->json(['ok' => true]);
     }
@@ -570,6 +585,9 @@ class MultiplayerController extends Controller
     public function arenaLeaveRoute(Request $request): JsonResponse
     {
         $this->arenaLeave($request->user());
+        if ($request->user()->mp_session_id) {
+            Realtime::pokeSession((int) $request->user()->mp_session_id, 'arena');
+        }
 
         return response()->json(['ok' => true]);
     }
@@ -651,6 +669,7 @@ class MultiplayerController extends Controller
             $otherHere = $op && $op->seen_at > $now - self::ONLINE_MS && $op->world === self::COMMERCE && (int) ($ost['table'] ?? -1) === (int) $open->table_no;
             if ($table !== (int) $open->table_no || ! $otherHere) {
                 DB::table('mp_trades')->where('id', $open->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
+                Realtime::poke([(int) $open->a_id, (int) $open->b_id], 'trade');
                 $open = null;
             }
         }
@@ -667,6 +686,7 @@ class MultiplayerController extends Controller
                 $b = max($me->id, $partner->user_id);
                 $id = DB::table('mp_trades')->insertGetId(['session_id' => $s->id, 'table_no' => $table, 'a_id' => $a, 'b_id' => $b, 'created_at' => now(), 'updated_at' => now()]);
                 $open = DB::table('mp_trades')->find($id);
+                Realtime::poke([(int) $a, (int) $b], 'trade');
             }
         }
 
@@ -693,6 +713,7 @@ class MultiplayerController extends Controller
         $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
         $offer = ['gold' => $data['gold'], 'power' => $data['power'], 'items' => array_values($data['items'] ?? []), 'note' => trim($data['note'] ?? '')];
         DB::table('mp_trades')->where('id', $id)->update([$side.'_offer' => json_encode($offer), 'a_ok' => false, 'b_ok' => false, 'updated_at' => now()]);
+        Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');
 
         return response()->json(['trade' => $this->tradeView(DB::table('mp_trades')->find($id), $me)]);
     }
@@ -714,6 +735,7 @@ class MultiplayerController extends Controller
                 DB::table('mp_trades')->where('id', $id)->update(['status' => 'done', 'updated_at' => now()]);
                 $t = DB::table('mp_trades')->find($id);
             }
+            Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');
 
             return response()->json(['trade' => $this->tradeView($t, $me)]);
         });

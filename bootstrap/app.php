@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::group([], base_path('routes/game.php'));
         },
     )
+    // WebSocket (Reverb) : le jeu s'authentifie sur /api/broadcasting/auth avec son jeton de compte
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']])
     ->withMiddleware(function (Middleware $middleware): void {
         //
     })

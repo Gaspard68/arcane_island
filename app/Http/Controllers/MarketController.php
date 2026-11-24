@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketListing;
+use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ class MarketController extends Controller
         return DB::transaction(function () use ($userId) {
             $act = MarketListing::with('seller')->where('seller_id', $userId)->where('status', 'active')->lockForUpdate()->get();
             MarketListing::whereIn('id', $act->pluck('id'))->update(['status' => 'cancelled', 'returned' => true]);
+            $act->pluck('session_id')->filter()->unique()->each(fn ($sid) => Realtime::pokeSession((int) $sid, 'market'));
 
             return $act->map->toGame()->all();
         });
@@ -98,6 +100,7 @@ class MarketController extends Controller
         ]);
         $listing->session_id = $s->id;
         $listing->seller()->associate($me)->save();
+        Realtime::pokeSession((int) $s->id, 'market');
 
         return response()->json(['listing' => $listing->load('seller')->toGame()], 201);
     }
@@ -116,6 +119,8 @@ class MarketController extends Controller
                 return response()->json(['message' => 'Tu ne peux pas acheter ton propre objet.'], 422);
             }
             $listing->fill(['status' => 'sold', 'buyer_id' => $me->id, 'sold_at' => now()])->save();
+            Realtime::pokeSession((int) $s->id, 'market');
+            Realtime::poke((int) $listing->seller_id, 'sold');
 
             return response()->json(['listing' => $listing->load(['seller', 'buyer'])->toGame()]);
         });
@@ -131,6 +136,9 @@ class MarketController extends Controller
                 return response()->json(['message' => 'Cet objet n’est plus en vente (il a peut-être été acheté).'], 409);
             }
             $listing->fill(['status' => 'cancelled', 'returned' => true])->save();
+            if ($listing->session_id) {
+                Realtime::pokeSession((int) $listing->session_id, 'market');
+            }
 
             return response()->json(['listing' => $listing->load('seller')->toGame()]);
         });

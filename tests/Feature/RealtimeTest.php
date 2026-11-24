@@ -1,0 +1,81 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class RealtimeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function player(string $pseudo): string
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->app['auth']->forgetGuards();
+
+        return $token;
+    }
+
+    private function as(string $token): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->flushHeaders()->withToken($token);
+    }
+
+    private function useReverb(): void
+    {
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'cle-test',
+            'broadcasting.connections.reverb.secret' => 'secret-test',
+            'broadcasting.connections.reverb.app_id' => '1',
+            'broadcasting.connections.reverb.options.host' => '127.0.0.1',
+            'broadcasting.connections.reverb.options.port' => 1, // aucun serveur : les envois échouent sans casser le jeu
+            'broadcasting.connections.reverb.options.scheme' => 'http',
+            'services.realtime' => ['host' => 'jeu.exemple.fr', 'port' => 443, 'scheme' => 'https'],
+        ]);
+        app('Illuminate\Broadcasting\BroadcastManager')->purge('reverb');
+        require base_path('routes/channels.php'); // les canaux s'enregistrent sur le diffuseur actif
+    }
+
+    public function test_configuration_websocket_donnee_au_jeu(): void
+    {
+        $this->getJson('/api/realtime')->assertOk()->assertJsonPath('enabled', false);
+        $this->useReverb();
+        $this->getJson('/api/realtime')->assertJsonPath('enabled', true)->assertJsonPath('key', 'cle-test')
+            ->assertJsonPath('host', 'jeu.exemple.fr')->assertJsonPath('port', 443)->assertJsonPath('scheme', 'https');
+    }
+
+    public function test_canaux_reserves_aux_joueurs_de_la_session(): void
+    {
+        $this->useReverb();
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $sa = $this->as($a)->postJson('/api/mp/hello')->json('session.id');
+        $sb = $this->as($b)->postJson('/api/mp/hello')->json('session.id');
+        $aliceId = DB::table('users')->where('pseudo', 'Alice')->value('id');
+        $auth = fn ($token, $channel) => $this->as($token)->postJson('/api/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => $channel]);
+
+        $auth($a, "private-session.$sa")->assertOk()->assertJsonStructure(["auth"]);
+        $auth($b, "private-session.$sa")->assertForbidden();
+        $auth($a, "private-player.$aliceId")->assertOk();
+        $auth($b, "private-player.$aliceId")->assertForbidden();
+        $auth($a, "presence-mp.$sa.plaines")->assertOk()->assertJsonPath('channel_data', json_encode(['user_id' => (string) $aliceId, 'user_info' => ['id' => $aliceId, 'pseudo' => 'Alice']]));
+        $auth($a, "presence-mp.$sa.base@$aliceId")->assertOk();
+        $auth($b, "presence-mp.$sa.plaines")->assertForbidden();
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/broadcasting/auth', ['socket_id' => '1.1', 'channel_name' => "private-session.$sa"])->assertUnauthorized();
+
+        // Reverb injoignable : le chat et les coups fonctionnent quand même (le jeu les reçoit par la synchro)
+        $this->as($b)->postJson('/api/mp/join', ['id' => $sa]); // privée : refusé, on passe par le code
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code])->assertOk();
+        $this->as($b)->postJson('/api/mp/chat', ['text' => 'coucou'])->assertCreated();
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('chat.0.text', 'coucou');
+        $this->assertNotSame($sa, $sb);
+    }
+}

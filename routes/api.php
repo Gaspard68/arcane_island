@@ -11,6 +11,15 @@ Route::middleware('throttle:auth')->group(function () {
     Route::post('/login', [GameAccountController::class, 'login']);
 });
 
+// Connexion WebSocket (Reverb) pour le jeu : désactivée si le serveur n'utilise pas Reverb.
+Route::get('/realtime', fn () => response()->json([
+    'enabled' => config('broadcasting.default') === 'reverb' && (bool) config('broadcasting.connections.reverb.key'),
+    'key' => config('broadcasting.connections.reverb.key'),
+    'host' => config('services.realtime.host'),
+    'port' => config('services.realtime.port'),
+    'scheme' => config('services.realtime.scheme'),
+]));
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [GameAccountController::class, 'me']);
     Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');

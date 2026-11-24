@@ -45,3 +45,18 @@ Les comptes sont enregistrés dans la base de données : on crée un compte (pse
 - La partie est envoyée au serveur toutes les quelques secondes et quand on quitte la page. Une sauvegarde plus ancienne ne peut pas écraser une plus récente (réponse 409).
 - Le mode invité reste possible ; un invité peut transformer sa partie en compte depuis l’onglet Compte.
 - Tests : `php artisan test`.
+
+## Temps réel (WebSocket avec Laravel Reverb)
+
+Le multijoueur utilise des WebSockets (Laravel Reverb) : les positions passent directement entre les joueurs d'un même monde (10 fois par seconde, sans passer par PHP ni la base), et le chat, les coups de l'arène, les invitations et les échanges arrivent instantanément. Ce qui touche aux objets et à l'argent (mises, gains, échanges, stands) reste vérifié et enregistré par le serveur.
+
+Si Reverb n'est pas installé ou ne répond pas, **le jeu marche quand même** : il repasse automatiquement sur la synchronisation HTTP (4 fois par seconde).
+
+Mise en place sur Forge :
+
+1. Dans Forge, sur le site : **Application → Laravel Reverb → activer** (Forge installe Reverb, le garde en marche et configure Nginx). Garder le port proposé.
+2. Vérifier le `.env` du site (onglet Environment) : `BROADCAST_CONNECTION=reverb`, et les `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` remplis par Forge.
+3. Si l'adresse publique de Reverb n'est pas la même que `REVERB_HOST` (par exemple `ws.mondomaine.fr` en https), ajouter `REVERB_CLIENT_HOST`, `REVERB_CLIENT_PORT=443` et `REVERB_CLIENT_SCHEME=https`.
+4. Redéployer. Dans le jeu, le panneau Multijoueur affiche « Connexion : ⚡ temps réel (WebSocket) » quand tout marche.
+
+En local : `php artisan reverb:start` (port 8080) à côté de `php artisan serve`.

@@ -347,6 +347,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/pusher/8.4.0/pusher.min.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -3213,7 +3214,7 @@ function buildMarket(rand) {
    Synchronisation avec le serveur 4 fois par seconde.
    ========================================================= */
 const MP = {on: false, me: null, session: null, players: [], chatSince: 0, chatInit: false, timer: null, busy: false, atk: 0, remotes: new Map(), builtFor: null,
-  visit: null, invites: [], table: null, trade: null, offer: null, tradeApplied: new Set(), arena: null, startAt: 0, claiming: false, sessions: null, lastPos: null, hidT: 0, panelSig: ''};
+  visit: null, invites: [], table: null, trade: null, offer: null, tradeApplied: new Set(), arena: null, startAt: 0, claiming: false, sessions: null, lastPos: null, hidT: 0, panelSig: '', lastHttp: 0, forceHttp: false, seenEv: new Set(), chatSeen: new Set()};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function mpWorldKey() {
   if (!W) return '';
@@ -3231,15 +3232,20 @@ async function mpStart() {
   MP.on = true; MP.chatSince = 0; MP.chatInit = false; mpClearRemotes();
   mkCloseStand(true); // objets restés sur un stand après une déconnexion : rendus
   if (!MP.timer) MP.timer = setInterval(mpTick, 250);
+  rtStart();
   const b = document.getElementById('bMp'); if (b) b.style.display = '';
 }
 function mpStop() {
+  rtStop();
   MP.on = false; if (MP.timer) clearInterval(MP.timer); MP.timer = null; mpClearRemotes();
   MP.players = []; MP.visit = null; MP.table = null; MP.trade = null; MP.arena = null; MKT.myStand = null; mpArenaHud();
 }
 async function mpTick() {
   if (!MP.on || MP.busy || !S || !running || !online) return;
   if (document.hidden && (MP.hidT++ % 8)) return; // en arrière-plan : toutes les 2 s
+  // avec le WebSocket, la synchro HTTP ne sert plus qu'à l'état du serveur : 1 fois par seconde (ou tout de suite si on nous prévient)
+  if (RT.connected && !MP.forceHttp && performance.now() - MP.lastHttp < 1000) return;
+  MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
   const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level};
@@ -3255,16 +3261,10 @@ function mpOnSync(d) {
   MP.me = d.me; MP.session = d.session; MP.players = d.players || [];
   if ((d.friend_requests || 0) > (MP.frReq || 0)) { toast('Nouvelle demande d’ami : ouvre Multijoueur (P)', '#ffc933'); if (panelOpen === 'mp') mpLoadFriends(); }
   MP.frReq = d.friend_requests || 0;
-  (d.chat || []).forEach(m => {
-    MP.chatSince = Math.max(MP.chatSince, m.id);
-    if (!MP.chatInit) log(`${m.pseudo} : ${m.text}`, '#9fb0d0');
-    else if (!m.mine) { log(`${m.pseudo} : ${m.text}`, '#bfe8ff'); mpBubble(m.pseudo, m.text); sfx('item', 0.05); }
-  });
+  (d.chat || []).forEach(mpChatIn);
   MP.chatInit = true;
-  (d.events || []).forEach(e => {
-    if (e.type === 'hit') mpTakeHit(e.payload || {});
-    else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); toast(`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
-  });
+  (d.events || []).forEach(mpEventIn);
+  rtEnsure();
   mpOnTrade(d.trade);
   const prevRound = MP.arena && MP.arena.round;
   MP.arena = d.arena || null;
@@ -3283,12 +3283,110 @@ function mpOnSync(d) {
     if (sig !== MP.panelSig) { MP.panelSig = sig; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
   }
 }
+/* =========================================================
+   TEMPS RÉEL (WebSocket, Laravel Reverb) : les positions passent directement
+   entre les joueurs d'un même monde (10 fois par seconde), le chat, les coups,
+   les invitations et les échanges arrivent instantanément.
+   Si le WebSocket ne passe pas, le jeu reste sur la synchronisation HTTP (4 fois par seconde).
+   ========================================================= */
+const RT = {pusher: null, cfg: null, connected: false, sid: null, sch: null, pch: null, wch: null, wkey: null, wready: false, live: new Map(), members: new Map(), timer: null, last: null, lastSend: 0, tries: 0};
+async function rtStart() {
+  if (RT.pusher || !session || !session.token) return;
+  if (!window.Pusher) { if (RT.tries++ < 5) setTimeout(rtStart, 3000); return; } // bibliothèque pas encore chargée
+  try { const r = await fetch('/api/realtime', {headers: {Accept: 'application/json'}}); RT.cfg = await r.json(); } catch (e) { return; }
+  const c = RT.cfg; if (!c || !c.enabled || !c.key) return;
+  try {
+    RT.pusher = new window.Pusher(c.key, {
+      wsHost: c.host || location.hostname, wsPort: c.port || 80, wssPort: c.port || 443, forceTLS: c.scheme === 'https',
+      enabledTransports: ['ws', 'wss'], cluster: 'mt1', disableStats: true, activityTimeout: 30000,
+      channelAuthorization: {endpoint: '/api/broadcasting/auth', transport: 'ajax', headers: {Authorization: 'Bearer ' + session.token, Accept: 'application/json'}}
+    });
+  } catch (e) { RT.pusher = null; return; }
+  RT.pusher.connection.bind('state_change', s => { RT.connected = s.current === 'connected'; if (RT.connected) rtEnsure(); if (panelOpen === 'mp') { MP.panelSig = ''; } });
+  if (!RT.timer) RT.timer = setInterval(rtSendState, 110);
+}
+function rtStop() {
+  if (RT.timer) clearInterval(RT.timer); RT.timer = null;
+  try { if (RT.pusher) RT.pusher.disconnect(); } catch (e) {}
+  Object.assign(RT, {pusher: null, connected: false, sid: null, sch: null, pch: null, wch: null, wkey: null, wready: false, tries: 0}); RT.live.clear(); RT.members.clear();
+}
+// s'abonne aux bons canaux : la session, son propre canal, et le monde où l'on est
+function rtEnsure() {
+  if (!RT.pusher || !MP.on || !MP.session || MP.me == null) return;
+  const sid = MP.session.id;
+  if (RT.sid !== sid) {
+    if (RT.sch) RT.pusher.unsubscribe(RT.sch.name);
+    RT.sch = RT.pusher.subscribe('private-session.' + sid); RT.sid = sid;
+    RT.sch.bind('chat', m => mpChatIn({id: m.id, pseudo: m.pseudo, text: m.text, mine: m.uid === MP.me}));
+    RT.sch.bind('poke', rtPoke);
+  }
+  if (!RT.pch || RT.pch.name !== 'private-player.' + MP.me) {
+    if (RT.pch) RT.pusher.unsubscribe(RT.pch.name);
+    RT.pch = RT.pusher.subscribe('private-player.' + MP.me);
+    RT.pch.bind('event', e => mpEventIn(e));
+    RT.pch.bind('poke', rtPoke);
+  }
+  const key = voyage ? null : mpWorldKey(), name = key ? `presence-mp.${sid}.${key}` : null;
+  if ((RT.wch ? RT.wch.name : null) !== name) {
+    if (RT.wch) RT.pusher.unsubscribe(RT.wch.name);
+    RT.wch = null; RT.wready = false; RT.live.clear(); RT.members.clear();
+    if (name) {
+      const ch = RT.pusher.subscribe(name); RT.wch = ch; RT.wkey = key;
+      ch.bind('pusher:subscription_succeeded', members => { RT.wready = true; members.each(m => { if (+m.id !== MP.me) RT.members.set(+m.id, m.info && m.info.pseudo); }); RT.last = null; });
+      ch.bind('pusher:member_added', m => { RT.members.set(+m.id, m.info && m.info.pseudo); RT.last = null; });
+      ch.bind('pusher:member_removed', m => { RT.live.delete(+m.id); RT.members.delete(+m.id); mpSyncRemotes(); });
+      ch.bind('client-state', (d, meta) => rtStateIn(d, meta));
+    }
+  }
+}
+function rtPoke(d) {
+  const w = d && d.what;
+  if (w === 'arena' || w === 'trade' || w === 'friends') MP.forceHttp = true;
+  if (w === 'friends') mpLoadFriends();
+  if ((w === 'market' || w === 'sold') && W && W.market) mkRefresh(true);
+}
+// on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
+function rtSendState() {
+  if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level};
+  if (MP.table != null) st.table = MP.table;
+  if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
+  const now = performance.now(), prev = RT.last;
+  st.m = prev && Math.hypot(st.x - prev.x, st.z - prev.z) > 0.02 ? 1 : 0;
+  const same = prev && JSON.stringify(Object.assign({}, prev, {m: 0})) === JSON.stringify(Object.assign({}, st, {m: 0}));
+  if (same && now - RT.lastSend < 2000) return;
+  try { RT.wch.trigger('client-state', st); RT.last = st; RT.lastSend = now; } catch (e) {}
+}
+function rtStateIn(d, meta) {
+  const id = +(meta && meta.user_id); if (!id || id === MP.me) return;
+  RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
+  const R = MP.remotes.get(id);
+  if (R && R.o === d.o && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; if (d.a !== R.a) { R.a = d.a; R.swing = 0.3; } mpLabel(R); }
+  else mpSyncRemotes();
+}
+// messages du chat et événements : ils peuvent arriver deux fois (WebSocket puis synchro HTTP), on ignore les doublons
+function mpChatIn(m) {
+  if (!m || MP.chatSeen.has(m.id)) return; MP.chatSeen.add(m.id); MP.chatSince = Math.max(MP.chatSince, m.id);
+  if (!MP.chatInit) log(`${m.pseudo} : ${m.text}`, '#9fb0d0');
+  else if (!m.mine) { log(`${m.pseudo} : ${m.text}`, '#bfe8ff'); mpBubble(m.pseudo, m.text); sfx('item', 0.05); }
+}
+function mpEventIn(e) {
+  if (!e) return; if (e.id) { if (MP.seenEv.has(e.id)) return; MP.seenEv.add(e.id); }
+  if (e.type === 'hit') mpTakeHit(e.payload || {});
+  else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); toast(`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
+}
 /* ---- les autres joueurs dans le monde ---- */
 function mpRemoveRemote(R) { if (R.h.g.parent) R.h.g.parent.remove(R.h.g); if (R.label) { R.label.el.remove(); const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); } }
 function mpClearRemotes() { MP.remotes.forEach(mpRemoveRemote); MP.remotes.clear(); }
 function mpSyncRemotes() {
   if (MP.builtFor !== worldGroup) { MP.remotes.forEach(R => { if (R.label) { const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); R.label.el.remove(); } }); MP.remotes.clear(); MP.builtFor = worldGroup; }
-  const key = mpWorldKey(), here = voyage ? [] : MP.players.filter(p => p.world === key), ids = new Set(here.map(p => p.id));
+  const key = mpWorldKey(), map = new Map();
+  if (!voyage) {
+    MP.players.filter(p => p.world === key).forEach(p => map.set(p.id, Object.assign({}, p)));
+    // positions reçues en direct par WebSocket : plus récentes que la synchro HTTP
+    if (RT.wch && RT.wkey === key) RT.live.forEach((L, id) => { if (performance.now() - L.t > 4000) return; const p = map.get(id) || {id, pseudo: L.pseudo || RT.members.get(id) || '?', world: key}; Object.assign(p, L.s); map.set(id, p); });
+  }
+  const here = [...map.values()], ids = new Set(here.map(p => p.id));
   MP.remotes.forEach((R, id) => { if (!ids.has(id)) { mpRemoveRemote(R); MP.remotes.delete(id); } });
   here.forEach(p => {
     let R = MP.remotes.get(p.id);
@@ -3539,6 +3637,7 @@ function mpPanel() {
   const s = MP.session, mm = n => `${Math.floor(n / 60)} min ${String(n % 60).padStart(2, '0')}`;
   let h = `<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? 'session publique' : `privée, devient publique dans ${mm(s.public_in)}`}${s.owner ? ` · créée par ${esc(s.owner)}` : ''}</small>
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:24px;font-weight:800;letter-spacing:3px">${esc(s.code)}</span><small>le code change dans ${mm(s.code_left)}</small><button class="btn green" data-act="mpshare">Partager le code</button></div></div>`;
+  h += `<small>Connexion : ${RT.connected ? '⚡ temps réel (WebSocket)' : 'standard (synchronisation 4 fois par seconde)'}</small>`;
   if (MP.visit) h += `<div class="item" style="background:#fff7d6"><b>Tu es invité chez ${esc(MP.visit.pseudo)}</b><button class="btn" data-act="mphome">Rentrer chez moi</button></div>`;
   if (MP.invites.length) h += '<b>Invitations</b>' + MP.invites.map((iv, i) => `<div class="item" style="background:#eafbe9"><b>${esc(iv.pseudo)} t’invite dans sa base</b><div class="row" style="gap:6px"><button class="btn green" data-act="mpvisit" data-i="${i}">Y aller</button><button class="btn alt" data-act="mpnoinv" data-i="${i}">Refuser</button></div></div>`).join('');
   h += `<b>Joueurs en ligne (${MP.players.length + 1})</b><div class="grid">` + `<div class="item"><b>${esc(account)} (toi)</b><small>${esc(mpWorldName(mpWorldKey()))}</small></div>` + MP.players.map(p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Nv ${p.lvl || 1} · ${esc(mpWorldName(p.world))}</small><button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:4px 10px">Inviter dans ma base</button></div>`).join('') + '</div>';
@@ -3571,6 +3670,7 @@ function mpAct(a, b) {
 // en changeant de monde : stand fermé en quittant le Commerce, combat abandonné en quittant l'Arène, visite terminée
 function mpAfterTravel(prev, target) {
   if (!MP.on) return;
+  RT.live.clear(); rtEnsure();
   if (prev === 'commerce' && target !== 'commerce') { mkCloseStand(); MP.table = null; MP.trade = null; }
   if (prev === 'arene' && target !== 'arene') { const rd = mpRound(); if (rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting')) api('POST', '/mp/arena/leave').catch(() => {}); }
   if (target === 'arene') setTimeout(() => { if (W && W.arena && !panelOpen) openPanel('arena'); }, 700);

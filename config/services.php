@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Connexion WebSocket donnée au jeu (navigateur). Sur Forge, c'est l'adresse publique de Reverb.
+    'realtime' => [
+        'host' => env('REVERB_CLIENT_HOST', env('REVERB_HOST')),
+        'port' => (int) env('REVERB_CLIENT_PORT', env('REVERB_PORT', 443)),
+        'scheme' => env('REVERB_CLIENT_SCHEME', env('REVERB_SCHEME', 'https')),
+    ],
+
 ];
