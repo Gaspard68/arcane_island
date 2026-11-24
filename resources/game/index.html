@@ -3328,9 +3328,10 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
+  const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
   try {
     const r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
     if (r.ok) mpOnSync(r.data); else if (r.status === 401) mpStop();
@@ -3417,6 +3418,7 @@ function rtEnsure() {
       ch.bind('pusher:member_added', m => { RT.members.set(+m.id, m.info && m.info.pseudo); RT.last = null; });
       ch.bind('pusher:member_removed', m => { RT.live.delete(+m.id); RT.members.delete(+m.id); mpSyncRemotes(); });
       ch.bind('client-state', (d, meta) => rtStateIn(d, meta));
+      ch.bind('client-fx', (d, meta) => mpFxIn(+(meta && meta.user_id), d));
     }
   }
 }
@@ -3429,7 +3431,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3442,7 +3444,7 @@ function rtStateIn(d, meta) {
   const id = +(meta && meta.user_id); if (!id || id === MP.me) return;
   RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
   const R = MP.remotes.get(id);
-  if (R && R.o === d.o && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; if (d.a !== R.a) { R.a = d.a; R.swing = 0.3; } mpLabel(R); }
+  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
   else mpSyncRemotes();
 }
 // messages du chat et événements : ils peuvent arriver deux fois (WebSocket puis synchro HTTP), on ignore les doublons
@@ -3457,7 +3459,7 @@ function mpEventIn(e) {
   else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); toast(`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
 }
 /* ---- les autres joueurs dans le monde ---- */
-function mpRemoveRemote(R) { if (R.h.g.parent) R.h.g.parent.remove(R.h.g); if (R.label) { R.label.el.remove(); const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); } }
+function mpRemoveRemote(R) { if (R.root.parent) R.root.parent.remove(R.root); R.root.traverse(o => { if (o.isMesh && o.userData.mpOwn) o.material.dispose(); }); if (R.label) { R.label.el.remove(); const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); } }
 function mpClearRemotes() { MP.remotes.forEach(mpRemoveRemote); MP.remotes.clear(); }
 function mpSyncRemotes() {
   if (MP.builtFor !== worldGroup) { MP.remotes.forEach(R => { if (R.label) { const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); R.label.el.remove(); } }); MP.remotes.clear(); MP.builtFor = worldGroup; }
@@ -3471,18 +3473,124 @@ function mpSyncRemotes() {
   MP.remotes.forEach((R, id) => { if (!ids.has(id)) { mpRemoveRemote(R); MP.remotes.delete(id); } });
   here.forEach(p => {
     let R = MP.remotes.get(p.id);
-    if (!R || R.o !== p.o) {
-      if (R) mpRemoveRemote(R);
-      const o = OUTFITS[p.o] || OUTFITS.base, h = makeHumanoid({skin: 0xf5c99b, shirt: o.shirt || 0x7b6cff, pants: o.pants || 0x2e3561, hair: 0x5a3a22});
-      h.g.position.set(p.x, 0, p.z); h.g.userData.remote = true; worldGroup.add(h.g);
-      R = {h, o: p.o, x: p.x, z: p.z, rot: p.rot || 0, w: null, wm: null, a: p.a, swing: 0, bubble: '', bubbleT: 0, html: ''};
-      R.label = addLabel(h.g, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
+    if (!R || R.o !== p.o || (R.ss || 0) !== (p.ss || 0)) {
+      const keep = R ? {x: R.x, z: R.z, rot: R.rot, a: R.a, fx: R.fxSeen} : null;
+      if (R) { mpRemoveRemote(R); MP.remotes.delete(p.id); }
+      // copie complète du personnage : tenue, chapeau, cheveux, accessoires et transformation
+      const h = mpMakeHero(p.o, p.ss || 0), root = new THREE.Group(); root.add(h.g);
+      root.position.set(p.x, 0, p.z); root.userData.remote = true; worldGroup.add(root);
+      R = {h, root, o: p.o, ss: p.ss || 0, x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
+      R.label = addLabel(root, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
     R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
     if (p.w !== R.w && WEAPONS[p.w]) { if (R.wm && R.wm.parent) R.wm.parent.remove(R.wm); R.wm = holdForward(makeWeaponMesh(p.w)); (R.wm.userData.left ? R.h.handL : R.h.hand).add(R.wm); R.wm.rotation.x = R.wm.userData.rest; R.w = p.w; }
-    if (p.a !== R.a) { R.a = p.a; R.swing = 0.3; }
+    mpAtkFromState(R, p);
+    if (p.fx) p.fx.forEach(f => mpFxIn(p.id, f));
     mpLabel(R);
   });
+}
+// copie du personnage local habillé avec la tenue (et la transformation) d'un autre joueur
+function mpMakeHero(key, ssj) {
+  if (!OUTFITS[key]) key = 'base';
+  const prevKey = outfitKey, prevSsj = (S && S.ssj) || 0, r0 = running, need = key !== prevKey || ssj !== prevSsj;
+  running = false;
+  try {
+    if (need) { if (S) S.ssj = ssj; outfitKey = null; applyOutfit(key); }
+    const g = P.g.clone(true);
+    if (need) { if (S) S.ssj = prevSsj; outfitKey = null; if (prevKey) applyOutfit(prevKey); else { applyOutfit('base'); outfitKey = null; } }
+    const pick = (n, par, cpar) => cpar.children[par.children.indexOf(n)];
+    const h = {g, armL: pick(P.armL, P.g, g), armR: pick(P.armR, P.g, g), legL: pick(P.legL, P.g, g), legR: pick(P.legR, P.g, g), torso: pick(P.torso, P.g, g), head: pick(P.head, P.g, g)};
+    h.hand = pick(P.hand, P.armR, h.armR); h.handL = pick(P.handL, P.armL, h.armL);
+    [h.hand, h.handL].forEach(x => { while (x.children.length) x.remove(x.children[0]); }); // pas l'arme du joueur local
+    g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.mpOwn = true; } });
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
+    [h.armL, h.armR, h.legL, h.legR, h.torso, h.head].forEach(x => x.rotation.set(0, 0, 0));
+    return h;
+  } finally { running = r0; }
+}
+// ancien moyen (synchro HTTP) : un compteur d'attaques et le style du coup
+function mpAtkFromState(R, p) {
+  if (p.a === R.a) return; R.a = p.a;
+  if (R.fxAt && performance.now() - R.fxAt < 600) return; // déjà jouée grâce au message d'attaque
+  R.st = p.as || 'slashR'; R.atkT = 0;
+}
+/* ---- attaques et attaques spéciales visibles par les autres joueurs ---- */
+const mpFxMax = l => (l || []).reduce((m, f) => Math.max(m, f.i || 0), 0);
+function mpFxRecent() { const now = performance.now(); MP.fxLog = (MP.fxLog || []).filter(f => now - f.at < 1500); return MP.fxLog.map(f => f.d); }
+function mpFx(d) {
+  if (!MP.on || voyage) return;
+  MP.fxSeq = ((MP.fxSeq || 0) + 1) % 1e9; d.i = MP.fxSeq; d.x = +player.pos.x.toFixed(2); d.z = +player.pos.z.toFixed(2); d.r = +player.rot.toFixed(2);
+  MP.fxLog = (MP.fxLog || []).concat([{at: performance.now(), d}]).slice(-6);
+  if (RT.connected && RT.wch && RT.wready) try { RT.wch.trigger('client-fx', d); } catch (e) {}
+}
+// on rejoue l'effet à la place de l'autre joueur, sans dégâts (les dégâts restent calculés chez lui)
+function mpAsRemote(R, d, fn) {
+  const sv = [player.pos, player.rot, player.riding];
+  player.pos = new THREE.Vector3(d.x != null ? d.x : R.x, 0, d.z != null ? d.z : R.z); player.rot = d.r != null ? d.r : R.rot; player.riding = false;
+  try { fn(); } catch (e) {} finally { player.pos = sv[0]; player.rot = sv[1]; player.riding = sv[2]; }
+}
+function mpFxIn(id, d) {
+  const R = MP.remotes.get(id); if (!R || !d || !d.i || d.i <= (R.fxSeen || 0)) return;
+  R.fxSeen = d.i; R.fxAt = performance.now();
+  const near = Math.hypot(R.x - player.pos.x, R.z - player.pos.z) < 30;
+  if (d.k === 'atk') {
+    const w = WEAPONS[d.w]; if (!w) return;
+    R.st = d.st || 'slashR'; R.atkT = 0; R.trot = d.r; R.rot = d.r;
+    const delay = (ATK_DUR[R.st] || 0.3) * (ATK_HIT[R.st] || 0.4) * 1000;
+    setTimeout(() => { if (MP.remotes.get(id) !== R) return; const nr = Math.hypot(R.x - player.pos.x, R.z - player.pos.z) < 30; mpAsRemote(R, d, () => mpAtkFx(w, d, nr)); }, delay);
+  } else if (d.k === 'sp') {
+    R.trot = d.r; R.rot = d.r; R.st = 'staff'; R.atkT = 0;
+    if (near) sfx('special', 0.1);
+    mpAsRemote(R, d, () => mpSpecialFx(d));
+  }
+}
+function mpAtkFx(w, d, near) {
+  const style = d.st, col = d.c != null ? d.c : 0xffffff;
+  if (near) sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing', 0.08);
+  if (w.type === 'melee' || w.type === 'book') {
+    if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range); else slashArc(style, w.range, w.arc, col);
+    if (style === 'chop' || style === 'overhead') { const f = forward(), px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); }
+  } else {
+    const f = forward(), start = player.pos.clone().add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(f, 0.9), nm = norm(w.name);
+    let m;
+    if (style === 'staff') m = makeOrb(w.color);
+    else if (style === 'gun' && /arbalete|sarbacane|harpon/.test(nm)) m = makeArrow(w.color, w.glow);
+    else if (style === 'gun') { m = makeBullet(w.effect === 'pull' ? w.color : 0xffe27a); muzzleFlash(start, f); }
+    else if (/fronde/.test(nm)) m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshLambertMaterial({color: 0x8a8a96}));
+    else m = makeArrow(w.color, w.effect === 'pull' || w.glow);
+    mpShot(m, start, f, (w.speed || 30) * 0.9);
+  }
+}
+// projectile pour le décor seulement : il avance tout droit puis disparaît
+function mpShot(m, start, dir, dist, rot) {
+  m.position.copy(start); m.rotation.y = rot != null ? rot : player.rot; scene.add(m);
+  const end = start.clone().addScaledVector(dir, dist);
+  fxs.push({mesh: m, mat: {}, life: 0.8, max: 0.8, upd: p => { m.position.lerpVectors(start, end, p); }});
+}
+function mpSpecialFx(d) {
+  const px = player.pos.x, pz = player.pos.z, c = d.c || 0xffffff, t = d.t;
+  if (t === 'shock' || t === 'heal') { if (d.rr) spRing(px, pz, d.rr, c, 0.45); if (t === 'heal') spRing(px, pz, 4, c, 0.6); }
+  else if (t === 'pull') spRing(px, pz, d.rr, c, 0.6, true);
+  else if (t === 'breath') {
+    const r = d.rr || 10, cone = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, r, 14, 1, true), new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false}));
+    const g = new THREE.Group(); cone.rotation.x = -Math.PI / 2; cone.position.z = r / 2; g.add(cone);
+    g.position.set(px, 1.4, pz); g.rotation.y = player.rot; scene.add(g);
+    fxs.push({mesh: g, mat: cone.material, life: 0.45, max: 0.45, upd: p => { cone.material.opacity = 0.6 * (1 - p); g.scale.setScalar(0.6 + p * 0.5); }});
+  } else if (t === 'charge') spRing(px, pz, 2.5, c, 0.3);
+  else if (t === 'volley') {
+    const n = d.n || 1;
+    for (let i = 0; i < n; i++) {
+      const a = d.ci ? player.rot + i / n * Math.PI * 2 : player.rot + (n > 1 ? (i - (n - 1) / 2) * 0.18 : 0), dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(n === 1 ? 0.45 : 0.3, 0), new THREE.MeshBasicMaterial({color: c}));
+      mpShot(m, new THREE.Vector3(px, 1.6, pz).addScaledVector(dir, 1), dir, 26 * 0.8, a);
+    }
+  } else if (t === 'bolt') (d.b || []).forEach(([x, z]) => spBeam(x, z, c));
+  else if (t === 'disc') {
+    const w = WEAPONS.disque, m = makeDiscMesh((w && w.color) || c), f = forward(), start = new THREE.Vector3(px, 1.2, pz), far = start.clone().addScaledVector(f, 14);
+    m.scale.setScalar(1.4); m.position.copy(start); scene.add(m);
+    fxs.push({mesh: m, mat: {}, life: 1.6, max: 1.6, upd: p => { const k = p < 0.5 ? p * 2 : (1 - p) * 2; m.position.lerpVectors(start, far, k); m.rotation.y += 0.5; }});
+  }
+  if (d.h && t !== 'heal') dmgNum(player.pos, '+soin', '#7ee0a1', 2.6);
 }
 function mpFighterIds() { const rd = MP.arena && MP.arena.round; return rd && rd.status === 'fighting' ? new Set(rd.fighters.filter(f => f.alive).map(f => f.id)) : new Set(); }
 function mpLabel(R) {
@@ -3500,9 +3608,20 @@ function mpFrame(dt) {
     if (!R.p) return;
     R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
     let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
-    R.h.g.position.set(R.x, 0, R.z); R.h.g.rotation.y = R.rot;
-    walkAnim(R.h, time, Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m ? 1 : 0);
-    if (R.swing > 0) { R.swing -= dt; R.h.armR.rotation.x = -2.4 * Math.sin(Math.max(0, R.swing) / 0.3 * Math.PI); }
+    R.root.position.set(R.x, 0, R.z); R.root.rotation.y = R.rot;
+    const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
+    h.g.position.set(0, moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0, 0);
+    walkAnim(h, time, moving ? 1 : 0); h.armL.rotation.z = h.armR.rotation.z = 0;
+    const attacking = R.atkT < 1;
+    if (attacking) { R.atkT = Math.min(1, R.atkT + dt / (ATK_DUR[R.st] || 0.3)); poseAttack(R.st, R.atkT, h, false); }
+    else { h.armR.rotation.x = lerp(h.armR.rotation.x, -0.3 + (moving ? Math.sin(time * 10) * 0.5 : 0), 0.3); h.torso.rotation.y = lerp(h.torso.rotation.y, 0, 0.3); h.torso.rotation.x = lerp(h.torso.rotation.x, 0, 0.3); h.head.rotation.x = 0; }
+    if (R.wm) {
+      const ud = R.wm.userData; R.wk = lerp(R.wk, wristTarget(attacking, R.atkT, R.st), attacking ? 0.6 : 0.25);
+      R.wm.rotation.x = lerp(ud.rest, ud.strike, R.wk);
+      if ((ud.kind === 'spear' || ud.kind === 'staff') && !attacking) { h.armL.rotation.x = -0.75; h.armL.rotation.z = -0.25; }
+      if ((ud.kind === 'gun' || ud.kind === 'axe') && !attacking) h.armR.rotation.x = Math.min(h.armR.rotation.x, -0.45);
+      if (ud.kind === 'book' && !attacking) h.armL.rotation.x = -1.0;
+    }
     if (R.bubbleT > 0) { R.bubbleT -= dt; if (R.bubbleT <= 0) { R.bubble = ''; mpLabel(R); } }
   });
 }
@@ -3513,7 +3632,7 @@ const mpRound = () => MP.arena && MP.arena.round;
 const mpInFight = () => { const rd = mpRound(); return !!(MP.on && W && W.arena && rd && rd.status === 'fighting' && rd.me && rd.me.entered && rd.me.alive && performance.now() >= MP.startAt); };
 function mpHitRemote(R, dmg) {
   api('POST', '/mp/arena/hit', {to: R.p.id, dmg: Math.max(1, Math.min(1e9, Math.round(dmg)))}).catch(() => {});
-  dmgNum(R.h.g.position, Math.round(dmg), '#ffe27a', 2.4); sparks(R.h.g.position.clone().setY(1.2), 0xffe27a, 8, 0);
+  dmgNum(R.root.position, Math.round(dmg), '#ffe27a', 2.4); sparks(R.root.position.clone().setY(1.2), 0xffe27a, 8, 0);
 }
 function mpMeleeHits(w, id, style) {
   if (!mpInFight()) return; const alive = mpFighterIds();
@@ -5468,7 +5587,8 @@ function mountSpecial() {
   }
   if (player.hug) return;
   if (player.spCd > 0) { toast(`${sp.name} : encore ${Math.ceil(player.spCd)} s`); return; }
-  if (sp.type === 'disc') { if (!DISC.out) { throwDisc(); player.spCd = SP_CD.disc; } else discReturn(); updateSpBtn(); return; }
+  if (sp.type === 'disc') { if (!DISC.out) { throwDisc(); player.spCd = SP_CD.disc; mpFx({k: 'sp', t: 'disc', c: sp.color}); } else discReturn(); updateSpBtn(); return; }
+  let boltAt = null;
   player.spCd = SP_CD[sp.type]; player.combatT = 4; sfx('special');
   const base = spBase() * (sp.mult || 0), f = forward(), px = player.pos.x, pz = player.pos.z;
   if ((IS_TOUCH || !mouse.active) && !fpv) { const t = nearestEnemy(14); if (t) { player.rot = Math.atan2(t.pos.x - px, t.pos.z - pz); f.copy(forward()); } }
@@ -5501,7 +5621,9 @@ function mountSpecial() {
     const targets = alive.filter(e => e.pos.distanceTo(player.pos) < 15).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos)).slice(0, sp.n);
     if (!targets.length) dmgNum(player.pos, 'aucune cible', '#c9cfe6', 3);
     targets.forEach(e => { spBeam(e.pos.x, e.pos.z, sp.color); spHit(e, base, sp.fx); });
+    boltAt = targets.map(e => [+e.pos.x.toFixed(1), +e.pos.z.toFixed(1)]);
   }
+  mpFx({k: 'sp', t: sp.type, c: sp.color, rr: sp.r, n: sp.n, ci: sp.circle ? 1 : 0, h: sp.heal ? 1 : 0, b: boltAt});
   if (sp.heal) { S.hp = Math.min(maxHp(), S.hp + maxHp() * sp.heal); dmgNum(player.pos, '+soin', '#7ee0a1', 2.6); if (sp.type === 'heal') spRing(px, pz, 4, sp.color, 0.6); }
   toast(sp.name + ' !', '#' + new THREE.Color(sp.color).getHexString());
   updateSpBtn();
@@ -5833,6 +5955,7 @@ function attack() {
   if (style === 'staff') staffCharge(w.color);
   // le coup part au bon moment de l'animation
   player.pending = {t: ATK_DUR[style] * ATK_HIT[style], fn: () => releaseAttack(id, w, style)}; MP.atk = (MP.atk + 1) % 1000;
+  mpFx({k: 'atk', st: style, w: id, c: w.type === 'book' ? 0xb48cff : (S.enchants[id] ? new THREE.Color(ENCHANTS[S.enchants[id]].color).getHex() : (w.glow ? w.color : 0xffffff))});
 }
 function releaseAttack(id, w, style) {
   sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing');
@@ -7831,8 +7954,7 @@ function update(dt) {
 }
 const sm = (t, a, b) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 let wristK = 0, bowDraw = 0;
-function poseWeapon(attacking, t, st) {
-  if (!weaponMesh) return; const ud = weaponMesh.userData; weaponMesh.visible = !DISC.out; // le disque lancé n'est plus dans la main
+function wristTarget(attacking, t, st) {
   let wk = 0;
   if (attacking) {
     if (/slash|overhead|chop/.test(st)) wk = sm(t, 0.22, 0.42) * (1 - sm(t, 0.6, 1));
@@ -7841,6 +7963,11 @@ function poseWeapon(attacking, t, st) {
     else if (st === 'staff') wk = sm(t, 0, 0.2) * (1 - sm(t, 0.7, 1)); // l'orbe reste en haut quand le bâton est levé
     else if (st === 'bow') wk = sm(t, 0, 0.25) * (1 - sm(t, 0.65, 1)); // l'arc se redresse face à la cible
   }
+  return wk;
+}
+function poseWeapon(attacking, t, st) {
+  if (!weaponMesh) return; const ud = weaponMesh.userData; weaponMesh.visible = !DISC.out; // le disque lancé n'est plus dans la main
+  const wk = wristTarget(attacking, t, st);
   wristK = lerp(wristK, wk, attacking ? 0.6 : 0.25);
   weaponMesh.rotation.x = lerp(ud.rest, ud.strike, wristK);
   if (ud.kind === 'bow') {
@@ -7853,8 +7980,9 @@ function poseWeapon(attacking, t, st) {
   if ((ud.kind === 'gun' || ud.kind === 'axe') && !attacking && !player.riding) P.armR.rotation.x = Math.min(P.armR.rotation.x, -0.45);
 }
 // poses d'attaque : préparation -> frappe -> retour
-function poseAttack(st, t) {
-  const A = P.armR, L = P.armL, T = P.torso; let ax = -0.3, az = 0, ty = 0, tx = 0, lx = null, gz = 0, gy = 0;
+function poseAttack(st, t, h, riding) {
+  h = h || P; if (riding === undefined) riding = player.riding;
+  const A = h.armR, L = h.armL, T = h.torso; let ax = -0.3, az = 0, ty = 0, tx = 0, lx = null, gz = 0, gy = 0;
   const w = sm(t, 0, 0.3), k = sm(t, 0.3, 0.55), r = sm(t, 0.55, 1);
   const seq = (a, b, c) => lerp(lerp(lerp(a, b, w), c, k), a, r);
   if (st === 'slashR') { ax = seq(-0.3, -1.2, -1.45); az = seq(0, 1.35, -0.75); ty = seq(0, 0.65, -0.7); }
@@ -7866,7 +7994,7 @@ function poseAttack(st, t) {
   else if (st === 'staff') { const raise = sm(t, 0, 0.38), cast = sm(t, 0.38, 0.55), back = sm(t, 0.6, 1); ax = lerp(lerp(lerp(-0.3, -2.8, raise), -1.55, cast), -0.3, back); lx = lerp(lerp(-0.3, -0.9, raise), -0.3, back); tx = lerp(lerp(0, -0.12, raise), 0.15, cast) * (1 - back); }
   else if (st === 'book') { const up = sm(t, 0, 0.25), back = sm(t, 0.6, 1); ax = lerp(lerp(-0.3, -1.35, up), -0.3, back); lx = lerp(lerp(-0.3, -1.35, up), -0.3, back); gy = Math.sin(t * Math.PI) * 0.18; }
   A.rotation.x = ax; A.rotation.z = az; T.rotation.y = ty; T.rotation.x = tx; if (lx !== null) L.rotation.x = lx;
-  P.g.position.z = gz; if (!player.riding) P.g.position.y += gy; P.head.rotation.x = -tx * 0.5;
+  h.g.position.z = gz; if (!riding) h.g.position.y += gy; h.head.rotation.x = -tx * 0.5;
 }
 function loop(now) {
   requestAnimationFrame(loop);
@@ -7937,9 +8065,10 @@ const VERSIONS = [
   ['1.51', 'Boîte de réception « Demandes d’ami reçues » dans Multijoueur'],
   ['1.52', 'Correction : envoyer et accepter les demandes d’ami ne bloque plus'],
   ['1.53', 'Amis : pseudo trouvé même avec un accent ou un espace, suggestions, bouton « Ajouter en ami » sur les joueurs de la session'],
-  ['1.54', 'Pioche, hache, pelle et épées tenues dans le bon sens : la lame vers l’avant']
+  ['1.54', 'Pioche, hache, pelle et épées tenues dans le bon sens : la lame vers l’avant'],
+  ['1.55', 'Multijoueur : les autres joueurs voient ta tenue en entier (chapeau, accessoires, transformation), tes coups et tes attaques spéciales']
 ];
-const GAME_VERSION = '1.54'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.55'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
