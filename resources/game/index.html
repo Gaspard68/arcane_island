@@ -4682,6 +4682,7 @@ function buildPart(id) {
   const p = nextPart(); if (!p || p.id !== id || !W.baseIsle) return;
   if (!canBuild(p)) { toast('Il manque des ressources'); return; }
   Object.entries(p.cost).forEach(([k, n]) => resTake(k, n)); S.house[id] = true;
+  if (houseDone() === HOUSE_PAID_COLORS_LVL) { houseKeepColors(); setTimeout(() => toast(`Maison niveau ${HOUSE_PAID_COLORS_LVL} : tes couleurs actuelles sont gardées, les autres couleurs s’achètent maintenant ${HOUSE_EDIT_PRICE} $`, '#ffc933'), 1500); }
   const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot;
   const c = new THREE.Vector3(0, 2, -11); for (let i = 0; i < 6; i++) setTimeout(() => { sparks(c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 4)), 0xffe27a, 10, 1); puff(c.x + (Math.random() - 0.5) * 6, c.z + (Math.random() - 0.5) * 4, 0xd9c9a0); }, i * 90);
   camShake = Math.max(camShake, 0.15);
@@ -4717,8 +4718,13 @@ function houseOwned() {
   ROOM_ORDER.forEach(r => { const d = ROOMS[r], IN = rooms[r]; ['wall', 'floor', 'rug'].forEach(k => { o[`ic:${k}:${IN[k]}`] = 1; }); d.def.forEach(k => o[`f:${r}:${k}`] = 1); Object.keys(IN.furn).forEach(k => { if (IN.furn[k]) o[`f:${r}:${k}`] = 1; }); });
   return o;
 }
-const houseOwns = key => !!houseOwned()[key];
-function houseBuy(key, what) { if (houseOwns(key)) return true; if (!payHouse(what)) return false; houseOwned()[key] = 2; return true; }
+// couleurs gratuites tant que la maison n'a pas atteint le niveau 5 (5 étapes construites), payantes ensuite
+const HOUSE_PAID_COLORS_LVL = 5;
+const colorsFree = () => houseDone() < HOUSE_PAID_COLORS_LVL;
+const houseOwns = key => (/^(ec|ic):/.test(key) && colorsFree()) || !!houseOwned()[key];
+// au passage du niveau 5 : les couleurs en place deviennent possédées (les autres seront à acheter)
+function houseKeepColors() { const o = houseOwned(), ST = houseStyle(), rooms = houseRooms(); Object.keys(HOUSE_COLORS).forEach(k => { if (ST[k] != null) o[`ec:${k}:${ST[k]}`] = o[`ec:${k}:${ST[k]}`] || 1; }); ROOM_ORDER.forEach(r => ['wall', 'floor', 'rug'].forEach(k => { o[`ic:${k}:${rooms[r][k]}`] = o[`ic:${k}:${rooms[r][k]}`] || 1; })); }
+function houseBuy(key, what) { if (/^(ec|ic):/.test(key) && colorsFree()) return true; if (houseOwns(key)) return true; if (!payHouse(what)) return false; houseOwned()[key] = 2; return true; }
 const lockMark = own => own ? '' : `<span style="position:absolute;right:-6px;top:-8px;background:#ffc933;color:#1d2340;border:2px solid var(--ink);border-radius:8px;font-size:10px;font-weight:800;padding:0 3px;line-height:14px">${HOUSE_EDIT_PRICE}$</span>`;
 function payHouse(what) {
   if (MP.visit) { toast('Tu es chez quelqu’un : tu ne peux pas modifier sa maison', '#ff9a8b'); return false; }
@@ -6137,7 +6143,7 @@ function runCommand(raw) {
     checkQuest('grimoire'); refreshQuests(); if (W.mg) buildWorld(worldId);
     log(`Les ${Object.keys(MINIGAMES).length} mini-jeux sont réussis 2 fois.${S.done.grimoire ? '' : ` Grimoire du Néant : il faut encore le niveau 200 (tu es niveau ${S.level}).`}`, '#7ee0a1'); toast('Tous les mini-jeux sont terminés !', '#7ee0a1'); } }
   else if (c === '/maisonfinie' || c === '/finirmaison') { if (ok()) {
-    HOUSE_PARTS.forEach(p2 => { S.house[p2.id] = true; });
+    HOUSE_PARTS.forEach(p2 => { S.house[p2.id] = true; }); houseKeepColors();
     if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
     if (panelOpen === 'build') renderPanel();
     log(`Maison terminée : les ${HOUSE_PARTS.length} étapes sont construites.`, '#7ee0a1'); toast('Ta maison est terminée !', '#7ee0a1'); } }
@@ -7271,7 +7277,7 @@ function renderPanel() {
     if (S.house.murs) {
       const ST = houseStyle();
       if (S.house.porte) h += `<button class="btn" data-act="hdecoin" style="margin:6px 0">Décorer l’intérieur</button>`;
-      h += `<b>Personnaliser ta maison</b><small><b>Achète chaque couleur et chaque décoration une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les gratuitement quand tu veux. Celles marquées <b>${HOUSE_EDIT_PRICE}$</b> ne sont pas encore achetées. Renommer coûte ${HOUSE_EDIT_PRICE} $. Tu as <b>${fmtG(S.gold)} $</b>.</small>`;
+      h += `<b>Personnaliser ta maison</b><small>${colorsFree() ? `<b>Couleurs gratuites</b> jusqu’au niveau ${HOUSE_PAID_COLORS_LVL} de la maison (tu es au niveau ${houseDone()}) ; ensuite, chaque couleur s’achète ${HOUSE_EDIT_PRICE} $. ` : ''}<b>Achète chaque ${colorsFree() ? '' : 'couleur et chaque '}décoration une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les gratuitement quand tu veux. Celles marquées <b>${HOUSE_EDIT_PRICE}$</b> ne sont pas encore achetées. Renommer coûte ${HOUSE_EDIT_PRICE} $. Tu as <b>${fmtG(S.gold)} $</b>.</small>`;
       h += `<div class="item"><label for="hName"><b>Nom de la maison</b></label><div class="row" style="gap:6px"><input id="hName" maxlength="28" value="${(ST.name || '').replace(/"/g, '&quot;')}" placeholder="Maison de ${account || 'l’invité'}" style="flex:1;min-width:0;height:40px;border:3px solid var(--ink);border-radius:10px;padding:0 8px;font:inherit" data-enter="#hNameGo"><button class="btn" id="hNameGo" data-act="hname">Renommer</button></div></div>`;
       Object.entries(HOUSE_COLORS).forEach(([k, [label, cols]]) => {
         if ((k === 'upper' && !S.house.etage) || (k === 'roof' && !S.house.toit) || (k === 'door' && !S.house.porte)) return;
@@ -7338,7 +7344,7 @@ function renderPanel() {
     title.textContent = 'Décorer ta maison';
     const rooms = houseRooms(); if (!ROOMS[decoRoom]) decoRoom = 'salon';
     const IN = rooms[decoRoom], RD = ROOMS[decoRoom];
-    h += `<small><b>Achète chaque couleur et chaque meuble une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les ou range-les gratuitement quand tu veux. Une couleur achetée sert dans toutes les pièces. Tu as <b>${fmtG(S.gold)} $</b>. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
+    h += `<small>${colorsFree() ? `<b>Couleurs gratuites</b> jusqu’au niveau ${HOUSE_PAID_COLORS_LVL} de la maison (tu es au niveau ${houseDone()}) ; ensuite, chaque couleur s’achète ${HOUSE_EDIT_PRICE} $. ` : ''}<b>Achète chaque ${colorsFree() ? '' : 'couleur et chaque '}meuble une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les ou range-les gratuitement quand tu veux.${colorsFree() ? '' : ' Une couleur achetée sert dans toutes les pièces.'} Tu as <b>${fmtG(S.gold)} $</b>. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:6px">${ROOM_ORDER.map(r => `<button class="btn ${r === decoRoom ? '' : 'alt'}" style="padding:6px 12px" data-act="iroom" data-k="${r}" aria-pressed="${r === decoRoom}">${ROOMS[r].name}</button>`).join('')}</div>`;
     h += `<b>${RD.name}</b>`;
     Object.entries(INSIDE_COLORS).forEach(([k, [label, cols]]) => { h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => { const own = houseOwns(`ic:${k}:${c}`); return `<button class="pfpic" style="position:relative;width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="istyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${IN[k] === c}">${lockMark(own)}</button>`; }).join('')}</div></div>`; });
@@ -8404,9 +8410,10 @@ const VERSIONS = [
   ['1.65', 'Les tenues de Goku et de Vegeta coûtent 1 500 $'],
   ['1.66', 'Maison : on achète une fois chaque couleur, décoration et meuble (100 $), puis on les change gratuitement'],
   ['1.67', 'Commandes /enleverargent100 et /enleverpower100 (ou /argent-100 et /power-100) pour enlever de l’argent ou de la force'],
-  ['1.68', 'Maison : toutes les couleurs sont payantes (100 $), même celles de départ ; seules les couleurs en place sont gardées']
+  ['1.68', 'Maison : toutes les couleurs sont payantes (100 $), même celles de départ ; seules les couleurs en place sont gardées'],
+  ['1.69', 'Maison : couleurs gratuites jusqu’au niveau 5 de la maison, payantes (100 $) à partir du niveau 5']
 ];
-const GAME_VERSION = '1.68'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.69'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
