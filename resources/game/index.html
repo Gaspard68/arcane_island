@@ -1092,6 +1092,97 @@ BOAT_DESTS.splice(BOAT_DESTS.indexOf('hub_celeste'), 0, 'hub_info');
 QUESTS.code = {name: 'Le Sabre du code source', desc: 'Vaincre 2 IA rebelles (Code Source).', target: 'ia', count: 2, reward: 'sabre_code'};
 Object.assign(MINIGAMES, {debug: {name: 'Chasse aux bugs', type: 'catch', color: '#39ff88'}, binaire: {name: 'Code binaire', type: 'memory'}});
 QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.minTitan = 10; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
+/* =========================================================
+   UNIVERS ARCANE (1.93) : l'Île Arcane et ses 10 mondes magiques (niveaux 120 → 230)
+   ========================================================= */
+const NEW_MOBS_ARC = [
+  // Bibliothèque Infinie
+  ['livrevolant', 'Grimoire volant', 'ray', 0x8b3a3a, 1.0, 190, 30, 3.4, {}, 2.0, {mana: 3}, 'universe', ['Pages tranchantes', 'volley', {n: 7, circle: true, mult: 1.6}]],
+  ['golempapier', 'Golem de parchemin', 'humanoid', 0xe8dcc0, 1.4, 240, 32, 2.4, {accent: 0x8b5a2b}, 1.6, {xp: 1.4}, null, ['Tempête de feuilles', 'shock', {r: 8, mult: 1.8, fx: 'slow'}]],
+  ['gardienlivres', 'Gardien des archives', 'humanoid', 0x3a2a20, 2.0, 420, 40, 2, {accent: 0xffc933}, 1.4, {armor: 0.55, xp: 1.3}, null, ['Silence absolu', 'pull', {r: 10, mult: 2.4, fx: 'root'}]],
+  // Jardin des Runes
+  ['esprune', 'Esprit runique', 'jelly', 0x7fd6ff, 1.1, 210, 32, 3.2, {}, 1.9, {mana: 4}, 'universe', ['Rune de givre', 'bolt', {n: 5, mult: 2.2, fx: 'slow'}]],
+  ['serpentrune', 'Serpent runique', 'worm', 0x3fbf7a, 1.3, 230, 33, 3.2, {}, 2.0, {dmg: 1.3}, null, ['Morsure gravée', 'charge', {mult: 2.6, fx: 'burn'}]],
+  ['colosserune', 'Colosse runique', 'humanoid', 0x6b6f80, 2.2, 460, 42, 1.9, {accent: 0x7fd6ff}, 1.3, {armor: 0.5}, null, ['Séisme runique', 'shock', {r: 11, mult: 2.7, fx: 'lift'}]],
+  // Tour des Mages
+  ['apprenti', 'Apprenti mage', 'humanoid', 0x5a4ab8, 1.1, 220, 34, 2.8, {accent: 0xffc933}, 1.7, {mana: 3, xp: 1.3}, null, ['Boule de feu', 'volley', {n: 1, mult: 3.0, fx: 'burn'}]],
+  ['familier', 'Familier ailé', 'bird', 0x1d1d28, 1.0, 200, 33, 3.8, {}, 2.2, {}, 'all', ['Plongeon nocturne', 'charge', {mult: 2.4}]],
+  ['magenoir', 'Mage noir', 'humanoid', 0x1d1430, 1.8, 480, 44, 2.4, {accent: 0xb48cff}, 1.6, {dmg: 1.8}, null, ['Malédiction', 'bolt', {n: 7, mult: 2.6, fx: 'blind'}]],
+  // Lac de Mana
+  ['elementaire', 'Élémentaire de mana', 'blob', 0x5fb7ff, 1.3, 260, 35, 2.6, {}, 1.7, {mana: 5, regen: 0.03}, null, ['Vague de mana', 'shock', {r: 9, mult: 2.0, fx: 'push'}]],
+  ['raiemana', 'Raie de mana', 'ray', 0x5ff0ff, 1.3, 240, 34, 3.6, {}, 2.2, {mana: 3}, 'all', ['Éclair aquatique', 'bolt', {n: 5, mult: 2.4, fx: 'slow'}]],
+  ['hydremana', 'Hydre de mana', 'dragon', 0x2f6fd9, 1.9, 520, 46, 2.8, {}, 2.0, {dmg: 1.6, regen: 0.02}, 'all', ['Triple souffle', 'breath', {r: 12, mult: 2.9, fx: 'slow'}]],
+  // Forêt Astrale
+  ['cerfastral', 'Cerf astral', 'quad', 0xc9bfff, 1.3, 270, 36, 3.6, {}, 2.3, {xp: 1.3}, null, ['Bond céleste', 'charge', {mult: 2.6, fx: 'lift'}]],
+  ['feuastral', 'Feu follet astral', 'jelly', 0xffe27a, 0.9, 220, 34, 3.4, {}, 2.0, {gold: 1.6}, 'universe', ['Étoiles filantes', 'volley', {n: 9, circle: true, mult: 1.6}]],
+  ['arbreastral', 'Arbre astral', 'tree', 0x5a4ab8, 2.0, 560, 46, 1.4, {}, 1.2, {armor: 0.5, regen: 0.03}, null, ['Racines d’étoiles', 'shock', {r: 11, mult: 2.6, fx: 'root'}]],
+  // Désert du Sablier
+  ['scarabetemps', 'Scarabée du temps', 'beetle', 0xd9b27a, 1.1, 260, 36, 3, {}, 1.8, {ore: 2}, null, ['Sable figé', 'shock', {r: 8, mult: 2.0, fx: 'root'}]],
+  ['sphinxtemps', 'Sphinx du temps', 'quad', 0xc9a26a, 1.6, 320, 39, 2.8, {}, 2.0, {xp: 1.5}, null, ['Énigme éternelle', 'pull', {r: 10, mult: 2.4, fx: 'blind'}]],
+  ['gardientemps', 'Gardien du Sablier', 'humanoid', 0xffc933, 2.1, 600, 48, 2.2, {accent: 0x3a2a20}, 1.5, {armor: 0.5, dmg: 1.5}, null, ['Arrêt du temps', 'shock', {r: 12, mult: 2.8, fx: 'root'}]],
+  // Cristallerie Arcanique
+  ['golemcristal', 'Golem de cristal', 'humanoid', 0xb48cff, 1.6, 340, 40, 2.2, {accent: 0xffffff}, 1.5, {armor: 0.55, ore: 2}, null, ['Éclats prismatiques', 'volley', {n: 8, circle: true, mult: 1.9}]],
+  ['araigneecristal', 'Araignée de cristal', 'beetle', 0xff7ad9, 1.2, 300, 40, 3.4, {}, 2.0, {dmg: 1.3}, null, ['Toile de cristal', 'pull', {r: 9, mult: 2.2, fx: 'root'}]],
+  ['dragoncristal', 'Dragon de cristal', 'dragon', 0x9fdcff, 2.0, 640, 50, 3, {}, 2.2, {dmg: 1.9, armor: 0.7}, 'all', ['Souffle de diamant', 'breath', {r: 13, mult: 3.1, fx: 'slow'}]],
+  // Labyrinthe des Illusions
+  ['miroir', 'Double miroir', 'ghost', 0xdff4ff, 1.2, 320, 42, 3.2, {}, 1.9, {xp: 1.5}, 'universe', ['Reflet trompeur', 'bolt', {n: 6, mult: 2.4, fx: 'blind'}]],
+  ['chimere', 'Chimère', 'quad', 0x8b3a6a, 1.7, 380, 44, 3.2, {}, 2.2, {dmg: 1.5}, null, ['Trois têtes', 'breath', {r: 11, mult: 2.7, fx: 'burn'}]],
+  ['illusionniste', 'Grand Illusionniste', 'humanoid', 0x5a1a6a, 2.0, 660, 52, 2.4, {accent: 0xff9ad9}, 1.6, {dmg: 1.8, xp: 1.4}, null, ['Mille illusions', 'volley', {n: 12, circle: true, mult: 2.0, fx: 'blind'}]],
+  // Nexus du Vide
+  ['devoreur', 'Dévoreur du vide', 'octo', 0x2a1440, 1.5, 400, 46, 2.6, {}, 1.8, {dmg: 1.5}, null, ['Étreinte du néant', 'pull', {r: 11, mult: 2.6, fx: 'root'}]],
+  ['oeilvide', 'Œil du vide', 'blob', 0x1d1d28, 1.3, 360, 45, 2.8, {}, 1.8, {mana: 4, xp: 1.4}, 'universe', ['Regard du néant', 'bolt', {n: 6, mult: 2.6, fx: 'slow'}]],
+  ['seigneurvide', 'Seigneur du vide', 'spiky', 0x4b3a86, 2.2, 720, 55, 2.2, {}, 1.8, {dmg: 2.0, armor: 0.6}, 'all', ['Effondrement', 'shock', {r: 13, mult: 3.0, fx: 'lift'}]],
+  // Sanctum de l'Archimage
+  ['chevaliersort', 'Chevalier ensorcelé', 'humanoid', 0x8d93a8, 1.6, 440, 50, 2.6, {accent: 0xb48cff}, 1.6, {armor: 0.55, dmg: 1.4}, null, ['Lame runique', 'charge', {mult: 3.0, fx: 'burn'}]],
+  ['phenixarcane', 'Phénix arcanique', 'bird', 0xff6bff, 1.5, 420, 50, 3.8, {}, 2.4, {regen: 0.04, dmg: 1.5}, 'all', ['Renaissance', 'heal', {heal: 0.5, r: 8, mult: 2.0, fx: 'burn'}]],
+  ['archimage', 'Archimage', 'humanoid', 0xb48cff, 2.3, 900, 60, 2.4, {accent: 0xffc933}, 1.8, {dmg: 2.4, mana: 5, xp: 1.6}, 'all', ['Apocalypse arcanique', 'bolt', {n: 10, mult: 3.4, fx: 'lift', heal: 0.2}]]
+];
+NEW_MOBS_ARC.forEach(([id, name, shape, color, size, hp, dmg, speed, opts, ms, fx, fly, sp]) => {
+  ENEMIES[id] = Object.assign({name, shape, color, size, hp, dmg, speed, h: +(H_BASE[shape] * size).toFixed(1)}, opts);
+  MOUNTS[id] = {name, speed: ms, seat: SEAT_BASE[shape], perk: perkText(fx, fly, ms), fx};
+  if (fly) MOUNTS[id].fly = fly;
+  SPECIALS[id] = Object.assign({name: sp[0], type: sp[1], color}, sp[2]);
+});
+ORES.arcanite = {name: 'Arcanite', color: 0xb48cff};
+Object.assign(WEAPONS, {
+  epee_runique: {name: 'Épée runique', type: 'melee', icon: 'sword', dmg: 720, range: 3.4, arc: 2.2, cd: 0.38, color: 0x9fdcff, uni: 'arcane', price: 70000, ore: {arcanite: 6}, glow: true},
+  baton_arcane: {name: 'Bâton arcanique', type: 'staff', icon: 'staff', dmg: 640, mana: 14, cd: 0.5, speed: 26, color: 0xb48cff, effect: 'slow', uni: 'arcane', price: 60000, ore: {arcanite: 6}},
+  arc_astral: {name: 'Arc astral', type: 'bow', icon: 'bow', dmg: 650, cd: 0.3, speed: 48, color: 0xffe27a, uni: 'arcane', price: 65000, ore: {arcanite: 6}, glow: true},
+  hache_runique: {name: 'Hache runique', type: 'melee', icon: 'axe', dmg: 820, range: 3.0, arc: 2.0, cd: 0.6, color: 0xb48cff, uni: 'arcane', price: 60000, ore: {arcanite: 5}},
+  sceptre_archimage: {name: 'Sceptre de l’Archimage', type: 'staff', icon: 'staff', dmg: 1400, mana: 16, cd: 0.45, speed: 30, color: 0xff6bff, glow: true, quest: true}
+});
+ENCHANTS.arcanique = {name: 'Arcanique', uni: 'arcane', desc: '+60 % de dégâts', price: 60000, ore: {arcanite: 4}, color: '#b48cff'};
+Object.assign(THEMES, {
+  arcane_hub: {ground: 0x3a2f6a, sand: 0x2a2250, sea: 0x1a1240, sky: 0x2a1f5a, fam: 'arcane', v: 'hub', dim: true},
+  bibliotheque: {ground: 0x5a3a2a, sand: 0x3a2618, sea: 0x1a1020, sky: 0x2a1a20, fam: 'arcane', v: 'bibliotheque', dim: true, fog: [30, 110]},
+  runes: {ground: 0x4a8a5a, sand: 0x3a6a48, sea: 0x2a5a7a, sky: 0x7ab0c8, fam: 'arcane', v: 'runes'},
+  tour: {ground: 0x4a4a6a, sand: 0x3a3a52, sea: 0x1a1a3a, sky: 0x3a3a6a, fam: 'arcane', v: 'tour', dim: true},
+  mana: {ground: 0x2f5a8a, sand: 0x5fb7ff, sea: 0x5ff0ff, sky: 0x5f8ad9, fam: 'arcane', v: 'mana'},
+  astrale: {ground: 0x3a2a6a, sand: 0x2a1f50, sea: 0x0b0a24, sky: 0x0b0a24, fam: 'arcane', v: 'astrale', space: true},
+  sablier: {ground: 0xe0c08a, sand: 0xf0d8a8, sea: 0xc9a26a, sky: 0xffd9a0, fam: 'arcane', v: 'sablier'},
+  cristallerie: {ground: 0x6a5a8a, sand: 0x8a7ab0, sea: 0x2a1f50, sky: 0x8a7ab0, fam: 'arcane', v: 'cristallerie'},
+  illusions: {ground: 0x8a6a9a, sand: 0xc9b0d8, sea: 0xff9ad9, sky: 0xd8b0e8, fam: 'arcane', v: 'illusions'},
+  nexus: {ground: 0x1d1430, sand: 0x140c24, sea: 0x05030c, sky: 0x05030c, fam: 'arcane', v: 'nexus', dim: true, space: true},
+  sanctum: {ground: 0x2a2250, sand: 0xffc933, sea: 0x1a1240, sky: 0x3a2f6a, fam: 'arcane', v: 'sanctum', dim: true}
+});
+Object.assign(WORLDS, {
+  hub_arcane: {name: 'Île Arcane', uni: 'arcane', hub: true, theme: 'arcane_hub', R: 38, req: 120},
+  bibliotheque: {name: 'Bibliothèque Infinie', uni: 'arcane', theme: 'bibliotheque', R: 48, lvl: [120, 135], req: 120, enemies: ['livrevolant', 'golempapier'], extra: {gardienlivres: 3}, tame: 'livrevolant', ore: 'arcanite'},
+  runes: {name: 'Jardin des Runes', uni: 'arcane', theme: 'runes', R: 48, lvl: [130, 145], req: 130, enemies: ['esprune', 'serpentrune'], extra: {colosserune: 3}, tame: 'esprune', ore: 'arcanite', mg: 'runesjumelles'},
+  tour: {name: 'Tour des Mages', uni: 'arcane', theme: 'tour', R: 48, lvl: [140, 155], req: 140, enemies: ['apprenti', 'familier'], extra: {magenoir: 3}, tame: 'familier', ore: 'arcanite'},
+  mana: {name: 'Lac de Mana', uni: 'arcane', theme: 'mana', R: 48, lvl: [150, 165], req: 150, enemies: ['elementaire', 'raiemana'], extra: {hydremana: 2}, tame: 'raiemana', ore: 'arcanite'},
+  astrale: {name: 'Forêt Astrale', uni: 'arcane', theme: 'astrale', R: 48, lvl: [160, 175], req: 160, enemies: ['cerfastral', 'feuastral'], extra: {arbreastral: 3}, tame: 'cerfastral', ore: 'arcanite', mg: 'constellation'},
+  sablier: {name: 'Désert du Sablier', uni: 'arcane', theme: 'sablier', R: 48, lvl: [170, 185], req: 170, enemies: ['scarabetemps', 'sphinxtemps'], extra: {gardientemps: 2}, tame: 'sphinxtemps', ore: 'arcanite'},
+  cristallerie: {name: 'Cristallerie Arcanique', uni: 'arcane', theme: 'cristallerie', R: 48, lvl: [180, 195], req: 180, enemies: ['golemcristal', 'araigneecristal'], extra: {dragoncristal: 2}, tame: 'araigneecristal', ore: 'arcanite'},
+  illusions: {name: 'Labyrinthe des Illusions', uni: 'arcane', theme: 'illusions', R: 48, lvl: [190, 205], req: 190, enemies: ['miroir', 'chimere'], extra: {illusionniste: 2}, tame: 'chimere', ore: 'arcanite'},
+  nexus: {name: 'Nexus du Vide', uni: 'arcane', theme: 'nexus', R: 48, lvl: [200, 215], req: 200, enemies: ['devoreur', 'oeilvide'], extra: {seigneurvide: 2}, tame: 'oeilvide', ore: 'arcanite'},
+  sanctum: {name: 'Sanctum de l’Archimage', uni: 'arcane', theme: 'sanctum', R: 48, lvl: [210, 230], req: 210, enemies: ['chevaliersort', 'phenixarcane'], extra: {archimage: 2}, tame: 'phenixarcane', ore: 'arcanite'}
+});
+UNIVERSES.arcane = {name: 'Univers Arcane', hub: 'hub_arcane', portals: ['bibliotheque', 'runes', 'tour', 'mana', 'astrale', 'sablier', 'cristallerie', 'illusions', 'nexus', 'sanctum']};
+BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'hub_arcane');
+QUESTS.archimage = {name: 'Le Sceptre de l’Archimage', desc: 'Vaincre 2 Archimages (Sanctum de l’Archimage).', target: 'archimage', count: 2, reward: 'sceptre_archimage'};
+Object.assign(MINIGAMES, {runesjumelles: {name: 'Runes jumelles', type: 'pairs', color: '#b48cff'}, constellation: {name: 'Constellation', type: 'dots', color: '#ffe27a'}});
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
 const ICONS = {
   disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
@@ -2221,6 +2312,7 @@ const OUTFITS = {
   shadow:   {name: 'Cape des ombres', shirt: 0x2a1f3a, pants: 0x1d1528, arms: 0x2a1f3a, gloves: 0x1d1528, hair: false},
   meca:     {name: 'Bleu de mécanicien', shirt: 0x5b6282, pants: 0x3a3f5a, arms: 0x5b6282, gloves: 0x8b5a2b, hair: true},
   cyber:    {name: 'Tenue de hackeur', shirt: 0x1d1d28, pants: 0x14141c, arms: 0x1d1d28, gloves: 0x39ff88, hair: false},
+  arcane:   {name: 'Robe d’arcaniste', shirt: 0x2a2a6a, pants: 0x1d1d4a, arms: 0x2a2a6a, gloves: 0xffc933, hair: true},
   candy:    {name: 'Tenue gourmande', shirt: 0xff9ac0, pants: 0xffffff, arms: null, gloves: null, hair: false},
   knight:   {name: 'Armure de chevalier', shirt: 0xc9cfda, pants: 0x8d93a8, arms: 0xc9cfda, gloves: 0x8d93a8, hair: false},
   // tenues personnalisées : elles remplacent la tenue de base
@@ -2247,6 +2339,7 @@ function outfitFor(w) {
   if (u === 'meca') return 'meca';
   if (u === 'sucre') return 'candy';
   if (u === 'info') return 'cyber';
+  if (u === 'arcane') return 'arcane';
   return 'base';
 }
 /* tenues payantes : la tenue de base est gratuite, les autres coûtent 250 $ */
@@ -2413,6 +2506,11 @@ function applyOutfit(key) {
     [-1, 1].forEach(k => acc(T, box(0.3, 0.92, 0.05, 0x8b5a2b), k * 0.3, 0, 0.29)); acc(T, box(0.92, 0.92, 0.05, 0x8b5a2b), 0, 0, -0.29);
     acc(T, box(0.5, 0.2, 0.08, 0xc0392b), 0, 0.42, 0.3); acc(T, box(0.94, 0.1, 0.58, 0x3a2a20), 0, -0.42, 0); acc(T, box(0.2, 0.14, 0.06, 0xffc933), 0, -0.42, 0.3);
     legs.forEach(l => acc(l, box(0.36, 0.34, 0.38, 0x6b4a2e), 0, -0.56, 0.02));
+  } else if (key === 'arcane') { // chapeau pointu étoilé, robe longue, rune lumineuse
+    acc(H, box(1.2, 0.05, 1.2, 0x2a2a6a), 0, 0.4, 0); acc(H, box(0.72, 0.34, 0.72, 0x2a2a6a), 0, 0.58, 0); acc(H, box(0.5, 0.34, 0.5, 0x2a2a6a), 0, 0.9, 0); acc(H, box(0.28, 0.34, 0.28, 0x2a2a6a), 0, 1.2, 0);
+    acc(H, box(0.74, 0.08, 0.74, 0xffc933), 0, 0.45, 0); [[0.15, 0.62, 0.37], [-0.1, 0.9, 0.26], [0.05, 1.2, 0.15]].forEach(([x2, y2, z2]) => acc(H, box(0.08, 0.08, 0.04, 0xb48cff, {emissive: 0x5a3a90}), x2, y2, z2));
+    acc(T, cyl(0.56, 0.8, 0.95, 0x2a2a6a, null, 10), 0, -0.85, 0); acc(T, box(0.3, 0.3, 0.05, 0xb48cff, {emissive: 0x5a3a90}), 0, 0.15, 0.29); acc(T, box(0.94, 0.1, 0.58, 0xffc933), 0, -0.3, 0);
+    [-1, 1].forEach(k => acc(T, box(0.08, 0.92, 0.05, 0xffc933), k * 0.3, 0, 0.29));
   } else if (key === 'heros') {
     const cape = acc(T, box(1.0, 1.7, 0.06, 0xc0392b), 0, -0.3, -0.32); cape.rotation.x = 0.12;
     acc(T, box(0.98, 0.12, 0.6, 0xc0392b), 0, 0.42, 0);
@@ -4380,6 +4478,7 @@ const HUB_STYLE = {
   dino: {plaza: 0xb09a6a, inner: 0xd98a2a, glow: true, dock: 'boat', names: ['Tailleur de silex', 'Chamane des os', 'Paléontologue — quêtes', 'Enclos des dinos']},
   meca: {plaza: 0x9a9080, inner: 0x5ff0ff, glow: true, dock: 'air', names: ['Mécanicienne', 'Inventeur fou', 'Ingénieur — quêtes', 'Garage des montures']},
   info: {plaza: 0x1d2340, inner: 0x5ff0ff, glow: true, dock: 'space', names: ['Technicienne — forge', 'Hackeuse — enchantements', 'IA guide — quêtes', 'Garage numérique']},
+  arcane: {plaza: 0x2a2250, inner: 0xb48cff, glow: true, dock: 'air', names: ['Forgeronne runique', 'Enchanteur des arcanes', 'Archiviste — quêtes', 'Écurie des familiers']},
   enfer: {plaza: 0x3a2020, inner: 0xff4d2a, glow: true, dock: 'boat', names: ['Forgeron des enfers', 'Démoniste', 'Ange déchu — quêtes', 'Écurie infernale']}
 };
 function addParticles(rand, n, color, size, mode, spread) {
@@ -4578,6 +4677,77 @@ function decoFamily2(T, rand, avoid) {
       for (let i = 0; i < 10; i++) { const p = spot(10, R - 3), h2 = 5 + rand() * 6; glowBox(p.x, p.z, 1.2, h2, 1.2, 0x050805, 0x39ff88); }
       addParticles(rand, 700, 0x39ff88, 0.22, 'fall');
     }
+  } else if (T.fam === 'arcane') {
+    // décor magique : cercles de runes, livres volants, tours de mages, cristaux, orbes, sabliers, miroirs, failles du vide
+    const runeCircle = (x, z, r2, col) => { const g = new THREE.Group(); g.position.set(x, 0.06, z); const ring = new THREE.Mesh(new THREE.RingGeometry(r2 * 0.86, r2, 40), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.75, side: THREE.DoubleSide})); ring.rotation.x = -Math.PI / 2; g.add(ring); const inner = new THREE.Mesh(new THREE.RingGeometry(r2 * 0.5, r2 * 0.56, 6), ring.material); inner.rotation.x = -Math.PI / 2; g.add(inner); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, gl = B(r2 * 0.12, 0.02, r2 * 0.24, col, {basic: true}); gl.position.set(Math.cos(a) * r2 * 0.72, 0.01, Math.sin(a) * r2 * 0.72); gl.rotation.y = -a; g.add(gl); } worldGroup.add(g); const ph = rand() * 6; animated.push(t => { g.rotation.y = t * 0.25 + ph; ring.material.opacity = 0.5 + Math.sin(t * 2 + ph) * 0.25; }); return g; };
+    const orb = (x, y, z, col, s) => { const o = SPH(s || 0.4, col, {basic: true}, 12, 8); add(o, x, y, z); const g = glowSprite(col, (s || 0.4) * 6); g.position.set(x, y, z); worldGroup.add(g); const ph = rand() * 6; animated.push(t => { o.position.y = y + Math.sin(t * 1.4 + ph) * 0.35; g.position.y = o.position.y; }); return o; };
+    const book = (x, y, z) => { const g = new THREE.Group(); const cv = B(0.7, 0.12, 0.5, [0x8b1a1a, 0x2f5fa8, 0x3f8a5a, 0x5a1a6a][Math.floor(rand() * 4)]); g.add(cv); const pg = B(0.62, 0.14, 0.44, 0xf2ead2); pg.position.y = 0.01; g.add(pg); g.position.set(x, y, z); worldGroup.add(g); const ph = rand() * 6; animated.push(t => { g.position.y = y + Math.sin(t * 1.2 + ph) * 0.4; g.rotation.y = t * 0.4 + ph; g.rotation.z = Math.sin(t * 2 + ph) * 0.2; }); };
+    const shelf = (x, z, rot) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; const fr = B(3.4, 4.4, 0.9, 0x5a3a22); fr.position.y = 2.2; g.add(fr); for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) { const bk = B(0.3, 0.75, 0.6, [0x8b1a1a, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x5a1a6a][(r * 3 + i) % 5]); bk.position.set(-1.35 + i * 0.38, 0.55 + r * 1.02, 0.2); g.add(bk); } worldGroup.add(g); colliders.push({x, z, r: 1.6}); };
+    const tower = (x, z, h2, col) => { const t1 = CYL(1.6, 2, h2, col || 0x5a5a7a, 10); add(t1, x, h2 / 2, z); const roof = mesh(new THREE.ConeGeometry(2.3, 3.2, 10), 0x3b2a66); add(roof, x, h2 + 1.6, z); const tip = SPH(0.3, 0xffc933, {basic: true}); add(tip, x, h2 + 3.3, z); for (let k = 0; k < 4; k++) { const w = B(0.4, 0.7, 0.1, 0xffe27a, {basic: true}); const a = k / 4 * Math.PI * 2; w.position.set(x + Math.sin(a) * 1.85, h2 * 0.65, z + Math.cos(a) * 1.85); w.rotation.y = a; worldGroup.add(w); } colliders.push({x, z, r: 2.1}); };
+    const spire = (x, z, h2, col) => { const c2 = add(mesh(new THREE.OctahedronGeometry(0.8, 0), col, {basic: true, transparent: true, opacity: 0.85}), x, h2 * 0.5, z); c2.scale.set(1, h2 / 1.6, 1); c2.rotation.y = rand() * 3; const g = glowSprite(col, h2 * 0.9); g.position.set(x, h2 * 0.5, z); worldGroup.add(g); colliders.push({x, z, r: 0.8}); };
+    const stone = (x, z, col) => { const s2 = add(B(1.1, 2.6 + rand() * 1.4, 0.6, 0x6b6f80), x, 1.4, z); s2.rotation.y = rand() * 3; const gl = B(0.5, 0.5, 0.05, col, {basic: true}); gl.position.set(0, 0.3, 0.31); s2.add(gl); colliders.push({x, z, r: 0.8}); };
+    const hourglass = (x, z, s2) => { const g = new THREE.Group(); g.position.set(x, 0, z); [0, 1].forEach(k => { const c = mesh(new THREE.ConeGeometry(1.4 * s2, 2.2 * s2, 12), 0xdff4ff, {transparent: true, opacity: 0.45}); c.position.y = (k ? 3.3 : 1.1) * s2; c.rotation.x = k ? 0 : Math.PI; g.add(c); }); const sand = mesh(new THREE.ConeGeometry(1.0 * s2, 1.3 * s2, 12), 0xe8c86a); sand.position.y = 0.65 * s2; g.add(sand); [-1, 1].forEach(k => { const p = CYL(0.12 * s2, 0.12 * s2, 4.6 * s2, 0x8b5a2b, 6); p.position.set(k * 1.5 * s2, 2.2 * s2, 0); g.add(p); }); const top = B(3.4 * s2, 0.25 * s2, 1 * s2, 0x8b5a2b); top.position.y = 4.5 * s2; g.add(top); worldGroup.add(g); colliders.push({x, z, r: 1.4 * s2}); };
+    const mirror = (x, z, rot) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; const fr = B(2.4, 3.6, 0.2, 0xffc933); fr.position.y = 1.8; g.add(fr); const gl = B(2.1, 3.3, 0.22, 0xdff4ff, {shininess: 160, specular: 0xffffff}); gl.position.y = 1.8; g.add(gl); worldGroup.add(g); colliders.push({x, z, r: 1.2}); };
+    const rift = (x, z, r2) => { const d = new THREE.Mesh(new THREE.CircleGeometry(r2, 24), new THREE.MeshBasicMaterial({color: 0x05030c})); d.rotation.x = -Math.PI / 2; add(d, x, 0.05, z); const ring = new THREE.Mesh(new THREE.TorusGeometry(r2, 0.12, 6, 32), new THREE.MeshBasicMaterial({color: 0xb48cff})); ring.rotation.x = -Math.PI / 2; add(ring, x, 0.08, z); const ph = rand() * 6; animated.push(t => { ring.scale.setScalar(1 + Math.sin(t * 2 + ph) * 0.06); }); colliders.push({x, z, r: r2 * 0.8}); };
+    const floatRock = (x, y, z, s2) => { const r2 = add(mesh(new THREE.DodecahedronGeometry(s2, 0), 0x2a2240), x, y, z); const ph = rand() * 6; animated.push(t => { r2.position.y = y + Math.sin(t * 0.8 + ph) * 0.6; r2.rotation.y = t * 0.2 + ph; }); };
+    if (v === 'hub') {
+      for (let i = 0; i < 4; i++) { const p = spot(18, R - 5); tower(p.x, p.z, 7 + rand() * 4); }
+      for (let i = 0; i < 5; i++) { const p = spot(15, R - 3); runeCircle(p.x, p.z, 2 + rand(), [0xb48cff, 0x7fd6ff, 0xffc933][i % 3]); }
+      for (let i = 0; i < 10; i++) { const p = spot(14, R - 2); orb(p.x, 2.5 + rand() * 2, p.z, [0xb48cff, 0x7fd6ff, 0xff9ad9, 0xffe27a][i % 4]); }
+      addParticles(rand, 180, 0xb48cff, 0.22, 'rise');
+    } else if (v === 'bibliotheque') {
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < 0.3) continue; shelf(Math.cos(a) * (R - 6), Math.sin(a) * (R - 6), -a - Math.PI / 2); }
+      for (let i = 0; i < 10; i++) { const p = spot(10, R - 9); shelf(p.x, p.z, rand() * 3); }
+      for (let i = 0; i < 24; i++) { const p = spot(6, R - 3); book(p.x, 2 + rand() * 4, p.z); }
+      for (let i = 0; i < 12; i++) { const p = spot(8, R - 3); const c = CYL(0.12, 0.12, 0.6, 0xf2ead2, 6); add(c, p.x, 0.3, p.z); const fl = glowSprite(0xffd27a, 1.2); fl.position.set(p.x, 0.75, p.z); worldGroup.add(fl); }
+      addParticles(rand, 120, 0xffe27a, 0.16, 'fall');
+    } else if (v === 'runes') {
+      for (let i = 0; i < 18; i++) { const p = spot(9, R - 2); stone(p.x, p.z, [0x7fd6ff, 0x3fbf7a, 0xb48cff][i % 3]); }
+      for (let i = 0; i < 6; i++) { const p = spot(12, R - 4); runeCircle(p.x, p.z, 2.5 + rand() * 1.5, [0x7fd6ff, 0x3fbf7a][i % 2]); }
+      for (let i = 0; i < 10; i++) { const p = spot(9, R - 2); tree(p.x, p.z, 0.8 + rand() * 0.4, 'round', rand); }
+      addParticles(rand, 140, 0x7fd6ff, 0.2, 'rise');
+    } else if (v === 'tour') {
+      tower(0, -R * 0.45, 18, 0x4a4a6a); runeCircle(0, -R * 0.45 + 6, 4, 0xb48cff);
+      for (let i = 0; i < 5; i++) { const p = spot(14, R - 6); tower(p.x, p.z, 6 + rand() * 5, 0x5a5a7a); }
+      for (let i = 0; i < 14; i++) { const p = spot(9, R - 2); orb(p.x, 2 + rand() * 3, p.z, [0xff6a2a, 0x5ff0ff, 0xb48cff][i % 3], 0.35); }
+      addParticles(rand, 160, 0xffc933, 0.2, 'rise');
+    } else if (v === 'mana') {
+      for (let i = 0; i < 8; i++) { const p = spot(10, R - 5), r2 = 2.5 + rand() * 3; const pool = new THREE.Mesh(new THREE.CircleGeometry(r2, 24), M(0x5ff0ff, {basic: true, transparent: true, opacity: 0.85})); pool.rotation.x = -Math.PI / 2; add(pool, p.x, 0.05, p.z); const g = glowSprite(0x5ff0ff, r2 * 2); g.position.set(p.x, 0.6, p.z); worldGroup.add(g); colliders.push({x: p.x, z: p.z, r: r2 * 0.7}); }
+      for (let i = 0; i < 12; i++) { const p = spot(9, R - 2); spire(p.x, p.z, 2 + rand() * 3, 0x5fb7ff); }
+      for (let i = 0; i < 10; i++) { const p = spot(9, R - 2); orb(p.x, 2.5, p.z, 0x9fe8ff, 0.3); }
+      addParticles(rand, 220, 0x5ff0ff, 0.2, 'rise');
+    } else if (v === 'astrale') {
+      for (let i = 0; i < 18; i++) { const p = spot(9, R - 2); tree(p.x, p.z, 0.9 + rand() * 0.6, rand() < 0.5 ? 'pine' : 'round', rand); }
+      for (let i = 0; i < 14; i++) { const p = spot(9, R - 2); const st = add(mesh(new THREE.OctahedronGeometry(0.35, 0), 0xffe27a, {basic: true}), p.x, 3 + rand() * 4, p.z); const ph = rand() * 6, y0 = st.position.y; animated.push(t => { st.rotation.y = t + ph; st.position.y = y0 + Math.sin(t + ph) * 0.4; }); const g = glowSprite(0xffe27a, 1.6); g.position.copy(st.position); worldGroup.add(g); }
+      for (let i = 0; i < 4; i++) { const p = spot(12, R - 4); runeCircle(p.x, p.z, 2.5, 0xc9bfff); }
+      addParticles(rand, 300, 0xffffff, 0.18, 'fall');
+    } else if (v === 'sablier') {
+      hourglass(0, -R * 0.45, 2.2);
+      for (let i = 0; i < 6; i++) { const p = spot(12, R - 5); hourglass(p.x, p.z, 0.8 + rand() * 0.6); }
+      for (let i = 0; i < 12; i++) { const p = spot(9, R - 2), h2 = 2 + rand() * 4; const col = CYL(0.6, 0.7, h2, 0xd9c99a, 10); add(col, p.x, h2 / 2, p.z); colliders.push({x: p.x, z: p.z, r: 0.7}); }
+      for (let i = 0; i < 10; i++) { const p = spot(9, R - 2); const dune = SPH(2 + rand() * 2, 0xe8c88a); dune.scale.y = 0.3; add(dune, p.x, 0, p.z); }
+      addParticles(rand, 200, 0xe8c86a, 0.14, 'fall');
+    } else if (v === 'cristallerie') {
+      for (let i = 0; i < 30; i++) { const p = spot(8, R - 2); spire(p.x, p.z, 1.5 + rand() * 5, [0xb48cff, 0xff7ad9, 0x7fd6ff, 0xffe27a, 0x9fdcff][i % 5]); }
+      for (let i = 0; i < 4; i++) { const p = spot(12, R - 4); runeCircle(p.x, p.z, 3, 0xff7ad9); }
+      addParticles(rand, 200, 0xff9ad9, 0.2, 'rise');
+    } else if (v === 'illusions') {
+      for (let i = 0; i < 18; i++) { const p = spot(9, R - 3); mirror(p.x, p.z, rand() * 3); }
+      for (let i = 0; i < 10; i++) { const p = spot(9, R - 2); const cb = add(B(1, 1, 1, [0xff9ad9, 0xb48cff, 0x9fdcff][i % 3], {basic: true, transparent: true, opacity: 0.7}), p.x, 2.5, p.z); const ph = rand() * 6; animated.push(t => { cb.rotation.set(t + ph, t * 1.3, 0); cb.position.y = 2.5 + Math.sin(t + ph); cb.material.opacity = 0.4 + Math.sin(t * 2 + ph) * 0.3; }); }
+      for (let i = 0; i < 8; i++) { const p = spot(10, R - 3); const w = B(6, 3, 0.8, 0xc9b0d8); w.rotation.y = Math.floor(rand() * 4) * Math.PI / 2; add(w, p.x, 1.5, p.z); colliders.push({x: p.x, z: p.z, r: 1.4}); }
+      addParticles(rand, 180, 0xff9ad9, 0.2, 'rise');
+    } else if (v === 'nexus') {
+      for (let i = 0; i < 8; i++) { const p = spot(10, R - 4); rift(p.x, p.z, 1.8 + rand() * 2); }
+      for (let i = 0; i < 16; i++) { const p = spot(8, R - 2); floatRock(p.x, 3 + rand() * 5, p.z, 0.6 + rand() * 1.2); }
+      for (let i = 0; i < 10; i++) { const p = spot(9, R - 2); spire(p.x, p.z, 2 + rand() * 3, 0x4b3a86); }
+      addParticles(rand, 400, 0xb48cff, 0.2, 'fall');
+    } else {
+      // Sanctum : autel de l'Archimage, colonnes dorées, grands cercles de runes
+      const az = -R * 0.5; add(B(10, 1, 6, 0x3a2f6a), 0, 0.5, az); add(B(10.4, 0.2, 6.4, 0xffc933), 0, 1.05, az); runeCircle(0, az + 8, 6, 0xffc933); orb(0, 4, az, 0xff6bff, 0.9); colliders.push({x: 0, z: az, r: 4.5});
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < 0.3) continue; const x = Math.cos(a) * (R - 8), z = Math.sin(a) * (R - 8); const c = CYL(0.8, 0.9, 8, 0xe8dcc0, 10); add(c, x, 4, z); add(B(2, 0.5, 2, 0xffc933), x, 8.2, z); colliders.push({x, z, r: 0.9}); }
+      for (let i = 0; i < 4; i++) { const p = spot(12, R - 10); runeCircle(p.x, p.z, 3, 0xb48cff); }
+      addParticles(rand, 260, 0xffc933, 0.2, 'rise');
+    }
   } else if (T.fam === 'sanct') {
     for (let i = 0; i < 14; i++) { const p = spot(16, R - 2); tree(p.x, p.z, 0.8 + rand() * 0.6, rand() < 0.3 ? 'pine' : 'round', rand); }
     for (let i = 0; i < 4; i++) { const p = spot(16, R - 5); const pond = new THREE.Mesh(new THREE.CircleGeometry(2.5 + rand() * 2, 16), M(0x5fc8e6, {basic: true})); pond.rotation.x = -Math.PI / 2; add(pond, p.x, 0.04, p.z); }
@@ -4594,7 +4764,7 @@ function buildHub(rand, T) {
   // portails vers les mondes de cet univers
   const ids = UNIVERSES[W.uni].portals, n = ids.length;
   ids.forEach((wid, i) => {
-    const a = Math.PI + (i - (n - 1) / 2) * 0.48, d = 12;
+    const a = Math.PI + (i - (n - 1) / 2) * (n > 8 ? 0.42 : 0.48), d = n > 8 ? 14 : 12; // 10 portails sur l'Île Arcane
     const x = Math.sin(a) * d, z = Math.cos(a) * d;
     const w = WORLDS[wid], col = THEMES[w.theme].ground, lock = S.level < w.req;
     makePortal(x, z, col, w.name, lock ? `Niveau ${w.req} requis` : `Nv ${w.lvl[0]}–${w.lvl[1]}`, wid, lock);
@@ -6152,7 +6322,7 @@ function sellValue(id, L) {
 const canSell = () => W.hub || W.baseIsle;
 const POTION_SELL = {gold: 20, power: 5};
 // prix de revente des ressources (argent par unité)
-const ORE_PRICE = {sucre: 2, fer: 3.5, doublon: 4, mithril: 6, poussiere: 7, perle: 7.5, jade: 9, ambre: 10, rubis: 12.5, givrite: 15, fossile: 16, or: 17.5, titane: 20, ame: 22.5, cuivre: 27.5, cristal: 30, silicium: 32.5, etherite: 35, matiere: 45, astralite: 50, soufre: 60};
+const ORE_PRICE = {arcanite: 55, sucre: 2, fer: 3.5, doublon: 4, mithril: 6, poussiere: 7, perle: 7.5, jade: 9, ambre: 10, rubis: 12.5, givrite: 15, fossile: 16, or: 17.5, titane: 20, ame: 22.5, cuivre: 27.5, cristal: 30, silicium: 32.5, etherite: 35, matiere: 45, astralite: 50, soufre: 60};
 const fmtM = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', {maximumFractionDigits: 2});
 /* plus un minerai est rare (cher), plus il faut de coups pour casser son filon : de 2 à 8 coups */
 function oreHits(k) { const p = ORE_PRICE[k] || 5; return p <= 4 ? 2 : p <= 10 ? 3 : p <= 17.5 ? 4 : p <= 27.5 ? 5 : p <= 35 ? 6 : p <= 50 ? 7 : 8; }
@@ -7189,6 +7359,7 @@ function hitEnemy(e, w, wid, dir, mult, flat) {
     if (mult) d *= mult; // ex. disque : +10 % par rebond
     if (flat) d += flat * saiyanMult(); // ex. disque qui tourne autour d'un animal : +15 à chaque coup (× la transformation)
     if (ench === 'ionique') d *= 1.7;
+    if (ench === 'arcanique') d *= 1.6;
     if (ench === 'sucre') d *= 1.25;
     if (ench === 'predateur' && e.def.size >= 1.4) d *= 1.5;
     if (ench === 'enfer') d *= 1.3;
@@ -8748,7 +8919,7 @@ function wThumb(id, fallback) {
 function effDmg(id) {
   const w = WEAPONS[id]; if (!w) return 0; if (w.type === 'book') return Infinity;
   let d = w.dmg * wMult(id) * (mfx().dmg || 1) + levelBonus() + forceBonus(); d *= saiyanMult();
-  const en = S.enchants[id]; if (en === 'ionique') d *= 1.7; if (en === 'sucre') d *= 1.25; if (en === 'enfer') d *= 1.3;
+  const en = S.enchants[id]; if (en === 'ionique') d *= 1.7; if (en === 'arcanique') d *= 1.6; if (en === 'sucre') d *= 1.25; if (en === 'enfer') d *= 1.3;
   return Math.max(1, Math.round(d));
 }
 const effDmgTxt = id => { const d = effDmg(id); return d === Infinity ? '1 coup' : fmt(d) + ' dég.'; };
@@ -9244,9 +9415,10 @@ const VERSIONS = [
   ['1.89', 'Multijoueur : la tenue des autres joueurs ne peut plus disparaître quand leurs données sont trop grosses'],
   ['1.90', 'Multijoueur : les autres joueurs ont enfin les bonnes couleurs de tenue (avant, ils prenaient les couleurs de ta propre tenue)'],
   ['1.91', 'Multijoueur : on voit la monture des autres joueurs (même le Dragon Ancien), qui marche ou vole avec eux'],
-  ['1.92', 'Mobile : bouton « TP » dans la mine pour ouvrir le téléporteur']
+  ['1.92', 'Mobile : bouton « TP » dans la mine pour ouvrir le téléporteur'],
+  ['1.93', 'Nouvel univers : l’Île Arcane (niveau 120) et ses 10 mondes magiques, 30 monstres apprivoisables, l’arcanite, 4 armes, l’enchantement Arcanique, la Robe d’arcaniste, la quête de l’Archimage et 2 mini-jeux']
 ];
-const GAME_VERSION = '1.92'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.93'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -9545,6 +9717,7 @@ function musicFor() {
   if (W.baseIsle || W.interior) return 'village';
   const T = THEMES[W.theme] || {}, u = W.uni;
   if (T.water) return 'water';
+  if (u === 'arcane') return 'magic';
   if (u === 'info') return 'chip';
   if (T.space || u === 'cosmos') return 'space';
   if (u === 'sucre') return 'candy';
