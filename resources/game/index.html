@@ -3337,7 +3337,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -3440,7 +3440,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3454,7 +3454,7 @@ function rtStateIn(d, meta) {
   RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
   const R = MP.remotes.get(id);
   if (d.w && !WEAPONS[d.w] && d.wd && forgeBase(d.wd.b)) WEAPONS[d.w] = forgedDef(d.wd);
-  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
+  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && (R.ar || '') === (d.ar || '') && R.w === d.w) { Object.assign(R.p, d); R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
   else mpSyncRemotes();
 }
 // messages du chat et événements : ils peuvent arriver deux fois (WebSocket puis synchro HTTP), on ignore les doublons
@@ -3483,13 +3483,13 @@ function mpSyncRemotes() {
   MP.remotes.forEach((R, id) => { if (!ids.has(id)) { mpRemoveRemote(R); MP.remotes.delete(id); } });
   here.forEach(p => {
     let R = MP.remotes.get(p.id);
-    if (!R || R.o !== p.o || (R.ss || 0) !== (p.ss || 0)) {
+    if (!R || R.o !== p.o || (R.ss || 0) !== (p.ss || 0) || (R.ar || '') !== (p.ar || '')) {
       const keep = R ? {x: R.x, z: R.z, rot: R.rot, a: R.a, fx: R.fxSeen} : null;
       if (R) { mpRemoveRemote(R); MP.remotes.delete(p.id); }
       // copie complète du personnage : tenue, chapeau, cheveux, accessoires et transformation
-      const h = mpMakeHero(p.o, p.ss || 0), root = new THREE.Group(); root.add(h.g);
+      const h = mpMakeHero(p.o, p.ss || 0, p.ar || ''), root = new THREE.Group(); root.add(h.g);
       root.position.set(p.x, 0, p.z); root.userData.remote = true; worldGroup.add(root);
-      R = {h, root, o: p.o, ss: p.ss || 0, x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
+      R = {h, root, o: p.o, ss: p.ss || 0, ar: p.ar || '', x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
       R.label = addLabel(root, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
     R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
@@ -3501,13 +3501,15 @@ function mpSyncRemotes() {
   });
 }
 // copie du personnage local habillé avec la tenue (et la transformation) d'un autre joueur
-function mpMakeHero(key, ssj) {
+function mpMakeHero(key, ssj, ar) {
   if (!OUTFITS[key]) key = 'base';
   const prevKey = outfitKey, prevSsj = (S && S.ssj) || 0, r0 = running, need = key !== prevKey || ssj !== prevSsj;
   running = false;
   try {
     if (need) { if (S) S.ssj = ssj; outfitKey = null; applyOutfit(key); }
+    const mine = armorShown, swapAr = (ar || '') !== (mine || ''); if (swapAr) applyArmorLook(ar || '');
     const g = P.g.clone(true);
+    if (swapAr) applyArmorLook(mine);
     if (need) { if (S) S.ssj = prevSsj; outfitKey = null; if (prevKey) applyOutfit(prevKey); else { applyOutfit('base'); outfitKey = null; } }
     const pick = (n, par, cpar) => cpar.children[par.children.indexOf(n)];
     const h = {g, armL: pick(P.armL, P.g, g), armR: pick(P.armR, P.g, g), legL: pick(P.legL, P.g, g), legR: pick(P.legR, P.g, g), torso: pick(P.torso, P.g, g), head: pick(P.head, P.g, g)};
@@ -5734,7 +5736,7 @@ const FORGE_SPECIALS = {
   dague_c:   {name: 'Éclair tranchant', type: 'charge', mult: 2.2}
 };
 // mini-jeu : 5 coups de marteau ; la zone rétrécit et le curseur accélère à chaque coup
-const FG_WIDTH = [0.18, 0.15, 0.12, 0.1, 0.08], FG_PERIOD = [1.05, 0.92, 0.8, 0.7, 0.6];
+const FG_WIDTH = [0.24, 0.21, 0.18, 0.16, 0.14], FG_PERIOD = [1.35, 1.25, 1.15, 1.05, 0.95]; // 1.60 : zones plus larges, marteau plus lent
 // une arme forgée est rangée dans la sauvegarde (S.forged) et recréée dans WEAPONS au chargement
 function forgedDef(d) {
   const base = forgeBase(d.b) || WEAPONS.epee, m = FORGE_MATS[d.m] || FORGE_MATS.pierre;
@@ -5747,13 +5749,58 @@ function forgeCostTxt(m) { const c = m.cost; return [`${fmt(m.gold)} $`].concat(
 function forgeHave(m) { const c = m.cost; return Object.entries(c.ores || {}).map(([k, n]) => `${ORES[k].name} ${fmt(S.ores[k] || 0)}/${n}`).concat(Object.entries(c.res || {}).map(([k, n]) => `${resName(k)} ${fmt(S.res[k] || 0)}/${n}`)).join(' · '); }
 // on paie les matériaux, puis le mini-jeu commence ; fermer la forge en cours de route termine le mini-jeu tel quel
 function forgeStart(type, mat) {
-  const m = FORGE_MATS[mat], base = forgeBase(type); if (!m || !base || !FORGE_TYPES[type] || FORGE.game) return;
+  const armor = !!ARMOR_SLOTS[type];
+  const m = FORGE_MATS[mat], base = armor ? true : forgeBase(type); if (!m || !base || (!armor && !FORGE_TYPES[type]) || FORGE.game) return;
   if (CRYSTAL_ONLY[type] && mat !== 'cristalmine') { toast('Les armes en cristal se forgent avec les cristaux de la mine', '#ff9a8b'); return; }
   if (!forgeCostOk(m)) { toast('Il te manque des matériaux ou de l’argent', '#ff9a8b'); return; }
   S.gold -= m.gold; Object.entries(m.cost.res || {}).forEach(([k, n]) => S.res[k] -= n); Object.entries(m.cost.ores || {}).forEach(([k, n]) => S.ores[k] -= n);
   const nm = ($('#forgeName') && $('#forgeName').value || '').trim().replace(/[<>]/g, '').slice(0, 28);
-  FORGE.game = {type, mat, name: nm, i: 0, score: 0, hits: [], t0: performance.now(), zone: fgZone(0), last: null};
+  FORGE.game = {type, armor, mat, name: nm, i: 0, score: 0, hits: [], t0: performance.now(), zone: fgZone(0), last: null};
   persist(); renderPanel(); fgLoop();
+}
+/* ===== ARMURES forgées : casque, plastron, jambières, bottes ; chaque pièce réduit les dégâts reçus ===== */
+const ARMOR_SLOTS = {casque: 'Casque', plastron: 'Plastron', jambieres: 'Jambières', bottes: 'Bottes'};
+const ARMOR_RED = {pierre: 0.02, fer: 0.035, cristalmine: 0.05, mithril: 0.065, ambre: 0.08}; // par pièce ; arme parfaite : ×1,5
+const ARMOR_MAX = 0.6;
+const armorRed = a => Math.round((ARMOR_RED[a.m] || 0.02) * (a.x ? 1.5 : 1) * 1000) / 1000;
+function armorTotal() { let t = 0; Object.values(S.armor || {}).forEach(id => { const a = S.armors && S.armors[id]; if (a) t += armorRed(a); }); return Math.min(ARMOR_MAX, t); }
+// signature courte de l'armure portée (envoyée aux autres joueurs) : « casque:fer:1,plastron:cristalmine:0 »
+function armorSig() { return Object.keys(ARMOR_SLOTS).map(sl => { const a = S.armors && S.armor && S.armors[S.armor[sl]]; return a ? `${sl}:${a.m}:${a.x ? 1 : 0}` : ''; }).filter(Boolean).join(','); }
+function armorFromSig(sig) { const o = {}; (sig || '').split(',').forEach(x => { const [sl, m, xx] = x.split(':'); if (ARMOR_SLOTS[sl] && FORGE_MATS[m]) o[sl] = {m, x: xx === '1'}; }); return o; }
+let armorAcc = [], armorShown = null;
+// dessine l'armure sur le personnage local (par-dessus la tenue)
+function applyArmorLook(sig) {
+  if (sig === armorShown) return; armorShown = sig;
+  armorAcc.forEach(m => m.parent && m.parent.remove(m)); armorAcc = [];
+  const ar = armorFromSig(sig);
+  const matOf = a => { const m = FORGE_MATS[a.m], c = new THREE.Color(m.color);
+    return a.m === 'cristalmine' ? new THREE.MeshPhongMaterial({color: c, emissive: c.clone().multiplyScalar(a.x ? 0.6 : 0.4), specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.8, flatShading: true})
+      : new THREE.MeshPhongMaterial({color: c, emissive: a.x ? c.clone().multiplyScalar(0.25) : 0x000000, specular: 0xffffff, shininess: a.m === 'pierre' ? 10 : 80, flatShading: true}); };
+  const put = (par, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); armorAcc.push(m); return m; };
+  const gold = new THREE.MeshPhongMaterial({color: 0xffc933, emissive: 0x553300, shininess: 90, flatShading: true});
+  if (ar.casque) { const mt = matOf(ar.casque); put(P.head, 0.86, 0.36, 0.86, mt, 0, 0.3, 0); put(P.head, 0.86, 0.5, 0.12, mt, 0, 0.0, -0.39); [-1, 1].forEach(k => put(P.head, 0.1, 0.55, 0.8, mt, k * 0.42, 0.05, -0.02)); put(P.head, 0.12, 0.3, 0.06, mt, 0, -0.04, 0.42); if (ar.casque.x) put(P.head, 0.1, 0.22, 0.6, gold, 0, 0.58, -0.02); }
+  if (ar.plastron) { const mt = matOf(ar.plastron); put(P.torso, 0.98, 0.84, 0.64, mt, 0, 0.04, 0); [-1, 1].forEach(k => put(P.torso, 0.34, 0.18, 0.66, mt, k * 0.55, 0.42, 0)); if (ar.plastron.x) put(P.torso, 0.3, 0.3, 0.05, gold, 0, 0.12, 0.33).rotation.z = Math.PI / 4; }
+  if (ar.jambieres) { const mt = matOf(ar.jambieres); [P.legL, P.legR].forEach(l => put(l, 0.38, 0.4, 0.38, mt, 0, -0.26, 0)); }
+  if (ar.bottes) { const mt = matOf(ar.bottes); [P.legL, P.legR].forEach(l => { put(l, 0.38, 0.24, 0.46, mt, 0, -0.62, 0.05); if (ar.bottes.x) put(l, 0.4, 0.05, 0.48, gold, 0, -0.5, 0.05); }); }
+}
+const applyArmor = () => applyArmorLook(S ? armorSig() : '');
+function forgeArmorMake(slot, mat, score, nm0) {
+  const m = FORGE_MATS[mat]; if (!m || !ARMOR_SLOTS[slot]) return;
+  const boost = score >= FORGE_PERFECT, name = (nm0 || `${ARMOR_SLOTS[slot]} ${m.adj.m}`) + (boost ? ' ★' : '');
+  const id = 'arm_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  S.armors = S.armors || {}; S.armor = S.armor || {}; S.armors[id] = {s: slot, m: mat, n: name, x: boost ? 1 : 0};
+  const red = armorRed(S.armors[id]);
+  if (!S.armor[slot] || armorRed(S.armors[S.armor[slot]] || {m: 'pierre'}) < red) S.armor[slot] = id; // portée tout de suite si elle protège mieux
+  applyArmor(); sfx('mine'); setTimeout(() => sfx('crack'), 180); if (forgeFx) forgeFx(boost);
+  FORGE.result = {armor: id, score, boost};
+  toast(boost ? `★ Armure parfaite (${score}/100) ! ${name} : −${fmtPct(red)} de dégâts reçus` : `Tu as forgé : ${name} (−${fmtPct(red)} de dégâts reçus) — ${score}/100`, boost ? '#ffc933' : '#7ee0a1');
+  refreshHud(true); persist(); renderPanel();
+}
+const fmtPct = r => String(Math.round(r * 1000) / 10).replace('.', ',') + ' %';
+function armorWear(id) { const a = S.armors && S.armors[id]; if (!a) return; S.armor = S.armor || {}; S.armor[a.s] = S.armor[a.s] === id ? null : id; applyArmor(); persist(); renderPanel(); }
+function armorListHtml() {
+  const ids = Object.keys(S.armors || {}); if (!ids.length) return '<small>Pas encore d’armure : forge-en une à la forge de la Base (onglet Armures).</small>';
+  return `<small>Protection totale : <b>−${fmtPct(armorTotal())}</b> de dégâts reçus (maximum ${Math.round(ARMOR_MAX * 100)} %).</small><div class="grid">` + Object.keys(ARMOR_SLOTS).map(sl => ids.filter(id => S.armors[id].s === sl).map(id => { const a = S.armors[id], on = S.armor && S.armor[sl] === id; return `<div class="item" style="${on ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(FORGE_MATS[a.m].color).getHexString()}"></span> ${esc(a.n)}</b><small>${ARMOR_SLOTS[sl]} · −${fmtPct(armorRed(a))} de dégâts${a.x ? ' · <b style="color:#b8860b">parfaite</b>' : ''}</small><button class="btn ${on ? 'alt' : 'green'}" data-act="armwear" data-id="${id}" style="padding:4px 10px">${on ? 'Enlever' : 'Porter'}</button></div>`; }).join('')).join('') + '</div>';
 }
 function fgZone(i) { const w = FG_WIDTH[i]; return {c: w / 2 + 0.04 + Math.random() * (0.92 - w), w}; }
 function fgPos(G) { const u = ((performance.now() - G.t0) / 1000 / FG_PERIOD[G.i]) % 2; return u < 1 ? u : 2 - u; }
@@ -5766,8 +5813,8 @@ function fgLoop() {
 function fgStrike() {
   const G = FORGE.game; if (!G || G.i >= 5) return;
   const x = fgPos(G), d = Math.abs(x - G.zone.c), w = G.zone.w;
-  const pts = d <= w / 6 ? 20 : d <= w / 2 ? 14 : d <= w ? 6 : 0;
-  G.score += pts; G.hits.push(pts); G.last = pts === 20 ? 'Parfait !' : pts === 14 ? 'Bien' : pts === 6 ? 'Presque' : 'Raté';
+  const pts = d <= w / 5 ? 20 : d <= w / 2 ? 14 : d <= w ? 8 : 0;
+  G.score += pts; G.hits.push(pts); G.last = pts === 20 ? 'Parfait !' : pts === 14 ? 'Bien' : pts === 8 ? 'Presque' : 'Raté';
   sfx(pts ? 'mine' : 'hit', 0.02); if (forgeFx && pts >= 14) forgeFx(pts === 20);
   G.i++;
   if (G.i >= 5) { setTimeout(() => forgeFinish(), 350); renderPanel(); return; }
@@ -5775,7 +5822,7 @@ function fgStrike() {
 }
 function forgeFinish() {
   const G = FORGE.game; if (!G) return; FORGE.game = null;
-  forgeMake(G.type, G.mat, G.score, G.name);
+  if (G.armor) forgeArmorMake(G.type, G.mat, G.score, G.name); else forgeMake(G.type, G.mat, G.score, G.name);
 }
 function forgeMake(type, mat, score, nm0) {
   const m = FORGE_MATS[mat], base = forgeBase(type); if (!m || !base || !FORGE_TYPES[type]) return;
@@ -6409,6 +6456,7 @@ function hurtPlayer(dmg, src) {
   if (mgOpen) return; // invincible pendant un mini-jeu
   sfx('hurt', 0.12);
   if (mfx().armor) dmg *= mfx().armor;
+  dmg *= 1 - armorTotal(); // armure forgée
   if (player.hug) { player.hug = null; toast('Câlin interrompu !'); }
   dmg = Math.round(dmg); S.hp -= dmg; player.combatT = 4; player.hurtFlash = 0.2;
   dmgNum(player.pos, '-' + dmg, '#ff4d5e', 2.4);
@@ -7049,6 +7097,7 @@ function renderPanel() {
   } else if (panelOpen === 'bag') {
     title.textContent = 'Sac';
     h += `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opensell">Vendre des armes</button><small>${canSell() ? 'Marchand disponible ici.' : 'La vente se fait à la forge d’une île principale ou à la Base.'}</small></div>`;
+    h += '<b>Armures</b>' + armorListHtml();
     h += '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small><div class="grid">';
     S.weapons.forEach((id, i) => { const w = WEAPONS[id], en = S.enchants[id]; h += `<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? 'Tue tout en un coup' : wDmg(id) + ' dégâts'}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small><button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? 'En main' : 'Prendre'}</button>${combineBtns(id)}</div>`; });
     h += `</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${S.res.cristalmine ? ` · Cristal : <b>${fmt(S.res.cristalmine)}</b>` : ''}${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers et les cristaux de la mine, ou vente d’armes et de montures)</small>`;
@@ -7143,18 +7192,31 @@ function renderPanel() {
     }
   } else if (panelOpen === 'forge') {
     title.textContent = 'Forge — crée tes propres outils';
-    if (CRYSTAL_ONLY[FORGE.type]) FORGE.mat = 'cristalmine';
-    const ft = FORGE.type, fm = FORGE.mat, mt = FORGE_MATS[fm], bw = forgeBase(ft), G = FORGE.game;
+    if (CRYSTAL_ONLY[FORGE.type] && FORGE.kind !== 'armor') FORGE.mat = 'cristalmine';
+    const G = FORGE.game;
+    if (!G) h += `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ${FORGE.kind !== 'armor' ? '' : 'alt'}" data-act="forgekind" data-id="weapon">⚒ Armes et outils</button><button class="btn ${FORGE.kind === 'armor' ? '' : 'alt'}" data-act="forgekind" data-id="armor">🛡 Armures</button></div>`;
+    if (!G && FORGE.kind === 'armor') {
+      const sl = FORGE.slot || 'plastron', fm2 = FORGE.amat || 'fer', mt2 = FORGE_MATS[fm2], red = armorRed({m: fm2}), ok2 = forgeCostOk(mt2);
+      if (FORGE.result && FORGE.result.armor && S.armors[FORGE.result.armor]) { const r = FORGE.result, a = S.armors[r.armor]; h += `<div class="item" style="background:${r.boost ? '#fff1c2' : '#eef7ee'};border-width:3px"><b>${r.boost ? '★ Armure parfaite ! ' : ''}${esc(a.n)} — ${r.score}/100</b><small>−${fmtPct(armorRed(a))} de dégâts reçus${r.boost ? ' (+50 %)' : ` · il fallait ${FORGE_PERFECT} points pour une armure parfaite`}</small></div>`; }
+      h += `<small>Chaque pièce d’armure réduit les dégâts que tu reçois. Réussis le mini-jeu du marteau (${FORGE_PERFECT} points) pour une <b>armure parfaite ★ : +50 % de protection</b>. Une armure complète en ambre parfaite protège de ${Math.round(ARMOR_MAX * 100)} % au maximum.</small>`;
+      h += `<b>Pièce</b><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(ARMOR_SLOTS).map(([k, n]) => `<button class="btn ${k === sl ? '' : 'alt'}" data-act="forgeslot" data-id="${k}" aria-pressed="${k === sl}" style="padding:4px 12px">${n}</button>`).join('')}</div>`;
+      h += `<b>Matériau</b><div class="grid">${Object.entries(FORGE_MATS).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgeamat" data-id="${k}" aria-pressed="${k === fm2}" style="text-align:left;cursor:pointer;${k === fm2 ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · −${fmtPct(armorRed({m: k}))}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
+      h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>${ARMOR_SLOTS[sl]} ${mt2.adj.m}</b><small>Protection : <b>−${fmtPct(red)}</b> de dégâts reçus (ou <b>−${fmtPct(armorRed({m: fm2, x: 1}))}</b> si parfaite ★) · coût : ${forgeCostTxt(mt2)}</small>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgeargo" ${ok2 ? '' : 'disabled'}>Forger (mini-jeu)</button></div>${ok2 ? '' : '<small style="color:#b3261e">Il te manque des matériaux.</small>'}</div>`;
+      h += `<b>Tes armures</b>` + armorListHtml();
+      $('#panelBody').innerHTML = h; return;
+    }
+    const ft = FORGE.type, fm = FORGE.mat, mt = FORGE_MATS[fm], bw = forgeBase(ft);
     if (G) {
       const gm = FORGE_MATS[G.mat], z = G.zone;
-      h += `<div class="item" style="background:#2a2230;color:#fff;border-width:3px"><b style="color:#ffc933">Forge : ${FORGE_TYPES[G.type]} ${gm.adj.f} — coup ${Math.min(5, G.i + 1)} / 5</b><small style="color:#e8dcff">Frappe quand le marteau passe sur la zone verte (au centre jaune c’est parfait). Espace, Entrée ou le bouton. <b>${FORGE_PERFECT} points</b> = arme parfaite.</small>
+      h += `<div class="item" style="background:#2a2230;color:#fff;border-width:3px"><b style="color:#ffc933">Forge : ${G.armor ? ARMOR_SLOTS[G.type] + ' ' + gm.adj.m : FORGE_TYPES[G.type] + ' ' + gm.adj.f} — coup ${Math.min(5, G.i + 1)} / 5</b><small style="color:#e8dcff">Frappe quand le marteau passe sur la zone verte (au centre jaune c’est parfait). Espace, Entrée ou le bouton. <b>${FORGE_PERFECT} points</b> = ${G.armor ? 'armure' : 'arme'} parfaite.</small>
         <div id="fgBar" style="position:relative;height:46px;border:3px solid #ffc933;border-radius:10px;background:linear-gradient(90deg,#3a1d10,#8a3a12 50%,#3a1d10);overflow:hidden;margin:6px 0">
           <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w) * 100}%;width:${z.w * 200}%;background:rgba(255,201,51,.18)"></div>
           <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w / 2) * 100}%;width:${z.w * 100}%;background:#3fbf5a"></div>
-          <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w / 6) * 100}%;width:${z.w * 100 / 3}%;background:#ffe27a"></div>
+          <div style="position:absolute;top:0;bottom:0;left:${(z.c - z.w / 5) * 100}%;width:${z.w * 40}%;background:#ffe27a"></div>
           <div id="fgCur" style="position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 8px #fff;left:${fgPos(G) * 100}%"></div>
         </div>
-        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><button class="btn green" data-act="fgstrike" style="font-size:18px;padding:8px 22px">🔨 Frapper !</button><span style="font-weight:700">Score : ${G.score} / 100</span>${G.last ? `<span style="font-weight:700;color:${G.last === 'Raté' ? '#ff9a8b' : '#ffe27a'}">${G.last}</span>` : ''}<span>${G.hits.map(p => p === 20 ? '★' : p === 14 ? '●' : p === 6 ? '◐' : '✕').join(' ')}</span></div></div>`;
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><button class="btn green" data-act="fgstrike" style="font-size:18px;padding:8px 22px">🔨 Frapper !</button><span style="font-weight:700">Score : ${G.score} / 100</span>${G.last ? `<span style="font-weight:700;color:${G.last === 'Raté' ? '#ff9a8b' : '#ffe27a'}">${G.last}</span>` : ''}<span>${G.hits.map(p => p === 20 ? '★' : p === 14 ? '●' : p === 8 ? '◐' : '✕').join(' ')}</span></div></div>`;
       $('#panelBody').innerHTML = h; return;
     }
     if (FORGE.result && WEAPONS[FORGE.result.id]) { const r = FORGE.result, w = WEAPONS[r.id]; h += `<div class="item" style="background:${r.boost ? '#fff1c2' : '#eef7ee'};border-width:3px"><b>${r.boost ? '★ Arme parfaite ! ' : ''}${esc(w.name)} — ${r.score}/100</b><small>${fmt(w.dmg)} dégâts${r.boost ? ` · capacité <b>${esc(w.special.name)}</b> (touche G) · attaques 15 % plus rapides · 25 % de chance de minerais en double` : ` · il fallait ${FORGE_PERFECT} points pour une arme parfaite`}</small></div>`; }
@@ -7307,6 +7369,10 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'forgetype' || a === 'forgemat') { const nmEl = $('#forgeName'); if (nmEl) FORGE.name = nmEl.value; FORGE[a === 'forgetype' ? 'type' : 'mat'] = id; renderPanel(); return; }
   else if (a === 'forgego') { FORGE.result = null; forgeStart(FORGE.type, FORGE.mat); FORGE.name = ''; return; }
   else if (a === 'fgstrike') { fgStrike(); return; }
+  else if (a === 'forgekind') { FORGE.kind = id; FORGE.result = null; renderPanel(); return; }
+  else if (a === 'forgeslot' || a === 'forgeamat') { const nmEl = $('#forgeName'); if (nmEl) FORGE.name = nmEl.value; FORGE[a === 'forgeslot' ? 'slot' : 'amat'] = id; renderPanel(); return; }
+  else if (a === 'forgeargo') { FORGE.result = null; forgeStart(FORGE.slot || 'plastron', FORGE.amat || 'fer'); FORGE.name = ''; return; }
+  else if (a === 'armwear') { armorWear(id); return; }
   else if (a === 'delask') { delAsk = true; renderPanel(); return; }
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
@@ -8239,9 +8305,10 @@ const VERSIONS = [
   ['1.56', 'Le disque casse la pierre ; les cristaux de la mine se cassent (pioche ou disque) et donnent du cristal'],
   ['1.57', 'Forge dans la Base : fabrique tes outils et armes (pierre, fer, cristal, mithril, ambre), 30 % de chance d’une forge parfaite (+50 % de dégâts)'],
   ['1.58', 'Mini-jeu du marteau à la forge : arme parfaite si tu réussis (ou presque) — +50 % de dégâts, capacité spéciale, attaques plus rapides, 25 % de chance de minerais en double'],
-  ['1.59', 'Armes en cristal à la forge (arc, bâton, marteau, dague) avec les cristaux de la mine ; tout objet forgé en cristal a l’aspect du cristal']
+  ['1.59', 'Armes en cristal à la forge (arc, bâton, marteau, dague) avec les cristaux de la mine ; tout objet forgé en cristal a l’aspect du cristal'],
+  ['1.60', 'Armures à la forge (casque, plastron, jambières, bottes) en pierre, fer, cristal, mithril et ambre ; mini-jeu du marteau plus simple']
 ];
-const GAME_VERSION = '1.59'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.60'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -8611,7 +8678,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
-const SAVE_MAPS = ['forged', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
+const SAVE_MAPS = ['forged', 'armors', 'armor', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
@@ -8624,6 +8691,8 @@ function startGame(user, save) {
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
   if (S.res.cristal) { S.res.cristalmine = (S.res.cristalmine || 0) + S.res.cristal; delete S.res.cristal; } // 1.56 : ancienne clé du cristal de la mine
   S.forged = S.forged && !Array.isArray(S.forged) ? S.forged : {}; registerForged();
+  S.armors = S.armors && !Array.isArray(S.armors) ? S.armors : {}; S.armor = S.armor && !Array.isArray(S.armor) ? S.armor : {};
+  Object.keys(S.armor).forEach(sl => { if (!S.armors[S.armor[sl]]) S.armor[sl] = null; });
   S.weapons = S.weapons.filter(id => WEAPONS[id]);
   S.weapons.forEach(id => { const st = wStock(id); if (!Object.values(st).some(n => n > 0)) st[1] = 1; });
   $('#login').style.display = 'none'; $('#hud').style.display = 'block';
@@ -8634,7 +8703,7 @@ function startGame(user, save) {
   if (!WORLDS[S.world]) S.world = 'hub_origine';
   buildWorld(S.world); player.pos.set(0, 0, WORLDS[S.world].hub ? 0 : 2); player.rot = 0; player.portalLock = 1;
   S.outfits = S.outfits || {}; envT = 0; envAcc = 0;
-  outfitKey = null; applyOutfit(wornFor(WORLDS[S.world]));
+  outfitKey = null; applyOutfit(wornFor(WORLDS[S.world])); armorShown = null; applyArmor();
   camPos.copy(player.pos).add(new THREE.Vector3(0, 17, 14));
   equip(); setRiding(false); updateBanner(); refreshQuests(); refreshHud(true); applyProfileAvatar();
   running = true;
