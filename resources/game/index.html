@@ -3044,6 +3044,7 @@ ENEMIES.dragon_ancien = {name: 'Dragon Ancien', shape: 'dragon', color: 0x6e1c13
 WORLDS.ile_dragon = {name: 'Île du Dragon', uni: 'origine', boss: 'dragon_ancien', theme: 'dragon', R: 78, lvl: [150, 150], req: 150};
 THEMES.dragon = {ground: 0x3a302c, sand: 0x2a2220, sea: 0x5a1606, sky: 0x5a2c24};
 BOAT_DESTS.push('ile_dragon');
+ENEMIES.titan.fixedHp = 91392; // 1.77 : vie du Roi Titan
 WEAPONS.croc_dragon = {name: 'Croc du Dragon Ancien', type: 'melee', icon: 'sword', dmg: 950, range: 4.4, arc: 2.3, cd: 0.42, color: 0xff6a1a, glow: true, quest: true, special: {name: 'Souffle du Dragon', type: 'breath', r: 15, mult: 5, color: 0xff6a1a, fx: 'burn'}};
 function buildArena(rand) {
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
@@ -6178,7 +6179,7 @@ function spawnEnemy(kind, tame, rand) {
 function resetEnemy(e) {
   e.level = enemyLevel(e.tame);
   const L = e.level - 1;
-  e.maxHp = Math.round(e.def.hp * (1 + L * 0.35)); e.hp = e.maxHp;
+  e.maxHp = (e.def.fixedHp && W && W.boss === e.kind && !e.released) ? e.def.fixedHp : Math.round(e.def.hp * (1 + L * 0.35)); e.hp = e.maxHp; // fixedHp : vie fixe du boss (Roi Titan)
   e.dmg = Math.round(e.def.dmg * (1 + L * 0.25));
   e.dead = false; e.g.visible = true; e.g.scale.setScalar(e.def.size); e.g.rotation.z = 0; e.g.rotation.x = 0; e.burn = e.slow = e.root = 0; e.aggro = false;
 }
@@ -9109,9 +9110,10 @@ const VERSIONS = [
   ['1.73', 'Panneau des commandes mis à jour : forge, sac, armures (/armure, /armurecomplete), armes forgées (/forger), /maisontout, cristaux, Dragon'],
   ['1.74', 'Armures dans tous les minerais (rubis, perle, jade, or, titane, astralite…) ; le Dragon Ancien a 15 attaques annoncées au sol'],
   ['1.75', 'Bateau personnalisable : couleurs (coque, pont, voiles, dorures, drapeau), décorations et nom, achetés une fois (100 $)'],
-  ['1.76', 'Caméra : le personnage reste toujours au centre de l’écran']
+  ['1.76', 'Caméra : le personnage reste toujours au centre de l’écran'],
+  ['1.77', 'Le Roi Titan a 91 392 points de vie']
 ];
-const GAME_VERSION = '1.76'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.77'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
