@@ -4236,8 +4236,42 @@ function spawnTreasure() {
   });
   const hasShovel = () => WEAPONS[curWeaponId()] && WEAPONS[curWeaponId()].icon === 'shovel';
   const it = {pos: g.position, r: 2.6, get label() { return hasShovel() ? 'Creuser : trésor caché !' : S.weapons.includes('pelle') ? 'Trésor caché : prends ta pelle en main' : 'Trésor caché : il faut une pelle'; },
-    action: () => { if (hasShovel()) { sfx('chop'); setTimeout(() => sfx('chop'), 180); puff(g.position.x, g.position.z, 0xb08a5a); openTreasure(g, it, st); } else toast(S.weapons.includes('pelle') ? 'Prends ta pelle en main (touches 1 à 5) pour creuser' : 'Il faut une pelle pour creuser (60 $ dans toutes les forges)', '#ff9a8b'); }};
+    action: () => { if (it.dig) return; if (hasShovel()) digTreasure(g, it, st); else toast(S.weapons.includes('pelle') ? 'Prends ta pelle en main (touches 1 à 5) pour creuser' : 'Il faut une pelle pour creuser (60 $ dans toutes les forges)', '#ff9a8b'); }};
   interactables.push(it);
+}
+// animation de fouille : 3 coups de pelle, la terre vole, un trou se creuse, éclat doré, puis le coffre sort de terre
+function digTreasure(g, it, st) {
+  it.dig = true; const i0 = interactables.indexOf(it); if (i0 >= 0) interactables.splice(i0, 1);
+  const wg = worldGroup, gp = g.position, alive = () => g.parent === wg && running;
+  player.rot = Math.atan2(gp.x - player.pos.x, gp.z - player.pos.z);
+  const dirt = 0x6b4a2e, hole = CYL(0.75, 0.6, 0.06, 0x1d130b, 16, {basic: true}); hole.position.y = 0.02; hole.scale.setScalar(0.05); hole.castShadow = false; g.add(hole);
+  const mound = []; for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + 0.3, m = B(0.42, 0.28, 0.42, [0x7a5533, 0x5e4026, 0x8b6a45][k % 3]); m.position.set(Math.cos(a) * 1.05, 0.08, Math.sin(a) * 1.05); m.rotation.y = a; m.scale.setScalar(0.01); g.add(m); mound.push(m); }
+  const bump = g.children[0], bumpY = bump ? bump.scale.y : 0; // la butte d'herbe s'aplatit à mesure qu'on creuse
+  const strokes = 3, gap = 480;
+  for (let k = 0; k < strokes; k++) setTimeout(() => {
+    if (!alive()) return;
+    player.rot = Math.atan2(gp.x - player.pos.x, gp.z - player.pos.z);
+    player.atkStyle = 'chop'; player.atkDur = ATK_DUR.chop; player.atkT = 0; // coup de pelle
+    setTimeout(() => {
+      if (!alive()) return;
+      sfx('chop', 0.05); dirtBurst(new THREE.Vector3(gp.x, 0.2, gp.z), 12 + k * 4, dirt); puff(gp.x, gp.z, 0xb08a5a);
+      const u = (k + 1) / strokes; hole.scale.setScalar(0.25 + u * 0.75); if (bump) bump.scale.y = bumpY * (1 - u * 0.85); mound.forEach((m, j) => m.scale.set(0.4 + u * 0.6, 0.3 + u * (0.7 + (j % 3) * 0.25), 0.4 + u * 0.6));
+      camShake = Math.max(camShake, 0.12);
+      if (k === strokes - 1) { sparks(new THREE.Vector3(gp.x, 0.4, gp.z), 0xffe27a, 22, 1.4); const sh = glowSprite(0xffe27a, 0.5); sh.position.set(gp.x, 0.5, gp.z); scene.add(sh); fxs.push({mesh: sh, mat: sh.material, life: 0.6, max: 0.6, upd: p => { sh.scale.setScalar(0.5 + p * 4); sh.material.opacity = 1 - p; }}); sfx('item', 0.05); }
+    }, ATK_DUR.chop * ATK_HIT.chop * 1000);
+  }, k * gap);
+  setTimeout(() => { if (alive()) openTreasure(g, it, st); }, strokes * gap + 250);
+  // la terre se tasse quand le coffre est parti
+  setTimeout(() => { if (g.parent === wg) mound.forEach(m => m.scale.multiplyScalar(0.6)); }, strokes * gap + 1600);
+}
+// mottes de terre projetées (paraboles)
+function dirtBurst(at, n, color) {
+  for (let i = 0; i < n; i++) {
+    const m = B(0.08 + Math.random() * 0.1, 0.08 + Math.random() * 0.08, 0.08 + Math.random() * 0.1, [color, 0x5e4026, 0x8b6a45][i % 3]); m.castShadow = false;
+    const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 2.5, v = new THREE.Vector3(Math.cos(a) * sp, 3.5 + Math.random() * 3, Math.sin(a) * sp), start = at.clone(), life = 0.7 + Math.random() * 0.3, spin = (Math.random() - 0.5) * 18;
+    m.position.copy(start); scene.add(m);
+    fxs.push({mesh: m, mat: m.material, life, max: life, upd: p => { const t = p * life; m.position.set(start.x + v.x * t, Math.max(0.05, start.y + v.y * t - 9 * t * t), start.z + v.z * t); m.rotation.x += spin * 0.016; m.rotation.z += spin * 0.012; }});
+  }
 }
 function openTreasure(g, it, st) {
   const i = interactables.indexOf(it); if (i >= 0) interactables.splice(i, 1);
@@ -8333,9 +8367,10 @@ const VERSIONS = [
   ['1.58', 'Mini-jeu du marteau à la forge : arme parfaite si tu réussis (ou presque) — +50 % de dégâts, capacité spéciale, attaques plus rapides, 25 % de chance de minerais en double'],
   ['1.59', 'Armes en cristal à la forge (arc, bâton, marteau, dague) avec les cristaux de la mine ; tout objet forgé en cristal a l’aspect du cristal'],
   ['1.60', 'Armures à la forge (casque, plastron, jambières, bottes) en pierre, fer, cristal, mithril et ambre ; mini-jeu du marteau plus simple'],
-  ['1.61', 'Sac à dos : 5 armes en main (touches 1 à 5) et 25 dans le sac ; au-delà, elles vont dans le coffre de la Base']
+  ['1.61', 'Sac à dos : 5 armes en main (touches 1 à 5) et 25 dans le sac ; au-delà, elles vont dans le coffre de la Base'],
+  ['1.62', 'Animation quand on creuse un trésor : coups de pelle, terre qui vole, trou, éclat doré puis le coffre sort de terre']
 ];
-const GAME_VERSION = '1.61'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.62'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
