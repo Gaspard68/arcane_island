@@ -4758,7 +4758,7 @@ function makeDragon(e) {
   while (e.g.children.length) e.g.remove(e.g.children[0]);
   const D = buildDragonModel(), inner = new THREE.Group(); inner.add(D.root); inner.scale.setScalar(DRAGON_SCALE / e.def.size); e.g.add(inner);
   e.D = D; e.mats = drgMats().list; e.anim = () => {};
-  e.dr = {state: 'idle', t: 0, atkCd: 3, bite: 0, jaw: 0, walk: 0, fly: 0, flyY: 0, yaw: 0, roared: false, flyCd: 18, breathT: 0, fxT: 0, marks: [], tailT: 0, flapT: 0};
+  e.dr = {state: 'idle', t: 0, atkCd: 3, bite: 0, jaw: 0, walk: 0, fly: 0, flyY: 0, yaw: 0, roared: false, flyCd: 18, breathT: 0, fxT: 0, marks: [], q: [], clock: 0, tailT: 0, flapT: 0, claw: 0, rear: 0, glow: 0, push: null};
   e.col = {x: e.pos.x, z: e.pos.z, r: 4.2}; colliders.push(e.col);
   e.g.rotation.y = 0; // face au port
 }
@@ -4777,15 +4777,20 @@ function drgSound(k) {
   } catch (err) {}
 }
 // zone dangereuse annoncée au sol (cône, cercle ou anneau rouge)
-function drgMark(kind, x, z, a, r, life, from) {
-  const geo = kind === 'cone' ? new THREE.CircleGeometry(r, 40, -Math.PI / 2 - 0.55, 1.1) : kind === 'ring' ? new THREE.RingGeometry(from || 0, r, 48) : new THREE.CircleGeometry(r, 36);
+function drgMark(kind, x, z, a, r, life, from, width) {
+  const w = width || 1.1;
+  let geo;
+  if (kind === 'cone') geo = new THREE.CircleGeometry(r, 40, -Math.PI / 2 - w / 2, w);
+  else if (kind === 'ring') geo = new THREE.RingGeometry(from || 0, r, 56);
+  else if (kind === 'rect') { geo = new THREE.PlaneGeometry(w, r); geo.translate(0, r / 2, 0); }
+  else geo = new THREE.CircleGeometry(r, 36);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: 0xff2a10, transparent: true, opacity: 0.22, depthWrite: false})); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.15, z);
-  if (kind === 'cone') { m.rotation.z = a; }
+  if (kind === 'cone') m.rotation.z = a; else if (kind === 'rect') m.rotation.z = a + Math.PI;
   const fill = m.clone(); fill.material = m.material.clone(); fill.material.opacity = 0.35; fill.position.y = 0.17; fill.scale.setScalar(0.01);
   worldGroup.add(m); worldGroup.add(fill);
-  const mk = {m, fill, life, max: life}; return mk;
+  return {m, fill, life, max: life, rect: kind === 'rect'};
 }
-function drgMarkTick(mk, dt) { mk.life -= dt; const p = 1 - Math.max(0, mk.life) / mk.max; mk.fill.scale.setScalar(Math.max(0.01, p)); mk.m.material.opacity = 0.18 + Math.sin(time * 18) * 0.06; return mk.life <= 0; }
+function drgMarkTick(mk, dt) { mk.life -= dt; const p = Math.max(0.01, 1 - Math.max(0, mk.life) / mk.max); if (mk.rect) mk.fill.scale.set(1, p, 1); else mk.fill.scale.setScalar(p); mk.m.material.opacity = 0.18 + Math.sin(time * 18) * 0.06; return mk.life <= 0; }
 function drgMarkDel(mk) { worldGroup.remove(mk.m); worldGroup.remove(mk.fill); }
 // particules de feu (sprites additifs qui passent du jaune au rouge puis à la fumée)
 function drgFire(from, dir, speed, spread, big) {
@@ -4804,105 +4809,239 @@ function drgExplode(x, z, r) {
   spRing(x, z, r, 0xff6a1a, 0.5); camShake = Math.max(camShake, 0.35); drgSound('boom');
   const L = new THREE.PointLight(0xff6a1a, 3, r * 4); L.position.set(x, 3, z); scene.add(L); fxs.push({mesh: L, mat: {}, life: 0.5, max: 0.5, upd: p => { L.intensity = 3 * (1 - p); }});
 }
-// boule de feu qui tombe du ciel sur une zone annoncée
-function drgMeteor(e, x, z) {
-  const mk = drgMark('circle', x, z, 0, 4.2, 1.15); e.dr.marks.push({mk, kind: 'meteor', x, z});
-  const ball = glowSprite(0xffa030, 3.5), start = new THREE.Vector3(e.pos.x, e.dr.flyY + 6, e.pos.z), end = new THREE.Vector3(x, 0.5, z); ball.position.copy(start); scene.add(ball);
-  fxs.push({mesh: ball, mat: ball.material, life: 1.1, max: 1.1, upd: p => { ball.position.lerpVectors(start, end, p * p); if (Math.random() < 0.6) drgFire(ball.position.clone(), new THREE.Vector3(0, 1, 0), 1, 1.5, false); }});
+// colonne de flammes qui jaillit du sol (mur de flammes)
+function drgPillar(x, z) {
+  for (let i = 0; i < 14; i++) drgFire(new THREE.Vector3(x + (Math.random() - 0.5) * 2, 0.4, z + (Math.random() - 0.5) * 2), new THREE.Vector3(0, 1, 0), 10 + Math.random() * 8, 2.5, Math.random() < 0.5);
+  spRing(x, z, 3.2, 0xff8a3d, 0.35);
+}
+// boule de feu : tombe du ciel (vol) ou crachée par la gueule (au sol) sur une zone annoncée
+function drgMeteor(e, x, z, fromMouth) {
+  const mk = drgMark('circle', x, z, 0, 4.6, 1.15); e.dr.marks.push({mk, kind: 'meteor', x, z});
+  const start = new THREE.Vector3(); if (fromMouth) e.D.muzzle.getWorldPosition(start); else start.set(e.pos.x, e.dr.flyY + 6, e.pos.z);
+  const ball = glowSprite(0xffa030, 3.5), end = new THREE.Vector3(x, 0.5, z), mid = start.clone().lerp(end, 0.5); mid.y += fromMouth ? 6 : 0; ball.position.copy(start); scene.add(ball);
+  fxs.push({mesh: ball, mat: ball.material, life: 1.1, max: 1.1, upd: p => { const a2 = start.clone().lerp(mid, p), b2 = mid.clone().lerp(end, p); ball.position.lerpVectors(a2, b2, fromMouth ? p : p * p); if (Math.random() < 0.6) drgFire(ball.position.clone(), new THREE.Vector3(0, 1, 0), 1, 1.5, false); }});
 }
 function drgCleanup(e) {
-  if (!e.dr) return; e.dr.marks.forEach(o => drgMarkDel(o.mk)); e.dr.marks = []; if (e.D) e.D.fireLight.intensity = 0;
+  if (!e.dr) return; e.dr.marks.forEach(o => drgMarkDel(o.mk)); e.dr.marks = []; e.dr.q = []; if (e.dr.mk) { drgMarkDel(e.dr.mk); e.dr.mk = null; } if (e.D) e.D.fireLight.intensity = 0;
   if (e.col) e.col.r = 0;
 }
-function drgReset(e) { drgCleanup(e); e.dr = Object.assign(e.dr || {}, {state: 'idle', t: 0, atkCd: 3, bite: 0, jaw: 0, fly: 0, flyY: 0, roared: false, flyCd: 18, breathT: 0, marks: [], tailT: 0}); e.pos.set(0, 0, -10); e.g.rotation.y = 0; if (e.col) e.col.r = 4.2; }
+function drgReset(e) { drgCleanup(e); e.dr = Object.assign(e.dr || {}, {state: 'idle', t: 0, atkCd: 3, bite: 0, jaw: 0, fly: 0, flyY: 0, roared: false, flyCd: 18, breathT: 0, marks: [], q: [], clock: 0, tailT: 0, claw: 0, rear: 0, glow: 0, push: null}); e.pos.set(0, 0, -10); e.g.rotation.y = 0; if (e.col) e.col.r = 4.2; }
 
+// les 15 attaques du Dragon Ancien (nom affiché au-dessus de lui)
+const DRG_ATTACKS = {
+  bite: 'Morsure', claw: 'Coup de griffes', tail: 'Coup de queue', stomp: 'Piétinement', roarAtk: 'Rugissement assourdissant',
+  gust: 'Rafale d’ailes', breath: 'Souffle de feu', sweep: 'Balayage de flammes', fireball: 'Boules de feu', firewall: 'Mur de flammes',
+  charge: 'Charge', nova: 'Nova de feu', flying: 'Pluie de feu', strafe: 'Passage enflammé', dive: 'Piqué écrasant'
+};
 // comportement du Dragon Ancien (appelé à chaque image à la place de l'IA normale)
 function dragonUpdate(e, dt, d) {
   const R2 = e.dr, D = e.D; if (!D) return true;
+  R2.q = R2.q || []; R2.clock = (R2.clock || 0) + dt;
   R2.t += dt; R2.atkCd -= dt; R2.flyCd -= dt;
   const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, toP = Math.atan2(dx, dz);
   let yaw = e.g.rotation.y, dyaw = Math.atan2(Math.sin(toP - yaw), Math.cos(toP - yaw));
-  const hpK = e.hp / e.maxHp, enraged = hpK < 0.5, fy = e.g.rotation.y;
-  const hx = e.pos.x + Math.sin(fy) * HEAD_FWD, hz = e.pos.z + Math.cos(fy) * HEAD_FWD, hd = Math.hypot(player.pos.x - hx, player.pos.z - hz); // distance à la tête
+  const hpK = e.hp / e.maxHp, enraged = hpK < 0.5, fy = e.g.rotation.y, fx2 = Math.sin(fy), fz2 = Math.cos(fy);
+  const hx = e.pos.x + fx2 * HEAD_FWD, hz = e.pos.z + fz2 * HEAD_FWD, hd = Math.hypot(player.pos.x - hx, player.pos.z - hz); // distance à la tête
+  const inCone = (ox, oz, a0, r, half) => { const px = player.pos.x - ox, pz = player.pos.z - oz, a = Math.atan2(px, pz), da = Math.atan2(Math.sin(a - a0), Math.cos(a - a0)); return Math.hypot(px, pz) < r && Math.abs(da) < half; };
+  const hurt = k => hurtPlayer(e.dmg * k, e);
+  const pushAway = (ox, oz, speed, dur) => { const px = player.pos.x - ox, pz = player.pos.z - oz, l = Math.hypot(px, pz) || 1; R2.push = {x: px / l * speed, z: pz / l * speed, t: dur}; };
+  const say = k => dmgNum(new THREE.Vector3(e.pos.x, 0, e.pos.z), DRG_ATTACKS[k] + ' !', '#ffb070', 20 + R2.flyY * 0.5);
+  const go = (st, extra) => { R2.state = st; R2.t = 0; R2.hitDone = false; Object.assign(R2, extra || {}); if (DRG_ATTACKS[st]) say(st); };
   drgFocus.set(e.pos.x, 0, e.pos.z);
-  // marques au sol (souffle, queue, météores, atterrissage)
+  // événements programmés (mur de flammes, boules de feu en rafale…)
+  for (let i = R2.q.length - 1; i >= 0; i--) if (R2.q[i].at <= R2.clock) { const f = R2.q[i].fn; R2.q.splice(i, 1); try { f(); } catch (err) {} }
+  // zones annoncées au sol : quand elles sont pleines, l'attaque frappe
   for (let i = R2.marks.length - 1; i >= 0; i--) {
     const o = R2.marks[i]; if (!drgMarkTick(o.mk, dt)) continue;
     drgMarkDel(o.mk); R2.marks.splice(i, 1);
-    if (o.kind === 'meteor') { drgExplode(o.x, o.z, 4.2); if (Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < 4.4) hurtPlayer(e.dmg * 0.9, e); }
+    if (o.kind === 'meteor') { drgExplode(o.x, o.z, 4.6); if (Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < 4.8) hurt(0.9); }
+    else if (o.kind === 'pillar') { drgPillar(o.x, o.z); if (Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < 3.6) hurt(0.8); }
   }
+  // poussée (rugissement, rafale d'ailes) et ralentissement du joueur
+  if (R2.push && R2.push.t > 0) { R2.push.t -= dt; player.pos.x += R2.push.x * dt; player.pos.z += R2.push.z * dt; const pl = Math.hypot(player.pos.x, player.pos.z); if (pl > R - 3) { player.pos.x *= (R - 3) / pl; player.pos.z *= (R - 3) / pl; } }
   let moving = false;
   const turn = (sp) => { const k = Math.min(1, sp * dt); e.g.rotation.y += dyaw * k; };
-  if (R2.state === 'idle' || R2.state === 'walk') {
-    if (e.aggro && !R2.roared) { R2.roared = true; R2.state = 'roar'; R2.t = 0; drgSound('roar'); camShake = Math.max(camShake, 0.6); toast(`${e.def.name} rugit ! Attention à son souffle de feu`, '#ff8a5a'); }
+  const tick = (gap) => { R2.fxT = (R2.fxT || 0) - dt; if (R2.fxT <= 0) { R2.fxT = gap; return true; } return false; };
+  const S2 = R2.state;
+  if (S2 === 'idle' || S2 === 'walk') {
+    if (e.aggro && !R2.roared) { R2.roared = true; go('roar'); drgSound('roar'); camShake = Math.max(camShake, 0.6); toast(`${e.def.name} rugit ! Regarde le sol : chaque attaque est annoncée en rouge`, '#ff8a5a'); }
     else if (e.aggro && S.hp > 0) {
       turn(enraged ? 1.6 : 1.2);
-      const facing = Math.abs(dyaw) < 0.5;
-      if (R2.flyCd <= 0 && (hpK < 0.75 || R2.t > 30)) { R2.state = 'takeoff'; R2.t = 0; R2.flyCd = enraged ? 22 : 30; drgSound('roar'); }
-      else if (R2.atkCd <= 0 && d < 14 && Math.abs(dyaw) > 1.6) { R2.state = 'tail'; R2.t = 0; R2.mk = drgMark('ring', e.pos.x, e.pos.z, 0, 15, 1.1, 3); R2.atkCd = enraged ? 3.2 : 4.5; }
-      else if (R2.atkCd <= 0 && hd < 8 && facing) { R2.state = 'bite'; R2.t = 0; R2.atkCd = enraged ? 1.6 : 2.3; }
-      else if (R2.atkCd <= 0 && hd > 5 && hd < 24 && facing && Math.random() < 2 * dt) { R2.state = 'breath'; R2.t = 0; R2.breathYaw = e.g.rotation.y; R2.bx = hx - Math.sin(fy) * 3; R2.bz = hz - Math.cos(fy) * 3; R2.mk = drgMark('cone', R2.bx, R2.bz, e.g.rotation.y, 24, 1.0); R2.atkCd = enraged ? 4 : 6; }
-      else if (hd > 6 && d > 9) { const sp = e.def.speed * (e.slow > 0 ? 0.5 : 1) * (e.root > 0 ? 0 : 1) * (facing ? 1 : 0.35); e.pos.x += Math.sin(e.g.rotation.y) * sp * dt; e.pos.z += Math.cos(e.g.rotation.y) * sp * dt; moving = true; }
+      const facing = Math.abs(dyaw) < 0.5, behind = Math.abs(dyaw) > 1.6;
+      if (R2.atkCd <= 0) {
+        // choix de l'attaque selon la position du joueur (tirage pondéré)
+        const opts = [];
+        const add = (k, w, ok) => { if (ok) opts.push([k, w]); };
+        add('takeoff', 4, R2.flyCd <= 0);
+        add('bite', 3, hd < 8 && facing);
+        add('claw', 2.5, hd < 15 && d < 22 && Math.abs(dyaw) < 0.9);
+        add('tail', 4, d < 17 && behind);
+        add('stomp', 1.6, d < 15);
+        add('roarAtk', 0.8, d < 26);
+        add('gust', 1.2, hd < 30 && facing);
+        add('breath', 2, hd > 5 && hd < 24 && facing);
+        add('sweep', 1.5, hd < 24 && Math.abs(dyaw) < 0.9);
+        add('fireball', 2, hd > 12);
+        add('firewall', 1.4, hd > 10 && facing);
+        add('charge', 1.6, d > 18 && facing);
+        add('nova', enraged ? 1.4 : 0.7, d < 24);
+        if (opts.length) {
+          let r = Math.random() * opts.reduce((a, o) => a + o[1], 0), pick = opts[0][0];
+          for (const o of opts) { r -= o[1]; if (r <= 0) { pick = o[0]; break; } }
+          R2.atkCd = enraged ? 1.0 : 1.6;
+          startDragonAttack(e, pick, {fy, fx2, fz2, hx, hz, enraged});
+        }
+      }
+      if ((R2.state === 'walk' || R2.state === 'idle') && hd > 6 && d > 9) { const sp = e.def.speed * (e.slow > 0 ? 0.5 : 1) * (e.root > 0 ? 0 : 1) * (facing ? 1 : 0.35); e.pos.x += fx2 * sp * dt; e.pos.z += fz2 * sp * dt; moving = true; }
     } else { R2.walk *= 0.9; }
-  } else if (R2.state === 'roar') {
+  } else if (S2 === 'roar') {
     R2.jaw = 0.9; if (R2.t > 1.6) { R2.state = 'walk'; R2.atkCd = 1.5; }
-  } else if (R2.state === 'bite') {
+  } else if (S2 === 'bite') { // 1. Morsure
     turn(2.5); R2.jaw = R2.t < 0.35 ? R2.t / 0.35 : Math.max(0, 1 - (R2.t - 0.35) * 3);
-    if (R2.t > 0.35 && !R2.hitDone) { R2.hitDone = true; drgSound('stomp'); if (hd < 9) hurtPlayer(e.dmg, e); }
-    if (R2.t > 0.8) { R2.state = 'walk'; R2.hitDone = false; }
-  } else if (R2.state === 'tail') {
-    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.spin = 0; drgSound('stomp'); if (Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z) < 15) hurtPlayer(e.dmg * 1.3, e); camShake = Math.max(camShake, 0.3); }
-    if (!R2.mk) { const sp = Math.PI * 2 / 0.8 * dt; e.g.rotation.y += sp; R2.spin += sp; if (R2.spin >= Math.PI * 2) { R2.state = 'walk'; } }
-  } else if (R2.state === 'breath') {
-    // annonce (1 s) puis souffle de feu (2 s) : brûle tout dans le cône
+    if (R2.t > 0.35 && !R2.hitDone) { R2.hitDone = true; drgSound('stomp'); if (hd < 9) hurt(1); }
+    if (R2.t > 0.8) R2.state = 'walk';
+  } else if (S2 === 'claw') { // 2. Coup de griffes : patte avant levée puis balayage devant lui
+    R2.claw = R2.t < 0.7 ? R2.t / 0.7 : Math.max(0, 1 - (R2.t - 0.7) * 4);
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; drgSound('stomp'); camShake = Math.max(camShake, 0.3); if (inCone(R2.ox, R2.oz, R2.a, 16, 0.85)) hurt(0.9); for (let i = 0; i < 6; i++) puff(R2.ox + Math.sin(R2.a + (i - 2.5) * 0.3) * 8, R2.oz + Math.cos(R2.a + (i - 2.5) * 0.3) * 8, 0x6a5a50); }
+    if (R2.t > 1.1) R2.state = 'walk';
+  } else if (S2 === 'tail') { // 3. Coup de queue : tour complet sur lui-même
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.spin = 0; drgSound('stomp'); if (Math.hypot(dx, dz) < 17) hurt(1.3); camShake = Math.max(camShake, 0.3); }
+    if (!R2.mk) { const sp = Math.PI * 2 / 0.8 * dt; e.g.rotation.y += sp; R2.spin += sp; if (R2.spin >= Math.PI * 2) R2.state = 'walk'; }
+  } else if (S2 === 'stomp') { // 4. Piétinement : se cabre puis retombe sur ses pattes avant
+    R2.rear = R2.t < 1.2 ? Math.min(1, R2.t / 0.8) : Math.max(0, 1 - (R2.t - 1.2) * 6);
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; drgSound('boom'); camShake = Math.max(camShake, 0.7); spRing(R2.ox, R2.oz, 11, 0xffa060, 0.5); for (let i = 0; i < 12; i++) puff(R2.ox + (Math.random() - 0.5) * 12, R2.oz + (Math.random() - 0.5) * 12, 0x6a5a50); if (Math.hypot(player.pos.x - R2.ox, player.pos.z - R2.oz) < 11) hurt(1.2); }
+    if (R2.t > 1.7) { R2.state = 'walk'; R2.rear = 0; }
+  } else if (S2 === 'roarAtk') { // 5. Rugissement assourdissant : repousse, ralentit et blesse un peu
+    R2.jaw = Math.min(1, R2.t / 0.6);
+    if (R2.t > 0.6 && !R2.hitDone) { R2.hitDone = true; drgSound('roar'); camShake = Math.max(camShake, 0.9); [10, 18, 26].forEach((r, i) => setTimeout(() => spRing(e.pos.x, e.pos.z, r, 0xffe0a0, 0.45), i * 120));
+      if (d < 26) { hurt(0.3); player.slowT = 3; pushAway(e.pos.x, e.pos.z, 16, 0.55); dmgNum(player.pos, 'Assourdi !', '#ffe27a', 3); } }
+    if (R2.t > 1.8) R2.state = 'walk';
+  } else if (S2 === 'gust') { // 6. Rafale d'ailes : souffle le joueur loin devant
+    R2.gust = 1;
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; drgSound('flap'); drgSound('flap');
+      if (inCone(e.pos.x, e.pos.z, R2.a, 34, 0.62)) { hurt(0.45); R2.push = {x: Math.sin(R2.a) * 26, z: Math.cos(R2.a) * 26, t: 0.7}; dmgNum(player.pos, 'Emporté !', '#e8dcff', 3); }
+      for (let i = 0; i < 18; i++) { const rr = 6 + Math.random() * 26, aa = R2.a + (Math.random() - 0.5) * 1.1; puff(e.pos.x + Math.sin(aa) * rr, e.pos.z + Math.cos(aa) * rr, 0x8a7a70); } }
+    if (R2.t > 1.8) { R2.state = 'walk'; R2.gust = 0; }
+  } else if (S2 === 'breath' || S2 === 'sweep') { // 7. Souffle de feu · 8. Balayage de flammes (de gauche à droite)
     if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.breathT = 0; drgSound('fire'); }
     R2.jaw = Math.min(1, R2.jaw + dt * 3);
     if (!R2.mk) {
       R2.breathT += dt; D.fireLight.intensity = 4 + Math.random() * 2;
-      const mw = new THREE.Vector3(); D.muzzle.getWorldPosition(mw); const dir = new THREE.Vector3(Math.sin(R2.breathYaw), -0.85, Math.cos(R2.breathYaw));
+      const dur = S2 === 'sweep' ? 2.4 : 2, sw = S2 === 'sweep' ? -0.95 + 1.9 * Math.min(1, R2.breathT / dur) : 0; R2.sw = sw;
+      const ya = R2.breathYaw + sw, mw = new THREE.Vector3(); D.muzzle.getWorldPosition(mw); const dir = new THREE.Vector3(Math.sin(ya), -0.85, Math.cos(ya));
       for (let i = 0; i < 4; i++) drgFire(mw, dir, 34, 5, Math.random() < 0.4);
-      R2.fxT -= dt;
-      if (R2.fxT <= 0) { R2.fxT = 0.25; const bx = player.pos.x - R2.bx, bz = player.pos.z - R2.bz, a = Math.atan2(bx, bz), da = Math.atan2(Math.sin(a - R2.breathYaw), Math.cos(a - R2.breathYaw)); if (Math.hypot(bx, bz) < 25 && Math.abs(da) < 0.58) hurtPlayer(e.dmg * 0.32, e); }
-      if (R2.breathT > 2) { R2.state = 'walk'; D.fireLight.intensity = 0; }
+      if (tick(0.25) && inCone(R2.bx, R2.bz, ya, 25, S2 === 'sweep' ? 0.32 : 0.58)) hurt(S2 === 'sweep' ? 0.36 : 0.32);
+      if (R2.breathT > dur) { R2.state = 'walk'; D.fireLight.intensity = 0; R2.sw = 0; }
     }
-  } else if (R2.state === 'takeoff') {
+  } else if (S2 === 'fireball') { // 9. Boules de feu crachées vers le joueur (3 quand il est enragé)
+    turn(2); R2.jaw = R2.t < 0.4 ? R2.t / 0.4 : 0.7;
+    if (R2.t > (R2.n || 1) * 0.5 + 0.6) R2.state = 'walk';
+  } else if (S2 === 'firewall') { // 10. Mur de flammes : des colonnes de feu jaillissent en ligne vers le joueur
+    R2.claw = Math.min(1, R2.t / 0.5); R2.jaw = 0.5;
+    if (R2.t > 2.2) { R2.state = 'walk'; R2.claw = 0; }
+  } else if (S2 === 'charge') { // 11. Charge : fonce en ligne droite
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.rush = 0; drgSound('roar'); }
+    if (!R2.mk) {
+      const step = Math.min(dt, 0.9 - R2.rush) / 0.9 * 44; R2.rush += dt; moving = true; R2.walk = 2.2;
+      e.pos.x += Math.sin(R2.a) * step; e.pos.z += Math.cos(R2.a) * step; camShake = Math.max(camShake, 0.15);
+      if (!R2.hitDone && Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z) < 7) { R2.hitDone = true; hurt(1.3); R2.push = {x: Math.cos(R2.a) * 18 * (Math.random() < 0.5 ? 1 : -1), z: -Math.sin(R2.a) * 18, t: 0.45}; }
+      if (R2.rush >= 0.9 || Math.hypot(e.pos.x, e.pos.z) > R - 11) { R2.state = 'walk'; drgSound('stomp'); }
+    }
+  } else if (S2 === 'nova') { // 12. Nova de feu : se ramasse, rougeoie puis libère un anneau de feu (sauf tout près de lui)
+    R2.glow = Math.min(1, R2.t / 1.6); R2.rear = -0.3 * R2.glow;
+    if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; R2.glow = 0; R2.rear = 0; drgSound('boom'); camShake = Math.max(camShake, 0.8);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.35, 8, 64), new THREE.MeshBasicMaterial({color: 0xff7a2a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false})); ring.rotation.x = Math.PI / 2; ring.position.set(e.pos.x, 0.8, e.pos.z); scene.add(ring);
+      fxs.push({mesh: ring, mat: ring.material, life: 0.7, max: 0.7, upd: p => { ring.scale.set(6 + p * 26, 6 + p * 26, 1 + p * 3); ring.material.opacity = 1 - p; }});
+      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; drgFire(new THREE.Vector3(e.pos.x + Math.sin(a) * 6, 0.6, e.pos.z + Math.cos(a) * 6), new THREE.Vector3(Math.sin(a), 0.15, Math.cos(a)), 32, 1.5, true); }
+      if (d > 6.5 && d < 31) hurt(1.15); }
+    if (R2.t > 2.3) { R2.state = 'walk'; R2.glow = 0; R2.rear = 0; }
+  } else if (S2 === 'takeoff') { // 13-15 : envol, puis pluie de feu ou passage enflammé, puis piqué
     R2.fly = Math.min(1, R2.fly + dt); R2.flyY = Math.min(16, R2.flyY + dt * 8 * Math.min(1, R2.t)); if (e.col) e.col.r = 0;
-    if (R2.flyY >= 16) { R2.state = 'flying'; R2.t = 0; R2.ang = Math.atan2(e.pos.x, e.pos.z); R2.metT = 0.6; }
-  } else if (R2.state === 'flying') {
-    // tourne au-dessus de l'île et fait pleuvoir des boules de feu sur le joueur
-    R2.ang += dt * 0.42; const rr = 30; const tx = Math.sin(R2.ang) * rr, tz = Math.cos(R2.ang) * rr;
-    const vx = tx - e.pos.x, vz = tz - e.pos.z; e.pos.x += vx * Math.min(1, dt * 1.5); e.pos.z += vz * Math.min(1, dt * 1.5);
+    if (R2.flyY >= 16) { if (Math.random() < 0.5) go('flying', {ang: Math.atan2(e.pos.x, e.pos.z), metT: 0.6}); else startStrafe(e); }
+  } else if (S2 === 'flying') { // 13. Pluie de feu : tourne au-dessus de l'île
+    R2.ang += dt * 0.42; const rr = 30, tx = Math.sin(R2.ang) * rr, tz = Math.cos(R2.ang) * rr;
+    e.pos.x += (tx - e.pos.x) * Math.min(1, dt * 1.5); e.pos.z += (tz - e.pos.z) * Math.min(1, dt * 1.5);
     const head2 = Math.atan2(Math.cos(R2.ang), -Math.sin(R2.ang)); e.g.rotation.y += Math.atan2(Math.sin(head2 - e.g.rotation.y), Math.cos(head2 - e.g.rotation.y)) * Math.min(1, dt * 3);
     R2.metT -= dt; if (R2.metT <= 0 && S.hp > 0) { R2.metT = enraged ? 0.8 : 1.1; drgMeteor(e, player.pos.x + (Math.random() - 0.5) * 3, player.pos.z + (Math.random() - 0.5) * 3); }
-    if (R2.t > (enraged ? 11 : 9)) { R2.state = 'dive'; R2.t = 0; R2.land = new THREE.Vector3(player.pos.x, 0, player.pos.z); const l = Math.hypot(R2.land.x, R2.land.z); if (l > R - 16) R2.land.multiplyScalar((R - 16) / l); R2.mk = drgMark('circle', R2.land.x, R2.land.z, 0, 11, 1.6); R2.from = e.pos.clone(); }
-  } else if (R2.state === 'dive') {
-    const p = Math.min(1, R2.t / 1.6); e.pos.x = R2.from.x + (R2.land.x - R2.from.x) * p; e.pos.z = R2.from.z + (R2.land.z - R2.from.z) * p; R2.flyY = 16 * (1 - p * p);
+    if (R2.t > (enraged ? 10 : 8)) startDive(e);
+  } else if (S2 === 'strafe') { // 14. Passage enflammé : survole une ligne en crachant le feu au sol
+    const sp = R2.sp;
+    if (R2.t < 1.4) { const k = Math.min(1, dt * 2.5); e.pos.x += (sp.ax - e.pos.x) * k; e.pos.z += (sp.az - e.pos.z) * k; R2.flyY += (12 - R2.flyY) * k; const ya = Math.atan2(sp.bx - sp.ax, sp.bz - sp.az); e.g.rotation.y += Math.atan2(Math.sin(ya - e.g.rotation.y), Math.cos(ya - e.g.rotation.y)) * Math.min(1, dt * 4); }
+    else {
+      const p = Math.min(1, (R2.t - 1.4) / 2.2); e.pos.x = sp.ax + (sp.bx - sp.ax) * p; e.pos.z = sp.az + (sp.bz - sp.az) * p; R2.jaw = 1;
+      if (!R2.fireOn) { R2.fireOn = true; drgSound('fire'); } D.fireLight.intensity = 4 + Math.random() * 2;
+      const mw = new THREE.Vector3(); D.muzzle.getWorldPosition(mw); for (let i = 0; i < 4; i++) drgFire(mw, new THREE.Vector3(Math.sin(e.g.rotation.y) * 0.3, -1, Math.cos(e.g.rotation.y) * 0.3), 26, 4, Math.random() < 0.5);
+      const gx = e.pos.x + Math.sin(e.g.rotation.y) * HEAD_FWD * 0.7, gz = e.pos.z + Math.cos(e.g.rotation.y) * HEAD_FWD * 0.7;
+      if (tick(0.2) && Math.hypot(player.pos.x - gx, player.pos.z - gz) < 6) hurt(0.4);
+      if (p >= 1) { R2.fireOn = false; D.fireLight.intensity = 0; startDive(e); }
+    }
+  } else if (S2 === 'dive') { // 15. Piqué écrasant
+    const p = Math.min(1, R2.t / 1.6); e.pos.x = R2.from.x + (R2.land.x - R2.from.x) * p; e.pos.z = R2.from.z + (R2.land.z - R2.from.z) * p; R2.flyY = R2.fromY * (1 - p * p);
     e.g.rotation.y += dyaw * Math.min(1, dt * 2);
     if (R2.mk && drgMarkTick(R2.mk, dt)) { drgMarkDel(R2.mk); R2.mk = null; }
-    if (p >= 1) { R2.flyY = 0; R2.fly = 0; R2.state = 'walk'; R2.atkCd = 2; if (e.col) e.col.r = 4.2; drgSound('boom'); camShake = Math.max(camShake, 0.8); spRing(e.pos.x, e.pos.z, 11, 0xffa060, 0.6); for (let i = 0; i < 14; i++) puff(e.pos.x + (Math.random() - 0.5) * 10, e.pos.z + (Math.random() - 0.5) * 10, 0x6a5a50); if (Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z) < 11) hurtPlayer(e.dmg * 1.1, e); }
+    if (p >= 1) { if (R2.mk) { drgMarkDel(R2.mk); R2.mk = null; } R2.flyY = 0; R2.fly = 0; R2.state = 'walk'; R2.atkCd = 2; R2.flyCd = enraged ? 20 : 28; if (e.col) e.col.r = 4.2; drgSound('boom'); camShake = Math.max(camShake, 0.8); spRing(e.pos.x, e.pos.z, 11, 0xffa060, 0.6); for (let i = 0; i < 14; i++) puff(e.pos.x + (Math.random() - 0.5) * 10, e.pos.z + (Math.random() - 0.5) * 10, 0x6a5a50); if (Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z) < 11) hurt(1.1); }
   }
   // limites de l'île
   const ed = Math.hypot(e.pos.x, e.pos.z); if (ed > R - 10) { e.pos.x *= (R - 10) / ed; e.pos.z *= (R - 10) / ed; }
   e.pos.y = R2.flyY + (R2.fly > 0 ? Math.sin(time * 2.2) * 0.6 : 0);
   if (e.col) { e.col.x = e.pos.x; e.col.z = e.pos.z; }
-  // coup reçu : la peau rougeoie un instant
-  if (e.flash > 0) { e.flash -= dt; const k = Math.max(0, e.flash) * 3; e.mats.forEach(m => m.emissive && m.emissive.setRGB(m.userData.baseE.r + k * 0.6, m.userData.baseE.g + k * 0.12, m.userData.baseE.b + k * 0.05)); e.flashOn = true; }
+  // nova : le corps rougeoie ; coup reçu : la peau s'éclaire un instant
+  if (R2.glow > 0) { const k = R2.glow * (0.6 + Math.sin(time * 14) * 0.4); e.mats.forEach(m => m.emissive && m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.25, m.userData.baseE.b)); e.flashOn = true; }
+  else if (e.flash > 0) { e.flash -= dt; const k = Math.max(0, e.flash) * 3; e.mats.forEach(m => m.emissive && m.emissive.setRGB(m.userData.baseE.r + k * 0.6, m.userData.baseE.g + k * 0.12, m.userData.baseE.b + k * 0.05)); e.flashOn = true; }
   else if (e.flashOn) { e.mats.forEach(m => m.emissive && m.emissive.copy(m.userData.baseE)); e.flashOn = false; }
   e.g.scale.setScalar(e.def.size);
   dragonAnim(e, dt, moving);
   return true;
+}
+// démarre une attaque au sol (zone rouge annoncée, puis l'attaque frappe)
+function startDragonAttack(e, k, o) {
+  const R2 = e.dr, fy = o.fy;
+  if (R2.mk) { drgMarkDel(R2.mk); R2.mk = null; } // efface une ancienne zone encore affichée
+  const go = (st, extra) => { R2.state = st; R2.t = 0; R2.hitDone = false; Object.assign(R2, extra || {}); if (DRG_ATTACKS[st]) dmgNum(new THREE.Vector3(e.pos.x, 0, e.pos.z), DRG_ATTACKS[st] + ' !', '#ffb070', 20); };
+  if (k === 'takeoff') { R2.state = 'takeoff'; R2.t = 0; drgSound('roar'); R2.flyCd = 999; return; }
+  if (k === 'bite') return go('bite');
+  if (k === 'claw') { const ox = e.pos.x + o.fx2 * 5, oz = e.pos.z + o.fz2 * 5; return go('claw', {ox, oz, a: fy, mk: drgMark('cone', ox, oz, fy, 16, 0.7, 0, 1.7)}); }
+  if (k === 'tail') return go('tail', {mk: drgMark('ring', e.pos.x, e.pos.z, 0, 17, 1.1, 3)});
+  if (k === 'stomp') { const ox = e.pos.x + o.fx2 * 6, oz = e.pos.z + o.fz2 * 6; return go('stomp', {ox, oz, mk: drgMark('circle', ox, oz, 0, 11, 1.2)}); }
+  if (k === 'roarAtk') return go('roarAtk');
+  if (k === 'gust') return go('gust', {a: fy, mk: drgMark('cone', e.pos.x, e.pos.z, fy, 34, 0.9, 0, 1.24)});
+  if (k === 'breath' || k === 'sweep') { const bx = o.hx - o.fx2 * 3, bz = o.hz - o.fz2 * 3; return go(k, {breathYaw: fy, bx, bz, sw: 0, mk: drgMark('cone', bx, bz, fy, 24, 1.0, 0, k === 'sweep' ? 2.5 : 1.16)}); }
+  if (k === 'fireball') { const n = o.enraged ? 3 : 1; go('fireball', {n}); for (let i = 0; i < n; i++) R2.q.push({at: R2.clock + 0.45 + i * 0.5, fn: () => { if (e.dead || !e.D) return; drgSound('fire'); drgMeteor(e, player.pos.x + (Math.random() - 0.5) * 2, player.pos.z + (Math.random() - 0.5) * 2, true); }}); return; }
+  if (k === 'firewall') {
+    go('firewall'); const ax = player.pos.x - e.pos.x, az = player.pos.z - e.pos.z, al = Math.hypot(ax, az) || 1;
+    for (let i = 0; i < 10; i++) { const x = e.pos.x + ax / al * (8 + i * 4.2), z = e.pos.z + az / al * (8 + i * 4.2); if (Math.hypot(x, z) > R - 4) break; R2.marks.push({mk: drgMark('circle', x, z, 0, 3.4, 0.9 + i * 0.12), kind: 'pillar', x, z}); }
+    return;
+  }
+  if (k === 'charge') return go('charge', {a: fy, mk: drgMark('rect', e.pos.x, e.pos.z, fy, 46, 1.1, 0, 12)});
+  if (k === 'nova') return go('nova', {mk: drgMark('ring', e.pos.x, e.pos.z, 0, 31, 1.6, 6.5)});
+}
+// passage enflammé : une ligne qui passe par le joueur, annoncée au sol
+function startStrafe(e) {
+  const R2 = e.dr, a = Math.random() * Math.PI * 2, L = 34;
+  let ax = player.pos.x - Math.sin(a) * L, az = player.pos.z - Math.cos(a) * L, bx = player.pos.x + Math.sin(a) * L, bz = player.pos.z + Math.cos(a) * L;
+  const lim = (x, z) => { const l = Math.hypot(x, z), m = R - 12; return l > m ? [x * m / l, z * m / l] : [x, z]; };
+  [ax, az] = lim(ax, az); [bx, bz] = lim(bx, bz);
+  R2.sp = {ax, az, bx, bz}; R2.state = 'strafe'; R2.t = 0; R2.fireOn = false;
+  dmgNum(new THREE.Vector3(e.pos.x, 0, e.pos.z), DRG_ATTACKS.strafe + ' !', '#ffb070', 26);
+  R2.marks.push({mk: drgMark('rect', ax, az, Math.atan2(bx - ax, bz - az), Math.hypot(bx - ax, bz - az), 1.6, 0, 11), kind: 'line'});
+}
+function startDive(e) {
+  const R2 = e.dr; if (R2.mk) { drgMarkDel(R2.mk); R2.mk = null; } R2.state = 'dive'; R2.t = 0; R2.fromY = R2.flyY; R2.land = new THREE.Vector3(player.pos.x, 0, player.pos.z); const l = Math.hypot(R2.land.x, R2.land.z); if (l > R - 16) R2.land.multiplyScalar((R - 16) / l);
+  R2.mk = drgMark('circle', R2.land.x, R2.land.z, 0, 11, 1.6); R2.from = e.pos.clone();
+  dmgNum(new THREE.Vector3(e.pos.x, 0, e.pos.z), DRG_ATTACKS.dive + ' !', '#ffb070', 26);
 }
 // animation du squelette : marche, queue, cou qui suit le joueur, mâchoire, ailes (repliées ou battantes)
 function dragonAnim(e, dt, moving) {
   const D = e.D, R2 = e.dr, t = time;
   R2.walk += ((moving ? 1 : 0) - R2.walk) * Math.min(1, dt * 4);
   const ph = t * 3.2;
-  const airborne = R2.flyY > 0.5 || R2.state === 'takeoff' || R2.state === 'flying' || R2.state === 'dive';
+  const airborne = R2.flyY > 0.5 || R2.state === 'takeoff' || R2.state === 'flying' || R2.state === 'dive' || R2.state === 'strafe';
   D.legs.forEach(L => {
     const s = Math.sin(ph + L.phase) * R2.walk;
     const tuck = airborne ? 1 : 0;
-    L.hip.rotation.x = s * 0.5 - tuck * (L.front ? 0.6 : -0.9);
-    L.knee.rotation.x = Math.max(0, -Math.sin(ph + L.phase)) * 0.7 * R2.walk + tuck * (L.front ? 1.0 : -0.4);
+    const lift = L.front ? (R2.rear || 0) * 0.9 + (L.side > 0 ? (R2.claw || 0) * 1.4 : 0) : 0; // patte levée (griffes) ou dragon cabré (piétinement)
+    L.hip.rotation.x = s * 0.5 - tuck * (L.front ? 0.6 : -0.9) - lift;
+    L.knee.rotation.x = Math.max(0, -Math.sin(ph + L.phase)) * 0.7 * R2.walk + tuck * (L.front ? 1.0 : -0.4) + lift * 0.8;
     L.foot.rotation.x = -L.hip.rotation.x - L.knee.rotation.x * 0.6;
   });
   // queue qui ondule ; plus fort pendant le coup de queue
@@ -4910,22 +5049,23 @@ function dragonAnim(e, dt, moving) {
   D.bones[D.HIP].rotation.z = Math.sin(ph) * 0.03 * R2.walk;
   // le cou suit le joueur (dans une limite), s'abaisse pour souffler
   const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, rel = Math.atan2(Math.sin(Math.atan2(dx, dz) - e.g.rotation.y), Math.cos(Math.atan2(dx, dz) - e.g.rotation.y));
-  const look = Math.max(-0.9, Math.min(0.9, rel)) * (R2.state === 'breath' ? 0.15 : 1), pitch = R2.state === 'breath' ? 0.14 : R2.state === 'roar' ? -0.12 : R2.state === 'bite' ? 0.12 * R2.jaw : Math.sin(t * 0.8) * 0.03;
+  const look = R2.state === 'sweep' ? (R2.sw || 0) * 0.9 : Math.max(-0.9, Math.min(0.9, rel)) * (R2.state === 'breath' ? 0.15 : 1), pitch = R2.state === 'breath' || R2.state === 'sweep' ? 0.14 : R2.state === 'roar' || R2.state === 'roarAtk' ? -0.15 : R2.state === 'bite' ? 0.12 * R2.jaw : R2.state === 'strafe' ? 0.35 : Math.sin(t * 0.8) * 0.03;
   D.neckBones.forEach((bi, i) => { const b = D.bones[bi]; b.rotation.y += (look / D.neckBones.length - b.rotation.y) * Math.min(1, dt * 3); b.rotation.x += (pitch - b.rotation.x) * Math.min(1, dt * 4); });
-  D.bones[D.C].rotation.x = Math.sin(t * 1.1) * 0.012 + (airborne ? -0.08 : 0); // respiration
-  if (R2.state !== 'roar' && R2.state !== 'bite' && R2.state !== 'breath') R2.jaw = Math.max(0, R2.jaw - dt * 2);
+  D.bones[D.C].rotation.x = Math.sin(t * 1.1) * 0.012 + (airborne ? -0.08 : 0) - (R2.rear || 0) * 0.32; // respiration ; se cabre
+  if (!['roar', 'roarAtk', 'bite', 'breath', 'sweep', 'fireball', 'firewall', 'strafe'].includes(R2.state)) R2.jaw = Math.max(0, R2.jaw - dt * 2);
   D.jaw.rotation.x = R2.jaw * 0.6 + Math.sin(t * 1.7) * 0.01;
   D.eyes.forEach(g => g.material.opacity = 0.7 + Math.sin(t * 3) * 0.2);
   // ailes : repliées au sol, battent en vol
-  const flap = airborne ? Math.sin(t * (R2.state === 'takeoff' ? 7 : 4.2)) : 0;
-  if (airborne && flap > 0.97 && !R2.flapped) { R2.flapped = true; drgSound('flap'); } if (flap < 0) R2.flapped = false;
+  const gusting = R2.state === 'gust', flap = airborne ? Math.sin(t * (R2.state === 'takeoff' ? 7 : 4.2)) : gusting ? Math.sin(t * 9) : 0;
+  if ((airborne || gusting) && flap > 0.97 && !R2.flapped) { R2.flapped = true; drgSound('flap'); } if (flap < 0) R2.flapped = false;
   D.wings.forEach(W2 => { const s = W2.s;
     const fold = 1 - Math.min(1, R2.fly + (airborne ? 1 : 0));
-    W2.sh.rotation.z += ((airborne ? s * flap * 0.75 : s * 0.55) - W2.sh.rotation.z) * Math.min(1, dt * (airborne ? 12 : 3));
-    W2.sh.rotation.y += ((airborne ? -s * 0.1 : -s * 0.95) - W2.sh.rotation.y) * Math.min(1, dt * 3);
-    W2.sh.rotation.x += ((airborne ? 0 : 0.25) - W2.sh.rotation.x) * Math.min(1, dt * 3);
-    W2.fo.rotation.y += ((airborne ? s * flap * 0.15 : s * 0.75) * 1 - W2.fo.rotation.y) * Math.min(1, dt * 3);
-    W2.fo.rotation.z += ((airborne ? -s * flap * 0.35 : -s * 0.25) - W2.fo.rotation.z) * Math.min(1, dt * 6);
+    const open = airborne || gusting;
+    W2.sh.rotation.z += ((open ? s * flap * 0.75 : s * 0.55) - W2.sh.rotation.z) * Math.min(1, dt * (open ? 12 : 3));
+    W2.sh.rotation.y += ((open ? -s * 0.1 : -s * 0.95) - W2.sh.rotation.y) * Math.min(1, dt * 3);
+    W2.sh.rotation.x += ((open ? 0 : 0.25) - W2.sh.rotation.x) * Math.min(1, dt * 3);
+    W2.fo.rotation.y += ((open ? s * flap * 0.15 : s * 0.75) * 1 - W2.fo.rotation.y) * Math.min(1, dt * 3);
+    W2.fo.rotation.z += ((open ? -s * flap * 0.35 : -s * 0.25) - W2.fo.rotation.z) * Math.min(1, dt * 6);
     void fold;
   });
 }
@@ -6264,7 +6404,7 @@ const FORGE_MATS = {
   mithril:     {name: 'mithril', adj: {f: 'de mithril', m: 'de mithril'}, mult: 3.0, color: 0x8fe3ff, cost: {ores: {mithril: 6}, res: {pierre: 10}}, gold: 800, glow: true},
   ambre:       {name: 'ambre',   adj: {f: 'd’ambre', m: 'd’ambre'}, mult: 4.0, color: 0xffa63d, cost: {ores: {ambre: 6}, res: {cristalmine: 6}}, gold: 2000, glow: true}
 };
-const forgeMatOf = x => !x ? null : FORGE_MATS[x] ? x : (x === 'cristal' || x === 'cristaux') ? 'cristalmine' : null;
+const forgeMatOf = x => !x ? null : FORGE_MATS[x] ? x : (x === 'cristal' || x === 'cristaux') ? 'cristalmine' : (Object.keys(FORGE_MATS).find(k => norm(FORGE_MATS[k].name).split(' ')[0] === x) || null);
 const FORGE_BOOST = 1.5, FORGE_HASTE = 0.87, FORGE_LUCK = 0.25, FORGE_PERFECT = 70; // parfaite : +50 % de dégâts, attaques 15 % plus rapides, 25 % de chance de minerais en double
 // capacité spéciale (touche G) d'une arme forgée parfaite, selon l'outil
 const FORGE_SPECIALS = {
@@ -6294,6 +6434,7 @@ function forgeHave(m) { const c = m.cost; return Object.entries(c.ores || {}).ma
 function forgeStart(type, mat) {
   const armor = !!ARMOR_SLOTS[type];
   const m = FORGE_MATS[mat], base = armor ? true : forgeBase(type); if (!m || !base || (!armor && !FORGE_TYPES[type]) || FORGE.game) return;
+  if (!armor && m.armorOnly) { toast('Ce matériau sert seulement pour les armures', '#ff9a8b'); return; }
   if (CRYSTAL_ONLY[type] && mat !== 'cristalmine') { toast('Les armes en cristal se forgent avec les cristaux de la mine', '#ff9a8b'); return; }
   if (!forgeCostOk(m)) { toast('Il te manque des matériaux ou de l’argent', '#ff9a8b'); return; }
   S.gold -= m.gold; Object.entries(m.cost.res || {}).forEach(([k, n]) => S.res[k] -= n); Object.entries(m.cost.ores || {}).forEach(([k, n]) => S.ores[k] -= n);
@@ -6305,7 +6446,13 @@ function forgeStart(type, mat) {
 const ARMOR_SLOTS = {casque: 'Casque', plastron: 'Plastron', jambieres: 'Jambières', bottes: 'Bottes'};
 const ARMOR_RED = {pierre: 0.02, fer: 0.035, cristalmine: 0.05, mithril: 0.065, ambre: 0.08}; // par pièce ; arme parfaite : ×1,5
 const ARMOR_MAX = 0.6;
-const armorRed = a => Math.round((ARMOR_RED[a.m] || 0.02) * (a.x ? 1.5 : 1) * 1000) / 1000;
+// 1.74 : armures dans tous les autres minerais (rubis, perle, jade, or…) : protection selon la rareté du minerai
+Object.keys(ORES).forEach(k => {
+  if (FORGE_MATS[k] || k === 'cristal' && FORGE_MATS.nebuleuse) return;
+  const key = k === 'cristal' ? 'nebuleuse' : k, o = ORES[k], pr = ORE_PRICE[k] || 10, nm = o.name.toLowerCase(), de = /^[aeiouyhâéèêîôû]/.test(nm) ? 'd’' : 'de ';
+  FORGE_MATS[key] = {name: nm, adj: {f: de + nm, m: de + nm}, mult: 1, color: o.color, cost: {ores: {[k]: 6}}, gold: Math.round(pr * 40 / 10) * 10, glow: pr >= 30, armorOnly: true, red: Math.round((0.03 + 0.085 * Math.pow(pr / 60, 0.7)) * 1000) / 1000};
+});
+const armorRed = a => Math.round((ARMOR_RED[a.m] || (FORGE_MATS[a.m] && FORGE_MATS[a.m].red) || 0.02) * (a.x ? 1.5 : 1) * 1000) / 1000;
 function armorTotal() { let t = 0; Object.values(S.armor || {}).forEach(id => { const a = S.armors && S.armors[id]; if (a) t += armorRed(a); }); return Math.min(ARMOR_MAX, t); }
 // signature courte de l'armure portée (envoyée aux autres joueurs) : « casque:fer:1,plastron:cristalmine:0 »
 function armorSig() { return Object.keys(ARMOR_SLOTS).map(sl => { const a = S.armors && S.armor && S.armors[S.armor[sl]]; return a ? `${sl}:${a.m}:${a.x ? 1 : 0}` : ''; }).filter(Boolean).join(','); }
@@ -6368,7 +6515,7 @@ function forgeFinish() {
   if (G.armor) forgeArmorMake(G.type, G.mat, G.score, G.name); else forgeMake(G.type, G.mat, G.score, G.name);
 }
 function forgeMake(type, mat, score, nm0) {
-  const m = FORGE_MATS[mat], base = forgeBase(type); if (!m || !base || !FORGE_TYPES[type]) return;
+  const m = FORGE_MATS[mat], base = forgeBase(type); if (!m || !base || !FORGE_TYPES[type] || m.armorOnly) return;
   const boost = score >= FORGE_PERFECT; nm0 = nm0 || '';
   const fem = type === 'epee' || type === 'hache' || type === 'pioche' || type === 'pelle' || type === 'lance';
   let dmg = Math.round(base.dmg * m.mult * 10) / 10; if (boost) dmg = Math.round(dmg * FORGE_BOOST * 10) / 10;
@@ -7731,7 +7878,7 @@ function renderPanel() {
     h += sec2('Enchantements', byUni(Object.keys(ENCHANTS), id => ENCHANTS[id].uni, id => c(ENCHANTS[id].name, '/enchant ' + id, 1)), `S’applique à l’arme en main : ${WEAPONS[curWeaponId()].name}.`);
     h += sec('Forge et sac à dos', [c('Ouvrir la forge', '/forge', 0), c('Forge : armures', '/armures', 0), c('Ouvrir le sac', '/sac', 0), c('Enlever l’armure', '/enleverarmure', 0), c('50 cristaux de la mine', '/give 50 cristal', 1)],
       `5 armes en main, 25 dans le sac. Forge : mini-jeu du marteau, ${FORGE_PERFECT} points = objet parfait.`);
-    h += sec('Armures', Object.keys(FORGE_MATS).flatMap(m => [c(`Armure complète ${FORGE_MATS[m].adj.m}`, `/armurecomplete ${FORGE_MATS[m].name}`, 1), c(`… parfaite ★`, `/armurecomplete ${FORGE_MATS[m].name} parfaite`, 1)])
+    h += sec('Armures', Object.keys(FORGE_MATS).sort((a1, b1) => armorRed({m: a1}) - armorRed({m: b1})).flatMap(m => [c(`Armure complète ${FORGE_MATS[m].adj.m} (−${fmtPct(armorRed({m}))}/pièce)`, `/armurecomplete ${m === 'cristalmine' ? 'cristal' : m}`, 1), c(`… parfaite ★`, `/armurecomplete ${m === 'cristalmine' ? 'cristal' : m} parfaite`, 1)])
       .concat(Object.entries(ARMOR_SLOTS).map(([k, n]) => c(`${n} en cristal parfait`, `/armure ${k} cristal parfaite`, 1))),
       `Protection actuelle : −${fmtPct(armorTotal())} de dégâts reçus (maximum ${Math.round(ARMOR_MAX * 100)} %). Une nouvelle armure est portée tout de suite.`);
     h += sec('Armes forgées', Object.entries(FORGE_TYPES).flatMap(([k, n]) => CRYSTAL_ONLY[k] ? [c(`${n} de cristal parfait`, `/forger ${k.replace('_c', '')} parfaite`, 1)] : [c(`${n} de fer`, `/forger ${k} fer`, 1), c(`${n} de cristal parfaite`, `/forger ${k} cristal parfaite`, 1)]),
@@ -7783,7 +7930,7 @@ function renderPanel() {
       if (FORGE.result && FORGE.result.armor && S.armors[FORGE.result.armor]) { const r = FORGE.result, a = S.armors[r.armor]; h += `<div class="item" style="background:${r.boost ? '#fff1c2' : '#eef7ee'};border-width:3px"><b>${r.boost ? '★ Armure parfaite ! ' : ''}${esc(a.n)} — ${r.score}/100</b><small>−${fmtPct(armorRed(a))} de dégâts reçus${r.boost ? ' (+50 %)' : ` · il fallait ${FORGE_PERFECT} points pour une armure parfaite`}</small></div>`; }
       h += `<small>Chaque pièce d’armure réduit les dégâts que tu reçois. Réussis le mini-jeu du marteau (${FORGE_PERFECT} points) pour une <b>armure parfaite ★ : +50 % de protection</b>. Une armure complète en ambre parfaite protège de ${Math.round(ARMOR_MAX * 100)} % au maximum.</small>`;
       h += `<b>Pièce</b><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(ARMOR_SLOTS).map(([k, n]) => `<button class="btn ${k === sl ? '' : 'alt'}" data-act="forgeslot" data-id="${k}" aria-pressed="${k === sl}" style="padding:4px 12px">${n}</button>`).join('')}</div>`;
-      h += `<b>Matériau</b><div class="grid">${Object.entries(FORGE_MATS).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgeamat" data-id="${k}" aria-pressed="${k === fm2}" style="text-align:left;cursor:pointer;${k === fm2 ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · −${fmtPct(armorRed({m: k}))}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
+      h += `<b>Matériau</b> <small>(${Object.keys(FORGE_MATS).length} matériaux, du moins au plus protecteur)</small><div class="grid">${Object.entries(FORGE_MATS).sort((a1, b1) => armorRed({m: a1[0]}) - armorRed({m: b1[0]})).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgeamat" data-id="${k}" aria-pressed="${k === fm2}" style="text-align:left;cursor:pointer;${k === fm2 ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · −${fmtPct(armorRed({m: k}))}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
       h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>${ARMOR_SLOTS[sl]} ${mt2.adj.m}</b><small>Protection : <b>−${fmtPct(red)}</b> de dégâts reçus (ou <b>−${fmtPct(armorRed({m: fm2, x: 1}))}</b> si parfaite ★) · coût : ${forgeCostTxt(mt2)}</small>
         <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgeargo" ${ok2 ? '' : 'disabled'}>Forger (mini-jeu)</button></div>${ok2 ? '' : '<small style="color:#b3261e">Il te manque des matériaux.</small>'}</div>`;
       h += `<b>Tes armures</b>` + armorListHtml();
@@ -7807,7 +7954,7 @@ function renderPanel() {
     const tb = ([k, n]) => `<button class="btn ${k === ft ? '' : 'alt'}" data-act="forgetype" data-id="${k}" aria-pressed="${k === ft}" style="padding:4px 12px">${n}</button>`;
     h += `<b>Outils et armes</b><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(FORGE_TYPES).filter(([k]) => !CRYSTAL_ONLY[k]).map(tb).join('')}</div>`;
     h += `<b>💎 Armes en cristal</b> <small>(avec les cristaux de la mine — Grotte de cristal de la Grande mine)</small><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(FORGE_TYPES).filter(([k]) => CRYSTAL_ONLY[k]).map(tb).join('')}</div>`;
-    h += `<b>Matériau</b><div class="grid">${Object.entries(FORGE_MATS).filter(([k]) => !CRYSTAL_ONLY[ft] || k === 'cristalmine').map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgemat" data-id="${k}" aria-pressed="${k === fm}" style="text-align:left;cursor:pointer;${k === fm ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · ×${String(m.mult).replace('.', ',')}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
+    h += `<b>Matériau</b><div class="grid">${Object.entries(FORGE_MATS).filter(([k, m0]) => !m0.armorOnly && (!CRYSTAL_ONLY[ft] || k === 'cristalmine')).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgemat" data-id="${k}" aria-pressed="${k === fm}" style="text-align:left;cursor:pointer;${k === fm ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · ×${String(m.mult).replace('.', ',')}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
     const dmg = Math.round(bw.dmg * mt.mult * 10) / 10, ok = forgeCostOk(mt);
     h += `<div class="item" style="background:#fff7d6;border-width:3px"><b>${FORGE_TYPES[ft]} ${mt.adj.f}</b><small>Dégâts : <b>${fmt(dmg)}</b> (ou <b>${fmt(Math.round(dmg * FORGE_BOOST * 10) / 10)}</b> + capacité « ${FORGE_SPECIALS[ft].name} » si arme parfaite ★) · ${bw.range ? `portée ${String(bw.range).replace('.', ',')}` : bw.type === 'staff' ? `magie (${bw.mana} mana)` : 'à distance'} · coût : ${forgeCostTxt(mt)}</small>
       <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgego" ${ok ? '' : 'disabled'}>Forger (mini-jeu)</button></div>${ok ? '' : '<small style="color:#b3261e">Il te manque des matériaux : casse des rochers (pierre), des cristaux dans la mine, ou mine les filons des mondes.</small>'}</div>`;
@@ -8601,7 +8748,8 @@ function update(dt) {
   const moving = ml > 0.1;
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
-  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed();
+  player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
+  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * (player.slowT > 0 ? 0.5 : 1);
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
     if ((IS_TOUCH || !mouse.active) && !fpv) player.rot = Math.atan2(mx, mz);
@@ -8915,9 +9063,10 @@ const VERSIONS = [
   ['1.70', 'Maison : les couleurs deviennent payantes à partir du niveau 4 (porte et fenêtres)'],
   ['1.71', 'Maison : au départ toutes les pièces ont les mêmes couleurs ; toutes les autres couleurs d’intérieur sont payantes (100 $, puis valables dans toutes les pièces)'],
   ['1.72', 'Île du Dragon (niveau 150) : île géante volcanique et Dragon Ancien réaliste (souffle de feu, coup de queue, envol et pluie de feu) ; récompense : Croc du Dragon Ancien'],
-  ['1.73', 'Panneau des commandes mis à jour : forge, sac, armures (/armure, /armurecomplete), armes forgées (/forger), /maisontout, cristaux, Dragon']
+  ['1.73', 'Panneau des commandes mis à jour : forge, sac, armures (/armure, /armurecomplete), armes forgées (/forger), /maisontout, cristaux, Dragon'],
+  ['1.74', 'Armures dans tous les minerais (rubis, perle, jade, or, titane, astralite…) ; le Dragon Ancien a 15 attaques annoncées au sol']
 ];
-const GAME_VERSION = '1.73'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '1.74'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
