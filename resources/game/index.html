@@ -752,7 +752,7 @@ Object.assign(MINIGAMES, {
   glissade: {name: 'Glissade sur la banquise', type: 'reflex'},
   tombes: {name: 'Feux follets', type: 'catch', color: '#7ee0a1'}
 });
-QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, et être au moins niveau 200.`;
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.minTitan = 10; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
 
 /* =========================================================
    EXTENSION 2 : 5 UNIVERS (Pirates, Fées, Dinosaures, Mécanique, Enfer) + Sanctuaire
@@ -816,6 +816,30 @@ NEW_MOBS2.forEach(([id, name, shape, color, size, hp, dmg, speed, opts, ms, fx, 
   if (fly) MOUNTS[id].fly = fly;
   SPECIALS[id] = Object.assign({name: sp[0], type: sp[1], color}, sp[2]);
 });
+/* ---- 2 nouveaux mondes de l'Univers Abyssal ---- */
+const NEW_MOBS_SEA = [
+  ['poissonclown', 'Poisson-clown', 'fish', 0xff8a3d, 0.8, 60, 9, 3.4, {}, 1.9, {xp: 1.2}, null, ['Banc de poissons', 'volley', {n: 6, circle: true, mult: 1.3}]],
+  ['raiemanta', 'Raie manta', 'ray', 0x2f5f8a, 1.4, 90, 11, 3.2, {}, 2.1, {}, 'universe', ['Vague de manta', 'breath', {r: 9, mult: 1.6, fx: 'push'}]],
+  ['tortue', 'Tortue marine géante', 'beetle', 0x3f8a5a, 1.7, 180, 12, 1.8, {}, 1.4, {armor: 0.6, regen: 0.02}, null, ['Carapace tourbillon', 'shock', {r: 7, mult: 1.7, fx: 'slow'}]],
+  ['anguille', 'Anguille électrique', 'worm', 0x3a6a5a, 1.1, 95, 13, 3.2, {}, 2.0, {dmg: 1.2}, null, ['Décharge électrique', 'shock', {r: 7, mult: 1.8, fx: 'root'}]],
+  ['meduseabyssale', 'Méduse abyssale', 'jelly', 0x5ff0ff, 1.0, 85, 12, 2.4, {}, 1.7, {regen: 0.02}, 'universe', ['Filaments lumineux', 'pull', {r: 8, mult: 1.5, fx: 'blind'}]],
+  ['leviathan', 'Léviathan des profondeurs', 'fish', 0x1d2a40, 2.4, 320, 17, 2.4, {fin: true, lure: 0x5ff0ff}, 2.0, {dmg: 1.5, armor: 0.7}, null, ['Gueule des abysses', 'pull', {r: 10, mult: 2.4, fx: 'root'}]]
+];
+NEW_MOBS_SEA.forEach(([id, name, shape, color, size, hp, dmg, speed, opts, ms, fx, fly, sp]) => {
+  ENEMIES[id] = Object.assign({name, shape, color, size, hp, dmg, speed, h: +(H_BASE[shape] * size).toFixed(1)}, opts);
+  MOUNTS[id] = {name, speed: ms, seat: SEAT_BASE[shape], perk: perkText(fx, fly, ms), fx};
+  if (fly) MOUNTS[id].fly = fly;
+  SPECIALS[id] = Object.assign({name: sp[0], type: sp[1], color}, sp[2]);
+});
+Object.assign(THEMES, {
+  recif: {ground: 0xf2dca0, sand: 0xd9c08a, sea: 0x0f7fa8, sky: 0x2fc4e8, water: true, deco: 'abysses'},
+  fosse: {ground: 0x34414f, sand: 0x232c38, sea: 0x04142a, sky: 0x0b2747, water: true, deco: 'abysses'}
+});
+Object.assign(WORLDS, {
+  recif: {name: 'Récif Arc-en-ciel', uni: 'abyssal', theme: 'recif', R: 46, lvl: [30, 45], req: 30, enemies: ['poissonclown', 'raiemanta'], extra: {tortue: 3}, tame: 'raiemanta', ore: 'perle'},
+  fosse: {name: 'Fosse des Abysses', uni: 'abyssal', theme: 'fosse', R: 46, lvl: [40, 55], req: 40, enemies: ['anguille', 'meduseabyssale'], extra: {leviathan: 2}, tame: 'anguille', ore: 'perle'}
+});
+UNIVERSES.abyssal.portals.push('recif', 'fosse');
 Object.assign(ORES, {doublon: {name: 'Doublon d’or', color: 0xffc933}, poussiere: {name: 'Poussière de fée', color: 0xff9ad9}, fossile: {name: 'Ambre fossile', color: 0xd98a2a}, cuivre: {name: 'Rouage de cuivre', color: 0xc9864a}, soufre: {name: 'Pierre infernale', color: 0xff4d2a}});
 Object.assign(WEAPONS, {
   sabre_pirate: {name: 'Sabre de pirate', type: 'melee', icon: 'sword', dmg: 60, range: 2.9, arc: 2.1, cd: 0.38, color: 0xd5dbe5, uni: 'pirate', price: 800, ore: {doublon: 5}},
@@ -916,7 +940,7 @@ Object.assign(MINIGAMES, {
   engrenages: {name: 'Engrenages', type: 'reflex'},
   flammes: {name: 'Danse des flammes', type: 'reflex'}
 });
-QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, et être au moins niveau 200.`;
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.minTitan = 10; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
 function mountHome(id) { for (const [wid, w] of Object.entries(WORLDS)) { if (w.boss === id || (w.enemies || []).includes(id) || Object.keys(w.extra || {}).includes(id) || w.tame === id) return wid; } return 'plaines'; }
 
 /* =========================================================
@@ -985,7 +1009,7 @@ UNIVERSES.info = {name: 'Univers Informatique', hub: 'hub_info', portals: ['circ
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('hub_celeste'), 0, 'hub_info');
 QUESTS.code = {name: 'Le Sabre du code source', desc: 'Vaincre 2 IA rebelles (Code Source).', target: 'ia', count: 2, reward: 'sabre_code'};
 Object.assign(MINIGAMES, {debug: {name: 'Chasse aux bugs', type: 'catch', color: '#39ff88'}, binaire: {name: 'Code binaire', type: 'memory'}});
-QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, et être au moins niveau 200.`;
+QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.minLevel = 200; QUESTS.grimoire.minTitan = 10; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
 const ICONS = {
   disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
@@ -2982,7 +3006,7 @@ function buildWorld(id) {
   if (W.boss) avoid.push({x: 0, z: 0, r: R - 8});
 
   // décor
-  const deco = W.theme;
+  const deco = (THEMES[W.theme] && THEMES[W.theme].deco) || W.theme;
   if (deco === 'prairie' || deco === 'plaines') {
     for (let i = 0; i < (deco === 'plaines' ? 16 : 14); i++) { const p = freeSpot(rand, 10, R - 3, avoid); tree(p.x, p.z, 0.8 + rand() * 0.6, rand() < 0.3 ? 'pine' : 'round', rand); }
     for (let i = 0; i < 30; i++) { const p = freeSpot(rand, 4, R - 2, []); const f = B(0.18, 0.18, 0.18, [0xff6b8a, 0xffe27a, 0xffffff, 0xa99bff][i % 4]); f.position.set(p.x, 0.1, p.z); f.castShadow = false; worldGroup.add(f); }
@@ -3109,6 +3133,20 @@ function buildWorld(id) {
       for (let i = 0; i < 9; i++) { const f = B(0.2, 0.22, 0.5, col); f.castShadow = false; f.position.set((rand() - 0.5) * 2, (rand() - 0.5) * 1.2, (rand() - 0.5) * 2); school.add(f); }
       worldGroup.add(school); const spd = (0.25 + rand() * 0.3) * (s2 % 2 ? 1 : -1);
       animated.push(t => { const a = t * spd + s2; school.position.set(cx + Math.cos(a) * rr, hy + Math.sin(t + s2) * 0.6, cz + Math.sin(a) * rr); school.rotation.y = -a + (spd > 0 ? 0 : Math.PI); });
+    }
+    if (W.theme === 'recif') {
+      // arches de corail géantes et anémones qui ondulent
+      for (let i = 0; i < 6; i++) { const p = freeSpot(rand, 12, R - 6, avoid), col = [0xff6b8a, 0xff9a3d, 0xb48cff, 0x5ff0ff, 0xffe27a, 0x7ee081][i], arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.55, 7, 14, Math.PI), M(col)); arch.position.set(p.x, 0, p.z); arch.rotation.y = rand() * 6; arch.castShadow = true; worldGroup.add(arch); const dx = Math.cos(arch.rotation.y) * 2.6, dz = -Math.sin(arch.rotation.y) * 2.6; colliders.push({x: p.x + dx, z: p.z + dz, r: 0.7}, {x: p.x - dx, z: p.z - dz, r: 0.7}); }
+      for (let i = 0; i < 22; i++) { const p = freeSpot(rand, 6, R - 2, avoid), col = [0xff6b8a, 0xffe27a, 0xb48cff][i % 3], an = new THREE.Group(); an.position.set(p.x, 0, p.z); { const ab = CYL(0.35, 0.45, 0.4, col, 8); ab.position.y = 0.2; an.add(ab); } const tent = []; for (let k = 0; k < 7; k++) { const t2 = CYL(0.05, 0.08, 0.8, col, 4); t2.position.set(Math.cos(k) * 0.25, 0.7, Math.sin(k) * 0.25); an.add(t2); tent.push(t2); } worldGroup.add(an); const ph = rand() * 6; animated.push(t => tent.forEach((t2, k) => { t2.rotation.z = Math.sin(t * 2 + ph + k) * 0.35; })); }
+      // poissons tropicaux en plus
+      for (let i = 0; i < 14; i++) { const f = B(0.25, 0.35, 0.6, [0xff8a3d, 0xffe27a, 0x5ff0ff, 0xff6b8a][i % 4]); f.castShadow = false; worldGroup.add(f); const cx = (rand() - 0.5) * R * 1.4, cz = (rand() - 0.5) * R * 1.4, rr = 3 + rand() * 5, ph = rand() * 6, hy = 1.5 + rand() * 4; animated.push(t => { const a = t * 0.6 + ph; f.position.set(cx + Math.cos(a) * rr, hy + Math.sin(t * 2 + ph) * 0.3, cz + Math.sin(a) * rr); f.rotation.y = -a; }); }
+    } else if (W.theme === 'fosse') {
+      // falaises sombres, cheminées hydrothermales et plantes lumineuses
+      for (let i = 0; i < 18; i++) { const p = freeSpot(rand, 10, R - 3, avoid), s2 = 1.5 + rand() * 3, r2 = mesh(new THREE.ConeGeometry(s2 * 0.7, s2 * 3, 6), [0x232c38, 0x2c3644, 0x1b2230][i % 3]); r2.position.set(p.x, s2 * 1.2, p.z); r2.rotation.set((rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3); worldGroup.add(r2); colliders.push({x: p.x, z: p.z, r: s2 * 0.6}); }
+      for (let i = 0; i < 6; i++) { const p = freeSpot(rand, 10, R - 5, avoid); const vent = CYL(0.6, 1.1, 2.4, 0x3a3438, 8); vent.position.set(p.x, 1.2, p.z); worldGroup.add(vent); const gl = glowSprite(0xff8a3d, 2.4); gl.position.set(p.x, 2.5, p.z); worldGroup.add(gl); colliders.push({x: p.x, z: p.z, r: 1.1}); const puffs = []; for (let k = 0; k < 4; k++) { const sm = SPH(0.5, 0x6a6470, {transparent: true, opacity: 0.5}, 7, 5); sm.castShadow = false; worldGroup.add(sm); puffs.push(sm); } animated.push(t => puffs.forEach((sm, k) => { const u = (t * 0.3 + k / 4) % 1; sm.position.set(p.x + Math.sin(t + k) * u, 2.6 + u * 8, p.z); sm.scale.setScalar(0.6 + u * 2); sm.material.opacity = 0.5 * (1 - u); })); }
+      for (let i = 0; i < 30; i++) { const p = freeSpot(rand, 6, R - 2, avoid), col = [0x5ff0ff, 0xb48cff, 0x7ee0a1][i % 3], st = CYL(0.04, 0.06, 1 + rand(), 0x2c3644, 4); st.position.set(p.x, 0.6, p.z); worldGroup.add(st); const bulb = SPH(0.18, col, {basic: true}); bulb.position.set(p.x, 1.3, p.z); worldGroup.add(bulb); if (i % 3 === 0) { const g = glowSprite(col, 1.6); g.position.copy(bulb.position); worldGroup.add(g); const ph = rand() * 6; animated.push(t => { g.material.opacity = 0.4 + Math.sin(t * 1.5 + ph) * 0.3; }); } }
+      // un peu de lumière froide dans le noir
+      const pl = new THREE.PointLight(0x5ff0ff, 0.6, 60); pl.position.set(0, 10, 0); worldGroup.add(pl);
     }
   }
 
@@ -4821,6 +4859,7 @@ function attack() {
   if (player.atkCd > 0 || player.pending) return;
   const id = curWeaponId(), w = WEAPONS[id];
   if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
+  if (w.type === 'book' && W.arena) { toast('Le Grimoire du Néant ne fonctionne pas dans l’Arène', '#ff9a8b'); player.atkCd = 0.8; return; }
   if (IS_TOUCH || !mouse.active) { const t = nearestEnemy(9); if (t) player.rot = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z); }
   if (w.type === 'staff') {
     if (S.mana < w.mana) { toast('Pas assez de mana'); player.atkCd = 0.3; return; }
@@ -5118,7 +5157,7 @@ function killEnemy(e) {
 function checkQuest(qid) {
   const q = QUESTS[qid];
   const prog = q.minigames ? mgQuestProg() : S.quests[qid] || 0;
-  if (!S.done[qid] && prog >= q.count && S.level >= (q.minLevel || 0)) {
+  if (!S.done[qid] && prog >= q.count && S.level >= (q.minLevel || 0) && (S.bossKills || 0) >= (q.minTitan || 0)) {
     S.done[qid] = true; giveWeapon(q.reward);
     toast(`Quête terminée : ${q.name} !`, '#7ee0a1'); log(`Récompense : ${WEAPONS[q.reward].name}`, '#c9bfff');
     persist();
@@ -5736,7 +5775,7 @@ function renderPanel() {
       const p = q.minigames ? mgQuestProg() : (S.quests[id] || 0);
       h += `<div class="item"><b>${q.name}${S.done[id] ? ' — terminée' : ''}</b><small>${q.desc}</small><div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
     }
-    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Réussir 2 fois chaque mini-jeu et être au moins niveau 200 = Grimoire du Néant (${mgQuestProg()} / ${Object.keys(MINIGAMES).length} · niveau ${S.level} / 200).</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? 'réussi ' + mgWins(k) + ' fois ✓✓' : `réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
+    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Grimoire du Néant : réussir 2 fois chaque mini-jeu, être au moins niveau 200 et vaincre 10 fois le Roi Titan (${mgQuestProg()} / ${Object.keys(MINIGAMES).length} · niveau ${S.level} / 200 · Roi Titan ${S.bossKills || 0} / 10).</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? 'réussi ' + mgWins(k) + ' fois ✓✓' : `réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
   } else if (panelOpen === 'sound') {
     title.textContent = 'Son';
     const st = STYLES[MUS.style];
@@ -5959,7 +5998,7 @@ function renderPanel() {
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
     <div class="item"><b>Montures</b><small>Tous les monstres s’apprivoisent avec un câlin : approchez-vous, appuyez sur E (ou Action) et ne bougez plus pendant 1,6 s. Un coup reçu interrompt le câlin.</small></div>
-    <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => `${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés et atteint le niveau 200. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
+    <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => `${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés, atteint le niveau 200 et a vaincu 10 fois le Roi Titan. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
   }
   body.innerHTML = h;
   if (panelOpen === 'cmds' && cmdFilter) applyCmdFilter();
@@ -6329,7 +6368,7 @@ function startMinigame(id) {
     mgClear(); setKey(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); countdown(); } });
     card.innerHTML = header(`Mini-jeu caché · ${mgWorldOf(id)}`) +
       `<div class="mgrules"><b>Comment jouer</b><ol>${R2.how.map(x => `<li>${x}</li>`).join('')}</ol></div>
-       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois${mgWins(id) < MG_TIMES && !S.done.grimoire ? ' : réussis-le encore une fois pour le Grimoire du Néant' : ''}.` : `Récompense : <b>+250 $</b>. Pour le Grimoire du Néant, il faut réussir 2 fois chaque mini-jeu (${mgQuestProg()} / ${Object.keys(MINIGAMES).length}) et être au moins niveau 200.`}</div>
+       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois${mgWins(id) < MG_TIMES && !S.done.grimoire ? ' : réussis-le encore une fois pour le Grimoire du Néant' : ''}.` : `Récompense : <b>+250 $</b>. Pour le Grimoire du Néant, il faut réussir 2 fois chaque mini-jeu (${mgQuestProg()} / ${Object.keys(MINIGAMES).length}), être au moins niveau 200 et vaincre 10 fois le Roi Titan (${S.bossKills || 0} / 10).`}</div>
        <div class="row" style="gap:8px"><button class="btn green" id="mgGo" style="flex:1;min-height:52px;font-size:18px">Jouer</button><button class="btn alt" id="mgLater">Plus tard</button></div>`;
     bindQuit(); $('#mgGo').onclick = countdown; $('#mgLater').onclick = close;
   };
@@ -6506,7 +6545,7 @@ function updWname() { const w = WEAPONS[curWeaponId()], en = S.enchants[curWeapo
 }
 function refreshHud(force) {
   hudT -= 1; if (!force && hudT > 0) return; hudT = 6;
-  if (!S.done.grimoire && S.level >= (QUESTS.grimoire.minLevel || 0)) checkQuest('grimoire'); // niveau 200 atteint après les mini-jeux
+  if (!S.done.grimoire && S.level >= (QUESTS.grimoire.minLevel || 0) && (S.bossKills || 0) >= (QUESTS.grimoire.minTitan || 0)) checkQuest('grimoire'); // niveau / Roi Titan obtenus après les mini-jeux
   document.querySelectorAll('.hdmg[data-dmgid]').forEach(el => { const t = effDmgTxt(el.dataset.dmgid); if (el.textContent !== t) el.textContent = t; });
   const mh = maxHp(), mm = maxMana();
   $('#hpBar').style.width = (100 * clamp(S.hp / mh, 0, 1)) + '%'; $('#hpTxt').textContent = `${Math.ceil(Math.max(0, S.hp))} / ${mh}`;
