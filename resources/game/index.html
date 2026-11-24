@@ -3552,7 +3552,7 @@ const HOUSE_DECOS = {jardinieres: 'Jardinières fleuries', lanternes: 'Lanternes
 const houseStyle = () => { S.house.style = Object.assign({deco: {}, name: ''}, HOUSE_STYLE_DEF, S.house.style || {}); if (Array.isArray(S.house.style.deco)) S.house.style.deco = {}; return S.house.style; };
 function restyleHouse(fn) {
   fn(houseStyle()); persist();
-  if (W.baseIsle || worldId === 'chez_moi') { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
+  if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
   if (panelOpen === 'build' || panelOpen === 'deco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
 }
 function buildHouse() {
@@ -4061,51 +4061,152 @@ function buildMineInterior() {
   for (let i = 0; i < 55; i++) { const p = freeSpot(rand, 6, R - 3, clear); makeOreNode(p.x, p.z, oreKeys[i % oreKeys.length]); }
   for (let i = 0; i < 50; i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
 }
-/* intérieur de ta maison : couleurs et meubles au choix (gratuit) */
-const INSIDE_DEF = {floor: 0xa0773f, wall: 0xefe0c0, rug: 0xc0392b};
+/* intérieur de ta maison : plusieurs pièces, chacune avec ses couleurs et ses meubles (gratuit) */
 const INSIDE_COLORS = {
-  wall: ['Murs', [0xefe0c0, 0xffffff, 0xdcc9a3, 0x9fdcff, 0xc9bfff, 0xffd6e0, 0xc8f0c0, 0x5a4a6a, 0x3a3a52]],
-  floor: ['Plancher', [0xa0773f, 0x6b4a2e, 0xd9a066, 0x8a8a96, 0xf2ead2, 0x3a3438, 0x5b4a6a]],
-  rug: ['Tapis', [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf, 0xff9ac0, 0x1d1d28]]
+  wall: ['Murs', [0xefe0c0, 0xffffff, 0xdcc9a3, 0xfff2dc, 0x9fdcff, 0xdff4ff, 0xc9bfff, 0xffd6e0, 0xc8f0c0, 0xb8a48a, 0x5a4a6a, 0x3a3a52]],
+  floor: ['Sol', [0xa0773f, 0x6b4a2e, 0xd9a066, 0x8b6a3e, 0x8a8a96, 0xf2f2f2, 0xf2ead2, 0x6b625a, 0x3a3438, 0x5b4a6a]],
+  rug: ['Couleur des tissus', [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf, 0xff9ac0, 0x5ff0ff, 0x8b1a1a, 0x1d1d28]]
 };
-const INSIDE_FURN = {tapis: 'Tapis', table: 'Table et chaises', canape: 'Canapé', cheminee: 'Cheminée', bibliotheque: 'Bibliothèque', plantes: 'Plantes', aquarium: 'Aquarium', tableau: 'Tableau', piano: 'Piano', armure: 'Armure décorative', cristal: 'Cristal magique', potions: 'Étagère de potions', lustre: 'Lustre'};
-const houseInside = () => { S.house.inside = Object.assign({furn: {tapis: true, table: true}}, INSIDE_DEF, S.house.inside || {}); if (Array.isArray(S.house.inside.furn)) S.house.inside.furn = {}; return S.house.inside; };
+const ROOMS = {
+  salon: {name: 'Salon', wall: 0xefe0c0, floor: 0xa0773f, rug: 0xc0392b, def: ['tapis', 'table', 'canape'],
+    furn: {tapis: 'Tapis', table: 'Table et chaises', canape: 'Canapé', cheminee: 'Cheminée', bibliotheque: 'Bibliothèque', plantes: 'Plantes', aquarium: 'Aquarium', tableau: 'Tableau', piano: 'Piano', armure: 'Armure décorative', cristal: 'Cristal magique', potions: 'Étagère de potions', lustre: 'Lustre'}},
+  cuisine: {name: 'Cuisine', wall: 0xfff2dc, floor: 0xd9a066, rug: 0x2f5fa8, def: ['fourneau', 'evier', 'plan', 'table'],
+    furn: {fourneau: 'Fourneau', evier: 'Évier', plan: 'Plan de travail', garde_manger: 'Garde-manger', table: 'Table et chaises', etageres: 'Étagères à bocaux', marmite: 'Grande marmite', fruits: 'Corbeille de fruits', tapis: 'Tapis', lustre: 'Lustre'}},
+  chambre: {name: 'Chambre', wall: 0xc9bfff, floor: 0x8b6a3e, rug: 0x7b3fbf, def: ['chevet', 'tapis'],
+    furn: {armoire: 'Armoire', chevet: 'Table de chevet', tapis: 'Tapis', miroir: 'Grand miroir', bureau: 'Bureau', plantes: 'Plantes', tableau: 'Tableau', peluche: 'Peluche', lustre: 'Lustre'}},
+  salle_de_bain: {name: 'Salle de bain', wall: 0xdff4ff, floor: 0xf2f2f2, rug: 0x5ff0ff, def: ['baignoire', 'lavabo', 'toilettes'],
+    furn: {baignoire: 'Baignoire', canard: 'Canard de bain', douche: 'Douche', lavabo: 'Lavabo', miroir: 'Miroir', toilettes: 'Toilettes', serviettes: 'Porte-serviettes', tapis: 'Tapis de bain', plantes: 'Plantes'}},
+  atelier: {name: 'Atelier', wall: 0xb8a48a, floor: 0x6b625a, rug: 0x8b1a1a, def: ['etabli', 'enclume'],
+    furn: {etabli: 'Établi', enclume: 'Enclume', forge: 'Petite forge', armes: 'Présentoir de tes armes', minerais: 'Présentoir de minerais', tonneaux: 'Tonneaux', outils: 'Outils au mur', lanterne: 'Lanternes'}}
+};
+const ROOM_ORDER = ['salon', 'cuisine', 'chambre', 'salle_de_bain', 'atelier'];
+// portes entre les pièces : position dans la pièce et pièce d'arrivée
+const ROOM_DOORS = {
+  salon: [{to: 'cuisine', x: -6.75, z: 3.4, side: 'W'}, {to: 'chambre', x: 6.75, z: 3.4, side: 'E'}, {to: 'salle_de_bain', x: 4.6, z: -5.75, side: 'N'}],
+  cuisine: [{to: 'salon', x: 6.75, z: 3.4, side: 'E'}, {to: 'atelier', x: -4.8, z: -5.75, side: 'N'}],
+  chambre: [{to: 'salon', x: -6.75, z: 3.4, side: 'W'}],
+  salle_de_bain: [{to: 'salon', x: 0, z: 5.75, side: 'S'}],
+  atelier: [{to: 'cuisine', x: 0, z: 5.75, side: 'S'}]
+};
+const roomWorld = r => r === 'salon' ? 'chez_moi' : 'chez_moi_' + r;
+ROOM_ORDER.forEach(r => { if (r !== 'salon') WORLDS[roomWorld(r)] = {name: `Ta maison · ${ROOMS[r].name}`, uni: 'origine', theme: 'base', interior: 'chez_moi', room: r, R: 6.6, req: 1}; });
+WORLDS.chez_moi.name = 'Ta maison · Salon'; WORLDS.chez_moi.room = 'salon';
+const inMyHouse = () => !!(W && W.interior === 'chez_moi');
+const curRoom = () => (W && W.room) || 'salon';
+function houseRooms() {
+  const H = S.house; H.rooms = H.rooms && !Array.isArray(H.rooms) ? H.rooms : {};
+  if (H.inside && !H.rooms.salon) { H.rooms.salon = H.inside; delete H.inside; } // ancienne sauvegarde (une seule pièce)
+  ROOM_ORDER.forEach(r => {
+    const d = ROOMS[r], cur = H.rooms[r] || {};
+    // un {} vide peut revenir du serveur sous forme de [] : on garde « aucun meuble » dans ce cas
+    let furn = Array.isArray(cur.furn) ? {} : cur.furn || null;
+    if (!furn) { furn = {}; d.def.forEach(k => furn[k] = true); }
+    H.rooms[r] = Object.assign({wall: d.wall, floor: d.floor, rug: d.rug}, cur, {furn});
+  });
+  return H.rooms;
+}
+const houseInside = () => houseRooms().salon; // compatibilité
+function goRoom(to, from) {
+  const back = (ROOM_DOORS[to] || []).find(d => d.to === from) || {x: 0, z: 4.2, side: 'S'};
+  const ix = back.side === 'W' ? 1.6 : back.side === 'E' ? -1.6 : 0, iz = back.side === 'N' ? 1.6 : back.side === 'S' ? -1.6 : 0;
+  travel(roomWorld(to), 'center', `Ta maison · ${ROOMS[to].name}`, () => { player.pos.set(back.x + ix, 0, back.z + iz); player.rot = Math.atan2(ix, iz); }, 'door');
+}
 function buildMyInterior() {
-  const IN = houseInside(), F = IN.furn, add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; }, deco = (x, z, r) => colliders.push({x, z, r});
+  const room = curRoom(), IN = houseRooms()[room], F = IN.furn, add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; }, deco = (x, z, r) => colliders.push({x, z, r});
+  const glowAt = (x, y, z, c, s) => { const g = glowSprite(c, s); g.position.set(x, y, z); worldGroup.add(g); return g; };
   interiorLight(0x2a2018, 0.85);
+  // la pièce : sol, murs, poutres, fenêtre, lumière
   const floor = add(B(14, 0.3, 12, IN.floor), 0, -0.15, 0); floor.receiveShadow = true;
-  for (let i = -6; i <= 6; i += 1.5) add(B(0.05, 0.02, 12, 0x3a2a20), i, 0.01, 0);
+  if (room === 'salle_de_bain' || room === 'cuisine') { for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) if ((i + j) % 2) { const t = add(B(0.98, 0.02, 0.98, new THREE.Color(IN.floor).multiplyScalar(0.82).getHex()), -6.5 + i, 0.01, -5.5 + j); t.castShadow = false; } }
+  else for (let i = -6; i <= 6; i += 1.5) add(B(0.05, 0.02, 12, 0x3a2a20), i, 0.01, 0);
   add(B(14, 4.2, 0.4, IN.wall), 0, 2.1, -6); [-1, 1].forEach(k => add(B(0.4, 4.2, 12, IN.wall), k * 7, 2.1, 0));
   [-1, 1].forEach(k => add(B(5.6, 0.9, 0.4, IN.wall), k * 4.2, 0.45, 6));
   [-1, 1].forEach(k => { add(B(0.4, 4.4, 0.5, 0x6b4a2e), k * 7, 2.2, -6); add(B(0.4, 4.4, 0.5, 0x6b4a2e), k * 7, 2.2, 6); }); add(B(14.4, 0.4, 0.5, 0x6b4a2e), 0, 4.3, -6);
-  add(B(2.2, 1.4, 0.1, 0xffe9a8, {basic: true}), -3.5, 2.6, -5.78); add(B(2.4, 0.15, 0.2, 0x6b4a2e), -3.5, 1.85, -5.72);
+  const winX = room === 'cuisine' ? 2.4 : room === 'salle_de_bain' ? 0.4 : -3.5;
+  add(B(2.2, 1.4, 0.1, 0xffe9a8, {basic: true}), winX, 2.7, -5.78); add(B(2.4, 0.15, 0.2, 0x6b4a2e), winX, 1.95, -5.72);
   const pl = new THREE.PointLight(0xffd2a0, 0.7, 16); pl.position.set(0, 3.4, 0); worldGroup.add(pl);
-  if (F.lustre) { add(CYL(0.03, 0.03, 0.8, 0x3a3a42, 4), 0, 3.9, 0); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.06, 6, 16), M(0xffc933, {shininess: 120})); ring.rotation.x = Math.PI / 2; add(ring, 0, 3.5, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; add(CYL(0.05, 0.05, 0.25, 0xf2ead2, 5), Math.cos(a) * 0.8, 3.65, Math.sin(a) * 0.8); add(SPH(0.07, 0xffd27a, {basic: true}), Math.cos(a) * 0.8, 3.83, Math.sin(a) * 0.8); } const lg = glowSprite(0xffd27a, 4); lg.position.set(0, 3.6, 0); worldGroup.add(lg); pl.intensity = 1; }
-  else { add(SPH(0.25, 0xffd27a, {basic: true}), 0, 3.6, 0); const lg = glowSprite(0xffd27a, 3); lg.position.set(0, 3.6, 0); worldGroup.add(lg); }
-  // lit (toujours là)
-  add(B(2, 0.5, 3, 0x8b5a2b), 5.4, 0.25, -4.3); add(B(1.9, 0.25, 2.8, 0xf2ead2), 5.4, 0.6, -4.3); add(B(1.9, 0.3, 0.8, IN.rug), 5.4, 0.72, -3.4); add(B(1.2, 0.2, 0.6, 0xffffff), 5.4, 0.8, -5.2); deco(5.4, -4.3, 1.5);
-  interactables.push({pos: new THREE.Vector3(4.6, 0, -2.6), r: 1.8, label: 'Dormir dans ton lit (vie et ki au maximum)', action: () => sleepNow()});
-  if (F.tapis) { const rug = add(CYL(2.2, 2.2, 0.04, IN.rug, 20), 0, 0.03, 0.8); rug.scale.z = 0.7; rug.castShadow = false; const r2 = add(CYL(1.6, 1.6, 0.05, 0xffffff, 20, {transparent: true, opacity: 0.25}), 0, 0.04, 0.8); r2.scale.z = 0.7; r2.castShadow = false; }
-  if (F.table) { add(B(2.4, 0.15, 1.4, 0x8b5a2b), 0, 1, -1.8); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([x, z]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x, 0.5, -1.8 + z)); [-1.7, 1.7].forEach(x => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x, 0.6, -1.8); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + Math.sign(x) * 0.3, 1, -1.8); }); add(CYL(0.15, 0.12, 0.3, 0xffffff, 8), 0, 1.22, -1.8); deco(0, -1.8, 1.4); }
-  if (F.canape) { add(B(3, 0.6, 1.1, IN.rug), -3.4, 0.45, 3.4); add(B(3, 0.9, 0.3, IN.rug), -3.4, 0.9, 3.85); [-1, 1].forEach(k => add(B(0.3, 0.8, 1.1, IN.rug), -3.4 + k * 1.5, 0.6, 3.4)); [-0.7, 0.7].forEach(x => add(B(0.6, 0.15, 0.9, 0xffffff), -3.4 + x, 0.8, 3.35)); deco(-3.4, 3.4, 1.4); }
-  if (F.cheminee) { add(B(2.6, 3, 0.9, 0x8a8a96), -4.6, 1.5, -5.4); add(B(1.6, 1.2, 0.2, 0x15151c), -4.6, 0.7, -4.95); const fl = add(mesh(new THREE.ConeGeometry(0.4, 0.9, 6), 0xff8a3d, {basic: true}), -4.6, 0.5, -5.0); const g = glowSprite(0xff8a3d, 3); g.position.set(-4.6, 0.7, -4.7); worldGroup.add(g); const fp = new THREE.PointLight(0xff8a3d, 0.9, 9); fp.position.set(-4.6, 1, -4.4); worldGroup.add(fp); animated.push(t => { fl.scale.y = 0.85 + Math.sin(t * 12) * 0.2; fp.intensity = 0.8 + Math.sin(t * 9) * 0.2; }); add(B(2.9, 0.2, 1.1, 0x6b4a2e), -4.6, 3.05, -5.3); deco(-4.6, -5.3, 1.3); }
-  if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, 0.2); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 3 + i) % 5]), -6.3, 0.45 + r * 0.75, -1.05 + i * 0.3); deco(-6.4, 0.2, 1.6); }
-  if (F.plantes) [[-6.2, 5.2], [6.2, 5.2], [2.6, -5.4]].forEach(([x, z]) => { add(CYL(0.35, 0.28, 0.6, 0xc9774a, 8), x, 0.3, z); add(mesh(new THREE.IcosahedronGeometry(0.6, 0), 0x3f9a45), x, 1.05, z); deco(x, z, 0.5); });
-  if (F.aquarium) { add(B(0.9, 0.8, 2.6, 0x6b4a2e), 6.3, 0.4, 1.2); add(B(0.8, 1.2, 2.4, 0x7fd8ff, {transparent: true, opacity: 0.45}), 6.3, 1.4, 1.2); const fish = [0, 1, 2].map(i => add(SPH(0.12, [0xff8a3d, 0xffc933, 0xff6b8a][i]), 6.3, 1.2 + i * 0.25, 1.2)); animated.push(t => fish.forEach((f, i) => { f.position.z = 1.2 + Math.sin(t * (0.7 + i * 0.3) + i) * 0.9; f.scale.set(0.7, 1, 1.6); })); deco(6.3, 1.2, 1.3); }
-  if (F.tableau) { add(B(2.2, 1.5, 0.1, 0x8b5a2b), 1.6, 2.6, -5.76); add(B(1.9, 1.2, 0.05, 0x9fdcff, {basic: true}), 1.6, 2.6, -5.7); add(B(1.9, 0.5, 0.06, 0x7ee081, {basic: true}), 1.6, 2.25, -5.68); add(SPH(0.18, 0xffe27a, {basic: true}), 2.2, 2.9, -5.66); }
-  if (F.piano) { add(B(2, 1.2, 0.7, 0x1d1d28, {shininess: 120}), 3.4, 0.6, 3.9); add(B(1.8, 0.06, 0.3, 0xffffff), 3.4, 1.1, 3.45); for (let i = 0; i < 8; i++) add(B(0.08, 0.07, 0.18, 0x1d1d28), 2.65 + i * 0.22, 1.14, 3.4); add(B(0.9, 0.5, 0.4, 0x3a2a20), 3.4, 0.25, 3); deco(3.4, 3.9, 1.1); interactables.push({pos: new THREE.Vector3(3.4, 0, 2.6), r: 1.4, label: 'Jouer du piano', action: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.35, {type: 'triangle', vol: 0.12}), i * 160)); }}); }
-  if (F.armure) { add(B(0.6, 0.15, 0.6, 0x6b4a2e), -6.1, 0.08, -3.4); add(CYL(0.05, 0.05, 1.4, 0x3a3a42, 5), -6.1, 0.8, -3.4); add(B(0.8, 0.9, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 1.5, -3.4); add(B(0.45, 0.5, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 2.25, -3.4); add(B(0.5, 0.08, 0.1, 0x15151c), -5.86, 2.3, -3.4); add(B(0.1, 1.6, 0.08, 0xd8dcf5), -5.7, 1.4, -2.8); deco(-6.1, -3.4, 0.6); }
-  if (F.cristal) { add(CYL(0.4, 0.5, 1, 0x8a8a96, 8), -1.6, 0.5, -5); const cr = add(mesh(new THREE.OctahedronGeometry(0.4, 0), 0xb48cff, {basic: true}), -1.6, 1.6, -5); const g = glowSprite(0xb48cff, 2.4); g.position.set(-1.6, 1.6, -5); worldGroup.add(g); animated.push(t => { cr.rotation.y = t; cr.position.y = 1.6 + Math.sin(t * 2) * 0.1; }); deco(-1.6, -5, 0.6); }
-  if (F.potions) { add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.2, -1.6); add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.9, -1.6); for (let i = 0; i < 10; i++) add(CYL(0.09, 0.11, 0.3, [0xff6b8a, 0x5ff0ff, 0x7ee081, 0xffe27a, 0xb48cff][i % 5], 6, {basic: true}), 6.6, (i < 5 ? 2.4 : 3.1), -2.4 + (i % 5) * 0.4); }
-  // le coffre d'armes et d'animaux
-  buildChest(4.2, 0.6, -Math.PI / 2, 0.75);
-  // panneau pour décorer + sortie
-  const easel = new THREE.Group(); easel.position.set(2.4, 0, 4.6); const bd = B(1.2, 0.9, 0.08, 0xf2ead2); bd.position.y = 1.4; easel.add(bd); [-0.4, 0.4].forEach(x => { const lg = B(0.08, 1.6, 0.08, 0x6b4a2e); lg.position.set(x, 0.8, -0.1); easel.add(lg); }); worldGroup.add(easel);
+  if (F.lustre) { add(CYL(0.03, 0.03, 0.8, 0x3a3a42, 4), 0, 3.9, 0); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.06, 6, 16), M(0xffc933, {shininess: 120})); ring.rotation.x = Math.PI / 2; add(ring, 0, 3.5, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; add(CYL(0.05, 0.05, 0.25, 0xf2ead2, 5), Math.cos(a) * 0.8, 3.65, Math.sin(a) * 0.8); add(SPH(0.07, 0xffd27a, {basic: true}), Math.cos(a) * 0.8, 3.83, Math.sin(a) * 0.8); } glowAt(0, 3.6, 0, 0xffd27a, 4); pl.intensity = 1; }
+  else { add(SPH(0.25, 0xffd27a, {basic: true}), 0, 3.6, 0); glowAt(0, 3.6, 0, 0xffd27a, 3); }
+  const rug = (x, z, r, sz) => { const m = add(CYL(r, r, 0.04, IN.rug, 20), x, 0.03, z); m.scale.z = sz || 0.7; m.castShadow = false; const m2 = add(CYL(r * 0.72, r * 0.72, 0.05, 0xffffff, 20, {transparent: true, opacity: 0.25}), x, 0.04, z); m2.scale.z = sz || 0.7; m2.castShadow = false; };
+  const plant = (x, z) => { add(CYL(0.35, 0.28, 0.6, 0xc9774a, 8), x, 0.3, z); add(mesh(new THREE.IcosahedronGeometry(0.6, 0), 0x3f9a45), x, 1.05, z); deco(x, z, 0.5); };
+  const picture = (x, col) => { add(B(2.2, 1.5, 0.1, 0x8b5a2b), x, 2.6, -5.76); add(B(1.9, 1.2, 0.05, col || 0x9fdcff, {basic: true}), x, 2.6, -5.7); add(B(1.9, 0.5, 0.06, 0x7ee081, {basic: true}), x, 2.25, -5.68); add(SPH(0.18, 0xffe27a, {basic: true}), x + 0.6, 2.9, -5.66); };
+  const tableChairs = (x, z) => { add(B(2.4, 0.15, 1.4, 0x8b5a2b), x, 1, z); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([a, b]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x + a, 0.5, z + b)); [-1.7, 1.7].forEach(a => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x + a, 0.6, z); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + a + Math.sign(a) * 0.3, 1, z); }); deco(x, z, 1.4); };
+  const mirror = (x, y, z, rotY, w, h) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; const fr = B(w + 0.2, h + 0.2, 0.08, 0xffc933); g.add(fr); const gl = B(w, h, 0.05, 0xdff4ff, {shininess: 150}); gl.position.z = 0.04; g.add(gl); worldGroup.add(g); };
+  if (room === 'salon') {
+    if (F.tapis) rug(0, 0.8, 2.2);
+    if (F.table) { tableChairs(0, -1.8); add(CYL(0.15, 0.12, 0.3, 0xffffff, 8), 0, 1.22, -1.8); }
+    if (F.canape) { add(B(3, 0.6, 1.1, IN.rug), -3.4, 0.45, 3.4); add(B(3, 0.9, 0.3, IN.rug), -3.4, 0.9, 3.85); [-1, 1].forEach(k => add(B(0.3, 0.8, 1.1, IN.rug), -3.4 + k * 1.5, 0.6, 3.4)); [-0.7, 0.7].forEach(x => add(B(0.6, 0.15, 0.9, 0xffffff), -3.4 + x, 0.8, 3.35)); deco(-3.4, 3.4, 1.4); }
+    if (F.cheminee) { add(B(2.6, 3, 0.9, 0x8a8a96), -4.6, 1.5, -5.4); add(B(1.6, 1.2, 0.2, 0x15151c), -4.6, 0.7, -4.95); const fl = add(mesh(new THREE.ConeGeometry(0.4, 0.9, 6), 0xff8a3d, {basic: true}), -4.6, 0.5, -5.0); glowAt(-4.6, 0.7, -4.7, 0xff8a3d, 3); const fp = new THREE.PointLight(0xff8a3d, 0.9, 9); fp.position.set(-4.6, 1, -4.4); worldGroup.add(fp); animated.push(t => { fl.scale.y = 0.85 + Math.sin(t * 12) * 0.2; fp.intensity = 0.8 + Math.sin(t * 9) * 0.2; }); add(B(2.9, 0.2, 1.1, 0x6b4a2e), -4.6, 3.05, -5.3); deco(-4.6, -5.3, 1.3); }
+    if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, -0.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 3 + i) % 5]), -6.3, 0.45 + r * 0.75, -1.85 + i * 0.3); deco(-6.4, -0.6, 1.6); }
+    if (F.plantes) [[-6.2, 5.2], [6.2, 5.2], [2.6, -5.4]].forEach(([x, z]) => plant(x, z));
+    if (F.aquarium) { add(B(0.9, 0.8, 2.6, 0x6b4a2e), 6.3, 0.4, 0.6); add(B(0.8, 1.2, 2.4, 0x7fd8ff, {transparent: true, opacity: 0.45}), 6.3, 1.4, 0.6); const fish = [0, 1, 2].map(i => add(SPH(0.12, [0xff8a3d, 0xffc933, 0xff6b8a][i]), 6.3, 1.2 + i * 0.25, 0.6)); animated.push(t => fish.forEach((f, i) => { f.position.z = 0.6 + Math.sin(t * (0.7 + i * 0.3) + i) * 0.9; f.scale.set(0.7, 1, 1.6); })); deco(6.3, 0.6, 1.3); }
+    if (F.tableau) picture(1.6);
+    if (F.piano) { add(B(2, 1.2, 0.7, 0x1d1d28, {shininess: 120}), 3.4, 0.6, 3.9); add(B(1.8, 0.06, 0.3, 0xffffff), 3.4, 1.1, 3.45); for (let i = 0; i < 8; i++) add(B(0.08, 0.07, 0.18, 0x1d1d28), 2.65 + i * 0.22, 1.14, 3.4); add(B(0.9, 0.5, 0.4, 0x3a2a20), 3.4, 0.25, 3); deco(3.4, 3.9, 1.1); interactables.push({pos: new THREE.Vector3(3.4, 0, 2.6), r: 1.4, label: 'Jouer du piano', action: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.35, {type: 'triangle', vol: 0.12}), i * 160)); }}); }
+    if (F.armure) { add(B(0.6, 0.15, 0.6, 0x6b4a2e), -6.1, 0.08, -3.4); add(CYL(0.05, 0.05, 1.4, 0x3a3a42, 5), -6.1, 0.8, -3.4); add(B(0.8, 0.9, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 1.5, -3.4); add(B(0.45, 0.5, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 2.25, -3.4); add(B(0.5, 0.08, 0.1, 0x15151c), -5.86, 2.3, -3.4); add(B(0.1, 1.6, 0.08, 0xd8dcf5), -5.7, 1.4, -2.8); deco(-6.1, -3.4, 0.6); }
+    if (F.cristal) { add(CYL(0.4, 0.5, 1, 0x8a8a96, 8), -1.6, 0.5, -5); const cr = add(mesh(new THREE.OctahedronGeometry(0.4, 0), 0xb48cff, {basic: true}), -1.6, 1.6, -5); glowAt(-1.6, 1.6, -5, 0xb48cff, 2.4); animated.push(t => { cr.rotation.y = t; cr.position.y = 1.6 + Math.sin(t * 2) * 0.1; }); deco(-1.6, -5, 0.6); }
+    if (F.potions) { add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.2, -2.4); add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.9, -2.4); for (let i = 0; i < 10; i++) add(CYL(0.09, 0.11, 0.3, [0xff6b8a, 0x5ff0ff, 0x7ee081, 0xffe27a, 0xb48cff][i % 5], 6, {basic: true}), 6.6, (i < 5 ? 2.4 : 3.1), -3.2 + (i % 5) * 0.4); }
+    buildChest(4.2, 0.6, -Math.PI / 2, 0.75); // le coffre d'armes et d'animaux
+  } else if (room === 'cuisine') {
+    if (F.tapis) rug(0, 0.4, 2.4);
+    if (F.table) { tableChairs(0, 0.4); add(CYL(0.4, 0.3, 0.1, 0xffffff, 12), 0, 1.12, 0.4); }
+    if (F.fruits) { add(CYL(0.45, 0.32, 0.3, 0xc9a26a, 10), F.table ? 0.7 : 3, F.table ? 1.22 : 1.25, F.table ? 0.2 : -5.3); [0xff4d4d, 0xffc933, 0x7ee081, 0xff8a3d].forEach((c, i) => add(SPH(0.14, c), (F.table ? 0.7 : 3) + (i - 1.5) * 0.18, F.table ? 1.42 : 1.45, (F.table ? 0.2 : -5.3) + (i % 2) * 0.12)); }
+    if (F.fourneau) { add(B(1.8, 1.1, 1.1, 0x3a3a42), -2.4, 0.55, -5.3); add(B(1.2, 0.5, 0.1, 0x15151c), -2.4, 0.5, -4.74); const fl = add(B(0.9, 0.25, 0.05, 0xff8a3d, {basic: true}), -2.4, 0.4, -4.7); glowAt(-2.4, 0.45, -4.6, 0xff8a3d, 2); [-0.45, 0.45].forEach(dx => add(CYL(0.28, 0.28, 0.05, 0x15151c, 12), -2.4 + dx, 1.13, -5.3)); add(CYL(0.3, 0.25, 0.4, 0xb7b7c2, 12), -2.85, 1.35, -5.3); add(CYL(0.12, 0.12, 2, 0x5a5a62, 8), -2.4, 2.6, -5.6); animated.push(t => { fl.material.opacity = 1; fl.scale.y = 0.8 + Math.sin(t * 10) * 0.3; }); deco(-2.4, -5.3, 1.1); }
+    if (F.evier) { add(B(1.8, 1.1, 1.1, 0xf2f2f2), 0, 0.55, -5.3); add(B(1.1, 0.12, 0.7, 0x9fdcff, {basic: true}), 0, 1.06, -5.25); add(CYL(0.05, 0.05, 0.5, 0xb7b7c2, 6), 0, 1.35, -5.7); add(B(0.05, 0.05, 0.35, 0xb7b7c2), 0, 1.58, -5.55); deco(0, -5.3, 1); }
+    if (F.plan) { add(B(2.4, 1.1, 1.1, 0x8b5a2b), 2.6, 0.55, -5.3); add(B(2.5, 0.1, 1.2, 0xf2ead2), 2.6, 1.13, -5.3); add(B(0.8, 0.06, 0.5, 0xc9a26a), 2.2, 1.2, -5.2); add(B(0.08, 0.04, 0.6, 0xd8dcf5), 3.2, 1.2, -5.2); deco(2.6, -5.3, 1.3); }
+    if (F.garde_manger) { add(B(1.4, 3.2, 1, 0x6b4a2e), 5.6, 1.6, -5.4); [-0.33, 0.33].forEach(dx => add(B(0.62, 2.9, 0.05, 0x8b5a2b), 5.6 + dx, 1.6, -4.88)); [-0.12, 0.12].forEach(dx => add(SPH(0.06, 0xffc933, {basic: true}), 5.6 + dx, 1.6, -4.83)); deco(5.6, -5.4, 0.9); }
+    if (F.etageres) { [1.6, 2.4, 3.2].forEach(y => { add(B(0.4, 0.08, 3, 0x6b4a2e), -6.6, y, -1.2); for (let i = 0; i < 5; i++) { add(CYL(0.13, 0.13, 0.38, 0xdff4ff, 8, {transparent: true, opacity: 0.6}), -6.55, y + 0.23, -2.4 + i * 0.6); add(CYL(0.1, 0.1, 0.2, [0xff4d4d, 0xffc933, 0x7ee081, 0xff8a3d, 0xb48cff][(i + Math.round(y)) % 5], 8), -6.55, y + 0.15, -2.4 + i * 0.6); } }); }
+    if (F.marmite) { const mx = -4.4, mz = 2.6; add(CYL(0.9, 0.75, 1, 0x2e2a2e, 14), mx, 0.5, mz); add(CYL(0.8, 0.8, 0.05, 0x7ee081, 14, {basic: true}), mx, 1.0, mz); [0, 1, 2].forEach(i => { const b = add(SPH(0.12, 0xa8f0a0, {basic: true}), mx, 1.05, mz); animated.push(t => { const u = (t * 0.8 + i / 3) % 1; b.position.set(mx + Math.sin(i * 2) * 0.4, 1.05 + u * 0.6, mz + Math.cos(i * 2) * 0.3); b.scale.setScalar(1 - u); }); }); deco(mx, mz, 1); }
+  } else if (room === 'chambre') {
+    if (F.tapis) rug(1, 0.2, 2.4);
+    // le lit est toujours là : on y dort
+    add(B(2.4, 0.5, 3.2, 0x8b5a2b), 4.6, 0.25, -4.2); add(B(2.3, 0.25, 3, 0xf2ead2), 4.6, 0.6, -4.2); add(B(2.3, 0.3, 1.8, IN.rug), 4.6, 0.75, -3.5); [-0.5, 0.5].forEach(dx => add(B(0.8, 0.2, 0.5, 0xffffff), 4.6 + dx, 0.82, -5.4)); add(B(2.4, 1.4, 0.15, 0x6b4a2e), 4.6, 0.7, -5.85); deco(4.6, -4.2, 1.7);
+    interactables.push({pos: new THREE.Vector3(4.6, 0, -2.1), r: 1.8, label: 'Dormir dans ton lit (vie et ki au maximum)', action: () => sleepNow()});
+    if (F.peluche) { add(SPH(0.28, 0xc9a26a), 4.2, 1.05, -5.1); add(SPH(0.2, 0xc9a26a), 4.2, 1.42, -5.1); [-0.14, 0.14].forEach(dx => add(SPH(0.08, 0xc9a26a), 4.2 + dx, 1.6, -5.1)); }
+    if (F.chevet) { add(B(0.9, 0.9, 0.8, 0x6b4a2e), 2.5, 0.45, -5.3); add(CYL(0.08, 0.15, 0.5, 0xffc933, 8), 2.5, 1.15, -5.3); add(CYL(0.3, 0.2, 0.35, 0xfff2c9, 10, {basic: true}), 2.5, 1.5, -5.3); glowAt(2.5, 1.5, -5.3, 0xffd27a, 2); deco(2.5, -5.3, 0.6); }
+    if (F.armoire) { add(B(2.2, 3.4, 1.1, 0x6b4a2e), -5.4, 1.7, -5.3); add(B(0.05, 3.1, 0.05, 0x3a2a20), -5.4, 1.7, -4.74); [-0.15, 0.15].forEach(dx => add(SPH(0.07, 0xffc933, {basic: true}), -5.4 + dx, 1.8, -4.72)); add(B(2.3, 0.2, 1.2, 0x5a3a20), -5.4, 3.45, -5.3); deco(-5.4, -5.3, 1.3); }
+    if (F.miroir) mirror(-6.75, 1.9, -1.8, Math.PI / 2, 1.1, 2.4);
+    if (F.bureau) { add(B(2, 0.12, 1, 0x8b5a2b), -5.4, 1.05, 0.9); [[-0.9, -0.4], [0.9, -0.4], [-0.9, 0.4], [0.9, 0.4]].forEach(([a, b]) => add(B(0.1, 1, 0.1, 0x6b4a2e), -5.4 + a, 0.5, 0.9 + b)); add(B(0.6, 0.05, 0.45, 0xffffff), -5.6, 1.13, 0.9); add(CYL(0.06, 0.06, 0.25, 0x2f5fa8, 6), -4.9, 1.25, 0.7); add(B(0.7, 0.1, 0.7, IN.rug), -4.1, 0.6, 0.9); add(B(0.1, 0.8, 0.7, IN.rug), -3.75, 1, 0.9); deco(-5.4, 0.9, 1.1); }
+    if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
+    if (F.tableau) picture(-1.4, 0xffd6e0);
+  } else if (room === 'salle_de_bain') {
+    if (F.tapis) { const m = add(B(2, 0.04, 1.2, IN.rug), -3.4, 0.03, -2.6); m.castShadow = false; }
+    if (F.baignoire) { add(B(3.4, 1, 1.8, 0xffffff), -4.6, 0.5, -4.9); add(B(3, 0.1, 1.4, 0x7fd8ff, {basic: true, transparent: true, opacity: 0.8}), -4.6, 0.92, -4.9); add(CYL(0.05, 0.05, 0.6, 0xb7b7c2, 6), -6.1, 1.3, -5.6); deco(-4.6, -4.9, 1.8);
+      for (let i = 0; i < 5; i++) { const bub = add(SPH(0.15 + (i % 2) * 0.08, 0xffffff, {transparent: true, opacity: 0.8}), -5.4 + i * 0.4, 1.02, -4.6 - (i % 3) * 0.3); const y0 = bub.position.y; animated.push(t => { bub.position.y = y0 + Math.sin(t * 2 + i) * 0.03; }); } }
+    if (F.canard) { const dk = add(new THREE.Group(), -3.8, 0.98, -4.7); const db = SPH(0.2, 0xffd21f); db.scale.set(1.2, 0.8, 1); dk.add(db); const dh = SPH(0.13, 0xffd21f); dh.position.set(0.15, 0.2, 0); dk.add(dh); const bk = B(0.12, 0.05, 0.1, 0xff8a3d); bk.position.set(0.3, 0.18, 0); dk.add(bk); animated.push(t => { dk.position.x = -3.8 + Math.sin(t * 0.6) * 0.6; dk.rotation.y = Math.cos(t * 0.6) > 0 ? 0 : Math.PI; }); }
+    if (F.douche) { add(B(1.8, 0.15, 1.8, 0xdff4ff), 5.6, 0.08, -1.2); add(B(0.05, 3, 1.8, 0x9fdcff, {transparent: true, opacity: 0.35}), 4.7, 1.6, -1.2); add(CYL(0.04, 0.04, 2.6, 0xb7b7c2, 6), 6.6, 1.4, -1.2); add(CYL(0.25, 0.2, 0.08, 0xb7b7c2, 10), 6.3, 2.75, -1.2); deco(5.6, -1.2, 1.1); }
+    if (F.lavabo) { add(CYL(0.15, 0.2, 1, 0xffffff, 8), 3, 0.5, -5.4); add(B(1.2, 0.25, 0.8, 0xffffff), 3, 1.05, -5.4); add(B(0.8, 0.05, 0.5, 0x9fdcff, {basic: true}), 3, 1.18, -5.35); add(CYL(0.04, 0.04, 0.3, 0xb7b7c2, 6), 3, 1.3, -5.7); deco(3, -5.4, 0.7); }
+    if (F.miroir) mirror(3, 2.5, -5.75, 0, 1.2, 1.2);
+    if (F.toilettes) { add(B(0.7, 1.2, 0.4, 0xffffff), 5.6, 0.9, -5.6); add(CYL(0.38, 0.3, 0.55, 0xffffff, 12), 5.6, 0.28, -5.05); add(CYL(0.4, 0.4, 0.06, IN.rug, 12), 5.6, 0.58, -5.05); deco(5.6, -5.2, 0.6); }
+    if (F.serviettes) { add(B(0.1, 0.1, 2, 0xb7b7c2), -6.6, 2, 1.4); [0.8, 1.4, 2].forEach((z, i) => add(B(0.08, 1, 0.5, [IN.rug, 0xffffff, IN.rug][i]), -6.55, 1.5, z)); }
+    if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
+  } else if (room === 'atelier') {
+    if (F.etabli) { add(B(3.6, 0.2, 1.4, 0x8b5a2b), 0, 1.1, -5.1); [[-1.6, -0.55], [1.6, -0.55], [-1.6, 0.55], [1.6, 0.55]].forEach(([a, b]) => add(B(0.15, 1.1, 0.15, 0x6b4a2e), a, 0.55, -5.1 + b)); add(B(0.8, 0.3, 0.4, 0x5a5a62), -1, 1.35, -5.1); add(B(0.08, 0.5, 0.08, 0x8b5a2b), 0.6, 1.45, -4.9).rotation.z = 1.2; add(B(1, 0.05, 0.6, 0xc9a26a), 1, 1.23, -5.1); deco(0, -5.1, 1.9); }
+    if (F.enclume) { add(B(0.7, 0.6, 0.7, 0x3a2a20), -2.6, 0.3, -1.4); add(B(0.5, 0.4, 0.4, 0x3a3a42), -2.6, 0.8, -1.4); add(B(1.4, 0.3, 0.55, 0x4a4a52), -2.6, 1.15, -1.4); add(mesh(new THREE.ConeGeometry(0.25, 0.5, 4), 0x4a4a52), -1.75, 1.15, -1.4).rotation.z = -Math.PI / 2; deco(-2.6, -1.4, 0.9); interactables.push({pos: new THREE.Vector3(-2.6, 0, 0), r: 1.6, label: 'Frapper l’enclume', action: () => { sfx('mine'); sparks(new THREE.Vector3(-2.6, 1.4, -1.4), 0xffc933, 10, 0); }}); }
+    if (F.forge) { add(B(2.2, 1.6, 1.6, 0x6f6c66), -5.2, 0.8, -4.8); add(B(1.4, 0.7, 0.1, 0xff6a2a, {basic: true}), -5.2, 0.8, -3.98); const g = glowAt(-5.2, 0.9, -3.8, 0xff8a3d, 3.5); add(CYL(0.4, 0.6, 2.4, 0x4a4a52, 8), -5.2, 2.8, -5.1); const fl = new THREE.PointLight(0xff7a2a, 1.1, 10); fl.position.set(-5.2, 1.2, -3.5); worldGroup.add(fl); animated.push(t => { fl.intensity = 1 + Math.sin(t * 13) * 0.25; g.scale.setScalar(3.2 + Math.sin(t * 11) * 0.5); }); deco(-5.2, -4.8, 1.4); }
+    if (F.armes) { // tes armes (les 5 premières) accrochées au mur
+      add(B(5, 2.2, 0.15, 0x6b4a2e), 4, 2.4, -5.75);
+      S.weapons.slice(0, 5).forEach((id, i) => { try { const wm = makeWeaponMesh(id), sp = []; wm.traverse(o => { if (o.isSprite) sp.push(o); }); sp.forEach(o => o.parent.remove(o)); wm.scale.setScalar(1.1); wm.position.set(2.1 + i * 0.95, 1.5, -5.6); wm.rotation.set(0, 0, 0); worldGroup.add(wm); } catch (e) {} });
+    }
+    if (F.minerais) { add(B(2, 0.9, 1, 0x6b4a2e), 5.4, 0.45, 1.6); const owned = Object.keys(ORES).filter(k => (S.ores[k] || 0) > 0).slice(0, 6); (owned.length ? owned : ['fer', 'mithril', 'ambre']).forEach((k, i) => { const cr = add(mesh(new THREE.OctahedronGeometry(0.22, 0), ORES[k].color, {basic: true}), 4.8 + (i % 3) * 0.6, 1.2, 1.35 + Math.floor(i / 3) * 0.5); cr.scale.y = 1.5; }); deco(5.4, 1.6, 1.1); }
+    if (F.tonneaux) [[5.8, -2.6], [5.8, -1.4], [5.2, -2]].forEach(([x, z], i) => { add(CYL(0.5, 0.5, i === 2 ? 1 : 1.1, 0x8b5a2b, 10), x, i === 2 ? 1.6 : 0.55, z); [0.25, 0.8].forEach(y => add(CYL(0.52, 0.52, 0.06, 0x3a3a42, 10), x, (i === 2 ? 1.1 : 0) + y, z)); deco(x, z, 0.55); });
+    if (F.outils) { add(B(0.1, 2, 3.2, 0x8b5a2b), -6.75, 2.2, 1); [[0.2, 0x8a8a96], [0.9, 0x9b7653], [1.6, 0x8a8a96], [2.3, 0x9b7653]].forEach(([z, c], i) => { add(B(0.06, 1.1, 0.08, 0x8b5a2b), -6.65, 2.2, -0.6 + z); add(B(0.08, 0.3, 0.4, c), -6.62, 2.75, -0.6 + z + (i % 2 ? 0.12 : 0)); }); }
+    if (F.lanterne) [[-6.2, 4.8], [6.2, 4.8]].forEach(([x, z]) => { add(CYL(0.06, 0.08, 1.8, 0x3a3a42, 6), x, 0.9, z); add(B(0.32, 0.4, 0.32, 0xffd27a, {basic: true}), x, 1.95, z); glowAt(x, 1.95, z, 0xffd27a, 1.8); deco(x, z, 0.3); });
+  }
+  // portes vers les autres pièces
+  (ROOM_DOORS[room] || []).forEach(d => {
+    const g = new THREE.Group(); g.position.set(d.x, 0, d.z); g.rotation.y = d.side === 'W' ? Math.PI / 2 : d.side === 'E' ? -Math.PI / 2 : d.side === 'S' ? Math.PI : 0; worldGroup.add(g);
+    if (d.side !== 'S') { const fr = B(1.7, 2.6, 0.12, 0x5a3a20); fr.position.y = 1.3; g.add(fr); const dr = B(1.4, 2.4, 0.08, 0x8b5a2b); dr.position.set(0, 1.2, 0.06); g.add(dr); const kn = SPH(0.07, 0xffc933, {basic: true}); kn.position.set(0.5, 1.2, 0.12); g.add(kn); }
+    addLabel(g, d.side === 'S' ? 2.2 : 3.1, `${ROOMS[d.to].name}`, 'portal');
+    const ix = d.side === 'W' ? 0.9 : d.side === 'E' ? -0.9 : 0, iz = d.side === 'N' ? 0.9 : d.side === 'S' ? -0.9 : 0;
+    interactables.push({pos: new THREE.Vector3(d.x + ix, 0, d.z + iz), r: 1.6, label: `Aller dans ${d.to === 'salle_de_bain' ? 'la salle de bain' : d.to === 'atelier' ? 'l’atelier' : d.to === 'salon' ? 'le salon' : d.to === 'chambre' ? 'la chambre' : 'la cuisine'}`, action: () => goRoom(d.to, room)});
+  });
+  // chevalet pour décorer cette pièce
+  const easel = new THREE.Group(); easel.position.set(room === 'salon' ? 2.4 : 2.8, 0, 4.6); const bd = B(1.2, 0.9, 0.08, 0xf2ead2); bd.position.y = 1.4; easel.add(bd); [-0.4, 0.4].forEach(x => { const lg = B(0.08, 1.6, 0.08, 0x6b4a2e); lg.position.set(x, 0.8, -0.1); easel.add(lg); }); worldGroup.add(easel);
   addLabel(easel, 2.4, 'Décorer', 'portal');
-  interactables.push({pos: new THREE.Vector3(2.4, 0, 4.2), r: 1.6, label: 'Décorer ta maison (couleurs et meubles)', action: () => openPanel('deco')});
-  addLabel(add(new THREE.Group(), 0, 0, 5.6), 2.2, 'Sortie', 'portal');
-  interactables.push({pos: new THREE.Vector3(0, 0, 5.6), r: 1.6, label: 'Sortir de ta maison', action: leaveMyHouse});
+  interactables.push({pos: new THREE.Vector3(easel.position.x, 0, 4.2), r: 1.4, label: `Décorer ${ROOMS[room].name.toLowerCase() === 'salle de bain' ? 'la salle de bain' : 'cette pièce'} (couleurs et meubles)`, action: () => { decoRoom = room; openPanel('deco'); }});
+  if (room === 'salon') { addLabel(add(new THREE.Group(), 0, 0, 5.6), 2.2, 'Sortie', 'portal'); interactables.push({pos: new THREE.Vector3(0, 0, 5.6), r: 1.6, label: 'Sortir de ta maison', action: leaveMyHouse}); }
 }
+let decoRoom = 'salon';
 /* coffre d'armes et d'animaux */
 const chestHere = () => S.house.porte ? worldId === 'chez_moi' : !!W.baseIsle;
 const chestWhere = () => S.house.porte ? 'dans ta maison (porte sur la Base)' : 'à la Base';
@@ -4657,7 +4758,7 @@ function runCommand(raw) {
   else if (c === '/base') { log('Voyage : Base', '#7ee0a1'); travel('base', 'dock', 'Base'); }
   else if (c === '/maisonfinie' || c === '/finirmaison') { if (ok()) {
     HOUSE_PARTS.forEach(p2 => { S.house[p2.id] = true; });
-    if (W.baseIsle || worldId === 'chez_moi') { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
+    if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
     if (panelOpen === 'build') renderPanel();
     log(`Maison terminée : les ${HOUSE_PARTS.length} étapes sont construites.`, '#7ee0a1'); toast('Ta maison est terminée !', '#7ee0a1'); } }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
@@ -5762,11 +5863,15 @@ function renderPanel() {
     }
   } else if (panelOpen === 'deco') {
     title.textContent = 'Décorer ta maison';
-    const IN = houseInside();
-    h += `<small>Gratuit : choisis les couleurs de l’intérieur et les meubles. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
+    const rooms = houseRooms(); if (!ROOMS[decoRoom]) decoRoom = 'salon';
+    const IN = rooms[decoRoom], RD = ROOMS[decoRoom];
+    h += `<small>Gratuit : choisis une pièce, ses couleurs et ses meubles. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
+    h += `<div class="row" style="flex-wrap:wrap;gap:6px">${ROOM_ORDER.map(r => `<button class="btn ${r === decoRoom ? '' : 'alt'}" style="padding:6px 12px" data-act="iroom" data-k="${r}" aria-pressed="${r === decoRoom}">${ROOMS[r].name}</button>`).join('')}</div>`;
+    h += `<b>${RD.name}</b>`;
     Object.entries(INSIDE_COLORS).forEach(([k, [label, cols]]) => { h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => `<button class="pfpic" style="width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="istyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur" aria-pressed="${IN[k] === c}"></button>`).join('')}</div></div>`; });
-    h += `<div class="item"><b>Meubles</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(INSIDE_FURN).map(([k, n]) => `<button class="btn ${IN.furn[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="ifurn" data-k="${k}" aria-pressed="${!!IN.furn[k]}">${IN.furn[k] ? '✓ ' : ''}${n}</button>`).join('')}</div></div>`;
-    if (worldId !== 'chez_moi') h += '<small>Entre dans ta maison (porte sur la Base) pour voir le résultat.</small>';
+    h += `<div class="item"><b>Meubles</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(RD.furn).map(([k, n]) => `<button class="btn ${IN.furn[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="ifurn" data-k="${k}" aria-pressed="${!!IN.furn[k]}">${IN.furn[k] ? '✓ ' : ''}${n}</button>`).join('')}</div>${decoRoom === 'chambre' ? '<small>Le lit est toujours là : on y dort.</small>' : decoRoom === 'salon' ? '<small>Le coffre d’armes et d’animaux est toujours dans le salon.</small>' : ''}</div>`;
+    if (!inMyHouse()) h += '<small>Entre dans ta maison (porte sur la Base) pour voir le résultat.</small>';
+    else if (curRoom() !== decoRoom) h += `<small>Tu es dans : ${ROOMS[curRoom()].name}. Va dans la pièce « ${RD.name} » pour voir le résultat.</small>`;
   } else if (panelOpen === 'chest') {
     title.textContent = S.house.porte ? 'Coffre — ta maison' : 'Coffre — Base';
     h += `<button class="btn" data-act="opensell">Vendre des armes (argent + force)</button>`;
@@ -5817,7 +5922,7 @@ function renderPanel() {
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
     <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance. S’il touche un animal sauvage, il tourne autour de lui pendant 6 secondes : l’animal est immobilisé et chaque coup fait 15 dégâts de plus que le précédent, puis le disque revient ; après ça, ses deux utilisations suivantes se rechargent en 10 secondes. Sinon (boss, obstacles, filons), il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
-    <div class="item"><b>Intérieur de ta maison</b><small>Une fois la porte construite, entre dans ta maison : dors dans ton lit, et utilise le chevalet « Décorer » (ou le bouton dans le chantier) pour choisir la couleur des murs, du plancher et du tapis, et les meubles : table, canapé, cheminée, bibliothèque, plantes, aquarium, tableau, piano (on peut en jouer), armure, cristal magique, étagère de potions, lustre.</small></div>
+    <div class="item"><b>Intérieur de ta maison</b><small>Une fois la porte construite, entre dans ta maison : 5 pièces reliées par des portes. Le salon (entrée, coffre d’armes et d’animaux) mène à la cuisine, à la chambre (ton lit pour dormir) et à la salle de bain ; la cuisine mène à l’atelier. Dans chaque pièce, le chevalet « Décorer » (ou le bouton du chantier) permet de choisir la couleur des murs, du sol et des tissus, et les meubles de la pièce : cheminée, piano, aquarium… ; fourneau, évier, marmite… ; armoire, bureau, peluche… ; baignoire avec canard, douche, lavabo… ; établi, enclume, forge, présentoir de tes armes et de tes minerais…</small></div>
     <div class="item"><b>Personnaliser ta maison</b><small>Dans le chantier de ta maison (une fois les murs construits) : choisis les couleurs des murs, rondins, étage, toit et porte, donne un nom à ta maison (affiché au-dessus) et ajoute des décorations : jardinières, lanternes, drapeau, banc, boîte aux lettres, statue dorée, guirlande lumineuse, citrouilles, grand arbre.</small></div>
     <div class="item"><b>Grand quartier de la Base</b><small>Un troisième chemin, tout au bord de la Base, avec 16 maisons visitables : boulanger, bibliothécaire, alchimiste, bijoutière, charpentier, tailleuse de pierre, cartographe, musicien, astronome, chasseur, apicultrice, potière, marchand, dresseuse, artiste et armurière. Chacun a un objet de son métier à récupérer chez lui (il revient 20 minutes après).</small></div>
     <div class="item"><b>Nouveau quartier de la Base</b><small>Un chemin extérieur fait le tour de la Base, avec 8 maisons visitables et leurs propriétaires : l’Agent Martin (matraque), Zoro (trois sabres + attaque spéciale « Oni Giri » avec G), la Capitaine Flamme (hache de pompier), le Docteur Soin (trousse de soins), Sanji (repas), Nami (Clima-Tact), Usopp (Kabuto) et le Fermier Paul (fourche).</small></div>
@@ -5862,9 +5967,10 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
-  else if (a === 'istyle') { const IN = houseInside(); IN[b.dataset.k] = +b.dataset.c; restyleHouse(() => {}); return; }
-  else if (a === 'ifurn') { const IN = houseInside(); IN.furn[b.dataset.k] = !IN.furn[b.dataset.k]; restyleHouse(() => {}); return; }
-  else if (a === 'hdecoin') { openPanel('deco'); return; }
+  else if (a === 'iroom') { decoRoom = b.dataset.k; renderPanel(); return; }
+  else if (a === 'istyle') { const IN = houseRooms()[decoRoom]; IN[b.dataset.k] = +b.dataset.c; restyleHouse(() => {}); return; }
+  else if (a === 'ifurn') { const IN = houseRooms()[decoRoom]; IN.furn[b.dataset.k] = !IN.furn[b.dataset.k]; restyleHouse(() => {}); return; }
+  else if (a === 'hdecoin') { decoRoom = inMyHouse() ? curRoom() : 'salon'; openPanel('deco'); return; }
   else if (a === 'hstyle') { restyleHouse(st => { st[b.dataset.k] = +b.dataset.c; }); return; }
   else if (a === 'hdeco') { restyleHouse(st => { st.deco[b.dataset.k] = !st.deco[b.dataset.k]; }); return; }
   else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
@@ -6356,7 +6462,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · décor chaotique' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? 'Chez toi · le chevalet sert à décorer · sortie au sud' : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { $('#wTitle').textContent = W.name; $('#wSub').textContent = W.arena ? 'Île géante · décor chaotique' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
