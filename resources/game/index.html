@@ -50,6 +50,7 @@ body.voyaging #updPanel{visibility:hidden}
 #mini{width:150px;height:150px;border-radius:50%;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);background:#3aa8e6}
 #bossBar{position:absolute;left:50%;top:100px;transform:translateX(-50%);width:min(440px,34vw);padding:6px 12px;display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px;text-align:center;background:#2a2340;color:#fff}
 body.touch #bossBar{top:auto;bottom:240px;width:70vw}
+#clock{padding:4px 10px;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 #quests{position:static;width:240px;max-height:calc(100vh - 380px);overflow:auto;box-sizing:border-box;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px}
 #quests h4{margin:0;font-size:14px}
 .q{display:flex;flex-direction:column;gap:3px}
@@ -283,6 +284,7 @@ body.touch #prompt{bottom:230px;font-size:13px;white-space:normal;max-width:90vw
       <button class="btn red" id="logout">Quitter</button>
     </div>
     <canvas id="mini" width="150" height="150"></canvas>
+    <div id="clock" class="card" title="Heure du jeu : 12 h de jour, 12 h de nuit (1 h de jeu = 5 min)">☀️ 06:00</div>
     <div id="quests" class="card"></div>
   </div>
   <div id="bossBar" class="card" style="display:none"><div id="bossName">—</div><div class="bar" style="height:18px"><i id="bossHp" style="background:var(--hp)"></i><span id="bossTxt"></span></div></div>
@@ -2693,6 +2695,54 @@ function makeStars(color) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return new THREE.Points(geo, new THREE.PointsMaterial({color: color || 0xffffff, size: 1.6, sizeAttenuation: false}));
 }
+
+/* =========================================================
+   JOUR ET NUIT : 12 h de jour puis 12 h de nuit (1 h de jeu = 5 min réelles).
+   La nuit ne s'affiche qu'en graphismes Élevés et Ultra.
+   ========================================================= */
+const DAY_MS = 24 * 5 * 60 * 1000;
+const clockHour = () => ((Date.now() % DAY_MS) / DAY_MS * 24 + 6) % 24; // 06:00 → 18:00 jour, 18:00 → 06:00 nuit
+function nightAmount() {
+  const h = clockHour(); // transitions d'une heure de jeu au crépuscule et à l'aube
+  if (h >= 6.5 && h < 17.5) return 0;
+  if (h >= 18.5 || h < 5.5) return 1;
+  if (h >= 17.5 && h < 18.5) return h - 17.5;
+  return 1 - (h - 5.5);
+}
+const NIGHT = {base: null, world: null, stars: null, moon: null, clockT: 0, lastN: -1};
+const NIGHT_SKY = new THREE.Color(0x0b1030), NIGHT_TOP = new THREE.Color(0x050818), NIGHT_HEMI = new THREE.Color(0x6a7ab0), MOON_LIGHT = new THREE.Color(0x8aa0ff);
+function nightTick(dt) {
+  if (!W) return;
+  const T = THEMES[W.theme] || {};
+  // valeurs de lumière du monde, relevées une fois après sa construction
+  if (NIGHT.world !== worldId || !NIGHT.base) {
+    NIGHT.world = worldId;
+    NIGHT.base = {bg: scene.background && scene.background.isColor ? scene.background.clone() : null, fog: scene.fog ? scene.fog.color.clone() : null,
+      hemiI: hemi.intensity, hemiC: hemi.color.clone(), sunI: sun.intensity, top: skyMat.uniforms.top.value.clone(), bottom: skyMat.uniforms.bottom.value.clone(), glow: skyMat.uniforms.glowAmt.value};
+  }
+  const B0 = NIGHT.base, ok = HQ() && !W.interior && !T.space && !T.water, n = ok ? nightAmount() : 0;
+  if (n !== NIGHT.lastN || n > 0) {
+    if (B0.bg) scene.background.copy(B0.bg).lerp(NIGHT_SKY, n * 0.88);
+    if (B0.fog && scene.fog) scene.fog.color.copy(B0.fog).lerp(NIGHT_SKY, n * 0.88);
+    hemi.intensity = B0.hemiI * (1 - 0.55 * n); hemi.color.copy(B0.hemiC).lerp(NIGHT_HEMI, n);
+    sun.intensity = B0.sunI * (1 - 0.62 * n); if (!ULTRA()) sun.color.copy(sunBase); if (n > 0) sun.color.lerp(MOON_LIGHT, n);
+    skyMat.uniforms.top.value.copy(B0.top).lerp(NIGHT_TOP, n * 0.92); skyMat.uniforms.bottom.value.copy(B0.bottom).lerp(NIGHT_SKY, n * 0.85); skyMat.uniforms.glowAmt.value = B0.glow * (1 - n);
+    NIGHT.lastN = n;
+  }
+  // étoiles et lune
+  if (n > 0 && !NIGHT.stars) {
+    NIGHT.stars = makeStars(0xffffff); NIGHT.stars.material.transparent = true; scene.add(NIGHT.stars);
+    NIGHT.moon = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({color: 0xeef2ff, fog: false})); NIGHT.moon.add(m);
+    const halo = glowSprite(0xbcd0ff, 46); halo.material.fog = false; NIGHT.moon.add(halo); scene.add(NIGHT.moon);
+  }
+  if (NIGHT.stars) {
+    NIGHT.stars.visible = n > 0.02; NIGHT.stars.material.opacity = n; NIGHT.stars.position.set(player.pos.x, 0, player.pos.z);
+    NIGHT.moon.visible = n > 0.05; NIGHT.moon.position.set(player.pos.x - 110, 150, player.pos.z - 210); NIGHT.moon.children[1].material.opacity = 0.5 * n;
+  }
+  // horloge du jeu
+  NIGHT.clockT -= dt; if (NIGHT.clockT <= 0) { NIGHT.clockT = 1; const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), isNight = h >= 18 || h < 6;
+    const el = $('#clock'); if (el) el.textContent = `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+}
 function makePortal(x, z, color, title, sub, target, locked) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const base = CYL(1.9, 2.1, 0.3, 0x8d93a8, 12); base.position.y = 0.15; g.add(base);
@@ -2821,7 +2871,7 @@ function buildArena(rand) {
   makeDock('boat');
 }
 function buildWorld(id) {
-  clearWorld();
+  clearWorld(); if (typeof NIGHT !== 'undefined') NIGHT.base = null;
   worldId = id; W = WORLDS[id]; R = W.R; const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
   if (W.interior) { buildInterior(); return; }
   scene.background = new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.sky, T.water ? 12 : 70, T.space ? 260 : T.water ? 66 : 170);
@@ -5355,6 +5405,7 @@ function renderPanel() {
     <div class="item"><b>Armes des tenues</b><small>Chaque tenue personnalisée vient avec son arme (offerte à l’achat, ou bouton « Prendre l’arme »). Les armes marquées ★ ont une attaque spéciale : prends-les en main et appuie sur G.</small></div>
     <div class="item"><b>Maisons du village</b><small>À la Base, entre dans les maisons du hameau (E devant la porte). Chacune a un objet du métier de son propriétaire à récupérer : lingots de fer chez le forgeron, perles chez le pêcheur, parchemin d’enchantement chez l’enchanteresse, potions chez la druidesse, tenue offerte chez le tailleur, sanglier apprivoisé chez le palefrenier. Il revient 20 minutes après.</small></div>
     <div class="item"><b>Trésors cachés</b><small>Chaque monde et chaque île cache un petit coffre à moitié enterré (un éclat doré brille de temps en temps). Approche-toi avec une pelle en main (60 $ dans toutes les forges) et appuie sur E pour le creuser : une arme niveau 1 au hasard, ou de l’argent (jusqu’à 150 $), ou les deux (25 % de chance). Il réapparaît ailleurs 15 minutes après.</small></div>
+    <div class="item"><b>Jour et nuit</b><small>Une journée dure 24 heures de jeu (1 heure = 5 minutes réelles) : 12 heures de jour (6 h → 18 h), puis 12 heures de nuit avec un ciel étoilé et la lune. L’heure s’affiche sous la carte. La nuit n’apparaît qu’en graphismes Élevés et Ultra.</small></div>
     <div class="item"><b>Sur mobile</b><small>Bouton « / » à gauche : ouvre la barre de commandes avec des boutons de commandes rapides (/aide, /activate, /argent1000, /give…). Boutons ronds à droite : « Spécial » (attaque spéciale de la monture ou de l’arme) et « T » / ⚡ (transformation de Goku et Vegeta).</small></div>
     <div class="item"><b>Son</b><small>Chaque lieu a sa musique (village, îles, mondes sous-marins, espace, volcans, boss…), qui s’accélère pendant les combats. Les bruitages suivent tes actions. Bouton « Son » ou /son pour régler les volumes, touche M pour couper le son.</small></div>
     <div class="item"><b>Tenues personnalisées</b><small>Dans Profil et tenues : Tenue de Luffy, Tenue de Zoro, Ninja de l’ombre, Sorcier étoilé, Cowboy, Super-héros, et 40 autres (roi, samouraï, viking, pharaon, robot, vampire, dragon, abeille, Père Noël, gladiateur…), 250 $ chacune. Les personnages spéciaux dont l’arme a une attaque spéciale (Luffy, Zoro, l’équipage, Ace, Shanks, Law, Mihawk, Goku, Vegeta) coûtent 1 000 $. Une fois achetée, « Porter » la met à la place de la tenue de base.</small></div>
@@ -6046,6 +6097,7 @@ function update(dt) {
   sun.target.position.copy(player.pos);
   if (stars) stars.position.set(player.pos.x, 0, player.pos.z);
   skyDome.position.copy(camera.position);
+  nightTick(dt);
   // labels et chiffres
   const w2 = innerWidth / 2, h2 = innerHeight / 2;
   for (const L of labels) {
