@@ -3643,14 +3643,21 @@ THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, 
 WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1};
 // 2.49 : Île de départ — pour l'instant seulement 3 pancartes (la suite viendra)
 THEMES.depart = {ground: 0x8fd16a, sand: 0xf2dc94, sea: 0x3aa8e6, sky: 0xaee3ff};
-WORLDS.ile_depart = {name: 'Île de départ', uni: 'origine', depart: true, theme: 'depart', R: 30, req: 1};
+WORLDS.ile_depart = {name: 'Île de départ', uni: 'origine', depart: true, theme: 'depart', R: 34, req: 1};
 function buildDepart() {
-  [-7, 0, 7].forEach((x, i) => { // trois pancartes en bois face à l'arrivée
-    const g = new THREE.Group(), z = -4 + (i === 1 ? -2 : 0);
-    const post = CYL(0.16, 0.18, 2.6, 0x6b4a2e, 8); post.position.y = 1.3; g.add(post);
-    const board = B(2.6, 1.4, 0.18, 0xc9955a); board.position.y = 2.5; g.add(board);
-    const rim = B(2.8, 1.6, 0.12, 0x8b5a2b); rim.position.set(0, 2.5, -0.05); g.add(rim);
-    g.position.set(x, 0, z); worldGroup.add(g); colliders.push({x, z, r: 0.5}); markStruct(x, z, 2.6, 0.6);
+  // 2.50 : trois grands panneaux d'affichage (deux gros poteaux, grand tableau encadré, petit toit), face à l'arrivée
+  [[-13, -4], [0, -9], [13, -4]].forEach(([x, z]) => {
+    const g = new THREE.Group();
+    [-1, 1].forEach(k => { const post = B(0.55, 7, 0.55, 0x6b4a2e); post.position.set(k * 3.6, 3.5, 0); g.add(post); const foot = B(0.9, 0.4, 0.9, 0x5b3a22); foot.position.set(k * 3.6, 0.2, 0); g.add(foot); });
+    const back = B(8.4, 4.6, 0.35, 0x8b5a2b); back.position.set(0, 4.6, 0); g.add(back);
+    const face = B(7.6, 3.8, 0.12, 0xf2e2b0); face.position.set(0, 4.6, 0.22); g.add(face);
+    [[0, 6.95, 8.8, 0.3], [0, 2.25, 8.8, 0.3]].forEach(([x2, y2, w2, h2]) => { const pl = B(w2, h2, 0.5, 0x5b3a22); pl.position.set(x2, y2, 0.05); g.add(pl); });
+    [-1, 1].forEach(k => { const side = B(0.3, 4.9, 0.5, 0x5b3a22); side.position.set(k * 4.35, 4.6, 0.05); g.add(side); });
+    const roof = B(9.4, 0.3, 1.5, 0xa0703a); roof.position.set(0, 7.35, 0.25); roof.rotation.x = 0.28; g.add(roof);
+    [-2.8, 2.8].forEach(x2 => { const nail = B(0.18, 0.18, 0.08, 0x3a3a42); nail.position.set(x2, 6.2, 0.3); g.add(nail); });
+    g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, R - 4 - z); worldGroup.add(g);
+    [-1, 1].forEach(k => colliders.push({x: x + Math.cos(g.rotation.y) * k * 3.6, z: z - Math.sin(g.rotation.y) * k * 3.6, r: 0.6}));
+    markStruct(x, z, 8.4, 0.8, g.rotation.y);
   });
   makeDock('boat');
 }
@@ -4012,7 +4019,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, lk: lookStr() || undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -4151,7 +4158,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, lk: lookStr() || undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -4457,7 +4464,7 @@ function mpFrame(dt) {
     const rfly = !!(R.mount && R.mount.def.fly);
     R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
     R.root.position.set(R.x, R.jy + (rfly ? 1.2 + Math.sin(time * 2) * 0.25 : 0), R.z); R.root.rotation.y = R.rot;
-    R.root.visible = !R.p.iv || IS_ADMIN; // invisible (/invisible) : seuls les admins le voient encore
+    R.root.visible = (!R.p.iv || IS_ADMIN) && !(SPEC.on && R.p.id === SPEC.id && fpv); // invisible (/invisible) : seuls les admins le voient encore ; spectateur en 1re personne : on est dans ses yeux
     if (R.aura) animAura(R.aura, dt);
     const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
     if (R.mount) { // à cheval : assis sur la selle, jambes écartées, la monture marche ou vole
@@ -8349,7 +8356,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? '<b>propriétaire</b>' : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admlogin', '🔑 Se connecter', u, 'violet') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   // 2.41 : deuxième tableau — les joueurs invités (sans compte), connectés en haut puis du plus récent au plus ancien
@@ -8369,6 +8376,53 @@ function admPanel() {
   return h;
 }
 // 2.27 : se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine)
+/* =========================================================
+   2.50 : MODE SPECTATEUR (rois) — voir un joueur jouer, à travers ses yeux
+   Le roi est invisible, ne bouge pas et ne se bat pas ; il suit le joueur de monde en monde
+   et reprend sa vue (de haut, 1re personne, vue du dragon). Il peut toujours interagir (E) avec ce qui l'entoure.
+   ========================================================= */
+const SPEC = {on: false, id: null, pseudo: '', saved: null, timer: null, lost: 0, busy: false};
+function specStart(pseudo, id) {
+  if (!online || !IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
+  if (!MP.on) { toast('Le multijoueur n’est pas encore connecté', '#ff9a8b'); return; }
+  if (SPEC.on) specStop(true);
+  if (player.riding) setRiding(false); if (player.soar) soarSet(false);
+  SPEC.on = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw};
+  playerGroup.visible = false; closePanel();
+  admTp(pseudo);
+  if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = setInterval(specFollow, 1000);
+  specBar(); toast(`👁️ Tu regardes ${pseudo} jouer (il ne te voit pas)`, '#c9bfff');
+}
+function specStop(silent) {
+  if (!SPEC.on) return; SPEC.on = false; if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = null;
+  const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
+  const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
+  playerGroup.visible = true; const el = document.getElementById('specBar'); if (el) el.remove();
+  if (!silent) toast('Tu ne regardes plus. Tu es de nouveau visible et tu peux bouger.', '#c9bfff');
+}
+function specBar() {
+  let el = document.getElementById('specBar');
+  if (!el) { el = document.createElement('div'); el.id = 'specBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340'; document.body.appendChild(el); }
+  el.innerHTML = `<span>👁️ Tu regardes <b>${esc(SPEC.pseudo)}</b></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
+}
+// toutes les secondes : le joueur a changé de monde ? on le suit ; il s'est déconnecté ? on arrête
+function specFollow() {
+  if (!SPEC.on) return;
+  const p = (MP.players || []).find(x => +x.id === SPEC.id);
+  if (!p) { if (++SPEC.lost >= 12) { specStop(true); toast(`${SPEC.pseudo} n’est plus connecté : fin du mode spectateur`, '#ffc933'); } return; }
+  SPEC.lost = 0;
+  if (voyage || SPEC.busy || !p.world || p.world === 'voyage') return;
+  if (p.world !== mpWorldKey()) { SPEC.busy = true; admTp(SPEC.pseudo).finally(() => setTimeout(() => { SPEC.busy = false; }, 3500)); }
+}
+// chaque image : on se place exactement là où il est, on regarde dans sa direction et avec sa vue
+function specFrame(dt) {
+  const R2 = MP.remotes.get(SPEC.id); if (!R2 || !R2.p) return;
+  player.pos.set(R2.x, 0, R2.z); player.jy = R2.jy || 0; player.vy = 0; player.rot = R2.rot;
+  const vw = R2.p.vw || 0; fpv = vw === 1; tpv = vw === 2;
+  if (fpv) fpvPitch += ((R2.p.vp || 0) - fpvPitch) * Math.min(1, dt * 10);
+  if (tpv) { let d = (R2.p.ty || 0) - tpYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tpYaw += d * Math.min(1, dt * 8); }
+  playerGroup.position.copy(R2.root.position); playerGroup.rotation.y = R2.rot; playerGroup.updateMatrixWorld(true);
+}
 async function admTp(pseudo) {
   try {
     const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/tp`);
@@ -8488,6 +8542,10 @@ function runCommand(raw) {
   if (c === '/king' || c === '/unking' || c === '/deking') { if (!online || !IS_ROOT) { log('Commande réservée à Gaspard.', '#ff9a8b'); return; } adminCommand(c === '/king' ? '/king' : '/unking', parts); return; }
   if (c === '/abandon' || c === '/renoncer' || c === '/abdiquer') { abdicate(); return; }
   if (c === '/comptes' || c === '/accounts') { openAccounts(); return; }
+  if (c === '/regarder' || c === '/spectate' || c === '/spec') { // 2.50 : mode spectateur (rois)
+    if (!online || !IS_OWNER) { log('Commande réservée à Gaspard et aux rois.', '#ff9a8b'); return; }
+    if (!parts[1]) { if (SPEC.on) specStop(); else log('Usage : /regarder Pseudo — regarde un joueur connecté jouer, à travers ses yeux (/regarder pour arrêter)', '#ffc933'); return; }
+    api('GET', `/admin/user/${encodeURIComponent(parts[1])}`).then(r => { if (!r.ok) { log(apiError(r.data), '#ff9a8b'); return; } if (!r.data.user.online) { log(`${r.data.user.pseudo} n’est pas connecté : utilise 🔑 Se connecter dans /comptes pour ouvrir son compte.`, '#ffc933'); return; } specStart(r.data.user.pseudo, r.data.user.id); }); return; }
   if (c === '/tp_user' || c === '/tpuser' || c === '/goto') { // 2.49 : se téléporter sur un joueur (admins)
     if (!online || !IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
     if (!parts[1]) { log('Usage : /tp_user Pseudo — te téléporte sur le joueur (il doit être connecté)', '#ffc933'); return; }
@@ -8628,7 +8686,7 @@ function runCommand(raw) {
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
-      L('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
+      L('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
     }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
@@ -8659,7 +8717,7 @@ function atkStyle(w) {
   return ['slashR', 'slashL', 'overhead'][player.combo];
 }
 function attack() {
-  if (player.atkCd > 0 || player.pending) return;
+  if (player.atkCd > 0 || player.pending || SPEC.on) return;
   if (TUTO.on) TUTO.atk = true;
   if (player.soar && player.riding && mountObj && mountObj.def.fly) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
   const id = curWeaponId(), w = WEAPONS[id];
@@ -9055,6 +9113,7 @@ function hurtPlayer(dmg, src) {
   if (mapOpen) return; // grande carte ouverte : les monstres ne peuvent pas te toucher
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
+  if (SPEC.on) return; // spectateur : rien ne le touche
   if (godOn()) { S.hp = maxHp(); dmgNum(player.pos, 'INVINCIBLE', '#ffe27a', 2.4); return; }
   sfx('hurt', 0.12);
   if (mfx().armor) dmg *= mfx().armor;
@@ -10265,6 +10324,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
   else if (a === 'tuto') { closePanel(); setTimeout(tutoStart, 250); return; }
+  else if (a === 'admwatch') { specStart(b.dataset.p, b.dataset.id); return; }
   else if (a === 'admlogin') { impLogin(b.dataset.p); return; }
   else if (a === 'admking') { const k = /Faire/.test(b.textContent); if (k && !confirm(`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'abdicate') { runCommand('/abandon'); return; }
@@ -10832,7 +10892,7 @@ window.addEventListener('resize', resize); resize();
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > R ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
-function tryJump() { if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
+function tryJump() { if (busy() || player.dying || player.soar || SPEC.on) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
@@ -10867,6 +10927,7 @@ function update(dt) {
       if (IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
     }
   }
+  if (SPEC.on) { mx = 0; mz = 0; } // 2.50 : en spectateur, on ne bouge pas le personnage
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const moving = ml > 0.1;
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
@@ -10949,8 +11010,8 @@ function update(dt) {
     if (e.burn > 0) { e.burn -= dt; if (Math.floor(e.t * 2) !== Math.floor((e.t - dt) * 2)) { const b = Math.max(1, Math.round(e.maxHp * (e.def.boss ? 0.003 : 0.03))); e.hp -= b; dmgNum(e.pos, b, '#ff8a3d', e.def.h * e.def.size * 0.5); if (e.hp <= 0) { killEnemy(e); continue; } updateEnemyLabel(e); } }
     e.slow -= dt; e.root -= dt; e.cd -= dt; e.blind = (e.blind || 0) - dt;
     const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz);
-    if (d < (e.def.boss ? 18 : 9) && !e.tame && !invisOn()) e.aggro = true;
-    if (d > (e.def.boss ? 40 : 22) || invisOn()) e.aggro = false;
+    if (d < (e.def.boss ? 18 : 9) && !e.tame && !invisOn() && !SPEC.on) e.aggro = true;
+    if (d > (e.def.boss ? 40 : 22) || invisOn() || SPEC.on) e.aggro = false;
     if (e.def.boss && updateBoss(e, dt, d)) { e.anim(e.t, false); continue; }
     let vx = 0, vz = 0, mv = false;
     const reach = 1.3 + 0.6 * e.def.size;
@@ -11014,6 +11075,7 @@ function update(dt) {
   const pr = $('#prompt');
   if (curInteract) { pr.style.display = 'block'; pr.textContent = (IS_TOUCH ? '' : 'E — ') + curInteract.label; $('#bAct').textContent = 'Action'; $('#bAct').style.opacity = 1; }
   else { pr.style.display = 'none'; $('#bAct').style.opacity = 0.5; }
+  if (SPEC.on) specFrame(dt);
   // caméra
   if (fpv) {
     // les yeux du personnage (plus haut sur une monture), un peu devant le visage
@@ -11275,9 +11337,10 @@ const VERSIONS = [
   ['2.46', '12 coiffures au choix pour ton personnage (courts, frange, mèche, hérissés, longs, queue de cheval, couettes, tresses, chignon, afro, crête, chauve) dans Profil et tenues — gratuites, visibles par les autres joueurs'],
   ['2.47', 'Tenue spéciale (Goku, Vegeta…) en tenue de base : choix dans Profil et tenues entre « Apparence de Goku » et « Mon apparence » — les pouvoirs et les transformations (T) restent dans les deux cas ; avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche'],
   ['2.48', 'Multijoueur temps réel plus solide : sur le site en https, le jeu se connecte toujours de façon sécurisée (wss, port 443) au serveur temps réel, même si sa configuration annonce encore le port 80'],
-  ['2.49', 'Commande admin /tp_user Pseudo pour se téléporter sur un joueur · le Maître de l’arène, à l’entrée de l’Arène, pour miser à nouveau et refaire un combat · nouvelle « Île de départ » tout en haut de la liste du bateau, avec 3 pancartes · l’Île du Commerce demande maintenant le niveau 10']
+  ['2.49', 'Commande admin /tp_user Pseudo pour se téléporter sur un joueur · le Maître de l’arène, à l’entrée de l’Arène, pour miser à nouveau et refaire un combat · nouvelle « Île de départ » tout en haut de la liste du bateau, avec 3 pancartes · l’Île du Commerce demande maintenant le niveau 10'],
+  ['2.50', 'Île de départ : trois grands panneaux d’affichage · mode spectateur pour les rois : bouton 👁️ Regarder dans le tableau des comptes (ou /regarder Pseudo) pour voir un joueur connecté jouer à travers ses yeux (même vue que lui, suivi de monde en monde), sans être vu et sans contrôler son personnage']
 ];
-const GAME_VERSION = '2.49'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.50'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
