@@ -96,6 +96,8 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 .cmd:disabled{opacity:.45;cursor:default}
 .cmd.on{background:#7ee0a1}.cmd.off{background:#ff8a8a}
 .sec{display:flex;flex-direction:column;gap:6px}.sec h3{margin:4px 0 0;font-size:16px}
+@keyframes tutoPulse{0%,100%{box-shadow:0 0 0 3px #ffe27a,0 0 0 7px rgba(123,108,255,.55)}50%{box-shadow:0 0 0 5px #ffe27a,0 0 18px 12px rgba(123,108,255,.45)}}
+.tutoHl{animation:tutoPulse 1.1s ease-in-out infinite!important;border-radius:14px;position:relative;z-index:6}
 #panelWrap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(29,35,64,.45);z-index:20;padding:16px}
 #panel{width:min(720px,100%);max-height:min(640px,100%);display:flex;flex-direction:column;overflow:hidden}
 #panelHead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:3px solid var(--ink);background:#a99bff}
@@ -1575,9 +1577,11 @@ async function onlineLogin(u, p, register) {
     if (!register && r.status === 422 && r.data.known === false && legacyOk) { r = await api('POST', '/register', {pseudo: u, password: p, save: legacy.save, saved_at: Date.now()}); moved = r.ok; }
     if (!r.ok) return loginErr(apiError(r.data));
     setSession(r.data.token, r.data.pseudo); setRole(r.data);
+    const isNew = register && !moved; // 2.42 : tutoriel pour un tout nouveau compte
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
     if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
     online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
+    if (isNew) { S.tutoPending = true; persist(); }
     if (pick.fromCache || !r.data.save) { persist(); syncNow(true); }
     if (moved) toast('Ton compte de cet appareil est maintenant en ligne ✓', '#7ee0a1');
   } catch (e) { loginErr('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.'); }
@@ -8422,6 +8426,7 @@ function runCommand(raw) {
   if (c === '/king' || c === '/unking' || c === '/deking') { if (!online || !IS_ROOT) { log('Commande réservée à Gaspard.', '#ff9a8b'); return; } adminCommand(c === '/king' ? '/king' : '/unking', parts); return; }
   if (c === '/abandon' || c === '/renoncer' || c === '/abdiquer') { abdicate(); return; }
   if (c === '/comptes' || c === '/accounts') { openAccounts(); return; }
+  if (c === '/tuto' || c === '/tutoriel' || c === '/tutorial') { setTimeout(tutoStart, 100); return; }
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
   if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
   if (c === '/emotes' || c === '/emote') { log('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' — /stop pour arrêter (ou bouge).', '#c9bfff'); return; }
@@ -8589,6 +8594,7 @@ function atkStyle(w) {
 }
 function attack() {
   if (player.atkCd > 0 || player.pending) return;
+  if (TUTO.on) TUTO.atk = true;
   if (player.soar && player.riding && mountObj && mountObj.def.fly) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
   const id = curWeaponId(), w = WEAPONS[id];
   if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
@@ -9987,6 +9993,7 @@ function renderPanel() {
       : `<div class="item" style="background:#fff0f0"><b>Supprimer le compte</b><small>Efface ton compte en ligne et ta partie du serveur, puis libère ton pseudo.</small><button class="btn red" data-act="delask" style="align-self:flex-start">Supprimer mon compte…</button></div>`;
   } else if (panelOpen === 'help') {
     title.textContent = 'Comment jouer';
+    h += `<div class="item" style="background:#efeaff;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">🎓 Tutoriel : les bases en une minute</b><button class="btn green" data-act="tuto">Revoir le tutoriel</button></div>`;
     h += `<div class="item"><b>PC</b><small>ZQSD / WASD / flèches : bouger · Flèche haut : aller vers la souris · Flèche bas : s’éloigner de la souris · Souris : viser · Clic ou X : attaquer · Espace ou Maj : sauter (monter sur les rochers) · 1–5 : armes · E : interagir / câlin pour apprivoiser · R : monture (ou fermer la fenêtre ouverte) · G : attaque spéciale de la monture · F : voler · H : potion · Entrée : chat · I / J / B : sac, quêtes, écurie · Molette : zoom</small></div>
     <div class="item"><b>Mobile</b><small>Joystick à gauche · Attaque (visée auto) · Action · Monture · Potion · Voler · Spécial (attaque de la monture) · bouton / pour le chat</small></div>
     <div class="item"><b>Commandes</b><small>Bouton « Commandes » (touche C) : toutes les commandes en un clic, rangées par univers, avec une recherche. Au chat : /aide · /activate · /desactivate · /vip · /argent100 · /power100 · /niveau30 · /give &lt;objet&gt; · /give epee niv 5 · /give armes niv 10 · /armeniv5 · /combiner · /give tout · /give 50 minerais · /give monture tout · /tp &lt;monde&gt; · /mondes · /boss · /soin · /enchant &lt;nom&gt; · /compte · /reinitialiser</small></div>
@@ -10172,6 +10179,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
+  else if (a === 'tuto') { closePanel(); setTimeout(tutoStart, 250); return; }
   else if (a === 'admlogin') { impLogin(b.dataset.p); return; }
   else if (a === 'admking') { const k = /Faire/.test(b.textContent); if (k && !confirm(`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'abdicate') { runCommand('/abandon'); return; }
@@ -11174,9 +11182,10 @@ const VERSIONS = [
   ['2.38', 'Commande admin /invisible : les autres joueurs ne te voient plus (ni ton personnage, ni ton pseudo, ni ton point sur la mini-carte et la grande carte, ni dans la liste du multijoueur — seuls les admins te voient encore, en fantôme 👻) et les monstres ne t’attaquent plus — retape /invisible pour réapparaître'],
   ['2.39', 'Tableau des comptes : bouton 🔑 Se connecter (Gaspard et les rois) pour entrer dans le compte d’un joueur sans son mot de passe, avec un bouton « Revenir à mon compte »'],
   ['2.40', 'Tableau des comptes classé par dernière connexion : les joueurs connectés tout en haut, puis du plus récent au plus ancien'],
-  ['2.41', 'Deuxième tableau pour les admins : les joueurs invités (sans compte), avec leur numéro anonyme, niveau, argent, force, monde, appareil, temps de jeu et dernière visite — connectés tout en haut']
+  ['2.41', 'Deuxième tableau pour les admins : les joueurs invités (sans compte), avec leur numéro anonyme, niveau, argent, force, monde, appareil, temps de jeu et dernière visite — connectés tout en haut'],
+  ['2.42', 'Tutoriel au début du jeu pour les nouveaux comptes et la première partie en invité (se déplacer, sauter, attaquer, armes, portails, personnages, montures, menu, carte, îles) — à revoir dans Aide → « Revoir le tutoriel » ou avec /tuto']
 ];
-const GAME_VERSION = '2.41'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.42'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11251,7 +11260,7 @@ $('#lp').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginGo')
 $('#voySkip').onclick = () => voySkip();
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.dataset.open && b.dataset.act !== 'autest') sfx('click', 0.03); }, true);
 $('#avatar').onclick = () => { if (running) openPanel('profile'); };
-$('#guestGo').onclick = () => { online = false; startGame(null, loadJSON(GUEST_KEY, null)); setTimeout(guestPing, 3000); };
+$('#guestGo').onclick = () => { online = false; const first = !loadJSON(GUEST_KEY, null); startGame(null, loadJSON(GUEST_KEY, null)); if (first) { S.tutoPending = true; persist(); } setTimeout(guestPing, 3000); };
 /* 2.41 : un joueur invité se signale (numéro anonyme, niveau, argent, force, monde) toutes les minutes, pour le tableau des invités des admins */
 const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
 function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
@@ -11620,6 +11629,72 @@ function fixSaveMaps(o) {
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
   return o;
 }
+/* =========================================================
+   2.42 : TUTORIEL — pour les nouveaux comptes et la première partie en invité (à revoir dans Aide)
+   ========================================================= */
+const TUTO = {on: false, i: 0, el: null, hl: [], start: null, atk: false, timer: null};
+function tutoSteps() {
+  const T = IS_TOUCH;
+  return [
+    {t: '👋 Bienvenue sur Arcane Island !', d: 'Je te montre les bases en une minute : bouger, sauter, attaquer, et où trouver tout le reste.', btn: 'C’est parti !'},
+    {t: '🕹️ Se déplacer', d: T ? 'Pose ton pouce sur le <b>joystick</b> en bas à gauche et fais-le glisser pour marcher.' : 'Utilise <b>Z Q S D</b>, <b>W A S D</b> ou les <b>flèches</b> pour marcher. La souris sert à viser.', hl: T ? ['#joyzone'] : [], goal: 'Marche un peu', done: () => player.pos.distanceTo(TUTO.start) > 6},
+    {t: '🦘 Sauter', d: T ? 'Touche le bouton <b>Saut</b> pour sauter (et grimper sur les rochers).' : 'Appuie sur <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers.', hl: T ? ['#bJump'] : [], goal: 'Saute une fois', done: () => (player.vy || 0) > 0.5 || (player.jy || 0) > 0.6},
+    {t: '⚔️ Attaquer', d: T ? 'Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.' : '<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.', hl: T ? ['#bAtk'] : [], goal: 'Donne un coup', done: () => TUTO.atk},
+    {t: '🗡️ Tes armes', d: `Ta barre d’armes est en bas. ${T ? 'Touche une arme' : 'Appuie sur <b>1 à 5</b> (ou clique une arme)'} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? ' (bouton Potion)' : ' (touche H)'}.`, hl: ['#hotbar']},
+    {t: '🌀 Les portails', d: 'Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Chaque nouveau niveau ouvre d’autres mondes.'},
+    {t: '🧙 Les personnages', d: `Approche-toi des personnages de la place et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
+    {t: '🐗 Apprivoiser une monture', d: `Les animaux marqués « <b>paisible</b> » ne t’attaquent pas. Approche-toi et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur faire un câlin et les apprivoiser. Ensuite ${T ? 'le bouton <b>Monture</b>' : 'la touche <b>R</b>'} te fait monter dessus. Certaines montures volent !`, hl: T ? ['#bMount'] : ['#pcMount']},
+    {t: '📋 Le menu', d: T ? 'Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.' : 'En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.', hl: T ? ['#bMenu'] : ['#menuBtns']},
+    {t: '🗺️ La carte', d: 'La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.', hl: ['#mini']},
+    {t: '⛵ Les autres îles', d: `Au <b>port</b>, le capitaine t’emmène sur d’autres îles, chacune avec ses mondes, ses monstres et ses trésors. ${account ? 'Avec <b>Multijoueur (P)</b>, joue avec tes amis.' : 'Crée un <b>compte</b> (bouton Compte) pour garder ta partie en ligne et jouer en multijoueur avec tes amis.'}`, hl: account ? [T ? '#bMenu' : '#bMp'] : []},
+    {t: '🎉 À toi de jouer !', d: 'Tu peux revoir ce tutoriel à tout moment : <b>Aide → Revoir le tutoriel</b> (ou la commande <b>/tuto</b>). Bonne aventure !', btn: 'Terminer'}
+  ];
+}
+function tutoStart() {
+  if (!S || !running) return;
+  tutoStop(true); closePanel && panelOpen && closePanel();
+  TUTO.on = true; TUTO.i = 0; TUTO.atk = false; TUTO.start = player.pos.clone();
+  const el = document.createElement('div'); el.id = 'tuto'; el.className = 'card pe'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:19;width:min(420px,calc(100vw - 32px));padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:#fffdf4;border:4px solid #1d2340;border-radius:18px;box-shadow:0 5px 0 #1d2340,0 16px 34px rgba(10,12,30,.3)';
+  document.body.appendChild(el); TUTO.el = el;
+  el.addEventListener('click', e => { const b = e.target.closest('[data-tuto]'); if (!b) return; if (b.dataset.tuto === 'skip') tutoEnd(); else if (b.dataset.tuto === 'back') tutoGo(TUTO.i - 1); else tutoGo(TUTO.i + 1); });
+  tutoGo(0);
+  TUTO.timer = setInterval(tutoTick, 150);
+}
+function tutoGo(i) {
+  const steps = tutoSteps(); if (i >= steps.length) { tutoEnd(); return; } TUTO.i = Math.max(0, i);
+  const st = steps[TUTO.i]; TUTO.done = false; TUTO.atk = false; TUTO.start = player.pos.clone();
+  TUTO.hl.forEach(e => e.classList.remove('tutoHl')); TUTO.hl = (st.hl || []).map(q => $(q)).filter(Boolean); TUTO.hl.forEach(e => e.classList.add('tutoHl'));
+  const n = steps.length, dots = Array.from({length: n}, (_, k) => `<i style="width:${k === TUTO.i ? 16 : 7}px;height:7px;border-radius:9px;background:${k <= TUTO.i ? '#7b6cff' : '#d8d2f0'};display:inline-block;transition:width .2s"></i>`).join('');
+  TUTO.el.innerHTML = `<div style="display:flex;align-items:center;gap:6px;justify-content:space-between"><b style="font-size:17px">${st.t}</b><small style="opacity:.6;white-space:nowrap">${TUTO.i + 1} / ${n}</small></div>
+    <div style="font-size:14px;line-height:1.4">${st.d}</div>
+    ${st.goal ? `<div id="tutoGoal" style="font-weight:700;color:#7b6cff;font-size:14px">👉 ${st.goal}…</div>` : ''}
+    <div style="display:flex;gap:4px;justify-content:center">${dots}</div>
+    <div class="row" style="gap:8px;justify-content:space-between;flex-wrap:wrap">
+      <button class="btn alt" data-tuto="skip" style="min-height:36px;font-size:13px">Passer le tutoriel</button>
+      <div class="row" style="gap:6px">${TUTO.i > 0 && TUTO.i < n - 1 ? '<button class="btn alt" data-tuto="back" style="min-height:36px">◀</button>' : ''}<button class="btn ${st.goal ? 'alt' : 'green'}" data-tuto="next" id="tutoNext" style="min-height:36px">${st.btn || (st.goal ? 'Passer cette étape' : 'Suivant ▶')}</button></div>
+    </div>`;
+}
+function tutoTick() {
+  if (!TUTO.on || !TUTO.el) return;
+  const hide = !!(panelOpen || (typeof mgOpen !== 'undefined' && mgOpen) || (typeof voyage !== 'undefined' && voyage) || (typeof mapOpen !== 'undefined' && mapOpen) || player.dying || !running);
+  TUTO.el.style.display = hide ? 'none' : 'flex';
+  const st = tutoSteps()[TUTO.i]; if (hide || !st || !st.done || TUTO.done) return;
+  if (st.done()) {
+    TUTO.done = true; sfx('item', 0.05);
+    const g = $('#tutoGoal'); if (g) g.innerHTML = '✅ Bravo !'; const nb = $('#tutoNext'); if (nb) { nb.className = 'btn green'; nb.textContent = 'Suivant ▶'; }
+    const here = TUTO.i; setTimeout(() => { if (TUTO.on && TUTO.i === here) tutoGo(here + 1); }, 900);
+  }
+}
+function tutoStop(silent) {
+  if (TUTO.timer) clearInterval(TUTO.timer); TUTO.timer = null;
+  TUTO.hl.forEach(e => e.classList.remove('tutoHl')); TUTO.hl = [];
+  if (TUTO.el) TUTO.el.remove(); TUTO.el = null; TUTO.on = false;
+}
+function tutoEnd() {
+  tutoStop(); if (S) { S.tutoPending = false; S.tutoDone = true; persist(); }
+  toast('Tutoriel terminé — tu peux le revoir dans Aide', '#7ee0a1');
+}
 function startGame(user, save) {
   account = user;
   S = fixSaveMaps(Object.assign(defaultSave(), save || {}));
@@ -11634,7 +11709,7 @@ function startGame(user, save) {
   S.weapons = S.weapons.filter(id => WEAPONS[id]);
   const moved = fitCarry(); if (moved) setTimeout(() => log(`Sac à dos : ${moved} arme${moved > 1 ? 's' : ''} en trop (plus de ${CARRY_MAX}) rangée${moved > 1 ? 's' : ''} dans le coffre de la Base.`, '#ffc933'), 500);
   S.weapons.forEach(id => { const st = wStock(id); if (!Object.values(st).some(n => n > 0)) st[1] = 1; });
-  $('#login').style.display = 'none'; $('#hud').style.display = 'block';
+  $('#login').style.display = 'none'; $('#hud').style.display = 'block'; tutoStop(true); setTimeout(() => { if (S && S.tutoPending && !TUTO.on) tutoStart(); }, 2500);
   $('#pname').textContent = user || 'Invité';
   $('#log').innerHTML = '';
   log(`Bienvenue${user ? ', ' + user : ''} ! Tapez /aide pour les commandes.`, '#ffe27a');
