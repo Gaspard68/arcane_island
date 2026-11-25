@@ -434,6 +434,7 @@ class MultiplayerController extends Controller
             'trade' => $this->tradeTick($me, $s, $data['world'], $state),
             'arena' => $this->arenaTick($me, $s),
             'friend_requests' => DB::table('friendships')->where('friend_id', $me->id)->where('status', 'pending')->count(),
+            'gift' => DB::table('admin_gifts')->where('user_id', $me->id)->whereNull('claimed_at')->exists(), // argent envoyé par un admin
         ]);
     }
 

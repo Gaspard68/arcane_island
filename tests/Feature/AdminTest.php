@@ -133,4 +133,20 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false);
         $this->as($g)->postJson('/api/admin/user/Gaspard/admin', ['admin' => false])->assertStatus(422); // pas lui-même
     }
+
+    public function test_envoyer_de_l_argent_a_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/money', ['gold' => 100])->assertStatus(403); // pas admin
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 0])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 2500, 'note' => 'bravo'])->assertOk()->assertJsonPath('gold', 2500);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 500])->assertOk();
+        // Bob le voit à sa synchronisation, puis le récupère une seule fois
+        $this->as($bob)->postJson('/api/mp/hello');
+        $this->as($bob)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('gift', true);
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('gold', 3000)->assertJsonPath('gifts.0.from', 'Gaspard')->assertJsonPath('gifts.0.note', 'bravo');
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('gold', 0);
+        $this->as($bob)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('gift', false);
+    }
 }

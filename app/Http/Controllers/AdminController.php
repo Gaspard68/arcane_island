@@ -122,6 +122,40 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'devices' => $devices]);
     }
 
+    /** /argent_user : envoyer de l'argent à un joueur (il le reçoit tout de suite s'il joue, sinon à sa prochaine connexion). */
+    public function giveMoney(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $data = $request->validate([
+            'gold' => ['required', 'integer', 'min:1', 'max:1000000000000'],
+            'note' => ['nullable', 'string', 'max:200'],
+        ], ['gold.min' => 'Le montant doit être d’au moins 1 $.', 'gold.max' => 'Montant trop grand.']);
+        $u = $this->find($pseudo);
+        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::player($u->id, 'poke', ['what' => 'gift']);
+        $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'online' => $online]);
+    }
+
+    /** Le jeu du joueur récupère l'argent qu'on lui a envoyé (une seule fois). */
+    public function claimGifts(Request $request): JsonResponse
+    {
+        $me = $request->user();
+
+        return DB::transaction(function () use ($me) {
+            $gifts = DB::table('admin_gifts')->where('user_id', $me->id)->whereNull('claimed_at')->lockForUpdate()->get();
+            if ($gifts->isNotEmpty()) {
+                DB::table('admin_gifts')->whereIn('id', $gifts->pluck('id'))->update(['claimed_at' => now(), 'updated_at' => now()]);
+            }
+
+            return response()->json([
+                'gold' => (int) $gifts->sum('gold'),
+                'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
+            ]);
+        });
+    }
+
     /** Coupe toutes les connexions d'un joueur et prévient son jeu tout de suite (temps réel). */
     private function disconnect(User $u, string $message): void
     {

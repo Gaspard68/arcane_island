@@ -1289,7 +1289,7 @@ async function onlineLogin(u, p, register) {
     setSession(r.data.token, r.data.pseudo); IS_ADMIN = !!r.data.admin; renderChips();
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
     if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
-    online = true; startGame(r.data.pseudo, pick.save); mpStart();
+    online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
     if (pick.fromCache || !r.data.save) { persist(); syncNow(true); }
     if (moved) toast('Ton compte de cet appareil est maintenant en ligne ✓', '#7ee0a1');
   } catch (e) { loginErr('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.'); }
@@ -1304,7 +1304,7 @@ async function autoLogin() {
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (!r.ok) throw new Error('serveur');
     const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); IS_ADMIN = !!r.data.admin; renderChips();
-    online = true; startGame(r.data.pseudo, pick.save); mpStart();
+    online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
     if (pick.fromCache) { persist(); syncNow(); }
     return true;
   } catch (e) {
@@ -3531,7 +3531,24 @@ async function mpTick() {
   } catch (e) {}
   MP.busy = false;
 }
+/* argent envoyé par un admin : récupéré une seule fois, tout de suite si on joue, sinon à la connexion (2.11) */
+let GIFT_BUSY = false;
+async function giftClaim() {
+  if (GIFT_BUSY || !online || !session || !session.token || !S) return; GIFT_BUSY = true;
+  try {
+    const r = await api('POST', '/gifts/claim');
+    if (r.ok && r.data.gold > 0) {
+      S.gold = Math.round((S.gold + r.data.gold) * 100) / 100; persist(); syncNow(true); refreshHud(true); sfx('coin');
+      const by = [...new Set(r.data.gifts.map(g => g.from))].join(', '), notes = r.data.gifts.map(g => g.note).filter(Boolean);
+      toast(`💰 ${by} t’a envoyé ${fmt(r.data.gold)} $ !`, '#ffc933');
+      log(`💰 ${by} t’a envoyé ${fmt(r.data.gold)} $${notes.length ? ' — « ' + notes.join(' » · « ') + ' »' : ''}`, '#ffc933');
+      dmgNum(player.pos, `+${fmt(r.data.gold)} $`, '#ffc933', 2.6);
+    }
+  } catch (e) {}
+  GIFT_BUSY = false;
+}
 function mpOnSync(d) {
+  if (d && d.gift) giftClaim();
   MP.me = d.me; MP.session = d.session; MP.players = d.players || [];
   if ((d.friend_requests || 0) !== (MP.frReq || 0)) {
     MP.frReq = d.friend_requests || 0; mpLoadFriends(); // la liste à jour affiche le message et le compteur
@@ -3621,6 +3638,7 @@ function rtPoke(d) {
   if (w === 'arena' || w === 'trade' || w === 'friends') MP.forceHttp = true;
   if (w === 'friends') mpLoadFriends();
   if ((w === 'market' || w === 'sold') && W && W.market) mkRefresh(true);
+  if (w === 'gift') giftClaim();
 }
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
@@ -7166,7 +7184,7 @@ async function adminCommand(c, parts) {
   if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
   const say = (t, col) => log(t, col || '#c9bfff'), err = r => say(apiError(r.data), '#ff9a8b');
   // la durée peut être collée à la commande : /ban_user2h Pseudo
-  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|user)/)[1];
+  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|argent_user|donner_argent|donnerargent|user)/)[1];
   try {
     if (cmd === 'user') {
       const p = args[0]; if (!p) return say('Usage : /user Pseudo');
@@ -7194,6 +7212,14 @@ async function adminCommand(c, parts) {
       if (!pseudo || minutes === undefined) return say('Usage : /ban_user Pseudo durée [raison] — durée : 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_user Bob 2h triche', '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/ban`, {minutes: minutes == null ? undefined : minutes, reason: reason.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${r.data.pseudo} est banni ${fmtDur(minutes)}${reason.length ? ' (raison : ' + reason.join(' ') + ')' : ''}. Il est déconnecté de tous ses appareils.`, '#ffc933');
+    } else if (cmd === 'argent_user' || cmd === 'donner_argent' || cmd === 'donnerargent') {
+      // montant : 1000, 1 000, 2k, 1,5m ; le pseudo et un message facultatif autour
+      const amt = a => { const m = norm(a).replace(/[\s.]/g, '').replace(',', '.').match(/^(\d+(?:\.\d+)?)(k|m|md)?\$?$/); return m ? Math.round(+m[1] * ({k: 1e3, m: 1e6, md: 1e9}[m[2]] || 1)) : null; };
+      let gold = null, pseudo = null; const note = [];
+      args.forEach(a => { const v = amt(a); if (v != null && gold == null) gold = v; else if (!pseudo) pseudo = a; else note.push(a); });
+      if (!pseudo || !gold) return say('Usage : /argent_user Pseudo montant [message] — ex. /argent_user Bob 5000 bravo (montant : 5000, 2k, 1m)', '#ffc933');
+      const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/money`, {gold, note: note.join(' ') || undefined}); if (!r.ok) return err(r);
+      say(`${fmt(r.data.gold)} $ envoyés à ${r.data.pseudo}${r.data.online ? ' : il les reçoit tout de suite.' : ' : il les recevra à sa prochaine connexion.'}`, '#7ee0a1');
     } else if (cmd === 'kick_user') {
       const p = args[0]; if (!p) return say('Usage : /kick_user Pseudo [raison]');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/kick`, {reason: args.slice(1).join(' ') || undefined}); if (!r.ok) return err(r);
@@ -7216,7 +7242,7 @@ function runCommand(raw) {
   const parts = t.split(/\s+/), c = norm(parts[0]), rest = parts.slice(1).join(' ');
   const ok = () => { if (!IS_ADMIN) { log('Commande test réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
-  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
   if (c === '/activate') { if (!IS_ADMIN) { log('Les commandes test sont réservées aux admins du jeu.', '#ff9a8b'); return; } S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
   else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes test désactivées.', '#ffc933'); }
   else if (c === '/vip') {
@@ -7334,7 +7360,7 @@ function runCommand(raw) {
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage');
       log('— Administration —', '#ffc933');
-      L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user' + (account === 'Gaspard' ? ' · /unadmin_user' : ''));
+      L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user' : ''));
     }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
@@ -8528,7 +8554,7 @@ function renderPanel() {
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     }
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
@@ -9784,9 +9810,10 @@ const VERSIONS = [
   ['2.07', 'Correction du ban : un joueur banni est refusé partout (même avec une connexion restée ouverte) et le ban définitif tient sur la base du serveur'],
   ['2.08', 'Administration : /unadmin_user pour retirer les droits admin, réservée à Gaspard'],
   ['2.09', 'Multijoueur : liste de tous les joueurs connectés à la session (niveau, île, ami, créateur), avec recherche et boutons Aller le voir, Inviter, + Ami'],
-  ['2.10', 'Commandes test réservées aux admins : cachées (panneau Commandes, raccourcis du chat, /aide) et bloquées pour les autres joueurs']
+  ['2.10', 'Commandes test réservées aux admins : cachées (panneau Commandes, raccourcis du chat, /aide) et bloquées pour les autres joueurs'],
+  ['2.11', 'Administration : /argent_user Pseudo montant pour donner de l’argent à un joueur (reçu tout de suite, ou à sa prochaine connexion)']
 ];
-const GAME_VERSION = '2.10'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.11'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

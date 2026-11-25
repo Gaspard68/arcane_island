@@ -26,6 +26,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');
     Route::post('/logout', [GameAccountController::class, 'logout']);
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
+    Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
 
     // Administration (admins du jeu seulement) : infos d'un compte, nommer un admin, bannir, débannir.
@@ -35,6 +36,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/ban', [AdminController::class, 'ban']);
         Route::post('/unban', [AdminController::class, 'unban']);
         Route::post('/kick', [AdminController::class, 'kick']);
+        Route::post('/money', [AdminController::class, 'giveMoney']);
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
