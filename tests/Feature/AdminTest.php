@@ -293,6 +293,7 @@ class AdminTest extends TestCase
 
     public function test_tableau_des_joueurs_invites(): void
     {
+        $this->freezeTime(); // le temps de jeu compté ne dépend pas de la vitesse de l'ordinateur
         $g = $this->player('Gaspard');
         $bob = $this->player('Bob');
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'court'])->assertStatus(422);
