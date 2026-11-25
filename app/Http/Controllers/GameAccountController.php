@@ -70,6 +70,8 @@ class GameAccountController extends Controller
         return response()->json([
             'pseudo' => $user->pseudo,
             'admin' => $user->isAdmin(),
+            'owner' => $user->isOwner(),
+            'root' => $user->isRoot(),
             'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
         ]);
@@ -124,6 +126,8 @@ class GameAccountController extends Controller
             'token' => $user->createToken('jeu')->plainTextToken,
             'pseudo' => $user->pseudo,
             'admin' => $user->isAdmin(),
+            'owner' => $user->isOwner(),
+            'root' => $user->isRoot(),
             'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
         ], $status);

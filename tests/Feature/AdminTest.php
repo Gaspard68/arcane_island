@@ -128,7 +128,7 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
         $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => true])->assertOk();
         // Alice est admin, mais ne peut pas retirer les droits de Bob
-        $this->as($alice)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertStatus(403)->assertJsonPath('message', 'Seul Gaspard peut retirer les droits admin.');
+        $this->as($alice)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertStatus(403)->assertJsonPath('message', 'Seul Gaspard (ou un roi) peut retirer les droits admin.');
         // Gaspard le peut
         $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false);
         $this->as($g)->postJson('/api/admin/user/Gaspard/admin', ['admin' => false])->assertStatus(422); // pas lui-même
@@ -236,5 +236,30 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'weapon', 'key' => 'katana', 'level' => 3, 'qty' => 2]], 'note' => 'cadeau'])->assertOk()->assertJsonPath('items.0.key', 'katana');
         $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items.0.key', 'katana')->assertJsonPath('items.0.level', 3)->assertJsonPath('items.0.qty', 2)->assertJsonPath('gold', 0);
         $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items', []);
+    }
+
+    public function test_gaspard_nomme_un_roi_qui_peut_renoncer(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $this->player('Bob');
+        $this->player('Tricheur');
+        // Alice, simple admin, ne peut ni nommer un roi ni supprimer un compte
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($alice)->postJson('/api/admin/user/Bob/king', ['king' => true])->assertStatus(403);
+        $this->as($alice)->postJson('/api/admin/user/Tricheur/delete')->assertStatus(403);
+        // Gaspard nomme Bob roi : il a tous ses pouvoirs
+        $this->as($g)->postJson('/api/admin/user/Bob/king', ['king' => true])->assertOk()->assertJsonPath('king', true);
+        $bob = $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertJsonPath('admin', true)->assertJsonPath('owner', true)->assertJsonPath('root', false)->json('token');
+        $this->as($bob)->getJson('/api/admin/users')->assertOk();
+        $this->as($bob)->postJson('/api/admin/user/Alice/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false); // retirer un admin
+        $this->as($bob)->postJson('/api/admin/user/Tricheur/delete')->assertOk(); // supprimer un compte
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/delete')->assertStatus(403); // jamais Gaspard
+        $this->as($bob)->postJson('/api/admin/user/Alice/king', ['king' => true])->assertStatus(403); // seul Gaspard nomme les rois
+        // Bob renonce : il redevient un joueur normal
+        $this->as($bob)->postJson('/api/admin/abdicate')->assertOk()->assertJsonPath('admin', false)->assertJsonPath('owner', false);
+        $this->as($bob)->getJson('/api/admin/users')->assertStatus(403);
+        $this->as($bob)->getJson('/api/me')->assertJsonPath('owner', false);
+        $this->as($g)->postJson('/api/admin/abdicate')->assertStatus(422); // Gaspard garde ses pouvoirs
     }
 }

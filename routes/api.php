@@ -31,6 +31,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
+    Route::post('/admin/abdicate', [AdminController::class, 'abdicate'])->middleware('throttle:admin'); // renoncer à ses pouvoirs
     Route::post('/admin/user/{pseudo}/join', [MultiplayerController::class, 'adminJoin'])->middleware('throttle:admin'); // rejoindre sa session
     Route::post('/admin/user/{pseudo}/tp', [MultiplayerController::class, 'adminTp'])->middleware('throttle:admin'); // se téléporter sur lui
     // Administration (admins du jeu seulement) : infos d'un compte, nommer un admin, bannir, débannir.
@@ -42,6 +43,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/kick', [AdminController::class, 'kick']);
         Route::post('/money', [AdminController::class, 'giveMoney']); // argent et/ou force
         Route::post('/delete', [AdminController::class, 'destroyAccount']);
+        Route::post('/king', [AdminController::class, 'setKing']); // Gaspard seulement
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.

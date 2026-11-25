@@ -30,14 +30,27 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'is_king' => 'boolean',
             'banned_until' => 'datetime',
         ];
     }
 
-    /** Admin du jeu : choisi avec /admin_user, ou listé dans ADMIN_PSEUDOS (config Forge). */
+    /** Gaspard lui-même (le propriétaire du jeu) : lui seul nomme ou retire les rois. */
+    public function isRoot(): bool
+    {
+        return $this->pseudo === config('services.game.owner');
+    }
+
+    /** A tous les pouvoirs de Gaspard : Gaspard, ou un « roi » nommé par lui avec /king. */
+    public function isOwner(): bool
+    {
+        return $this->isRoot() || (bool) $this->is_king;
+    }
+
+    /** Admin du jeu : choisi avec /admin_user, ou listé dans ADMIN_PSEUDOS (config Forge), ou roi. */
     public function isAdmin(): bool
     {
-        if ($this->is_admin) {
+        if ($this->is_admin || $this->is_king) {
             return true;
         }
         // pseudo exact (majuscules comprises) : un compte « gaspard » n'est pas admin à la place de « Gaspard »

@@ -34,6 +34,8 @@ class AdminController extends Controller
                 'online' => $online->has($u->id),
                 'world' => $online->get($u->id),
                 'admin' => $u->isAdmin(),
+                'king' => (bool) $u->is_king,
+                'root' => $u->isRoot(),
                 'banned' => $u->isBanned(),
                 'banned_until' => $u->isBanned() ? ($u->banned_until->year >= 9000 ? 'definitif' : $u->banned_until->toIso8601String()) : null,
                 'level' => (int) ($s['level'] ?? 0),
@@ -95,18 +97,26 @@ class AdminController extends Controller
     {
         $me = $this->mustBeAdmin($request);
         $data = $request->validate(['admin' => ['required', 'boolean']]);
-        if (! $data['admin'] && $me->pseudo !== config('services.game.owner')) {
-            return response()->json(['message' => 'Seul '.config('services.game.owner').' peut retirer les droits admin.'], 403);
+        if (! $data['admin'] && ! $me->isOwner()) {
+            return response()->json(['message' => 'Seul '.config('services.game.owner').' (ou un roi) peut retirer les droits admin.'], 403);
         }
         $u = $this->find($pseudo);
         if (! $data['admin'] && $u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas te retirer toi-même les droits admin.'], 422);
         }
+        if (! $data['admin'] && $u->is_king && ! $me->isRoot()) {
+            return response()->json(['message' => $u->pseudo.' est roi : seul '.config('services.game.owner').' peut lui retirer ses pouvoirs (/unking).'], 403);
+        }
         $u->is_admin = $data['admin'];
+        if (! $data['admin'] && $me->isRoot()) {
+            $u->is_king = false; // Gaspard retire tout d'un coup
+        }
         $u->save();
         if (! $data['admin'] && $u->isAdmin()) {
             return response()->json(['message' => $u->pseudo.' reste admin : il est dans la liste ADMIN_PSEUDOS du serveur.'], 422);
         }
+
+        Realtime::poke($u->id, 'role');
 
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'admin' => $u->isAdmin()]);
     }
@@ -206,18 +216,57 @@ class AdminController extends Controller
     public function destroyAccount(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
-        if ($me->pseudo !== config('services.game.owner')) {
-            return response()->json(['message' => 'Seul '.config('services.game.owner').' peut supprimer un compte.'], 403);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Seul '.config('services.game.owner').' (ou un roi) peut supprimer un compte.'], 403);
         }
         $u = $this->find($pseudo);
         if ($u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas supprimer ton propre compte avec cette commande.'], 422);
+        }
+        if ($u->isRoot()) {
+            return response()->json(['message' => 'On ne peut pas supprimer le compte de '.$u->pseudo.'.'], 403);
         }
         $name = $u->pseudo;
         $this->disconnect($u, 'Ton compte a été supprimé par un admin.');
         $u->delete(); // partie, amis, objets en vente, etc. sont effacés avec lui
 
         return response()->json(['ok' => true, 'pseudo' => $name]);
+    }
+
+    /** /king : Gaspard (et lui seul) donne ou retire tous ses pouvoirs à un joueur. */
+    public function setKing(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $request->user();
+        if (! $me->isRoot()) {
+            return response()->json(['message' => 'Seul '.config('services.game.owner').' peut nommer un roi.'], 403);
+        }
+        $data = $request->validate(['king' => ['required', 'boolean']]);
+        $u = $this->find($pseudo);
+        if ($u->isRoot()) {
+            return response()->json(['message' => 'C’est déjà toi le roi !'], 422);
+        }
+        $u->is_king = $data['king'];
+        $u->save();
+        Realtime::poke($u->id, 'role'); // ses pouvoirs changent tout de suite s'il joue
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'king' => (bool) $u->is_king, 'admin' => $u->isAdmin()]);
+    }
+
+    /** Un roi renonce à ses pouvoirs et redevient un joueur normal (il perd aussi le rang d'admin). */
+    public function abdicate(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        if ($me->isRoot()) {
+            return response()->json(['message' => config('services.game.owner').' garde toujours ses pouvoirs.'], 422);
+        }
+        if (! $me->is_king && ! $me->is_admin) {
+            return response()->json(['message' => 'Tu es déjà un joueur normal.'], 422);
+        }
+        $me->is_king = false;
+        $me->is_admin = false;
+        $me->save();
+
+        return response()->json(['ok' => true, 'admin' => $me->isAdmin(), 'owner' => $me->isOwner(), 'root' => false]);
     }
 
     /** Coupe toutes les connexions d'un joueur et prévient son jeu tout de suite (temps réel). */

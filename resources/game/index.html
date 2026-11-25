@@ -1316,6 +1316,8 @@ function kickedOut(msg) {
   location.reload();
 }
 let IS_ADMIN = false; // admin du jeu (le serveur le dit à la connexion et le revérifie à chaque commande)
+let IS_OWNER = false, IS_ROOT = false; // 2.31 : IS_OWNER = tous les pouvoirs de Gaspard (Gaspard ou un roi nommé avec /king) · IS_ROOT = Gaspard lui-même
+function setRole(d) { IS_ADMIN = !!(d && d.admin); IS_OWNER = !!(d && d.owner); IS_ROOT = !!(d && d.root); if (!IS_ADMIN && S) S.cheats = false; renderChips(); }
 const apiError = d => (d && d.errors && Object.values(d.errors)[0] && Object.values(d.errors)[0][0]) || (d && d.message) || 'Erreur du serveur';
 function setSession(token, pseudo) { session = token ? {token, pseudo} : null; if (session) saveJSON(SESSION_KEY, session); else try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 // garde la plus récente entre la sauvegarde du serveur et la copie de cet appareil
@@ -1355,7 +1357,7 @@ async function onlineLogin(u, p, register) {
     // ancien compte créé sur cet appareil : on le transfère en ligne avec sa progression
     if (!register && r.status === 422 && r.data.known === false && legacyOk) { r = await api('POST', '/register', {pseudo: u, password: p, save: legacy.save, saved_at: Date.now()}); moved = r.ok; }
     if (!r.ok) return loginErr(apiError(r.data));
-    setSession(r.data.token, r.data.pseudo); IS_ADMIN = !!r.data.admin; renderChips();
+    setSession(r.data.token, r.data.pseudo); setRole(r.data);
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
     if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
     online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
@@ -1372,7 +1374,7 @@ async function autoLogin() {
     if (r.status === 401) { setSession(null); return false; }
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (!r.ok) throw new Error('serveur');
-    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); IS_ADMIN = !!r.data.admin; renderChips();
+    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); setRole(r.data);
     online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
     if (pick.fromCache) { persist(); syncNow(); }
     return true;
@@ -3838,6 +3840,18 @@ function rtPoke(d) {
   if (w === 'friends') mpLoadFriends();
   if ((w === 'market' || w === 'sold') && W && W.market) mkRefresh(true);
   if (w === 'gift') giftClaim();
+  if (w === 'role') roleRefresh();
+}
+async function roleRefresh() {
+  try {
+    const r = await api('GET', '/me'); if (!r.ok) return;
+    const was = IS_OWNER, wasA = IS_ADMIN; setRole(r.data);
+    if (IS_OWNER && !was) { toast('👑 Gaspard t’a nommé roi : tu as tous ses pouvoirs ! (/abandon pour y renoncer)', '#ffc933'); log('👑 Tu es roi : panneau d’administration complet, tableau des comptes, commandes test… Tape /aide pour la liste, /abandon pour redevenir un joueur normal.', '#ffc933'); }
+    else if (!IS_OWNER && was) toast('Tu n’es plus roi.', '#c9bfff');
+    else if (IS_ADMIN && !wasA) toast('Tu es maintenant admin du jeu ✓', '#7ee0a1');
+    else if (!IS_ADMIN && wasA) toast('Tu n’es plus admin.', '#c9bfff');
+    if (S) { persist(); refreshHud(true); } if (panelOpen) renderPanel();
+  } catch (e) {}
 }
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
@@ -7736,15 +7750,15 @@ function admPanel() {
   const on = ADM.users.filter(u => u.online).length, adm = ADM.users.filter(u => u.admin).length, ban = ADM.users.filter(u => u.banned).length;
   h += `<small><b>${ADM.total}</b> comptes · <b>${on}</b> en ligne · <b>${adm}</b> admin${adm > 1 ? 's' : ''} · <b>${ban}</b> banni${ban > 1 ? 's' : ''}${q ? ` · ${list.length} affiché${list.length > 1 ? 's' : ''}` : ''}. Touche un titre de colonne pour trier.</small>`;
   const th = (k, label) => `<th style="padding:6px;text-align:left;white-space:nowrap"><button data-act="admsort" data-k="${k}" style="all:unset;cursor:pointer;font-weight:800">${label}${ADM.sort === k ? (ADM.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
-  const gasp = account === 'Gaspard', b2 = (act, label, u, cls) => `<button class="btn ${cls || 'alt'}" data-act="${act}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">${label}</button>`;
+  const gasp = IS_OWNER, b2 = (act, label, u, cls) => `<button class="btn ${cls || 'alt'}" data-act="${act}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">${label}</button>`;
   h += `<div style="overflow:auto;max-height:min(56vh,560px);border:2px solid var(--ink);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;width:100%;font-size:13px">
     <thead style="background:#efeaff;position:sticky;top:0;z-index:1;box-shadow:0 2px 0 #d8d2f0"><tr>${th('pseudo', 'Pseudo')}${th('level', 'Niv.')}${th('gold', 'Argent')}${th('power', 'Force')}${th('seen', 'Vu')}${th('created', 'Inscrit')}<th style="padding:6px;text-align:left">Statut</th><th style="padding:6px;text-align:left">Actions</th></tr></thead><tbody>`
     + list.map((u, i) => `<tr style="border-top:1px solid #e4e7f3;${i % 2 ? 'background:#fafbff' : ''}${u.banned ? ';background:#fff0f0' : ''}">
-      <td style="padding:6px;white-space:nowrap"><b>${esc(u.pseudo)}</b>${u.admin ? ' 👑' : ''}${u.vip ? ' <small>VIP</small>' : ''}</td>
+      <td style="padding:6px;white-space:nowrap"><b>${esc(u.pseudo)}</b>${u.root || u.king ? ' 👑' : u.admin ? ' 🛡️' : ''}${u.vip ? ' <small>VIP</small>' : ''}</td>
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
-      <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? '<b>propriétaire</b>' : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   return h;
@@ -7782,7 +7796,7 @@ async function adminCommand(c, parts) {
   if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
   const say = (t, col) => log(t, col || '#c9bfff'), err = r => say(apiError(r.data), '#ff9a8b');
   // la durée peut être collée à la commande : /ban_user2h Pseudo
-  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|argent_user|donner_argent|donnerargent|force_user|donner_force|clear_compte|user)/)[1];
+  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|argent_user|donner_argent|donnerargent|force_user|donner_force|clear_compte|unking|king|user)/)[1];
   try {
     if (cmd === 'user') {
       const p = args[0]; if (!p) return say('Usage : /user Pseudo');
@@ -7800,7 +7814,7 @@ async function adminCommand(c, parts) {
       } else say('Aucune partie sauvegardée.');
     } else if (cmd === 'admin_user' || cmd === 'unadmin_user' || cmd === 'deadmin_user') {
       const p = args[0], off = cmd !== 'admin_user' || /^(off|non|retirer|0|false)$/.test(norm(args[1] || ''));
-      if (off && account !== 'Gaspard') return say('Seul Gaspard peut retirer les droits admin.', '#ff9a8b');
+      if (off && !IS_OWNER) return say('Seul Gaspard (ou un roi) peut retirer les droits admin.', '#ff9a8b');
       if (!p && off) return say('Usage : /unadmin_user Pseudo (réservé à Gaspard)'); if (!p) return say('Usage : /admin_user Pseudo (pour retirer les droits : /unadmin_user Pseudo, réservé à Gaspard)');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/admin`, {admin: !off}); if (!r.ok) return err(r);
       say(off ? `${r.data.pseudo} n’est plus admin.` : `${r.data.pseudo} est maintenant admin ✓`, '#7ee0a1');
@@ -7819,8 +7833,12 @@ async function adminCommand(c, parts) {
       if (!pseudo || !gold) return say(isPow ? 'Usage : /force_user Pseudo montant [message] — ex. /force_user Bob 500 courage' : 'Usage : /argent_user Pseudo montant [message] — ex. /argent_user Bob 5000 bravo (montant : 5000, 2k, 1m)', '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/money`, isPow ? {power: gold, note: note.join(' ') || undefined} : {gold, note: note.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${isPow ? `${fmt(r.data.power)} de force envoyés` : `${fmt(r.data.gold)} $ envoyés`} à ${r.data.pseudo}${r.data.online ? ' : il les reçoit tout de suite.' : ' : il les recevra à sa prochaine connexion.'}`, '#7ee0a1');
+    } else if (cmd === 'king' || cmd === 'unking') {
+      const p = args[0]; if (!p) return say(cmd === 'king' ? 'Usage : /king Pseudo — lui donne tous tes pouvoirs (il peut y renoncer avec /abandon). /unking Pseudo pour les lui retirer.' : 'Usage : /unking Pseudo');
+      const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/king`, {king: cmd === 'king'}); if (!r.ok) return err(r);
+      say(r.data.king ? `👑 ${r.data.pseudo} est roi : il a tous tes pouvoirs (panneau complet, tableau des comptes, commandes test). Il peut y renoncer avec /abandon.` : `${r.data.pseudo} n’est plus roi.${r.data.admin ? ' Il reste admin.' : ''}`, '#ffc933');
     } else if (cmd === 'clear_compte') {
-      if (account !== 'Gaspard') return say('Commande réservée à Gaspard.', '#ff9a8b');
+      if (!IS_OWNER) return say('Commande réservée à Gaspard (et aux rois).', '#ff9a8b');
       const g2 = (parts[0] || '').match(/^\/clear_compte:(.+)$/i), p = (g2 ? [g2[1]] : []).concat(args.map(a => a.replace(/^:/, ''))).filter(Boolean)[0]; // « /clear_compte: Pseudo » et « /clear_compte:Pseudo » marchent aussi
       if (!p) return say('Usage : /clear_compte Pseudo — supprime définitivement le compte (sans son mot de passe) et libère le pseudo');
       if (!confirm(`Supprimer définitivement le compte « ${p} » et toute sa partie ? Impossible à annuler.`)) return say('Suppression annulée.');
@@ -7842,6 +7860,19 @@ async function adminCommand(c, parts) {
     }
   } catch (e) { say('Impossible de joindre le serveur.', '#ff9a8b'); }
 }
+// 2.31 : un roi (ou un admin) renonce à ses pouvoirs et redevient un joueur normal
+async function abdicate() {
+  if (!online || !account) { log('Connecte-toi d’abord à ton compte.', '#ff9a8b'); return; }
+  if (IS_ROOT) { log('Tu es Gaspard : tu gardes toujours tes pouvoirs.', '#ffc933'); return; }
+  if (!IS_ADMIN) { log('Tu es déjà un joueur normal.', '#c9bfff'); return; }
+  if (!confirm(`Abandonner tes pouvoirs ${IS_OWNER ? 'de roi' : 'd’admin'} et redevenir un joueur normal ? Seul Gaspard pourra te les redonner.`)) { log('Abandon annulé.', '#c9bfff'); return; }
+  try {
+    const r = await api('POST', '/admin/abdicate'); if (!r.ok) { log(apiError(r.data), '#ff9a8b'); return; }
+    setRole(r.data); ADM.users = null; persist(); syncNow(true); refreshHud(true);
+    if (panelOpen === 'accounts') closePanel(); else if (panelOpen) renderPanel();
+    toast('Tu es redevenu un joueur normal.', '#c9bfff'); log('Tu as abandonné tes pouvoirs : tu es redevenu un joueur normal (commandes test désactivées).', '#c9bfff');
+  } catch (e) { log('Impossible de joindre le serveur.', '#ff9a8b'); }
+}
 function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
   if (!t.startsWith('/')) { log(`${account || 'Invité'} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log('Chat : connexion au multijoueur en cours…', '#9fb0d0'); return; }
@@ -7849,6 +7880,8 @@ function runCommand(raw) {
   const ok = () => { if (!IS_ADMIN) { log('Commande test réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
   if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent|force_user|donner_force|clear_compte)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (c === '/king' || c === '/unking' || c === '/deking') { if (!online || !IS_ROOT) { log('Commande réservée à Gaspard.', '#ff9a8b'); return; } adminCommand(c === '/king' ? '/king' : '/unking', parts); return; }
+  if (c === '/abandon' || c === '/renoncer' || c === '/abdiquer') { abdicate(); return; }
   if (c === '/comptes' || c === '/accounts') { openAccounts(); return; }
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
   if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
@@ -7972,7 +8005,7 @@ function runCommand(raw) {
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
-      L('/comptes (tableau de tous les comptes) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : ''));
+      L('/comptes (tableau de tous les comptes) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
     }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
@@ -9187,7 +9220,8 @@ function renderPanel() {
     const t = !S.cheats, c = (label, cmd, test, cls) => test && !IS_ADMIN ? '' : `<button class="cmd ${cls || ''}" data-act="cmd" data-cmd="${cmd}" ${test && t ? 'disabled' : ''}><b>${label}</b><code>${cmd}</code></button>`;
     const sec = (name, items, note) => { items = items.filter(Boolean); return items.length ? `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>` : ''; };
     if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user '], ['Supprimer un compte (Gaspard)', '/clear_compte ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN && !IS_ROOT) h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7d6"><b style="flex:1;min-width:180px">${IS_OWNER ? '👑 Tu es roi : tu as tous les pouvoirs de Gaspard.' : '🛡️ Tu es admin du jeu.'}</b><button class="btn alt" data-act="abdicate">Abandonner mes pouvoirs</button></div>`;
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(IS_OWNER ? [['Retirer les droits admin', '/unadmin_user '], ['Supprimer un compte', '/clear_compte ']] : []).concat(IS_ROOT ? [['👑 Nommer un roi (tous tes pouvoirs)', '/king '], ['Retirer un roi', '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
       ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}` : '<b style="flex:1;min-width:180px">Commandes du joueur</b>'}
       ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
@@ -9372,6 +9406,7 @@ function renderPanel() {
     h += `<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres 4K plus larges, soleil qui tourne avec lumière dorée, eau qui reflète le ciel, herbe deux fois plus dense qui bouge au vent, ombres de contact sous les personnages, brume de profondeur. « Élevés » : ombres fines, herbe dense, vagues fluides. « Normaux » : plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', 'Ultra (réalisme)'], ['haute', 'Élevés'], ['normal', 'Normaux']].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += `<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? 'Le pseudo et le mot de passe sont gardés.' : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
+    if (online && account && IS_ADMIN && !IS_ROOT) h += `<div class="item" style="background:#fff7d6"><b>${IS_OWNER ? '👑 Tu es roi' : '🛡️ Tu es admin du jeu'}</b><small>${IS_OWNER ? 'Gaspard t’a donné tous ses pouvoirs : panneau d’administration complet, tableau des comptes, commandes test.' : 'Tu as accès au tableau des comptes et aux commandes test.'} Tu peux y renoncer à tout moment pour redevenir un joueur normal (seul Gaspard pourra te les redonner).</small><button class="btn red" data-act="abdicate" style="align-self:flex-start">Abandonner mes pouvoirs</button></div>`;
     if (online && account) h += `<div class="item"><b>Changer de pseudo</b><small>Ton pseudo actuel : <b>${esc(account)}</b>. Ta partie, tes amis et tes objets te suivent. Tu te reconnecteras ensuite avec le nouveau pseudo.</small>
       <div class="field"><label for="psNew">Nouveau pseudo</label><input id="psNew" maxlength="16" autocomplete="off" autocapitalize="off" data-enter="#psGo" placeholder="3 à 16 lettres ou chiffres"></div>
       <div class="field"><label for="psPw">Mot de passe (pour confirmer)</label><input id="psPw" type="password" autocomplete="current-password" data-enter="#psGo"></div>
@@ -9559,6 +9594,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
+  else if (a === 'admking') { const k = /Faire/.test(b.textContent); if (k && !confirm(`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
+  else if (a === 'abdicate') { runCommand('/abandon'); return; }
   else if (a === 'admdel') { runCommand('/clear_compte ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'cmdfill') { const inp = $('#cmdIn'); if (inp) { inp.value = b.dataset.cmd; inp.focus(); } return; }
   else if (a === 'cmd' || a === 'cmdrun') {
@@ -10545,9 +10582,10 @@ const VERSIONS = [
   ['2.27', 'Tableau des comptes : bouton ⚡ TP pour se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine) · la partie Administration (et le tableau) est en haut du panneau Commandes'],
   ['2.28', 'Tableau des comptes : bouton 💰 Argent pour donner de l’argent à un joueur (montant comme 5000, 2k ou 1m, et un message facultatif)'],
   ['2.29', 'Tableau des comptes : bouton 💪 Force (et commande /force_user Pseudo montant) · le tableau défile avec ses titres de colonnes toujours visibles'],
-  ['2.30', 'Tableau des comptes : bouton ⚔️ Arme pour donner une arme à un joueur (choix de l’arme, du niveau 1 à 10, de la quantité et d’un message)']
+  ['2.30', 'Tableau des comptes : bouton ⚔️ Arme pour donner une arme à un joueur (choix de l’arme, du niveau 1 à 10, de la quantité et d’un message)'],
+  ['2.31', 'Commande /king Pseudo (Gaspard seulement) : le joueur devient roi et a tous les pouvoirs de Gaspard (panneau complet, tableau des comptes, suppression de comptes, commandes test). /unking Pseudo pour les retirer · le roi peut redevenir un joueur normal avec /abandon ou le bouton « Abandonner mes pouvoirs » dans Compte']
 ];
-const GAME_VERSION = '2.30'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.31'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
