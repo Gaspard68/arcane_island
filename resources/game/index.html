@@ -8444,14 +8444,12 @@ function admPanel() {
   h += `<h3 style="margin:14px 0 2px">👤 Joueurs invités (sans compte)</h3><small><b>${ADM.gTotal || 0}</b> invité${(ADM.gTotal || 0) > 1 ? 's' : ''} · <b>${gOn}</b> en train de jouer. Ils jouent sans compte : leur partie n’existe que sur leur appareil, on ne peut donc ni leur envoyer d’objets ni les bannir. Chacun a un numéro anonyme.</small>`;
   if (!ADM.guests) h += '<small>Chargement…</small>';
   else if (!G.length) h += '<small>Aucun joueur invité pour l’instant.</small>';
-  else h += `<div style="overflow:auto;max-height:min(46vh,460px);border:2px solid var(--ink);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;width:100%;font-size:13px">
-    <thead style="background:#eaf6ff;position:sticky;top:0;z-index:1;box-shadow:0 2px 0 #cfe2f5"><tr>${['Invité', 'Niv.', 'Argent', 'Force', 'Monde', 'Appareil', 'Temps de jeu', 'Vu ▼', 'Première visite'].map(t2 => `<th style="padding:6px;text-align:left;white-space:nowrap">${t2}</th>`).join('')}</tr></thead><tbody>`
-    + G.map((g, i) => `<tr style="border-top:1px solid #e4e7f3;${i % 2 ? 'background:#fafbff' : ''}">
-      <td style="padding:6px;white-space:nowrap"><b>Invité #${g.n}</b></td><td style="padding:6px">${fmt(g.level || 1)}</td><td style="padding:6px;white-space:nowrap">${fmtG(g.gold || 0)} $</td><td style="padding:6px">${fmt(g.power || 0)}</td>
-      <td style="padding:6px;white-space:nowrap">${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</td><td style="padding:6px">${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</td>
-      <td style="padding:6px;white-space:nowrap">${dur(g.playtime || 0)}</td><td style="padding:6px;white-space:nowrap">${g.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(g.last_seen)}</td>
-      <td style="padding:6px;white-space:nowrap">${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</td></tr>`).join('')
-    + `</tbody></table></div>`;
+  else h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">` // 2.63 : une carte par invité (tout est visible, même sur téléphone)
+    + G.map(g => `<div style="background:${g.online ? '#eafbe9' : '#fff'};border:2px solid var(--ink);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:14px">👤 Invité #${g.n}</b><span>${g.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : 'vu ' + ago(g.last_seen)}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 10px"><span>⭐ Niv. <b>${fmt(g.level || 1)}</b></span><span>💰 <b>${fmtG(g.gold || 0)} $</b></span><span>💪 <b>${fmt(g.power || 0)}</b></span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 10px;color:#4a5068"><span>🗺️ ${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</span><span>${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</span><span>⏱️ ${dur(g.playtime || 0)} de jeu</span><span>📅 depuis le ${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</span></div>
+    </div>`).join('') + `</div>`;
   return h;
 }
 // 2.27 : se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine)
@@ -11560,9 +11558,10 @@ const VERSIONS = [
   ['2.59', 'Bannir en secondes : /ban_user Bob 30s (aussi « sec » ou « secondes »), et dans le bouton Bannir du tableau'],
   ['2.60', 'Mode spectateur des rois : le roi peut aussi déplacer le joueur observé (clavier ou joystick, et tourner en 1re personne), et voit exactement son écran — ses barres de vie et de mana en direct, ses messages et ses fenêtres'],
   ['2.61', 'Île de départ : on ne traverse plus les grands panneaux des classements'],
-  ['2.62', 'Île de départ : les grands panneaux sont remis bien droits, poteaux derrière le tableau, bien espacés (ils ne se chevauchent plus)']
+  ['2.62', 'Île de départ : les grands panneaux sont remis bien droits, poteaux derrière le tableau, bien espacés (ils ne se chevauchent plus)'],
+  ['2.63', 'Tableau des comptes : les joueurs invités s’affichent en cartes, avec toutes leurs infos visibles, même sur téléphone (avant, des colonnes étaient coupées)']
 ];
-const GAME_VERSION = '2.62'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.63'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
