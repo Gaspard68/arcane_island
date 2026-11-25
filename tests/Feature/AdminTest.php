@@ -339,4 +339,13 @@ class AdminTest extends TestCase
         $this->as($bob)->postJson('/api/mp/hello');
         $this->as($bob)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('events.0.type', 'remote')->assertJsonPath('events.0.payload.k', 'jump');
     }
+
+    public function test_offrir_des_niveaux_et_un_animal(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'level', 'key' => 'niveau', 'qty' => 101]]])->assertStatus(422); // 100 maximum
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'level', 'key' => 'niveau', 'qty' => 25], ['kind' => 'mount', 'key' => 'dragon', 'qty' => 2]]])->assertOk();
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items.0.kind', 'level')->assertJsonPath('items.0.qty', 25)->assertJsonPath('items.1.kind', 'mount')->assertJsonPath('items.1.key', 'dragon');
+    }
 }

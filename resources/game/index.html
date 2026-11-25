@@ -3770,6 +3770,7 @@ function mkName(kind, key, lvl) {
   if (kind === 'potion') return 'Potion de soin';
   if (kind === 'mount') return MOUNTS[key] ? `Animal : ${MOUNTS[key].name}` : key;
   if (kind === 'outfit') return key === 'tout' ? 'toutes les tenues' : OUTFITS[key] ? OUTFITS[key].name : key;
+  if (kind === 'level') return 'niveau' + (lvl > 1 ? 'x' : '');
   return key;
 }
 const mkPrice = (g, p) => [g ? `${fmt(g)} $` : '', p ? `${fmt(p)} force` : ''].filter(Boolean).join(' + ') || 'gratuit';
@@ -3804,6 +3805,7 @@ function mkGive(kind, key, lvl, n) {
   else if (kind === 'ore') S.ores[key] = (S.ores[key] || 0) + n;
   else if (kind === 'res') S.res[key] = (S.res[key] || 0) + n;
   else if (kind === 'potion') S.inv.potion = (S.inv.potion || 0) + n;
+  else if (kind === 'level') { const nl = Math.max(1, Math.min(100, Math.floor(n || 1))); S.level += nl; S.xp = 0; S.hp = maxHp(); S.mana = maxMana(); dmgNum(player.pos, `+${nl} niveau${nl > 1 ? 'x' : ''}`, '#ffe27a', 3.4); sfx('level'); }
   else if (kind === 'outfit') { S.outfits = S.outfits || {}; (key === 'tout' ? Object.keys(OUTFITS) : OUTFITS[key] ? [key] : []).forEach(k => { if (k !== 'base') S.outfits[k] = true; }); if (panelOpen === 'profile') renderPanel(); }
   else if (kind === 'mount' && MOUNTS[key]) for (let k = 0; k < n; k++) if (addMount(key) < 0) { // boîtes pleines : l'animal attend dans le coffre de la Base
     S.chestMounts = S.chestMounts || []; S.chestMounts.push({uid: S.uid++, type: key});
@@ -4078,11 +4080,12 @@ async function giftClaim() {
   if (GIFT_BUSY || !online || !session || !session.token || !S || SPEC_ON) return; GIFT_BUSY = true;
   try {
     const r = await api('POST', '/gifts/claim');
-    const gg = r.ok ? r.data.gold || 0 : 0, pw = r.ok ? r.data.power || 0 : 0, its = r.ok ? (r.data.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout')) : [];
+    const gg = r.ok ? r.data.gold || 0 : 0, pw = r.ok ? r.data.power || 0 : 0, its = r.ok ? (r.data.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout') && (it.kind !== 'mount' || MOUNTS[it.key])) : [];
     if (gg > 0 || pw > 0 || its.length) {
       S.gold = Math.round((S.gold + gg) * 100) / 100; S.power += pw; its.forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1)); persist(); syncNow(true); refreshHud(true); sfx(its.length ? 'item' : 'coin');
-      const by = [...new Set(r.data.gifts.map(g => g.from))].join(', '), notes = r.data.gifts.map(g => g.note).filter(Boolean), what = [gg ? `${fmt(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
-      const ico = its.length && !gg && !pw ? (its.every(it => it.kind === 'outfit') ? '👕' : '⚔️') : pw && !gg ? '💪' : '💰';
+      const by = [...new Set(r.data.gifts.map(g => g.from))].join(', '), notes = r.data.gifts.map(g => g.note).filter(Boolean), what = [gg ? `${fmt(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => it.kind === 'level' ? `${it.qty} niveau${it.qty > 1 ? 'x' : ''}` : `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
+      const ico = its.length && !gg && !pw ? (its.every(it => it.kind === 'outfit') ? '👕' : its.every(it => it.kind === 'level') ? '⭐' : its.every(it => it.kind === 'mount') ? '🐾' : '⚔️') : pw && !gg ? '💪' : '💰';
+      if (its.some(it => it.kind === 'level') && W && W.hub) buildWorld(worldId); // de nouveaux portails peuvent s'ouvrir
       if (its.some(it => it.kind === 'outfit')) log('Tes nouvelles tenues t’attendent dans /tenues.', '#c9bfff');
       toast(`${ico} ${by} t’a envoyé ${what} !`, '#ffc933');
       log(`${ico} ${by} t’a envoyé ${what}${notes.length ? ' — « ' + notes.join(' » · « ') + ' »' : ''}`, '#ffc933');
@@ -8352,7 +8355,7 @@ function banMinutes(tok) {
 const fmtDur = min => min == null ? 'définitivement' : min < 60 ? `${min} min` : min < 1440 ? `${+(min / 60).toFixed(1)} h` : `${+(min / 1440).toFixed(1)} jour${min >= 2880 ? 's' : ''}`;
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return iso; } };
 /* ===== 2.25 : tableau de tous les comptes (admins seulement) ===== */
-const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'seen', dir: -1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku'};
+const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'seen', dir: -1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku', animal: null, gA: 'sanglier', gAQ: 1};
 function openAccounts() {
   if (!online || !IS_ADMIN) { log('Tableau des comptes : réservé aux admins du jeu.', '#ff9a8b'); return; }
   openPanel('accounts'); admLoad();
@@ -8367,6 +8370,16 @@ function admPanel() {
   let h = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="admQ" placeholder="Chercher un pseudo…" value="${esc(ADM.q)}" oninput="ADM.q = this.value; renderPanel()" aria-label="Chercher un pseudo" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px"><button class="btn alt" data-act="admload">Actualiser</button></div>`;
   if (ADM.err) return h + `<small style="color:#c22a3a">${esc(ADM.err)}</small>`;
   if (!ADM.users) return h + '<small>Chargement…</small>';
+  if (ADM.animal) { // 2.53 : offrir un animal
+    const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr'));
+    h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>🐾 Offrir un animal à ${esc(ADM.animal)}</b>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <label style="display:flex;flex-direction:column;gap:3px;flex:2;min-width:200px"><small>Animal (${ms.length} au choix)</small><select id="admGA" onchange="ADM.gA = this.value" style="height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit">${ms.map(k => `<option value="${k}" ${k === ADM.gA ? 'selected' : ''}>${esc(MOUNTS[k].name)}${MOUNTS[k].fly ? ' (vole)' : ''}</option>`).join('')}</select></label>
+        <label style="display:flex;flex-direction:column;gap:3px"><small>Combien</small><input id="admGAQ" type="number" min="1" max="20" value="${ADM.gAQ}" oninput="ADM.gAQ = Math.max(1, Math.min(20, Math.floor(+this.value || 1)))" style="width:80px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
+        <label style="display:flex;flex-direction:column;gap:3px;flex:2;min-width:160px"><small>Message (facultatif)</small><input id="admAM" maxlength="200" value="${esc(ADM.gMsg)}" oninput="ADM.gMsg = this.value" style="height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"></label>
+      </div><div class="row" style="gap:8px"><button class="btn green" data-act="admanimalgo">Offrir</button><button class="btn alt" data-act="admanimalno">Annuler</button></div>
+      <small>Il arrive dans ses boîtes (ou dans le coffre de sa Base si elles sont pleines), tout de suite s’il joue, sinon à sa prochaine connexion.</small></div>`;
+  }
   if (ADM.outfit) { // 2.32 : offrir une tenue
     const os = Object.keys(OUTFITS).filter(k => k !== 'base').sort((a, b) => OUTFITS[a].name.localeCompare(OUTFITS[b].name, 'fr'));
     h += `<div class="item" style="background:#f0f6ff;border-width:3px"><b>👕 Offrir une tenue à ${esc(ADM.outfit)}</b>
@@ -8401,7 +8414,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? '<b>propriétaire</b>' : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') + b2('admlevel', '⭐ Niveaux', u, '') + b2('admanimal', '🐾 Animal', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   // 2.41 : deuxième tableau — les joueurs invités (sans compte), connectés en haut puis du plus récent au plus ancien
@@ -10391,6 +10404,21 @@ function panelAct(b) {
   else if (a === 'admload') { admLoad(); return; }
   else if (a === 'admjoin') { admJoin(b.dataset.p); return; }
   else if (a === 'admtp') { admTp(b.dataset.p); return; }
+  else if (a === 'admlevel') { // 2.53 : donner des niveaux
+    const n = Math.floor(+(prompt(`Combien de niveaux donner à ${b.dataset.p} ? (1 à 100)`, '5') || 0)); if (!(n >= 1)) return; if (n > 100) { toast('100 niveaux maximum à la fois', '#ff9a8b'); return; }
+    api('POST', `/admin/user/${encodeURIComponent(b.dataset.p)}/money`, {items: [{kind: 'level', key: 'niveau', qty: n}]}).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } toast(`⭐ +${n} niveau${n > 1 ? 'x' : ''} pour ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1'); log(`⭐ +${n} niveau${n > 1 ? 'x' : ''} envoyé${n > 1 ? 's' : ''} à ${r.data.pseudo}`, '#7ee0a1'); setTimeout(admLoad, 1500); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
+    return; }
+  else if (a === 'admanimal') { ADM.animal = b.dataset.p; ADM.give = null; ADM.outfit = null; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
+  else if (a === 'admanimalno') { ADM.animal = null; renderPanel(); return; }
+  else if (a === 'admanimalgo') {
+    const who = ADM.animal, k = ($('#admGA') || {}).value || ADM.gA, q = Math.max(1, Math.min(20, Math.floor(+(($('#admGAQ') || {}).value || ADM.gAQ)))), msg = (($('#admAM') || {}).value || '').trim();
+    if (!who || !MOUNTS[k]) return; b.disabled = true;
+    api('POST', `/admin/user/${encodeURIComponent(who)}/money`, {items: [{kind: 'mount', key: k, qty: q}], note: msg || undefined}).then(r => {
+      if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); b.disabled = false; return; }
+      toast(`🐾 ${q > 1 ? q + ' × ' : ''}${MOUNTS[k].name} offert${q > 1 ? 's' : ''} à ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1');
+      log(`🐾 ${q > 1 ? q + ' × ' : ''}${MOUNTS[k].name} offert${q > 1 ? 's' : ''} à ${r.data.pseudo}`, '#7ee0a1'); ADM.animal = null; ADM.gMsg = ''; renderPanel();
+    }).catch(() => { b.disabled = false; toast('Impossible de joindre le serveur', '#ff9a8b'); });
+    return; }
   else if (a === 'admoutfit') { ADM.outfit = b.dataset.p; ADM.give = null; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
   else if (a === 'admoutfitno') { ADM.outfit = null; renderPanel(); return; }
   else if (a === 'admoutfitgo') {
@@ -11447,9 +11475,10 @@ const VERSIONS = [
   ['2.49', 'Commande admin /tp_user Pseudo pour se téléporter sur un joueur · le Maître de l’arène, à l’entrée de l’Arène, pour miser à nouveau et refaire un combat · nouvelle « Île de départ » tout en haut de la liste du bateau, avec 3 pancartes · l’Île du Commerce demande maintenant le niveau 10'],
   ['2.50', 'Île de départ : trois grands panneaux d’affichage · mode spectateur pour les rois : bouton 👁️ Regarder dans le tableau des comptes (ou /regarder Pseudo) pour voir un joueur connecté jouer à travers ses yeux (même vue que lui, suivi de monde en monde), sans être vu et sans contrôler son personnage'],
   ['2.51', 'Île de départ : les 3 grands panneaux affichent les classements des 6 meilleurs joueurs (force, argent, niveau), sans les comptes rois · des animaux de base paisibles s’y promènent et n’attaquent jamais'],
-  ['2.52', 'Mode spectateur des rois : le roi joue pour le joueur observé — attaquer, sauter, parler/apprivoiser (E), potion, armes, monture, voler, attaque spéciale, transformation, et tous les boutons des fenêtres (tenues, ventes, montures, sac…) — avec la partie du joueur affichée ; chez le joueur, les actions se font sans qu’aucune fenêtre ne s’ouvre']
+  ['2.52', 'Mode spectateur des rois : le roi joue pour le joueur observé — attaquer, sauter, parler/apprivoiser (E), potion, armes, monture, voler, attaque spéciale, transformation, et tous les boutons des fenêtres (tenues, ventes, montures, sac…) — avec la partie du joueur affichée ; chez le joueur, les actions se font sans qu’aucune fenêtre ne s’ouvre'],
+  ['2.53', 'Tableau des comptes : bouton ⭐ Niveaux (donner de 1 à 100 niveaux) et bouton 🐾 Animal (offrir n’importe quel animal, jusqu’à 20 d’un coup, avec un message)']
 ];
-const GAME_VERSION = '2.52'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.53'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

@@ -172,7 +172,7 @@ class AdminController extends Controller
             'gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'items' => ['nullable', 'array', 'max:10'],
-            'items.*.kind' => ['required', 'in:weapon,ore,potion,mount,outfit'],
+            'items.*.kind' => ['required', 'in:weapon,ore,potion,mount,outfit,level'],
             'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
             'items.*.level' => ['nullable', 'integer', 'min:1', 'max:10'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100'],
