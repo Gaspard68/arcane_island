@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 /**
  * Multijoueur d'Arcane Island (synchronisation par requêtes régulières, sans serveur de websockets) :
- * - sessions de 45 joueurs maximum, avec un code de partage qui change toutes les 15 min,
+ * - sessions de 25 joueurs maximum, avec un code de partage qui change toutes les 15 min,
  *   privées puis publiques au bout d'1 h réelle ;
  * - présence (qui est où, position, vie…) pour voir les autres joueurs dans les mondes ;
  * - chat de session, invitations dans sa base ;
@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  */
 class MultiplayerController extends Controller
 {
-    public const MAX_PLAYERS = 45;
+    public const MAX_PLAYERS = 25;
 
     public const ONLINE_MS = 10_000;          // vu il y a moins de 10 s = en ligne
 

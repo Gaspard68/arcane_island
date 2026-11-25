@@ -142,16 +142,16 @@ class MultiplayerTest extends TestCase
         $this->sync($b, 'plaines')->assertJsonPath('players.0.o', 'paille')->assertJsonPath('players.0.ss', 2)->assertJsonPath('players.0.ar', 'casque:rubis:1')->assertJsonMissingPath('players.0.fx');
     }
 
-        public function test_45_joueurs_maximum_par_session(): void
+        public function test_25_joueurs_maximum_par_session(): void
     {
         $owner = $this->player('Chef');
         $s = $this->as($owner)->postJson('/api/mp/hello')->json('session');
         $now = MultiplayerController::nowMs();
-        for ($i = 0; $i < 45; $i++) {
+        for ($i = 0; $i < 25; $i++) {
             $uid = DB::table('users')->insertGetId(['pseudo' => 'J'.$i, 'name' => 'J'.$i, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
             DB::table('mp_presence')->insert(['session_id' => $s['id'], 'user_id' => $uid, 'pseudo' => 'J'.$i, 'world' => 'plaines', 'state' => '{}', 'seen_at' => $now]);
         }
-        $this->as($this->player('Retard'))->postJson('/api/mp/join', ['code' => $s['code']])->assertStatus(422)->assertJsonPath('message', 'Session pleine (45 joueurs maximum).');
+        $this->as($this->player('Retard'))->postJson('/api/mp/join', ['code' => $s['code']])->assertStatus(422)->assertJsonPath('message', 'Session pleine (25 joueurs maximum).');
     }
 
     public function test_arene_le_gagnant_remporte_les_mises(): void

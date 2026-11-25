@@ -294,6 +294,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
 @keyframes panelIn{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#panel{animation:none}}
 #panel{--h1:#c3b6ff;--h2:#8f7bff}
+#panel[data-kind="accounts"]{width:min(1040px,100%);--h1:#ffb3c7;--h2:#d1405a} /* 2.25 : tableau des comptes plus large */
 #panelHead{background:linear-gradient(135deg,var(--h1),var(--h2));position:relative;overflow:hidden}
 #panelHead::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.12) 0 10px,rgba(255,255,255,0) 10px 22px);pointer-events:none}
 #panelHead h2{position:relative;z-index:1;text-shadow:0 2px 0 rgba(255,255,255,.55);letter-spacing:.3px}
@@ -3675,7 +3676,7 @@ function buildMarket(rand) {
   mkShowStalls(); mkRefresh(true);
 }
 /* =========================================================
-   MULTIJOUEUR : sessions (45 joueurs max, code de partage qui change,
+   MULTIJOUEUR : sessions (25 joueurs max, code de partage qui change,
    publiques au bout d'1 h), autres joueurs visibles dans chaque monde,
    chat, invitations dans sa base, arène avec mises, tables d'échange.
    Synchronisation avec le serveur 4 fois par seconde.
@@ -7700,6 +7701,41 @@ function banMinutes(tok) {
 }
 const fmtDur = min => min == null ? 'définitivement' : min < 60 ? `${min} min` : min < 1440 ? `${+(min / 60).toFixed(1)} h` : `${+(min / 1440).toFixed(1)} jour${min >= 2880 ? 's' : ''}`;
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return iso; } };
+/* ===== 2.25 : tableau de tous les comptes (admins seulement) ===== */
+const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'id', dir: 1};
+function openAccounts() {
+  if (!online || !IS_ADMIN) { log('Tableau des comptes : réservé aux admins du jeu.', '#ff9a8b'); return; }
+  openPanel('accounts'); admLoad();
+}
+async function admLoad() {
+  ADM.loading = true; ADM.err = ''; if (panelOpen === 'accounts') renderPanel();
+  try { const r = await api('GET', '/admin/users'); if (r.ok) { ADM.users = r.data.users; ADM.total = r.data.total; } else ADM.err = apiError(r.data); } catch (e) { ADM.err = 'Impossible de joindre le serveur.'; }
+  ADM.loading = false; if (panelOpen === 'accounts') renderPanel();
+}
+function admPanel() {
+  const ago = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
+  let h = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="admQ" placeholder="Chercher un pseudo…" value="${esc(ADM.q)}" oninput="ADM.q = this.value; renderPanel()" aria-label="Chercher un pseudo" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px"><button class="btn alt" data-act="admload">Actualiser</button></div>`;
+  if (ADM.err) return h + `<small style="color:#c22a3a">${esc(ADM.err)}</small>`;
+  if (!ADM.users) return h + '<small>Chargement…</small>';
+  const q = norm(ADM.q), list = ADM.users.filter(u => !q || norm(u.pseudo).includes(q));
+  const key = {pseudo: u => norm(u.pseudo), level: u => u.level, gold: u => u.gold, power: u => u.power, created: u => u.created_at || '', seen: u => u.last_seen || '', id: u => u.id}[ADM.sort] || (u => u.id);
+  list.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * ADM.dir; });
+  const on = ADM.users.filter(u => u.online).length, adm = ADM.users.filter(u => u.admin).length, ban = ADM.users.filter(u => u.banned).length;
+  h += `<small><b>${ADM.total}</b> comptes · <b>${on}</b> en ligne · <b>${adm}</b> admin${adm > 1 ? 's' : ''} · <b>${ban}</b> banni${ban > 1 ? 's' : ''}${q ? ` · ${list.length} affiché${list.length > 1 ? 's' : ''}` : ''}. Touche un titre de colonne pour trier.</small>`;
+  const th = (k, label) => `<th style="padding:6px;text-align:left;white-space:nowrap"><button data-act="admsort" data-k="${k}" style="all:unset;cursor:pointer;font-weight:800">${label}${ADM.sort === k ? (ADM.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
+  const gasp = account === 'Gaspard', b2 = (act, label, u, cls) => `<button class="btn ${cls || 'alt'}" data-act="${act}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">${label}</button>`;
+  h += `<div style="overflow-x:auto;border:2px solid var(--ink);border-radius:12px;background:#fff"><table style="border-collapse:collapse;width:100%;font-size:13px">
+    <thead style="background:#efeaff;position:sticky;top:0"><tr>${th('pseudo', 'Pseudo')}${th('level', 'Niv.')}${th('gold', 'Argent')}${th('power', 'Force')}${th('seen', 'Vu')}${th('created', 'Inscrit')}<th style="padding:6px;text-align:left">Statut</th><th style="padding:6px;text-align:left">Actions</th></tr></thead><tbody>`
+    + list.map((u, i) => `<tr style="border-top:1px solid #e4e7f3;${i % 2 ? 'background:#fafbff' : ''}${u.banned ? ';background:#fff0f0' : ''}">
+      <td style="padding:6px;white-space:nowrap"><b>${esc(u.pseudo)}</b>${u.admin ? ' 👑' : ''}${u.vip ? ' <small>VIP</small>' : ''}</td>
+      <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
+      <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
+      <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.admin ? 'admin' : 'joueur'}</td>
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+    + `</tbody></table></div>`;
+  if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
+  return h;
+}
 async function adminCommand(c, parts) {
   if (!online || !session || !session.token) { log('Les commandes admin demandent d’être connecté avec un compte en ligne.', '#ff9a8b'); return; }
   if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
@@ -7771,6 +7807,7 @@ function runCommand(raw) {
   const ok = () => { if (!IS_ADMIN) { log('Commande test réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
   if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent|clear_compte)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (c === '/comptes' || c === '/accounts') { openAccounts(); return; }
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
   if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
   if (c === '/emotes' || c === '/emote') { log('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' — /stop pour arrêter (ou bouge).', '#c9bfff'); return; }
@@ -7893,7 +7930,7 @@ function runCommand(raw) {
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
-      L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : ''));
+      L('/comptes (tableau de tous les comptes) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : ''));
     }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
@@ -9141,12 +9178,16 @@ function renderPanel() {
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     }
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
+    if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
     if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user '], ['Supprimer un compte (Gaspard)', '/clear_compte ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
     h += sec('Autres', [c('Liste des commandes dans le chat', '/aide', 0), c('Liste des mondes dans le chat', '/mondes', 0), c('Ouvrir ce panneau', '/commandes', 0)]);
+  } else if (panelOpen === 'accounts') {
+    title.textContent = 'Comptes (admins)';
+    h += admPanel();
   } else if (panelOpen === 'sell') {
     title.textContent = 'Vendre des armes';
     h += `<small>Une arme vendue rapporte de l’<b>argent</b> et <b>2 × son niveau</b> en force. Elle donne aussi <b>3 × son niveau en bois</b> et <b>2 × son niveau en pierre</b>. Une potion rapporte ${POTION_SELL.gold} $ et <b>${POTION_SELL.power} force</b>. Les montures se vendent depuis l’écurie (bouton « Vendre… »). Les ressources (bois, pierre, bois spéciaux, minerais) se vendent contre de l’argent. La force s’obtient surtout en battant des monstres (autant que leur niveau). Les armes rangées dans le coffre ne sont pas proposées.</small>`;
@@ -9316,7 +9357,7 @@ function renderPanel() {
     <div class="item"><b>Casser les filons de minerai</b><small>Plus un minerai est rare, plus son filon demande de coups (n’importe quelle arme, un coup = un coup quels que soient les dégâts) : 2 coups (sucre, fer, doublon) · 3 coups (mithril, poussière de fée, perle, jade, ambre) · 4 coups (rubis, givrite, ambre fossile, or) · 5 coups (titane, âme spectrale, cuivre) · 6 coups (cristal, silicium, éthérite) · 7 coups (matière noire, astralite) · 8 coups (soufre). Le compte s’affiche à chaque coup.</small></div>
     <div class="item"><b>Versions du jeu</b><small>Chaque mise à jour a un numéro (1.0, 1.1, 1.2…). Ta version et l’historique des nouveautés : panneau Compte → « Historique des versions », ou la commande /version.</small></div>
     <div class="item"><b>Mini-carte</b><small>Flèche blanche : toi · points bleus : les autres joueurs de ta session · points rouges : les monstres · points verts : les PNJ · carrés orange : les maisons · formes grises : les structures (pontons, mine, stands, tables, fontaine, coffre…) · carrés violets : les portails · étoile dorée : un mini-jeu caché. <b>Clique (ou touche) la mini-carte</b> pour l’ouvrir en grand : elle montre aussi les arbres, les rochers, les filons de minerai et les noms. Tant que la grande carte est ouverte, tu ne bouges pas et les monstres ne peuvent pas te toucher (Échap ou Fermer pour revenir).</small></div>
-    <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (45 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes, l’ancien reste valable 15 minutes de plus) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une fois dans la même session, « Aller le voir » t’emmène dans le monde d’un joueur. Les sessions où il n’y a plus personne sont supprimées. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Les demandes que tu reçois arrivent dans la boîte « Demandes d’ami reçues », en haut du panneau Multijoueur (un compteur rouge s’affiche sur le bouton) : accepte ou refuse-les. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
+    <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (25 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes, l’ancien reste valable 15 minutes de plus) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une fois dans la même session, « Aller le voir » t’emmène dans le monde d’un joueur. Les sessions où il n’y a plus personne sont supprimées. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Les demandes que tu reçois arrivent dans la boîte « Demandes d’ami reçues », en haut du panneau Multijoueur (un compteur rouge s’affiche sur le bouton) : accepte ou refuse-les. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
     <div class="item"><b>Arène entre joueurs</b><small>Sur l’île Arène, mise de l’argent, de la force et/ou un objet pour entrer dans le combat contre les joueurs de ta session. Dès que deux joueurs ont misé, le combat commence (5 s). Le dernier debout remporte toutes les mises. Si un combattant se déconnecte, le combat est annulé et chacun récupère sa mise ; quitter l’île en plein combat compte comme un abandon. On ne peut se battre entre joueurs que là.</small></div>
     <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce. <b>Stands</b> (vendre à tout le monde) : installe-toi à n’importe quel stand libre, mets tes objets (armes à un niveau, minerais, bois et pierre, potions) au prix que tu veux en argent et/ou en force ; les joueurs de ta session sur l’île les achètent en s’approchant de ton stand. Si tu quittes l’île ou la session, ton stand disparaît et tes objets invendus te reviennent ; tes gains arrivent à ton prochain passage. <b>Tables</b> (vendre à une personne) : assieds-toi à une table ; quand un joueur s’assoit en face, proposez chacun ce que vous donnez, écrivez ce que vous demandez, et l’échange se fait quand vous acceptez tous les deux. Bouger te fait lever.</small></div>
     <div class="item"><b>Vue à la 1re personne</b><small>Touche V ou bouton « 1re personne » (en haut à droite) pour voir par les yeux de ton personnage, et de nouveau pour revenir à la vue de haut. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
@@ -9448,6 +9489,14 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'buypack') { buyLevelPack(); return; }
   else if (a === 'resetask' || a === 'resetno') { resetAsk = a === 'resetask'; }
   else if (a === 'resetyes') { resetAsk = false; resetAccount(); return; }
+  else if (a === 'admopen') { openAccounts(); return; }
+  else if (a === 'admload') { admLoad(); return; }
+  else if (a === 'admsort') { const k = b.dataset.k; if (ADM.sort === k) ADM.dir = -ADM.dir; else { ADM.sort = k; ADM.dir = k === 'pseudo' || k === 'id' ? 1 : -1; } renderPanel(); return; }
+  else if (a === 'adminfo') { closePanel(); runCommand('/user ' + b.dataset.p); return; }
+  else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
+  else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
+  else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
+  else if (a === 'admdel') { runCommand('/clear_compte ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'cmdfill') { const inp = $('#cmdIn'); if (inp) { inp.value = b.dataset.cmd; inp.focus(); } return; }
   else if (a === 'cmd' || a === 'cmdrun') {
     const cmd = a === 'cmd' ? b.dataset.cmd : $('#cmdIn').value.trim();
@@ -10427,9 +10476,10 @@ const VERSIONS = [
   ['2.21', 'Dragons montures : leurs attaques spéciales sont animées — souffle qui jaillit de la gueule (tête rejetée puis projetée, ailes déployées), charge ailes repliées, onde de choc en se cabrant, rafale en battant des ailes, éclairs en rugissant'],
   ['2.22', 'Maison : s’asseoir sur les chaises, le canapé, les poufs, les toilettes et s’allonger sur le lit (bouger pour se lever) · billard jouable (vise, tire, empoche les 7 boules, record de coups) · en vol à dos de monture : attaques animées (piqué et boule de feu qui explose au sol), souffle G dirigé vers le sol'],
   ['2.23', 'Correction : on peut vraiment s’asseoir et s’allonger dans la maison (le bouton apparaît devant chaque meuble : chaises, canapé, lit, poufs, toilettes) · quand on dort, on voit son personnage allongé dans le lit, la pièce s’assombrit et des Z s’envolent'],
-  ['2.24', 'Billard complet : 15 boules numérotées (pleines, rayées et la noire 8) · correction : les champs des panneaux (mot de passe, pseudo…) ne s’effacent plus pendant qu’on tape · /clear_compte Pseudo : Gaspard peut supprimer le compte d’un tricheur sans son mot de passe (le pseudo redevient libre)']
+  ['2.24', 'Billard complet : 15 boules numérotées (pleines, rayées et la noire 8) · correction : les champs des panneaux (mot de passe, pseudo…) ne s’effacent plus pendant qu’on tape · /clear_compte Pseudo : Gaspard peut supprimer le compte d’un tricheur sans son mot de passe (le pseudo redevient libre)'],
+  ['2.25', 'Administration : tableau de tous les comptes (/comptes ou Commandes → Administration) — recherche, tri par colonne, en ligne, niveau, argent, force, admin, banni, et boutons Infos, Kick, Bannir, Débannir, Supprimer (Gaspard) · sessions multijoueur limitées à 25 joueurs']
 ];
-const GAME_VERSION = '2.24'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.25'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

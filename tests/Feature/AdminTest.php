@@ -166,4 +166,21 @@ class AdminTest extends TestCase
         // le pseudo est libre pour quelqu'un d'autre
         $this->flushHeaders()->postJson('/api/register', ['pseudo' => 'Tricheur', 'password' => 'nouveau1'])->assertCreated();
     }
+
+    public function test_tableau_de_tous_les_comptes(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->player('Chloe');
+        $this->as($bob)->putJson('/api/save', ['save' => ['level' => 42, 'gold' => 1234.5, 'power' => 77], 'saved_at' => 5])->assertOk();
+        $this->as($bob)->getJson('/api/admin/users')->assertStatus(403); // pas admin
+        $r = $this->as($g)->getJson('/api/admin/users')->assertOk()->assertJsonPath('total', 3);
+        $b = collect($r->json('users'))->firstWhere('pseudo', 'Bob');
+        $this->assertSame(42, $b['level']);
+        $this->assertSame(77, $b['power']);
+        $this->assertFalse($b['admin']);
+        $this->assertTrue(collect($r->json('users'))->firstWhere('pseudo', 'Gaspard')['admin']);
+        $this->assertStringNotContainsString('secret1', $r->getContent());
+        $this->assertStringNotContainsString('password', $r->getContent());
+    }
 }

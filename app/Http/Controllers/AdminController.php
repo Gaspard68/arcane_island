@@ -14,6 +14,38 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminController extends Controller
 {
+    /** Tableau de tous les comptes (admins seulement) : pseudo, niveau, argent, force, en ligne, admin, banni… */
+    public function index(Request $request): JsonResponse
+    {
+        $this->mustBeAdmin($request);
+        $now = MultiplayerController::nowMs();
+        $online = DB::table('mp_presence')->where('seen_at', '>', $now - 30_000)->pluck('world', 'user_id');
+        $seen = DB::table('personal_access_tokens')->where('tokenable_type', User::class)->groupBy('tokenable_id')->selectRaw('tokenable_id, MAX(last_used_at) as seen')->pluck('seen', 'tokenable_id');
+        $saves = DB::table('game_saves')->select('user_id', 'data', 'saved_at')->get()->keyBy('user_id');
+        $rows = User::query()->orderBy('id')->limit(2000)->get()->map(function (User $u) use ($online, $seen, $saves) {
+            $sv = $saves->get($u->id);
+            $s = $sv ? json_decode($sv->data, true) : null;
+
+            return [
+                'id' => $u->id,
+                'pseudo' => $u->pseudo,
+                'created_at' => $u->created_at?->toIso8601String(),
+                'last_seen' => $seen->get($u->id),
+                'online' => $online->has($u->id),
+                'world' => $online->get($u->id),
+                'admin' => $u->isAdmin(),
+                'banned' => $u->isBanned(),
+                'banned_until' => $u->isBanned() ? ($u->banned_until->year >= 9000 ? 'definitif' : $u->banned_until->toIso8601String()) : null,
+                'level' => (int) ($s['level'] ?? 0),
+                'gold' => (float) ($s['gold'] ?? 0),
+                'power' => (int) ($s['power'] ?? 0),
+                'vip' => (bool) ($s['vip'] ?? false),
+            ];
+        });
+
+        return response()->json(['users' => $rows, 'total' => User::count()]);
+    }
+
     /** /user : toutes les infos d'un compte (le mot de passe est chiffré, il ne peut pas être affiché). */
     public function show(Request $request, string $pseudo): JsonResponse
     {

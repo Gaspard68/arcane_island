@@ -30,6 +30,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
 
+    Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
     // Administration (admins du jeu seulement) : infos d'un compte, nommer un admin, bannir, débannir.
     Route::prefix('admin/user/{pseudo}')->middleware('throttle:admin')->group(function () {
         Route::get('/', [AdminController::class, 'show']);
