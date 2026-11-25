@@ -63,6 +63,9 @@ class AdminController extends Controller
     {
         $me = $this->mustBeAdmin($request);
         $data = $request->validate(['admin' => ['required', 'boolean']]);
+        if (! $data['admin'] && $me->pseudo !== config('services.game.owner')) {
+            return response()->json(['message' => 'Seul '.config('services.game.owner').' peut retirer les droits admin.'], 403);
+        }
         $u = $this->find($pseudo);
         if (! $data['admin'] && $u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas te retirer toi-même les droits admin.'], 422);

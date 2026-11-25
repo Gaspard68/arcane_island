@@ -7142,7 +7142,7 @@ async function adminCommand(c, parts) {
   if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
   const say = (t, col) => log(t, col || '#c9bfff'), err = r => say(apiError(r.data), '#ff9a8b');
   // la durée peut être collée à la commande : /ban_user2h Pseudo
-  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|admin_user|kick_user|bandef|user)/)[1];
+  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|user)/)[1];
   try {
     if (cmd === 'user') {
       const p = args[0]; if (!p) return say('Usage : /user Pseudo');
@@ -7158,8 +7158,10 @@ async function adminCommand(c, parts) {
         say(`${v.weapons} arme(s) sur lui · ${v.chest} au coffre · ${v.mounts} monture(s) · ${v.sanct} au Sanctuaire · ${v.outfits} tenue(s) · Roi Titan vaincu ${v.boss_kills || 0} fois`);
         say(`Partie sauvegardée le ${fmtDate(v.saved_at)}`);
       } else say('Aucune partie sauvegardée.');
-    } else if (cmd === 'admin_user') {
-      const p = args[0], off = /^(off|non|retirer|0|false)$/.test(norm(args[1] || '')); if (!p) return say('Usage : /admin_user Pseudo (ou /admin_user Pseudo off pour retirer)');
+    } else if (cmd === 'admin_user' || cmd === 'unadmin_user' || cmd === 'deadmin_user') {
+      const p = args[0], off = cmd !== 'admin_user' || /^(off|non|retirer|0|false)$/.test(norm(args[1] || ''));
+      if (off && account !== 'Gaspard') return say('Seul Gaspard peut retirer les droits admin.', '#ff9a8b');
+      if (!p && off) return say('Usage : /unadmin_user Pseudo (réservé à Gaspard)'); if (!p) return say('Usage : /admin_user Pseudo (pour retirer les droits : /unadmin_user Pseudo, réservé à Gaspard)');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/admin`, {admin: !off}); if (!r.ok) return err(r);
       say(off ? `${r.data.pseudo} n’est plus admin.` : `${r.data.pseudo} est maintenant admin ✓`, '#7ee0a1');
     } else if (cmd === 'ban_user') {
@@ -7190,7 +7192,7 @@ function runCommand(raw) {
   const parts = t.split(/\s+/), c = norm(parts[0]), rest = parts.slice(1).join(' ');
   const ok = () => { if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
-  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
   if (c === '/activate') { S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
   else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes test désactivées.', '#ffc933'); }
   else if (c === '/vip') {
@@ -8500,7 +8502,7 @@ function renderPanel() {
       'Arme parfaite : +50 % de dégâts, capacité spéciale (G), attaques plus rapides, 25 % de chance de minerais en double.');
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user ']].map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
@@ -9753,9 +9755,10 @@ const VERSIONS = [
   ['2.04', 'Vente : bouton « Tout vendre sauf celle en main » pour vendre d’un coup toutes ses armes (on garde une pioche, une hache, une pelle, les armes de quête, les armes forgées et le coffre)'],
   ['2.05', 'Administration : /user (infos d’un compte), /admin_user, /ban_user (durée ou définitif) et /unban_user, réservées aux admins (Gaspard est admin d’office)'],
   ['2.06', 'Administration : /kick_user (déconnecter quelqu’un tout de suite) et /bandef (ban définitif, levé seulement avec /unban_user)'],
-  ['2.07', 'Correction du ban : un joueur banni est refusé partout (même avec une connexion restée ouverte) et le ban définitif tient sur la base du serveur']
+  ['2.07', 'Correction du ban : un joueur banni est refusé partout (même avec une connexion restée ouverte) et le ban définitif tient sur la base du serveur'],
+  ['2.08', 'Administration : /unadmin_user pour retirer les droits admin, réservée à Gaspard']
 ];
-const GAME_VERSION = '2.07'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.08'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

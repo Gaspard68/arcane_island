@@ -38,6 +38,8 @@ return [
     // Connexion WebSocket donnée au jeu (navigateur). Sur Forge, c'est l'adresse publique de Reverb.
     // Administrateurs du jeu, toujours admins même sans /admin_user : Gaspard, plus ceux de ADMIN_PSEUDOS (séparés par des virgules).
     'game' => [
+        // le propriétaire du jeu : seul lui peut retirer les droits admin (/unadmin_user)
+        'owner' => 'Gaspard',
         'admins' => array_values(array_unique(array_filter(array_map('trim', explode(',', 'Gaspard,'.env('ADMIN_PSEUDOS', '')))))),
     ],
 

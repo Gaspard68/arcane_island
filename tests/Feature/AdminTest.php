@@ -53,7 +53,7 @@ class AdminTest extends TestCase
         $bob = $this->player('Bob');
         $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => true])->assertOk()->assertJsonPath('admin', true);
         $this->as($bob)->getJson('/api/admin/user/Gaspard')->assertOk();
-        $this->as($bob)->postJson('/api/admin/user/Gaspard/admin', ['admin' => false])->assertStatus(422); // reste admin (liste du serveur)
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/admin', ['admin' => false])->assertStatus(403); // seul Gaspard retire des droits
         $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false);
         $this->as($bob)->getJson('/api/admin/user/Gaspard')->assertStatus(403);
     }
@@ -118,5 +118,19 @@ class AdminTest extends TestCase
         DB::table('users')->where('pseudo', 'Bob')->update(['banned_until' => now()->addDay()]);
         $this->as($bob)->putJson('/api/save', ['save' => ['level' => 3], 'saved_at' => 5])->assertStatus(403)->assertJsonPath('banned', true);
         $this->as($bob)->getJson('/api/me')->assertStatus(401); // et sa connexion est coupée
+    }
+
+    public function test_seul_gaspard_retire_les_droits_admin(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => true])->assertOk();
+        // Alice est admin, mais ne peut pas retirer les droits de Bob
+        $this->as($alice)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertStatus(403)->assertJsonPath('message', 'Seul Gaspard peut retirer les droits admin.');
+        // Gaspard le peut
+        $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false);
+        $this->as($g)->postJson('/api/admin/user/Gaspard/admin', ['admin' => false])->assertStatus(422); // pas lui-même
     }
 }
