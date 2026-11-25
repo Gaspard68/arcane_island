@@ -7731,10 +7731,26 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   return h;
+}
+// 2.27 : se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine)
+async function admTp(pseudo) {
+  try {
+    const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/tp`);
+    if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+    const d = r.data; closePanel();
+    if (d.switched) { mpAfterSwitch(d); setTimeout(() => { if (panelOpen === 'mp') closePanel(); }, 450); }
+    if (d.world === 'voyage' || !WORLDS[d.world]) { toast(`${d.target_pseudo} est en voyage : réessaie dans un instant`, '#ffc933'); return; }
+    // chez quelqu'un : on y entre en visite (sa maison s'affiche), ou on rentre chez soi si c'est notre Base
+    if (d.owner && d.owner !== MP.me) MP.visit = {host: d.owner, pseudo: d.owner_pseudo || d.target_pseudo, house: d.house || {}}; else if (d.owner) MP.visit = null;
+    visitSave();
+    const go = () => travel(d.world, 'center', `Téléportation vers ${d.target_pseudo}`, () => { player.pos.set(d.x + 1.2, 0, d.z + 1.2); player.rot = Math.atan2(-1.2, -1.2); }, 'portal');
+    setTimeout(go, d.switched ? 500 : 0);
+    if (d.owner && d.owner !== MP.me) setTimeout(() => { MP.visit = {host: d.owner, pseudo: d.owner_pseudo || d.target_pseudo, house: d.house || {}}; visitSave(); }, 0);
+  } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
 }
 // rejoindre la session d'un joueur depuis le tableau, puis aller le voir dès qu'il apparaît dans la liste
 async function admJoin(pseudo) {
@@ -9156,6 +9172,8 @@ function renderPanel() {
     const gl = giveLvl, ns = gl > 1 ? ' niv ' + gl : '';
     const t = !S.cheats, c = (label, cmd, test, cls) => test && !IS_ADMIN ? '' : `<button class="cmd ${cls || ''}" data-act="cmd" data-cmd="${cmd}" ${test && t ? 'disabled' : ''}><b>${label}</b><code>${cmd}</code></button>`;
     const sec = (name, items, note) => { items = items.filter(Boolean); return items.length ? `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>` : ''; };
+    if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user '], ['Supprimer un compte (Gaspard)', '/clear_compte ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
       ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}` : '<b style="flex:1;min-width:180px">Commandes du joueur</b>'}
       ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
@@ -9190,8 +9208,6 @@ function renderPanel() {
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     }
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
-    if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user '], ['Supprimer un compte (Gaspard)', '/clear_compte ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
@@ -9504,6 +9520,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'admopen') { openAccounts(); return; }
   else if (a === 'admload') { admLoad(); return; }
   else if (a === 'admjoin') { admJoin(b.dataset.p); return; }
+  else if (a === 'admtp') { admTp(b.dataset.p); return; }
   else if (a === 'admfriend') { b.disabled = true; api('POST', '/mp/friends', {user: +b.dataset.id}).then(r => { toast(r.ok ? `Demande d’ami envoyée à ${b.dataset.p}` : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b'); mpLoadFriends(); if (!r.ok) b.disabled = false; else b.textContent = '✓ Envoyée'; }).catch(() => { b.disabled = false; }); return; }
   else if (a === 'admsort') { const k = b.dataset.k; if (ADM.sort === k) ADM.dir = -ADM.dir; else { ADM.sort = k; ADM.dir = k === 'pseudo' || k === 'id' ? 1 : -1; } renderPanel(); return; }
   else if (a === 'adminfo') { closePanel(); runCommand('/user ' + b.dataset.p); return; }
@@ -10492,9 +10509,10 @@ const VERSIONS = [
   ['2.23', 'Correction : on peut vraiment s’asseoir et s’allonger dans la maison (le bouton apparaît devant chaque meuble : chaises, canapé, lit, poufs, toilettes) · quand on dort, on voit son personnage allongé dans le lit, la pièce s’assombrit et des Z s’envolent'],
   ['2.24', 'Billard complet : 15 boules numérotées (pleines, rayées et la noire 8) · correction : les champs des panneaux (mot de passe, pseudo…) ne s’effacent plus pendant qu’on tape · /clear_compte Pseudo : Gaspard peut supprimer le compte d’un tricheur sans son mot de passe (le pseudo redevient libre)'],
   ['2.25', 'Administration : tableau de tous les comptes (/comptes ou Commandes → Administration) — recherche, tri par colonne, en ligne, niveau, argent, force, admin, banni, et boutons Infos, Kick, Bannir, Débannir, Supprimer (Gaspard) · sessions multijoueur limitées à 25 joueurs'],
-  ['2.26', 'Tableau des comptes : boutons Rejoindre (aller dans la session du joueur et le retrouver) et + Ami (envoyer une demande d’ami)']
+  ['2.26', 'Tableau des comptes : boutons Rejoindre (aller dans la session du joueur et le retrouver) et + Ami (envoyer une demande d’ami)'],
+  ['2.27', 'Tableau des comptes : bouton ⚡ TP pour se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine) · la partie Administration (et le tableau) est en haut du panneau Commandes']
 ];
-const GAME_VERSION = '2.26'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.27'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

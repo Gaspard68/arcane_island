@@ -198,4 +198,22 @@ class AdminTest extends TestCase
         $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
         $this->as($g)->postJson('/api/mp/friends', ['user' => $bobId])->assertSuccessful();
     }
+
+    public function test_un_admin_se_teleporte_sur_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $chloe = $this->player('Chloe');
+        $this->as($bob)->putJson('/api/save', ['save' => ['house' => ['porte' => true, 'toit' => true]], 'saved_at' => 5])->assertOk();
+        $this->as($bob)->postJson('/api/mp/hello');
+        $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        $this->as($bob)->postJson('/api/mp/sync', ['world' => 'chez_moi@'.$bobId, 'state' => ['x' => 2.5, 'z' => -3]])->assertOk();
+        $this->as($g)->postJson('/api/mp/hello');
+        $this->as($chloe)->postJson('/api/admin/user/Bob/tp')->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Chloe/tp')->assertStatus(404); // pas en ligne
+        $this->as($g)->postJson('/api/admin/user/Bob/tp')->assertOk()
+            ->assertJsonPath('switched', true)->assertJsonPath('world', 'chez_moi')->assertJsonPath('owner', $bobId)
+            ->assertJsonPath('x', 2.5)->assertJsonPath('z', -3)->assertJsonPath('house.porte', true);
+        $this->as($g)->postJson('/api/admin/user/Bob/tp')->assertJsonPath('switched', false); // déjà dans sa session
+    }
 }

@@ -389,6 +389,43 @@ class MultiplayerController extends Controller
         return $res;
     }
 
+    /** Admins : se téléporter sur un joueur en ligne (on rejoint sa session si besoin) ; renvoie son monde, sa position et, s'il est chez lui, sa maison. */
+    public function adminTp(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $request->user();
+        abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
+        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'C’est toi !'], 422);
+        }
+        $p = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', self::nowMs() - 30_000)->first();
+        if (! $p) {
+            return response()->json(['message' => $u->pseudo.' n’est pas en ligne en ce moment.'], 404);
+        }
+        $out = ['switched' => false];
+        if ((int) $p->session_id !== (int) $me->mp_session_id) {
+            $s = DB::table('mp_sessions')->find($p->session_id);
+            $res = $this->joinSession($me, $s);
+            if ($res->getStatusCode() !== 200) {
+                return $res;
+            }
+            $out = $res->getData(true) + ['switched' => true];
+        }
+        $st = json_decode($p->state, true) ?: [];
+        [$world, $owner] = array_pad(explode('@', $p->world, 2), 2, null);
+        $house = null;
+        if ($owner) {
+            $raw = DB::table('game_saves')->where('user_id', (int) $owner)->value('data');
+            $house = $raw ? (json_decode($raw)->house ?? null) : null;
+        }
+
+        return response()->json($out + [
+            'target' => (int) $u->id, 'target_pseudo' => $u->pseudo, 'world' => $world, 'x' => (float) ($st['x'] ?? 0), 'z' => (float) ($st['z'] ?? 0),
+            'owner' => $owner ? (int) $owner : null, 'owner_pseudo' => $owner ? DB::table('users')->where('id', (int) $owner)->value('pseudo') : null, 'house' => $house,
+        ]);
+    }
+
     /** Quitter sa session : stand fermé (objets rendus), échanges annulés, combat abandonné ou mise rendue. */
     private function leaveSession(User $me): array
     {
