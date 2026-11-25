@@ -348,4 +348,14 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'level', 'key' => 'niveau', 'qty' => 25], ['kind' => 'mount', 'key' => 'dragon', 'qty' => 2]]])->assertOk();
         $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items.0.kind', 'level')->assertJsonPath('items.0.qty', 25)->assertJsonPath('items.1.kind', 'mount')->assertJsonPath('items.1.key', 'dragon');
     }
+
+    public function test_bannir_quelques_secondes(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Bob/ban', ['seconds' => 30])->assertOk();
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertStatus(403)->assertJsonPath('banned', true);
+        $this->travel(31)->seconds();
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+    }
 }

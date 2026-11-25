@@ -80,7 +80,7 @@ class GameAccountController extends Controller
     /** Message affiché à un joueur banni qui essaie de se connecter. */
     public static function banMessage(User $user): string
     {
-        $until = $user->banned_until->year >= 9000 ? 'définitivement' : 'jusqu’au '.$user->banned_until->timezone('Europe/Paris')->format('d/m/Y à H:i');
+        $until = $user->banned_until->year >= 9000 ? 'définitivement' : 'jusqu’au '.$user->banned_until->timezone('Europe/Paris')->format($user->banned_until->diffInSeconds(now(), true) < 3600 ? 'd/m/Y à H:i:s' : 'd/m/Y à H:i');
 
         return 'Ton compte est banni '.$until.($user->ban_reason ? ' (raison : '.$user->ban_reason.')' : '').'.';
     }

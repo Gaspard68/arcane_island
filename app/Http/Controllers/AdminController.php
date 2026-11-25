@@ -127,6 +127,7 @@ class AdminController extends Controller
         $me = $this->mustBeAdmin($request);
         $data = $request->validate([
             'minutes' => ['nullable', 'integer', 'min:1', 'max:5256000'], // 10 ans
+            'seconds' => ['nullable', 'integer', 'min:1', 'max:315360000'], // 2.59 : ban en secondes (10 ans max)
             'reason' => ['nullable', 'string', 'max:200'],
         ]);
         $u = $this->find($pseudo);
@@ -136,7 +137,7 @@ class AdminController extends Controller
         if ($u->isAdmin()) {
             return response()->json(['message' => 'On ne peut pas bannir un admin : retire-lui d’abord les droits.'], 422);
         }
-        $u->banned_until = isset($data['minutes']) ? now()->addMinutes($data['minutes']) : now()->setDate(9999, 12, 31);
+        $u->banned_until = isset($data['seconds']) ? now()->addSeconds($data['seconds']) : (isset($data['minutes']) ? now()->addMinutes($data['minutes']) : now()->setDate(9999, 12, 31));
         $u->ban_reason = trim($data['reason'] ?? '') ?: null;
         $u->banned_by = $me->pseudo;
         $u->save();

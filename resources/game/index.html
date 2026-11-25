@@ -8363,13 +8363,13 @@ function resolveGive0(q) {
   return {kind: 'custom', id: s, name: s, n};
 }
 /* ---- commandes d'administration (2.05) : /user, /admin_user, /ban_user, /unban_user ---- */
-const BAN_DUR = /^(\d+)(m|min|mn|h|j|d|sem|w|mois)$|^(def|definitif|definitive|perma|permanent|toujours)$/;
+const BAN_DUR = /^(\d+)(s|sec|secs|seconde|secondes|m|min|mn|h|j|d|sem|w|mois)$|^(def|definitif|definitive|perma|permanent|toujours)$/;
 function banMinutes(tok) {
   const m = norm(tok).match(BAN_DUR); if (!m) return undefined;
   if (m[3]) return null; // définitif
-  return +m[1] * ({m: 1, min: 1, mn: 1, h: 60, j: 1440, d: 1440, sem: 10080, w: 10080, mois: 43200}[m[2]]);
+  return +m[1] * ({s: 1 / 60, sec: 1 / 60, secs: 1 / 60, seconde: 1 / 60, secondes: 1 / 60, m: 1, min: 1, mn: 1, h: 60, j: 1440, d: 1440, sem: 10080, w: 10080, mois: 43200}[m[2]]); // 2.59 : secondes aussi
 }
-const fmtDur = min => min == null ? 'définitivement' : min < 60 ? `${min} min` : min < 1440 ? `${+(min / 60).toFixed(1)} h` : `${+(min / 1440).toFixed(1)} jour${min >= 2880 ? 's' : ''}`;
+const fmtDur = min => min == null ? 'définitivement' : min < 1 ? `${Math.round(min * 60)} s` : min < 60 ? `${min} min` : min < 1440 ? `${+(min / 60).toFixed(1)} h` : `${+(min / 1440).toFixed(1)} jour${min >= 2880 ? 's' : ''}`;
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return iso; } };
 /* ===== 2.25 : tableau de tous les comptes (admins seulement) ===== */
 const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'seen', dir: -1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku', animal: null, gA: 'sanglier', gAQ: 1};
@@ -8612,8 +8612,8 @@ async function adminCommand(c, parts) {
     } else if (cmd === 'ban_user') {
       let minutes, pseudo = null; const reason = [];
       args.forEach(a => { const d = banMinutes(a); if (d !== undefined && minutes === undefined) minutes = d; else if (!pseudo) pseudo = a; else reason.push(a); });
-      if (!pseudo || minutes === undefined) return say('Usage : /ban_user Pseudo durée [raison] — durée : 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_user Bob 2h triche', '#ffc933');
-      const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/ban`, {minutes: minutes == null ? undefined : minutes, reason: reason.join(' ') || undefined}); if (!r.ok) return err(r);
+      if (!pseudo || minutes === undefined) return say('Usage : /ban_user Pseudo durée [raison] — durée : 30s, 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_user Bob 2h triche', '#ffc933');
+      const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/ban`, {seconds: minutes == null ? undefined : Math.max(1, Math.round(minutes * 60)), reason: reason.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${r.data.pseudo} est banni ${fmtDur(minutes)}${reason.length ? ' (raison : ' + reason.join(' ') + ')' : ''}. Il est déconnecté de tous ses appareils.`, '#ffc933');
     } else if (cmd === 'argent_user' || cmd === 'donner_argent' || cmd === 'donnerargent' || cmd === 'force_user' || cmd === 'donner_force') {
       const isPow = cmd === 'force_user' || cmd === 'donner_force';
@@ -10054,7 +10054,7 @@ function renderPanel() {
     const sec = (name, items, note) => { items = items.filter(Boolean); return items.length ? `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>` : ''; };
     if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
     if (IS_ADMIN && !IS_ROOT) h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7d6"><b style="flex:1;min-width:180px">${IS_OWNER ? '👑 Tu es roi : tu as tous les pouvoirs de Gaspard.' : '🛡️ Tu es admin du jeu.'}</b><button class="btn alt" data-act="abdicate">Abandonner mes pouvoirs</button></div>`;
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Se téléporter sur un joueur', '/tp_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(IS_OWNER ? [['Retirer les droits admin', '/unadmin_user '], ['Supprimer un compte', '/clear_compte ']] : []).concat(IS_ROOT ? [['👑 Nommer un roi (tous tes pouvoirs)', '/king '], ['Retirer un roi', '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30s, 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Se téléporter sur un joueur', '/tp_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(IS_OWNER ? [['Retirer les droits admin', '/unadmin_user '], ['Supprimer un compte', '/clear_compte ']] : []).concat(IS_ROOT ? [['👑 Nommer un roi (tous tes pouvoirs)', '/king '], ['Retirer un roi', '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
       ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}` : '<b style="flex:1;min-width:180px">Commandes du joueur</b>'}
       ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
@@ -10485,7 +10485,7 @@ function panelAct(b) {
   else if (a === 'adminfo') { closePanel(); runCommand('/user ' + b.dataset.p); return; }
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
-  else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
+  else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30s, 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
   else if (a === 'guidego') { GUIDE.page = Math.max(0, Math.min(GUIDE_PAGES().length - 1, +id || 0)); renderPanel(); return; }
   else if (a === 'guidetuto') { closePanel(); setTimeout(tutoStart, 250); return; }
   else if (a === 'tuto') { closePanel(); setTimeout(tutoStart, 250); return; }
@@ -11513,9 +11513,10 @@ const VERSIONS = [
   ['2.55', 'Mourir ne fait plus perdre que 5 % de son argent (au lieu de 10 %)'],
   ['2.56', 'Les nouveaux joueurs (nouveau compte ou première partie en invité) commencent sur l’Île de départ, face aux panneaux des classements · le tutoriel explique comment rejoindre Havrebrume en bateau'],
   ['2.57', 'Île de départ : le Vieux Sage, un personnage qui explique le jeu dans un livret de 10 pages (but du jeu, combats, armes, montures, voyages, quêtes, Base, multijoueur, conseils)'],
-  ['2.58', 'Île de départ : les panneaux des classements sont recadrés — plus près de l’arrivée et penchés vers la caméra, ils se lisent bien depuis la vue de haut']
+  ['2.58', 'Île de départ : les panneaux des classements sont recadrés — plus près de l’arrivée et penchés vers la caméra, ils se lisent bien depuis la vue de haut'],
+  ['2.59', 'Bannir en secondes : /ban_user Bob 30s (aussi « sec » ou « secondes »), et dans le bouton Bannir du tableau']
 ];
-const GAME_VERSION = '2.58'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.59'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
