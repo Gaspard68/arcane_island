@@ -231,7 +231,7 @@ body.touch #mobile{display:block}
 #bSp{right:4px;bottom:178px;width:62px;height:62px;background:#ff8a3d;display:none}
 #bSsj{right:70px;bottom:178px;width:62px;height:62px;background:#ffe27a;display:none}
 #bJump{right:174px;bottom:8px;width:58px;height:58px;background:#9fdcff}
-#bMineTp{right:174px;bottom:78px;width:58px;height:58px;background:#c9bfff;display:none}
+#bMineTp{right:140px;bottom:180px;width:58px;height:58px;background:#c9bfff;display:none} /* 2.16 : plus derrière le bouton Voler */
 body.touch #banner,body.touch #wname,body.touch #quests,body.touch #mountBtns{display:none}
 body.touch #stats{width:200px;padding:8px;gap:4px}
 body.touch #pname{font-size:15px}
@@ -1269,9 +1269,18 @@ function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); r
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 let account = null, S = null, running = false;
+const VISIT_KEY = 'arcaneIsles.visit.v1';
+function visitSave() { try { if (typeof MP !== 'undefined' && MP.visit && account) localStorage.setItem(VISIT_KEY, JSON.stringify({v: MP.visit, acc: account, t: Date.now()})); else localStorage.removeItem(VISIT_KEY); } catch (e) {} }
+function visitRestore() {
+  try {
+    const d = JSON.parse(localStorage.getItem(VISIT_KEY) || 'null');
+    if (d && d.v && d.acc === account && Date.now() - d.t < 2 * 3600 * 1000 && typeof isBasePlace === 'function' && isBasePlace(S.world)) { MP.visit = d.v; return true; }
+  } catch (e) {}
+  return false;
+}
 function persist() {
   if (!S) return;
-  S._t = Date.now();
+  S._t = Date.now(); visitSave();
   // compte en ligne : copie sur cet appareil + envoi au serveur (regroupé toutes les quelques secondes)
   if (online && account) { saveJSON(cacheKey(account), {save: S, t: S._t}); scheduleSync(); return; }
   if (account) { const a = loadJSON(ACC_KEY, {}); if (a[account]) { a[account].save = S; saveJSON(ACC_KEY, a); } }
@@ -4032,7 +4041,7 @@ function mpSpecialFx(d) {
 function mpFighterIds() { const rd = MP.arena && MP.arena.round; return rd && rd.status === 'fighting' ? new Set(rd.fighters.filter(f => f.alive).map(f => f.id)) : new Set(); }
 function mpLabel(R) {
   const p = R.p, fight = W && W.arena && mpFighterIds().has(p.id);
-  let h = `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>`;
+  let h = W && W.arena ? '' : `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>`; // Arène : pas de pseudo au-dessus des joueurs
   if (fight) h += `<div class="hp" style="width:70px"><i style="width:${Math.max(0, Math.min(100, 100 * (p.hp || 0) / (p.max || 1)))}%"></i></div>`;
   if (R.bubble) h = `<div style="background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;margin-bottom:2px;max-width:220px;white-space:normal;font-size:12px">${esc(R.bubble)}</div>` + h;
   if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
@@ -4160,7 +4169,7 @@ function mpArenaHud() {
   el.style.display = '';
   if (!rd) { el.innerHTML = 'Arène : aucun combat · mise à l’entrée pour défier les joueurs de ta session (P → Arène)'; return; }
   const pot = mkPrice(rd.pot.gold, rd.pot.power) + (rd.pot.items ? ` + ${rd.pot.items} objet${rd.pot.items > 1 ? 's' : ''}` : '') + (rd.pot.mounts ? ` + ${rd.pot.mounts} ${rd.pot.mounts > 1 ? 'animaux' : 'animal'}` : '');
-  const f = rd.fighters.map(x => `${x.alive ? '' : '✗ '}${esc(x.pseudo)}`).join(' · ');
+  const up = rd.fighters.filter(x => x.alive).length, f = `${rd.fighters.length} combattant${rd.fighters.length > 1 ? 's' : ''} · ${up} encore debout`; // 2.16 : pseudos cachés
   const cd = Math.ceil((MP.startAt - performance.now()) / 1000);
   el.innerHTML = rd.status === 'waiting' ? `Combat en attente d’adversaires · mises : ${pot}<br><span style="font-weight:400">${f}</span>`
     : rd.status === 'fighting' ? `${cd > 0 ? `Le combat commence dans ${cd} s !` : 'COMBAT !'} · à gagner : ${pot}<br><span style="font-weight:400">${f}</span>`
@@ -4169,7 +4178,7 @@ function mpArenaHud() {
 function mpArenaPanel() {
   if (!MP.on) return '<small>L’arène entre joueurs demande un <b>compte en ligne</b>.</small>';
   const rd = mpRound(); let h = '<small>Mise de l’argent, de la force, un objet ou un <b>animal</b> pour entrer dans le combat contre les joueurs de ta session présents dans l’arène. Le dernier debout remporte toutes les mises. Si quelqu’un se déconnecte pendant le combat, il est annulé et chacun récupère sa mise. Quitter l’île en plein combat = abandon.</small>';
-  if (rd) h += `<div class="item"><b>${rd.status === 'waiting' ? 'Combat en attente' : rd.status === 'fighting' ? 'Combat en cours' : rd.status === 'done' ? 'Combat terminé' : 'Combat annulé'}</b><small>Mises : ${mkPrice(rd.pot.gold, rd.pot.power)}${rd.pot.items ? ` + ${rd.pot.items} objet(s)` : ''}${rd.pot.mounts ? ` + ${rd.pot.mounts} ${rd.pot.mounts > 1 ? 'animaux' : 'animal'}` : ''}</small><small>Combattants : ${rd.fighters.map(f => (f.alive ? '' : '✗ ') + esc(f.pseudo)).join(', ') || 'personne'}</small>${rd.winner ? `<small>Vainqueur : <b>${esc(rd.winner)}</b></small>` : ''}</div>`;
+  if (rd) h += `<div class="item"><b>${rd.status === 'waiting' ? 'Combat en attente' : rd.status === 'fighting' ? 'Combat en cours' : rd.status === 'done' ? 'Combat terminé' : 'Combat annulé'}</b><small>Mises : ${mkPrice(rd.pot.gold, rd.pot.power)}${rd.pot.items ? ` + ${rd.pot.items} objet(s)` : ''}${rd.pot.mounts ? ` + ${rd.pot.mounts} ${rd.pot.mounts > 1 ? 'animaux' : 'animal'}` : ''}</small><small>Combattants : ${rd.fighters.length ? `${rd.fighters.length} (${rd.fighters.filter(f2 => f2.alive).length} encore debout) — leurs pseudos et positions sont cachés` : 'personne'}</small>${rd.winner ? `<small>Vainqueur : <b>${esc(rd.winner)}</b></small>` : ''}</div>`;
   const inIt = rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting');
   if (!W || !W.arena) h += '<small>Va sur l’île <b>Arène</b> (bateau) pour combattre.</small>';
   else if (inIt) h += rd.status === 'waiting' ? `<small>Tu es inscrit : le combat commence dès qu’un autre joueur mise.</small><button class="btn alt" data-act="arleave">Quitter (mise rendue)</button>` : `<small>${rd.me.alive ? 'Bats-toi ! Frappe les autres combattants.' : 'Tu as été vaincu : regarde la fin du combat.'}</small>`;
@@ -4451,9 +4460,9 @@ function mpAct(a, b) {
   else if (a === 'mpcreate') api('POST', '/mp/sessions', {name: ($('#mpName').value || '').trim() || undefined}).then(r => r.ok ? mpAfterSwitch(r.data) : toast(apiError(r.data), '#ff9a8b')).catch(() => {});
   else if (a === 'mpgoto') mpGoTo(+b.dataset.id);
   else if (a === 'mpinvite') api('POST', '/mp/invite', {to: +b.dataset.id, house: S.house}).then(r => toast(r.ok ? 'Invitation envoyée' : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b')).catch(() => {});
-  else if (a === 'mpvisit') { const iv = MP.invites[+b.dataset.i]; if (!iv) return; MP.invites.splice(+b.dataset.i, 1); MP.visit = {host: iv.host, pseudo: iv.pseudo, house: iv.house || {}}; closePanel(); travel('base', 'portal', `Base de ${iv.pseudo}`, () => { player.pos.set(0, 0, 4); player.rot = Math.PI; }); }
+  else if (a === 'mpvisit') { const iv = MP.invites[+b.dataset.i]; if (!iv) return; MP.invites.splice(+b.dataset.i, 1); MP.visit = {host: iv.host, pseudo: iv.pseudo, house: iv.house || {}}; visitSave(); closePanel(); travel('base', 'portal', `Base de ${iv.pseudo}`, () => { player.pos.set(0, 0, 4); player.rot = Math.PI; }); }
   else if (a === 'mpnoinv') { MP.invites.splice(+b.dataset.i, 1); renderPanel(); }
-  else if (a === 'mphome') { MP.visit = null; closePanel(); travel('base', 'portal', 'Ta base'); }
+  else if (a === 'mphome') { MP.visit = null; visitSave(); closePanel(); travel('base', 'portal', 'Ta base'); }
   else if (a === 'arenter') mpArenaEnter();
   else if (a === 'arleave') api('POST', '/mp/arena/leave').then(() => toast('Tu quittes le combat : mise rendue', '#c9bfff')).catch(() => {});
   else if (a === 'trstand') mpStand();
@@ -8598,7 +8607,7 @@ function travel(target, spawn, msg, after, mode) {
   const arrive = () => {
     const keepRide = player.riding;
     const prevWorld = worldId; player.soar = false; player.jy = 0; player.vy = 0;
-    if (MP.visit && !isBasePlace(target)) MP.visit = null; // 1.95 : on reste invité dans les maisons du hameau et la mine de son ami
+    if (MP.visit && !isBasePlace(target)) MP.visit = null; visitSave(); // 1.95 : on reste invité dans les maisons du hameau et la mine de son ami
     buildWorld(target); S.world = target; mpAfterTravel(prevWorld, target);
     if (spawn === 'dock' || WORLDS[target].boss || WORLDS[target].sanct || (WORLDS[target].baseIsle && spawn !== 'portal')) { player.pos.set(0, 0, WORLDS[target].R - 4); player.rot = Math.PI; }
     else { player.pos.set(0, 0, WORLDS[target].hub ? 0 : 2); player.rot = 0; }
@@ -9682,7 +9691,7 @@ function drawMap(c, s, big) {
   // PNJ (vert), monstres (rouge), autres joueurs (bleu)
   npcs.forEach(o => dot(o.position.x, o.position.z, 3, '#3ccf78'));
   enemies.forEach(e => { if (e.dead) return; dot(e.pos.x, e.pos.z, e.def.boss ? 6 : 2.6, '#ff3b4e'); });
-  const remotes = typeof MP !== 'undefined' ? [...MP.remotes.values()].filter(R2 => R2.p) : [];
+  const remotes = typeof MP !== 'undefined' && !(W && W.arena) ? [...MP.remotes.values()].filter(R2 => R2.p) : []; // Arène : positions cachées sur la carte
   remotes.forEach(R2 => dot(R2.x, R2.z, 3.6, '#3a8dff'));
   if (big) { // noms sur la grande carte
     text(player.pos.x, player.pos.z, 'toi', -9, '#ffffff');
@@ -10126,9 +10135,10 @@ const VERSIONS = [
   ['2.12', 'Animaux refaits en vrais modèles 3D animés (marche, galop, repos) : loups, fennec, chameau, pégase (avec ailes), licorne (avec corne), cerf astral et chiens — modèles libres de Quaternius (CC0). Dragons, méduses et fantômes inchangés'],
   ['2.13', 'Compte : changer de pseudo · emotes pour tous (/dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh, /stop) · un mini-boss dans le dernier monde de chaque île · Grimoire du Néant seulement par commande (/grimoire) · Disque 2 fois plus rare dans les trésors · forge plus simple · une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs partout'],
   ['2.14', '5 nouveaux types d’armes à la forge de Havrebrume : fouet (très longue portée), boomerang (revient et touche 2 fois), hallebarde (grande portée, large), nunchaku (coups très rapides tout autour) et bombes (explosent en zone) — 2 modèles de chaque'],
-  ['2.15', 'Interfaces plus belles : en-têtes en dégradé avec une couleur par panneau (sac, compte, forge, écurie, multijoueur…), ouverture animée, cartes en relief, titres de section, boutons et champs plus soignés']
+  ['2.15', 'Interfaces plus belles : en-têtes en dégradé avec une couleur par panneau (sac, compte, forge, écurie, multijoueur…), ouverture animée, cartes en relief, titres de section, boutons et champs plus soignés'],
+  ['2.16', 'Arène : pseudos et positions des autres joueurs cachés (pas de nom au-dessus d’eux, pas de point sur la carte) · mobile : le bouton TP de la mine ne cache plus le bouton Voler · chez un ami, on reste chez lui même si la page se recharge (mine, maisons)']
 ];
-const GAME_VERSION = '2.15'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.16'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -10559,6 +10569,7 @@ function fixSaveMaps(o) {
 function startGame(user, save) {
   account = user;
   S = fixSaveMaps(Object.assign(defaultSave(), save || {}));
+  if (typeof MP !== 'undefined' && !MP.visit && user && visitRestore()) setTimeout(() => toast(`Tu es toujours chez ${MP.visit.pseudo}`, '#c9bfff'), 1500);
   while (S.boxes.length < BOX_ALL) S.boxes.push([]);
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
   if (S.res.cristal) { S.res.cristalmine = (S.res.cristalmine || 0) + S.res.cristal; delete S.res.cristal; } // 1.56 : ancienne clé du cristal de la mine
