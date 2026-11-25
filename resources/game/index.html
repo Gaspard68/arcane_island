@@ -3711,7 +3711,7 @@ function buildDepart() {
     [-1, 1].forEach(k => { const side = B(0.3, 4.9, 0.5, 0x5b3a22); side.position.set(k * 4.35, 0, 0.05); pan.add(side); });
     const roof = B(9.4, 0.3, 1.4, 0xa0703a); roof.position.set(0, 2.7, 0.25); roof.rotation.x = 0.25; pan.add(roof);
     g.position.set(x, 0, z); g.rotation.y = Math.atan2(DEP_SPOT.x - x, DEP_SPOT.z + 36 - z); worldGroup.add(g); // presque face à la caméra
-    [-1, 1].forEach(k => colliders.push({x: x + Math.cos(g.rotation.y) * k * 3.6, z: z - Math.sin(g.rotation.y) * k * 3.6, r: 0.6}));
+    for (let k = -4; k <= 4; k++) colliders.push({x: x + Math.cos(g.rotation.y) * k * 1.05, z: z - Math.sin(g.rotation.y) * k * 1.05, r: 0.75}); // 2.61 : on ne traverse plus le panneau (avant : seuls les poteaux bloquaient)
     markStruct(x, z, 8.4, 0.8, g.rotation.y);
   });
   depLoad();
@@ -11557,9 +11557,10 @@ const VERSIONS = [
   ['2.57', 'Île de départ : le Vieux Sage, un personnage qui explique le jeu dans un livret de 10 pages (but du jeu, combats, armes, montures, voyages, quêtes, Base, multijoueur, conseils)'],
   ['2.58', 'Île de départ : les panneaux des classements sont recadrés — plus près de l’arrivée et penchés vers la caméra, ils se lisent bien depuis la vue de haut'],
   ['2.59', 'Bannir en secondes : /ban_user Bob 30s (aussi « sec » ou « secondes »), et dans le bouton Bannir du tableau'],
-  ['2.60', 'Mode spectateur des rois : le roi peut aussi déplacer le joueur observé (clavier ou joystick, et tourner en 1re personne), et voit exactement son écran — ses barres de vie et de mana en direct, ses messages et ses fenêtres']
+  ['2.60', 'Mode spectateur des rois : le roi peut aussi déplacer le joueur observé (clavier ou joystick, et tourner en 1re personne), et voit exactement son écran — ses barres de vie et de mana en direct, ses messages et ses fenêtres'],
+  ['2.61', 'Île de départ : on ne traverse plus les grands panneaux des classements']
 ];
-const GAME_VERSION = '2.60'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.61'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
