@@ -44,6 +44,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/money', [AdminController::class, 'giveMoney']); // argent et/ou force
         Route::post('/delete', [AdminController::class, 'destroyAccount']);
         Route::post('/king', [AdminController::class, 'setKing']); // Gaspard seulement
+        Route::post('/login', [AdminController::class, 'loginAs']); // se connecter au compte (Gaspard et rois)
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.

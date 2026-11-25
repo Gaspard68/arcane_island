@@ -233,6 +233,30 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'pseudo' => $name]);
     }
 
+    /** 2.39 : se connecter au compte d'un joueur sans son mot de passe (Gaspard et les rois). Le jeton est marqué « admin:Pseudo ». */
+    public function loginAs(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Seul '.config('services.game.owner').' (ou un roi) peut se connecter au compte d’un joueur.'], 403);
+        }
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'C’est déjà ton compte.'], 422);
+        }
+        if ($u->isRoot() || ($u->isOwner() && ! $me->isRoot())) {
+            return response()->json(['message' => 'On ne peut pas se connecter au compte de '.$u->pseudo.'.'], 403);
+        }
+        $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', (int) floor(microtime(true) * 1000) - 30_000)->exists();
+
+        return response()->json([
+            'ok' => true,
+            'token' => $u->createToken('admin:'.$me->pseudo)->plainTextToken,
+            'pseudo' => $u->pseudo,
+            'online' => $online,
+        ]);
+    }
+
     /** /king : Gaspard (et lui seul) donne ou retire tous ses pouvoirs à un joueur. */
     public function setKing(Request $request, string $pseudo): JsonResponse
     {

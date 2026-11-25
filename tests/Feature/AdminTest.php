@@ -272,4 +272,22 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'outfit', 'key' => 'goku', 'qty' => 1]], 'note' => 'joyeux anniversaire'])->assertOk()->assertJsonPath('items.0.kind', 'outfit');
         $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items.0.kind', 'outfit')->assertJsonPath('items.0.key', 'goku')->assertJsonPath('gifts.0.note', 'joyeux anniversaire');
     }
+
+    public function test_gaspard_se_connecte_au_compte_d_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($alice)->postJson('/api/admin/user/Bob/login')->assertStatus(403); // simple admin : non
+        $this->as($g)->postJson('/api/admin/user/Gaspard/login')->assertStatus(422);
+        $tok = $this->as($g)->postJson('/api/admin/user/bob/login')->assertOk()->assertJsonPath('pseudo', 'Bob')->json('token');
+        $this->as($tok)->getJson('/api/me')->assertOk()->assertJsonPath('pseudo', 'Bob');
+        $this->as($tok)->postJson('/api/logout')->assertOk(); // « revenir à mon compte » : le jeton est supprimé
+        $this->as($tok)->getJson('/api/me')->assertStatus(401);
+        // un roi ne peut pas entrer dans le compte de Gaspard
+        $this->as($g)->postJson('/api/admin/user/Alice/king', ['king' => true])->assertOk();
+        $this->as($alice)->postJson('/api/admin/user/Gaspard/login')->assertStatus(403);
+        $this->as($alice)->postJson('/api/admin/user/Bob/login')->assertOk();
+    }
 }

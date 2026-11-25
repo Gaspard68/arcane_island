@@ -1511,6 +1511,31 @@ let IS_ADMIN = false; // admin du jeu (le serveur le dit à la connexion et le r
 let IS_OWNER = false, IS_ROOT = false; // 2.31 : IS_OWNER = tous les pouvoirs de Gaspard (Gaspard ou un roi nommé avec /king) · IS_ROOT = Gaspard lui-même
 function setRole(d) { IS_ADMIN = !!(d && d.admin); IS_OWNER = !!(d && d.owner); IS_ROOT = !!(d && d.root); if (!IS_ADMIN && S) S.cheats = false; renderChips(); }
 const apiError = d => (d && d.errors && Object.values(d.errors)[0] && Object.values(d.errors)[0][0]) || (d && d.message) || 'Erreur du serveur';
+/* 2.39 : Gaspard (ou un roi) peut se connecter au compte d'un joueur depuis le tableau, puis revenir au sien */
+const IMP_KEY = 'arcaneIsles.impBack.v1';
+function impBanner() {
+  const back = loadJSON(IMP_KEY, null); let el = document.getElementById('impBar');
+  if (!back || !session || session.pseudo !== back.as) { if (back && session && session.pseudo === back.pseudo) try { localStorage.removeItem(IMP_KEY); } catch (e) {} if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'impBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#fff7d6;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
+  el.innerHTML = `<span>🔑 Compte de <b>${esc(back.as)}</b></span><button class="btn green" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="impReturn()" title="Revenir sur le compte de ${esc(back.pseudo)}">↩ Revenir sur ${esc(back.pseudo)}</button>`;
+}
+async function impReturn() {
+  const back = loadJSON(IMP_KEY, null); if (!back) return;
+  try { if (typeof mpStop === 'function') mpStop(); await syncNow(true); } catch (e) {}
+  try { await api('POST', '/logout'); } catch (e) {} // le jeton « admin » est supprimé
+  setSession(back.token, back.pseudo); try { localStorage.removeItem(IMP_KEY); } catch (e) {}
+  location.reload();
+}
+async function impLogin(pseudo) {
+  if (!IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
+  if (loadJSON(IMP_KEY, null)) { toast('Reviens d’abord sur ton compte', '#ff9a8b'); return; }
+  if (!confirm(`Te connecter au compte de ${pseudo} ? Tu joueras avec sa partie (tout ce que tu fais est sauvegardé sur son compte). Un bouton te permettra de revenir sur ton compte.`)) return;
+  const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/login`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+  if (r.data.online && !confirm(`${r.data.pseudo} est en train de jouer. Si vous jouez tous les deux en même temps, vos sauvegardes peuvent s’écraser. Continuer ?`)) { try { await fetch('/api/logout', {method: 'POST', headers: {Authorization: 'Bearer ' + r.data.token, Accept: 'application/json'}}); } catch (e) {} return; }
+  try { if (typeof mpStop === 'function') mpStop(); await syncNow(true); } catch (e) {}
+  saveJSON(IMP_KEY, {token: session.token, pseudo: session.pseudo, as: r.data.pseudo});
+  setSession(r.data.token, r.data.pseudo); location.reload();
+}
 function setSession(token, pseudo) { session = token ? {token, pseudo} : null; if (session) saveJSON(SESSION_KEY, session); else try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 // garde la plus récente entre la sauvegarde du serveur et la copie de cet appareil
 function newestSave(serverSave, serverT, pseudo) {
@@ -1566,7 +1591,7 @@ async function autoLogin() {
     if (r.status === 401) { setSession(null); return false; }
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (!r.ok) throw new Error('serveur');
-    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); setRole(r.data);
+    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); setRole(r.data); impBanner();
     online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
     if (pick.fromCache) { persist(); syncNow(); }
     return true;
@@ -8258,7 +8283,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? '<b>propriétaire</b>' : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admlogin', '🔑 Se connecter', u, 'violet') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   return h;
@@ -10133,6 +10158,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
+  else if (a === 'admlogin') { impLogin(b.dataset.p); return; }
   else if (a === 'admking') { const k = /Faire/.test(b.textContent); if (k && !confirm(`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'abdicate') { runCommand('/abandon'); return; }
   else if (a === 'admdel') { runCommand('/clear_compte ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
@@ -11131,9 +11157,10 @@ const VERSIONS = [
   ['2.35', 'Commandes admin : /invincible (vie infinie, plus aucun dégât) et /manainfini (mana illimité, la transformation ne consomme plus de ki) — à activer ou couper en retapant la commande, aussi dans le panneau des commandes'],
   ['2.36', 'Commande admin /vol : voler partout, à pied (pose de super-héros) ou sur n’importe quelle monture, dans tous les mondes et les îles (touche F ou bouton ✈ pour décoller et redescendre) — retape /vol pour arrêter'],
   ['2.37', 'Commande admin /vitesse : aller plus vite (/vitesse 3, /vitesse 5… jusqu’à ×10), à pied, en monture et en vol — /vitesse 1 pour revenir à la normale'],
-  ['2.38', 'Commande admin /invisible : les autres joueurs ne te voient plus (ni ton personnage, ni ton pseudo, ni ton point sur la mini-carte et la grande carte, ni dans la liste du multijoueur — seuls les admins te voient encore, en fantôme 👻) et les monstres ne t’attaquent plus — retape /invisible pour réapparaître']
+  ['2.38', 'Commande admin /invisible : les autres joueurs ne te voient plus (ni ton personnage, ni ton pseudo, ni ton point sur la mini-carte et la grande carte, ni dans la liste du multijoueur — seuls les admins te voient encore, en fantôme 👻) et les monstres ne t’attaquent plus — retape /invisible pour réapparaître'],
+  ['2.39', 'Tableau des comptes : bouton 🔑 Se connecter (Gaspard et les rois) pour entrer dans le compte d’un joueur sans son mot de passe, avec un bouton « Revenir à mon compte »']
 ];
-const GAME_VERSION = '2.38'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.39'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
