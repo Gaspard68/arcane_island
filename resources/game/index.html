@@ -71,6 +71,7 @@ body.touch #bossBar{top:auto;bottom:240px;width:70vw}
 #chat{position:absolute;left:12px;bottom:12px;width:380px;display:flex;flex-direction:column;gap:6px}
 #log{background:rgba(29,35,64,.72);color:#fff;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;max-height:150px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 #log div{text-shadow:0 1px 0 #000}
+body.chatHidden:not(.chatting):not(.typing) #log{display:none!important} /* 2.68 : tchat masqué (il réapparaît quand on écrit) */
 #chatRow{display:none;gap:6px}
 #chatChips{display:none;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto;pointer-events:auto}
 #chatChips button{border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 13px inherit;padding:6px 9px;color:var(--ink)}
@@ -373,6 +374,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button class="btn alt" data-open="help">Aide</button>
       <button class="btn green" id="bMp">Multijoueur (P)</button>
       <button class="btn alt" id="bView">1re personne (V)</button>
+      <button class="btn alt" id="bChatVis" title="Afficher ou masquer la zone de tchat (les messages)">💬 Tchat : visible</button>
       <button class="btn alt" data-open="sound" id="soundBtn" title="Musique et bruitages (M)">Son</button>
       <button class="btn red" id="logout">Quitter</button>
     </div>
@@ -8370,10 +8372,19 @@ function log(text, color) {
   const d = document.createElement('div'); d.textContent = text; if (color) d.style.color = color;
   const L = $('#log'); L.appendChild(d); while (L.children.length > 8) L.removeChild(L.firstChild);
 }
-function openChat(pre) { chatOpen = true; $('#chatRow').style.display = 'flex'; const i = $('#chatInput'); i.value = pre || ''; if (IS_TOUCH) { i.focus(); $('#chatChips').style.display = 'flex'; document.body.classList.add('chatting'); touchLayout(); } setTimeout(() => i.focus(), 0); Object.keys(keys).forEach(k => keys[k] = false); atkHeld = false; }
-function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $('#chatChips').style.display = 'none'; document.body.classList.remove('chatting'); $('#chatInput').blur(); if (IS_TOUCH) touchLayout(); }
+function openChat(pre) { chatOpen = true; document.body.classList.add('typing'); $('#chatRow').style.display = 'flex'; const i = $('#chatInput'); i.value = pre || ''; if (IS_TOUCH) { i.focus(); $('#chatChips').style.display = 'flex'; document.body.classList.add('chatting'); touchLayout(); } setTimeout(() => i.focus(), 0); Object.keys(keys).forEach(k => keys[k] = false); atkHeld = false; }
+function closeChat() { chatOpen = false; document.body.classList.remove('typing'); $('#chatRow').style.display = 'none'; $('#chatChips').style.display = 'none'; document.body.classList.remove('chatting'); $('#chatInput').blur(); if (IS_TOUCH) touchLayout(); }
 function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()) runCommand(v); }
 $('#chatSend').onclick = sendChat;
+// 2.68 : bouton pour tout le monde : afficher ou masquer la zone de tchat (le choix est gardé sur cet appareil)
+const CHAT_HIDE_KEY = 'arcaneIsles.chatHidden.v1';
+function setChatHidden(h, quiet) {
+  document.body.classList.toggle('chatHidden', !!h); try { localStorage.setItem(CHAT_HIDE_KEY, h ? '1' : '0'); } catch (e) {}
+  const b = $('#bChatVis'); if (b) b.textContent = h ? '💬 Tchat : masqué' : '💬 Tchat : visible';
+  if (!quiet) toast(h ? '💬 Tchat masqué (il réapparaît quand tu écris)' : '💬 Tchat visible', '#c9bfff');
+}
+$('#bChatVis').onclick = () => setChatHidden(!document.body.classList.contains('chatHidden'));
+try { setChatHidden(localStorage.getItem(CHAT_HIDE_KEY) === '1', true); } catch (e) {}
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
 // raccourcis du chat : les commandes test n'apparaissent que pour les admins (2.10)
 const TEST_CHIPS = new Set(['/invisible', '/vitesse ', '/vol', '/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
@@ -11701,9 +11712,10 @@ const VERSIONS = [
   ['2.64', 'Tableau des invités : envoyer de l’argent, de la force, une arme, une tenue, des niveaux ou un animal à un joueur invité, et (Gaspard et les rois) ouvrir sa partie pour jouer avec, puis la lui renvoyer'],
   ['2.65', 'Tous les nouveaux joueurs, comptes ou invités, commencent sur l’Île de départ avec le tutoriel ; mobile : le joystick s’affiche enfin sous le doigt, et reste visible en bas à gauche au repos'],
   ['2.66', 'Tableau des admins : deux onglets séparés, Comptes et Invités (le tableau des comptes a enfin toute la place) ; observer un joueur invité à travers ses yeux ; réinitialiser la partie d’un invité ou d’un compte'],
-  ['2.67', 'Joueurs invités : ils commencent toujours sur l’Île de départ quand ils lancent le jeu, même s’ils avaient déjà joué sur cet appareil']
+  ['2.67', 'Joueurs invités : ils commencent toujours sur l’Île de départ quand ils lancent le jeu, même s’ils avaient déjà joué sur cet appareil'],
+  ['2.68', 'Nouveau bouton « 💬 Tchat » dans le menu, pour tout le monde : afficher ou masquer la zone de tchat (elle réapparaît quand on écrit, et le choix est gardé sur l’appareil)']
 ];
-const GAME_VERSION = '2.67'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.68'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
