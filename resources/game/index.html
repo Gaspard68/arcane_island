@@ -3717,7 +3717,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -3839,7 +3839,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3907,14 +3907,16 @@ const EMOTES = {
   workout: {name: 'Sport (sauts)', alias: ['sport']}, squat: {name: 'Squats', alias: ['squats', 'flexions']},
   wave: {name: 'Coucou', alias: ['coucou', 'salutmain']}, clap: {name: 'Applaudir', alias: ['applaudir', 'bravo']},
   sit: {name: 'S’asseoir', alias: ['assis', 'asseoir']}, flex: {name: 'Muscles', alias: ['muscles']},
-  salute: {name: 'Salut militaire', alias: ['salut']}, laugh: {name: 'Rire', alias: ['rire', 'mdr']}
+  salute: {name: 'Salut militaire', alias: ['salut']}, laugh: {name: 'Rire', alias: ['rire', 'mdr']},
+  lie: {name: 'S’allonger', alias: ['allonger', 'couche']}
 };
 const EMOTE_ALIAS = {}; Object.entries(EMOTES).forEach(([k, e]) => { EMOTE_ALIAS[k] = k; e.alias.forEach(a => EMOTE_ALIAS[a] = k); });
 function emotePose(h, k, t) {
   const s = Math.sin, aL = h.armL.rotation, aR = h.armR.rotation, lL = h.legL.rotation, lR = h.legR.rotation, T = h.torso ? h.torso.rotation : {x: 0, y: 0, z: 0}, H = h.head ? h.head.rotation : {x: 0, y: 0};
   aL.set(0, 0, 0); aR.set(0, 0, 0); lL.set(0, 0, 0); lR.set(0, 0, 0); if (h.torso) T.set(0, 0, 0); if (h.head) H.set(0, 0, 0);
-  let y = 0, ry = 0;
-  if (k === 'dance') { const b = s(t * 8); aL.x = -2.6 + b * 0.5; aR.x = -2.6 - b * 0.5; aL.z = 0.3; aR.z = -0.3; T.z = b * 0.15; lL.x = Math.max(0, b) * 0.6; lR.x = Math.max(0, -b) * 0.6; y = Math.abs(b) * 0.18; }
+  let y = 0, ry = 0; h.g.rotation.x = 0;
+  if (k === 'lie') { h.g.rotation.x = -Math.PI / 2; lL.x = lR.x = 0.05; aL.x = aR.x = 0.15; aL.z = 0.25; aR.z = -0.25; H.x = 0.25 + Math.sin(t * 1.2) * 0.04; }
+  else if (k === 'dance') { const b = s(t * 8); aL.x = -2.6 + b * 0.5; aR.x = -2.6 - b * 0.5; aL.z = 0.3; aR.z = -0.3; T.z = b * 0.15; lL.x = Math.max(0, b) * 0.6; lR.x = Math.max(0, -b) * 0.6; y = Math.abs(b) * 0.18; }
   else if (k === 'dance2') { const b = s(t * 7); aL.x = -0.4; aR.x = -0.4; aL.z = b * 0.9; aR.z = b * 0.9; T.y = -b * 0.45; ry = 0; lL.z = b * 0.15; lR.z = b * 0.15; y = Math.abs(s(t * 14)) * 0.08; }
   else if (k === 'dance3') { aL.z = 1.4; aR.z = -1.4; aL.x = s(t * 6) * 0.3; aR.x = -s(t * 6) * 0.3; ry = t * 7; y = Math.abs(s(t * 7)) * 0.2; lL.x = s(t * 14) * 0.4; lR.x = -s(t * 14) * 0.4; }
   else if (k === 'workout') { const j = (s(t * 7) + 1) / 2; aL.z = 0.25 + j * 2.6; aR.z = -0.25 - j * 2.6; lL.z = j * 0.35; lR.z = -j * 0.35; y = j * 0.35; }
@@ -3926,6 +3928,70 @@ function emotePose(h, k, t) {
   else if (k === 'salute') { aR.x = -2.2; aR.z = 0.55; aR.y = 0.6; T.x = -0.05; H.x = -0.05; }
   else if (k === 'laugh') { const b = s(t * 18); T.x = 0.25 + b * 0.08; H.x = -0.35 + b * 0.1; aL.x = aR.x = -0.6; aL.z = -0.3; aR.z = 0.3; y = Math.abs(b) * 0.06; }
   h.g.position.y = y; h.g.rotation.y = ry;
+}
+// 2.22 : s'asseoir sur un siège de la maison (chaise, canapé, pouf…) ou s'allonger sur un lit ; bouger pour se lever
+/* ===== 2.22 : billard jouable — vise en tirant vers l'arrière depuis la boule blanche, relâche pour frapper ===== */
+function openBillard() {
+  if (mgOpen) return; mgOpen = true; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
+  const wrap = document.createElement('div'); wrap.id = 'billard';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.6);padding:12px;touch-action:none';
+  wrap.innerHTML = `<div class="card" style="padding:12px;max-width:100%;display:flex;flex-direction:column;gap:8px;align-items:center"><b style="font-size:20px">🎱 Billard</b><small id="bilInfo" style="text-align:center">Tire vers l’arrière depuis la boule blanche, puis relâche pour frapper. Empoche les 7 boules !</small><canvas id="bilCv" width="640" height="340" style="max-width:100%;border-radius:14px;border:3px solid var(--ink);touch-action:none;cursor:crosshair"></canvas><div class="row" style="gap:8px"><button class="btn alt" id="bilReset">Recommencer</button><button class="btn" id="bilClose">Fermer</button></div></div>`;
+  document.body.appendChild(wrap);
+  const cv = wrap.querySelector('#bilCv'), x = cv.getContext('2d'), info = wrap.querySelector('#bilInfo');
+  const W2 = 640, H2 = 340, M2 = 30, BR = 10, PR = 17;
+  const pockets = [[M2, M2], [W2 / 2, M2 - 4], [W2 - M2, M2], [M2, H2 - M2], [W2 / 2, H2 - M2 + 4], [W2 - M2, H2 - M2]];
+  const COLS = ['#ffc933', '#2f5fa8', '#d1405a', '#7b3fbf', '#ff8a3d', '#1f8a4c', '#1d1d28'];
+  let balls, shots, aim = null, done = false, raf = 0, last = performance.now();
+  const reset = () => {
+    balls = [{x: 170, y: H2 / 2, vx: 0, vy: 0, c: '#ffffff', cue: true, in: false}]; let i = 0;
+    for (let r = 0; r < 4 && i < 7; r++) for (let k2 = 0; k2 <= r && i < 7; k2++) balls.push({x: 430 + r * BR * 1.8, y: H2 / 2 + (k2 - r / 2) * BR * 2.1, vx: 0, vy: 0, c: COLS[i++], in: false});
+    shots = 0; done = false; info.textContent = 'Tire vers l’arrière depuis la boule blanche, puis relâche pour frapper. Empoche les 7 boules !';
+  };
+  const moving = () => balls.some(b => !b.in && Math.hypot(b.vx, b.vy) > 2);
+  const pos = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W2 / r.width, y: (e.clientY - r.top) * H2 / r.height}; };
+  cv.addEventListener('pointerdown', e => { if (done || moving()) return; aim = pos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (aim) { aim = pos(e); e.preventDefault(); } });
+  cv.addEventListener('pointerup', () => {
+    if (!aim) return; const c = balls[0], dx = c.x - aim.x, dy = c.y - aim.y, d = Math.hypot(dx, dy); aim = null;
+    if (d < 8) return; const pw = Math.min(d, 220) * 4.4; c.vx = dx / d * pw; c.vy = dy / d * pw; shots++; sfx('swing', 0.05);
+  });
+  const step = dt => {
+    for (const b of balls) { if (b.in) continue; b.x += b.vx * dt; b.y += b.vy * dt; const f = Math.pow(0.42, dt); b.vx *= f; b.vy *= f; if (Math.hypot(b.vx, b.vy) < 6) b.vx = b.vy = 0;
+      if (b.x < M2 + BR) { b.x = M2 + BR; b.vx = Math.abs(b.vx) * 0.85; } if (b.x > W2 - M2 - BR) { b.x = W2 - M2 - BR; b.vx = -Math.abs(b.vx) * 0.85; }
+      if (b.y < M2 + BR) { b.y = M2 + BR; b.vy = Math.abs(b.vy) * 0.85; } if (b.y > H2 - M2 - BR) { b.y = H2 - M2 - BR; b.vy = -Math.abs(b.vy) * 0.85; }
+      for (const [px, py] of pockets) if (Math.hypot(b.x - px, b.y - py) < PR) { b.in = true; b.vx = b.vy = 0; sfx(b.cue ? 'error' : 'coin', 0.05); }
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) { const a = balls[i], b = balls[j]; if (a.in || b.in) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= BR * 2 || d === 0) continue;
+      const nx = dx / d, ny = dy / d, ov = BR * 2 - d; a.x -= nx * ov / 2; a.y -= ny * ov / 2; b.x += nx * ov / 2; b.y += ny * ov / 2;
+      const rv = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (rv > 0) { a.vx -= rv * nx * 0.96; a.vy -= rv * ny * 0.96; b.vx += rv * nx * 0.96; b.vy += rv * ny * 0.96; if (rv > 60) sfx('step', 0.04); } }
+    const cue = balls[0]; if (cue.in && !moving()) { cue.in = false; cue.x = 170; cue.y = H2 / 2; info.textContent = 'Boule blanche empochée : elle revient à sa place.'; }
+    const left = balls.filter(b => !b.cue && !b.in).length;
+    if (!done && left === 0) { done = true; S.billardBest = Math.min(S.billardBest || 999, shots); persist(); info.textContent = `Gagné en ${shots} coups ! Record : ${S.billardBest} coups.`; sfx('level'); }
+    else if (!done && !aim) info.textContent = `Coups : ${shots} · boules restantes : ${left}${S.billardBest ? ` · record : ${S.billardBest} coups` : ''}`;
+  };
+  const draw = () => {
+    x.fillStyle = '#5a3a20'; x.fillRect(0, 0, W2, H2); x.fillStyle = '#1f7a3f'; x.fillRect(M2 - 10, M2 - 10, W2 - 2 * M2 + 20, H2 - 2 * M2 + 20);
+    x.strokeStyle = 'rgba(255,255,255,.15)'; x.beginPath(); x.moveTo(170, M2); x.lineTo(170, H2 - M2); x.stroke();
+    x.fillStyle = '#0d0b10'; pockets.forEach(([px, py]) => { x.beginPath(); x.arc(px, py, PR, 0, 7); x.fill(); });
+    for (const b of balls) { if (b.in) continue; x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.arc(b.x + 2, b.y + 3, BR, 0, 7); x.fill(); x.fillStyle = b.c; x.beginPath(); x.arc(b.x, b.y, BR, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.arc(b.x - 3, b.y - 3, 3, 0, 7); x.fill(); }
+    const c = balls[0];
+    if (aim && !c.in) { const dx = c.x - aim.x, dy = c.y - aim.y, d = Math.hypot(dx, dy) || 1, pw = Math.min(d, 220) / 220;
+      x.strokeStyle = '#c9a26a'; x.lineWidth = 6; x.beginPath(); x.moveTo(c.x - dx / d * (BR + 6), c.y - dy / d * (BR + 6)); x.lineTo(c.x - dx / d * (BR + 6 + 140 + pw * 60), c.y - dy / d * (BR + 6 + 140 + pw * 60)); x.stroke();
+      x.setLineDash([6, 8]); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 2; x.beginPath(); x.moveTo(c.x, c.y); x.lineTo(c.x + dx / d * 260, c.y + dy / d * 260); x.stroke(); x.setLineDash([]);
+      x.fillStyle = `hsl(${120 - pw * 120},80%,50%)`; x.fillRect(W2 - 150, 8, 140 * pw, 10); x.strokeStyle = '#fff'; x.strokeRect(W2 - 150, 8, 140, 10); }
+  };
+  const loop = now => { const dt = Math.min(0.033, (now - last) / 1000); last = now; for (let k2 = 0; k2 < 4; k2++) step(dt / 4); draw(); raf = requestAnimationFrame(loop); };
+  const close = () => { cancelAnimationFrame(raf); wrap.remove(); mgOpen = false; };
+  wrap.querySelector('#bilClose').onclick = close; wrap.querySelector('#bilReset').onclick = reset;
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  reset(); raf = requestAnimationFrame(loop);
+}
+function sitAt(x, z, rot, lift, lie) {
+  if (player.riding) setRiding(false);
+  player.pos.set(x, 0, z); player.rot = rot; player.jy = 0; player.vy = 0;
+  player.emote = {k: lie ? 'lie' : 'sit', t: 0, lift}; sfx('step', 0.1);
+  toast(lie ? 'Tu t’allonges… (bouge pour te lever)' : 'Tu t’assois (bouge pour te lever)', '#c9bfff');
 }
 function startEmote(k) {
   if (!S) return;
@@ -4089,7 +4155,7 @@ function mpFrame(dt) {
       if ((ud.kind === 'gun' || ud.kind === 'axe') && !attacking) h.armR.rotation.x = Math.min(h.armR.rotation.x, -0.45);
       if (ud.kind === 'book' && !attacking) h.armL.rotation.x = -1.0;
     }
-    if (R.p.em && EMOTES[R.p.em] && !moving && !R.mount && !attacking) { R.emT = (R.emT || 0) + dt; emotePose(h, R.p.em, R.emT); } else if (R.emT) { R.emT = 0; h.g.rotation.y = 0; }
+    if (R.p.em && EMOTES[R.p.em] && !moving && !R.mount && !attacking) { R.emT = (R.emT || 0) + dt; emotePose(h, R.p.em, R.emT); if (R.p.el) h.g.position.y += R.p.el; } else if (R.emT) { R.emT = 0; h.g.rotation.set(0, 0, 0); }
     if (R.bubbleT > 0) { R.bubbleT -= dt; if (R.bubbleT <= 0) { R.bubble = ''; mpLabel(R); } }
   });
 }
@@ -5752,16 +5818,43 @@ function dragonSpecialPose(D, t) {
   else if (A.type === 'shock') { const rise = p < 0.55 ? sm(p / 0.55) : 1 - sm((p - 0.55) / 0.45); rear = -0.45 * rise; wings(rise, Math.sin(A.t * 20) * 0.25 * rise); D.jaw.rotation.x = 0.5 * rise; neck(-0.1 * rise); } // se cabre puis frappe le sol
   else if (A.type === 'volley') { wings(k, Math.sin(A.t * 26) * 0.5 * k); D.jaw.rotation.x = 0.55 * k; neck(0.06 * k); }
   else if (A.type === 'bolt') { neck(-0.2 * k); D.jaw.rotation.x = 0.75 * k; wings(k * 0.8, 0); D.eyes.forEach(g => { g.material.opacity = 1; g.scale.setScalar(1 + k * 1.5); }); } // rugit vers le ciel
+  else if (A.type === 'air') { neck(0.18 * k); D.jaw.rotation.x = 0.8 * k; wings(-0.2 * k, Math.sin(A.t * 30) * 0.2 * k); rear = 0.35 * k; }
   else { wings(k, Math.sin(A.t * 9) * 0.35 * k); neck(-0.08 * k); D.jaw.rotation.x = 0.3 * k; rear = -0.15 * k; }
+  if (player.soar && A.type !== 'air') rear += 0.3 * k; // souffle depuis le ciel : le dragon pique du nez
   D.root.rotation.x = rear;
   if (p >= 1) { D.sp = null; D.root.rotation.x = 0; D.jaw.rotation.x = 0; D.eyes.forEach(g => g.scale.setScalar(1)); }
 }
 // une bouffée du souffle : sort de la gueule et file droit devant
+// attaque en vol : la monture pique du nez et crache une boule (de feu pour un dragon) sur la cible au sol, qui explose
+function airAttack() {
+  if (player.atkCd > 0 || !player.riding || !mountObj) return;
+  player.atkCd = 0.75; player.combatT = 4;
+  const D = mountObj.g.userData.dragon, wid = curWeaponId(), dmg = Math.round(effDmg(wid) * 1.6 + spBase() * 0.15), col = (SPECIALS[mountObj.type] || {}).color || 0xff8a3d;
+  const t = enemies.filter(e => !e.dead && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 24).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
+  if (t) player.rot = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+  const f = forward(), to = t ? new THREE.Vector3(t.pos.x, 0.4, t.pos.z) : new THREE.Vector3(player.pos.x + f.x * 9, 0.4, player.pos.z + f.z * 9);
+  if (D) D.sp = {type: 'air', color: col, t: 0, last: null, emitT: 0, dur: 0.6, r: 6};
+  else { mountObj.g.userData.dive = 0.5; }
+  sfx('special', 0.1);
+  setTimeout(() => { // la boule part au moment où la gueule s'ouvre
+    const from = new THREE.Vector3(); if (D) D.muzzle.getWorldPosition(from); else { mountObj.g.getWorldPosition(from); from.y += 1.2; }
+    const ball = new THREE.Group(), core = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), new THREE.MeshBasicMaterial({color: 0xfff2b0})), halo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: col, transparent: true, depthWrite: false})); halo.scale.setScalar(2.4); ball.add(core, halo); ball.position.copy(from); scene.add(ball);
+    const life = 0.42, mid = from.clone().lerp(to, 0.5); mid.y += 1.5;
+    fxs.push({mesh: ball, mat: halo.material, life, max: life, upd: q => {
+      const a = from.clone().lerp(mid, q), b = mid.clone().lerp(to, q); ball.position.copy(a.lerp(b, q)); halo.scale.setScalar(2.4 + Math.sin(q * 20) * 0.3);
+      if (Math.random() < 0.6) { const tr = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: col, transparent: true, depthWrite: false})); tr.position.copy(ball.position); tr.scale.setScalar(1.2); scene.add(tr); fxs.push({mesh: tr, mat: tr.material, life: 0.3, max: 0.3, upd: q2 => { tr.material.opacity = 0.8 * (1 - q2); tr.scale.setScalar(1.2 + q2); }}); }
+      if (q >= 0.98 && !ball.userData.boom) { ball.userData.boom = true; ball.visible = false;
+        spRing(to.x, to.z, 3.2, col, 0.4); for (let k = 0; k < 8; k++) puff(to.x + (Math.random() - 0.5) * 3, to.z + (Math.random() - 0.5) * 3, 0x6a6a72); camShake = Math.max(camShake, 0.2); sfx('heavy', 0.05);
+        enemies.forEach(e => { if (!e.dead && Math.hypot(e.pos.x - to.x, e.pos.z - to.z) < 3.2 + 0.6 * e.def.size) spHit(e, dmg, null, new THREE.Vector3(e.pos.x - to.x, 0, e.pos.z - to.z).normalize()); });
+      } }});
+  }, D ? 220 : 120);
+  mpFx({k: 'sp', t: 'shock', c: col, rr: 3});
+}
 function dragonBreathPuff(D, A) {
   const from = new THREE.Vector3(); D.muzzle.getWorldPosition(from);
   const dir = forward(), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: Math.random() < 0.25 ? 0xfff2b0 : Math.random() < 0.55 ? A.color : new THREE.Color(A.color).lerp(new THREE.Color(0xff2a00), 0.45).getHex(), transparent: true, depthWrite: false})); sp2.position.copy(from); scene.add(sp2);
   const side = new THREE.Vector3(dir.z, 0, -dir.x), spread = (Math.random() - 0.5) * 0.35, rise = (Math.random() - 0.3) * 0.25;
-  const vel = dir.clone().multiplyScalar(A.r * 2.2).addScaledVector(side, spread * A.r * 2).add(new THREE.Vector3(0, rise * 6 - 1.5, 0)), life = 0.42;
+  const vel = dir.clone().multiplyScalar(A.r * 2.2).addScaledVector(side, spread * A.r * 2).add(new THREE.Vector3(0, rise * 6 - 1.5 - (player.soar ? Math.max(0, from.y - 0.5) / 0.42 : 0), 0)), life = 0.42;
   fxs.push({mesh: sp2, mat: sp2.material, life, max: life, upd: q => { sp2.position.copy(from).addScaledVector(vel, q * life); sp2.scale.setScalar((1.2 + q * 4.2) * Math.max(1, A.r / 10)); sp2.material.opacity = Math.min(1, 1.25 * (1 - q)); }});
 }
 // île géante et volcanique du dragon
@@ -6694,12 +6787,13 @@ function buildMyInterior() {
   const rug = (x, z, r, sz) => { const m = add(CYL(r, r, 0.04, IN.rug, 20), x, 0.03, z); m.scale.z = sz || 0.7; m.castShadow = false; const m2 = add(CYL(r * 0.72, r * 0.72, 0.05, 0xffffff, 20, {transparent: true, opacity: 0.25}), x, 0.04, z); m2.scale.z = sz || 0.7; m2.castShadow = false; };
   const plant = (x, z) => { add(CYL(0.35, 0.28, 0.6, 0xc9774a, 8), x, 0.3, z); add(mesh(new THREE.IcosahedronGeometry(0.6, 0), 0x3f9a45), x, 1.05, z); deco(x, z, 0.5); };
   const picture = (x, col) => { add(B(2.2, 1.5, 0.1, 0x8b5a2b), x, 2.6, -5.76); add(B(1.9, 1.2, 0.05, col || 0x9fdcff, {basic: true}), x, 2.6, -5.7); add(B(1.9, 0.5, 0.06, 0x7ee081, {basic: true}), x, 2.25, -5.68); add(SPH(0.18, 0xffe27a, {basic: true}), x + 0.6, 2.9, -5.66); };
-  const tableChairs = (x, z) => { add(B(2.4, 0.15, 1.4, 0x8b5a2b), x, 1, z); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([a, b]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x + a, 0.5, z + b)); [-1.7, 1.7].forEach(a => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x + a, 0.6, z); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + a + Math.sign(a) * 0.3, 1, z); }); deco(x, z, 1.4); };
+  const seat = (x, z, rot, lift, lie, what) => interactables.push({pos: new THREE.Vector3(x, 0, z), r: 1.15, label: lie ? `S’allonger sur ${what || 'le lit'}` : `S’asseoir sur ${what || 'la chaise'}`, action: () => sitAt(x, z, rot, lift, lie)});
+  const tableChairs = (x, z) => { [-1.7, 1.7].forEach(a => seat(x + a, z, a < 0 ? Math.PI / 2 : -Math.PI / 2, 0.66, false, 'la chaise')); add(B(2.4, 0.15, 1.4, 0x8b5a2b), x, 1, z); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([a, b]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x + a, 0.5, z + b)); [-1.7, 1.7].forEach(a => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x + a, 0.6, z); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + a + Math.sign(a) * 0.3, 1, z); }); deco(x, z, 1.4); };
   const mirror = (x, y, z, rotY, w, h) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; const fr = B(w + 0.2, h + 0.2, 0.08, 0xffc933); g.add(fr); const gl = B(w, h, 0.05, 0xdff4ff, {shininess: 150}); gl.position.z = 0.04; g.add(gl); worldGroup.add(g); };
   if (room === 'salon') {
     if (F.tapis) rug(0, 0.8, 2.2);
     if (F.table) { tableChairs(0, -1.8); add(CYL(0.15, 0.12, 0.3, 0xffffff, 8), 0, 1.22, -1.8); }
-    if (F.canape) { add(B(3, 0.6, 1.1, IN.rug), -3.4, 0.45, 3.4); add(B(3, 0.9, 0.3, IN.rug), -3.4, 0.9, 3.85); [-1, 1].forEach(k => add(B(0.3, 0.8, 1.1, IN.rug), -3.4 + k * 1.5, 0.6, 3.4)); [-0.7, 0.7].forEach(x => add(B(0.6, 0.15, 0.9, 0xffffff), -3.4 + x, 0.8, 3.35)); deco(-3.4, 3.4, 1.4); }
+    if (F.canape) { [-0.75, 0.75].forEach(dx => seat(-3.4 + dx, 3.25, Math.PI, 0.8, false, 'le canapé')); add(B(3, 0.6, 1.1, IN.rug), -3.4, 0.45, 3.4); add(B(3, 0.9, 0.3, IN.rug), -3.4, 0.9, 3.85); [-1, 1].forEach(k => add(B(0.3, 0.8, 1.1, IN.rug), -3.4 + k * 1.5, 0.6, 3.4)); [-0.7, 0.7].forEach(x => add(B(0.6, 0.15, 0.9, 0xffffff), -3.4 + x, 0.8, 3.35)); deco(-3.4, 3.4, 1.4); }
     if (F.cheminee) { add(B(2.6, 3, 0.9, 0x8a8a96), -4.6, 1.5, -5.4); add(B(1.6, 1.2, 0.2, 0x15151c), -4.6, 0.7, -4.95); const fl = add(mesh(new THREE.ConeGeometry(0.4, 0.9, 6), 0xff8a3d, {basic: true}), -4.6, 0.5, -5.0); glowAt(-4.6, 0.7, -4.7, 0xff8a3d, 3); const fp = new THREE.PointLight(0xff8a3d, 0.9, 9); fp.position.set(-4.6, 1, -4.4); worldGroup.add(fp); animated.push(t => { fl.scale.y = 0.85 + Math.sin(t * 12) * 0.2; fp.intensity = 0.8 + Math.sin(t * 9) * 0.2; }); add(B(2.9, 0.2, 1.1, 0x6b4a2e), -4.6, 3.05, -5.3); deco(-4.6, -5.3, 1.3); }
     if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, -0.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 3 + i) % 5]), -6.3, 0.45 + r * 0.75, -1.85 + i * 0.3); deco(-6.4, -0.6, 1.6); }
     if (F.plantes) [[-6.2, 5.2], [6.2, 5.2], [2.6, -5.4]].forEach(([x, z]) => plant(x, z));
@@ -6722,7 +6816,8 @@ function buildMyInterior() {
     if (F.marmite) { const mx = -4.4, mz = 2.6; add(CYL(0.9, 0.75, 1, 0x2e2a2e, 14), mx, 0.5, mz); add(CYL(0.8, 0.8, 0.05, 0x7ee081, 14, {basic: true}), mx, 1.0, mz); [0, 1, 2].forEach(i => { const b = add(SPH(0.12, 0xa8f0a0, {basic: true}), mx, 1.05, mz); animated.push(t => { const u = (t * 0.8 + i / 3) % 1; b.position.set(mx + Math.sin(i * 2) * 0.4, 1.05 + u * 0.6, mz + Math.cos(i * 2) * 0.3); b.scale.setScalar(1 - u); }); }); deco(mx, mz, 1); }
   } else if (room === 'chambre' || room === 'chambre_amis') {
     if (F.tapis) rug(1, 0.2, 2.4);
-    // le lit est toujours là : on y dort
+    // le lit est toujours là : on y dort (ou on s'y allonge)
+    seat(4.6, -3.2, 0, 0.98, true, 'le lit');
     add(B(2.4, 0.5, 3.2, 0x8b5a2b), 4.6, 0.25, -4.2); add(B(2.3, 0.25, 3, 0xf2ead2), 4.6, 0.6, -4.2); add(B(2.3, 0.3, 1.8, IN.rug), 4.6, 0.75, -3.5); [-0.5, 0.5].forEach(dx => add(B(0.8, 0.2, 0.5, 0xffffff), 4.6 + dx, 0.82, -5.4)); add(B(2.4, 1.4, 0.15, 0x6b4a2e), 4.6, 0.7, -5.85); deco(4.6, -4.2, 1.7);
     interactables.push({pos: new THREE.Vector3(4.6, 0, -2.1), r: 1.8, label: 'Dormir dans ton lit (vie et ki au maximum)', action: () => sleepNow()});
     if (F.peluche) { add(SPH(0.28, 0xc9a26a), 4.2, 1.05, -5.1); add(SPH(0.2, 0xc9a26a), 4.2, 1.42, -5.1); [-0.14, 0.14].forEach(dx => add(SPH(0.08, 0xc9a26a), 4.2 + dx, 1.6, -5.1)); }
@@ -6740,16 +6835,16 @@ function buildMyInterior() {
     if (F.douche) { add(B(1.8, 0.15, 1.8, 0xdff4ff), 5.6, 0.08, -1.2); add(B(0.05, 3, 1.8, 0x9fdcff, {transparent: true, opacity: 0.35}), 4.7, 1.6, -1.2); add(CYL(0.04, 0.04, 2.6, 0xb7b7c2, 6), 6.6, 1.4, -1.2); add(CYL(0.25, 0.2, 0.08, 0xb7b7c2, 10), 6.3, 2.75, -1.2); deco(5.6, -1.2, 1.1); }
     if (F.lavabo) { add(CYL(0.15, 0.2, 1, 0xffffff, 8), 3, 0.5, -5.4); add(B(1.2, 0.25, 0.8, 0xffffff), 3, 1.05, -5.4); add(B(0.8, 0.05, 0.5, 0x9fdcff, {basic: true}), 3, 1.18, -5.35); add(CYL(0.04, 0.04, 0.3, 0xb7b7c2, 6), 3, 1.3, -5.7); deco(3, -5.4, 0.7); }
     if (F.miroir) mirror(3, 2.5, -5.75, 0, 1.2, 1.2);
-    if (F.toilettes) { add(B(0.7, 1.2, 0.4, 0xffffff), 5.6, 0.9, -5.6); add(CYL(0.38, 0.3, 0.55, 0xffffff, 12), 5.6, 0.28, -5.05); add(CYL(0.4, 0.4, 0.06, IN.rug, 12), 5.6, 0.58, -5.05); deco(5.6, -5.2, 0.6); }
+    if (F.toilettes) { seat(5.6, -4.95, 0, 0.6, false, 'les toilettes'); add(B(0.7, 1.2, 0.4, 0xffffff), 5.6, 0.9, -5.6); add(CYL(0.38, 0.3, 0.55, 0xffffff, 12), 5.6, 0.28, -5.05); add(CYL(0.4, 0.4, 0.06, IN.rug, 12), 5.6, 0.58, -5.05); deco(5.6, -5.2, 0.6); }
     if (F.serviettes) { add(B(0.1, 0.1, 2, 0xb7b7c2), -6.6, 2, 1.4); [0.8, 1.4, 2].forEach((z, i) => add(B(0.08, 1, 0.5, [IN.rug, 0xffffff, IN.rug][i]), -6.55, 1.5, z)); }
     if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
   } else if (room === 'etage') {
     if (F.tapis) rug(0.6, 1.2, 2.6);
-    if (F.billard) { const bx = 2.2, bz = 0.6; add(B(3.6, 0.35, 2.1, 0x6b4a2e), bx, 0.95, bz); add(B(3.2, 0.06, 1.7, 0x1f7a3f), bx, 1.15, bz); [[-1.6, -0.9], [1.6, -0.9], [-1.6, 0.9], [1.6, 0.9]].forEach(([a, b]) => add(B(0.25, 0.85, 0.25, 0x5a3a20), bx + a, 0.42, bz + b));
+    if (F.billard) { const bx = 2.2, bz = 0.6; interactables.push({pos: new THREE.Vector3(bx, 0, bz + 1.6), r: 1.8, label: 'Jouer au billard', action: openBillard}); add(B(3.6, 0.35, 2.1, 0x6b4a2e), bx, 0.95, bz); add(B(3.2, 0.06, 1.7, 0x1f7a3f), bx, 1.15, bz); [[-1.6, -0.9], [1.6, -0.9], [-1.6, 0.9], [1.6, 0.9]].forEach(([a, b]) => add(B(0.25, 0.85, 0.25, 0x5a3a20), bx + a, 0.42, bz + b));
       [0xffffff, 0xff4d4d, 0xffc933, 0x2f5fa8, 0x1d1d28, 0x7ee081].forEach((c, i) => add(SPH(0.09, c, {shininess: 120}), bx - 0.8 + (i % 3) * 0.35, 1.26, bz - 0.3 + Math.floor(i / 3) * 0.45)); const q = add(CYL(0.03, 0.04, 2.6, 0xc9a26a, 6), bx + 0.3, 1.3, bz + 1.2); q.rotation.z = Math.PI / 2 - 0.05; deco(bx, bz, 2); }
     if (F.arcade) { const ax = 6.2, az = -3.4; add(B(1.2, 2.3, 1, 0x7b3fbf), ax, 1.15, az); add(B(0.9, 0.7, 0.05, 0x5ff0ff, {basic: true}), ax - 0.53, 1.65, az).rotation.y = Math.PI / 2; add(B(0.5, 0.15, 0.9, 0x1d1d28), ax - 0.6, 1.05, az); add(SPH(0.07, 0xff4d4d, {basic: true}), ax - 0.65, 1.15, az - 0.2); glowAt(ax - 0.6, 1.65, az, 0x5ff0ff, 1.6); deco(ax, az, 0.8); }
     if (F.telescope) { const tx = -4.6, tz = -4.4; [-1, 0, 1].forEach(k => { const lg = add(CYL(0.03, 0.03, 1.4, 0x3a3a42, 5), tx + k * 0.25, 0.65, tz + (k ? 0 : 0.25)); lg.rotation.z = k * 0.25; }); const tb = add(CYL(0.12, 0.16, 1.3, 0xc9cfda, 10, {shininess: 120}), tx, 1.5, tz - 0.3); tb.rotation.x = -0.9; deco(tx, tz, 0.6); }
-    if (F.poufs) [[-3.4, 2.6, 0xff7aa8], [-2.2, 3.6, 0xffc933], [-4.4, 3.8, 0x5ff0ff]].forEach(([x, z, c]) => { const pf = add(SPH(0.5, c), x, 0.35, z); pf.scale.y = 0.65; deco(x, z, 0.5); });
+    if (F.poufs) [[-3.4, 2.6, 0xff7aa8], [-2.2, 3.6, 0xffc933], [-4.4, 3.8, 0x5ff0ff]].forEach(([x, z, c]) => { seat(x, z, Math.PI * 0.85, 0.55, false, 'le pouf'); const pf = add(SPH(0.5, c), x, 0.35, z); pf.scale.y = 0.65; deco(x, z, 0.5); });
     if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, -0.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 9 + i) % 5]), -6.15, 0.5 + r * 0.75, -1.9 + i * 0.32); deco(-6.3, -0.6, 1.2); }
     if (F.jukebox) { const jx = 4.6, jz = -5.3; add(B(1.3, 1.9, 0.8, 0xc0392b), jx, 0.95, jz); const top = add(CYL(0.65, 0.65, 0.8, 0xffc933, 16, {basic: true}), jx, 1.9, jz); top.rotation.x = Math.PI / 2; top.scale.z = 0.6; add(B(0.9, 0.6, 0.05, 0xfff2c9, {basic: true}), jx, 1.2, jz + 0.42); glowAt(jx, 1.6, jz + 0.3, 0xffc933, 2); deco(jx, jz, 0.8); }
     if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
@@ -7801,7 +7896,7 @@ function atkStyle(w) {
 }
 function attack() {
   if (player.atkCd > 0 || player.pending) return;
-  if (player.soar) return; // pas d'attaque pendant le survol
+  if (player.soar) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
   const id = curWeaponId(), w = WEAPONS[id];
   if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
   if (w.type === 'book' && W.arena) { toast('Le Grimoire du Néant ne fonctionne pas dans l’Arène', '#ff9a8b'); player.atkCd = 0.8; return; }
@@ -8183,7 +8278,7 @@ function mineOre(o) {
   }
 }
 function hurtPlayer(dmg, src) {
-  if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte
+  if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte (2.22 : mais on peut attaquer du ciel)
   if (mapOpen) return; // grande carte ouverte : les monstres ne peuvent pas te toucher
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
@@ -8777,7 +8872,7 @@ function soarSet(on) {
   on = !!on && player.riding && mountObj && mountObj.def.fly && W && (!W.interior || W.interior === 'mine'); // 2.19 : la Grande mine se survole aussi
   if (on === !!player.soar) return;
   player.soar = on;
-  if (on) { player.glide = false; sfx('swish'); toast(`${mountObj.def.name} s’élève au-dessus de l’île — rien ne peut t’atteindre là-haut (tu ne peux pas attaquer)`, '#c9bfff'); }
+  if (on) { player.glide = false; sfx('swish'); toast(`${mountObj.def.name} s’élève — attaque pour cracher des boules de feu sur les monstres en bas (G : souffle depuis le ciel)`, '#c9bfff'); }
   else { player.glide = true; toast('Descente…', '#c9bfff'); }
   updateFlyBtn(); if (panelOpen === 'fly') renderPanel();
 }
@@ -9931,7 +10026,7 @@ function update(dt) {
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
-  for (const c of colliders) { if (player.soar && jy0 > 2.5) break; /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
+  for (const c of colliders) { if ((player.soar && jy0 > 2.5) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
   // saut : gravité, atterrissage sur le sol ou sur un rocher
   if (player.soar) { player.vy = 0; player.jy = jy0 + (SOAR_Y - jy0) * Math.min(1, dt * 1.8); }
   else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
@@ -9942,7 +10037,7 @@ function update(dt) {
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = W.interior ? R - 0.8 : R + 3.2; /* 1.84 : on peut marcher sur la plage */
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
-  if (!IS_TOUCH && mouse.active && !busy && !fpv) {
+  if (!IS_TOUCH && mouse.active && !busy && !fpv && !(player.emote && player.emote.lift)) { // assis ou allongé : on garde l'orientation du siège
     ray.setFromCamera({x: mouse.x / innerWidth * 2 - 1, y: -(mouse.y / innerHeight) * 2 + 1}, camera);
     if (ray.ray.intersectPlane(groundPlane, tmpV)) player.rot = Math.atan2(tmpV.x - player.pos.x, tmpV.z - player.pos.z);
   }
@@ -9954,7 +10049,8 @@ function update(dt) {
   playerGroup.position.copy(player.pos);
   playerGroup.position.y = (fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0) + (player.jy || 0);
   playerGroup.rotation.y = player.rot;
-  if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : 0; /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
+  if (player.riding && mountObj.g.userData.dive > 0) { mountObj.g.userData.dive -= dt; }
+  if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : (mountObj.g.userData.dive > 0 ? Math.sin(Math.PI * mountObj.g.userData.dive / 0.5) * 0.4 : 0); /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
   else if ((player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
@@ -9964,7 +10060,7 @@ function update(dt) {
   if (player.hug) {} else if (player.atkT < 1) poseAttack(player.atkStyle || 'slashR', player.atkT);
   else { P.armR.rotation.x = lerp(P.armR.rotation.x, player.riding ? -0.6 : -0.3 + (moving ? Math.sin(time * 10) * 0.5 : 0), 0.3); P.torso.rotation.y = lerp(P.torso.rotation.y, 0, 0.3); P.torso.rotation.x = lerp(P.torso.rotation.x, 0, 0.3); P.g.position.z = lerp(P.g.position.z, 0, 0.3); P.head.rotation.x = 0; }
   if (!player.hug) poseWeapon(player.atkT < 1, player.atkT, player.atkStyle); else if (weaponMesh) weaponMesh.visible = false;
-  if (player.emote) { if (moving || player.atkT < 1 || player.riding || player.hug || player.dying) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; } else { player.emote.t += dt; emotePose(P, player.emote.k, player.emote.t); } }
+  if (player.emote) { if (moving || player.atkT < 1 || player.riding || player.hug || player.dying) { player.emote = null; P.g.rotation.set(0, 0, 0); P.g.position.y = 0; } else { player.emote.t += dt; emotePose(P, player.emote.k, player.emote.t); if (player.emote.lift) P.g.position.y += player.emote.lift; } }
   aura.visible = S.vip; if (S.vip) { aura.rotation.z = time; aura.material.opacity = 0.45 + Math.sin(time * 4) * 0.2; }
   // régénération
   player.combatT -= dt;
@@ -10286,9 +10382,10 @@ const VERSIONS = [
   ['2.18', 'Grande mine beaucoup plus fluide, surtout sur mobile : décor fixe regroupé (des milliers d’objets deviennent une dizaine), moins de lumières et de détails sur téléphone'],
   ['2.19', 'Mobile : en 1re personne, glisse le doigt sur l’écran pour lever, baisser la tête et regarder autour (et tourner la caméra en vue du dragon) · on peut survoler la Grande mine à dos de monture volante'],
   ['2.20', 'Maison : dès le niveau 6 (Étage), un escalier dans le salon monte à l’étage : salle de jeux (billard, borne d’arcade, télescope, juke-box, poufs…) et chambre d’amis (lit pour dormir), à décorer comme les autres pièces'],
-  ['2.21', 'Dragons montures : leurs attaques spéciales sont animées — souffle qui jaillit de la gueule (tête rejetée puis projetée, ailes déployées), charge ailes repliées, onde de choc en se cabrant, rafale en battant des ailes, éclairs en rugissant']
+  ['2.21', 'Dragons montures : leurs attaques spéciales sont animées — souffle qui jaillit de la gueule (tête rejetée puis projetée, ailes déployées), charge ailes repliées, onde de choc en se cabrant, rafale en battant des ailes, éclairs en rugissant'],
+  ['2.22', 'Maison : s’asseoir sur les chaises, le canapé, les poufs, les toilettes et s’allonger sur le lit (bouger pour se lever) · billard jouable (vise, tire, empoche les 7 boules, record de coups) · en vol à dos de monture : attaques animées (piqué et boule de feu qui explose au sol), souffle G dirigé vers le sol']
 ];
-const GAME_VERSION = '2.21'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.22'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
