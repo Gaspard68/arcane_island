@@ -3820,7 +3820,7 @@ const MKT_KINDS = {weapon: 'Arme', ore: 'Minerai', res: 'Ressource', potion: 'Po
 function mkName(kind, key, lvl) {
   if (kind === 'weapon') return WEAPONS[key] ? `${WEAPONS[key].name} niv ${lvl || 1}` : key;
   if (kind === 'ore') return ORES[key] ? ORES[key].name : key;
-  if (kind === 'res') return resName(key);
+  if (kind === 'res') { const n = resName(key); return n.charAt(0).toUpperCase() + n.slice(1); }
   if (kind === 'potion') return 'Potion de soin';
   if (kind === 'mount') return MOUNTS[key] ? `Animal : ${MOUNTS[key].name}` : key;
   if (kind === 'outfit') return key === 'tout' ? 'toutes les tenues' : OUTFITS[key] ? OUTFITS[key].name : key;
@@ -3879,6 +3879,7 @@ function mkRemove(kind, key, lvl, n) {
     equip();
   } else if (kind === 'ore') { got = Math.min(n, S.ores[key] || 0); S.ores[key] = (S.ores[key] || 0) - got; }
   else if (kind === 'potion') { got = Math.min(n, S.inv.potion || 0); S.inv.potion = (S.inv.potion || 0) - got; }
+  else if (kind === 'res') { got = Math.min(n, S.res[key] || 0); S.res[key] = (S.res[key] || 0) - got; }
   else if (kind === 'level') { got = Math.min(n, (S.level || 1) - 1); S.level = (S.level || 1) - got; S.xp = 0; S.hp = Math.min(S.hp, maxHp()); S.mana = Math.min(S.mana, maxMana()); }
   else if (kind === 'outfit') {
     S.outfits = S.outfits || {};
@@ -3895,7 +3896,7 @@ function mkRemove(kind, key, lvl, n) {
 function takeApply(d) {
   if (!d || !S) return;
   const gg = Math.min(+d.gold || 0, Math.max(0, S.gold)), pw = Math.min(+d.power || 0, Math.max(0, S.power)), done = [];
-  if (gg > 0) { S.gold = Math.round((S.gold - gg) * 100) / 100; done.push(`${fmt(gg)} $`); }
+  if (gg > 0) { S.gold = Math.round((S.gold - gg) * 100) / 100; done.push(`${fmtG(gg)} $`); }
   if (pw > 0) { S.power -= pw; done.push(`${fmt(pw)} de force`); }
   (d.items || []).forEach(it => { try { const k = mkRemove(it.kind, it.key, it.level || 1, it.qty || 1); if (k > 0) done.push(bkName(Object.assign({}, it, {qty: k}))); } catch (e) {} });
   persist(); syncNow(true); refreshHud(true); renderHotbar(); if (panelOpen) renderPanel();
@@ -3907,11 +3908,12 @@ function takeApply(d) {
 // nom d'une ligne de la liste « Donner / Retirer »
 function bkName(it) {
   const q = it.qty || 1;
-  if (it.kind === 'gold') return `${fmt(q)} $`;
+  if (it.kind === 'gold') return `${fmtG(q)} $`;
   if (it.kind === 'power') return `${fmt(q)} de force`;
   if (it.kind === 'level') return `${q} niveau${q > 1 ? 'x' : ''}`;
   if (it.kind === 'outfit') { const nm = OUTFITS[it.key] ? OUTFITS[it.key].name : it.key; return it.key === 'tout' ? 'toutes les tenues' : /^tenue/i.test(nm) ? nm : `tenue ${nm}`; }
   if (it.kind === 'potion') return `${q} potion${q > 1 ? 's' : ''}`;
+  if (it.kind === 'res') return `${q} × ${resLabel(it.key)}`;
   return `${q > 1 ? q + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`;
 }
 function mkSellable() {
@@ -4191,13 +4193,13 @@ function giftApply(d) {
   const gg = d.gold || 0, pw = d.power || 0, its = (d.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout') && (it.kind !== 'mount' || MOUNTS[it.key]));
   if (gg > 0 || pw > 0 || its.length) {
     S.gold = Math.round((S.gold + gg) * 100) / 100; S.power += pw; its.forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1)); persist(); syncNow(true); refreshHud(true); sfx(its.length ? 'item' : 'coin');
-    const by = [...new Set((d.gifts || []).map(g => g.from))].join(', '), notes = (d.gifts || []).map(g => g.note).filter(Boolean), what = [gg ? `${fmt(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => it.kind === 'level' ? `${it.qty} niveau${it.qty > 1 ? 'x' : ''}` : `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
+    const by = [...new Set((d.gifts || []).map(g => g.from))].join(', '), notes = (d.gifts || []).map(g => g.note).filter(Boolean), what = [gg ? `${fmtG(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => it.kind === 'level' ? `${it.qty} niveau${it.qty > 1 ? 'x' : ''}` : `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
     const ico = its.length && !gg && !pw ? (its.every(it => it.kind === 'outfit') ? '👕' : its.every(it => it.kind === 'level') ? '⭐' : its.every(it => it.kind === 'mount') ? '🐾' : '⚔️') : pw && !gg ? '💪' : '💰';
     if (its.some(it => it.kind === 'level') && W && W.hub) buildWorld(worldId); // de nouveaux portails peuvent s'ouvrir
     if (its.some(it => it.kind === 'outfit')) log('Tes nouvelles tenues t’attendent dans /tenues.', '#c9bfff');
     toast(`${ico} ${by} t’a envoyé ${what} !`, '#ffc933');
     log(`${ico} ${by} t’a envoyé ${what}${notes.length ? ' — « ' + notes.join(' » · « ') + ' »' : ''}`, '#ffc933');
-    if (gg) dmgNum(player.pos, `+${fmt(gg)} $`, '#ffc933', 2.6); if (pw) dmgNum(player.pos, `+${fmt(pw)} force`, '#ff9a6b', 3.1);
+    if (gg) dmgNum(player.pos, `+${fmtG(gg)} $`, '#ffc933', 2.6); if (pw) dmgNum(player.pos, `+${fmt(pw)} force`, '#ff9a6b', 3.1);
   }
 }
 function mpOnSync(d) {
@@ -8551,7 +8553,9 @@ function admPanel() {
 }
 // 2.66 : l'onglet des joueurs invités
 // 2.72 : fenêtre « Donner » / « Retirer » : on fait une liste (bouton Ajouter), puis on envoie tout d'un coup
-const BK_KINDS = [['gold', '💰 Argent'], ['power', '💪 Force'], ['level', '⭐ Niveaux'], ['weapon', '⚔️ Arme'], ['mount', '🐾 Animal'], ['outfit', '👕 Tenue'], ['potion', '🧪 Potions'], ['ore', '⛏️ Minerai']];
+const BK_KINDS = [['gold', '💰 Argent'], ['power', '💪 Force'], ['level', '⭐ Niveaux'], ['weapon', '⚔️ Arme'], ['mount', '🐾 Animal'], ['outfit', '👕 Tenue'], ['potion', '🧪 Potions'], ['ore', '⛏️ Minerais'], ['res', '🪵 Bois et pierre']];
+const resLabel = k => ({bois: 'Bois', pierre: 'Pierre', cristalmine: 'Cristal de la mine'})[k] || resName(k);
+const BK_RES = () => [...new Set(['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)))];
 function admBkOpen(who, take) { ADM.bk = {who, take: !!take, list: [], kind: 'gold', key: '', lvl: 1, qty: '', msg: ''}; openPanel('admbasket'); }
 function admBasketHtml() {
   const B = ADM.bk; if (!B) return '<small>Rien à afficher.</small>';
@@ -8568,7 +8572,8 @@ function admBasketHtml() {
   else if (B.kind === 'weapon') { const ws = Object.keys(WEAPONS).filter(id => !WEAPONS[id].forged).sort((a, b) => WEAPONS[a].name.localeCompare(WEAPONS[b].name, 'fr')); if (!WEAPONS[B.key]) B.key = ws[0]; f = sel(ws.map(id => [id, WEAPONS[id].name + (WEAPONS[id].quest ? ' (quête)' : '')]), B.key) + `<select id="bkL" onchange="ADM.bk.lvl = +this.value" style="${ip}">${Array.from({length: 10}, (_, i) => `<option value="${i + 1}" ${i + 1 === B.lvl ? 'selected' : ''}>niv ${i + 1}</option>`).join('')}</select>` + qty('1', 100); }
   else if (B.kind === 'mount') { const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr')); if (!MOUNTS[B.key]) B.key = ms[0]; f = sel(ms.map(k => [k, MOUNTS[k].name + (MOUNTS[k].fly ? ' (vole)' : '')]), B.key) + qty('1', 20); }
   else if (B.kind === 'outfit') { const os = Object.keys(OUTFITS).filter(k => k !== 'base').sort((a, b) => OUTFITS[a].name.localeCompare(OUTFITS[b].name, 'fr')); if (B.key !== 'tout' && !OUTFITS[B.key]) B.key = os[0]; f = sel([['tout', '⭐ Toutes les tenues']].concat(os.map(k => [k, OUTFITS[k].name])), B.key); }
-  else if (B.kind === 'ore') { const os = Object.keys(ORES); if (!ORES[B.key]) B.key = os[0]; f = sel(os.map(k => [k, ORES[k].name]), B.key) + qty('1', 100); }
+  else if (B.kind === 'ore') { const os = Object.keys(ORES).sort((a, b) => ORES[a].name.localeCompare(ORES[b].name, 'fr')); if (!ORES[B.key]) B.key = os[0]; f = sel(os.map(k => [k, ORES[k].name]), B.key) + qty('1', 100); }
+  else if (B.kind === 'res') { const rs = BK_RES(); if (!rs.includes(B.key)) B.key = rs[0]; f = sel(rs.map(k => [k, resLabel(k)]), B.key) + qty('1', 100); } // 2.73
   h += `<div class="item" style="background:${col};border-width:3px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${f}<button class="btn ${B.take ? 'red' : 'green'}" data-act="admbkadd">+ Ajouter</button></div></div>`;
   h += `<b>Liste (${B.list.length})</b>`;
   h += B.list.length ? `<div style="display:flex;flex-direction:column;gap:6px">${B.list.map((it, i) => `<div class="item" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:${col}"><span>${B.take ? '➖' : '➕'} ${esc(bkName(it))}</span><button class="btn alt" data-act="admbkdel" data-id="${i}" aria-label="Enlever de la liste" style="min-height:30px;padding:0 10px">✕</button></div>`).join('')}</div>` : '<small>La liste est vide : choisis quelque chose au-dessus puis « + Ajouter ».</small>';
@@ -8576,16 +8581,23 @@ function admBasketHtml() {
   h += `<div class="row" style="gap:8px"><button class="btn ${B.take ? 'red' : 'green'}" data-act="admbksend" ${B.list.length ? '' : 'disabled'} style="flex:1">${B.take ? '➖ Retirer tout' : '➕ Envoyer tout'} (${B.list.length})</button><button class="btn alt" data-act="admbkclear" ${B.list.length ? '' : 'disabled'}>Vider</button></div>`;
   return h;
 }
+// 2.73 : montant tapé → nombre (« 12,50 », « 1 234,5 », « 2k », « 1,5m ») ; l'argent garde 2 chiffres après la virgule
+function bkAmount(txt, cents) {
+  let t = norm(String(txt || '')).replace(/\s/g, '').replace(/\$$/, '');
+  const m = t.match(/^(\d+(?:[.,]\d+)?)(k|m|md)?$/) || t.replace(/\./g, '').match(/^(\d+(?:,\d+)?)(k|m|md)?$/); if (!m) return 0;
+  const v = +m[1].replace(',', '.') * ({k: 1e3, m: 1e6, md: 1e9}[m[2]] || 1);
+  return cents ? Math.round(v * 100) / 100 : Math.round(v);
+}
 function admBkAdd() {
   const B = ADM.bk; if (!B) return;
   const kEl = $('#bkKey'), qEl = $('#bkQ'), lEl = $('#bkL'); if (kEl) B.key = kEl.value; if (lEl) B.lvl = +lEl.value || 1; if (qEl) B.qty = qEl.value;
   let q;
-  if (B.kind === 'gold' || B.kind === 'power') { const m = norm(String(B.qty || '')).replace(/[\s.]/g, '').replace(',', '.').match(/^(\d+(?:\.\d+)?)(k|m|md)?\$?$/); q = m ? Math.round(+m[1] * ({k: 1e3, m: 1e6, md: 1e9}[m[2]] || 1)) : 0; if (!(q >= 1)) { toast('Écris un montant (ex. 5000, 2k, 1m)', '#ff9a8b'); return; } }
+  if (B.kind === 'gold' || B.kind === 'power') { q = bkAmount(B.qty, B.kind === 'gold'); if (!(q > 0)) { toast(B.kind === 'gold' ? 'Écris un montant (ex. 5000, 12,50, 2k, 1m)' : 'Écris un nombre (ex. 500, 2k)', '#ff9a8b'); return; } }
   else q = B.kind === 'outfit' ? 1 : Math.max(1, Math.min(B.kind === 'mount' ? 20 : 100, Math.floor(+B.qty || 1)));
   const it = {kind: B.kind, key: B.kind === 'gold' || B.kind === 'power' ? B.kind : B.kind === 'level' ? 'niveau' : B.kind === 'potion' ? 'potion' : B.key, qty: q};
   if (B.kind === 'weapon') it.level = B.lvl || 1;
   const same = B.list.find(x => x.kind === it.kind && x.key === it.key && (x.level || 1) === (it.level || 1)); // même chose : on additionne
-  if (same && B.kind !== 'outfit') same.qty += q; else if (!same) B.list.push(it);
+  if (same && B.kind !== 'outfit') same.qty = Math.round((same.qty + q) * 100) / 100; else if (!same) B.list.push(it);
   if (B.list.filter(x => x.kind !== 'gold' && x.kind !== 'power').length > 30) { B.list.pop(); toast('30 objets maximum dans une liste', '#ff9a8b'); }
   B.qty = ''; renderPanel();
 }
@@ -8593,7 +8605,7 @@ async function admBkSend(btn) {
   const B = ADM.bk; if (!B || !B.list.length) return;
   const msg = (($('#bkM') || {}).value || B.msg || '').trim(), names = B.list.map(bkName).join(', ');
   if (B.take && !confirm(`Retirer à ${B.who} : ${names} ?`)) return;
-  const gold = B.list.filter(x => x.kind === 'gold').reduce((a, x) => a + x.qty, 0), power = B.list.filter(x => x.kind === 'power').reduce((a, x) => a + x.qty, 0);
+  const gold = Math.round(B.list.filter(x => x.kind === 'gold').reduce((a, x) => a + x.qty, 0) * 100) / 100, power = B.list.filter(x => x.kind === 'power').reduce((a, x) => a + x.qty, 0);
   const items = B.list.filter(x => x.kind !== 'gold' && x.kind !== 'power').map(x => Object.assign({kind: x.kind, key: x.key, qty: Math.min(100, x.qty)}, x.level ? {level: x.level} : {}));
   if (btn) btn.disabled = true;
   try {
@@ -8910,7 +8922,7 @@ async function adminCommand(c, parts) {
     } else if (cmd === 'argent_user' || cmd === 'donner_argent' || cmd === 'donnerargent' || cmd === 'force_user' || cmd === 'donner_force') {
       const isPow = cmd === 'force_user' || cmd === 'donner_force';
       // montant : 1000, 1 000, 2k, 1,5m ; le pseudo et un message facultatif autour
-      const amt = a => { const m = norm(a).replace(/[\s.]/g, '').replace(',', '.').match(/^(\d+(?:\.\d+)?)(k|m|md)?\$?$/); return m ? Math.round(+m[1] * ({k: 1e3, m: 1e6, md: 1e9}[m[2]] || 1)) : null; };
+      const amt = a => { const v = bkAmount(a, !isPow); return v > 0 ? v : null; }; // 2.73 : 12,50 accepté pour l'argent
       let gold = null, pseudo = null; const note = [];
       args.forEach(a => { const v = amt(a); if (v != null && gold == null) gold = v; else if (!pseudo) pseudo = a; else note.push(a); });
       if (!pseudo || !gold) return say(isPow ? 'Usage : /force_user Pseudo montant [message] — ex. /force_user Bob 500 courage' : 'Usage : /argent_user Pseudo montant [message] — ex. /argent_user Bob 5000 bravo (montant : 5000, 2k, 1m)', '#ffc933');
@@ -11853,9 +11865,10 @@ const VERSIONS = [
   ['2.69', 'Observer un invité : le tableau montre la version de son jeu ; si une mise à jour attend, son jeu l’installe dès qu’un admin veut le regarder, et un message explique pourquoi l’observation ne démarre pas'],
   ['2.70', 'Observer un invité : position gardée de façon plus fiable sur le serveur, son jeu se signale même en arrière-plan, et la barre d’observation explique en direct où ça bloque'],
   ['2.71', 'Observer un invité : on voit maintenant SON personnage, son écran et ses messages, et on peut jouer pour lui comme pour un compte (se déplacer, attaquer, sauter, parler, potions, armes, monture, fenêtres) ; les panneaux de l’Île de départ sont une fois et demie plus grands'],
-  ['2.72', 'Tableau des admins : nouvelles fenêtres « ➕ Donner » et « ➖ Retirer » pour les comptes et les invités — on fait une liste (argent, force, niveaux, armes, animaux, tenues, potions, minerais) avec « + Ajouter », comme aux tables, puis on envoie tout d’un coup']
+  ['2.72', 'Tableau des admins : nouvelles fenêtres « ➕ Donner » et « ➖ Retirer » pour les comptes et les invités — on fait une liste (argent, force, niveaux, armes, animaux, tenues, potions, minerais) avec « + Ajouter », comme aux tables, puis on envoie tout d’un coup'],
+  ['2.73', 'Fenêtres « Donner / Retirer » : on peut aussi donner ou retirer du bois, de la pierre et les autres ressources, et envoyer de l’argent avec des centimes (ex. 12,50 $)']
 ];
-const GAME_VERSION = '2.72'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.73'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

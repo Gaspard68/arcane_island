@@ -170,7 +170,7 @@ class AdminController extends Controller
     {
         $me = $this->mustBeAdmin($request);
         [$data, $items] = $this->giftData($request);
-        if ($data['gold'] + $data['power'] < 1 && ! $items) {
+        if ($data['gold'] + $data['power'] <= 0 && ! $items) {
             return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
         }
         $take = $request->boolean('take');
@@ -194,7 +194,7 @@ class AdminController extends Controller
     {
         $me = $this->mustBeAdmin($request);
         [$data, $items] = $this->giftData($request);
-        if ($data['gold'] + $data['power'] < 1 && ! $items) {
+        if ($data['gold'] + $data['power'] <= 0 && ! $items) {
             return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
         }
         $take = $request->boolean('take');
@@ -338,17 +338,17 @@ class AdminController extends Controller
     private function giftData(Request $request): array
     {
         $data = $request->validate([
-            'gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'gold' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:1000000000000'], // 2.73 : centimes permis
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'items' => ['nullable', 'array', 'max:30'],
-            'items.*.kind' => ['required', 'in:weapon,ore,potion,mount,outfit,level'],
+            'items.*.kind' => ['required', 'in:weapon,ore,res,potion,mount,outfit,level'], // 2.73 : res = bois, pierre…
             'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
             'items.*.level' => ['nullable', 'integer', 'min:1', 'max:10'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100'],
             'note' => ['nullable', 'string', 'max:200'],
-        ], ['gold.max' => 'Montant trop grand.', 'power.max' => 'Montant trop grand.', 'items.*.qty.max' => '100 exemplaires maximum.']);
+        ], ['gold.decimal' => 'Deux chiffres après la virgule au maximum.', 'gold.max' => 'Montant trop grand.', 'power.max' => 'Montant trop grand.', 'items.*.qty.max' => '100 exemplaires maximum.']);
         $items = array_values(array_map(fn ($i) => ['kind' => $i['kind'], 'key' => $i['key'], 'level' => (int) ($i['level'] ?? 1), 'qty' => (int) $i['qty']], $data['items'] ?? []));
-        $data['gold'] = (int) ($data['gold'] ?? 0);
+        $data['gold'] = round((float) ($data['gold'] ?? 0), 2);
         $data['power'] = (int) ($data['power'] ?? 0);
 
         return [$data, $items];
@@ -378,10 +378,10 @@ class AdminController extends Controller
     public static function giftSum($gifts): array
     {
         return [
-            'gold' => (int) $gifts->sum('gold'),
+            'gold' => round((float) $gifts->sum('gold'), 2),
             'power' => (int) $gifts->sum('power'),
             'items' => $gifts->flatMap(fn ($g) => $g->items ? json_decode($g->items, true) : [])->values(),
-            'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) ($g->power ?? 0), 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
+            'gifts' => $gifts->map(fn ($g) => ['gold' => round((float) $g->gold, 2), 'power' => (int) ($g->power ?? 0), 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
         ];
     }
 

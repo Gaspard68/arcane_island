@@ -372,8 +372,10 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Gaspard/money', ['gold' => 10, 'take' => true])->assertStatus(403);
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 500, 'power' => 20, 'items' => $items, 'take' => true, 'note' => 'triche'])->assertOk()->assertJsonPath('take', true);
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 7])->assertOk()->assertJsonPath('take', false);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 2.555])->assertStatus(422); // 2 chiffres après la virgule au maximum
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 0.25, 'items' => [['kind' => 'res', 'key' => 'bois', 'qty' => 12]]])->assertOk();
         $this->as($bob)->postJson('/api/gifts/claim')->assertOk()
-            ->assertJsonPath('gold', 7)->assertJsonPath('takes.gold', 500)->assertJsonPath('takes.power', 20)->assertJsonPath('takes.items.1.kind', 'level')->assertJsonPath('takes.gifts.0.note', 'triche');
+            ->assertJsonPath('gold', 7.25)->assertJsonPath('items.0.kind', 'res')->assertJsonPath('takes.gold', 500)->assertJsonPath('takes.power', 20)->assertJsonPath('takes.items.1.kind', 'level')->assertJsonPath('takes.gifts.0.note', 'triche');
         $this->as($bob)->postJson('/api/gifts/claim')->assertOk()->assertJsonMissingPath('takes')->assertJsonPath('gold', 0);
         // invités
         $key = 'invite-retirer-123456';
