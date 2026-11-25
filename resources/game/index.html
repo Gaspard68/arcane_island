@@ -4064,7 +4064,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -4204,7 +4204,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -8494,7 +8494,7 @@ function specStart(pseudo, id) {
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
   persist(); syncNow(true);
   SPEC.on = true; SPEC_ON = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw};
-  SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; specLoadSave(); SPEC.loadTimer = setInterval(specLoadSave, 5000);
+  SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; specLoadSave(); SPEC.pn = undefined; SPEC.mirrored = false; SPEC.loadTimer = setInterval(specLoadSave, 3000);
   playerGroup.visible = false; closePanel();
   admTp(pseudo);
   if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = setInterval(specFollow, 1000);
@@ -8511,7 +8511,7 @@ function specStop(silent) {
 function specBar() {
   let el = document.getElementById('specBar');
   if (!el) { el = document.createElement('div'); el.id = 'specBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340'; document.body.appendChild(el); }
-  el.innerHTML = `<span>👁️ Tu contrôles <b>${esc(SPEC.pseudo)}</b> (il ne voit pas tes fenêtres)</span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
+  el.innerHTML = `<span title="Tu vois ses fenêtres et tes actions se font sur sa partie ; il ne voit pas les tiennes">👁️ Tu joues pour <b>${esc(SPEC.pseudo)}</b></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
 }
 // toutes les secondes : le joueur a changé de monde ? on le suit ; il s'est déconnecté ? on arrête
 function specFollow() {
@@ -8530,6 +8530,13 @@ function specFrame(dt) {
   if (fpv) fpvPitch += ((R2.p.vp || 0) - fpvPitch) * Math.min(1, dt * 10);
   if (tpv) { let d = (R2.p.ty || 0) - tpYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tpYaw += d * Math.min(1, dt * 8); }
   playerGroup.position.copy(R2.root.position); playerGroup.rotation.y = R2.rot; playerGroup.updateMatrixWorld(true);
+  // 2.54 : ses fenêtres — quand il ouvre ou ferme une fenêtre, la même s'ouvre ou se ferme chez le roi (avec sa partie)
+  const pn = R2.p.pn || ''; if (pn !== SPEC.pn && SPEC.loaded) { SPEC.pn = pn; specMirrorPanel(pn); }
+}
+function specMirrorPanel(pn) {
+  if (!pn) { if (panelOpen && SPEC.mirrored) closePanel(); SPEC.mirrored = false; return; }
+  if (pn === 'fly' && !(player.riding && mountObj && mountObj.def.fly)) return; // fenêtre liée à sa monture volante : pas reproductible
+  try { openPanel(pn); SPEC.mirrored = true; } catch (e) { try { closePanel(); } catch (e2) {} }
 }
 async function admTp(pseudo) {
   try {
@@ -11476,9 +11483,10 @@ const VERSIONS = [
   ['2.50', 'Île de départ : trois grands panneaux d’affichage · mode spectateur pour les rois : bouton 👁️ Regarder dans le tableau des comptes (ou /regarder Pseudo) pour voir un joueur connecté jouer à travers ses yeux (même vue que lui, suivi de monde en monde), sans être vu et sans contrôler son personnage'],
   ['2.51', 'Île de départ : les 3 grands panneaux affichent les classements des 6 meilleurs joueurs (force, argent, niveau), sans les comptes rois · des animaux de base paisibles s’y promènent et n’attaquent jamais'],
   ['2.52', 'Mode spectateur des rois : le roi joue pour le joueur observé — attaquer, sauter, parler/apprivoiser (E), potion, armes, monture, voler, attaque spéciale, transformation, et tous les boutons des fenêtres (tenues, ventes, montures, sac…) — avec la partie du joueur affichée ; chez le joueur, les actions se font sans qu’aucune fenêtre ne s’ouvre'],
-  ['2.53', 'Tableau des comptes : bouton ⭐ Niveaux (donner de 1 à 100 niveaux) et bouton 🐾 Animal (offrir n’importe quel animal, jusqu’à 20 d’un coup, avec un message)']
+  ['2.53', 'Tableau des comptes : bouton ⭐ Niveaux (donner de 1 à 100 niveaux) et bouton 🐾 Animal (offrir n’importe quel animal, jusqu’à 20 d’un coup, avec un message)'],
+  ['2.54', 'Mode spectateur des rois : le roi voit aussi les fenêtres du joueur observé (sac, quêtes, écurie, boutiques, profil…) — quand le joueur en ouvre ou en ferme une, la même s’ouvre ou se ferme chez le roi, avec la partie du joueur']
 ];
-const GAME_VERSION = '2.53'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.54'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
