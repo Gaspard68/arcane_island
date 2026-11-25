@@ -1712,7 +1712,7 @@ function makeHumanoid(c) {
   const hand = new THREE.Group(); hand.position.y = -0.8; armR.add(hand);
   const handL = new THREE.Group(); handL.position.y = -0.8; armL.add(handL);
   const fists = [armL, armR].map(a => { const fist = B(0.28, 0.22, 0.28, c.arms || c.skin); fist.position.y = -0.86; a.add(fist); return fist; });
-  return {g, armL, armR, legL, legR, hand, handL, torso, head, hair, fists};
+  return {g, armL, armR, legL, legR, hand, handL, torso, head, hair, fists, eyes: [eL, eR]};
 }
 function walkAnim(h, t, amt) {
   const s = Math.sin(t * 10) * 0.7 * amt;
@@ -2738,7 +2738,16 @@ const playerBlob = blobShadow(playerGroup, 0.85); playerBlob.visible = ULTRA();
    TENUES DU JOUEUR SELON LE MONDE
    ========================================================= */
 P.g.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); // matières propres au joueur
-const PP = {torso: P.torso, head: P.head, hair: P.hair, arms: [P.armL.children[0], P.armR.children[0]], fists: P.fists, legs: [P.legL.children[0], P.legR.children[0]]};
+const PP = {torso: P.torso, head: P.head, hair: P.hair, arms: [P.armL.children[0], P.armR.children[0]], fists: P.fists, legs: [P.legL.children[0], P.legR.children[0]], eyes: P.eyes};
+/* 2.45 : personnage de base personnalisable gratuitement — peau, cheveux, yeux (partout) ; t-shirt, pantalon, manches, mains (tenue de base) */
+const LOOK_DEF = {skin: 0xf5c99b, hair: 0x5a3a22, eyes: 0x1b1b2a, shirt: 0x7b6cff, pants: 0x2e3561, arms: null, gloves: null};
+const LOOK_KEYS = ['skin', 'hair', 'eyes', 'shirt', 'pants', 'arms', 'gloves'];
+let LOOK_OVR = null; // couleurs d'un autre joueur, le temps de fabriquer sa copie (multijoueur)
+function lookApply(save) { const r0 = running; running = false; outfitKey = null; applyOutfit(wornFor(W)); running = r0; if (save) { persist(); if (panelOpen === 'profile') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } } }
+function lookSet(k, hex, save) { if (!S || !LOOK_KEYS.includes(k)) return; const v = parseInt(String(hex).replace('#', ''), 16); if (!(v >= 0)) return; S.look = Object.assign({}, S.look || {}); S.look[k] = v; lookApply(save); }
+function curLook() { const l = LOOK_OVR || (S && S.look) || {}, o = {}; LOOK_KEYS.forEach(k => { o[k] = l[k] != null ? l[k] : LOOK_DEF[k]; }); return o; }
+const lookStr = l => { l = l || (S && S.look) || {}; const parts = LOOK_KEYS.map(k => l[k] != null ? (+l[k]).toString(16) : ''); return parts.some(Boolean) ? parts.join('.') : ''; };
+const lookParse = str => { const o = {}; String(str || '').split('.').forEach((v, i) => { if (v && /^[0-9a-f]{1,6}$/i.test(v) && LOOK_KEYS[i]) o[LOOK_KEYS[i]] = parseInt(v, 16); }); return o; };
 const OUTFITS = {
   base:     {name: 'Tenue d’aventurier', shirt: 0x7b6cff, pants: 0x2e3561, arms: null, gloves: null, hair: true},
   dive:     {name: 'Combinaison de plongée', shirt: 0x1f7a8c, pants: 0x173a4a, arms: 0x1f7a8c, gloves: 0x1d2340, hair: false},
@@ -2843,12 +2852,15 @@ let outfitKey = null, outfitAcc = [];
 function applyOutfit(key) {
   if (key === outfitKey) return; outfitKey = key; const o = OUTFITS[key];
   outfitAcc.forEach(m => m.parent && m.parent.remove(m)); outfitAcc = [];
-  PP.torso.material.color.setHex(o.shirt);
-  PP.legs.forEach(m => m.material.color.setHex(o.pants));
-  PP.arms.forEach(m => m.material.color.setHex(o.arms || 0xf5c99b));
-  PP.fists.forEach(m => m.material.color.setHex(o.gloves || o.arms || 0xf5c99b));
-  if (PP.hair) { PP.hair.visible = o.hair; PP.hair.material.color.setHex(o.hairColor || 0x5a3a22); }
-  PP.head.material.color.setHex(o.skin || 0xf5c99b);
+  const L = curLook(), isBase = key === 'base';
+  PP.torso.material.color.setHex(isBase ? L.shirt : o.shirt);
+  PP.legs.forEach(m => m.material.color.setHex(isBase ? L.pants : o.pants));
+  const armC = isBase ? (L.arms != null ? L.arms : L.skin) : (o.arms || L.skin);
+  PP.arms.forEach(m => m.material.color.setHex(armC));
+  PP.fists.forEach(m => m.material.color.setHex(isBase ? (L.gloves != null ? L.gloves : armC) : (o.gloves || o.arms || L.skin)));
+  if (PP.hair) { PP.hair.visible = o.hair; PP.hair.material.color.setHex(o.hairColor || L.hair); }
+  PP.head.material.color.setHex(o.skin || L.skin);
+  if (PP.eyes) PP.eyes.forEach(m => m.material.color.setHex(L.eyes));
   const acc = (par, m, x, y, z) => { m.position.set(x || 0, y || 0, z || 0); par.add(m); outfitAcc.push(m); m.castShadow = true; return m; };
   const mat = (c, extra) => new THREE.MeshPhongMaterial(Object.assign({color: c, flatShading: true, shininess: 30}, extra || {}));
   const box = (w, h, d, c, e) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, e));
@@ -3962,7 +3974,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, lk: lookStr() || undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -4099,7 +4111,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, lk: lookStr() || undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -4113,7 +4125,7 @@ function rtStateIn(d, meta) {
   RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
   const R = MP.remotes.get(id);
   if (d.w && !WEAPONS[d.w] && d.wd && forgeBase(d.wd.b)) WEAPONS[d.w] = forgedDef(d.wd);
-  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && (R.ar || '') === (d.ar || '') && R.w === d.w) { Object.assign(R.p, d); R.p.mt = d.mt || null; /* descendu de sa monture */ R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
+  if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && (R.ar || '') === (d.ar || '') && (R.lk || '') === (d.lk || '') && R.w === d.w) { Object.assign(R.p, d); R.p.mt = d.mt || null; /* descendu de sa monture */ R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); }
   else mpSyncRemotes();
 }
 // messages du chat et événements : ils peuvent arriver deux fois (WebSocket puis synchro HTTP), on ignore les doublons
@@ -4142,13 +4154,13 @@ function mpSyncRemotes() {
   MP.remotes.forEach((R, id) => { if (!ids.has(id)) { mpRemoveRemote(R); MP.remotes.delete(id); } });
   here.forEach(p => {
     let R = MP.remotes.get(p.id);
-    if (!R || R.o !== p.o || (R.ss || 0) !== (p.ss || 0) || (R.ar || '') !== (p.ar || '')) {
+    if (!R || R.o !== p.o || (R.ss || 0) !== (p.ss || 0) || (R.ar || '') !== (p.ar || '') || (R.lk || '') !== (p.lk || '')) {
       const keep = R ? {x: R.x, z: R.z, rot: R.rot, a: R.a, fx: R.fxSeen} : null;
       if (R) { mpRemoveRemote(R); MP.remotes.delete(p.id); }
       // copie complète du personnage : tenue, chapeau, cheveux, accessoires et transformation
-      const h = mpMakeHero(p.o, p.ss || 0, p.ar || ''), root = new THREE.Group(); root.add(h.g);
+      const h = mpMakeHero(p.o, p.ss || 0, p.ar || '', p.lk || ''), root = new THREE.Group(); root.add(h.g);
       root.position.set(p.x, 0, p.z); root.userData.remote = true; worldGroup.add(root);
-      R = {h, root, o: p.o, ss: p.ss || 0, ar: p.ar || '', x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
+      R = {h, root, o: p.o, ss: p.ss || 0, ar: p.ar || '', lk: p.lk || '', x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
       const fo = formOf(p.pk || p.o, p.ss || 0); if (fo && fo.aura) { R.aura = makeAura(fo); root.add(R.aura); } // halo Super Saiyan visible par les autres
       R.label = addLabel(root, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
@@ -4265,9 +4277,10 @@ function startEmote(k) {
   if (player.riding) { toast('Descends de ta monture pour faire une emote', '#ff9a8b'); return; }
   player.emote = {k, t: 0}; log(`Emote : ${EMOTES[k].name} (bouge ou tape /stop pour arrêter)`, '#c9bfff');
 }
-function mpMakeHero(key, ssj, ar) {
+function mpMakeHero(key, ssj, ar, lk) {
   if (!OUTFITS[key]) key = 'base';
-  const prevKey = outfitKey, prevSsj = (S && S.ssj) || 0, r0 = running, need = key !== prevKey || ssj !== prevSsj;
+  const prevKey = outfitKey, prevSsj = (S && S.ssj) || 0, r0 = running, need = true; // 2.45 : toujours rhabiller (couleurs propres à chaque joueur)
+  LOOK_OVR = Object.assign({}, LOOK_DEF, lookParse(lk));
   running = false;
   try {
     if (need) { if (S) S.ssj = ssj; outfitKey = null; applyOutfit(key); }
@@ -4276,6 +4289,7 @@ function mpMakeHero(key, ssj, ar) {
     // 1.90 : copier les matériaux TOUT DE SUITE, sinon en te rhabillant le jeu repeignait aussi la copie avec tes couleurs
     g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.mpOwn = true; } });
     if (swapAr) applyArmorLook(mine);
+    LOOK_OVR = null;
     if (need) { if (S) S.ssj = prevSsj; outfitKey = null; if (prevKey) applyOutfit(prevKey); else { applyOutfit('base'); outfitKey = null; } }
     const pick = (n, par, cpar) => cpar.children[par.children.indexOf(n)];
     const h = {g, armL: pick(P.armL, P.g, g), armR: pick(P.armR, P.g, g), legL: pick(P.legL, P.g, g), legR: pick(P.legR, P.g, g), torso: pick(P.torso, P.g, g), head: pick(P.head, P.g, g)};
@@ -4284,7 +4298,7 @@ function mpMakeHero(key, ssj, ar) {
     g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
     [h.armL, h.armR, h.legL, h.legR, h.torso, h.head].forEach(x => x.rotation.set(0, 0, 0));
     return h;
-  } finally { running = r0; }
+  } finally { running = r0; LOOK_OVR = null; }
 }
 // ancien moyen (synchro HTTP) : un compteur d'attaques et le style du coup
 function mpAtkFromState(R, p) {
@@ -8487,7 +8501,7 @@ function runCommand(raw) {
   else if (c === '/combiner' || c === '/combine') { let n = 0; S.weapons.forEach(id => n += combineAll(id)); log(n ? `${n} fusion(s) faite(s).` : 'Rien à combiner : il faut (niveau + 1) exemplaires du même niveau.', n ? '#7ee0a1' : '#ff9a8b'); }
   else if (c === '/commandes' || c === '/cmd') openPanel('cmds');
   else if (c === '/compte') openPanel('account');
-  else if (c === '/profil' || c === '/tenues') { openPanel('profile'); return; }
+  else if (c === '/profil' || c === '/tenues' || c === '/personnage' || c === '/couleurs') { openPanel('profile'); return; }
   else if (c === '/grimoire') { if (ok()) { giveWeapon('grimoire', 1, 1); log('Grimoire du Néant ajouté (il ne s’obtient que par cette commande).', '#c9bfff'); } }
   else if ((m = c.match(/^\/(vitesse|speed|rapide)(\d+(?:[.,]\d+)?)?$/))) { if (ok()) {
     const raw = m[2] || parts[1] || '', n = raw ? parseFloat(String(raw).replace(',', '.')) : (S.speedX > 1 ? 1 : 3);
@@ -9963,6 +9977,17 @@ function renderPanel() {
     title.textContent = 'Profil et tenues';
     const p = profile(), nm = account || 'Invité', owned = Object.keys(OUTFITS).filter(hasOutfit).length;
     h += `<div class="item" style="flex-direction:row;align-items:center;gap:16px;flex-wrap:wrap"><div style="width:132px;height:132px;border-radius:20px;border:4px solid ${S.vip ? '#ffc933' : 'var(--ink)'};background:${avatarCss(p)};flex-shrink:0" role="img" aria-label="Photo de profil : ${OUTFITS[p.outfit].name}"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><b style="font-size:20px">${nm}</b><small>Niveau ${fmt(S.level)}${S.vip ? ' · VIP' : ''}</small><small>Photo : <b>${OUTFITS[p.outfit].name}</b> · ${PROFILE_FRAMES[p.frame]}</small></div></div>`;
+    { // 2.45 : personnaliser son personnage, gratuitement
+      const L = curLook(), hx = c => '#' + (+c).toString(16).padStart(6, '0'), base = outfitKey === 'base' || !customOutfit();
+      const parts = [['skin', 'Peau'], ['hair', 'Cheveux'], ['eyes', 'Yeux'], ['shirt', 'T-shirt'], ['pants', 'Pantalon'], ['arms', 'Manches'], ['gloves', 'Mains / gants']];
+      const SKINS = [0xffe0c4, 0xf5c99b, 0xe8b07a, 0xc98a5a, 0x9a6a42, 0x6b4a2e, 0x4a3020, 0x9fe8a0, 0x9fd8ff, 0xc9bfff];
+      h += `<div class="item" style="border-width:3px;background:#f7f4ff"><b>🎨 Ton personnage — gratuit</b><small>Change les couleurs de ton personnage autant que tu veux. La peau, les cheveux et les yeux restent avec toutes les tenues ; le t-shirt, le pantalon, les manches et les mains changent la <b>tenue d’aventurier</b> (ta tenue de base).${base ? '' : ' Tu portes en ce moment une autre tenue : mets la tenue d’aventurier pour voir tous les changements.'}</small>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${parts.map(([k, n]) => {
+          const v = k === 'arms' && L.arms == null ? L.skin : k === 'gloves' && L.gloves == null ? (L.arms != null ? L.arms : L.skin) : L[k];
+          return `<label style="display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:5px 8px;cursor:pointer"><input type="color" value="${hx(v)}" data-look="${k}" oninput="lookSet('${k}', this.value)" onchange="lookSet('${k}', this.value, true)" style="width:38px;height:30px;border:none;background:none;padding:0;cursor:pointer" aria-label="Couleur : ${n}"><span style="font-weight:700;font-size:13px">${n}</span></label>`; }).join('')}</div>
+        <small>Teintes de peau rapides :</small><div class="row" style="gap:6px;flex-wrap:wrap">${SKINS.map(c => `<button class="pfpic" style="width:32px;height:32px;background:${hx(c)}" data-act="lookskin" data-id="${c}" aria-label="Peau ${hx(c)}" aria-pressed="${L.skin === c}"></button>`).join('')}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn alt" data-act="lookrandom">🎲 Au hasard</button><button class="btn alt" data-act="lookreset">↺ Couleurs d’origine</button>${base ? '' : '<button class="btn" data-act="lookwearbase">Mettre la tenue d’aventurier</button>'}</div></div>`;
+    }
     h += `<b>Cadrage</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(PROFILE_FRAMES).map(([k, n]) => `<button class="btn ${p.frame === k ? '' : 'alt'}" data-act="pfframe" data-id="${k}" aria-pressed="${p.frame === k}">${n}</button>`).join('')}</div>`;
     h += `<b>Fond</b><div class="row" style="flex-wrap:wrap;gap:8px">${PROFILE_BGS.map(([c, n]) => `<button class="pfpic" style="width:40px;background:${c}" data-act="pfbg" data-id="${c}" title="${n}" aria-label="Fond ${n}" aria-pressed="${p.bg === c}"></button>`).join('')}</div>`;
     h += `<b>Tenues (${owned}/${Object.keys(OUTFITS).length})</b><small>La tenue de base est gratuite, les autres coûtent <b>${fmt(OUTFIT_PRICE)} $</b>. En arrivant sur une île ou dans un de ses mondes, tu mets automatiquement sa tenue si tu l’as. Sans elle, tu perds des PV : 5 par seconde, 10 après 5 s, puis 20 après 15 s. Clique une tenue que tu possèdes pour la mettre sur ta photo.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => !o2.custom).map(([k, o]) => { const own = hasOutfit(k), pl = outfitPlaces(k); return `<div class="item" style="padding:6px;gap:4px;${p.outfit === k && own ? 'outline:4px solid #ffc933;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-pressed="${p.outfit === k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${pl.length ? `<small style="text-align:center;font-size:11px">Pour : ${pl.join(', ')}</small>` : ''}${own ? `<small style="text-align:center;color:#1f8a4c;font-weight:700">Possédée</small>` : `<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= OUTFIT_PRICE ? '' : 'disabled'}>Acheter ${fmt(OUTFIT_PRICE)} $</button>`}</div>`; }).join('')}</div>`;
@@ -10140,6 +10165,10 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'outfitweapon') { const wid = outfitWeaponOf(id); if (wid && hasOutfit(id) && !ownsWeapon(wid)) { giveWeapon(wid, 1, 1); toast(`${WEAPONS[wid].name} récupérée !`, '#7ee0a1'); } const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'wearcustom') { S.ssj = 0; S.custom = S.custom === id ? null : id; applyOutfit(wornFor(W)); persist(); const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'pfout' && !hasOutfit(id)) { toast(`Achète d’abord ${OUTFITS[id].name} (${fmt(outfitPrice(id))} $)`, '#ff9a8b'); return; }
+  else if (a === 'lookskin') { lookSet('skin', '#' + (+id).toString(16).padStart(6, '0'), true); return; }
+  else if (a === 'lookrandom') { const r = () => Math.floor(Math.random() * 0xffffff); const SK = [0xffe0c4, 0xf5c99b, 0xe8b07a, 0xc98a5a, 0x9a6a42, 0x6b4a2e]; S.look = {skin: SK[Math.floor(Math.random() * SK.length)], hair: r(), eyes: r(), shirt: r(), pants: r(), arms: Math.random() < 0.5 ? null : r(), gloves: null}; lookApply(true); return; }
+  else if (a === 'lookreset') { S.look = {}; lookApply(true); toast('Couleurs d’origine', '#c9bfff'); return; }
+  else if (a === 'lookwearbase') { S.custom = null; S.ssj = 0; outfitKey = null; applyOutfit(wornFor(W)); persist(); renderPanel(); return; }
   else if (a === 'pfout' || a === 'pfframe' || a === 'pfbg') { setProfile(a === 'pfout' ? 'outfit' : a === 'pfframe' ? 'frame' : 'bg', id); return; }
   else if (a === 'openprofile') { openPanel('profile'); return; }
   else if (a === 'buypack') { buyLevelPack(); return; }
@@ -11192,9 +11221,10 @@ const VERSIONS = [
   ['2.41', 'Deuxième tableau pour les admins : les joueurs invités (sans compte), avec leur numéro anonyme, niveau, argent, force, monde, appareil, temps de jeu et dernière visite — connectés tout en haut'],
   ['2.42', 'Tutoriel au début du jeu pour les nouveaux comptes et la première partie en invité (se déplacer, sauter, attaquer, armes, portails, personnages, montures, menu, carte, îles) — à revoir dans Aide → « Revoir le tutoriel » ou avec /tuto'],
   ['2.43', 'Sessions publiques : une session est publique dès sa création (avant, il fallait attendre 1 h) — dans Multijoueur, la liste « Sessions publiques » est tout en haut avec un bouton Rejoindre, et le créateur peut rendre sa session privée (code seulement) ou publique'],
-  ['2.44', 'Les rois (et Gaspard) voient aussi les sessions privées dans la liste du multijoueur (marquées 🔒) et peuvent les rejoindre d’un bouton, sans le code']
+  ['2.44', 'Les rois (et Gaspard) voient aussi les sessions privées dans la liste du multijoueur (marquées 🔒) et peuvent les rejoindre d’un bouton, sans le code'],
+  ['2.45', 'Personnage personnalisable gratuitement : couleurs de la peau, des cheveux, des yeux, du t-shirt, du pantalon, des manches et des mains (Profil et tenues, ou /personnage), avec des teintes de peau rapides, « Au hasard » et « Couleurs d’origine » — les autres joueurs voient tes couleurs']
 ];
-const GAME_VERSION = '2.44'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.45'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11288,7 +11318,7 @@ const PROFILE_CAMS = {face: {d: 3.1, y: 2.2}, buste: {d: 4.1, y: 1.85}, pied: {d
 const profile = () => (S.profile = Object.assign({outfit: 'base', frame: 'face', bg: '#f5c99b'}, S.profile || {}));
 let portraitR = null; const portraitCache = {};
 function portraitURL(outfit, frame) {
-  const k = outfit + '|' + frame + (OUTFITS[outfit] && OUTFITS[outfit].saiyan ? '|' + (S.ssj || 0) : ''); if (portraitCache[k]) return portraitCache[k];
+  const k = outfit + '|' + frame + (OUTFITS[outfit] && OUTFITS[outfit].saiyan ? '|' + (S.ssj || 0) : '') + '|' + lookStr(); if (portraitCache[k]) return portraitCache[k];
   if (!portraitR) {
     const r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
     r.setPixelRatio(1); r.setSize(192, 192, false); r.setClearColor(0x000000, 0);
@@ -11632,7 +11662,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile'];
+const SAVE_MAPS = ['forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
