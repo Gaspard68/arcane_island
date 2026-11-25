@@ -360,6 +360,30 @@ class AdminTest extends TestCase
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonPath('replace.save._reset', true)->assertJsonMissingPath('gifts');
     }
 
+    public function test_retirer_des_choses(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $alice = $this->player('Alice');
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $items = [['kind' => 'weapon', 'key' => 'epee', 'level' => 2, 'qty' => 1], ['kind' => 'level', 'key' => 'niveau', 'qty' => 3]];
+        // un simple admin peut donner, mais pas retirer ; personne ne retire à Gaspard
+        $this->as($alice)->postJson('/api/admin/user/Bob/money', ['gold' => 10, 'take' => true])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Gaspard/money', ['gold' => 10, 'take' => true])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 500, 'power' => 20, 'items' => $items, 'take' => true, 'note' => 'triche'])->assertOk()->assertJsonPath('take', true);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 7])->assertOk()->assertJsonPath('take', false);
+        $this->as($bob)->postJson('/api/gifts/claim')->assertOk()
+            ->assertJsonPath('gold', 7)->assertJsonPath('takes.gold', 500)->assertJsonPath('takes.power', 20)->assertJsonPath('takes.items.1.kind', 'level')->assertJsonPath('takes.gifts.0.note', 'triche');
+        $this->as($bob)->postJson('/api/gifts/claim')->assertOk()->assertJsonMissingPath('takes')->assertJsonPath('gold', 0);
+        // invités
+        $key = 'invite-retirer-123456';
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->json('n');
+        $this->as($alice)->postJson("/api/admin/guests/$n/gift", ['gold' => 5, 'take' => true])->assertStatus(403);
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['power' => 9, 'take' => true])->assertOk();
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 4])->assertOk();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonPath('takes.power', 9)->assertJsonPath('gifts.gold', 4);
+    }
+
     public function test_reinitialiser_un_compte(): void
     {
         $g = $this->player('Gaspard');

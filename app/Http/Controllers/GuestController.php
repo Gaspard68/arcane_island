@@ -103,13 +103,13 @@ class GuestController extends Controller
             if ($w && strtotime($w) > time()) {
                 $out['watch'] = true; // 2.66 : un admin le regarde : son jeu envoie sa position toutes les secondes
             }
-            if ($gifts->isNotEmpty()) {
-                $out['gifts'] = [
-                    'gold' => (int) $gifts->sum('gold'),
-                    'power' => (int) $gifts->sum('power'),
-                    'items' => $gifts->flatMap(fn ($g) => $g->items ? json_decode($g->items, true) : [])->values(),
-                    'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) $g->power, 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
-                ];
+            $give = $gifts->where('take', false);
+            if ($give->isNotEmpty()) {
+                $out['gifts'] = AdminController::giftSum($give);
+            }
+            $takes = $gifts->where('take', true);
+            if ($takes->isNotEmpty()) {
+                $out['takes'] = AdminController::giftSum($takes); // 2.72 : ce qu'un admin lui retire
             }
             if ($replace) {
                 $out['replace'] = $replace;

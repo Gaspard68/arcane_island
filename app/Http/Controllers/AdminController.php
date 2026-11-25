@@ -173,12 +173,20 @@ class AdminController extends Controller
         if ($data['gold'] + $data['power'] < 1 && ! $items) {
             return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
         }
-        $u = $this->find($pseudo);
-        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        $take = $request->boolean('take');
+        if ($take) { // 2.72 : retirer, c'est réservé à Gaspard et aux rois (jamais sur Gaspard, un roi seulement par Gaspard)
+            $u = $this->controllable($me, $pseudo);
+            if ($u instanceof JsonResponse) {
+                return $u;
+            }
+        } else {
+            $u = $this->find($pseudo);
+        }
+        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'take' => $take, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
         Realtime::player($u->id, 'poke', ['what' => 'gift']);
         $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
 
-        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'online' => $online]);
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'take' => $take, 'online' => $online]);
     }
 
     /** 2.64 : un cadeau pour un invité (son jeu le reçoit à son prochain signal, toutes les 20 s) */
@@ -189,11 +197,15 @@ class AdminController extends Controller
         if ($data['gold'] + $data['power'] < 1 && ! $items) {
             return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
         }
+        $take = $request->boolean('take');
+        if ($take && ! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
         $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
-        DB::table('guest_gifts')->insert(['guest_id' => $g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('guest_gifts')->insert(['guest_id' => $g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'take' => $take, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
         $online = $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150));
 
-        return response()->json(['ok' => true, 'pseudo' => 'Invité #'.$g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'online' => $online]);
+        return response()->json(['ok' => true, 'pseudo' => 'Invité #'.$g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'take' => $take, 'online' => $online]);
     }
 
     /** 2.64 : la dernière copie de la partie d'un invité (Gaspard et les rois) */
@@ -328,7 +340,7 @@ class AdminController extends Controller
         $data = $request->validate([
             'gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
-            'items' => ['nullable', 'array', 'max:10'],
+            'items' => ['nullable', 'array', 'max:30'],
             'items.*.kind' => ['required', 'in:weapon,ore,potion,mount,outfit,level'],
             'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
             'items.*.level' => ['nullable', 'integer', 'min:1', 'max:10'],
@@ -352,14 +364,25 @@ class AdminController extends Controller
             if ($gifts->isNotEmpty()) {
                 DB::table('admin_gifts')->whereIn('id', $gifts->pluck('id'))->update(['claimed_at' => now(), 'updated_at' => now()]);
             }
+            $out = self::giftSum($gifts->where('take', false));
+            $takes = $gifts->where('take', true);
+            if ($takes->isNotEmpty()) {
+                $out['takes'] = self::giftSum($takes); // 2.72 : ce qu'un admin lui retire
+            }
 
-            return response()->json([
-                'gold' => (int) $gifts->sum('gold'),
-                'power' => (int) $gifts->sum('power'),
-                'items' => $gifts->flatMap(fn ($g) => $g->items ? json_decode($g->items, true) : [])->values(),
-                'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) ($g->power ?? 0), 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
-            ]);
+            return response()->json($out);
         });
+    }
+
+    /** total d'une liste de cadeaux (ou de choses à retirer) */
+    public static function giftSum($gifts): array
+    {
+        return [
+            'gold' => (int) $gifts->sum('gold'),
+            'power' => (int) $gifts->sum('power'),
+            'items' => $gifts->flatMap(fn ($g) => $g->items ? json_decode($g->items, true) : [])->values(),
+            'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) ($g->power ?? 0), 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
+        ];
     }
 
     /** /clear_compte : supprimer définitivement le compte d'un tricheur, sans son mot de passe — seulement Gaspard. Le pseudo redevient libre. */
