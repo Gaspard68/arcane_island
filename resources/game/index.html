@@ -8614,7 +8614,7 @@ async function gwStart(n) {
   const r = await api('POST', `/admin/guests/${n}/watch`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
   persist(); syncNow(true);
-  GW.on = true; SPEC_ON = true; GW.n = +n; GW.live = null; GW.lost = 0; GW.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
+  GW.on = true; SPEC_ON = true; GW.n = +n; GW.live = null; GW.lost = 0; GW.t0 = performance.now(); GW.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
   GW.mine = S; GW.minePseudo = $('#pname').textContent;
   if (r.data.save) { const P2 = fixSaveMaps(Object.assign(defaultSave(), r.data.save._reset ? {} : r.data.save)); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]); P2.weapons = (P2.weapons || []).filter(id => WEAPONS[id]); if (!P2.weapons.length) P2.weapons = ['epee']; S = P2; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); }
   $('#pname').textContent = `👁️ Invité #${n}`; closePanel(); gwBar();
@@ -8635,20 +8635,27 @@ function gwStop(silent) {
 }
 function gwBar() {
   let el = document.getElementById('gwBar');
-  if (!el) { el = document.createElement('div'); el.id = 'gwBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
-  el.innerHTML = `<span>👁️ Tu observes <b>l’Invité #${GW.n}</b><span id="gwWait">${GW.live ? '' : ' (en attente…)'}</span></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="gwStop()">Arrêter</button>`;
+  if (!el) { el = document.createElement('div'); el.id = 'gwBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:18px;padding:4px 4px 4px 12px;display:flex;gap:8px;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 24px));font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
+  el.innerHTML = `<span>👁️ Tu observes <b>l’Invité #${GW.n}</b><span id="gwWait" style="white-space:normal">${GW.live ? '' : ' — en attente…'}</span></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="gwStop()">Arrêter</button>`;
 }
 async function gwPoll() {
   if (!GW.on || GW.busy) return; GW.busy = true;
   try {
     const r = await api('GET', `/admin/guests/${GW.n}/live`);
-    if (r.ok && r.data.live && r.data.now - r.data.live.t < 6000) { GW.lost = 0; gwApply(r.data.live); }
-    else if (!GW.live && GW.lost === 30) { const w = document.getElementById('gwWait'); if (w) w.textContent = ' (toujours rien : son jeu est peut-être en arrière-plan ou pas à jour)'; GW.lost++; }
-    else if (++GW.lost >= 45 && GW.live) { gwStop(true); toast(`L’Invité #${GW.n} ne joue plus : fin de l’observation`, '#ffc933'); }
-    else if (GW.lost >= 90) { gwStop(true); toast(`L’Invité #${GW.n} n’a pas répondu (il ne joue peut-être plus, ou n’a pas la version 2.66)`, '#ffc933'); }
-  } catch (e) {}
-  GW.busy = false;
+    if (!r.ok) { gwWait(`erreur du serveur : ${apiError(r.data)}`); return; }
+    const d = r.data;
+    if (d.live && d.now - d.live.t < 6000) { GW.lost = 0; gwApply(d.live); return; }
+    // 2.70 : on explique où ça bloque
+    const pa = d.ping_ago, since = Math.round((performance.now() - GW.t0) / 1000);
+    if (pa == null || pa > 60) gwWait(`son jeu ne se signale plus${pa != null ? ` (dernier signal il y a ${pa} s)` : ''} : il est peut-être fermé`);
+    else if (!vOk(d.version, '2.66')) gwWait(`son jeu est trop ancien (${d.version ? 'v' + d.version : 'avant la 2.69'}) : il doit recharger la page`);
+    else if (d.live_ago == null || d.live_ago > since * 1000 + 3000) gwWait(pa > since ? `demande envoyée, son jeu la recevra à son prochain signal (dans ${Math.max(1, 21 - pa)} s environ)` : `son jeu a reçu la demande (v${d.version}) mais n’envoie pas sa position`);
+    else gwWait(`son jeu n’envoie plus sa position depuis ${Math.round(d.live_ago / 1000)} s`);
+    if (++GW.lost >= 45 && GW.live) { gwStop(true); toast(`L’Invité #${GW.n} ne joue plus : fin de l’observation`, '#ffc933'); }
+    else if (GW.lost >= 120) { gwStop(true); toast(`L’Invité #${GW.n} n’a pas répondu (il ne joue peut-être plus, ou n’a pas la version 2.66)`, '#ffc933'); }
+  } catch (e) {} finally { GW.busy = false; }
 }
+function gwWait(t) { const w = document.getElementById('gwWait'); if (w) w.textContent = ` — ${t}`; }
 function gwApply(lv) {
   const st = lv && lv.st; if (!st || !GW.on) return;
   const first = !GW.live; GW.live = st; const w = document.getElementById('gwWait'); if (w) w.textContent = '';
@@ -11717,9 +11724,10 @@ const VERSIONS = [
   ['2.66', 'Tableau des admins : deux onglets séparés, Comptes et Invités (le tableau des comptes a enfin toute la place) ; observer un joueur invité à travers ses yeux ; réinitialiser la partie d’un invité ou d’un compte'],
   ['2.67', 'Joueurs invités : ils commencent toujours sur l’Île de départ quand ils lancent le jeu, même s’ils avaient déjà joué sur cet appareil'],
   ['2.68', 'Nouveau bouton « 💬 Tchat » dans le menu, pour tout le monde : afficher ou masquer la zone de tchat (elle réapparaît quand on écrit, et le choix est gardé sur l’appareil)'],
-  ['2.69', 'Observer un invité : le tableau montre la version de son jeu ; si une mise à jour attend, son jeu l’installe dès qu’un admin veut le regarder, et un message explique pourquoi l’observation ne démarre pas']
+  ['2.69', 'Observer un invité : le tableau montre la version de son jeu ; si une mise à jour attend, son jeu l’installe dès qu’un admin veut le regarder, et un message explique pourquoi l’observation ne démarre pas'],
+  ['2.70', 'Observer un invité : position gardée de façon plus fiable sur le serveur, son jeu se signale même en arrière-plan, et la barre d’observation explique en direct où ça bloque']
 ];
-const GAME_VERSION = '2.69'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.70'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11808,13 +11816,13 @@ const GP = {t: -1, busy: false};
 const GL = {timer: null, busy: false};
 function guestLive() {
   if (!ONLINE || account || GEDIT || !running || !S) { clearInterval(GL.timer); GL.timer = null; return; }
-  if (GL.busy || document.hidden) return; GL.busy = true;
+  if (GL.busy) return; GL.busy = true;
   const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || ''};
   fetch('/api/guest/live', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({key: guestId(), st})})
     .then(r => r.ok ? r.json() : null).then(d => { GL.busy = false; if (d && d.watch === false) { clearInterval(GL.timer); GL.timer = null; } }).catch(() => { GL.busy = false; });
 }
 function guestPing() {
-  if (!ONLINE || account || GEDIT || !running || !S || document.hidden || GP.busy) return;
+  if (!ONLINE || account || GEDIT || !running || !S || GP.busy) return; // 2.70 : même en arrière-plan (sinon un admin ne peut pas l'observer)
   const body = {key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc', v: GAME_VERSION}, t = S._t || 0;
   if (t !== GP.t) body.save = S; // 2.64 : copie de sa partie (seulement si elle a changé), pour que les admins puissent l'ouvrir
   GP.busy = true;

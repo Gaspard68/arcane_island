@@ -22,7 +22,7 @@ class GuestController extends Controller
         }
         $json = json_encode($data['st']);
         if ($json !== false && strlen($json) <= 4000) {
-            \Illuminate\Support\Facades\Cache::put('guest.live.'.$g->id, ['st' => $data['st'], 't' => (int) floor(microtime(true) * 1000)], 15);
+            DB::table('guests')->where('id', $g->id)->update(['live' => $json, 'live_t' => (int) floor(microtime(true) * 1000), 'last_seen_at' => now()]);
         }
 
         return response()->json(['watch' => true]);

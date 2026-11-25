@@ -244,7 +244,9 @@ class AdminController extends Controller
         }
         DB::table('guests')->where('id', $g->id)->update(['watch_until' => now()->addSeconds(30)]);
 
-        return response()->json(['ok' => true, 'live' => \Illuminate\Support\Facades\Cache::get('guest.live.'.$g->id), 'save' => $g->save ? json_decode($g->save, true) : null]);
+        $fresh = $g->live && $g->live_t && (int) floor(microtime(true) * 1000) - (int) $g->live_t < 6000;
+
+        return response()->json(['ok' => true, 'live' => $fresh ? ['st' => json_decode($g->live, true), 't' => (int) $g->live_t] : null, 'save' => $g->save ? json_decode($g->save, true) : null]);
     }
 
     public function guestLive(Request $request, int $n): JsonResponse
@@ -253,10 +255,18 @@ class AdminController extends Controller
         if (! $me->isOwner()) {
             return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
         }
-        $g = DB::table('guests')->where('id', $n)->first(['id', 'last_seen_at']) ?? abort(404, 'Invité introuvable.');
+        $g = DB::table('guests')->where('id', $n)->first(['id', 'last_seen_at', 'live', 'live_t', 'version', 'watch_until']) ?? abort(404, 'Invité introuvable.');
+        $now = (int) floor(microtime(true) * 1000);
 
-        return response()->json(['live' => \Illuminate\Support\Facades\Cache::get('guest.live.'.$g->id), 'now' => (int) floor(microtime(true) * 1000),
-            'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150))]);
+        // 2.70 : de quoi expliquer à l'admin où ça bloque
+        return response()->json([
+            'live' => $g->live ? ['st' => json_decode($g->live, true), 't' => (int) $g->live_t] : null, 'now' => $now,
+            'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150)),
+            'ping_ago' => $g->last_seen_at ? max(0, now()->getTimestamp() - \Illuminate\Support\Carbon::parse($g->last_seen_at)->getTimestamp()) : null,
+            'live_ago' => $g->live_t ? max(0, $now - (int) $g->live_t) : null,
+            'version' => $g->version,
+            'watched' => $g->watch_until && strtotime($g->watch_until) > time(),
+        ]);
     }
 
     /** 2.66 : réinitialiser la partie d'un invité (son jeu repart de zéro à son prochain signal) */
