@@ -2812,7 +2812,9 @@ const hasOutfit = k => k === 'base' || !!(S && S.outfits && S.outfits[k]);
 const outfitOk = w => hasOutfit(outfitFor(w));
 const customOutfit = () => S && S.custom && OUTFITS[S.custom] && hasOutfit(S.custom) ? S.custom : null;
 // 2.34 : transformé (Goku, Vegeta…), on garde son apparence de Saiyan partout, même dans un monde qui impose une tenue (on reste protégé tant qu'on possède cette tenue)
-const wornFor = w => { const need = outfitFor(w), ok = outfitOk(w), c = customOutfit(); if (c && S && S.ssj > 0 && typeof SAIYAN_FORMS !== 'undefined' && SAIYAN_FORMS[c]) return c; return ok && need !== 'base' ? need : c || 'base'; };
+// 2.47 : avec une tenue spéciale en tenue de base, on choisit d'afficher le personnage spécial ou sa propre apparence (S.keepLook) — les pouvoirs restent dans les deux cas
+const keepLookOn = () => !!(S && S.keepLook && customOutfit() && typeof hasPowers === 'function' && hasPowers(customOutfit()));
+const wornFor = w => { const need = outfitFor(w), ok = outfitOk(w), c = customOutfit(), shown = keepLookOn() ? null : c; if (c && S && S.ssj > 0 && typeof SAIYAN_FORMS !== 'undefined' && SAIYAN_FORMS[c]) return shown || 'base'; return ok && need !== 'base' ? need : shown || 'base'; };
 function outfitPlaces(k) {
   // îles (avec leurs mondes) + mondes isolés qui demandent cette tenue
   const out = [];
@@ -2855,6 +2857,10 @@ function applyOutfit(key) {
   if (key === outfitKey) return; outfitKey = key; const o = OUTFITS[key];
   outfitAcc.forEach(m => m.parent && m.parent.remove(m)); outfitAcc = [];
   const L = curLook(), isBase = key === 'base';
+  { // 2.47 : transformé en gardant son apparence : les cheveux prennent la couleur de la forme (Super Saiyan doré, Blue…)
+    const tpk = LOOK_OVR ? LOOK_OVR.tpk : (keepLookOn() ? customOutfit() : null), ss = (S && S.ssj) || 0;
+    if (tpk && !o.saiyan && typeof SAIYAN_FORMS !== 'undefined' && SAIYAN_FORMS[tpk] && ss > 0) { const tf = SAIYAN_FORMS[tpk][Math.min(ss, SAIYAN_FORMS[tpk].length - 1)]; if (tf && tf.hair) L.hair = tf.hair; }
+  }
   PP.torso.material.color.setHex(isBase ? L.shirt : o.shirt);
   PP.legs.forEach(m => m.material.color.setHex(isBase ? L.pants : o.pants));
   const armC = isBase ? (L.arms != null ? L.arms : L.skin) : (o.arms || L.skin);
@@ -4174,7 +4180,7 @@ function mpSyncRemotes() {
       const keep = R ? {x: R.x, z: R.z, rot: R.rot, a: R.a, fx: R.fxSeen} : null;
       if (R) { mpRemoveRemote(R); MP.remotes.delete(p.id); }
       // copie complète du personnage : tenue, chapeau, cheveux, accessoires et transformation
-      const h = mpMakeHero(p.o, p.ss || 0, p.ar || '', p.lk || ''), root = new THREE.Group(); root.add(h.g);
+      const h = mpMakeHero(p.o, p.ss || 0, p.ar || '', p.lk || '', p.pk || ''), root = new THREE.Group(); root.add(h.g);
       root.position.set(p.x, 0, p.z); root.userData.remote = true; worldGroup.add(root);
       R = {h, root, o: p.o, ss: p.ss || 0, ar: p.ar || '', lk: p.lk || '', x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
       const fo = formOf(p.pk || p.o, p.ss || 0); if (fo && fo.aura) { R.aura = makeAura(fo); root.add(R.aura); } // halo Super Saiyan visible par les autres
@@ -4293,10 +4299,10 @@ function startEmote(k) {
   if (player.riding) { toast('Descends de ta monture pour faire une emote', '#ff9a8b'); return; }
   player.emote = {k, t: 0}; log(`Emote : ${EMOTES[k].name} (bouge ou tape /stop pour arrêter)`, '#c9bfff');
 }
-function mpMakeHero(key, ssj, ar, lk) {
+function mpMakeHero(key, ssj, ar, lk, pk) {
   if (!OUTFITS[key]) key = 'base';
   const prevKey = outfitKey, prevSsj = (S && S.ssj) || 0, r0 = running, need = true; // 2.45 : toujours rhabiller (couleurs propres à chaque joueur)
-  LOOK_OVR = Object.assign({}, LOOK_DEF, lookParse(lk));
+  LOOK_OVR = Object.assign({}, LOOK_DEF, lookParse(lk), {tpk: pk || null});
   running = false;
   try {
     if (need) { if (S) S.ssj = ssj; outfitKey = null; applyOutfit(key); }
@@ -10008,6 +10014,7 @@ function renderPanel() {
     h += `<b>Cadrage</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(PROFILE_FRAMES).map(([k, n]) => `<button class="btn ${p.frame === k ? '' : 'alt'}" data-act="pfframe" data-id="${k}" aria-pressed="${p.frame === k}">${n}</button>`).join('')}</div>`;
     h += `<b>Fond</b><div class="row" style="flex-wrap:wrap;gap:8px">${PROFILE_BGS.map(([c, n]) => `<button class="pfpic" style="width:40px;background:${c}" data-act="pfbg" data-id="${c}" title="${n}" aria-label="Fond ${n}" aria-pressed="${p.bg === c}"></button>`).join('')}</div>`;
     h += `<b>Tenues (${owned}/${Object.keys(OUTFITS).length})</b><small>La tenue de base est gratuite, les autres coûtent <b>${fmt(OUTFIT_PRICE)} $</b>. En arrivant sur une île ou dans un de ses mondes, tu mets automatiquement sa tenue si tu l’as. Sans elle, tu perds des PV : 5 par seconde, 10 après 5 s, puis 20 après 15 s. Clique une tenue que tu possèdes pour la mettre sur ta photo.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => !o2.custom).map(([k, o]) => { const own = hasOutfit(k), pl = outfitPlaces(k); return `<div class="item" style="padding:6px;gap:4px;${p.outfit === k && own ? 'outline:4px solid #ffc933;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-pressed="${p.outfit === k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${pl.length ? `<small style="text-align:center;font-size:11px">Pour : ${pl.join(', ')}</small>` : ''}${own ? `<small style="text-align:center;color:#1f8a4c;font-weight:700">Possédée</small>` : `<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= OUTFIT_PRICE ? '' : 'disabled'}>Acheter ${fmt(OUTFIT_PRICE)} $</button>`}</div>`; }).join('')}</div>`;
+    if (customOutfit() && hasPowers(customOutfit())) { const cn = OUTFITS[customOutfit()].name.replace(/^Tenue de /, ''); h += `<div class="item" style="border-width:3px;background:#fff7d6"><b>✨ Apparence avec ta tenue spéciale (${esc(OUTFITS[customOutfit()].name)})</b><small>Tu gardes <b>toujours</b> ses pouvoirs${SAIYAN_FORMS[customOutfit()] ? ' et ses transformations (T)' : ' et son arme spéciale'}, quelle que soit l’apparence choisie.${SAIYAN_FORMS[customOutfit()] ? ' Avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche.' : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ${S.keepLook ? 'alt' : ''}" data-act="keeplook" data-id="0" aria-pressed="${!S.keepLook}">Apparence de ${esc(cn)}</button><button class="btn ${S.keepLook ? '' : 'alt'}" data-act="keeplook" data-id="1" aria-pressed="${!!S.keepLook}">Mon apparence</button></div></div>`; }
     { const cur = customOutfit(); h += `<b>Tenues personnalisées</b><small>Elles remplacent la <b>tenue de base</b> partout où tu la portes (Havrebrume, Base, Plaines, Forêt, Sanctuaire…), et aussi quand il te manque la tenue d’une île. Elles coûtent <b>${fmt(OUTFIT_PRICE)} $</b>, et <b>${fmt(SPECIAL_OUTFIT_PRICE)} $</b> pour les personnages spéciaux dont l’arme a une attaque spéciale (★), et <b>1 500 $</b> pour Goku et Vegeta.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => o2.custom).map(([k, o]) => { const own = hasOutfit(k); return `<div class="item" style="padding:6px;gap:4px;${cur === k ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${outfitWeaponOf(k) ? `<small style="text-align:center;font-size:11px">Arme : ${WEAPONS[outfitWeaponOf(k)].name}${WEAPONS[outfitWeaponOf(k)].special ? ` ★ (${WEAPONS[outfitWeaponOf(k)].special.name}, avec cette tenue)` : ''}</small>` : ''}${own && outfitWeaponOf(k) && !ownsWeapon(outfitWeaponOf(k)) ? `<button class="btn alt" style="padding:3px 6px;font-size:12px" data-act="outfitweapon" data-id="${k}">Prendre l’arme</button>` : ''}${own ? `<button class="btn ${cur === k ? 'alt' : 'green'}" style="padding:4px 8px;font-size:13px" data-act="wearcustom" data-id="${k}">${cur === k ? 'Retirer' : 'Porter'}</button>` : `<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= outfitPrice(k) ? '' : 'disabled'}>Acheter ${fmt(outfitPrice(k))} $</button>`}</div>`; }).join('')}</div>`; }
   } else if (panelOpen === 'account') {
     title.textContent = 'Compte';
@@ -10182,6 +10189,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'outfitweapon') { const wid = outfitWeaponOf(id); if (wid && hasOutfit(id) && !ownsWeapon(wid)) { giveWeapon(wid, 1, 1); toast(`${WEAPONS[wid].name} récupérée !`, '#7ee0a1'); } const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'wearcustom') { S.ssj = 0; S.custom = S.custom === id ? null : id; applyOutfit(wornFor(W)); persist(); const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'pfout' && !hasOutfit(id)) { toast(`Achète d’abord ${OUTFITS[id].name} (${fmt(outfitPrice(id))} $)`, '#ff9a8b'); return; }
+  else if (a === 'keeplook') { S.keepLook = id === '1'; lookApply(true); updateSsjBtn(); toast(S.keepLook ? 'Tu gardes ton apparence (pouvoirs gardés)' : `Apparence de ${OUTFITS[customOutfit()] ? OUTFITS[customOutfit()].name.replace(/^Tenue de /, '') : 'ta tenue spéciale'}`, '#c9bfff'); return; }
   else if (a === 'lookhair') { if (!HAIR_STYLES[id]) return; S.look = Object.assign({}, S.look || {}, {hs: id}); lookApply(true); return; }
   else if (a === 'lookskin') { lookSet('skin', '#' + (+id).toString(16).padStart(6, '0'), true); return; }
   else if (a === 'lookrandom') { const r = () => Math.floor(Math.random() * 0xffffff); const SK = [0xffe0c4, 0xf5c99b, 0xe8b07a, 0xc98a5a, 0x9a6a42, 0x6b4a2e]; const HS = Object.keys(HAIR_STYLES); S.look = {skin: SK[Math.floor(Math.random() * SK.length)], hair: r(), eyes: r(), shirt: r(), pants: r(), arms: Math.random() < 0.5 ? null : r(), gloves: null, hs: HS[Math.floor(Math.random() * HS.length)]}; lookApply(true); return; }
@@ -11241,9 +11249,10 @@ const VERSIONS = [
   ['2.43', 'Sessions publiques : une session est publique dès sa création (avant, il fallait attendre 1 h) — dans Multijoueur, la liste « Sessions publiques » est tout en haut avec un bouton Rejoindre, et le créateur peut rendre sa session privée (code seulement) ou publique'],
   ['2.44', 'Les rois (et Gaspard) voient aussi les sessions privées dans la liste du multijoueur (marquées 🔒) et peuvent les rejoindre d’un bouton, sans le code'],
   ['2.45', 'Personnage personnalisable gratuitement : couleurs de la peau, des cheveux, des yeux, du t-shirt, du pantalon, des manches et des mains (Profil et tenues, ou /personnage), avec des teintes de peau rapides, « Au hasard » et « Couleurs d’origine » — les autres joueurs voient tes couleurs'],
-  ['2.46', '12 coiffures au choix pour ton personnage (courts, frange, mèche, hérissés, longs, queue de cheval, couettes, tresses, chignon, afro, crête, chauve) dans Profil et tenues — gratuites, visibles par les autres joueurs']
+  ['2.46', '12 coiffures au choix pour ton personnage (courts, frange, mèche, hérissés, longs, queue de cheval, couettes, tresses, chignon, afro, crête, chauve) dans Profil et tenues — gratuites, visibles par les autres joueurs'],
+  ['2.47', 'Tenue spéciale (Goku, Vegeta…) en tenue de base : choix dans Profil et tenues entre « Apparence de Goku » et « Mon apparence » — les pouvoirs et les transformations (T) restent dans les deux cas ; avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche']
 ];
-const GAME_VERSION = '2.46'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.47'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
