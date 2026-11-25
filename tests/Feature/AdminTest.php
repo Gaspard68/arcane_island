@@ -149,4 +149,21 @@ class AdminTest extends TestCase
         $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('gold', 0);
         $this->as($bob)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('gift', false);
     }
+
+    public function test_seul_gaspard_supprime_un_compte_sans_mot_de_passe(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $tricheur = $this->player('Tricheur');
+        $this->as($tricheur)->putJson('/api/save', ['save' => ['level' => 999], 'saved_at' => 5])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($alice)->postJson('/api/admin/user/Tricheur/delete')->assertStatus(403); // admin, mais pas Gaspard
+        $this->as($g)->postJson('/api/admin/user/Gaspard/delete')->assertStatus(422); // pas soi-même
+        $this->as($g)->postJson('/api/admin/user/tricheur/delete')->assertOk()->assertJsonPath('pseudo', 'Tricheur');
+        $this->assertDatabaseMissing('users', ['pseudo' => 'Tricheur']);
+        $this->assertSame(0, DB::table('game_saves')->whereNotIn('user_id', DB::table('users')->pluck('id'))->count());
+        $this->as($tricheur)->getJson('/api/me')->assertStatus(401);
+        // le pseudo est libre pour quelqu'un d'autre
+        $this->flushHeaders()->postJson('/api/register', ['pseudo' => 'Tricheur', 'password' => 'nouveau1'])->assertCreated();
+    }
 }

@@ -156,6 +156,24 @@ class AdminController extends Controller
         });
     }
 
+    /** /clear_compte : supprimer définitivement le compte d'un tricheur, sans son mot de passe — seulement Gaspard. Le pseudo redevient libre. */
+    public function destroyAccount(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if ($me->pseudo !== config('services.game.owner')) {
+            return response()->json(['message' => 'Seul '.config('services.game.owner').' peut supprimer un compte.'], 403);
+        }
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'Tu ne peux pas supprimer ton propre compte avec cette commande.'], 422);
+        }
+        $name = $u->pseudo;
+        $this->disconnect($u, 'Ton compte a été supprimé par un admin.');
+        $u->delete(); // partie, amis, objets en vente, etc. sont effacés avec lui
+
+        return response()->json(['ok' => true, 'pseudo' => $name]);
+    }
+
     /** Coupe toutes les connexions d'un joueur et prévient son jeu tout de suite (temps réel). */
     private function disconnect(User $u, string $message): void
     {

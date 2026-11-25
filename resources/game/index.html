@@ -3935,17 +3935,19 @@ function openBillard() {
   if (mgOpen) return; mgOpen = true; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
   const wrap = document.createElement('div'); wrap.id = 'billard';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.6);padding:12px;touch-action:none';
-  wrap.innerHTML = `<div class="card" style="padding:12px;max-width:100%;display:flex;flex-direction:column;gap:8px;align-items:center"><b style="font-size:20px">🎱 Billard</b><small id="bilInfo" style="text-align:center">Tire vers l’arrière depuis la boule blanche, puis relâche pour frapper. Empoche les 7 boules !</small><canvas id="bilCv" width="640" height="340" style="max-width:100%;border-radius:14px;border:3px solid var(--ink);touch-action:none;cursor:crosshair"></canvas><div class="row" style="gap:8px"><button class="btn alt" id="bilReset">Recommencer</button><button class="btn" id="bilClose">Fermer</button></div></div>`;
+  wrap.innerHTML = `<div class="card" style="padding:12px;max-width:100%;display:flex;flex-direction:column;gap:8px;align-items:center"><b style="font-size:20px">🎱 Billard</b><small id="bilInfo" style="text-align:center">Tire vers l’arrière depuis la boule blanche, puis relâche pour frapper. Empoche les 15 boules !</small><canvas id="bilCv" width="640" height="340" style="max-width:100%;border-radius:14px;border:3px solid var(--ink);touch-action:none;cursor:crosshair"></canvas><div class="row" style="gap:8px"><button class="btn alt" id="bilReset">Recommencer</button><button class="btn" id="bilClose">Fermer</button></div></div>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('#bilCv'), x = cv.getContext('2d'), info = wrap.querySelector('#bilInfo');
-  const W2 = 640, H2 = 340, M2 = 30, BR = 10, PR = 17;
+  const W2 = 640, H2 = 340, M2 = 30, BR = 9, PR = 17;
   const pockets = [[M2, M2], [W2 / 2, M2 - 4], [W2 - M2, M2], [M2, H2 - M2], [W2 / 2, H2 - M2 + 4], [W2 - M2, H2 - M2]];
-  const COLS = ['#ffc933', '#2f5fa8', '#d1405a', '#7b3fbf', '#ff8a3d', '#1f8a4c', '#1d1d28'];
+  // 2.24 : les 15 vraies boules — 1 à 7 pleines, 8 noire, 9 à 15 rayées
+  const COLS = ['#ffc933', '#2f5fa8', '#d1405a', '#7b3fbf', '#ff8a3d', '#1f8a4c', '#8b1a1a'];
+  const RACK = [1, 9, 2, 10, 8, 3, 11, 7, 14, 4, 5, 13, 15, 6, 12]; // triangle de 5 rangées, la 8 au milieu
   let balls, shots, aim = null, done = false, raf = 0, last = performance.now();
   const reset = () => {
     balls = [{x: 170, y: H2 / 2, vx: 0, vy: 0, c: '#ffffff', cue: true, in: false}]; let i = 0;
-    for (let r = 0; r < 4 && i < 7; r++) for (let k2 = 0; k2 <= r && i < 7; k2++) balls.push({x: 430 + r * BR * 1.8, y: H2 / 2 + (k2 - r / 2) * BR * 2.1, vx: 0, vy: 0, c: COLS[i++], in: false});
-    shots = 0; done = false; info.textContent = 'Tire vers l’arrière depuis la boule blanche, puis relâche pour frapper. Empoche les 7 boules !';
+    for (let r = 0; r < 5; r++) for (let k2 = 0; k2 <= r; k2++) { const n = RACK[i++]; balls.push({x: 440 + r * BR * 1.78, y: H2 / 2 + (k2 - r / 2) * BR * 2.05, vx: 0, vy: 0, n, c: n === 8 ? '#1d1d28' : COLS[(n - 1) % 8 > 6 ? 0 : (n > 8 ? n - 9 : n - 1)], stripe: n > 8, in: false}); }
+    shots = 0; done = false; info.textContent = 'Tire vers l’arrière depuis la boule blanche, puis relâche pour frapper. Empoche les 15 boules !';
   };
   const moving = () => balls.some(b => !b.in && Math.hypot(b.vx, b.vy) > 2);
   const pos = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W2 / r.width, y: (e.clientY - r.top) * H2 / r.height}; };
@@ -3974,7 +3976,12 @@ function openBillard() {
     x.fillStyle = '#5a3a20'; x.fillRect(0, 0, W2, H2); x.fillStyle = '#1f7a3f'; x.fillRect(M2 - 10, M2 - 10, W2 - 2 * M2 + 20, H2 - 2 * M2 + 20);
     x.strokeStyle = 'rgba(255,255,255,.15)'; x.beginPath(); x.moveTo(170, M2); x.lineTo(170, H2 - M2); x.stroke();
     x.fillStyle = '#0d0b10'; pockets.forEach(([px, py]) => { x.beginPath(); x.arc(px, py, PR, 0, 7); x.fill(); });
-    for (const b of balls) { if (b.in) continue; x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.arc(b.x + 2, b.y + 3, BR, 0, 7); x.fill(); x.fillStyle = b.c; x.beginPath(); x.arc(b.x, b.y, BR, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.arc(b.x - 3, b.y - 3, 3, 0, 7); x.fill(); }
+    for (const b of balls) { if (b.in) continue; x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.arc(b.x + 2, b.y + 3, BR, 0, 7); x.fill();
+      x.save(); x.beginPath(); x.arc(b.x, b.y, BR, 0, 7); x.clip();
+      if (b.stripe) { x.fillStyle = '#ffffff'; x.fillRect(b.x - BR, b.y - BR, BR * 2, BR * 2); x.fillStyle = b.c; x.fillRect(b.x - BR, b.y - BR * 0.55, BR * 2, BR * 1.1); } else { x.fillStyle = b.c; x.fillRect(b.x - BR, b.y - BR, BR * 2, BR * 2); }
+      x.restore();
+      if (b.n) { x.fillStyle = '#ffffff'; x.beginPath(); x.arc(b.x, b.y, BR * 0.48, 0, 7); x.fill(); x.fillStyle = '#1d1d28'; x.font = `bold ${b.n > 9 ? 7 : 8}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(b.n), b.x, b.y + 0.5); }
+      x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.arc(b.x - 3, b.y - 3, 2.5, 0, 7); x.fill(); }
     const c = balls[0];
     if (aim && !c.in) { const dx = c.x - aim.x, dy = c.y - aim.y, d = Math.hypot(dx, dy) || 1, pw = Math.min(d, 220) / 220;
       x.strokeStyle = '#c9a26a'; x.lineWidth = 6; x.beginPath(); x.moveTo(c.x - dx / d * (BR + 6), c.y - dy / d * (BR + 6)); x.lineTo(c.x - dx / d * (BR + 6 + 140 + pw * 60), c.y - dy / d * (BR + 6 + 140 + pw * 60)); x.stroke();
@@ -7698,7 +7705,7 @@ async function adminCommand(c, parts) {
   if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
   const say = (t, col) => log(t, col || '#c9bfff'), err = r => say(apiError(r.data), '#ff9a8b');
   // la durée peut être collée à la commande : /ban_user2h Pseudo
-  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|argent_user|donner_argent|donnerargent|user)/)[1];
+  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|argent_user|donner_argent|donnerargent|clear_compte|user)/)[1];
   try {
     if (cmd === 'user') {
       const p = args[0]; if (!p) return say('Usage : /user Pseudo');
@@ -7734,6 +7741,13 @@ async function adminCommand(c, parts) {
       if (!pseudo || !gold) return say('Usage : /argent_user Pseudo montant [message] — ex. /argent_user Bob 5000 bravo (montant : 5000, 2k, 1m)', '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/money`, {gold, note: note.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${fmt(r.data.gold)} $ envoyés à ${r.data.pseudo}${r.data.online ? ' : il les reçoit tout de suite.' : ' : il les recevra à sa prochaine connexion.'}`, '#7ee0a1');
+    } else if (cmd === 'clear_compte') {
+      if (account !== 'Gaspard') return say('Commande réservée à Gaspard.', '#ff9a8b');
+      const g2 = (parts[0] || '').match(/^\/clear_compte:(.+)$/i), p = (g2 ? [g2[1]] : []).concat(args.map(a => a.replace(/^:/, ''))).filter(Boolean)[0]; // « /clear_compte: Pseudo » et « /clear_compte:Pseudo » marchent aussi
+      if (!p) return say('Usage : /clear_compte Pseudo — supprime définitivement le compte (sans son mot de passe) et libère le pseudo');
+      if (!confirm(`Supprimer définitivement le compte « ${p} » et toute sa partie ? Impossible à annuler.`)) return say('Suppression annulée.');
+      const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/delete`); if (!r.ok) return err(r);
+      say(`Le compte ${r.data.pseudo} est supprimé définitivement. Le pseudo est de nouveau libre.`, '#ffc933');
     } else if (cmd === 'kick_user') {
       const p = args[0]; if (!p) return say('Usage : /kick_user Pseudo [raison]');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/kick`, {reason: args.slice(1).join(' ') || undefined}); if (!r.ok) return err(r);
@@ -7753,10 +7767,10 @@ async function adminCommand(c, parts) {
 function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
   if (!t.startsWith('/')) { log(`${account || 'Invité'} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log('Chat : connexion au multijoueur en cours…', '#9fb0d0'); return; }
-  const parts = t.split(/\s+/), c = norm(parts[0]), rest = parts.slice(1).join(' ');
+  const parts = t.split(/\s+/), c = norm(parts[0]).replace(/:$/, ''), rest = parts.slice(1).join(' ');
   const ok = () => { if (!IS_ADMIN) { log('Commande test réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
-  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent|clear_compte)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
   if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
   if (c === '/emotes' || c === '/emote') { log('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' — /stop pour arrêter (ou bouge).', '#c9bfff'); return; }
@@ -7879,7 +7893,7 @@ function runCommand(raw) {
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
-      L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user' : ''));
+      L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : ''));
     }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
@@ -8899,6 +8913,19 @@ function tryFly() {
 /* =========================================================
    PANNEAUX
    ========================================================= */
+{
+  const inner = renderPanel;
+  renderPanel = function () {
+    const body = $('#panelBody'), kind = panelOpen, saved = {}; let focus = null, sel = null;
+    if (body && body.dataset.kind === kind) body.querySelectorAll('input[id], textarea[id]').forEach(el => { if (el.type !== 'range' && el.type !== 'checkbox' && el.id !== 'cmdIn' && el.value !== '') saved[el.id] = el.value; });
+    const a = document.activeElement; if (a && body && body.contains(a) && a.id) { focus = a.id; try { sel = [a.selectionStart, a.selectionEnd]; } catch (e) {} }
+    inner();
+    if (!body) return;
+    body.dataset.kind = kind || '';
+    Object.entries(saved).forEach(([id, v]) => { const el = document.getElementById(id); if (el && body.contains(el) && el.value === '') el.value = v; }); // seulement les champs revenus vides
+    if (focus) { const el = document.getElementById(focus); if (el && body.contains(el) && document.activeElement !== el) { el.focus({preventScroll: true}); try { if (sel && sel[0] != null) el.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+  };
+}
 function openPanel(kind) {
   sfx(kind === 'chest' ? 'chest' : 'open', 0.1);
   panelOpen = kind; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
@@ -8932,7 +8959,7 @@ function resetAccount() {
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
-function closePanel() { if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; sellAllWAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
+function closePanel() { const pb0 = document.getElementById('panelBody'); if (pb0) pb0.dataset.kind = ''; /* fermer oublie ce qui était tapé */ if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; sellAllWAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
@@ -9114,7 +9141,7 @@ function renderPanel() {
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     }
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user '], ['Supprimer un compte (Gaspard)', '/clear_compte ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
@@ -10399,9 +10426,10 @@ const VERSIONS = [
   ['2.20', 'Maison : dès le niveau 6 (Étage), un escalier dans le salon monte à l’étage : salle de jeux (billard, borne d’arcade, télescope, juke-box, poufs…) et chambre d’amis (lit pour dormir), à décorer comme les autres pièces'],
   ['2.21', 'Dragons montures : leurs attaques spéciales sont animées — souffle qui jaillit de la gueule (tête rejetée puis projetée, ailes déployées), charge ailes repliées, onde de choc en se cabrant, rafale en battant des ailes, éclairs en rugissant'],
   ['2.22', 'Maison : s’asseoir sur les chaises, le canapé, les poufs, les toilettes et s’allonger sur le lit (bouger pour se lever) · billard jouable (vise, tire, empoche les 7 boules, record de coups) · en vol à dos de monture : attaques animées (piqué et boule de feu qui explose au sol), souffle G dirigé vers le sol'],
-  ['2.23', 'Correction : on peut vraiment s’asseoir et s’allonger dans la maison (le bouton apparaît devant chaque meuble : chaises, canapé, lit, poufs, toilettes) · quand on dort, on voit son personnage allongé dans le lit, la pièce s’assombrit et des Z s’envolent']
+  ['2.23', 'Correction : on peut vraiment s’asseoir et s’allonger dans la maison (le bouton apparaît devant chaque meuble : chaises, canapé, lit, poufs, toilettes) · quand on dort, on voit son personnage allongé dans le lit, la pièce s’assombrit et des Z s’envolent'],
+  ['2.24', 'Billard complet : 15 boules numérotées (pleines, rayées et la noire 8) · correction : les champs des panneaux (mot de passe, pseudo…) ne s’effacent plus pendant qu’on tape · /clear_compte Pseudo : Gaspard peut supprimer le compte d’un tricheur sans son mot de passe (le pseudo redevient libre)']
 ];
-const GAME_VERSION = '2.23'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.24'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

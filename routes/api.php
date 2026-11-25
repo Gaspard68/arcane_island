@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/unban', [AdminController::class, 'unban']);
         Route::post('/kick', [AdminController::class, 'kick']);
         Route::post('/money', [AdminController::class, 'giveMoney']);
+        Route::post('/delete', [AdminController::class, 'destroyAccount']);
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
