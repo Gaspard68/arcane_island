@@ -1186,6 +1186,21 @@ QUESTS.archimage = {name: 'Le Sceptre de l’Archimage', desc: 'Vaincre 2 Archim
 Object.assign(MINIGAMES, {runesjumelles: {name: 'Runes jumelles', type: 'pairs', color: '#b48cff'}, constellation: {name: 'Constellation', type: 'dots', color: '#ffe27a'}});
 QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
 delete QUESTS.grimoire; // 2.13 : le Grimoire du Néant ne s'obtient plus que par commande (/grimoire, réservée aux admins)
+/* 2.14 : 5 nouveaux types d'armes — fouet, boomerang, hallebarde, nunchaku, bombes */
+const NEW_TYPES_2_14 = {
+  fouet: {name: 'Fouet de cuir', type: 'melee', icon: 'whip', dmg: 16, range: 5.4, arc: 0.55, cd: 0.5, color: 0x8b5a2b, uni: 'origine', price: 350},
+  fouet_flammes: {name: 'Fouet de flammes', type: 'melee', icon: 'whip', dmg: 72, range: 6.2, arc: 0.6, cd: 0.45, color: 0xff6a1a, glow: true, uni: 'origine', price: 4200},
+  boomerang: {name: 'Boomerang', type: 'boomerang', icon: 'boomerang', dmg: 15, cd: 0.9, speed: 20, range: 11, color: 0xc98a3a, uni: 'origine', price: 400, effect: 'pierce'},
+  boomerang_lunaire: {name: 'Boomerang lunaire', type: 'boomerang', icon: 'boomerang', dmg: 66, cd: 0.8, speed: 24, range: 14, color: 0xc9bfff, glow: true, uni: 'origine', price: 4600, effect: 'pierce'},
+  hallebarde: {name: 'Hallebarde', type: 'melee', icon: 'halberd', dmg: 30, range: 4.4, arc: 1.7, cd: 0.85, color: 0xc9cfda, uni: 'origine', price: 600},
+  hallebarde_royale: {name: 'Hallebarde royale', type: 'melee', icon: 'halberd', dmg: 125, range: 4.8, arc: 1.9, cd: 0.8, color: 0xffc933, glow: true, uni: 'origine', price: 6200},
+  nunchaku: {name: 'Nunchaku', type: 'melee', icon: 'nunchaku', dmg: 7, range: 2.3, arc: 3.2, cd: 0.2, color: 0x8b5a2b, uni: 'origine', price: 300},
+  nunchaku_dragon: {name: 'Nunchaku du dragon', type: 'melee', icon: 'nunchaku', dmg: 31, range: 2.6, arc: 3.6, cd: 0.18, color: 0xff4d5e, glow: true, uni: 'origine', price: 3900},
+  bombes: {name: 'Bombes', type: 'bomb', icon: 'bomb', dmg: 22, cd: 1.1, speed: 13, radius: 3.5, color: 0x3a3a42, uni: 'origine', price: 500},
+  bombes_plasma: {name: 'Bombes à plasma', type: 'bomb', icon: 'bomb', dmg: 92, cd: 1.0, speed: 15, radius: 4.6, color: 0x5ff0ff, glow: true, uni: 'origine', price: 6800}
+};
+Object.assign(WEAPONS, NEW_TYPES_2_14);
+const isRanged = w => w.type === 'bow' || w.type === 'boomerang' || w.type === 'bomb';
 const ICONS = {
   disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
@@ -1196,6 +1211,11 @@ const ICONS = {
   bow:'<path d="M6 3c8 3 8 15 0 18"/><path d="M6 3v18"/><path d="M4 12h16"/><path d="M17 9l3 3-3 3"/>',
   staff:'<path d="M4 20L15 9"/><circle cx="17.5" cy="6.5" r="3"/><path d="M17.5 1.5v1"/><path d="M22.5 6.5h-1"/>',
   book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><circle cx="12" cy="10" r="2.5"/>',
+  whip:'<path d="M4 20l4-4"/><path d="M8 16c4-1 6-5 4-8s-6-2-5 2 6 5 10 3"/>',
+  boomerang:'<path d="M4 18L12 4l2 3-6 10z"/><path d="M12 4l8 14-3 1-6-9"/>',
+  halberd:'<path d="M5 21L17 9"/><path d="M15 3c4 1 6 3 6 6l-4 2-4-4z"/><path d="M17 3l2-2"/>',
+  nunchaku:'<path d="M4 9l4-6"/><path d="M8 3c3 2 6 4 8 8"/><path d="M16 11l2 9"/>',
+  bomb:'<circle cx="11" cy="14" r="7"/><path d="M15 8l3-3"/><path d="M19 2l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>',
   potion:'<path d="M9 3h6"/><path d="M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7 15h10"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
@@ -1430,6 +1450,19 @@ function walkAnim(h, t, amt) {
   h.legL.rotation.x = s; h.legR.rotation.x = -s; h.armL.rotation.x = -s * 0.8;
 }
 /* Armes tenues en main : chaque arme a sa prise (rotation du poignet au repos et pendant le coup) */
+function makeBoomMesh(color, glow) {
+  const g = new THREE.Group(), m = M(color, glow ? {basic: true} : undefined);
+  [-1, 1].forEach(k => { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.14), m); arm.position.set(k * 0.2, 0, 0.1); arm.rotation.y = k * 0.55; arm.castShadow = true; g.add(arm); });
+  if (glow) { const gs = glowSprite(color, 0.7); g.add(gs); }
+  return g;
+}
+function makeBombMesh(color, glow) {
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), M(color, glow ? {basic: true} : {shininess: 90})); body.castShadow = true; g.add(body);
+  const cap = CYL(0.06, 0.07, 0.07, 0x8a8a96, 8); cap.position.y = 0.2; g.add(cap);
+  const fuse = CYL(0.012, 0.012, 0.14, 0xd9c9a8, 5); fuse.position.set(0.03, 0.29, 0); fuse.rotation.z = -0.4; g.add(fuse);
+  const spark = glowSprite(glow ? color : 0xffb030, 0.35); spark.position.set(0.06, 0.36, 0); g.add(spark);
+  return g;
+}
 function makeWeaponMesh(id) {
   const w = WEAPONS[id], nm = norm(w.name), out = new THREE.Group(), g = new THREE.Group(); out.add(g);
   const gl = w.glow ? {basic: true} : undefined, dark = 0x3a2a1a, leather = 0x6b4a2e, steel = 0xc9cfda, gold = 0xffc933;
@@ -1488,6 +1521,29 @@ function makeWeaponMesh(id) {
     for (let i = 0; i < 5; i++) add(CYL(0.06, 0.06, 0.04, i % 2 ? gold : 0x3a2a1a, 8), 0, 0.2 + i * 0.32, 0);
     for (let k = 0; k < 3; k++) { const pr = add(mesh(new THREE.ConeGeometry(0.03, 0.32, 5), gold), Math.cos(k * 2.1) * 0.1, 1.98, Math.sin(k * 2.1) * 0.1); pr.rotation.set(Math.sin(k * 2.1) * 0.5, 0, -Math.cos(k * 2.1) * 0.5); }
     const orb = add(SPH(0.17, w.color, {basic: true}, 12, 8), 0, 2.1, 0); add(glowSprite(w.color, 0.8), 0, 2.1, 0); ud.tip = orb;
+  } else if (w.icon === 'whip') {
+    ud.kind = 'sword'; ud.rest = 0.55; ud.strike = 2.65;
+    add(CYL(0.045, 0.05, 0.38, leather, 8), 0, 0.05, 0); add(CYL(0.06, 0.06, 0.05, w.glow ? w.color : dark, 8), 0, 0.26, 0);
+    for (let i = 0; i < 9; i++) { const a = i * 0.16, seg = add(CYL(0.028 - i * 0.002, 0.03 - i * 0.002, 0.2, w.color, 6, gl), Math.sin(a) * 0.35 * (i / 9), 0.38 + i * 0.17, -Math.sin(i * 0.4) * 0.08 * i); seg.rotation.z = -a * 0.6; }
+  } else if (w.icon === 'halberd') {
+    ud.kind = 'spear'; ud.rest = Math.PI / 2 + 0.15; ud.strike = 2.95; g.position.y = -0.95;
+    add(CYL(0.035, 0.04, 2.5, leather, 7), 0, 1.0, 0);
+    const ax = new THREE.Shape(); ax.moveTo(0, -0.22); ax.quadraticCurveTo(0.32, -0.3, 0.42, -0.05); ax.quadraticCurveTo(0.44, 0.2, 0.3, 0.32); ax.quadraticCurveTo(0.16, 0.12, 0, 0.18); ax.lineTo(0, -0.22);
+    const blade = add(new THREE.Mesh(new THREE.ExtrudeGeometry(ax, {depth: 0.04, bevelEnabled: false}), M(w.color, gl)), 0.03, 2.0, -0.02); blade.castShadow = true;
+    add(mesh(new THREE.ConeGeometry(0.07, 0.4, 4), w.color, gl), 0, 2.42, 0).scale.z = 0.35;
+    const hook = add(mesh(new THREE.ConeGeometry(0.05, 0.24, 4), steel), -0.12, 2.02, 0); hook.rotation.z = Math.PI / 2;
+    add(CYL(0.05, 0.05, 0.08, dark, 7), 0, 1.86, 0);
+  } else if (w.icon === 'nunchaku') {
+    ud.kind = 'sword'; ud.rest = 0.55; ud.strike = 2.65;
+    add(CYL(0.05, 0.05, 0.5, w.color, 8, gl), 0, 0.1, 0); [0.0, 0.32].forEach(y => add(CYL(0.056, 0.056, 0.04, dark, 8), 0, y, 0));
+    for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 4, 8), M(0xc9cfda)), 0, 0.4 + i * 0.05, 0);
+    const b2 = add(CYL(0.05, 0.05, 0.5, w.color, 8, gl), 0.18, 0.75, 0); b2.rotation.z = -0.5;
+  } else if (w.icon === 'boomerang') {
+    ud.kind = 'axe'; ud.rest = 0.3; ud.strike = 1.4;
+    const bm = makeBoomMesh(w.color, w.glow); bm.rotation.x = Math.PI / 2; add(bm, 0, 0.25, 0.05);
+  } else if (w.icon === 'bomb') {
+    ud.kind = 'axe'; ud.rest = 0.3; ud.strike = 1.4;
+    add(makeBombMesh(w.color, w.glow), 0, 0.2, 0.05);
   } else if (w.icon === 'fist') {
     ud.kind = 'axe'; ud.rest = 0.3; ud.strike = 1.6;
     add(B(0.36, 0.34, 0.36, w.color), 0, 0.02, 0); add(B(0.38, 0.1, 0.38, 0x1d1d28), 0, -0.18, 0);
@@ -7550,7 +7606,11 @@ function atkStyle(w) {
   if (w.type === 'staff') return 'staff';
   if (w.type === 'bow') return /pistolet|fusil|canon|tromblon|arbalete|sarbacane|harpon|blaster/.test(nm) ? 'gun' : 'bow';
   if (w.icon === 'axe' || w.icon === 'pick' || w.icon === 'shovel') return 'chop';
-  if (w.icon === 'spear') return 'thrust';
+  if (w.icon === 'nunchaku') { player.combo = ((player.combo || 0) + 1) % 2; return player.combo ? 'slashL' : 'slashR'; }
+  if (w.icon === 'spear' || w.icon === 'whip') return 'thrust';
+  if (w.icon === 'halberd') return 'chop';
+  if (w.type === 'bomb') return 'overhead';
+  if (w.type === 'boomerang') return 'slashR';
   player.combo = (time - (player.lastAtk || -9) < 0.85) ? ((player.combo || 0) + 1) % 3 : 0;
   return ['slashR', 'slashL', 'overhead'][player.combo];
 }
@@ -7600,6 +7660,10 @@ function releaseAttack(id, w, style) {
     if (hits) { hitStop = Math.max(hitStop, style === 'chop' ? 0.075 : 0.045); camShake = Math.max(camShake, 0.12 + hits * 0.03); }
   } else {
     const y0 = 1.45 + (player.riding ? 1 : 0), start = player.pos.clone().add(new THREE.Vector3(0, y0, 0)).addScaledVector(f, 0.9);
+    if (w.type === 'boomerang') { const bm = makeBoomMesh(w.color, w.glow); bm.scale.setScalar(1.4); bm.position.copy(start); scene.add(bm); if (weaponMesh) weaponMesh.visible = false;
+      projectiles.push({mesh: bm, vel: f.clone().multiplyScalar(w.speed), life: 8, w, id, hit: new Set(), kind: 'boom', t: 0, out: w.range / w.speed, speed: w.speed, col: w.color}); return; }
+    if (w.type === 'bomb') { const bb = makeBombMesh(w.color, w.glow); bb.scale.setScalar(1.3); bb.position.copy(start); scene.add(bb);
+      projectiles.push({mesh: bb, vel: f.clone().multiplyScalar(w.speed).add(new THREE.Vector3(0, 7.5, 0)), life: 3, w, id, hit: new Set(), kind: 'bomb', col: w.color}); return; }
     let m;
     if (style === 'staff') m = makeOrb(w.color);
     else if (style === 'gun' && /arbalete|sarbacane|harpon/.test(norm(w.name))) { m = makeArrow(w.color, w.glow); if (/harpon/.test(norm(w.name))) m.scale.setScalar(1.3); if (/sarbacane/.test(norm(w.name))) m.scale.setScalar(0.6); puff(start.x, start.z, 0xe0e0e0); }
@@ -7781,6 +7845,30 @@ function muzzleFlash(pos, f) {
 function staffCharge(color) {
   const sp = glowSprite(color, 0.2), host = (weaponMesh && weaponMesh.userData.tip) || P.hand; host.add(sp); sp.position.set(0, 0, 0);
   fxs.push({mesh: sp, mat: sp.material, life: ATK_DUR.staff * ATK_HIT.staff, max: ATK_DUR.staff * ATK_HIT.staff, upd: p => { sp.scale.setScalar(0.3 + p * 1.6); sp.material.opacity = 0.6 + p * 0.4; if (p >= 0.99 && sp.parent) sp.parent.remove(sp); }});
+}
+// boomerang : part tout droit, puis revient dans la main en touchant encore les monstres au retour
+function boomTick(p, dt) {
+  p.t += dt; p.mesh.rotation.y += dt * 24;
+  if (!p.back && p.t >= p.out) { p.back = true; p.hit.clear(); }
+  if (p.back) {
+    const to = new THREE.Vector3(player.pos.x, p.mesh.position.y, player.pos.z).sub(p.mesh.position), d = to.length();
+    if (d < 1.3) { p.life = 0; p.silent = true; sfx('chest', 0.05); } else p.vel.copy(to.normalize().multiplyScalar(p.speed * 1.2));
+  }
+  if (p.life <= 0 && !p.silent) p.silent = true;
+}
+// bombe : vole en cloche, puis explose au sol (ou sur un monstre) et touche tout ce qui est autour
+function bombTick(p, dt) {
+  p.vel.y -= 20 * dt; p.mesh.rotation.x += dt * 6;
+  let touch = p.mesh.position.y <= 0.3 || p.life <= 0.02;
+  if (!touch) for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - p.mesh.position.x, e.pos.z - p.mesh.position.z) < 0.7 * e.def.size + 0.3 && p.mesh.position.y < 1.6 + e.def.size) { touch = true; break; }
+  if (!touch) return;
+  p.life = 0; const c = p.mesh.position, R0 = p.w.radius || 3.5, col = p.w.glow ? p.w.color : 0xff8a3d;
+  spRing(c.x, c.z, R0, col, 0.45); spRing(c.x, c.z, R0 * 0.55, 0xfff2b0, 0.3);
+  for (let k = 0; k < 10; k++) puff(c.x + (Math.random() - 0.5) * R0, c.z + (Math.random() - 0.5) * R0, k % 2 ? 0x6a6a72 : 0x9a8a80);
+  const fl = glowSprite(col, R0 * 1.4); fl.position.set(c.x, 0.8, c.z); scene.add(fl); fxs.push({mesh: fl, mat: fl.material, life: 0.35, max: 0.35, upd: q => { fl.material.opacity = 1 - q; fl.scale.setScalar(R0 * (1.2 + q)); }});
+  sfx('heavy'); camShake = Math.max(camShake, 0.25); hitStop = Math.max(hitStop, 0.05);
+  for (const e of enemies) { if (e.dead) continue; const dx = e.pos.x - c.x, dz = e.pos.z - c.z; if (Math.hypot(dx, dz) < R0 + 0.6 * e.def.size) hitEnemy(e, p.w, p.id, new THREE.Vector3(dx, 0, dz).normalize()); }
+  for (const o of oreNodes) if (o.respawn <= 0 && Math.hypot(o.pos.x - c.x, o.pos.z - c.z) < R0) mineOre(o);
 }
 function projImpact(pos, color) { const s2 = glowSprite(color, 0.6); s2.position.copy(pos); scene.add(s2); fxs.push({mesh: s2, mat: s2.material, life: 0.2, max: 0.2, upd: p => { s2.scale.setScalar(0.6 + p * 2.2); s2.material.opacity = 1 - p; }}); }
 function hitEnemy(e, w, wid, dir, mult, flat) {
@@ -8570,7 +8658,7 @@ function renderPanel() {
     for (const [id, w] of Object.entries(WEAPONS)) {
       if (w.quest || w.treasure || (w.uni !== uni && w.uni !== 'all')) continue;
       const own = S.weapons.includes(id);
-      h += `<div class="item"><b>${w.name}${own ? ' · niv ' + wLevel(id) : ''}</b><small>${w.type === 'bow' ? 'À distance' : 'Corps à corps'} · ${w.dmg} dégâts au niv 1${w.effect === 'pull' ? ' · attire' : ''}</small>${own ? `<small>Vos exemplaires : ${copiesHtml(id)}</small>` : ''}<div>${costHtml(w.price, w.ore)}</div><button class="btn" data-act="buy" data-id="${id}" ${canPay(w.price, w.ore) ? '' : 'disabled'}>${own ? 'Acheter un exemplaire' : 'Acheter'}</button>${own ? combineBtns(id) : ''}</div>`;
+      h += `<div class="item"><b>${w.name}${own ? ' · niv ' + wLevel(id) : ''}</b><small>${w.type === 'bomb' ? 'Bombes (explosion)' : w.type === 'boomerang' ? 'Boomerang (revient)' : isRanged(w) ? 'À distance' : 'Corps à corps'} · ${w.dmg} dégâts au niv 1${w.effect === 'pull' ? ' · attire' : ''}</small>${own ? `<small>Vos exemplaires : ${copiesHtml(id)}</small>` : ''}<div>${costHtml(w.price, w.ore)}</div><button class="btn" data-act="buy" data-id="${id}" ${canPay(w.price, w.ore) ? '' : 'disabled'}>${own ? 'Acheter un exemplaire' : 'Acheter'}</button>${own ? combineBtns(id) : ''}</div>`;
     }
     h += '</div>';
   } else if (panelOpen === 'enchant') {
@@ -9741,6 +9829,8 @@ function update(dt) {
   // projectiles
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i]; p.life -= dt; p.mesh.position.addScaledVector(p.vel, dt);
+    if (p.kind === 'bomb') { bombTick(p, dt); if (p.life <= 0) { scene.remove(p.mesh); projectiles.splice(i, 1); } continue; }
+    if (p.kind === 'boom') boomTick(p, dt);
     if (p.kind === 'staff') { p.mesh.children[1].rotation.x += dt * 6; p.mesh.children[1].rotation.y += dt * 4; p.mesh.children.forEach(c => { if (c.userData.orbit !== undefined) { const a = time * 12 + c.userData.orbit * 2.1; c.position.set(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0); } }); p.trailT -= dt; if (p.trailT <= 0) { p.trailT = 0.025; const tp = glowSprite(p.col, 0.45); tp.position.copy(p.mesh.position); scene.add(tp); fxs.push({mesh: tp, mat: tp.material, life: 0.3, max: 0.3, upd: q => { tp.material.opacity = 0.8 * (1 - q); tp.scale.setScalar(0.45 * (1 - q * 0.6)); }}); } }
     else if (!p.kind) p.mesh.rotation.x += dt * 8;
     const wasAlive = p.life > 0;
@@ -9751,7 +9841,7 @@ function update(dt) {
       if (Math.hypot(ddx, ddz) < 0.8 * e.def.size + 0.3) { p.hit.add(e); if (p.sp) spHit(e, p.sp.dmg, p.sp.fx, p.vel.clone().normalize()); else hitEnemy(e, p.w, p.id, p.vel.clone().normalize()); if (p.w.effect !== 'pierce' && p.w.effect !== 'wave') { p.life = 0; break; } }
     }
     if (!p.sp) for (const o of oreNodes) if (o.respawn <= 0 && o.pos.distanceTo(p.mesh.position) < 1.3 && p.life > 0) { mineOre(o); p.life = 0; }
-    if (p.life <= 0) { if (p.kind && wasAlive !== undefined) projImpact(p.mesh.position, p.kind === 'bow' ? 0xfff2d6 : p.col || 0xffffff); scene.remove(p.mesh); projectiles.splice(i, 1); }
+    if (p.life <= 0) { if (p.kind === 'boom' && weaponMesh) weaponMesh.visible = true; if (p.kind && wasAlive !== undefined && !p.silent) projImpact(p.mesh.position, p.kind === 'bow' ? 0xfff2d6 : p.col || 0xffffff); scene.remove(p.mesh); projectiles.splice(i, 1); }
   }
   // effets
   for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.life -= dt; if (f.upd) f.upd(clamp(1 - f.life / f.max, 0, 1)); else { f.mat.opacity = 0.7 * f.life / f.max; f.mesh.scale.setScalar(1 + (1 - f.life / f.max) * 0.25); } if (f.life <= 0) { scene.remove(f.mesh); fxs.splice(i, 1); } }
@@ -9997,9 +10087,10 @@ const VERSIONS = [
   ['2.10', 'Commandes test réservées aux admins : cachées (panneau Commandes, raccourcis du chat, /aide) et bloquées pour les autres joueurs'],
   ['2.11', 'Administration : /argent_user Pseudo montant pour donner de l’argent à un joueur (reçu tout de suite, ou à sa prochaine connexion)'],
   ['2.12', 'Animaux refaits en vrais modèles 3D animés (marche, galop, repos) : loups, fennec, chameau, pégase (avec ailes), licorne (avec corne), cerf astral et chiens — modèles libres de Quaternius (CC0). Dragons, méduses et fantômes inchangés'],
-  ['2.13', 'Compte : changer de pseudo · emotes pour tous (/dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh, /stop) · un mini-boss dans le dernier monde de chaque île · Grimoire du Néant seulement par commande (/grimoire) · Disque 2 fois plus rare dans les trésors · forge plus simple · une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs partout']
+  ['2.13', 'Compte : changer de pseudo · emotes pour tous (/dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh, /stop) · un mini-boss dans le dernier monde de chaque île · Grimoire du Néant seulement par commande (/grimoire) · Disque 2 fois plus rare dans les trésors · forge plus simple · une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs partout'],
+  ['2.14', '5 nouveaux types d’armes à la forge de Havrebrume : fouet (très longue portée), boomerang (revient et touche 2 fois), hallebarde (grande portée, large), nunchaku (coups très rapides tout autour) et bombes (explosent en zone) — 2 modèles de chaque']
 ];
-const GAME_VERSION = '2.13'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.14'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
