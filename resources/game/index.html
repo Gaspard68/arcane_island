@@ -9244,7 +9244,7 @@ function hurtPlayer(dmg, src) {
 function die() {
   if (godOn()) { S.hp = maxHp(); return; }
   if (player.dying) return; player.dying = true; sfx('die');
-  S.hp = 0; const lost = Math.floor(S.gold * 0.1); S.gold -= lost;
+  S.hp = 0; const lost = Math.floor(S.gold * 0.05); S.gold -= lost; // 2.55 : 5 % de l'argent perdu à la mort (avant : 10 %)
   let home = UNIVERSES[W.uni].hub; if (!outfitOk(WORLDS[home])) home = 'hub_origine';
   travel(home, 'center', `Vous êtes tombé… (−${fmt(lost)} $)`, () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; });
 }
@@ -11484,9 +11484,10 @@ const VERSIONS = [
   ['2.51', 'Île de départ : les 3 grands panneaux affichent les classements des 6 meilleurs joueurs (force, argent, niveau), sans les comptes rois · des animaux de base paisibles s’y promènent et n’attaquent jamais'],
   ['2.52', 'Mode spectateur des rois : le roi joue pour le joueur observé — attaquer, sauter, parler/apprivoiser (E), potion, armes, monture, voler, attaque spéciale, transformation, et tous les boutons des fenêtres (tenues, ventes, montures, sac…) — avec la partie du joueur affichée ; chez le joueur, les actions se font sans qu’aucune fenêtre ne s’ouvre'],
   ['2.53', 'Tableau des comptes : bouton ⭐ Niveaux (donner de 1 à 100 niveaux) et bouton 🐾 Animal (offrir n’importe quel animal, jusqu’à 20 d’un coup, avec un message)'],
-  ['2.54', 'Mode spectateur des rois : le roi voit aussi les fenêtres du joueur observé (sac, quêtes, écurie, boutiques, profil…) — quand le joueur en ouvre ou en ferme une, la même s’ouvre ou se ferme chez le roi, avec la partie du joueur']
+  ['2.54', 'Mode spectateur des rois : le roi voit aussi les fenêtres du joueur observé (sac, quêtes, écurie, boutiques, profil…) — quand le joueur en ouvre ou en ferme une, la même s’ouvre ou se ferme chez le roi, avec la partie du joueur'],
+  ['2.55', 'Mourir ne fait plus perdre que 5 % de son argent (au lieu de 10 %)']
 ];
-const GAME_VERSION = '2.54'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.55'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
