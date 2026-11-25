@@ -5733,6 +5733,36 @@ function dragonMountAnim(D, t, moving, fly) {
   const flap = fly ? Math.sin(t * 4.2) : 0;
   D.wings.forEach(W2 => { const s2 = W2.s; W2.sh.rotation.z = fly ? s2 * flap * 0.75 : s2 * 0.55; W2.sh.rotation.y = fly ? -s2 * 0.1 : -s2 * 0.95; W2.sh.rotation.x = fly ? 0 : 0.25; W2.fo.rotation.y = fly ? s2 * flap * 0.15 : s2 * 0.75; W2.fo.rotation.z = fly ? -s2 * flap * 0.35 : -s2 * 0.25; });
   D.eyes.forEach(g => g.material.opacity = 0.7 + Math.sin(t * 3) * 0.2);
+  if (D.sp) dragonSpecialPose(D, t);
+}
+/* 2.21 : animations des attaques spéciales des dragons montures (souffle, charge, onde de choc, rafale, éclairs, soin…) */
+const DRG_SP_DUR = {breath: 1.15, charge: 0.7, shock: 1.0, volley: 0.8, bolt: 1.0, heal: 1.1, pull: 1.0};
+function dragonSpecial(D, sp) { D.sp = {type: sp.type, color: sp.color, t: 0, last: null, emitT: 0, dur: DRG_SP_DUR[sp.type] || 0.9, r: sp.r || 10}; }
+function dragonSpecialPose(D, t) {
+  const A = D.sp; const dt = A.last == null ? 0 : Math.min(0.05, Math.max(0, t - A.last)); A.last = t; A.t += dt;
+  const p = Math.min(1, A.t / A.dur), sm = x => x * x * (3 - 2 * x), up = sm(Math.min(1, p / 0.25)), down = p > 0.8 ? sm((p - 0.8) / 0.2) : 0, k = up * (1 - down);
+  const neck = (x, y) => D.neckBones.forEach((bi, i) => { D.bones[bi].rotation.x += x * (0.6 + i * 0.15); D.bones[bi].rotation.y += (y || 0) * (i / D.neckBones.length); });
+  const wings = (spread, beat) => D.wings.forEach(W2 => { const s2 = W2.s; W2.sh.rotation.z = s2 * (0.25 + spread * 0.5 + beat); W2.sh.rotation.y = -s2 * (0.95 - spread * 0.85); W2.fo.rotation.y = s2 * (0.75 - spread * 0.6); });
+  let rear = 0;
+  if (A.type === 'breath') { // recule la tête, puis la projette en avant, gueule grande ouverte, ailes déployées
+    const wind = p < 0.25 ? sm(p / 0.25) : 0, thrust = p >= 0.25 ? k : 0;
+    neck(-0.12 * wind + 0.1 * thrust); D.jaw.rotation.x = 0.15 * wind + 0.7 * thrust; wings(k, 0); rear = -0.12 * wind + 0.05 * thrust;
+    if (p > 0.25 && p < 0.85) { A.emitT -= dt; while (A.emitT <= 0) { A.emitT += 0.012; dragonBreathPuff(D, A); } }
+  } else if (A.type === 'charge') { neck(0.12 * k); wings(-0.3 * k, 0); D.jaw.rotation.x = 0.35 * k; rear = 0.12 * k; } // ailes repliées, tête basse, il fonce
+  else if (A.type === 'shock') { const rise = p < 0.55 ? sm(p / 0.55) : 1 - sm((p - 0.55) / 0.45); rear = -0.45 * rise; wings(rise, Math.sin(A.t * 20) * 0.25 * rise); D.jaw.rotation.x = 0.5 * rise; neck(-0.1 * rise); } // se cabre puis frappe le sol
+  else if (A.type === 'volley') { wings(k, Math.sin(A.t * 26) * 0.5 * k); D.jaw.rotation.x = 0.55 * k; neck(0.06 * k); }
+  else if (A.type === 'bolt') { neck(-0.2 * k); D.jaw.rotation.x = 0.75 * k; wings(k * 0.8, 0); D.eyes.forEach(g => { g.material.opacity = 1; g.scale.setScalar(1 + k * 1.5); }); } // rugit vers le ciel
+  else { wings(k, Math.sin(A.t * 9) * 0.35 * k); neck(-0.08 * k); D.jaw.rotation.x = 0.3 * k; rear = -0.15 * k; }
+  D.root.rotation.x = rear;
+  if (p >= 1) { D.sp = null; D.root.rotation.x = 0; D.jaw.rotation.x = 0; D.eyes.forEach(g => g.scale.setScalar(1)); }
+}
+// une bouffée du souffle : sort de la gueule et file droit devant
+function dragonBreathPuff(D, A) {
+  const from = new THREE.Vector3(); D.muzzle.getWorldPosition(from);
+  const dir = forward(), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: Math.random() < 0.25 ? 0xfff2b0 : Math.random() < 0.55 ? A.color : new THREE.Color(A.color).lerp(new THREE.Color(0xff2a00), 0.45).getHex(), transparent: true, depthWrite: false})); sp2.position.copy(from); scene.add(sp2);
+  const side = new THREE.Vector3(dir.z, 0, -dir.x), spread = (Math.random() - 0.5) * 0.35, rise = (Math.random() - 0.3) * 0.25;
+  const vel = dir.clone().multiplyScalar(A.r * 2.2).addScaledVector(side, spread * A.r * 2).add(new THREE.Vector3(0, rise * 6 - 1.5, 0)), life = 0.42;
+  fxs.push({mesh: sp2, mat: sp2.material, life, max: life, upd: q => { sp2.position.copy(from).addScaledVector(vel, q * life); sp2.scale.setScalar((1.2 + q * 4.2) * Math.max(1, A.r / 10)); sp2.material.opacity = Math.min(1, 1.25 * (1 - q)); }});
 }
 // île géante et volcanique du dragon
 function buildDragonIsland(rand) {
@@ -7070,7 +7100,7 @@ function setRiding(on) {
     if (mountBoxIndex(m.uid) >= boxCount()) { toast('Cette monture est dans une boîte VIP verrouillée — tapez /vip'); P.g.position.y = 0; updateFlyBtn(); return; }
     if (m.type === 'dragon_ancien') { // le vrai modèle du Dragon Ancien, en plus petit
       const Dm = buildDragonModel(), g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g);
-      mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type};
+      g.userData.dragon = Dm; mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type};
     } else {
     const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g);
     mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type};
@@ -7142,6 +7172,7 @@ function mountSpecial() {
   if ((IS_TOUCH || !mouse.active) && !fpv) { const t = nearestEnemy(14); if (t) { player.rot = Math.atan2(t.pos.x - px, t.pos.z - pz); f.copy(forward()); } }
   const alive = enemies.filter(e => !e.dead);
   const dirTo = e => new THREE.Vector3(e.pos.x - px, 0, e.pos.z - pz).normalize();
+  const DR = player.riding && mountObj && mountObj.g.userData.dragon; if (DR) dragonSpecial(DR, sp); // 2.21 : le dragon s'anime
   if (sp.type === 'shock' || sp.type === 'heal') {
     if (sp.r) { spRing(px, pz, sp.r, sp.color, 0.45); alive.forEach(e => { if (e.pos.distanceTo(player.pos) < sp.r + 0.6 * e.def.size) spHit(e, base, sp.fx, dirTo(e)); }); }
   } else if (sp.type === 'pull') {
@@ -7150,8 +7181,9 @@ function mountSpecial() {
   } else if (sp.type === 'breath') {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(sp.r * 0.55, sp.r, 14, 1, true), new THREE.MeshBasicMaterial({color: sp.color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false}));
     const g = new THREE.Group(); cone.rotation.x = -Math.PI / 2; cone.position.z = sp.r / 2; g.add(cone);
-    g.position.set(px, 1.4, pz); g.rotation.y = player.rot; scene.add(g);
-    fxs.push({mesh: g, mat: cone.material, life: 0.45, max: 0.45, upd: p => { cone.material.opacity = 0.6 * (1 - p); g.scale.setScalar(0.6 + p * 0.5); }});
+    if (DR) { const mz = new THREE.Vector3(); playerGroup.updateMatrixWorld(true); DR.muzzle.getWorldPosition(mz); g.position.set(mz.x, Math.max(1, mz.y - 0.6), mz.z); cone.material.opacity = 0.35; } else g.position.set(px, 1.4, pz);
+    g.rotation.y = player.rot; scene.add(g);
+    fxs.push({mesh: g, mat: cone.material, life: DR ? 0.9 : 0.45, max: DR ? 0.9 : 0.45, upd: p => { cone.material.opacity = 0.6 * (1 - p); g.scale.setScalar(0.6 + p * 0.5); }});
     alive.forEach(e => { const dx = e.pos.x - px, dz = e.pos.z - pz, d = Math.hypot(dx, dz); let da = Math.atan2(dx, dz) - player.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); if (d < sp.r + 0.6 * e.def.size && (Math.abs(da) < 0.65 || d < 1.6)) spHit(e, base, sp.fx, f); });
   } else if (sp.type === 'charge') {
     player.dash = {t: 0.38, dir: f.clone(), hit: new Set(), dmg: base, fx: sp.fx, color: sp.color};
@@ -10253,9 +10285,10 @@ const VERSIONS = [
   ['2.17', 'Nuages qui dérivent dans le ciel (avec leur ombre au sol) · 1re personne : « ; » lève la tête et « , » la baisse · les PNJ laissent plus de temps pour lire (selon la longueur de la phrase, touche pour fermer)'],
   ['2.18', 'Grande mine beaucoup plus fluide, surtout sur mobile : décor fixe regroupé (des milliers d’objets deviennent une dizaine), moins de lumières et de détails sur téléphone'],
   ['2.19', 'Mobile : en 1re personne, glisse le doigt sur l’écran pour lever, baisser la tête et regarder autour (et tourner la caméra en vue du dragon) · on peut survoler la Grande mine à dos de monture volante'],
-  ['2.20', 'Maison : dès le niveau 6 (Étage), un escalier dans le salon monte à l’étage : salle de jeux (billard, borne d’arcade, télescope, juke-box, poufs…) et chambre d’amis (lit pour dormir), à décorer comme les autres pièces']
+  ['2.20', 'Maison : dès le niveau 6 (Étage), un escalier dans le salon monte à l’étage : salle de jeux (billard, borne d’arcade, télescope, juke-box, poufs…) et chambre d’amis (lit pour dormir), à décorer comme les autres pièces'],
+  ['2.21', 'Dragons montures : leurs attaques spéciales sont animées — souffle qui jaillit de la gueule (tête rejetée puis projetée, ailes déployées), charge ailes repliées, onde de choc en se cabrant, rafale en battant des ailes, éclairs en rugissant']
 ];
-const GAME_VERSION = '2.20'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.21'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
