@@ -40,6 +40,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
     Route::get('/admin/guests', [AdminController::class, 'guests'])->middleware('throttle:admin'); // tableau des invités
+    Route::post('/admin/user/{pseudo}/remote', [AdminController::class, 'remote'])->middleware('throttle:remote'); // 2.52 : ordres du roi au joueur observé
     Route::post('/admin/abdicate', [AdminController::class, 'abdicate'])->middleware('throttle:admin'); // renoncer à ses pouvoirs
     Route::post('/admin/user/{pseudo}/join', [MultiplayerController::class, 'adminJoin'])->middleware('throttle:admin'); // rejoindre sa session
     Route::post('/admin/user/{pseudo}/tp', [MultiplayerController::class, 'adminTp'])->middleware('throttle:admin'); // se téléporter sur lui
@@ -54,6 +55,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/delete', [AdminController::class, 'destroyAccount']);
         Route::post('/king', [AdminController::class, 'setKing']); // Gaspard seulement
         Route::post('/login', [AdminController::class, 'loginAs']); // se connecter au compte (Gaspard et rois)
+        Route::get('/save', [AdminController::class, 'playerSave']); // 2.52 : la partie du joueur observé (rois)
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.

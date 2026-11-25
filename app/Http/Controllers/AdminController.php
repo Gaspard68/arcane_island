@@ -249,6 +249,50 @@ class AdminController extends Controller
         return response()->json(['guests' => $rows, 'total' => DB::table('guests')->count()]);
     }
 
+    /** 2.52 : un roi peut-il prendre la main sur ce joueur ? (jamais sur Gaspard ; un autre roi : seulement Gaspard) */
+    private function controllable(User $me, string $pseudo): User|JsonResponse
+    {
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id || $u->isRoot() || ($u->isOwner() && ! $me->isRoot())) {
+            return response()->json(['message' => 'Impossible sur le compte de '.$u->pseudo.'.'], 403);
+        }
+
+        return $u;
+    }
+
+    /** 2.52 : la partie du joueur observé (le roi la voit et agit dessus) */
+    public function playerSave(Request $request, string $pseudo): JsonResponse
+    {
+        $u = $this->controllable($this->mustBeAdmin($request), $pseudo);
+        if ($u instanceof JsonResponse) {
+            return $u;
+        }
+        $save = $u->gameSave()->first();
+
+        return response()->json(['pseudo' => $u->pseudo, 'id' => $u->id, 'save' => $save ? json_decode($save->data, true) : null, 'saved_at' => $save?->saved_at ?? 0]);
+    }
+
+    /** 2.52 : un ordre envoyé au jeu du joueur observé (attaquer, sauter, boire une potion, bouton d'un menu…) */
+    public function remote(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $u = $this->controllable($me, $pseudo);
+        if ($u instanceof JsonResponse) {
+            return $u;
+        }
+        $data = $request->validate(['cmd' => ['required', 'array']]);
+        if (strlen(json_encode($data['cmd'])) > 6000) {
+            return response()->json(['message' => 'Ordre trop gros.'], 422);
+        }
+        $id = DB::table('mp_events')->insertGetId(['session_id' => app(MultiplayerController::class)->sessionOf($u)->id, 'to_user_id' => $u->id, 'from_user_id' => $me->id, 'type' => 'remote', 'payload' => json_encode($data['cmd']), 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::player($u->id, 'event', ['id' => $id, 'type' => 'remote', 'from' => $me->id, 'payload' => $data['cmd']]);
+
+        return response()->json(['ok' => true]);
+    }
+
     /** 2.39 : se connecter au compte d'un joueur sans son mot de passe (Gaspard et les rois). Le jeton est marqué « admin:Pseudo ». */
     public function loginAs(Request $request, string $pseudo): JsonResponse
     {

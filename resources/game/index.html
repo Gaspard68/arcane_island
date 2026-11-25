@@ -1473,8 +1473,12 @@ function visitRestore() {
   } catch (e) {}
   return false;
 }
+/* 2.52 : prise en main par un roi — SPEC_ON : le roi regarde (sa partie est mise de côté, rien n'est sauvegardé) ;
+   SPEC_LOCAL : le roi rejoue un bouton chez lui pour voir le résultat (pas d'appel au serveur, pas de voyage) ;
+   REMOTE_EXEC : le jeu du joueur observé exécute un ordre du roi (aucune fenêtre ne s'ouvre, aucun message) */
+var SPEC_ON = false, SPEC_LOCAL = false, REMOTE_EXEC = false;
 function persist() {
-  if (!S) return;
+  if (!S || SPEC_ON) return;
   S._t = Date.now(); visitSave();
   // compte en ligne : copie sur cet appareil + envoi au serveur (regroupé toutes les quelques secondes)
   if (online && account) { saveJSON(cacheKey(account), {save: S, t: S._t}); scheduleSync(); return; }
@@ -1492,6 +1496,7 @@ let online = false; // la partie en cours est-elle un compte en ligne ?
 const SYNC = {timer: null, dirty: false, busy: false, lastOk: 0, error: ''};
 const cacheKey = p => 'arcaneIsles.online.' + p;
 async function api(method, url, body, keepalive) {
+  if (SPEC_LOCAL) return {status: 0, ok: false, data: {message: 'Action envoyée au joueur observé'}};
   const headers = {'Accept': 'application/json', 'Content-Type': 'application/json'};
   if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
   const r = await fetch('/api' + url, {method, headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keepalive});
@@ -1547,7 +1552,7 @@ function newestSave(serverSave, serverT, pseudo) {
 }
 function scheduleSync() { if (!online) return; SYNC.dirty = true; if (!SYNC.timer) SYNC.timer = setTimeout(() => { SYNC.timer = null; syncNow(); }, 4000); }
 async function syncNow(force, keepalive) {
-  if (!online || !S || !session) return false;
+  if (!online || !S || !session || SPEC_ON) return false;
   if (SYNC.busy && !keepalive) { scheduleSync(); return false; }
   SYNC.busy = true; SYNC.dirty = false;
   try {
@@ -3306,6 +3311,7 @@ function setSaiyan(i, msg) {
   updateSsjBtn(); if (msg) toast(msg, '#ffe27a');
 }
 function transform() {
+  if (SPEC.on) { remoteKey('tr'); return; }
   const forms = SAIYAN_FORMS[powerKey()];
   if (!forms) { toast('Porte la tenue de Goku ou de Vegeta pour te transformer (T)', '#ff9a8b'); return; }
   let next = (S.ssj || 0) + 1;
@@ -4069,7 +4075,7 @@ async function mpTick() {
 /* argent envoyé par un admin : récupéré une seule fois, tout de suite si on joue, sinon à la connexion (2.11) */
 let GIFT_BUSY = false;
 async function giftClaim() {
-  if (GIFT_BUSY || !online || !session || !session.token || !S) return; GIFT_BUSY = true;
+  if (GIFT_BUSY || !online || !session || !session.token || !S || SPEC_ON) return; GIFT_BUSY = true;
   try {
     const r = await api('POST', '/gifts/claim');
     const gg = r.ok ? r.data.gold || 0 : 0, pw = r.ok ? r.data.power || 0 : 0, its = r.ok ? (r.data.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout')) : [];
@@ -4221,6 +4227,7 @@ function mpChatIn(m) {
 function mpEventIn(e) {
   if (!e) return; if (e.id) { if (MP.seenEv.has(e.id)) return; MP.seenEv.add(e.id); }
   if (e.type === 'hit') mpTakeHit(e.payload || {});
+  else if (e.type === 'remote') remoteExec(e.payload || {});
   else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); toast(`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
 }
 /* ---- les autres joueurs dans le monde ---- */
@@ -7916,6 +7923,7 @@ function spBeam(x, z, color) {
   fxs.push({mesh: m, mat: m.material, life: 0.3, max: 0.3, upd: p => { m.material.opacity = 0.95 * (1 - p); m.scale.x = m.scale.z = 1 + p * 2; }});
 }
 function mountSpecial() {
+  if (SPEC.on) { remoteKey('sp'); return; }
   const sp = curSpecial();
   if (!sp) {
     const w = WEAPONS[curWeaponId()], k = w && w.special ? weaponOutfit(curWeaponId()) : null;
@@ -8210,7 +8218,7 @@ window.addEventListener('keydown', e => {
   if (k === 'x') atkHeld = true; // X (ou clic) = attaquer
   if (k === 'e') interact();
   if (k === 'm') { AU.mute = !AU.mute; audioSave(); toast(AU.mute ? 'Son coupé (M)' : 'Son activé (M)', '#c9bfff'); }
-  if (k === 'r') setRiding(!player.riding);
+  if (k === 'r') mountInput();
   if (k === 'f') tryFly();
   if (k === 'g') mountSpecial();
   if (k === 't') transform();
@@ -8221,7 +8229,7 @@ window.addEventListener('keydown', e => {
   if (k === 'c') openPanel('cmds');
   if (k === 'v') toggleView();
   if (k === 'p') openMpPanel();
-  if (/^[1-5]$/.test(k) && +k <= handCount()) { S.slot = +k - 1; equip(); }
+  if (/^[1-5]$/.test(k) && +k <= handCount()) { if (SPEC.on) remoteKey('slot', +k - 1); S.slot = +k - 1; equip(); }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'x') atkHeld = false; if (k === ' ' || k === 'shift') jumpHeld = false; });
 window.addEventListener('blur', () => { jumpHeld = false; });
@@ -8263,7 +8271,7 @@ window.addEventListener('touchend', endJoy); window.addEventListener('touchcance
 const holdBtn = (el, down, up) => { el.addEventListener('touchstart', e => { e.preventDefault(); down(); }, {passive: false}); el.addEventListener('touchend', e => { e.preventDefault(); up && up(); }, {passive: false}); el.addEventListener('mousedown', down); el.addEventListener('mouseup', () => up && up()); };
 holdBtn($('#bAtk'), () => atkHeld = true, () => atkHeld = false);
 holdBtn($('#bAct'), () => interact());
-holdBtn($('#bMount'), () => setRiding(!player.riding));
+holdBtn($('#bMount'), () => mountInput());
 holdBtn($('#bPot'), () => usePotion());
 holdBtn($('#bFly'), () => tryFly());
 holdBtn($('#bSp'), () => mountSpecial());
@@ -8272,7 +8280,7 @@ holdBtn($('#bJump'), () => { jumpHeld = true; tryJump(); }, () => { jumpHeld = f
 $('#pcSp').onclick = () => mountSpecial();
 $('#pcSsj').onclick = () => transform();
 $('#bSsj').addEventListener('pointerdown', e => { e.preventDefault(); transform(); });
-$('#pcMount').onclick = () => setRiding(!player.riding);
+$('#pcMount').onclick = () => mountInput();
 $('#pcMineTp').onclick = () => openPanel('minetp');
 $('#pcFly').onclick = () => tryFly();
 if (IS_TOUCH) { const b = $('#bChat'); b.style.display = ''; b.onclick = () => chatOpen ? closeChat() : openChat('/'); }
@@ -8419,19 +8427,69 @@ function admPanel() {
    et reprend sa vue (de haut, 1re personne, vue du dragon). Il peut toujours interagir (E) avec ce qui l'entoure.
    ========================================================= */
 const SPEC = {on: false, id: null, pseudo: '', saved: null, timer: null, lost: 0, busy: false};
+function remoteActOk(a) { return !/^(adm|spec|mprefresh|mpvis|mpjoin|mpjoinid|mpcreate|mpshare|syncnow|chpw|chpseudo|resetyes|resetask|convert|tuto|versions)$/.test(a) && !/^adm/.test(a); }
+function remoteSend(cmd) { if (!SPEC.on) return; api('POST', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/remote`, {cmd}).then(r => { if (!r.ok && r.status) toast(apiError(r.data), '#ff9a8b'); }).catch(() => {}); specRefreshSoon(); }
+function remoteKey(k, n) { remoteSend(n == null ? {k} : {k, n}); }
+// un bouton d'une fenêtre : on le rejoue chez le roi (pour voir le résultat), en notant ses réponses aux questions, puis on l'envoie
+function remoteAct(b) {
+  const inp = {}; document.querySelectorAll('#panelBody input[id], #panelBody select[id], #panelBody textarea[id]').forEach(el => { inp[el.id] = el.type === 'checkbox' ? {t: 'cb', v: el.checked} : {v: el.value}; });
+  const conf = [], prom = [], oc = window.confirm, op = window.prompt;
+  window.confirm = m => { const r = oc.call(window, m); conf.push(!!r); return r; }; window.prompt = (m, d) => { const r = op.call(window, m, d); prom.push(r); return r; };
+  SPEC_LOCAL = true; try { panelAct(b); } catch (e) {} finally { SPEC_LOCAL = false; window.confirm = oc; window.prompt = op; }
+  if (conf.length && conf[conf.length - 1] === false) return; // le roi a annulé
+  remoteSend({a: b.dataset.act, ds: Object.assign({}, b.dataset), txt: (b.textContent || '').slice(0, 60), inp, conf, prom});
+}
+// chez le joueur observé : on exécute l'ordre comme s'il l'avait fait, sans rien ouvrir ni afficher
+function remoteExec(cmd) {
+  if (!cmd || !S || !running) return;
+  const oc = window.confirm, op = window.prompt, conf = (cmd.conf || []).slice(), prom = (cmd.prom || []).slice();
+  REMOTE_EXEC = true; window.confirm = () => conf.length ? conf.shift() : true; window.prompt = () => prom.length ? prom.shift() : null;
+  let hold = null;
+  try {
+    if (cmd.k) {
+      const k = cmd.k;
+      if (k === 'atk') attack(); else if (k === 'jump') tryJump();
+      else if (k === 'act') interact(); else if (k === 'pot') usePotion(); else if (k === 'mount') setRiding(!player.riding);
+      else if (k === 'fly') tryFly(); else if (k === 'sp') mountSpecial(); else if (k === 'tr') transform();
+      else if (k === 'slot' && +cmd.n >= 0 && +cmd.n < handCount()) { S.slot = +cmd.n; equip(); }
+    } else if (cmd.a) {
+      hold = document.createElement('div'); hold.style.display = 'none'; document.body.appendChild(hold);
+      Object.entries(cmd.inp || {}).forEach(([id, o]) => { if (!/^[A-Za-z][\w-]{0,40}$/.test(id) || document.getElementById(id)) return; const el = document.createElement('input'); el.id = id; if (o.t === 'cb') { el.type = 'checkbox'; el.checked = !!o.v; } else el.value = String(o.v == null ? '' : o.v).slice(0, 200); hold.appendChild(el); });
+      const b = document.createElement('button'); Object.entries(cmd.ds || {}).forEach(([k, v]) => { if (/^[a-zA-Z]\w{0,30}$/.test(k)) b.dataset[k] = String(v).slice(0, 200); }); b.textContent = cmd.txt || ''; hold.appendChild(b);
+      panelAct(b);
+    }
+  } catch (e) {} finally { REMOTE_EXEC = false; window.confirm = oc; window.prompt = op; if (hold) hold.remove(); }
+  persist(); syncNow(true); refreshHud(true); renderHotbar(); if (panelOpen) renderPanel();
+}
+// chez le roi : la partie du joueur observé, relue sur le serveur
+async function specLoadSave() {
+  if (!SPEC.on) return;
+  try {
+    const r = await api('GET', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/save`); if (!r.ok || !SPEC.on) return;
+    const P2 = fixSaveMaps(Object.assign(defaultSave(), r.data.save || {})); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]);
+    P2.res = Object.assign({bois: 0, pierre: 0}, P2.res || {}); P2.house = P2.house || {}; P2.weapons = P2.weapons.filter(id => WEAPONS[id]); if (!P2.weapons.length) P2.weapons = ['epee'];
+    S = P2; SPEC.loaded = true; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (panelOpen && panelOpen !== 'accounts') renderPanel();
+    $('#pname').textContent = '👁️ ' + SPEC.pseudo;
+  } catch (e) {}
+}
+function specRefreshSoon() { clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2); SPEC.rf1 = setTimeout(specLoadSave, 1300); SPEC.rf2 = setTimeout(specLoadSave, 3500); }
+function mountInput() { if (SPEC.on) { remoteKey('mount'); return; } setRiding(!player.riding); }
 function specStart(pseudo, id) {
   if (!online || !IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
   if (!MP.on) { toast('Le multijoueur n’est pas encore connecté', '#ff9a8b'); return; }
   if (SPEC.on) specStop(true);
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
-  SPEC.on = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw};
+  persist(); syncNow(true);
+  SPEC.on = true; SPEC_ON = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw};
+  SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; specLoadSave(); SPEC.loadTimer = setInterval(specLoadSave, 5000);
   playerGroup.visible = false; closePanel();
   admTp(pseudo);
   if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = setInterval(specFollow, 1000);
-  specBar(); toast(`👁️ Tu regardes ${pseudo} jouer (il ne te voit pas)`, '#c9bfff');
+  specBar(); toast(`👁️ Tu regardes ${pseudo} : tes actions (attaque, saut, E, potion, armes, monture, fenêtres) se font sur sa partie`, '#c9bfff');
 }
 function specStop(silent) {
-  if (!SPEC.on) return; SPEC.on = false; if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = null;
+  if (!SPEC.on) return; SPEC.on = false; SPEC_ON = false; if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = null; if (SPEC.loadTimer) clearInterval(SPEC.loadTimer); SPEC.loadTimer = null; clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2);
+  if (SPEC.mine) { S = SPEC.mine; SPEC.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (SPEC.minePseudo) $('#pname').textContent = SPEC.minePseudo; }
   const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
   const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
   playerGroup.visible = true; const el = document.getElementById('specBar'); if (el) el.remove();
@@ -8440,7 +8498,7 @@ function specStop(silent) {
 function specBar() {
   let el = document.getElementById('specBar');
   if (!el) { el = document.createElement('div'); el.id = 'specBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340'; document.body.appendChild(el); }
-  el.innerHTML = `<span>👁️ Tu regardes <b>${esc(SPEC.pseudo)}</b></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
+  el.innerHTML = `<span>👁️ Tu contrôles <b>${esc(SPEC.pseudo)}</b> (il ne voit pas tes fenêtres)</span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
 }
 // toutes les secondes : le joueur a changé de monde ? on le suit ; il s'est déconnecté ? on arrête
 function specFollow() {
@@ -8754,7 +8812,8 @@ function atkStyle(w) {
   return ['slashR', 'slashL', 'overhead'][player.combo];
 }
 function attack() {
-  if (player.atkCd > 0 || player.pending || SPEC.on) return;
+  if (SPEC.on) { if (performance.now() - (SPEC.atkAt || 0) > 350) { SPEC.atkAt = performance.now(); remoteKey('atk'); } return; }
+  if (player.atkCd > 0 || player.pending) return;
   if (TUTO.on) TUTO.atk = true;
   if (player.soar && player.riding && mountObj && mountObj.def.fly) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
   const id = curWeaponId(), w = WEAPONS[id];
@@ -9170,6 +9229,7 @@ function die() {
   travel(home, 'center', `Vous êtes tombé… (−${fmt(lost)} $)`, () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; });
 }
 function usePotion() {
+  if (SPEC.on) { remoteKey('pot'); return; }
   if (!(S.inv.potion > 0)) { toast('Plus de potions'); return; }
   if (S.hp >= maxHp()) return;
   S.inv.potion--; S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.45); dmgNum(player.pos, '+soin', '#7ee0a1', 2.4); renderHotbar();
@@ -9194,7 +9254,7 @@ function findInteract() {
   if (player.hug) best = {label: `Câlin à ${player.hug.e.def.name}… ${Math.round(100 * player.hug.t / hugTime(player.hug.e))} %`, action: () => {}};
   return best;
 }
-function interact() { if (curInteract) curInteract.action(); }
+function interact() { if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
 const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
 function startHug(e) {
   if (e.dead || player.hug) return;
@@ -9709,6 +9769,7 @@ function endVoyage() {
 }
 function voySkip() { if (voyage && !voyage.ending) endVoyage(); }
 function travel(target, spawn, msg, after, mode) {
+  if (SPEC_LOCAL) return; // le roi suit le joueur : c'est le joueur qui voyage
   const fade = $('#fade');
   if (WORLDS[target] && WORLDS[target].sanct && !sanctActive()) { player.portalLock = 2; openPanel('sanctrent'); toast(`Le Sanctuaire se loue ${SANCT_PRICE} $ l’heure (gratuit en VIP)`, '#ffc933'); return; }
   mode = mode || (/tombé/.test(msg || '') ? 'death' : /envole/.test(msg || '') ? 'fly' : /bateau|mer/.test(msg || '') || (spawn === 'dock' && !/Téléportation/.test(msg || '')) ? 'boat' : 'portal');
@@ -9750,6 +9811,7 @@ function soarSet(on) {
   updateFlyBtn(); if (panelOpen === 'fly') renderPanel();
 }
 function tryFly() {
+  if (SPEC.on) { remoteKey('fly'); return; }
   if (flyOn() && !(player.riding && mountObj && mountObj.def.fly)) { if (W && W.interior && W.interior !== 'mine') { toast('On ne peut pas voler à l’intérieur d’une maison'); return; } soarSet(!player.soar); return; }
   if (!player.riding || !mountObj || !mountObj.def.fly) { toast('Montez un dragon, une méduse ou une raie pour voler'); return; }
   openPanel('fly');
@@ -9772,6 +9834,7 @@ function tryFly() {
   };
 }
 function openPanel(kind) {
+  if (REMOTE_EXEC) return; // ordre du roi : rien ne s'ouvre chez le joueur
   sfx(kind === 'chest' ? 'chest' : 'open', 0.1);
   panelOpen = kind; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
   const pn = $('#panel'); if (pn) { pn.dataset.kind = kind; pn.style.animation = 'none'; void pn.offsetWidth; pn.style.animation = ''; } // couleur et petite animation d'ouverture (2.15)
@@ -9804,7 +9867,7 @@ function resetAccount() {
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
-function closePanel() { const pb0 = document.getElementById('panelBody'); if (pb0) pb0.dataset.kind = ''; /* fermer oublie ce qui était tapé */ if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; sellAllWAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
+function closePanel() { if (REMOTE_EXEC) return; const pb0 = document.getElementById('panelBody'); if (pb0) pb0.dataset.kind = ''; /* fermer oublie ce qui était tapé */ if (FORGE.game) { FORGE.game.i = 5; forgeFinish(); } if (panelOpen) sfx('close', 0.1); resetAsk = false; delAsk = false; sellAllMAsk = false; sellAllWAsk = false; panelOpen = null; $('#panelWrap').style.display = 'none'; }
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
@@ -10225,6 +10288,10 @@ $('#panelBody').addEventListener('input', e => {
 });
 $('#panelBody').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  if (SPEC.on && remoteActOk(b.dataset.act)) { remoteAct(b); return; }
+  panelAct(b);
+});
+function panelAct(b) {
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'buy') { const w = WEAPONS[id]; if (canPay(w.price, w.ore)) { pay(w.price, w.ore); giveWeapon(id); toast(`${w.name} : +1 exemplaire niv 1`); } }
   else if (a === 'ench') { const en = ENCHANTS[id]; if (canPay(en.price, en.ore)) { pay(en.price, en.ore); S.enchants[curWeaponId()] = id; toast(`${WEAPONS[curWeaponId()].name} : ${en.name} !`, '#c9bfff'); } }
@@ -10380,7 +10447,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'soar') { soarSet(!player.soar); closePanel(); return; }
   else if (a === 'fly') { travel(id, 'center', `${mountObj.def.name} s’envole…`); return; }
   persist(); refreshHud(true); renderPanel();
-});
+}
 
 /* =========================================================
    MINI-JEUX
@@ -10763,6 +10830,7 @@ function startMinigame(id) {
    HUD
    ========================================================= */
 function toast(text, color) {
+  if (REMOTE_EXEC) return;
   if (color === '#ff9a8b') sfx('error', 0.2);
   const say = / : « /.test(text); // un PNJ qui parle
   const el = document.createElement('div'); el.className = 'card toast' + (say ? ' say' : ''); el.textContent = text; if (color) el.style.background = color;
@@ -10829,7 +10897,7 @@ function renderHotbar() {
   const w = WEAPONS[curWeaponId()], en = S.enchants[curWeaponId()];
   updWname();
 }
-$('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { S.slot = +b.dataset.i; equip(); } });
+$('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
 function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
@@ -10930,7 +10998,7 @@ window.addEventListener('resize', resize); resize();
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > R ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
-function tryJump() { if (busy() || player.dying || player.soar || SPEC.on) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
+function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
@@ -11378,9 +11446,10 @@ const VERSIONS = [
   ['2.48', 'Multijoueur temps réel plus solide : sur le site en https, le jeu se connecte toujours de façon sécurisée (wss, port 443) au serveur temps réel, même si sa configuration annonce encore le port 80'],
   ['2.49', 'Commande admin /tp_user Pseudo pour se téléporter sur un joueur · le Maître de l’arène, à l’entrée de l’Arène, pour miser à nouveau et refaire un combat · nouvelle « Île de départ » tout en haut de la liste du bateau, avec 3 pancartes · l’Île du Commerce demande maintenant le niveau 10'],
   ['2.50', 'Île de départ : trois grands panneaux d’affichage · mode spectateur pour les rois : bouton 👁️ Regarder dans le tableau des comptes (ou /regarder Pseudo) pour voir un joueur connecté jouer à travers ses yeux (même vue que lui, suivi de monde en monde), sans être vu et sans contrôler son personnage'],
-  ['2.51', 'Île de départ : les 3 grands panneaux affichent les classements des 6 meilleurs joueurs (force, argent, niveau), sans les comptes rois · des animaux de base paisibles s’y promènent et n’attaquent jamais']
+  ['2.51', 'Île de départ : les 3 grands panneaux affichent les classements des 6 meilleurs joueurs (force, argent, niveau), sans les comptes rois · des animaux de base paisibles s’y promènent et n’attaquent jamais'],
+  ['2.52', 'Mode spectateur des rois : le roi joue pour le joueur observé — attaquer, sauter, parler/apprivoiser (E), potion, armes, monture, voler, attaque spéciale, transformation, et tous les boutons des fenêtres (tenues, ventes, montures, sac…) — avec la partie du joueur affichée ; chez le joueur, les actions se font sans qu’aucune fenêtre ne s’ouvre']
 ];
-const GAME_VERSION = '2.51'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.52'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

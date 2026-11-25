@@ -321,4 +321,22 @@ class AdminTest extends TestCase
             ->assertJsonPath('gold.0.pseudo', 'Alice')->assertJsonPath('power.0.pseudo', 'Bob')
             ->assertJsonCount(2, 'level')->assertJsonMissing(['pseudo' => 'Roi'])->assertJsonMissing(['pseudo' => 'Gaspard']);
     }
+
+    public function test_un_roi_prend_la_main_sur_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $roi = $this->player('Roi');
+        $alice = $this->player('Alice');
+        $bob = $this->player('Bob');
+        $this->as($bob)->putJson('/api/save', ['save' => ['level' => 7, 'gold' => 42], 'saved_at' => 5])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($alice)->getJson('/api/admin/user/Bob/save')->assertStatus(403); // simple admin : non
+        $this->as($alice)->postJson('/api/admin/user/Bob/remote', ['cmd' => ['k' => 'jump']])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
+        $this->as($roi)->getJson('/api/admin/user/Bob/save')->assertOk()->assertJsonPath('save.level', 7)->assertJsonPath('save.gold', 42);
+        $this->as($roi)->getJson('/api/admin/user/Gaspard/save')->assertStatus(403); // jamais Gaspard
+        $this->as($roi)->postJson('/api/admin/user/Bob/remote', ['cmd' => ['k' => 'jump']])->assertOk();
+        $this->as($bob)->postJson('/api/mp/hello');
+        $this->as($bob)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('events.0.type', 'remote')->assertJsonPath('events.0.payload.k', 'jump');
+    }
 }

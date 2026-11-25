@@ -33,7 +33,8 @@ class AppServiceProvider extends ServiceProvider
         $by('mp-sync', 400);    // synchronisation multijoueur (4 par seconde)
         $by('mp', 200);         // sessions, chat, amis, invitations, échanges, arène
         $by('mp-hit', 600);     // coups dans l'arène
-        $by('board', 30);       // classements de l'Île de départ
+        $by('board', 30);
+        $by('remote', 600);     // ordres d'un roi au joueur qu'il observe (attaques…)       // classements de l'Île de départ
         $by('guest', 6);        // signal des joueurs invités (1 par minute environ)
     }
 }
