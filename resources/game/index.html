@@ -8502,6 +8502,8 @@ function admPanel() {
   return h;
 }
 // 2.66 : l'onglet des joueurs invités
+// 2.69 : la version d'un jeu est-elle au moins celle-ci ?
+function vOk(v, min) { if (!v) return false; const a = String(v).split('.').map(Number), b = min.split('.').map(Number); return a[0] !== b[0] ? a[0] > b[0] : a[1] >= b[1]; }
 function admGuestsHtml(ago) {
   let h = '';
   // 2.41 : deuxième tableau — les joueurs invités (sans compte), connectés en haut puis du plus récent au plus ancien
@@ -8514,8 +8516,8 @@ function admGuestsHtml(ago) {
     + G.map(g => `<div style="background:${g.online ? '#eafbe9' : '#fff'};border:2px solid var(--ink);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:14px">👤 Invité #${g.n}</b><span>${g.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : 'vu ' + ago(g.last_seen)}</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px"><span>⭐ Niv. <b>${fmt(g.level || 1)}</b></span><span>💰 <b>${fmtG(g.gold || 0)} $</b></span><span>💪 <b>${fmt(g.power || 0)}</b></span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px 10px;color:#4a5068"><span>🗺️ ${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</span><span>${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</span><span>⏱️ ${dur(g.playtime || 0)} de jeu</span><span>📅 depuis le ${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${[['admmoney', '💰 Argent'], ['admpower', '💪 Force'], ['admweapon', '⚔️ Arme'], ['admoutfit', '👕 Tenue'], ['admlevel', '⭐ Niveaux'], ['admanimal', '🐾 Animal']].map(([k, l]) => `<button class="btn" data-act="${k}" data-p="Invité #${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">${l}</button>`).join('')}${IS_OWNER && g.online ? `<button class="btn violet" data-act="admguestwatch" data-id="${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Observer</button>` : ''}${IS_OWNER ? `<button class="btn red" data-act="admguestreset" data-id="${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">♻️ Réinitialiser</button>` : ''}${IS_OWNER ? `<button class="btn violet" data-act="admguestopen" data-id="${g.n}" ${g.has_save ? '' : 'disabled title="Sa partie n’a pas encore été envoyée (il doit avoir la version 2.64)"'} style="padding:2px 8px;font-size:12px;min-height:30px">🔑 Ouvrir sa partie</button>` : ''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 10px;color:#4a5068"><span>🗺️ ${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</span><span>${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</span><span>⏱️ ${dur(g.playtime || 0)} de jeu</span><span>🎮 ${g.version ? 'v' + esc(g.version) : 'ancienne version'}</span><span>📅 depuis le ${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${[['admmoney', '💰 Argent'], ['admpower', '💪 Force'], ['admweapon', '⚔️ Arme'], ['admoutfit', '👕 Tenue'], ['admlevel', '⭐ Niveaux'], ['admanimal', '🐾 Animal']].map(([k, l]) => `<button class="btn" data-act="${k}" data-p="Invité #${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">${l}</button>`).join('')}${IS_OWNER && g.online ? (vOk(g.version, '2.66') ? `<button class="btn violet" data-act="admguestwatch" data-id="${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Observer</button>` : `<button class="btn alt" disabled title="Son jeu est trop ancien pour être observé : il doit recharger la page (ou accepter la mise à jour)" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Observer : il doit mettre à jour son jeu</button>`) : ''}${IS_OWNER ? `<button class="btn red" data-act="admguestreset" data-id="${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">♻️ Réinitialiser</button>` : ''}${IS_OWNER ? `<button class="btn violet" data-act="admguestopen" data-id="${g.n}" ${g.has_save ? '' : 'disabled title="Sa partie n’a pas encore été envoyée (il doit avoir la version 2.64)"'} style="padding:2px 8px;font-size:12px;min-height:30px">🔑 Ouvrir sa partie</button>` : ''}</div>
     </div>`).join('') + `</div>`;
   return h;
 }
@@ -8641,6 +8643,7 @@ async function gwPoll() {
   try {
     const r = await api('GET', `/admin/guests/${GW.n}/live`);
     if (r.ok && r.data.live && r.data.now - r.data.live.t < 6000) { GW.lost = 0; gwApply(r.data.live); }
+    else if (!GW.live && GW.lost === 30) { const w = document.getElementById('gwWait'); if (w) w.textContent = ' (toujours rien : son jeu est peut-être en arrière-plan ou pas à jour)'; GW.lost++; }
     else if (++GW.lost >= 45 && GW.live) { gwStop(true); toast(`L’Invité #${GW.n} ne joue plus : fin de l’observation`, '#ffc933'); }
     else if (GW.lost >= 90) { gwStop(true); toast(`L’Invité #${GW.n} n’a pas répondu (il ne joue peut-être plus, ou n’a pas la version 2.66)`, '#ffc933'); }
   } catch (e) {}
@@ -11713,9 +11716,10 @@ const VERSIONS = [
   ['2.65', 'Tous les nouveaux joueurs, comptes ou invités, commencent sur l’Île de départ avec le tutoriel ; mobile : le joystick s’affiche enfin sous le doigt, et reste visible en bas à gauche au repos'],
   ['2.66', 'Tableau des admins : deux onglets séparés, Comptes et Invités (le tableau des comptes a enfin toute la place) ; observer un joueur invité à travers ses yeux ; réinitialiser la partie d’un invité ou d’un compte'],
   ['2.67', 'Joueurs invités : ils commencent toujours sur l’Île de départ quand ils lancent le jeu, même s’ils avaient déjà joué sur cet appareil'],
-  ['2.68', 'Nouveau bouton « 💬 Tchat » dans le menu, pour tout le monde : afficher ou masquer la zone de tchat (elle réapparaît quand on écrit, et le choix est gardé sur l’appareil)']
+  ['2.68', 'Nouveau bouton « 💬 Tchat » dans le menu, pour tout le monde : afficher ou masquer la zone de tchat (elle réapparaît quand on écrit, et le choix est gardé sur l’appareil)'],
+  ['2.69', 'Observer un invité : le tableau montre la version de son jeu ; si une mise à jour attend, son jeu l’installe dès qu’un admin veut le regarder, et un message explique pourquoi l’observation ne démarre pas']
 ];
-const GAME_VERSION = '2.68'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.69'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11811,7 +11815,7 @@ function guestLive() {
 }
 function guestPing() {
   if (!ONLINE || account || GEDIT || !running || !S || document.hidden || GP.busy) return;
-  const body = {key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc'}, t = S._t || 0;
+  const body = {key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc', v: GAME_VERSION}, t = S._t || 0;
   if (t !== GP.t) body.save = S; // 2.64 : copie de sa partie (seulement si elle a changé), pour que les admins puissent l'ouvrir
   GP.busy = true;
   fetch('/api/guest/ping', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify(body)})
@@ -11820,6 +11824,7 @@ function guestPing() {
       if (account || GEDIT || !running) return;
       if (d.replace && d.replace.save) guestReplace(d.replace);
       if (d.gifts) giftApply(d.gifts);
+      if (d.watch && updateShown) { applyUpdate(); return; } // 2.69 : un admin veut le regarder et une nouvelle version attend : on l'installe tout de suite
       if (d.watch && !GL.timer) { GL.timer = setInterval(guestLive, 900); guestLive(); } // 2.66 : un admin le regarde
     }).catch(() => { GP.busy = false; });
 }

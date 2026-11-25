@@ -356,13 +356,14 @@ class AdminController extends Controller
     {
         $this->mustBeAdmin($request);
         $online = now()->subSeconds(150);
-        $rows = DB::table('guests')->select('id', 'level', 'gold', 'power', 'world', 'device', 'playtime', 'created_at', 'last_seen_at')->selectRaw('save is not null as has_save')->orderByDesc('last_seen_at')->limit(500)->get()->map(fn ($g) => [
+        $rows = DB::table('guests')->select('id', 'level', 'gold', 'power', 'world', 'device', 'playtime', 'created_at', 'last_seen_at', 'version')->selectRaw('save is not null as has_save')->orderByDesc('last_seen_at')->limit(500)->get()->map(fn ($g) => [
             'n' => $g->id, 'level' => (int) $g->level, 'gold' => (float) $g->gold, 'power' => (int) $g->power,
             'world' => $g->world, 'device' => $g->device, 'playtime' => (int) $g->playtime,
             'created_at' => $g->created_at ? \Illuminate\Support\Carbon::parse($g->created_at)->toIso8601String() : null,
             'last_seen' => $g->last_seen_at ? \Illuminate\Support\Carbon::parse($g->last_seen_at)->toIso8601String() : null,
             'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan($online),
             'has_save' => (bool) $g->has_save,
+            'version' => $g->version,
         ]);
 
         return response()->json(['guests' => $rows, 'total' => DB::table('guests')->count()]);

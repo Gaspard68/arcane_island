@@ -37,6 +37,7 @@ class GuestController extends Controller
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000000'],
             'world' => ['nullable', 'string', 'max:60'],
             'device' => ['nullable', 'in:pc,mobile'],
+            'v' => ['nullable', 'string', 'regex:/^\d{1,2}\.\d{1,3}$/'], // 2.69 : version de son jeu
             'save' => ['nullable', 'array'], // 2.64 : copie de sa partie, pour que les admins puissent l'ouvrir
         ]);
         $now = now();
@@ -44,6 +45,7 @@ class GuestController extends Controller
         $fields = [
             'level' => (int) ($data['level'] ?? 1), 'gold' => (float) ($data['gold'] ?? 0), 'power' => (int) ($data['power'] ?? 0),
             'world' => $data['world'] ?? null, 'device' => $data['device'] ?? null, 'last_seen_at' => $now, 'updated_at' => $now,
+            'version' => $data['v'] ?? null,
         ];
         if (! empty($data['save'])) {
             $json = json_encode($data['save']);

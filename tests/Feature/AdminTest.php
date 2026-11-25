@@ -311,7 +311,8 @@ class AdminTest extends TestCase
         $bob = $this->player('Bob');
         $key = 'invite-zyxwvu-987654';
         $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'level' => 3, 'save' => ['level' => 3, 'gold' => 50, 'world' => 'plaines']])->assertOk()->assertJsonMissingPath('gifts')->assertJsonMissingPath('replace')->json('n');
-        $this->as($g)->getJson('/api/admin/guests')->assertJsonPath('guests.0.has_save', true);
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.69'])->assertOk();
+        $this->as($g)->getJson('/api/admin/guests')->assertJsonPath('guests.0.has_save', true)->assertJsonPath('guests.0.version', '2.69');
         // cadeaux : seulement les admins ; l'invité les reçoit une seule fois
         $this->as($bob)->postJson("/api/admin/guests/$n/gift", ['gold' => 100])->assertStatus(403);
         $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 0])->assertStatus(422);
