@@ -158,8 +158,9 @@ class MultiplayerController extends Controller
         $me = $request->user();
         $this->pruneEmptySessions();
         $mine = $this->sessionOf($me);
-        $list = DB::table('mp_sessions')->where('public_at', '<=', now())->orderByDesc('id')->limit(100)->get()
-            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id, 'owner' => $s->owner_id ? DB::table('users')->where('id', $s->owner_id)->value('pseudo') : null])
+        $king = $me->isOwner(); // 2.44 : Gaspard et les rois voient aussi les sessions privées
+        $list = DB::table('mp_sessions')->when(! $king, fn ($q) => $q->where('public_at', '<=', now()))->orderByDesc('id')->limit(200)->get()
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id, 'owner' => $s->owner_id ? DB::table('users')->where('id', $s->owner_id)->value('pseudo') : null, 'private' => now()->lessThan($s->public_at)])
             ->filter(fn ($x) => $x['online'] > 0 || $x['mine']) // pas de session vide dans la liste
             ->sortByDesc('online')->values()->take(30);
 
@@ -208,7 +209,7 @@ class MultiplayerController extends Controller
                 return response()->json(['message' => 'Code inconnu ou expiré : demande le code affiché en ce moment dans le panneau Multijoueur de ton ami (il change toutes les 15 minutes), ou ajoute-le en ami pour rejoindre sa session d’un bouton.'], 404);
             }
         } else {
-            $s = DB::table('mp_sessions')->where('id', $data['id'] ?? 0)->where('public_at', '<=', now())->first();
+            $s = DB::table('mp_sessions')->where('id', $data['id'] ?? 0)->when(! $me->isOwner(), fn ($q) => $q->where('public_at', '<=', now()))->first(); // les rois entrent aussi dans les sessions privées
             if (! $s) {
                 return response()->json(['message' => 'Cette session n’est pas publique : demande son code.'], 404);
             }

@@ -315,4 +315,20 @@ class MultiplayerTest extends TestCase
         $this->sync($bob, 'plaines', ['iv' => 1])->assertJsonPath('players.0.pseudo', 'Gaspard')->assertJsonPath('players.0.iv', 1);
         $this->sync($g, 'plaines')->assertJsonPath('players.0.pseudo', 'Bob')->assertJsonMissingPath('players.0.iv'); // Bob n'est pas admin : ignoré
     }
+
+    public function test_un_roi_rejoint_une_session_privee(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $bob = $this->player('Bob');
+        $roi = $this->player('Roi');
+        $s = $this->as($alice)->postJson('/api/mp/hello')->json('session');
+        $this->as($alice)->postJson('/api/mp/session/visibility', ['public' => false])->assertOk();
+        $this->sync($alice, 'plaines');
+        $this->as($bob)->getJson('/api/mp/sessions')->assertJsonMissing(['id' => $s['id'], 'mine' => false]);
+        $this->as($bob)->postJson('/api/mp/join', ['id' => $s['id']])->assertStatus(404); // joueur normal : non
+        $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
+        $this->as($roi)->getJson('/api/mp/sessions')->assertJsonFragment(['id' => $s['id'], 'private' => true]);
+        $this->as($roi)->postJson('/api/mp/join', ['id' => $s['id']])->assertOk()->assertJsonPath('session.id', $s['id']);
+    }
 }

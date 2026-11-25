@@ -4778,8 +4778,8 @@ function mpPanel() {
   h += `<small>Connexion : ${RT.connected ? '⚡ temps réel (WebSocket)' : 'standard (synchronisation 4 fois par seconde)'}</small>`;
   { // 2.43 : toutes les sessions publiques, que tout le monde peut rejoindre d'un bouton
     const pub = (MP.sessions || []).filter(x => !x.mine);
-    h += `<div class="item" style="border-width:3px;background:#eafbe9"><div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>🌍 Sessions publiques (${pub.length})</b><button class="btn alt" data-act="mprefresh" style="min-height:32px;padding:0 10px">↻ Actualiser</button></div>`;
-    h += pub.length ? '<div class="grid">' + pub.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${x.online} / ${x.max} joueurs en ligne${x.owner ? ` · créée par ${esc(x.owner)}` : ''}</small><button class="btn green" data-act="mpjoinid" data-id="${x.id}" ${x.online >= x.max ? 'disabled' : ''}>${x.online >= x.max ? 'Pleine' : 'Rejoindre'}</button></div>`).join('') + '</div>' : '<small>Aucune autre session publique avec des joueurs en ce moment. Crée la tienne plus bas, ou rejoins un ami avec son code.</small>';
+    h += `<div class="item" style="border-width:3px;background:#eafbe9"><div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>${IS_OWNER ? `👑 Toutes les sessions (${pub.length})` : `🌍 Sessions publiques (${pub.length})`}</b><button class="btn alt" data-act="mprefresh" style="min-height:32px;padding:0 10px">↻ Actualiser</button></div>`;
+    h += pub.length ? '<div class="grid">' + pub.map(x => `<div class="item"${x.private ? ' style="background:#fff7d6"' : ''}><b>${x.private ? '🔒 ' : ''}${esc(x.name)}</b><small>${x.online} / ${x.max} joueurs en ligne${x.owner ? ` · créée par ${esc(x.owner)}` : ''}${x.private ? ' · <b>privée</b> (tu peux entrer : tu es roi)' : ''}</small><button class="btn green" data-act="mpjoinid" data-id="${x.id}" ${x.online >= x.max ? 'disabled' : ''}>${x.online >= x.max ? 'Pleine' : 'Rejoindre'}</button></div>`).join('') + '</div>' : '<small>Aucune autre session publique avec des joueurs en ce moment. Crée la tienne plus bas, ou rejoins un ami avec son code.</small>';
     h += '</div>';
   }
   h += mpPlayersListHtml();
@@ -11191,9 +11191,10 @@ const VERSIONS = [
   ['2.40', 'Tableau des comptes classé par dernière connexion : les joueurs connectés tout en haut, puis du plus récent au plus ancien'],
   ['2.41', 'Deuxième tableau pour les admins : les joueurs invités (sans compte), avec leur numéro anonyme, niveau, argent, force, monde, appareil, temps de jeu et dernière visite — connectés tout en haut'],
   ['2.42', 'Tutoriel au début du jeu pour les nouveaux comptes et la première partie en invité (se déplacer, sauter, attaquer, armes, portails, personnages, montures, menu, carte, îles) — à revoir dans Aide → « Revoir le tutoriel » ou avec /tuto'],
-  ['2.43', 'Sessions publiques : une session est publique dès sa création (avant, il fallait attendre 1 h) — dans Multijoueur, la liste « Sessions publiques » est tout en haut avec un bouton Rejoindre, et le créateur peut rendre sa session privée (code seulement) ou publique']
+  ['2.43', 'Sessions publiques : une session est publique dès sa création (avant, il fallait attendre 1 h) — dans Multijoueur, la liste « Sessions publiques » est tout en haut avec un bouton Rejoindre, et le créateur peut rendre sa session privée (code seulement) ou publique'],
+  ['2.44', 'Les rois (et Gaspard) voient aussi les sessions privées dans la liste du multijoueur (marquées 🔒) et peuvent les rejoindre d’un bouton, sans le code']
 ];
-const GAME_VERSION = '2.43'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.44'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
