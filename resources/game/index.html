@@ -287,6 +287,42 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
   body.touch #bossBar{top:8px!important;max-width:44vw}
 }
 @media (max-width:820px){#banner{padding:4px 10px}#banner b{font-size:15px}#quests{display:none}#menuBtns{max-width:200px}#stats{width:220px}}
+
+/* ===== 2.15 : interfaces plus soignées (même style cartoon : contours épais, ombres franches) ===== */
+#panelWrap{background:radial-gradient(circle at 50% 30%,rgba(60,52,120,.35),rgba(20,24,48,.62));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#panel{border-radius:22px;box-shadow:0 6px 0 var(--ink),0 22px 48px rgba(10,12,30,.35);animation:panelIn .22s cubic-bezier(.2,1.4,.4,1)}
+@keyframes panelIn{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#panel{animation:none}}
+#panel{--h1:#c3b6ff;--h2:#8f7bff}
+#panelHead{background:linear-gradient(135deg,var(--h1),var(--h2));position:relative;overflow:hidden}
+#panelHead::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.12) 0 10px,rgba(255,255,255,0) 10px 22px);pointer-events:none}
+#panelHead h2{position:relative;z-index:1;text-shadow:0 2px 0 rgba(255,255,255,.55);letter-spacing:.3px}
+#panelHead .btn{position:relative;z-index:1}
+#panel[data-kind="bag"],#panel[data-kind="chest"]{--h1:#ffd98a;--h2:#ffae4a}
+#panel[data-kind="account"],#panel[data-kind="profile"]{--h1:#9fe3ff;--h2:#4fa8ff}
+#panel[data-kind="shop"],#panel[data-kind="sell"],#panel[data-kind="forge"],#panel[data-kind="enchant"]{--h1:#ffcf9a;--h2:#ff8a4a}
+#panel[data-kind="stable"],#panel[data-kind="fly"],#panel[data-kind="sanctrent"]{--h1:#a8f0c0;--h2:#3ccf78}
+#panel[data-kind="mp"],#panel[data-kind="trade"],#panel[data-kind="market"],#panel[data-kind="arena"]{--h1:#8ff0e8;--h2:#2fbfb2}
+#panel[data-kind="quests"],#panel[data-kind="help"],#panel[data-kind="versions"]{--h1:#ffe68a;--h2:#ffc933}
+#panel[data-kind="build"],#panel[data-kind="deco"],#panel[data-kind="boatdeco"]{--h1:#ffc2d6;--h2:#ff7aa8}
+#panelBody{background:linear-gradient(180deg,#fbfbff 0%,#f0f2ff 100%);gap:12px;scrollbar-width:thin;scrollbar-color:#a99bff transparent}
+#panelBody::-webkit-scrollbar{width:10px}#panelBody::-webkit-scrollbar-thumb{background:#a99bff;border-radius:10px;border:2px solid #f0f2ff}
+#panelBody>b{display:block;font-size:17px;margin-top:4px;padding:2px 0 4px 10px;border-left:5px solid var(--h2);border-bottom:2px dashed rgba(29,35,64,.15)}
+#panelBody>small{color:var(--muted);line-height:1.4}
+.item{background:linear-gradient(180deg,#ffffff 0%,#eef1ff 100%);border-radius:14px;box-shadow:0 3px 0 rgba(29,35,64,.85);transition:transform .12s ease,box-shadow .12s ease}
+@media (hover:hover){.grid>.item:hover{transform:translateY(-2px);box-shadow:0 5px 0 rgba(29,35,64,.85)}}
+.item b{font-size:16px;line-height:1.25}
+.grid{gap:12px}
+.box{background:linear-gradient(180deg,#ffffff,#eef1ff);box-shadow:0 3px 0 var(--ink)}
+.btn{background-image:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 60%);transition:transform .06s ease,filter .12s ease}
+@media (hover:hover){.btn:not(:disabled):hover{filter:brightness(1.06)}}
+.wtbig{background:radial-gradient(circle at 50% 40%,#ffffff 0%,#f6efdc 55%,#e2d5b2 100%);box-shadow:inset 0 -4px 0 rgba(29,35,64,.12),0 2px 0 var(--ink)}
+.field input,#panelBody input:not([type=range]):not([type=checkbox]),#panelBody select{background:#fff;transition:box-shadow .12s ease,border-color .12s ease}
+.field input:focus,#panelBody input:focus,#panelBody select:focus{outline:none;box-shadow:0 0 0 4px rgba(255,201,51,.55)}
+.cmd{background:linear-gradient(180deg,#ffffff,#f1f3ff);transition:transform .06s ease}
+@media (hover:hover){.cmd:not(:disabled):hover{transform:translateY(-1px)}}
+.sec h3{font-size:16px;display:flex;align-items:center;gap:6px}.sec h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--gold);border:2px solid var(--ink);transform:rotate(45deg)}
+.card{box-shadow:0 4px 0 var(--ink),0 10px 24px rgba(10,12,30,.12)}
 </style>
 </head>
 <body>
@@ -8607,6 +8643,7 @@ function tryFly() {
 function openPanel(kind) {
   sfx(kind === 'chest' ? 'chest' : 'open', 0.1);
   panelOpen = kind; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
+  const pn = $('#panel'); if (pn) { pn.dataset.kind = kind; pn.style.animation = 'none'; void pn.offsetWidth; pn.style.animation = ''; } // couleur et petite animation d'ouverture (2.15)
   $('#panelWrap').style.display = 'flex'; renderPanel();
 }
 function convertGuest() {
@@ -10088,9 +10125,10 @@ const VERSIONS = [
   ['2.11', 'Administration : /argent_user Pseudo montant pour donner de l’argent à un joueur (reçu tout de suite, ou à sa prochaine connexion)'],
   ['2.12', 'Animaux refaits en vrais modèles 3D animés (marche, galop, repos) : loups, fennec, chameau, pégase (avec ailes), licorne (avec corne), cerf astral et chiens — modèles libres de Quaternius (CC0). Dragons, méduses et fantômes inchangés'],
   ['2.13', 'Compte : changer de pseudo · emotes pour tous (/dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh, /stop) · un mini-boss dans le dernier monde de chaque île · Grimoire du Néant seulement par commande (/grimoire) · Disque 2 fois plus rare dans les trésors · forge plus simple · une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs partout'],
-  ['2.14', '5 nouveaux types d’armes à la forge de Havrebrume : fouet (très longue portée), boomerang (revient et touche 2 fois), hallebarde (grande portée, large), nunchaku (coups très rapides tout autour) et bombes (explosent en zone) — 2 modèles de chaque']
+  ['2.14', '5 nouveaux types d’armes à la forge de Havrebrume : fouet (très longue portée), boomerang (revient et touche 2 fois), hallebarde (grande portée, large), nunchaku (coups très rapides tout autour) et bombes (explosent en zone) — 2 modèles de chaque'],
+  ['2.15', 'Interfaces plus belles : en-têtes en dégradé avec une couleur par panneau (sac, compte, forge, écurie, multijoueur…), ouverture animée, cartes en relief, titres de section, boutons et champs plus soignés']
 ];
-const GAME_VERSION = '2.14'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.15'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
