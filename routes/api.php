@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/admin/guests/{n}/save', [AdminController::class, 'guestSetSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : lui renvoyer
     Route::post('/admin/guests/{n}/watch', [AdminController::class, 'guestWatch'])->whereNumber('n')->middleware('throttle:admin'); // 2.66 : le regarder jouer
     Route::get('/admin/guests/{n}/live', [AdminController::class, 'guestLive'])->whereNumber('n')->middleware('throttle:remote');
+    Route::post('/admin/guests/{n}/remote', [AdminController::class, 'guestRemote'])->whereNumber('n')->middleware('throttle:remote'); // 2.71 : ordres du roi à l'invité observé
     Route::post('/admin/guests/{n}/reset', [AdminController::class, 'guestReset'])->whereNumber('n')->middleware('throttle:admin'); // 2.66 : réinitialiser
     Route::post('/admin/user/{pseudo}/reset', [AdminController::class, 'resetPlayer'])->middleware('throttle:admin'); // 2.66 : réinitialiser un compte
     Route::post('/admin/user/{pseudo}/remote', [AdminController::class, 'remote'])->middleware('throttle:remote'); // 2.52 : ordres du roi au joueur observé

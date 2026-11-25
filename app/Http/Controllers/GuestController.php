@@ -9,23 +9,42 @@ use Illuminate\Support\Facades\DB;
 /** Joueurs invités (sans compte) : ils se signalent de temps en temps pour apparaître dans le tableau des admins. */
 class GuestController extends Controller
 {
-    /** 2.66 : pendant qu'un admin le regarde, le jeu de l'invité envoie sa position et son état (gardés 15 s, pas en base) */
+    /** 2.66 : pendant qu'un admin le regarde, le jeu de l'invité envoie sa position et son état ;
+     *  2.71 : il envoie aussi sa partie quand elle change, et reçoit les ordres du roi */
     public function live(Request $request): JsonResponse
     {
         $data = $request->validate([
             'key' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,40}$/'],
             'st' => ['required', 'array'],
+            'save' => ['nullable', 'array'],
         ]);
         $g = DB::table('guests')->where('key', $data['key'])->first(['id', 'watch_until']);
         if (! $g || ! $g->watch_until || strtotime($g->watch_until) <= time()) {
             return response()->json(['watch' => false]);
         }
+        $fields = ['last_seen_at' => now()];
         $json = json_encode($data['st']);
-        if ($json !== false && strlen($json) <= 4000) {
-            DB::table('guests')->where('id', $g->id)->update(['live' => $json, 'live_t' => (int) floor(microtime(true) * 1000), 'last_seen_at' => now()]);
+        if ($json !== false && strlen($json) <= 8000) {
+            $fields['live'] = $json;
+            $fields['live_t'] = (int) floor(microtime(true) * 1000);
         }
+        if (! empty($data['save'])) {
+            $sv = json_encode($data['save']);
+            if ($sv !== false && strlen($sv) <= 600_000) {
+                $fields['save'] = $sv;
+                $fields['save_at'] = now();
+            }
+        }
+        DB::table('guests')->where('id', $g->id)->update($fields);
 
-        return response()->json(['watch' => true]);
+        return DB::transaction(function () use ($g) {
+            $cmds = DB::table('guest_cmds')->where('guest_id', $g->id)->orderBy('id')->lockForUpdate()->get();
+            if ($cmds->isNotEmpty()) {
+                DB::table('guest_cmds')->whereIn('id', $cmds->pluck('id'))->delete();
+            }
+
+            return response()->json(['watch' => true, 'cmds' => $cmds->map(fn ($c) => json_decode($c->cmd, true))->values()]);
+        });
     }
 
     public function ping(Request $request): JsonResponse

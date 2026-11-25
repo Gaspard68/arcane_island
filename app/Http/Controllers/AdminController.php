@@ -269,6 +269,28 @@ class AdminController extends Controller
         ]);
     }
 
+    /** 2.71 : un ordre du roi au jeu de l'invité qu'il observe (son jeu le lit en moins d'une seconde) */
+    public function guestRemote(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $data = $request->validate(['cmd' => ['required', 'array']]);
+        $json = json_encode($data['cmd']);
+        if ($json === false || strlen($json) > 6000) {
+            return response()->json(['message' => 'Ordre trop gros.'], 422);
+        }
+        $g = DB::table('guests')->where('id', $n)->first(['id', 'watch_until']) ?? abort(404, 'Invité introuvable.');
+        if (! $g->watch_until || strtotime($g->watch_until) <= time()) {
+            return response()->json(['message' => 'Tu n’observes pas cet invité.'], 409);
+        }
+        DB::table('guest_cmds')->where('created_at', '<', now()->subMinute())->delete(); // ménage : ordres jamais lus
+        DB::table('guest_cmds')->insert(['guest_id' => $g->id, 'cmd' => $json, 'created_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
     /** 2.66 : réinitialiser la partie d'un invité (son jeu repart de zéro à son prochain signal) */
     public function guestReset(Request $request, int $n): JsonResponse
     {

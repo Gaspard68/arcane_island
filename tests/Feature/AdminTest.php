@@ -343,8 +343,16 @@ class AdminTest extends TestCase
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonPath('watch', true);
         $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['w' => 'plaines', 'x' => 3.5, 'z' => -2]])->assertOk()->assertJsonPath('watch', true);
         $this->as($g)->getJson("/api/admin/guests/$n/live")->assertOk()->assertJsonPath('live.st.x', 3.5)->assertJsonPath('live.st.w', 'plaines');
+        // 2.71 : les ordres du roi arrivent au jeu de l'invité (une seule fois), et sa partie remonte
+        $this->as($bob)->postJson("/api/admin/guests/$n/remote", ['cmd' => ['k' => 'atk']])->assertStatus(403);
+        $this->as($g)->postJson("/api/admin/guests/$n/remote", ['cmd' => ['k' => 'atk']])->assertOk();
+        $this->as($g)->postJson("/api/admin/guests/$n/remote", ['cmd' => ['k' => 'mv', 'x' => 1, 'z' => 0]])->assertOk();
+        $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['x' => 4], 'save' => ['level' => 8]])->assertOk()->assertJsonPath('cmds.0.k', 'atk')->assertJsonPath('cmds.1.k', 'mv');
+        $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['x' => 4]])->assertOk()->assertJsonCount(0, 'cmds');
+        $this->as($g)->getJson("/api/admin/guests/$n/save")->assertJsonPath('save.level', 8);
         $this->as($g)->postJson("/api/admin/guests/$n/watch", ['stop' => true])->assertOk();
         $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['x' => 1]])->assertJsonPath('watch', false);
+        $this->as($g)->postJson("/api/admin/guests/$n/remote", ['cmd' => ['k' => 'atk']])->assertStatus(409);
         // réinitialiser : son jeu repart de zéro au prochain signal
         $this->as($bob)->postJson("/api/admin/guests/$n/reset")->assertStatus(403);
         $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 100])->assertOk();

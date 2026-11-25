@@ -3733,8 +3733,9 @@ function buildDepart() {
   // 2.50 : trois grands panneaux d'affichage (deux gros poteaux, grand tableau encadré, petit toit), face à l'arrivée
   DEP.boards = [];
   // 2.62 : trois grands panneaux d'affichage bien droits (à peine inclinés), poteaux derrière le tableau, bien espacés en arc
-  const DEP_SPOT = {x: 0, z: 5}; // là où l'on apparaît
-  [[-12.5, -4.5, 'power'], [0, -6.5, 'gold'], [12.5, -4.5, 'level']].forEach(([x, z, kind]) => {
+  const DEP_SPOT = {x: 0, z: 9}; // là où l'on apparaît (2.71 : un peu plus loin des grands panneaux)
+  const SC = 1.5; // 2.71 : panneaux une fois et demie plus grands (plus écartés ; on apparaît un peu plus loin)
+  [[-19, 0.5, 'power'], [0, -2.5, 'gold'], [19, 0.5, 'level']].forEach(([x, z, kind]) => {
     const g = new THREE.Group(); g.rotation.order = 'YXZ';
     [-1, 1].forEach(k => { const post = B(0.55, 7.2, 0.55, 0x6b4a2e); post.position.set(k * 3.4, 3.6, -0.5); g.add(post); const foot = B(1, 0.4, 1, 0x5b3a22); foot.position.set(k * 3.4, 0.2, -0.5); g.add(foot); });
     const brace = B(7.4, 0.3, 0.3, 0x5b3a22); brace.position.set(0, 1.3, -0.5); g.add(brace);
@@ -3746,9 +3747,9 @@ function buildDepart() {
     [Y + 2.35, Y - 2.35].forEach(y2 => { const pl = B(8.8, 0.3, 0.5, 0x5b3a22); pl.position.set(0, y2, 0.05); g.add(pl); });
     [-1, 1].forEach(k => { const side = B(0.3, 4.9, 0.5, 0x5b3a22); side.position.set(k * 4.35, Y, 0.05); g.add(side); });
     const roof = B(9.4, 0.3, 1.4, 0xa0703a); roof.position.set(0, Y + 2.7, 0.15); roof.rotation.x = 0.25; g.add(roof);
-    g.position.set(x, 0, z); g.rotation.y = Math.atan2(DEP_SPOT.x - x, DEP_SPOT.z + 30 - z); g.rotation.x = -0.18; worldGroup.add(g); // presque face à l'arrivée, à peine penché en arrière
-    for (let k = -4; k <= 4; k++) colliders.push({x: x + Math.cos(g.rotation.y) * k * 1.05, z: z - Math.sin(g.rotation.y) * k * 1.05, r: 0.8}); // on ne traverse pas le panneau
-    markStruct(x, z, 8.4, 0.8, g.rotation.y);
+    g.scale.setScalar(SC); g.position.set(x, 0, z); g.rotation.y = Math.atan2(DEP_SPOT.x - x, DEP_SPOT.z + 30 - z); g.rotation.x = -0.18; worldGroup.add(g); // presque face à l'arrivée, à peine penché en arrière
+    for (let k = -4; k <= 4; k++) colliders.push({x: x + Math.cos(g.rotation.y) * k * 1.05 * SC, z: z - Math.sin(g.rotation.y) * k * 1.05 * SC, r: 0.8 * SC}); // on ne traverse pas le panneau
+    markStruct(x, z, 8.4 * SC, 0.8 * SC, g.rotation.y);
   });
   depLoad();
   // 2.57 : le Vieux Sage, qui explique le jeu (livret de 10 pages)
@@ -4117,7 +4118,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on || GW.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -4264,7 +4265,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on || GW.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -8538,6 +8539,7 @@ function remoteMoveIn(d, uid) {
 }
 // chez le joueur observé : ses messages sont copiés au roi qui le regarde
 function mirrorOut(kind, text, color) {
+  if (typeof GL !== 'undefined' && GL && GL.timer && !account) { GL.msgs.push({i: ++GL.mid, kind, text: String(text).slice(0, 200), color: color || ''}); if (GL.msgs.length > 8) GL.msgs.shift(); return; } // 2.71 : invité observé
   if (!remoteWatched() || !RT.wch || !RT.wready) return;
   try { RT.wch.trigger('client-mirror', {to: REMOTE.watcher.id, kind, text: String(text).slice(0, 300), color: color || ''}); } catch (e) {}
 }
@@ -8550,14 +8552,14 @@ function specMirrorIn(d, uid) {
 function specSendMove(mx, mz, tn) {
   const now = performance.now(), x = +(+mx || 0).toFixed(2), z = +(+mz || 0).toFixed(2), t = +(+tn || 0).toFixed(2), moving = x || z || t, same = SPEC.mvLast && SPEC.mvLast.x === x && SPEC.mvLast.z === z && SPEC.mvLast.t === t;
   if (!moving && same) return; // à l'arrêt, déjà dit
-  const rt = RT.wch && RT.wready, gap = rt ? 90 : 220;
+  const rt = RT.wch && RT.wready && !SPEC.guest, gap = rt ? 90 : SPEC.guest ? 300 : 220; // 2.71 : un invité reçoit ses ordres par le serveur
   if (now - (SPEC.mvAt || 0) < gap && (same || moving)) return;
   SPEC.mvAt = now; SPEC.mvLast = {x, z, t};
   if (rt) { try { RT.wch.trigger('client-ctrl', {to: SPEC.id, x, z, t}); return; } catch (e) {} }
   remoteSend({k: 'mv', x, z, t}); // sans temps réel : par le serveur (plus lent)
 }
 function remoteActOk(a) { return !/^(adm|spec|mprefresh|mpvis|mpjoin|mpjoinid|mpcreate|mpshare|syncnow|chpw|chpseudo|resetyes|resetask|convert|tuto|versions)$/.test(a) && !/^adm/.test(a); }
-function remoteSend(cmd) { if (!SPEC.on) return; api('POST', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/remote`, {cmd}).then(r => { if (!r.ok && r.status) toast(apiError(r.data), '#ff9a8b'); }).catch(() => {}); specRefreshSoon(); }
+function remoteSend(cmd) { if (!SPEC.on) return; if (SPEC.guest) { api('POST', `/admin/guests/${SPEC.guest}/remote`, {cmd}).then(r => { if (!r.ok && r.status) toast(apiError(r.data), '#ff9a8b'); }).catch(() => {}); specRefreshSoon(); return; } api('POST', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/remote`, {cmd}).then(r => { if (!r.ok && r.status) toast(apiError(r.data), '#ff9a8b'); }).catch(() => {}); specRefreshSoon(); }
 function remoteKey(k, n) { remoteSend(n == null ? {k} : {k, n}); }
 // un bouton d'une fenêtre : on le rejoue chez le roi (pour voir le résultat), en notant ses réponses aux questions, puis on l'envoie
 function remoteAct(b) {
@@ -8596,6 +8598,7 @@ function remoteExec(cmd, from) {
 // chez le roi : la partie du joueur observé, relue sur le serveur
 async function specLoadSave() {
   if (!SPEC.on) return;
+  if (SPEC.guest) { try { const r = await api('GET', `/admin/guests/${SPEC.guest}/save`); if (r.ok && SPEC.on && SPEC.guest) specGuestSave(r.data.save); } catch (e) {} return; }
   try {
     const r = await api('GET', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/save`); if (!r.ok || !SPEC.on) return;
     const P2 = fixSaveMaps(Object.assign(defaultSave(), r.data.save || {})); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]);
@@ -8604,77 +8607,87 @@ async function specLoadSave() {
     $('#pname').textContent = '👁️ ' + SPEC.pseudo;
   } catch (e) {}
 }
-function specRefreshSoon() { clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2); SPEC.rf1 = setTimeout(specLoadSave, 1300); SPEC.rf2 = setTimeout(specLoadSave, 3500); }
-function mountInput() { if (GW.on) return; if (SPEC.on) { remoteKey('mount'); return; } setRiding(!player.riding); }
-/* 2.66 : observer un joueur invité (Gaspard et les rois) : on voit sa partie à travers ses yeux, sans agir */
-var GW = {on: false, n: 0, live: null, poll: null, ping: null, busy: false, lost: 0};
-async function gwStart(n) {
+function specRefreshSoon() { clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2); SPEC.rf1 = setTimeout(specLoadSave, SPEC.guest ? 2200 : 1300); SPEC.rf2 = setTimeout(specLoadSave, SPEC.guest ? 4500 : 3500); }
+function mountInput() { if (SPEC.on) { remoteKey('mount'); return; } setRiding(!player.riding); }
+/* 2.71 : observer un joueur invité avec le même mode que pour un compte : on voit SON personnage et son écran,
+   et nos actions (bouger, attaquer, sauter, E, potion, armes, monture, fenêtres) se font sur sa partie.
+   Son jeu lit nos ordres sur le serveur environ deux fois par seconde. */
+async function specStartGuest(n) {
   if (!online || !IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
-  if (GEDIT) return; if (SPEC.on) specStop(true); if (GW.on) gwStop(true);
+  if (GEDIT) return;
   const r = await api('POST', `/admin/guests/${n}/watch`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+  if (SPEC.on) specStop(true);
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
   persist(); syncNow(true);
-  GW.on = true; SPEC_ON = true; GW.n = +n; GW.live = null; GW.lost = 0; GW.t0 = performance.now(); GW.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
-  GW.mine = S; GW.minePseudo = $('#pname').textContent;
-  if (r.data.save) { const P2 = fixSaveMaps(Object.assign(defaultSave(), r.data.save._reset ? {} : r.data.save)); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]); P2.weapons = (P2.weapons || []).filter(id => WEAPONS[id]); if (!P2.weapons.length) P2.weapons = ['epee']; S = P2; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); }
-  $('#pname').textContent = `👁️ Invité #${n}`; closePanel(); gwBar();
-  if (r.data.live) gwApply(r.data.live);
-  GW.poll = setInterval(gwPoll, 1000); GW.ping = setInterval(() => { if (GW.on) api('POST', `/admin/guests/${GW.n}/watch`).catch(() => {}); }, 10000);
-  toast(`👁️ Tu observes l’Invité #${n} : son écran apparaît dans quelques secondes (jusqu’à 20 s)`, '#c9bfff');
+  SPEC.on = true; SPEC_ON = true; SPEC.guest = +n; SPEC.id = -1; SPEC.pseudo = `Invité #${n}`; SPEC.lost = 0; SPEC.live = null; SPEC.msgId = null; SPEC.lookK = null; SPEC.t0 = performance.now(); SPEC.trav = false;
+  SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
+  SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; SPEC.pn = undefined; SPEC.mirrored = false;
+  if (r.data.save) specGuestSave(r.data.save); else $('#pname').textContent = '👁️ ' + SPEC.pseudo;
+  closePanel(); specBar();
+  if (r.data.live) specGuestLive(r.data.live);
+  SPEC.loadTimer = setInterval(specLoadSave, 3000);
+  SPEC.timer = setInterval(specGuestPoll, 600);
+  SPEC.watchTimer = setInterval(() => { if (SPEC.on && SPEC.guest) api('POST', `/admin/guests/${SPEC.guest}/watch`).catch(() => {}); }, 10000);
+  toast(`👁️ Tu joues pour l’Invité #${n} : son écran apparaît dans quelques secondes (jusqu’à 20 s)`, '#c9bfff');
 }
-function gwStop(silent) {
-  if (!GW.on) return; GW.on = false; SPEC_ON = false; clearInterval(GW.poll); clearInterval(GW.ping); GW.poll = GW.ping = null;
-  api('POST', `/admin/guests/${GW.n}/watch`, {stop: true}).catch(() => {});
-  if (GW.mine) { S = GW.mine; GW.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); $('#pname').textContent = GW.minePseudo || account; }
-  const sv = GW.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
-  const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
-  const el = document.getElementById('gwBar'); if (el) el.remove();
-  if (sv.world && WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', 'Retour', () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal');
-  else if (sv.world) player.pos.set(sv.x || 0, 0, sv.z || 0);
-  if (!silent) toast('Tu n’observes plus l’invité.', '#c9bfff');
+// sa partie (relue sur le serveur) devient celle qu'on voit ; son personnage remplace le nôtre
+function specGuestSave(save) {
+  if (!save || !SPEC.on || !SPEC.guest) return;
+  const P2 = fixSaveMaps(Object.assign(defaultSave(), save._reset ? {} : save)); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]);
+  P2.res = Object.assign({bois: 0, pierre: 0}, P2.res || {}); P2.house = P2.house || {}; P2.weapons = (P2.weapons || []).filter(id => WEAPONS[id]); if (!P2.weapons.length) P2.weapons = ['epee'];
+  if (SPEC.live) { if (SPEC.live.hp != null) P2.hp = SPEC.live.hp; if (SPEC.live.mn != null) P2.mana = SPEC.live.mn; }
+  S = P2; SPEC.loaded = true; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (panelOpen && panelOpen !== 'accounts') renderPanel();
+  $('#pname').textContent = '👁️ ' + SPEC.pseudo;
+  specGuestLook();
 }
-function gwBar() {
-  let el = document.getElementById('gwBar');
-  if (!el) { el = document.createElement('div'); el.id = 'gwBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:18px;padding:4px 4px 4px 12px;display:flex;gap:8px;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 24px));font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
-  el.innerHTML = `<span>👁️ Tu observes <b>l’Invité #${GW.n}</b><span id="gwWait" style="white-space:normal">${GW.live ? '' : ' — en attente…'}</span></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="gwStop()">Arrêter</button>`;
+function specGuestLook() {
+  const k = JSON.stringify([S.look || {}, S.keepLook || false, wornFor(W), S.ssj || 0]);
+  if (k === SPEC.lookK) return; SPEC.lookK = k;
+  const r0 = running; running = false; try { outfitKey = null; applyOutfit(wornFor(W)); } finally { running = r0; }
 }
-async function gwPoll() {
-  if (!GW.on || GW.busy) return; GW.busy = true;
+async function specGuestPoll() {
+  if (!SPEC.on || !SPEC.guest || SPEC.busy) return; SPEC.busy = true;
   try {
-    const r = await api('GET', `/admin/guests/${GW.n}/live`);
-    if (!r.ok) { gwWait(`erreur du serveur : ${apiError(r.data)}`); return; }
+    const r = await api('GET', `/admin/guests/${SPEC.guest}/live`);
+    if (!SPEC.on || !SPEC.guest) return;
+    if (!r.ok) { specWait(`erreur du serveur : ${apiError(r.data)}`); return; }
     const d = r.data;
-    if (d.live && d.now - d.live.t < 6000) { GW.lost = 0; gwApply(d.live); return; }
-    // 2.70 : on explique où ça bloque
-    const pa = d.ping_ago, since = Math.round((performance.now() - GW.t0) / 1000);
-    if (pa == null || pa > 60) gwWait(`son jeu ne se signale plus${pa != null ? ` (dernier signal il y a ${pa} s)` : ''} : il est peut-être fermé`);
-    else if (!vOk(d.version, '2.66')) gwWait(`son jeu est trop ancien (${d.version ? 'v' + d.version : 'avant la 2.69'}) : il doit recharger la page`);
-    else if (d.live_ago == null || d.live_ago > since * 1000 + 3000) gwWait(pa > since ? `demande envoyée, son jeu la recevra à son prochain signal (dans ${Math.max(1, 21 - pa)} s environ)` : `son jeu a reçu la demande (v${d.version}) mais n’envoie pas sa position`);
-    else gwWait(`son jeu n’envoie plus sa position depuis ${Math.round(d.live_ago / 1000)} s`);
-    if (++GW.lost >= 45 && GW.live) { gwStop(true); toast(`L’Invité #${GW.n} ne joue plus : fin de l’observation`, '#ffc933'); }
-    else if (GW.lost >= 120) { gwStop(true); toast(`L’Invité #${GW.n} n’a pas répondu (il ne joue peut-être plus, ou n’a pas la version 2.66)`, '#ffc933'); }
-  } catch (e) {} finally { GW.busy = false; }
+    if (d.live && d.now - d.live.t < 6000) { SPEC.lost = 0; specGuestLive(d.live); return; }
+    // on explique où ça bloque
+    const pa = d.ping_ago, since = Math.round((performance.now() - SPEC.t0) / 1000);
+    if (pa == null || pa > 60) specWait(`son jeu ne se signale plus${pa != null ? ` (dernier signal il y a ${pa} s)` : ''} : il est peut-être fermé`);
+    else if (!vOk(d.version, '2.71')) specWait(`son jeu n’est pas à jour (${d.version ? 'v' + d.version : 'ancienne version'}) : il doit recharger la page`);
+    else if (d.live_ago == null || d.live_ago > since * 1000 + 3000) specWait(pa > since ? `demande envoyée, son jeu la recevra dans ${Math.max(1, 21 - pa)} s environ` : `son jeu a reçu la demande mais n’envoie pas sa position`);
+    else specWait(`son jeu n’envoie plus sa position depuis ${Math.round(d.live_ago / 1000)} s`);
+    if (++SPEC.lost >= 75 && SPEC.live) { specStop(true); toast(`${SPEC.pseudo} ne joue plus : fin de l’observation`, '#ffc933'); }
+    else if (SPEC.lost >= 200) { specStop(true); toast(`${SPEC.pseudo} n’a pas répondu (il ne joue peut-être plus, ou son jeu n’est pas à jour)`, '#ffc933'); }
+  } catch (e) {} finally { SPEC.busy = false; }
 }
-function gwWait(t) { const w = document.getElementById('gwWait'); if (w) w.textContent = ` — ${t}`; }
-function gwApply(lv) {
-  const st = lv && lv.st; if (!st || !GW.on) return;
-  const first = !GW.live; GW.live = st; const w = document.getElementById('gwWait'); if (w) w.textContent = '';
-  if (st.hp != null) S.hp = st.hp; if (st.mn != null) S.mana = st.mn; if (st.sl != null && st.sl !== S.slot && S.weapons[st.sl]) { S.slot = st.sl; equip(); renderHotbar(); }
-  refreshHud();
-  if (st.w && WORLDS[st.w] && st.w !== worldId && !voyage && !GW.trav) { GW.trav = true; travel(st.w, 'center', 'Vers l’Invité #' + GW.n, () => { player.pos.set(st.x, 0, st.z); }, 'portal'); setTimeout(() => { GW.trav = false; }, 3000); }
+function specWait(t) { const w = document.getElementById('specWait'); if (w) w.textContent = t ? ` — ${t}` : ''; }
+function specGuestLive(lv) {
+  const st = lv && lv.st; if (!st || !SPEC.on || !SPEC.guest) return;
+  const first = !SPEC.live; SPEC.live = st; specWait('');
+  if (st.sl != null && st.sl !== S.slot && S.weapons[st.sl]) { S.slot = st.sl; equip(); renderHotbar(); }
+  if (!!st.rd !== !!player.riding && S.selMount) { try { setRiding(!!st.rd); } catch (e) {} }
+  // ses messages, comme sur son écran
+  const ms = Array.isArray(st.msgs) ? st.msgs : [], top = ms.length ? ms[ms.length - 1].i : 0;
+  if (SPEC.msgId == null || top < SPEC.msgId) SPEC.msgId = top;
+  else ms.forEach(m => { if (m.i > SPEC.msgId) { SPEC.msgId = m.i; if (m.kind === 'toast') toast(m.text, m.color || undefined); else log(m.text, m.color || undefined); } });
+  if (st.w && WORLDS[st.w] && st.w !== worldId && !voyage && !SPEC.trav) { SPEC.trav = true; travel(st.w, 'center', 'Vers ' + SPEC.pseudo, () => { player.pos.set(st.x, 0, st.z); }, 'portal'); setTimeout(() => { SPEC.trav = false; specGuestLook(); }, 3000); }
   else if (first) player.pos.set(st.x, 0, st.z);
 }
-// chaque image : on glisse vers sa position et on reprend sa vue
-function gwFrame(dt) {
-  const st = GW.live; if (!st || st.w !== worldId) return;
-  const k = Math.min(1, dt * 5); player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
+// chaque image : on glisse vers sa position, on reprend sa vue, ses fenêtres, sa vie et son mana
+function specGuestFrame(dt) {
+  const st = SPEC.live; if (!st || st.w !== worldId) return;
+  const k = Math.min(1, dt * 6); player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
   let d = (st.rot || 0) - player.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); player.rot += d * k;
   fpv = st.vw === 1; tpv = st.vw === 2;
   if (fpv) fpvPitch += ((st.vp || 0) - fpvPitch) * k;
   if (tpv) { let e = (st.ty || 0) - tpYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); tpYaw += e * k; }
+  const pn = st.pn || ''; if (pn !== SPEC.pn && SPEC.loaded) { SPEC.pn = pn; specMirrorPanel(pn); }
+  if (S && (st.hp != null && S.hp !== st.hp || st.mn != null && Math.round(S.mana) !== st.mn)) { if (st.hp != null) S.hp = st.hp; if (st.mn != null) S.mana = st.mn; refreshHud(); }
 }
 function specStart(pseudo, id) {
-  if (GW.on) gwStop(true);
   if (!online || !IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
   if (!MP.on) { toast('Le multijoueur n’est pas encore connecté', '#ff9a8b'); return; }
   if (SPEC.on) specStop(true);
@@ -8690,16 +8703,20 @@ function specStart(pseudo, id) {
 }
 function specStop(silent) {
   if (!SPEC.on) return; SPEC.on = false; SPEC_ON = false; if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = null; if (SPEC.loadTimer) clearInterval(SPEC.loadTimer); SPEC.loadTimer = null; if (SPEC.watchTimer) clearInterval(SPEC.watchTimer); SPEC.watchTimer = null; SPEC.mvLast = null; clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2);
+  const wasGuest = SPEC.guest; SPEC.guest = null; SPEC.live = null; specWait('');
+  if (wasGuest) api('POST', `/admin/guests/${wasGuest}/watch`, {stop: true}).catch(() => {});
   if (SPEC.mine) { S = SPEC.mine; SPEC.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (SPEC.minePseudo) $('#pname').textContent = SPEC.minePseudo; }
+  if (wasGuest) { if (player.riding) setRiding(false); const r0 = running; running = false; try { outfitKey = null; applyOutfit(wornFor(W)); } finally { running = r0; } } // on reprend notre apparence
   const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
+  if (wasGuest && sv.world) { if (WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', 'Retour', () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal'); else player.pos.set(sv.x || 0, 0, sv.z || 0); }
   const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
   playerGroup.visible = true; const el = document.getElementById('specBar'); if (el) el.remove();
   if (!silent) toast('Tu ne regardes plus. Tu es de nouveau visible et tu peux bouger.', '#c9bfff');
 }
 function specBar() {
   let el = document.getElementById('specBar');
-  if (!el) { el = document.createElement('div'); el.id = 'specBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340'; document.body.appendChild(el); }
-  el.innerHTML = `<span title="Tu vois son écran ; tes déplacements et tes actions se font sur sa partie">👁️ Tu joues pour <b>${esc(SPEC.pseudo)}</b></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
+  if (!el) { el = document.createElement('div'); el.id = 'specBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:18px;padding:4px 4px 4px 12px;display:flex;gap:8px;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 24px));font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340'; document.body.appendChild(el); }
+  el.innerHTML = `<span title="Tu vois son écran ; tes déplacements et tes actions se font sur sa partie">👁️ Tu joues pour <b>${esc(SPEC.pseudo)}</b><span id="specWait">${SPEC.guest && !SPEC.live ? ' — en attente…' : ''}</span></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="specStop()">Arrêter</button>`;
 }
 // toutes les secondes : le joueur a changé de monde ? on le suit ; il s'est déconnecté ? on arrête
 function specFollow() {
@@ -8712,6 +8729,7 @@ function specFollow() {
 }
 // chaque image : on se place exactement là où il est, on regarde dans sa direction et avec sa vue
 function specFrame(dt) {
+  if (SPEC.guest) { specGuestFrame(dt); return; }
   const R2 = MP.remotes.get(SPEC.id); if (!R2 || !R2.p) return;
   player.pos.set(R2.x, 0, R2.z); player.jy = R2.jy || 0; player.vy = 0; player.rot = R2.rot;
   const vw = R2.p.vw || 0; fpv = vw === 1; tpv = vw === 2;
@@ -9021,7 +9039,6 @@ function atkStyle(w) {
   return ['slashR', 'slashL', 'overhead'][player.combo];
 }
 function attack() {
-  if (GW.on) return;
   if (SPEC.on) { if (performance.now() - (SPEC.atkAt || 0) > 350) { SPEC.atkAt = performance.now(); remoteKey('atk'); } return; }
   if (player.atkCd > 0 || player.pending) return;
   if (TUTO.on) TUTO.atk = true;
@@ -9439,7 +9456,6 @@ function die() {
   travel(home, 'center', `Vous êtes tombé… (−${fmt(lost)} $)`, () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; });
 }
 function usePotion() {
-  if (GW.on) return;
   if (SPEC.on) { remoteKey('pot'); return; }
   if (!(S.inv.potion > 0)) { toast('Plus de potions'); return; }
   if (S.hp >= maxHp()) return;
@@ -9465,7 +9481,7 @@ function findInteract() {
   if (player.hug) best = {label: `Câlin à ${player.hug.e.def.name}… ${Math.round(100 * player.hug.t / hugTime(player.hug.e))} %`, action: () => {}};
   return best;
 }
-function interact() { if (GW.on) return; if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
+function interact() { if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
 const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
 function startHug(e) {
   if (e.dead || player.hug) return;
@@ -10657,7 +10673,7 @@ function panelAct(b) {
     return; }
   else if (a === 'admguestopen') { geditOpen(b.dataset.id); return; }
   else if (a === 'admtab') { ADM.tab = id === 'guests' ? 'guests' : 'users'; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
-  else if (a === 'admguestwatch') { gwStart(+b.dataset.id); return; }
+  else if (a === 'admguestwatch') { specStartGuest(+b.dataset.id); return; }
   else if (a === 'admguestreset') {
     const n = +b.dataset.id; if (!confirm(`Réinitialiser la partie de l’Invité #${n} ? Il repartira de zéro (niveau 1, Île de départ, tutoriel). C’est définitif.`)) return;
     api('POST', `/admin/guests/${n}/reset`).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } toast(`♻️ Partie de l’Invité #${n} réinitialisée (son jeu repart de zéro dans les 20 secondes s’il joue)`, '#7ee0a1'); setTimeout(admLoad, 800); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
@@ -11251,7 +11267,7 @@ window.addEventListener('resize', resize); resize();
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > R ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
-function tryJump() { if (GW.on) return; if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
+function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
@@ -11286,8 +11302,7 @@ function update(dt) {
       if (IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
     }
   }
-  if (GW.on) { mx = 0; mz = 0; } // 2.66 : on observe un invité, sans bouger
-  else if (SPEC.on) { // 2.60 : le roi déplace le joueur observé (la direction est envoyée, son corps à lui ne bouge pas)
+  if (SPEC.on) { // 2.60 : le roi déplace le joueur observé (la direction est envoyée, son corps à lui ne bouge pas)
     const tn = (fpv || tpv) ? (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0) - (fpv && joy.active ? joy.x : 0) : 0;
     specSendMove(mx, mz, tn); mx = 0; mz = 0;
   } else if (REMOTE.mv && performance.now() < REMOTE.mv.until) { // un roi me déplace
@@ -11442,7 +11457,7 @@ function update(dt) {
   const pr = $('#prompt');
   if (curInteract) { pr.style.display = 'block'; pr.textContent = (IS_TOUCH ? '' : 'E — ') + curInteract.label; $('#bAct').textContent = 'Action'; $('#bAct').style.opacity = 1; }
   else { pr.style.display = 'none'; $('#bAct').style.opacity = 0.5; }
-  if (SPEC.on) specFrame(dt); else if (GW.on) gwFrame(dt);
+  if (SPEC.on) specFrame(dt);
   // caméra
   if (fpv) {
     // les yeux du personnage (plus haut sur une monture), un peu devant le visage
@@ -11725,9 +11740,10 @@ const VERSIONS = [
   ['2.67', 'Joueurs invités : ils commencent toujours sur l’Île de départ quand ils lancent le jeu, même s’ils avaient déjà joué sur cet appareil'],
   ['2.68', 'Nouveau bouton « 💬 Tchat » dans le menu, pour tout le monde : afficher ou masquer la zone de tchat (elle réapparaît quand on écrit, et le choix est gardé sur l’appareil)'],
   ['2.69', 'Observer un invité : le tableau montre la version de son jeu ; si une mise à jour attend, son jeu l’installe dès qu’un admin veut le regarder, et un message explique pourquoi l’observation ne démarre pas'],
-  ['2.70', 'Observer un invité : position gardée de façon plus fiable sur le serveur, son jeu se signale même en arrière-plan, et la barre d’observation explique en direct où ça bloque']
+  ['2.70', 'Observer un invité : position gardée de façon plus fiable sur le serveur, son jeu se signale même en arrière-plan, et la barre d’observation explique en direct où ça bloque'],
+  ['2.71', 'Observer un invité : on voit maintenant SON personnage, son écran et ses messages, et on peut jouer pour lui comme pour un compte (se déplacer, attaquer, sauter, parler, potions, armes, monture, fenêtres) ; les panneaux de l’Île de départ sont une fois et demie plus grands']
 ];
-const GAME_VERSION = '2.70'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.71'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11813,13 +11829,23 @@ const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
 function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
 const GP = {t: -1, busy: false};
 // 2.66 : pendant qu'un admin le regarde, sa position et son état partent toutes les secondes
-const GL = {timer: null, busy: false};
+var GL = {timer: null, busy: false, t: -1, saveAt: 0, msgs: [], mid: 0};
+function guestLiveStop() { clearInterval(GL.timer); GL.timer = null; GL.msgs = []; if (REMOTE && REMOTE.watcher && REMOTE.watcher.id === -1) { REMOTE.watcher = null; REMOTE.mv = null; } }
 function guestLive() {
-  if (!ONLINE || account || GEDIT || !running || !S) { clearInterval(GL.timer); GL.timer = null; return; }
+  if (!ONLINE || account || GEDIT || !running || !S) { guestLiveStop(); return; }
   if (GL.busy) return; GL.busy = true;
-  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || ''};
-  fetch('/api/guest/live', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({key: guestId(), st})})
-    .then(r => r.ok ? r.json() : null).then(d => { GL.busy = false; if (d && d.watch === false) { clearInterval(GL.timer); GL.timer = null; } }).catch(() => { GL.busy = false; });
+  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || '', msgs: GL.msgs};
+  const body = {key: guestId(), st}, t = S._t || 0;
+  if (t !== GL.t && Date.now() - GL.saveAt > 1500) body.save = S; // 2.71 : sa partie remonte au roi dès qu'elle change
+  fetch('/api/guest/live', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify(body)})
+    .then(r => r.ok ? r.json() : null).then(d => {
+      GL.busy = false; if (!d) return;
+      if (body.save) { GL.t = t; GL.saveAt = Date.now(); }
+      if (d.watch === false) { guestLiveStop(); return; }
+      // 2.71 : les ordres du roi (déplacement, attaque, saut, E, potion, armes, monture, fenêtres)
+      REMOTE.watcher = {id: -1, until: performance.now() + 30000};
+      (d.cmds || []).forEach(c => { try { remoteExec(c, -1); if (c && c.k === 'mv' && REMOTE.mv) REMOTE.mv.until = performance.now() + 1100; } catch (e) {} });
+    }).catch(() => { GL.busy = false; });
 }
 function guestPing() {
   if (!ONLINE || account || GEDIT || !running || !S || GP.busy) return; // 2.70 : même en arrière-plan (sinon un admin ne peut pas l'observer)
@@ -11833,7 +11859,7 @@ function guestPing() {
       if (d.replace && d.replace.save) guestReplace(d.replace);
       if (d.gifts) giftApply(d.gifts);
       if (d.watch && updateShown) { applyUpdate(); return; } // 2.69 : un admin veut le regarder et une nouvelle version attend : on l'installe tout de suite
-      if (d.watch && !GL.timer) { GL.timer = setInterval(guestLive, 900); guestLive(); } // 2.66 : un admin le regarde
+      if (d.watch && !GL.timer) { GL.timer = setInterval(guestLive, 500); guestLive(); } // 2.66 : un admin le regarde
     }).catch(() => { GP.busy = false; });
 }
 // 2.64 : un admin a modifié ma partie : je la reprends
@@ -12228,7 +12254,7 @@ function tutoSteps() {
   ];
 }
 function tutoStart() {
-  if (!S || !running) return;
+  if (!S || !running || SPEC_ON) return; // 2.71 : pas pendant qu'on observe quelqu'un
   tutoStop(true); closePanel && panelOpen && closePanel();
   TUTO.on = true; TUTO.i = 0; TUTO.atk = false; TUTO.start = player.pos.clone();
   const el = document.createElement('div'); el.id = 'tuto'; el.className = 'card pe'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
@@ -12295,7 +12321,7 @@ function startGame(user, save) {
   // 2.65 : un joueur qui débute (niveau 1, rien gagné, tutoriel jamais vu) part de l'Île de départ avec le tutoriel
   if (!S.tutoDone && (S.level || 1) <= 1 && !S.xp && !S.power && !S.lvlBought) { if (WORLDS.ile_depart && !WORLDS[S.world].depart && !GEDIT) S.world = 'ile_depart'; if (!GEDIT && !SPEC_ON) S.tutoPending = true; }
   buildWorld(S.world); player.pos.set(0, 0, WORLDS[S.world].hub ? 0 : 2); player.rot = 0; player.portalLock = 1;
-  if (WORLDS[S.world].depart) { player.pos.set(0, 0, 5); player.rot = Math.PI; } // 2.56 : arrivée face aux panneaux de l'Île de départ
+  if (WORLDS[S.world].depart) { player.pos.set(0, 0, 9); player.rot = Math.PI; } // 2.56 : arrivée face aux panneaux de l'Île de départ
   S.outfits = S.outfits || {}; envT = 0; envAcc = 0;
   outfitKey = null; applyOutfit(wornFor(WORLDS[S.world])); armorShown = null; applyArmor();
   camPos.copy(player.pos).add(new THREE.Vector3(0, 17, 14));
