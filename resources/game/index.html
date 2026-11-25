@@ -6595,10 +6595,16 @@ const ROOMS = {
     furn: {armoire: 'Armoire', chevet: 'Table de chevet', tapis: 'Tapis', miroir: 'Grand miroir', bureau: 'Bureau', plantes: 'Plantes', tableau: 'Tableau', peluche: 'Peluche', lustre: 'Lustre'}},
   salle_de_bain: {name: 'Salle de bain', wall: 0xdff4ff, floor: 0xf2f2f2, rug: 0x5ff0ff, def: ['baignoire', 'lavabo', 'toilettes'],
     furn: {baignoire: 'Baignoire', canard: 'Canard de bain', douche: 'Douche', lavabo: 'Lavabo', miroir: 'Miroir', toilettes: 'Toilettes', serviettes: 'Porte-serviettes', tapis: 'Tapis de bain', plantes: 'Plantes'}},
+  etage: {name: 'Salle de jeux (étage)', wall: 0xdff4ff, floor: 0x8b6a3e, rug: 0x2f5fa8, def: ['billard', 'tapis', 'poufs'], up: true,
+    furn: {billard: 'Billard', arcade: 'Borne d’arcade', telescope: 'Télescope', poufs: 'Poufs', bibliotheque: 'Bibliothèque', tapis: 'Tapis', plantes: 'Plantes', tableau: 'Tableau', lustre: 'Lustre', jukebox: 'Juke-box'}},
+  chambre_amis: {name: 'Chambre d’amis (étage)', wall: 0xffd6e0, floor: 0xa0773f, rug: 0xff9ac0, def: ['chevet', 'tapis'], up: true,
+    furn: {armoire: 'Armoire', chevet: 'Table de chevet', tapis: 'Tapis', miroir: 'Grand miroir', bureau: 'Bureau', plantes: 'Plantes', tableau: 'Tableau', peluche: 'Peluche', lustre: 'Lustre'}},
   atelier: {name: 'Atelier', wall: 0xb8a48a, floor: 0x6b625a, rug: 0x8b1a1a, def: ['etabli', 'enclume'],
     furn: {etabli: 'Établi', enclume: 'Enclume', forge: 'Petite forge', armes: 'Présentoir de tes armes', minerais: 'Présentoir de minerais', tonneaux: 'Tonneaux', outils: 'Outils au mur', lanterne: 'Lanternes'}}
 };
-const ROOM_ORDER = ['salon', 'cuisine', 'chambre', 'salle_de_bain', 'atelier'];
+const ROOM_ORDER = ['salon', 'cuisine', 'chambre', 'salle_de_bain', 'atelier', 'etage', 'chambre_amis'];
+const hasUpstairs = () => !!(S && S.house && S.house.etage); // 2.20 : l'étage (niveau 6 de la maison) s'ouvre à l'intérieur
+const roomsShown = () => ROOM_ORDER.filter(r => !ROOMS[r].up || hasUpstairs());
 // 1.71 : au départ, toutes les pièces ont les mêmes couleurs (murs, sol, tapis) ; les anciennes couleurs de départ de chaque pièce sont gardées pour la migration
 const ROOM_START = {wall: 0xefe0c0, floor: 0xa0773f, rug: 0xc0392b};
 const ROOM_OLD_DEF = {}; ROOM_ORDER.forEach(r => { ROOM_OLD_DEF[r] = {wall: ROOMS[r].wall, floor: ROOMS[r].floor, rug: ROOMS[r].rug}; Object.assign(ROOMS[r], ROOM_START); });
@@ -6608,8 +6614,12 @@ const ROOM_DOORS = {
   cuisine: [{to: 'salon', x: 6.75, z: 3.4, side: 'E'}, {to: 'atelier', x: -4.8, z: -5.75, side: 'N'}],
   chambre: [{to: 'salon', x: -6.75, z: 3.4, side: 'W'}],
   salle_de_bain: [{to: 'salon', x: 0, z: 5.75, side: 'S'}],
-  atelier: [{to: 'cuisine', x: 0, z: 5.75, side: 'S'}]
+  atelier: [{to: 'cuisine', x: 0, z: 5.75, side: 'S'}],
+  etage: [{to: 'salon', x: -1.5, z: -2.6, side: 'U'}, {to: 'chambre_amis', x: 6.75, z: 3.4, side: 'E'}],
+  chambre_amis: [{to: 'etage', x: -6.75, z: 3.4, side: 'W'}]
 };
+ROOM_DOORS.salon.push({to: 'etage', x: -1.5, z: -2.6, side: 'U'});
+const roomTo = r => ({salle_de_bain: 'la salle de bain', atelier: 'l’atelier', salon: 'le salon', chambre: 'la chambre', cuisine: 'la cuisine', etage: 'la salle de jeux à l’étage', chambre_amis: 'la chambre d’amis'})[r] || ROOMS[r].name;
 const roomWorld = r => r === 'salon' ? 'chez_moi' : 'chez_moi_' + r;
 ROOM_ORDER.forEach(r => { if (r !== 'salon') WORLDS[roomWorld(r)] = {name: `Ta maison · ${ROOMS[r].name}`, uni: 'origine', theme: 'base', interior: 'chez_moi', room: r, R: 6.6, req: 1}; });
 WORLDS.chez_moi.name = 'Ta maison · Salon'; WORLDS.chez_moi.room = 'salon';
@@ -6621,6 +6631,7 @@ function houseRooms() {
   if (H.roomsV !== 2) { ROOM_ORDER.forEach(r => { const cur = H.rooms[r]; if (cur) ['wall', 'floor', 'rug'].forEach(k => { if (cur[k] === ROOM_OLD_DEF[r][k]) cur[k] = ROOM_START[k]; }); }); H.roomsV = 2; } // couleurs jamais changées → couleur commune
   ROOM_ORDER.forEach(r => {
     const d = ROOMS[r], cur = H.rooms[r] || {};
+    if (!H.rooms[r] && d.up && H.owned) ['wall', 'floor', 'rug'].forEach(k => { H.owned[`icr:${r}:${k}:${d[k]}`] = 1; });
     // un {} vide peut revenir du serveur sous forme de [] : on garde « aucun meuble » dans ce cas
     let furn = Array.isArray(cur.furn) ? {} : cur.furn || null;
     if (!furn) { furn = {}; d.def.forEach(k => furn[k] = true); }
@@ -6631,7 +6642,7 @@ function houseRooms() {
 const houseInside = () => houseRooms().salon; // compatibilité
 function goRoom(to, from) {
   const back = (ROOM_DOORS[to] || []).find(d => d.to === from) || {x: 0, z: 4.2, side: 'S'};
-  const ix = back.side === 'W' ? 1.6 : back.side === 'E' ? -1.6 : 0, iz = back.side === 'N' ? 1.6 : back.side === 'S' ? -1.6 : 0;
+  const ix = back.side === 'W' ? 1.6 : back.side === 'E' ? -1.6 : 0, iz = back.side === 'N' ? 1.6 : back.side === 'S' ? -1.6 : back.side === 'U' ? 1.2 : 0;
   travel(roomWorld(to), 'center', `Ta maison · ${ROOMS[to].name}`, () => { player.pos.set(back.x + ix, 0, back.z + iz); player.rot = Math.atan2(ix, iz); }, 'door');
 }
 function buildMyInterior() {
@@ -6666,7 +6677,7 @@ function buildMyInterior() {
     if (F.tableau) picture(1.6);
     if (F.piano) { add(B(2, 1.2, 0.7, 0x1d1d28, {shininess: 120}), 3.4, 0.6, 3.9); add(B(1.8, 0.06, 0.3, 0xffffff), 3.4, 1.1, 3.45); for (let i = 0; i < 8; i++) add(B(0.08, 0.07, 0.18, 0x1d1d28), 2.65 + i * 0.22, 1.14, 3.4); add(B(0.9, 0.5, 0.4, 0x3a2a20), 3.4, 0.25, 3); deco(3.4, 3.9, 1.1); interactables.push({pos: new THREE.Vector3(3.4, 0, 2.6), r: 1.4, label: 'Jouer du piano', action: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.35, {type: 'triangle', vol: 0.12}), i * 160)); }}); }
     if (F.armure) { add(B(0.6, 0.15, 0.6, 0x6b4a2e), -6.1, 0.08, -3.4); add(CYL(0.05, 0.05, 1.4, 0x3a3a42, 5), -6.1, 0.8, -3.4); add(B(0.8, 0.9, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 1.5, -3.4); add(B(0.45, 0.5, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 2.25, -3.4); add(B(0.5, 0.08, 0.1, 0x15151c), -5.86, 2.3, -3.4); add(B(0.1, 1.6, 0.08, 0xd8dcf5), -5.7, 1.4, -2.8); deco(-6.1, -3.4, 0.6); }
-    if (F.cristal) { add(CYL(0.4, 0.5, 1, 0x8a8a96, 8), -1.6, 0.5, -5); const cr = add(mesh(new THREE.OctahedronGeometry(0.4, 0), 0xb48cff, {basic: true}), -1.6, 1.6, -5); glowAt(-1.6, 1.6, -5, 0xb48cff, 2.4); animated.push(t => { cr.rotation.y = t; cr.position.y = 1.6 + Math.sin(t * 2) * 0.1; }); deco(-1.6, -5, 0.6); }
+    if (F.cristal) { const cx2 = hasUpstairs() ? 5.9 : -1.6, cz2 = hasUpstairs() ? -4.2 : -5; add(CYL(0.4, 0.5, 1, 0x8a8a96, 8), cx2, 0.5, cz2); const cr = add(mesh(new THREE.OctahedronGeometry(0.4, 0), 0xb48cff, {basic: true}), cx2, 1.6, cz2); glowAt(cx2, 1.6, cz2, 0xb48cff, 2.4); animated.push(t => { cr.rotation.y = t; cr.position.y = 1.6 + Math.sin(t * 2) * 0.1; }); deco(cx2, cz2, 0.6); }
     if (F.potions) { add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.2, -2.4); add(B(0.35, 0.1, 2, 0x6b4a2e), 6.6, 2.9, -2.4); for (let i = 0; i < 10; i++) add(CYL(0.09, 0.11, 0.3, [0xff6b8a, 0x5ff0ff, 0x7ee081, 0xffe27a, 0xb48cff][i % 5], 6, {basic: true}), 6.6, (i < 5 ? 2.4 : 3.1), -3.2 + (i % 5) * 0.4); }
     buildChest(4.2, 0.6, -Math.PI / 2, 0.75); // le coffre d'armes et d'animaux
   } else if (room === 'cuisine') {
@@ -6679,7 +6690,7 @@ function buildMyInterior() {
     if (F.garde_manger) { add(B(1.4, 3.2, 1, 0x6b4a2e), 5.6, 1.6, -5.4); [-0.33, 0.33].forEach(dx => add(B(0.62, 2.9, 0.05, 0x8b5a2b), 5.6 + dx, 1.6, -4.88)); [-0.12, 0.12].forEach(dx => add(SPH(0.06, 0xffc933, {basic: true}), 5.6 + dx, 1.6, -4.83)); deco(5.6, -5.4, 0.9); }
     if (F.etageres) { [1.6, 2.4, 3.2].forEach(y => { add(B(0.4, 0.08, 3, 0x6b4a2e), -6.6, y, -1.2); for (let i = 0; i < 5; i++) { add(CYL(0.13, 0.13, 0.38, 0xdff4ff, 8, {transparent: true, opacity: 0.6}), -6.55, y + 0.23, -2.4 + i * 0.6); add(CYL(0.1, 0.1, 0.2, [0xff4d4d, 0xffc933, 0x7ee081, 0xff8a3d, 0xb48cff][(i + Math.round(y)) % 5], 8), -6.55, y + 0.15, -2.4 + i * 0.6); } }); }
     if (F.marmite) { const mx = -4.4, mz = 2.6; add(CYL(0.9, 0.75, 1, 0x2e2a2e, 14), mx, 0.5, mz); add(CYL(0.8, 0.8, 0.05, 0x7ee081, 14, {basic: true}), mx, 1.0, mz); [0, 1, 2].forEach(i => { const b = add(SPH(0.12, 0xa8f0a0, {basic: true}), mx, 1.05, mz); animated.push(t => { const u = (t * 0.8 + i / 3) % 1; b.position.set(mx + Math.sin(i * 2) * 0.4, 1.05 + u * 0.6, mz + Math.cos(i * 2) * 0.3); b.scale.setScalar(1 - u); }); }); deco(mx, mz, 1); }
-  } else if (room === 'chambre') {
+  } else if (room === 'chambre' || room === 'chambre_amis') {
     if (F.tapis) rug(1, 0.2, 2.4);
     // le lit est toujours là : on y dort
     add(B(2.4, 0.5, 3.2, 0x8b5a2b), 4.6, 0.25, -4.2); add(B(2.3, 0.25, 3, 0xf2ead2), 4.6, 0.6, -4.2); add(B(2.3, 0.3, 1.8, IN.rug), 4.6, 0.75, -3.5); [-0.5, 0.5].forEach(dx => add(B(0.8, 0.2, 0.5, 0xffffff), 4.6 + dx, 0.82, -5.4)); add(B(2.4, 1.4, 0.15, 0x6b4a2e), 4.6, 0.7, -5.85); deco(4.6, -4.2, 1.7);
@@ -6702,6 +6713,17 @@ function buildMyInterior() {
     if (F.toilettes) { add(B(0.7, 1.2, 0.4, 0xffffff), 5.6, 0.9, -5.6); add(CYL(0.38, 0.3, 0.55, 0xffffff, 12), 5.6, 0.28, -5.05); add(CYL(0.4, 0.4, 0.06, IN.rug, 12), 5.6, 0.58, -5.05); deco(5.6, -5.2, 0.6); }
     if (F.serviettes) { add(B(0.1, 0.1, 2, 0xb7b7c2), -6.6, 2, 1.4); [0.8, 1.4, 2].forEach((z, i) => add(B(0.08, 1, 0.5, [IN.rug, 0xffffff, IN.rug][i]), -6.55, 1.5, z)); }
     if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
+  } else if (room === 'etage') {
+    if (F.tapis) rug(0.6, 1.2, 2.6);
+    if (F.billard) { const bx = 2.2, bz = 0.6; add(B(3.6, 0.35, 2.1, 0x6b4a2e), bx, 0.95, bz); add(B(3.2, 0.06, 1.7, 0x1f7a3f), bx, 1.15, bz); [[-1.6, -0.9], [1.6, -0.9], [-1.6, 0.9], [1.6, 0.9]].forEach(([a, b]) => add(B(0.25, 0.85, 0.25, 0x5a3a20), bx + a, 0.42, bz + b));
+      [0xffffff, 0xff4d4d, 0xffc933, 0x2f5fa8, 0x1d1d28, 0x7ee081].forEach((c, i) => add(SPH(0.09, c, {shininess: 120}), bx - 0.8 + (i % 3) * 0.35, 1.26, bz - 0.3 + Math.floor(i / 3) * 0.45)); const q = add(CYL(0.03, 0.04, 2.6, 0xc9a26a, 6), bx + 0.3, 1.3, bz + 1.2); q.rotation.z = Math.PI / 2 - 0.05; deco(bx, bz, 2); }
+    if (F.arcade) { const ax = 6.2, az = -3.4; add(B(1.2, 2.3, 1, 0x7b3fbf), ax, 1.15, az); add(B(0.9, 0.7, 0.05, 0x5ff0ff, {basic: true}), ax - 0.53, 1.65, az).rotation.y = Math.PI / 2; add(B(0.5, 0.15, 0.9, 0x1d1d28), ax - 0.6, 1.05, az); add(SPH(0.07, 0xff4d4d, {basic: true}), ax - 0.65, 1.15, az - 0.2); glowAt(ax - 0.6, 1.65, az, 0x5ff0ff, 1.6); deco(ax, az, 0.8); }
+    if (F.telescope) { const tx = -4.6, tz = -4.4; [-1, 0, 1].forEach(k => { const lg = add(CYL(0.03, 0.03, 1.4, 0x3a3a42, 5), tx + k * 0.25, 0.65, tz + (k ? 0 : 0.25)); lg.rotation.z = k * 0.25; }); const tb = add(CYL(0.12, 0.16, 1.3, 0xc9cfda, 10, {shininess: 120}), tx, 1.5, tz - 0.3); tb.rotation.x = -0.9; deco(tx, tz, 0.6); }
+    if (F.poufs) [[-3.4, 2.6, 0xff7aa8], [-2.2, 3.6, 0xffc933], [-4.4, 3.8, 0x5ff0ff]].forEach(([x, z, c]) => { const pf = add(SPH(0.5, c), x, 0.35, z); pf.scale.y = 0.65; deco(x, z, 0.5); });
+    if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, -0.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 9 + i) % 5]), -6.15, 0.5 + r * 0.75, -1.9 + i * 0.32); deco(-6.3, -0.6, 1.2); }
+    if (F.jukebox) { const jx = 4.6, jz = -5.3; add(B(1.3, 1.9, 0.8, 0xc0392b), jx, 0.95, jz); const top = add(CYL(0.65, 0.65, 0.8, 0xffc933, 16, {basic: true}), jx, 1.9, jz); top.rotation.x = Math.PI / 2; top.scale.z = 0.6; add(B(0.9, 0.6, 0.05, 0xfff2c9, {basic: true}), jx, 1.2, jz + 0.42); glowAt(jx, 1.6, jz + 0.3, 0xffc933, 2); deco(jx, jz, 0.8); }
+    if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
+    if (F.tableau) picture(1.6, 0xc9bfff);
   } else if (room === 'atelier') {
     if (F.etabli) { add(B(3.6, 0.2, 1.4, 0x8b5a2b), 0, 1.1, -5.1); [[-1.6, -0.55], [1.6, -0.55], [-1.6, 0.55], [1.6, 0.55]].forEach(([a, b]) => add(B(0.15, 1.1, 0.15, 0x6b4a2e), a, 0.55, -5.1 + b)); add(B(0.8, 0.3, 0.4, 0x5a5a62), -1, 1.35, -5.1); add(B(0.08, 0.5, 0.08, 0x8b5a2b), 0.6, 1.45, -4.9).rotation.z = 1.2; add(B(1, 0.05, 0.6, 0xc9a26a), 1, 1.23, -5.1); deco(0, -5.1, 1.9); }
     if (F.enclume) { add(B(0.7, 0.6, 0.7, 0x3a2a20), -2.6, 0.3, -1.4); add(B(0.5, 0.4, 0.4, 0x3a3a42), -2.6, 0.8, -1.4); add(B(1.4, 0.3, 0.55, 0x4a4a52), -2.6, 1.15, -1.4); add(mesh(new THREE.ConeGeometry(0.25, 0.5, 4), 0x4a4a52), -1.75, 1.15, -1.4).rotation.z = -Math.PI / 2; deco(-2.6, -1.4, 0.9); interactables.push({pos: new THREE.Vector3(-2.6, 0, 0), r: 1.6, label: 'Frapper l’enclume', action: () => { sfx('mine'); sparks(new THREE.Vector3(-2.6, 1.4, -1.4), 0xffc933, 10, 0); }}); }
@@ -6717,17 +6739,33 @@ function buildMyInterior() {
   }
   // portes vers les autres pièces
   (ROOM_DOORS[room] || []).forEach(d => {
+    if (d.side === 'U') { if (hasUpstairs()) buildStairs(d, room); return; }
     const g = new THREE.Group(); g.position.set(d.x, 0, d.z); g.rotation.y = d.side === 'W' ? Math.PI / 2 : d.side === 'E' ? -Math.PI / 2 : d.side === 'S' ? Math.PI : 0; worldGroup.add(g);
     if (d.side !== 'S') { const fr = B(1.7, 2.6, 0.12, 0x5a3a20); fr.position.y = 1.3; g.add(fr); const dr = B(1.4, 2.4, 0.08, 0x8b5a2b); dr.position.set(0, 1.2, 0.06); g.add(dr); const kn = SPH(0.07, 0xffc933, {basic: true}); kn.position.set(0.5, 1.2, 0.12); g.add(kn); }
     addLabel(g, d.side === 'S' ? 2.2 : 3.1, `${ROOMS[d.to].name}`, 'portal');
     const ix = d.side === 'W' ? 0.9 : d.side === 'E' ? -0.9 : 0, iz = d.side === 'N' ? 0.9 : d.side === 'S' ? -0.9 : 0;
-    interactables.push({pos: new THREE.Vector3(d.x + ix, 0, d.z + iz), r: 1.6, label: `Aller dans ${d.to === 'salle_de_bain' ? 'la salle de bain' : d.to === 'atelier' ? 'l’atelier' : d.to === 'salon' ? 'le salon' : d.to === 'chambre' ? 'la chambre' : 'la cuisine'}`, action: () => goRoom(d.to, room)});
+    interactables.push({pos: new THREE.Vector3(d.x + ix, 0, d.z + iz), r: 1.6, label: `Aller dans ${roomTo(d.to)}`, action: () => goRoom(d.to, room)});
   });
   // chevalet pour décorer cette pièce
   const easel = new THREE.Group(); easel.position.set(room === 'salon' ? 2.4 : 2.8, 0, 4.6); const bd = B(1.2, 0.9, 0.08, 0xf2ead2); bd.position.y = 1.4; easel.add(bd); [-0.4, 0.4].forEach(x => { const lg = B(0.08, 1.6, 0.08, 0x6b4a2e); lg.position.set(x, 0.8, -0.1); easel.add(lg); }); worldGroup.add(easel);
   addLabel(easel, 2.4, 'Décorer', 'portal');
   interactables.push({pos: new THREE.Vector3(easel.position.x, 0, 4.2), r: 1.4, label: `Décorer ${ROOMS[room].name.toLowerCase() === 'salle de bain' ? 'la salle de bain' : 'cette pièce'} (couleurs et meubles)`, action: () => { decoRoom = room; openPanel('deco'); }});
   if (room === 'salon') { addLabel(add(new THREE.Group(), 0, 0, 5.6), 2.2, 'Sortie', 'portal'); interactables.push({pos: new THREE.Vector3(0, 0, 5.6), r: 1.6, label: 'Sortir de ta maison', action: leaveMyHouse}); }
+}
+function buildStairs(d, room) {
+  const g = new THREE.Group(); g.position.set(d.x, 0, d.z); worldGroup.add(g);
+  const wood = 0x8b5a2b, dark = 0x5a3a20, add2 = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  if (room !== 'etage') { // en bas : 8 marches qui montent vers le mur du fond, rampe et main courante
+    for (let i = 0; i < 8; i++) add2(B(1.6, 0.42, 0.42, i % 2 ? wood : 0x9b6a3b), 0, 0.21 + i * 0.42, -0.6 - i * 0.36).scale.y = 1 + i * 0.02;
+    for (let i = 0; i < 8; i++) add2(B(1.6, 0.42 * (i + 1), 0.36, dark), 0, 0.21 * (i + 1), -0.6 - i * 0.36);
+    [-0.85, 0.85].forEach(x => { const r = add2(B(0.08, 0.08, 3.4, dark), x, 2.1, -1.9); r.rotation.x = 0.86; for (let i = 0; i < 4; i++) add2(B(0.06, 1, 0.06, dark), x, 0.9 + i * 0.75, -0.9 - i * 0.8); });
+  } else { // en haut : l'ouverture dans le plancher, entourée d'une rambarde
+    add2(B(1.8, 0.04, 2.6, 0x1a120c), 0, 0.02, -1.6); [-1, 1].forEach(k => { add2(B(0.08, 0.95, 2.6, dark), k * 0.95, 0.5, -1.6); for (let i = 0; i < 5; i++) add2(B(0.06, 0.9, 0.06, dark), k * 0.95, 0.45, -0.4 - i * 0.6); });
+    for (let i = 0; i < 3; i++) add2(B(1.5, 0.12, 0.3, wood), 0, -0.05 - i * 0.3, -1.4 - i * 0.35);
+  }
+  colliders.push({x: d.x, z: d.z - 1.9, r: 1.1});
+  addLabel(g, 3.3, room === 'etage' ? 'Escalier · Salon' : 'Escalier · Étage', 'portal');
+  interactables.push({pos: new THREE.Vector3(d.x, 0, d.z + 0.3), r: 1.6, label: room === 'etage' ? 'Descendre au salon' : 'Monter à l’étage (salle de jeux, chambre d’amis)', action: () => goRoom(d.to, room)});
 }
 let decoRoom = 'salon';
 /* coffre d'armes et d'animaux */
@@ -9035,7 +9073,7 @@ function renderPanel() {
     const rooms = houseRooms(); if (!ROOMS[decoRoom]) decoRoom = 'salon';
     const IN = rooms[decoRoom], RD = ROOMS[decoRoom];
     h += `<small>${colorsFree() ? `<b>Couleurs gratuites</b> jusqu’au niveau ${HOUSE_PAID_COLORS_LVL} de la maison (tu es au niveau ${houseDone()}) ; ensuite, chaque couleur s’achète ${HOUSE_EDIT_PRICE} $. ` : ''}<b>Achète chaque ${colorsFree() ? '' : 'couleur et chaque '}meuble une fois (${HOUSE_EDIT_PRICE} $)</b>, puis change-les ou range-les gratuitement quand tu veux.${colorsFree() ? '' : ' Une couleur achetée sert dans toutes les pièces.'} Tu as <b>${fmtG(S.gold)} $</b>. Tout est gardé dans ta partie (et ton compte en ligne).</small>`;
-    h += `<div class="row" style="flex-wrap:wrap;gap:6px">${ROOM_ORDER.map(r => `<button class="btn ${r === decoRoom ? '' : 'alt'}" style="padding:6px 12px" data-act="iroom" data-k="${r}" aria-pressed="${r === decoRoom}">${ROOMS[r].name}</button>`).join('')}</div>`;
+    h += `<div class="row" style="flex-wrap:wrap;gap:6px">${roomsShown().map(r => `<button class="btn ${r === decoRoom ? '' : 'alt'}" style="padding:6px 12px" data-act="iroom" data-k="${r}" aria-pressed="${r === decoRoom}">${ROOMS[r].name}</button>`).join('')}</div>`;
     h += `<b>${RD.name}</b>`;
     Object.entries(INSIDE_COLORS).forEach(([k, [label, cols]]) => { h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c => { const own = icOwns(decoRoom, k, c); return `<button class="pfpic" style="position:relative;width:34px;background:#${c.toString(16).padStart(6, '0')}" data-act="istyle" data-k="${k}" data-c="${c}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${IN[k] === c}">${lockMark(own)}</button>`; }).join('')}</div></div>`; });
     h += `<div class="item"><b>Meubles</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(RD.furn).map(([k, n]) => `<button class="btn ${IN.furn[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="ifurn" data-k="${k}" aria-pressed="${!!IN.furn[k]}">${IN.furn[k] ? '✓ ' : ''}${n}${houseOwns(`f:${decoRoom}:${k}`) ? '' : ` · ${HOUSE_EDIT_PRICE} $`}</button>`).join('')}</div>${decoRoom === 'chambre' ? '<small>Le lit est toujours là : on y dort.</small>' : decoRoom === 'salon' ? '<small>Le coffre d’armes et d’animaux est toujours dans le salon.</small>' : ''}</div>`;
@@ -10214,9 +10252,10 @@ const VERSIONS = [
   ['2.16', 'Arène : pseudos et positions des autres joueurs cachés (pas de nom au-dessus d’eux, pas de point sur la carte) · mobile : le bouton TP de la mine ne cache plus le bouton Voler · chez un ami, on reste chez lui même si la page se recharge (mine, maisons)'],
   ['2.17', 'Nuages qui dérivent dans le ciel (avec leur ombre au sol) · 1re personne : « ; » lève la tête et « , » la baisse · les PNJ laissent plus de temps pour lire (selon la longueur de la phrase, touche pour fermer)'],
   ['2.18', 'Grande mine beaucoup plus fluide, surtout sur mobile : décor fixe regroupé (des milliers d’objets deviennent une dizaine), moins de lumières et de détails sur téléphone'],
-  ['2.19', 'Mobile : en 1re personne, glisse le doigt sur l’écran pour lever, baisser la tête et regarder autour (et tourner la caméra en vue du dragon) · on peut survoler la Grande mine à dos de monture volante']
+  ['2.19', 'Mobile : en 1re personne, glisse le doigt sur l’écran pour lever, baisser la tête et regarder autour (et tourner la caméra en vue du dragon) · on peut survoler la Grande mine à dos de monture volante'],
+  ['2.20', 'Maison : dès le niveau 6 (Étage), un escalier dans le salon monte à l’étage : salle de jeux (billard, borne d’arcade, télescope, juke-box, poufs…) et chambre d’amis (lit pour dormir), à décorer comme les autres pièces']
 ];
-const GAME_VERSION = '2.19'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.20'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
