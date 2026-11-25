@@ -2798,7 +2798,7 @@ function buyOutfit(k) {
 let envT = 0, envAcc = 0, envWarnClosed = false; // la popup peut être fermée (les dégâts continuent)
 function envTick(dt) {
   const el = $('#envWarn');
-  if (!S || !W || outfitOk(W)) { envT = 0; envAcc = 0; envWarnClosed = false; if (el.style.display !== 'none') el.style.display = 'none'; return; }
+  if (!S || !W || outfitOk(W) || godOn()) { envT = 0; envAcc = 0; envWarnClosed = false; if (el.style.display !== 'none') el.style.display = 'none'; return; }
   const need = OUTFITS[outfitFor(W)];
   if (!player.dying && !voyage && !panelOpen && !mgOpen && S.hp > 0) {
     envT += dt; envAcc += dt;
@@ -3250,7 +3250,7 @@ function transform() {
     if (next < forms.length && S.ssj === 0) { toast(`${forms[next].name} : niveau ${forms[next].lvl} requis`, '#ff9a8b'); return; }
     setSaiyan(0, 'Retour à la forme normale'); return;
   }
-  if (S.mana < 10) { toast('Pas assez de ki (mana) pour te transformer', '#ff9a8b'); return; }
+  if (S.mana < 10 && !manaOn()) { toast('Pas assez de ki (mana) pour te transformer', '#ff9a8b'); return; }
   const f = forms[next]; setSaiyan(next, `${f.name} ! Dégâts ×${String(f.mult).replace('.', ',')} · vitesse +${String(saiyanSpeedBonus(f)).replace('.', ',')} %`);
   sfx('special'); setTimeout(() => sfx('level'), 150); spRing(player.pos.x, player.pos.z, 4, f.aura, 0.5); camShake = Math.max(camShake, 0.4);
 }
@@ -3288,7 +3288,7 @@ function saiyanTick(dt) {
     auraG = makeAura(f); playerGroup.add(auraG);
   }
   auraT += dt; animAura(auraG, dt);
-  if (f.drain && !panelOpen && !mgOpen) { S.mana -= f.drain * (1 + S.level * 0.04) * dt; /* plus le niveau est haut, plus la forme consomme */ if (S.mana <= 0) { S.mana = 0; setSaiyan(0, 'Plus de ki : retour à la forme normale'); } }
+  if (f.drain && !panelOpen && !mgOpen && !manaOn()) { S.mana -= f.drain * (1 + S.level * 0.04) * dt; /* plus le niveau est haut, plus la forme consomme */ if (S.mana <= 0) { S.mana = 0; setSaiyan(0, 'Plus de ki : retour à la forme normale'); } }
 }
 function cone0(r, h, c) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), new THREE.MeshPhongMaterial({color: c, flatShading: true})); }
 // bulles qui s'échappent du casque de plongée
@@ -4426,6 +4426,7 @@ function mpProjHit(p) {
 }
 function mpTakeHit(pl) {
   if (!mpInFight()) return;
+  if (godOn()) return;
   const dmg = Math.round(pl.dmg * (mfx().armor || 1)); S.hp -= dmg; sfx('hurt', 0.12); player.hurtFlash = 0.2; player.combatT = 4;
   dmgNum(player.pos, '-' + dmg, '#ff4d5e', 2.4);
   if (S.hp <= 0) {
@@ -8161,9 +8162,9 @@ function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
 // raccourcis du chat : les commandes test n'apparaissent que pour les admins (2.10)
-const TEST_CHIPS = new Set(['/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
+const TEST_CHIPS = new Set(['/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
 function renderChips() {
-  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
+  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/invincible', '/manainfini', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
     .filter(c => IS_ADMIN || !TEST_CHIPS.has(c)).map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
 }
 renderChips();
@@ -8436,6 +8437,8 @@ function runCommand(raw) {
   else if (c === '/compte') openPanel('account');
   else if (c === '/profil' || c === '/tenues') { openPanel('profile'); return; }
   else if (c === '/grimoire') { if (ok()) { giveWeapon('grimoire', 1, 1); log('Grimoire du Néant ajouté (il ne s’obtient que par cette commande).', '#c9bfff'); } }
+  else if (c === '/invincible' || c === '/god' || c === '/vieinfinie') { if (ok()) { S.god = !S.god; if (S.god) S.hp = maxHp(); persist(); refreshHud(true); log(S.god ? 'Invincible ✓ : vie infinie (retape /invincible pour arrêter).' : 'Tu n’es plus invincible.', S.god ? '#7ee0a1' : '#ffc933'); toast(S.god ? '🛡️ Invincible' : 'Invincibilité désactivée', S.god ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
+  else if (c === '/manainfini' || c === '/mana_infini' || c === '/infinitemana') { if (ok()) { S.infMana = !S.infMana; if (S.infMana) S.mana = maxMana(); persist(); refreshHud(true); log(S.infMana ? 'Mana infini ✓ (retape /manainfini pour arrêter).' : 'Mana normal.', S.infMana ? '#7ee0a1' : '#ffc933'); toast(S.infMana ? '🔮 Mana infini' : 'Mana infini désactivé', S.infMana ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/toutestenues') { if (ok()) { S.outfits = Object.fromEntries(Object.keys(OUTFITS).map(k => [k, true])); applyOutfit(wornFor(W)); log('Toutes les tenues débloquées.', '#7ee0a1'); } return; }
   else if (c === '/acheterniveau') { buyLevel(); return; }
   else if (c === '/acheterlot') { buyLevelPack(); return; }
@@ -8497,6 +8500,7 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     if (IS_ADMIN) {
       log('— Commandes test (admins) —', '#ffc933');
+      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
@@ -8918,11 +8922,14 @@ function mineOre(o) {
     dmgNum(o.pos, `+${n} ${ORES[o.ore].name}`, '#8fe3ff', 2);
   }
 }
+// 2.35 : commandes test /invincible (vie infinie) et /manainfini — admins seulement, commandes test activées
+const godOn = () => !!(S && S.god && IS_ADMIN && S.cheats), manaOn = () => !!(S && S.infMana && IS_ADMIN && S.cheats);
 function hurtPlayer(dmg, src) {
   if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte (2.22 : mais on peut attaquer du ciel)
   if (mapOpen) return; // grande carte ouverte : les monstres ne peuvent pas te toucher
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
+  if (godOn()) { S.hp = maxHp(); dmgNum(player.pos, 'INVINCIBLE', '#ffe27a', 2.4); return; }
   sfx('hurt', 0.12);
   if (mfx().armor) dmg *= mfx().armor;
   dmg *= 1 - armorTotal(); // armure forgée
@@ -8933,6 +8940,7 @@ function hurtPlayer(dmg, src) {
   if (S.hp <= 0) die();
 }
 function die() {
+  if (godOn()) { S.hp = maxHp(); return; }
   if (player.dying) return; player.dying = true; sfx('die');
   S.hp = 0; const lost = Math.floor(S.gold * 0.1); S.gold -= lost;
   let home = UNIVERSES[W.uni].hub; if (!outfitOk(WORLDS[home])) home = 'hub_origine';
@@ -9730,6 +9738,7 @@ function renderPanel() {
     h += `<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += `<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
     if (IS_ADMIN) {
+    h += sec('Vie et mana', [c(S.god ? '🛡️ Invincible : ACTIVÉ (toucher pour arrêter)' : '🛡️ Devenir invincible (vie infinie)', '/invincible', 1), c(S.infMana ? '🔮 Mana infini : ACTIVÉ (toucher pour arrêter)' : '🔮 Mana infini', '/manainfini', 1)]);
     h += sec('Argent, force et niveau', [c('+100 $', '/argent100', 1), c('+1 000 $', '/argent1000', 1), c('+100 000 $', '/argent100000', 1), c('+100 de force', '/power100', 1), c('+1 000 de force', '/power1000', 1), c('−100 $', '/enleverargent100', 1), c('−1 000 $', '/enleverargent1000', 1), c('Tout l’argent', '/enleverargent999999999', 1), c('−100 de force', '/enleverpower100', 1), c('Toute la force', '/enleverpower999999999', 1), c('Niveau 10', '/niveau10', 1), c('Niveau 30', '/niveau30', 1), c('Niveau 50', '/niveau50', 1), c('Niveau 100', '/niveau100', 1), c('Soin complet', '/soin', 1)]);
     { const dis = t ? 'disabled' : ''; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande test)</small></div>`; }
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
@@ -10727,7 +10736,7 @@ function update(dt) {
     for (const e of enemies) if (!e.dead && !D.hit.has(e) && e.pos.distanceTo(player.pos) < 2 + 0.6 * e.def.size) { D.hit.add(e); spHit(e, D.dmg, D.fx, D.dir); }
     if (D.t <= 0) player.dash = null;
   }
-  outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); saiyanTick(dt);
+  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); saiyanTick(dt);
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
@@ -11100,9 +11109,10 @@ const VERSIONS = [
   ['2.31', 'Commande /king Pseudo (Gaspard seulement) : le joueur devient roi et a tous les pouvoirs de Gaspard (panneau complet, tableau des comptes, suppression de comptes, commandes test). /unking Pseudo pour les retirer · le roi peut redevenir un joueur normal avec /abandon ou le bouton « Abandonner mes pouvoirs » dans Compte'],
   ['2.32', 'Tableau des comptes : bouton 👕 Tenue pour offrir une tenue à un joueur (n’importe laquelle, ou toutes d’un coup, avec un message)'],
   ['2.33', '5 nouvelles îles (en bateau ou en dirigeable) avec 4 mondes chacune : Île de l’Olympe (niv 230), Île du Soleil Levant (niv 250), Île Miniature (niv 270), Île du Far West (niv 290) et Pays des Jouets (niv 310) · 63 nouveaux monstres apprivoisables, un mini-boss dans chaque dernier monde · tenue spéciale de chaque île (hoplite, shogun, mini-explorateur, shérif, pyjama étoilé) · nouvelles armes, minerais, enchantements, quêtes, mini-jeux et musiques'],
-  ['2.34', 'Transformations (Goku, Vegeta…) utilisables partout : transformé, tu gardes ton apparence de Saiyan même dans les mondes et les îles qui demandent une tenue spéciale (tu restes protégé), et la transformation ne s’arrête plus quand tu voyages']
+  ['2.34', 'Transformations (Goku, Vegeta…) utilisables partout : transformé, tu gardes ton apparence de Saiyan même dans les mondes et les îles qui demandent une tenue spéciale (tu restes protégé), et la transformation ne s’arrête plus quand tu voyages'],
+  ['2.35', 'Commandes admin : /invincible (vie infinie, plus aucun dégât) et /manainfini (mana illimité, la transformation ne consomme plus de ki) — à activer ou couper en retapant la commande, aussi dans le panneau des commandes']
 ];
-const GAME_VERSION = '2.34'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.35'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
