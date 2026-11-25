@@ -3,12 +3,16 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GuestController;
+use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
 use Illuminate\Support\Facades\Route;
 
 // Joueurs invités (sans compte) : un signal anonyme de temps en temps, pour le tableau des admins (2.41)
 Route::post('/guest/ping', [GuestController::class, 'ping'])->middleware('throttle:guest');
+
+// Classements des panneaux de l'Île de départ (2.51) : publics, sans compte
+Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware('throttle:board');
 
 // Comptes joueurs : créer un compte, se connecter, retrouver et enregistrer sa partie.
 Route::middleware('throttle:auth')->group(function () {

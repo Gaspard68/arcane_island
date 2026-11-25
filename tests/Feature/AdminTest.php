@@ -304,4 +304,21 @@ class AdminTest extends TestCase
         $this->travel(10)->minutes();
         $this->as($g)->getJson('/api/admin/guests')->assertJsonPath('guests.0.online', false);
     }
+
+    public function test_classements_sans_les_rois(): void
+    {
+        $g = $this->player('Gaspard');
+        $roi = $this->player('Roi');
+        $alice = $this->player('Alice');
+        $bob = $this->player('Bob');
+        foreach ([[$g, 999, 9e9, 999999], [$roi, 500, 5e8, 50000], [$alice, 40, 1200.5, 300], [$bob, 55, 80, 900]] as [$tok, $lvl, $gold, $pow]) {
+            $this->as($tok)->putJson('/api/save', ['save' => ['level' => $lvl, 'gold' => $gold, 'power' => $pow], 'saved_at' => 10])->assertOk();
+        }
+        $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
+        \Illuminate\Support\Facades\Cache::forget('leaderboard.v1');
+        $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()
+            ->assertJsonPath('level.0.pseudo', 'Bob')->assertJsonPath('level.0.value', 55)
+            ->assertJsonPath('gold.0.pseudo', 'Alice')->assertJsonPath('power.0.pseudo', 'Bob')
+            ->assertJsonCount(2, 'level')->assertJsonMissing(['pseudo' => 'Roi'])->assertJsonMissing(['pseudo' => 'Gaspard']);
+    }
 }

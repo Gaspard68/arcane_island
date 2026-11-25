@@ -3643,14 +3643,48 @@ THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, 
 WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1};
 // 2.49 : Île de départ — pour l'instant seulement 3 pancartes (la suite viendra)
 THEMES.depart = {ground: 0x8fd16a, sand: 0xf2dc94, sea: 0x3aa8e6, sky: 0xaee3ff};
-WORLDS.ile_depart = {name: 'Île de départ', uni: 'origine', depart: true, theme: 'depart', R: 34, req: 1};
+WORLDS.ile_depart = {name: 'Île de départ', uni: 'origine', depart: true, theme: 'depart', R: 34, req: 1, lvl: [1, 1]};
+/* 2.51 : les panneaux affichent les classements (6 meilleurs joueurs, sans les rois) : force, argent, niveau */
+const DEP = {boards: [], data: null, at: 0};
+const DEP_TITLES = {power: ['💪', 'Les plus forts'], gold: ['💰', 'Les plus riches'], level: ['⭐', 'Les plus hauts niveaux']};
+function depDraw(b, rows) {
+  const x = b.cv.getContext('2d'), W2 = 1024, H2 = 512, [ico, title] = DEP_TITLES[b.kind];
+  x.fillStyle = '#f2e2b0'; x.fillRect(0, 0, W2, H2);
+  x.fillStyle = '#8b5a2b'; x.fillRect(0, 0, W2, 96);
+  x.fillStyle = '#fff7d6'; x.font = '700 54px Fredoka, "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`${ico} ${title}`, W2 / 2, 50);
+  const val = v => b.kind === 'gold' ? fmtG(v) + ' $' : b.kind === 'level' ? 'Niv. ' + fmt(v) : fmt(v);
+  if (!rows) { x.fillStyle = '#6b4a2e'; x.font = '600 40px Nunito, Arial, sans-serif'; x.fillText(rows === null ? 'Chargement du classement…' : 'Classement indisponible', W2 / 2, 300); b.tex.needsUpdate = true; return; }
+  if (!rows.length) { x.fillStyle = '#6b4a2e'; x.font = '600 40px Nunito, Arial, sans-serif'; x.fillText('Personne pour l’instant', W2 / 2, 300); b.tex.needsUpdate = true; return; }
+  const medal = ['🥇', '🥈', '🥉'], rowH = 66;
+  rows.slice(0, 6).forEach((r, i) => {
+    const y = 96 + 20 + i * rowH + rowH / 2;
+    if (i % 2 === 0) { x.fillStyle = 'rgba(139,90,43,0.12)'; x.fillRect(24, y - rowH / 2 + 4, W2 - 48, rowH - 8); }
+    x.textAlign = 'left'; x.fillStyle = '#1d2340'; x.font = '700 44px Fredoka, "Trebuchet MS", sans-serif';
+    x.fillText(medal[i] || `${i + 1}.`, 44, y);
+    x.font = '700 42px Nunito, Arial, sans-serif'; let nm = r.pseudo; while (x.measureText(nm).width > 520 && nm.length > 3) nm = nm.slice(0, -2) + '…'; x.fillText(nm, 130, y);
+    x.textAlign = 'right'; x.fillStyle = i === 0 ? '#b07a00' : '#5b3a22'; x.font = '700 42px Nunito, Arial, sans-serif'; x.fillText(val(r.value), W2 - 44, y);
+  });
+  b.tex.needsUpdate = true;
+}
+async function depLoad() {
+  if (!ONLINE) { DEP.boards.forEach(b => depDraw(b, false)); return; }
+  try {
+    const r = await fetch('/api/leaderboard', {headers: {Accept: 'application/json'}}); if (!r.ok) throw new Error();
+    DEP.data = await r.json(); DEP.at = Date.now();
+  } catch (e) { if (!DEP.data) { DEP.boards.forEach(b => depDraw(b, false)); return; } }
+  DEP.boards.forEach(b => depDraw(b, DEP.data[b.kind] || []));
+}
+setInterval(() => { if (typeof W !== 'undefined' && W && W.depart && running && !document.hidden) depLoad(); }, 60000);
 function buildDepart() {
   // 2.50 : trois grands panneaux d'affichage (deux gros poteaux, grand tableau encadré, petit toit), face à l'arrivée
-  [[-13, -4], [0, -9], [13, -4]].forEach(([x, z]) => {
+  DEP.boards = [];
+  [[-13, -4, 'power'], [0, -9, 'gold'], [13, -4, 'level']].forEach(([x, z, kind]) => {
     const g = new THREE.Group();
     [-1, 1].forEach(k => { const post = B(0.55, 7, 0.55, 0x6b4a2e); post.position.set(k * 3.6, 3.5, 0); g.add(post); const foot = B(0.9, 0.4, 0.9, 0x5b3a22); foot.position.set(k * 3.6, 0.2, 0); g.add(foot); });
     const back = B(8.4, 4.6, 0.35, 0x8b5a2b); back.position.set(0, 4.6, 0); g.add(back);
-    const face = B(7.6, 3.8, 0.12, 0xf2e2b0); face.position.set(0, 4.6, 0.22); g.add(face);
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const tex = new THREE.CanvasTexture(cv);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.8), new THREE.MeshBasicMaterial({map: tex})); face.position.set(0, 4.6, 0.19); g.add(face);
+    const bd = {kind, cv, tex}; DEP.boards.push(bd); depDraw(bd, null);
     [[0, 6.95, 8.8, 0.3], [0, 2.25, 8.8, 0.3]].forEach(([x2, y2, w2, h2]) => { const pl = B(w2, h2, 0.5, 0x5b3a22); pl.position.set(x2, y2, 0.05); g.add(pl); });
     [-1, 1].forEach(k => { const side = B(0.3, 4.9, 0.5, 0x5b3a22); side.position.set(k * 4.35, 4.6, 0.05); g.add(side); });
     const roof = B(9.4, 0.3, 1.5, 0xa0703a); roof.position.set(0, 7.35, 0.25); roof.rotation.x = 0.28; g.add(roof);
@@ -3659,6 +3693,9 @@ function buildDepart() {
     [-1, 1].forEach(k => colliders.push({x: x + Math.cos(g.rotation.y) * k * 3.6, z: z - Math.sin(g.rotation.y) * k * 3.6, r: 0.6}));
     markStruct(x, z, 8.4, 0.8, g.rotation.y);
   });
+  depLoad();
+  // 2.51 : des animaux de base, paisibles : ils se promènent et n'attaquent jamais (on peut les apprivoiser)
+  ['sanglier', 'sanglier', 'loup', 'loup', 'fennec', 'chameau', 'chat'].forEach(k => { if (ENEMIES[k]) spawnEnemy(k, true, Math.random); });
   makeDock('boat');
 }
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene');
@@ -9114,6 +9151,7 @@ function hurtPlayer(dmg, src) {
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
   if (SPEC.on) return; // spectateur : rien ne le touche
+  if (W && W.depart) return; // 2.51 : rien ne blesse sur l'Île de départ
   if (godOn()) { S.hp = maxHp(); dmgNum(player.pos, 'INVINCIBLE', '#ffe27a', 2.4); return; }
   sfx('hurt', 0.12);
   if (mfx().armor) dmg *= mfx().armor;
@@ -11015,6 +11053,7 @@ function update(dt) {
     if (e.def.boss && updateBoss(e, dt, d)) { e.anim(e.t, false); continue; }
     let vx = 0, vz = 0, mv = false;
     const reach = 1.3 + 0.6 * e.def.size;
+    if (W.depart) e.aggro = false; // 2.51 : sur l'Île de départ, les animaux n'attaquent jamais
     if (e.aggro && S.hp > 0) {
       if (d > reach) { vx = dx / d; vz = dz / d; mv = true; }
       else if (e.cd <= 0) { e.cd = 1.2; if (e.blind > 0 && Math.random() < 0.5) dmgNum(player.pos, 'raté', '#e0b060', 2.4); else hurtPlayer(e.dmg, e); e.lunge = 0.2; }
@@ -11338,9 +11377,10 @@ const VERSIONS = [
   ['2.47', 'Tenue spéciale (Goku, Vegeta…) en tenue de base : choix dans Profil et tenues entre « Apparence de Goku » et « Mon apparence » — les pouvoirs et les transformations (T) restent dans les deux cas ; avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche'],
   ['2.48', 'Multijoueur temps réel plus solide : sur le site en https, le jeu se connecte toujours de façon sécurisée (wss, port 443) au serveur temps réel, même si sa configuration annonce encore le port 80'],
   ['2.49', 'Commande admin /tp_user Pseudo pour se téléporter sur un joueur · le Maître de l’arène, à l’entrée de l’Arène, pour miser à nouveau et refaire un combat · nouvelle « Île de départ » tout en haut de la liste du bateau, avec 3 pancartes · l’Île du Commerce demande maintenant le niveau 10'],
-  ['2.50', 'Île de départ : trois grands panneaux d’affichage · mode spectateur pour les rois : bouton 👁️ Regarder dans le tableau des comptes (ou /regarder Pseudo) pour voir un joueur connecté jouer à travers ses yeux (même vue que lui, suivi de monde en monde), sans être vu et sans contrôler son personnage']
+  ['2.50', 'Île de départ : trois grands panneaux d’affichage · mode spectateur pour les rois : bouton 👁️ Regarder dans le tableau des comptes (ou /regarder Pseudo) pour voir un joueur connecté jouer à travers ses yeux (même vue que lui, suivi de monde en monde), sans être vu et sans contrôler son personnage'],
+  ['2.51', 'Île de départ : les 3 grands panneaux affichent les classements des 6 meilleurs joueurs (force, argent, niveau), sans les comptes rois · des animaux de base paisibles s’y promènent et n’attaquent jamais']
 ];
-const GAME_VERSION = '2.50'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.51'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
