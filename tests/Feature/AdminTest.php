@@ -329,6 +329,43 @@ class AdminTest extends TestCase
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonMissingPath('replace');
     }
 
+    public function test_observer_et_reinitialiser_un_invite(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $key = 'invite-observe-123456';
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'level' => 7, 'save' => ['level' => 7]])->assertOk()->assertJsonMissingPath('watch')->json('n');
+        // sans admin qui regarde, la position n'est pas gardée
+        $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['x' => 1]])->assertOk()->assertJsonPath('watch', false);
+        $this->as($bob)->postJson("/api/admin/guests/$n/watch")->assertStatus(403);
+        $this->as($g)->postJson("/api/admin/guests/$n/watch")->assertOk()->assertJsonPath('save.level', 7);
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonPath('watch', true);
+        $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['w' => 'plaines', 'x' => 3.5, 'z' => -2]])->assertOk()->assertJsonPath('watch', true);
+        $this->as($g)->getJson("/api/admin/guests/$n/live")->assertOk()->assertJsonPath('live.st.x', 3.5)->assertJsonPath('live.st.w', 'plaines');
+        $this->as($g)->postJson("/api/admin/guests/$n/watch", ['stop' => true])->assertOk();
+        $this->flushHeaders()->postJson('/api/guest/live', ['key' => $key, 'st' => ['x' => 1]])->assertJsonPath('watch', false);
+        // réinitialiser : son jeu repart de zéro au prochain signal
+        $this->as($bob)->postJson("/api/admin/guests/$n/reset")->assertStatus(403);
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 100])->assertOk();
+        $this->as($g)->postJson("/api/admin/guests/$n/reset")->assertOk();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonPath('replace.save._reset', true)->assertJsonMissingPath('gifts');
+    }
+
+    public function test_reinitialiser_un_compte(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->putJson('/api/save', ['save' => ['level' => 30, 'gold' => 9999], 'saved_at' => 1000])->assertOk();
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/reset')->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Gaspard/reset')->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/reset')->assertOk();
+        $me = $this->as($bob)->getJson('/api/me')->assertOk();
+        $this->assertSame(true, $me->json('save._reset'));
+        $this->assertGreaterThan(1000, $me->json('saved_at'));
+        // une ancienne sauvegarde de son appareil ne peut plus écraser la remise à zéro
+        $this->as($bob)->putJson('/api/save', ['save' => ['level' => 30], 'saved_at' => 2000])->assertStatus(409);
+    }
+
     public function test_classements_sans_les_rois(): void
     {
         $g = $this->player('Gaspard');

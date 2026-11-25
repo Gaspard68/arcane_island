@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 // Joueurs invités (sans compte) : un signal anonyme de temps en temps, pour le tableau des admins (2.41)
 Route::post('/guest/ping', [GuestController::class, 'ping'])->middleware('throttle:guest');
+Route::post('/guest/live', [GuestController::class, 'live'])->middleware('throttle:guestlive'); // 2.66 : position pendant qu'un admin le regarde
 
 // Classements des panneaux de l'Île de départ (2.51) : publics, sans compte
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware('throttle:board');
@@ -43,6 +44,10 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/admin/guests/{n}/gift', [AdminController::class, 'giveGuest'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : cadeau à un invité
     Route::get('/admin/guests/{n}/save', [AdminController::class, 'guestSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : ouvrir sa partie
     Route::post('/admin/guests/{n}/save', [AdminController::class, 'guestSetSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : lui renvoyer
+    Route::post('/admin/guests/{n}/watch', [AdminController::class, 'guestWatch'])->whereNumber('n')->middleware('throttle:admin'); // 2.66 : le regarder jouer
+    Route::get('/admin/guests/{n}/live', [AdminController::class, 'guestLive'])->whereNumber('n')->middleware('throttle:remote');
+    Route::post('/admin/guests/{n}/reset', [AdminController::class, 'guestReset'])->whereNumber('n')->middleware('throttle:admin'); // 2.66 : réinitialiser
+    Route::post('/admin/user/{pseudo}/reset', [AdminController::class, 'resetPlayer'])->middleware('throttle:admin'); // 2.66 : réinitialiser un compte
     Route::post('/admin/user/{pseudo}/remote', [AdminController::class, 'remote'])->middleware('throttle:remote'); // 2.52 : ordres du roi au joueur observé
     Route::post('/admin/abdicate', [AdminController::class, 'abdicate'])->middleware('throttle:admin'); // renoncer à ses pouvoirs
     Route::post('/admin/user/{pseudo}/join', [MultiplayerController::class, 'adminJoin'])->middleware('throttle:admin'); // rejoindre sa session

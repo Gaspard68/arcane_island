@@ -229,6 +229,67 @@ class AdminController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** 2.66 : regarder un invité jouer — le roi se signale toutes les 10 s et lit sa position */
+    public function guestWatch(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
+        if ($request->boolean('stop')) {
+            DB::table('guests')->where('id', $g->id)->update(['watch_until' => null]);
+
+            return response()->json(['ok' => true]);
+        }
+        DB::table('guests')->where('id', $g->id)->update(['watch_until' => now()->addSeconds(30)]);
+
+        return response()->json(['ok' => true, 'live' => \Illuminate\Support\Facades\Cache::get('guest.live.'.$g->id), 'save' => $g->save ? json_decode($g->save, true) : null]);
+    }
+
+    public function guestLive(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $g = DB::table('guests')->where('id', $n)->first(['id', 'last_seen_at']) ?? abort(404, 'Invité introuvable.');
+
+        return response()->json(['live' => \Illuminate\Support\Facades\Cache::get('guest.live.'.$g->id), 'now' => (int) floor(microtime(true) * 1000),
+            'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150))]);
+    }
+
+    /** 2.66 : réinitialiser la partie d'un invité (son jeu repart de zéro à son prochain signal) */
+    public function guestReset(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
+        DB::table('guests')->where('id', $g->id)->update(['pending_save' => json_encode(['_reset' => true]), 'pending_by' => $me->pseudo, 'save' => null, 'save_at' => null, 'level' => 1, 'gold' => 50, 'power' => 0]);
+        DB::table('guest_gifts')->where('guest_id', $g->id)->whereNull('claimed_at')->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** 2.66 : réinitialiser la partie d'un compte (Gaspard et les rois ; jamais Gaspard) */
+    public function resetPlayer(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $u = $this->controllable($me, $pseudo);
+        if ($u instanceof JsonResponse) {
+            return $u;
+        }
+        $t = (int) floor(microtime(true) * 1000);
+        $u->gameSave()->updateOrCreate([], ['data' => json_encode(['_reset' => true]), 'saved_at' => $t]);
+        DB::table('admin_gifts')->where('user_id', $u->id)->whereNull('claimed_at')->delete();
+        $id = DB::table('mp_events')->insertGetId(['session_id' => app(MultiplayerController::class)->sessionOf($u)->id, 'to_user_id' => $u->id, 'from_user_id' => $me->id, 'type' => 'remote', 'payload' => json_encode(['k' => 'reset']), 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::player($u->id, 'event', ['id' => $id, 'type' => 'remote', 'from' => $me->id, 'payload' => ['k' => 'reset']]);
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo]);
+    }
+
     /** validation commune des cadeaux (comptes et invités) */
     private function giftData(Request $request): array
     {

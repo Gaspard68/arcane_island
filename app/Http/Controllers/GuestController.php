@@ -9,6 +9,25 @@ use Illuminate\Support\Facades\DB;
 /** Joueurs invités (sans compte) : ils se signalent de temps en temps pour apparaître dans le tableau des admins. */
 class GuestController extends Controller
 {
+    /** 2.66 : pendant qu'un admin le regarde, le jeu de l'invité envoie sa position et son état (gardés 15 s, pas en base) */
+    public function live(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'key' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,40}$/'],
+            'st' => ['required', 'array'],
+        ]);
+        $g = DB::table('guests')->where('key', $data['key'])->first(['id', 'watch_until']);
+        if (! $g || ! $g->watch_until || strtotime($g->watch_until) <= time()) {
+            return response()->json(['watch' => false]);
+        }
+        $json = json_encode($data['st']);
+        if ($json !== false && strlen($json) <= 4000) {
+            \Illuminate\Support\Facades\Cache::put('guest.live.'.$g->id, ['st' => $data['st'], 't' => (int) floor(microtime(true) * 1000)], 15);
+        }
+
+        return response()->json(['watch' => true]);
+    }
+
     public function ping(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -59,6 +78,10 @@ class GuestController extends Controller
                 DB::table('guests')->where('id', $id)->update(['pending_save' => null, 'pending_by' => null]);
             }
             $out = ['ok' => true, 'n' => $id];
+            $w = DB::table('guests')->where('id', $id)->value('watch_until');
+            if ($w && strtotime($w) > time()) {
+                $out['watch'] = true; // 2.66 : un admin le regarde : son jeu envoie sa position toutes les secondes
+            }
             if ($gifts->isNotEmpty()) {
                 $out['gifts'] = [
                     'gold' => (int) $gifts->sum('gold'),

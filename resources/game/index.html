@@ -4115,7 +4115,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on || GW.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -4262,7 +4262,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on || GW.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -8422,7 +8422,7 @@ function banMinutes(tok) {
 const fmtDur = min => min == null ? 'définitivement' : min < 1 ? `${Math.round(min * 60)} s` : min < 60 ? `${min} min` : min < 1440 ? `${+(min / 60).toFixed(1)} h` : `${+(min / 1440).toFixed(1)} jour${min >= 2880 ? 's' : ''}`;
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return iso; } };
 /* ===== 2.25 : tableau de tous les comptes (admins seulement) ===== */
-const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'seen', dir: -1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku', animal: null, gA: 'sanglier', gAQ: 1};
+const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'seen', dir: -1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku', animal: null, gA: 'sanglier', gAQ: 1, tab: 'users'};
 function openAccounts() {
   if (!online || !IS_ADMIN) { log('Tableau des comptes : réservé aux admins du jeu.', '#ff9a8b'); return; }
   openPanel('accounts'); admLoad();
@@ -8434,9 +8434,12 @@ async function admLoad() {
 }
 function admPanel() {
   const ago = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
-  let h = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="admQ" placeholder="Chercher un pseudo…" value="${esc(ADM.q)}" oninput="ADM.q = this.value; renderPanel()" aria-label="Chercher un pseudo" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px"><button class="btn alt" data-act="admload">Actualiser</button></div>`;
+  let h = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="admQ" placeholder="${ADM.tab === 'guests' ? 'Chercher un numéro d’invité…' : 'Chercher un pseudo…'}" value="${esc(ADM.q)}" oninput="ADM.q = this.value; renderPanel()" aria-label="Chercher un pseudo" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px"><button class="btn alt" data-act="admload">Actualiser</button></div>`;
   if (ADM.err) return h + `<small style="color:#c22a3a">${esc(ADM.err)}</small>`;
   if (!ADM.users) return h + '<small>Chargement…</small>';
+  // 2.66 : deux onglets séparés, pour que chaque tableau ait toute la place
+  const tabB = (k, label) => `<button class="btn ${ADM.tab === k ? 'violet' : 'alt'}" data-act="admtab" data-id="${k}" style="flex:1;min-height:40px">${label}</button>`;
+  h += `<div class="row" style="gap:8px">${tabB('users', `👤 Comptes (${ADM.total || 0})`)}${tabB('guests', `👥 Invités (${ADM.gTotal || 0})`)}</div>`;
   if (ADM.animal) { // 2.53 : offrir un animal
     const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr'));
     h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>🐾 Offrir un animal à ${esc(ADM.animal)}</b>
@@ -8467,6 +8470,7 @@ function admPanel() {
       </div><div class="row" style="gap:8px"><button class="btn green" data-act="admgivego">Envoyer</button><button class="btn alt" data-act="admgiveno">Annuler</button></div>
       <small>Le joueur la reçoit tout de suite s’il joue, sinon à sa prochaine connexion. Si son sac est plein, l’arme va dans le coffre de sa Base.</small></div>`;
   }
+  if (ADM.tab === 'guests') return h + admGuestsHtml(ago);
   const q = norm(ADM.q), list = ADM.users.filter(u => !q || norm(u.pseudo).includes(q));
   const key = {pseudo: u => norm(u.pseudo), level: u => u.level, gold: u => u.gold, power: u => u.power, created: u => u.created_at || '', seen: u => (u.online ? '1' : '0') + (u.last_seen || ''), /* 2.40 : connectés tout en haut, puis du plus récent au plus ancien */ id: u => u.id}[ADM.sort] || (u => u.id);
   list.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * ADM.dir; });
@@ -8474,20 +8478,25 @@ function admPanel() {
   h += `<small><b>${ADM.total}</b> comptes · <b>${on}</b> en ligne · <b>${adm}</b> admin${adm > 1 ? 's' : ''} · <b>${ban}</b> banni${ban > 1 ? 's' : ''}${q ? ` · ${list.length} affiché${list.length > 1 ? 's' : ''}` : ''}. Touche un titre de colonne pour trier.</small>`;
   const th = (k, label) => `<th style="padding:6px;text-align:left;white-space:nowrap"><button data-act="admsort" data-k="${k}" style="all:unset;cursor:pointer;font-weight:800">${label}${ADM.sort === k ? (ADM.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
   const gasp = IS_OWNER, b2 = (act, label, u, cls) => `<button class="btn ${cls || 'alt'}" data-act="${act}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">${label}</button>`;
-  h += `<div style="overflow:auto;max-height:min(56vh,560px);border:2px solid var(--ink);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;width:100%;font-size:13px">
+  h += `<div style="overflow:auto;max-height:min(66vh,720px);min-height:200px;flex-shrink:0;border:2px solid var(--ink);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;width:100%;font-size:13px">
     <thead style="background:#efeaff;position:sticky;top:0;z-index:1;box-shadow:0 2px 0 #d8d2f0"><tr>${th('pseudo', 'Pseudo')}${th('level', 'Niv.')}${th('gold', 'Argent')}${th('power', 'Force')}${th('seen', 'Vu')}${th('created', 'Inscrit')}<th style="padding:6px;text-align:left">Statut</th><th style="padding:6px;text-align:left">Actions</th></tr></thead><tbody>`
     + list.map((u, i) => `<tr style="border-top:1px solid #e4e7f3;${i % 2 ? 'background:#fafbff' : ''}${u.banned ? ';background:#fff0f0' : ''}">
       <td style="padding:6px;white-space:nowrap"><b>${esc(u.pseudo)}</b>${u.root || u.king ? ' 👑' : u.admin ? ' 🛡️' : ''}${u.vip ? ' <small>VIP</small>' : ''}</td>
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? '<b>propriétaire</b>' : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') + b2('admlevel', '⭐ Niveaux', u, '') + b2('admanimal', '🐾 Animal', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') + b2('admlevel', '⭐ Niveaux', u, '') + b2('admanimal', '🐾 Animal', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', '♻️ Réinitialiser', u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
+  return h;
+}
+// 2.66 : l'onglet des joueurs invités
+function admGuestsHtml(ago) {
+  let h = '';
   // 2.41 : deuxième tableau — les joueurs invités (sans compte), connectés en haut puis du plus récent au plus ancien
-  const G = (ADM.guests || []).slice().sort((a, b) => (b.online - a.online) || String(b.last_seen || '').localeCompare(String(a.last_seen || '')));
+  const gq = norm(ADM.q).replace(/[^0-9]/g, ''), G = (ADM.guests || []).filter(g => !gq || String(g.n).includes(gq)).slice().sort((a, b) => (b.online - a.online) || String(b.last_seen || '').localeCompare(String(a.last_seen || '')));
   const gOn = G.filter(g => g.online).length, dur = s2 => s2 < 60 ? '< 1 min' : s2 < 3600 ? `${Math.round(s2 / 60)} min` : `${Math.floor(s2 / 3600)} h ${String(Math.round(s2 % 3600 / 60)).padStart(2, '0')}`;
-  h += `<h3 style="margin:14px 0 2px">👤 Joueurs invités (sans compte)</h3><small><b>${ADM.gTotal || 0}</b> invité${(ADM.gTotal || 0) > 1 ? 's' : ''} · <b>${gOn}</b> en train de jouer. Ils jouent sans compte (chacun a un numéro anonyme) : leur jeu reçoit tes cadeaux dans les 20 secondes s’ils jouent, sinon à leur prochain passage.${IS_OWNER ? ' 🔑 Ouvrir sa partie : tu joues avec, puis tu la lui renvoies.' : ''}</small>`;
+  h += `<small><b>${ADM.gTotal || 0}</b> invité${(ADM.gTotal || 0) > 1 ? 's' : ''} · <b>${gOn}</b> en train de jouer. Ils jouent sans compte (chacun a un numéro anonyme) : leur jeu reçoit tes cadeaux dans les 20 secondes s’ils jouent, sinon à leur prochain passage.${IS_OWNER ? ' 🔑 Ouvrir sa partie : tu joues avec, puis tu la lui renvoies.' : ''}</small>`;
   if (!ADM.guests) h += '<small>Chargement…</small>';
   else if (!G.length) h += '<small>Aucun joueur invité pour l’instant.</small>';
   else h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">` // 2.63 : une carte par invité (tout est visible, même sur téléphone)
@@ -8495,7 +8504,7 @@ function admPanel() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:14px">👤 Invité #${g.n}</b><span>${g.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : 'vu ' + ago(g.last_seen)}</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px"><span>⭐ Niv. <b>${fmt(g.level || 1)}</b></span><span>💰 <b>${fmtG(g.gold || 0)} $</b></span><span>💪 <b>${fmt(g.power || 0)}</b></span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px;color:#4a5068"><span>🗺️ ${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</span><span>${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</span><span>⏱️ ${dur(g.playtime || 0)} de jeu</span><span>📅 depuis le ${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${[['admmoney', '💰 Argent'], ['admpower', '💪 Force'], ['admweapon', '⚔️ Arme'], ['admoutfit', '👕 Tenue'], ['admlevel', '⭐ Niveaux'], ['admanimal', '🐾 Animal']].map(([k, l]) => `<button class="btn" data-act="${k}" data-p="Invité #${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">${l}</button>`).join('')}${IS_OWNER ? `<button class="btn violet" data-act="admguestopen" data-id="${g.n}" ${g.has_save ? '' : 'disabled title="Sa partie n’a pas encore été envoyée (il doit avoir la version 2.64)"'} style="padding:2px 8px;font-size:12px;min-height:30px">🔑 Ouvrir sa partie</button>` : ''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${[['admmoney', '💰 Argent'], ['admpower', '💪 Force'], ['admweapon', '⚔️ Arme'], ['admoutfit', '👕 Tenue'], ['admlevel', '⭐ Niveaux'], ['admanimal', '🐾 Animal']].map(([k, l]) => `<button class="btn" data-act="${k}" data-p="Invité #${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">${l}</button>`).join('')}${IS_OWNER && g.online ? `<button class="btn violet" data-act="admguestwatch" data-id="${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Observer</button>` : ''}${IS_OWNER ? `<button class="btn red" data-act="admguestreset" data-id="${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">♻️ Réinitialiser</button>` : ''}${IS_OWNER ? `<button class="btn violet" data-act="admguestopen" data-id="${g.n}" ${g.has_save ? '' : 'disabled title="Sa partie n’a pas encore été envoyée (il doit avoir la version 2.64)"'} style="padding:2px 8px;font-size:12px;min-height:30px">🔑 Ouvrir sa partie</button>` : ''}</div>
     </div>`).join('') + `</div>`;
   return h;
 }
@@ -8549,6 +8558,7 @@ function remoteAct(b) {
 // chez le joueur observé : on exécute l'ordre comme s'il l'avait fait, sans rien ouvrir ni afficher
 function remoteExec(cmd, from) {
   if (!cmd || !S || !running) return;
+  if (cmd.k === 'reset') { resetAccount(); setTimeout(() => toast('♻️ Un admin a réinitialisé ta partie : tu repars de zéro', '#ffc933'), 600); return; } // 2.66
   if (cmd.k === 'watch') { REMOTE.watcher = {id: +from || 0, until: performance.now() + 30000}; return; } // le serveur a vérifié que c'est un roi
   if (cmd.k === 'mv') { if (REMOTE.watcher && REMOTE.watcher.id === +from) REMOTE.mv = {x: +cmd.x || 0, z: +cmd.z || 0, t: +cmd.t || 0, until: performance.now() + 450}; return; }
   const oc = window.confirm, op = window.prompt, conf = (cmd.conf || []).slice(), prom = (cmd.prom || []).slice();
@@ -8582,8 +8592,68 @@ async function specLoadSave() {
   } catch (e) {}
 }
 function specRefreshSoon() { clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2); SPEC.rf1 = setTimeout(specLoadSave, 1300); SPEC.rf2 = setTimeout(specLoadSave, 3500); }
-function mountInput() { if (SPEC.on) { remoteKey('mount'); return; } setRiding(!player.riding); }
+function mountInput() { if (GW.on) return; if (SPEC.on) { remoteKey('mount'); return; } setRiding(!player.riding); }
+/* 2.66 : observer un joueur invité (Gaspard et les rois) : on voit sa partie à travers ses yeux, sans agir */
+var GW = {on: false, n: 0, live: null, poll: null, ping: null, busy: false, lost: 0};
+async function gwStart(n) {
+  if (!online || !IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
+  if (GEDIT) return; if (SPEC.on) specStop(true); if (GW.on) gwStop(true);
+  const r = await api('POST', `/admin/guests/${n}/watch`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+  if (player.riding) setRiding(false); if (player.soar) soarSet(false);
+  persist(); syncNow(true);
+  GW.on = true; SPEC_ON = true; GW.n = +n; GW.live = null; GW.lost = 0; GW.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
+  GW.mine = S; GW.minePseudo = $('#pname').textContent;
+  if (r.data.save) { const P2 = fixSaveMaps(Object.assign(defaultSave(), r.data.save._reset ? {} : r.data.save)); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]); P2.weapons = (P2.weapons || []).filter(id => WEAPONS[id]); if (!P2.weapons.length) P2.weapons = ['epee']; S = P2; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); }
+  $('#pname').textContent = `👁️ Invité #${n}`; closePanel(); gwBar();
+  if (r.data.live) gwApply(r.data.live);
+  GW.poll = setInterval(gwPoll, 1000); GW.ping = setInterval(() => { if (GW.on) api('POST', `/admin/guests/${GW.n}/watch`).catch(() => {}); }, 10000);
+  toast(`👁️ Tu observes l’Invité #${n} : son écran apparaît dans quelques secondes (jusqu’à 20 s)`, '#c9bfff');
+}
+function gwStop(silent) {
+  if (!GW.on) return; GW.on = false; SPEC_ON = false; clearInterval(GW.poll); clearInterval(GW.ping); GW.poll = GW.ping = null;
+  api('POST', `/admin/guests/${GW.n}/watch`, {stop: true}).catch(() => {});
+  if (GW.mine) { S = GW.mine; GW.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); $('#pname').textContent = GW.minePseudo || account; }
+  const sv = GW.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
+  const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
+  const el = document.getElementById('gwBar'); if (el) el.remove();
+  if (sv.world && WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', 'Retour', () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal');
+  else if (sv.world) player.pos.set(sv.x || 0, 0, sv.z || 0);
+  if (!silent) toast('Tu n’observes plus l’invité.', '#c9bfff');
+}
+function gwBar() {
+  let el = document.getElementById('gwBar');
+  if (!el) { el = document.createElement('div'); el.id = 'gwBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#efeaff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
+  el.innerHTML = `<span>👁️ Tu observes <b>l’Invité #${GW.n}</b><span id="gwWait">${GW.live ? '' : ' (en attente…)'}</span></span><button class="btn red" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="gwStop()">Arrêter</button>`;
+}
+async function gwPoll() {
+  if (!GW.on || GW.busy) return; GW.busy = true;
+  try {
+    const r = await api('GET', `/admin/guests/${GW.n}/live`);
+    if (r.ok && r.data.live && r.data.now - r.data.live.t < 6000) { GW.lost = 0; gwApply(r.data.live); }
+    else if (++GW.lost >= 45 && GW.live) { gwStop(true); toast(`L’Invité #${GW.n} ne joue plus : fin de l’observation`, '#ffc933'); }
+    else if (GW.lost >= 90) { gwStop(true); toast(`L’Invité #${GW.n} n’a pas répondu (il ne joue peut-être plus, ou n’a pas la version 2.66)`, '#ffc933'); }
+  } catch (e) {}
+  GW.busy = false;
+}
+function gwApply(lv) {
+  const st = lv && lv.st; if (!st || !GW.on) return;
+  const first = !GW.live; GW.live = st; const w = document.getElementById('gwWait'); if (w) w.textContent = '';
+  if (st.hp != null) S.hp = st.hp; if (st.mn != null) S.mana = st.mn; if (st.sl != null && st.sl !== S.slot && S.weapons[st.sl]) { S.slot = st.sl; equip(); renderHotbar(); }
+  refreshHud();
+  if (st.w && WORLDS[st.w] && st.w !== worldId && !voyage && !GW.trav) { GW.trav = true; travel(st.w, 'center', 'Vers l’Invité #' + GW.n, () => { player.pos.set(st.x, 0, st.z); }, 'portal'); setTimeout(() => { GW.trav = false; }, 3000); }
+  else if (first) player.pos.set(st.x, 0, st.z);
+}
+// chaque image : on glisse vers sa position et on reprend sa vue
+function gwFrame(dt) {
+  const st = GW.live; if (!st || st.w !== worldId) return;
+  const k = Math.min(1, dt * 5); player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
+  let d = (st.rot || 0) - player.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); player.rot += d * k;
+  fpv = st.vw === 1; tpv = st.vw === 2;
+  if (fpv) fpvPitch += ((st.vp || 0) - fpvPitch) * k;
+  if (tpv) { let e = (st.ty || 0) - tpYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); tpYaw += e * k; }
+}
 function specStart(pseudo, id) {
+  if (GW.on) gwStop(true);
   if (!online || !IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
   if (!MP.on) { toast('Le multijoueur n’est pas encore connecté', '#ff9a8b'); return; }
   if (SPEC.on) specStop(true);
@@ -8930,6 +9000,7 @@ function atkStyle(w) {
   return ['slashR', 'slashL', 'overhead'][player.combo];
 }
 function attack() {
+  if (GW.on) return;
   if (SPEC.on) { if (performance.now() - (SPEC.atkAt || 0) > 350) { SPEC.atkAt = performance.now(); remoteKey('atk'); } return; }
   if (player.atkCd > 0 || player.pending) return;
   if (TUTO.on) TUTO.atk = true;
@@ -9347,6 +9418,7 @@ function die() {
   travel(home, 'center', `Vous êtes tombé… (−${fmt(lost)} $)`, () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; });
 }
 function usePotion() {
+  if (GW.on) return;
   if (SPEC.on) { remoteKey('pot'); return; }
   if (!(S.inv.potion > 0)) { toast('Plus de potions'); return; }
   if (S.hp >= maxHp()) return;
@@ -9372,7 +9444,7 @@ function findInteract() {
   if (player.hug) best = {label: `Câlin à ${player.hug.e.def.name}… ${Math.round(100 * player.hug.t / hugTime(player.hug.e))} %`, action: () => {}};
   return best;
 }
-function interact() { if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
+function interact() { if (GW.on) return; if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
 const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
 function startHug(e) {
   if (e.dead || player.hug) return;
@@ -10563,6 +10635,16 @@ function panelAct(b) {
     api('POST', admGiftUrl(b.dataset.p), pw ? {power: v, note: msg.trim() || undefined} : {gold: v, note: msg.trim() || undefined}).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } const w = pw ? `${fmt(v)} de force` : `${fmt(v)} $`; toast(`${pw ? '💪' : '💰'} ${w} envoyés à l’${r.data.pseudo}${r.data.online ? '' : ' (à son prochain passage)'}`, '#7ee0a1'); log(`${pw ? '💪' : '💰'} ${w} envoyés à l’${r.data.pseudo}`, '#7ee0a1'); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
     return; }
   else if (a === 'admguestopen') { geditOpen(b.dataset.id); return; }
+  else if (a === 'admtab') { ADM.tab = id === 'guests' ? 'guests' : 'users'; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
+  else if (a === 'admguestwatch') { gwStart(+b.dataset.id); return; }
+  else if (a === 'admguestreset') {
+    const n = +b.dataset.id; if (!confirm(`Réinitialiser la partie de l’Invité #${n} ? Il repartira de zéro (niveau 1, Île de départ, tutoriel). C’est définitif.`)) return;
+    api('POST', `/admin/guests/${n}/reset`).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } toast(`♻️ Partie de l’Invité #${n} réinitialisée (son jeu repart de zéro dans les 20 secondes s’il joue)`, '#7ee0a1'); setTimeout(admLoad, 800); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
+    return; }
+  else if (a === 'admreset') {
+    const p2 = b.dataset.p; if (!confirm(`Réinitialiser la partie de ${p2} ? Il repartira de zéro (niveau 1, Île de départ, tutoriel) : argent, armes, montures, maison… tout est effacé. C’est définitif.`)) return;
+    api('POST', `/admin/user/${encodeURIComponent(p2)}/reset`).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } toast(`♻️ Partie de ${r.data.pseudo} réinitialisée`, '#7ee0a1'); log(`♻️ Partie de ${r.data.pseudo} réinitialisée`, '#7ee0a1'); setTimeout(admLoad, 800); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
+    return; }
   else if (a === 'admpower') { // 2.29 : envoyer de la force
     const amt = prompt(`Combien de force donner à ${b.dataset.p} ? (ex. 500, 2k)`, '100'); if (!amt || !amt.trim()) return;
     const msg = prompt('Message (facultatif) :', '') || ''; runCommand(`/force_user ${b.dataset.p} ${amt.trim().replace(/\s+/g, '')} ${msg}`.trim()); setTimeout(admLoad, 1200); return; }
@@ -11148,7 +11230,7 @@ window.addEventListener('resize', resize); resize();
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > R ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
-function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
+function tryJump() { if (GW.on) return; if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
   time += dt; frame++;
@@ -11183,7 +11265,8 @@ function update(dt) {
       if (IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
     }
   }
-  if (SPEC.on) { // 2.60 : le roi déplace le joueur observé (la direction est envoyée, son corps à lui ne bouge pas)
+  if (GW.on) { mx = 0; mz = 0; } // 2.66 : on observe un invité, sans bouger
+  else if (SPEC.on) { // 2.60 : le roi déplace le joueur observé (la direction est envoyée, son corps à lui ne bouge pas)
     const tn = (fpv || tpv) ? (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0) - (fpv && joy.active ? joy.x : 0) : 0;
     specSendMove(mx, mz, tn); mx = 0; mz = 0;
   } else if (REMOTE.mv && performance.now() < REMOTE.mv.until) { // un roi me déplace
@@ -11338,7 +11421,7 @@ function update(dt) {
   const pr = $('#prompt');
   if (curInteract) { pr.style.display = 'block'; pr.textContent = (IS_TOUCH ? '' : 'E — ') + curInteract.label; $('#bAct').textContent = 'Action'; $('#bAct').style.opacity = 1; }
   else { pr.style.display = 'none'; $('#bAct').style.opacity = 0.5; }
-  if (SPEC.on) specFrame(dt);
+  if (SPEC.on) specFrame(dt); else if (GW.on) gwFrame(dt);
   // caméra
   if (fpv) {
     // les yeux du personnage (plus haut sur une monture), un peu devant le visage
@@ -11616,9 +11699,10 @@ const VERSIONS = [
   ['2.62', 'Île de départ : les grands panneaux sont remis bien droits, poteaux derrière le tableau, bien espacés (ils ne se chevauchent plus)'],
   ['2.63', 'Tableau des comptes : les joueurs invités s’affichent en cartes, avec toutes leurs infos visibles, même sur téléphone (avant, des colonnes étaient coupées)'],
   ['2.64', 'Tableau des invités : envoyer de l’argent, de la force, une arme, une tenue, des niveaux ou un animal à un joueur invité, et (Gaspard et les rois) ouvrir sa partie pour jouer avec, puis la lui renvoyer'],
-  ['2.65', 'Tous les nouveaux joueurs, comptes ou invités, commencent sur l’Île de départ avec le tutoriel ; mobile : le joystick s’affiche enfin sous le doigt, et reste visible en bas à gauche au repos']
+  ['2.65', 'Tous les nouveaux joueurs, comptes ou invités, commencent sur l’Île de départ avec le tutoriel ; mobile : le joystick s’affiche enfin sous le doigt, et reste visible en bas à gauche au repos'],
+  ['2.66', 'Tableau des admins : deux onglets séparés, Comptes et Invités (le tableau des comptes a enfin toute la place) ; observer un joueur invité à travers ses yeux ; réinitialiser la partie d’un invité ou d’un compte']
 ];
-const GAME_VERSION = '2.65'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.66'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11699,6 +11783,15 @@ $('#guestGo').onclick = () => { online = false; const first = !loadJSON(GUEST_KE
 const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
 function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
 const GP = {t: -1, busy: false};
+// 2.66 : pendant qu'un admin le regarde, sa position et son état partent toutes les secondes
+const GL = {timer: null, busy: false};
+function guestLive() {
+  if (!ONLINE || account || GEDIT || !running || !S) { clearInterval(GL.timer); GL.timer = null; return; }
+  if (GL.busy || document.hidden) return; GL.busy = true;
+  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || ''};
+  fetch('/api/guest/live', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({key: guestId(), st})})
+    .then(r => r.ok ? r.json() : null).then(d => { GL.busy = false; if (d && d.watch === false) { clearInterval(GL.timer); GL.timer = null; } }).catch(() => { GL.busy = false; });
+}
 function guestPing() {
   if (!ONLINE || account || GEDIT || !running || !S || document.hidden || GP.busy) return;
   const body = {key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc'}, t = S._t || 0;
@@ -11710,12 +11803,15 @@ function guestPing() {
       if (account || GEDIT || !running) return;
       if (d.replace && d.replace.save) guestReplace(d.replace);
       if (d.gifts) giftApply(d.gifts);
+      if (d.watch && !GL.timer) { GL.timer = setInterval(guestLive, 900); guestLive(); } // 2.66 : un admin le regarde
     }).catch(() => { GP.busy = false; });
 }
 // 2.64 : un admin a modifié ma partie : je la reprends
 function guestReplace(rp) {
   try { closePanel(); } catch (e) {}
-  startGame(null, rp.save); persist(); GP.t = S._t; sfx('item');
+  const rs = !!(rp.save && rp.save._reset); try { tutoStop(true); } catch (e) {}
+  startGame(null, rs ? null : rp.save); persist(); GP.t = S._t; sfx('item');
+  if (rs) { toast(`♻️ ${rp.by || 'Un admin'} a réinitialisé ta partie : tu repars de zéro`, '#ffc933'); log(`♻️ ${rp.by || 'Un admin'} a réinitialisé ta partie.`, '#ffc933'); return; }
   toast(`🔑 ${rp.by || 'Un admin'} a modifié ta partie !`, '#c9bfff'); log(`🔑 ${rp.by || 'Un admin'} a modifié ta partie.`, '#c9bfff');
 }
 setInterval(guestPing, 20000);
@@ -12148,7 +12244,7 @@ function tutoEnd() {
 }
 function startGame(user, save) {
   account = user;
-  S = fixSaveMaps(Object.assign(defaultSave(), save || {}));
+  S = fixSaveMaps(Object.assign(defaultSave(), save && save._reset ? {} : save || {})); delete S._reset; // 2.66 : partie réinitialisée par un admin
   if (typeof MP !== 'undefined' && !MP.visit && user && visitRestore()) setTimeout(() => toast(`Tu es toujours chez ${MP.visit.pseudo}`, '#c9bfff'), 1500);
   while (S.boxes.length < BOX_ALL) S.boxes.push([]);
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
