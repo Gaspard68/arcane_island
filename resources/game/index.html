@@ -2493,7 +2493,7 @@ function toggleView() {
   fpvPitch = 0; try { localStorage.setItem(VIEW_KEY, fpv ? 'fp' : tpv ? 'tp' : 'top'); } catch (e) {}
   if (!fpv && document.pointerLockElement) document.exitPointerLock();
   const b = document.getElementById('bView'); if (b) b.textContent = viewBtnText();
-  toast(fpv ? (IS_TOUCH ? 'Vue à la 1re personne : joystick haut/bas pour avancer, gauche/droite pour tourner' : 'Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger')
+  toast(fpv ? (IS_TOUCH ? 'Vue à la 1re personne : joystick haut/bas pour avancer, gauche/droite pour tourner' : 'Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger, ; et , pour lever et baisser la tête')
     : tpv ? (IS_TOUCH ? 'Vue du dragon : la caméra suit ton personnage par derrière' : 'Vue du dragon : caméra derrière toi, flèches ← → pour la tourner, ZQSD pour bouger') : 'Vue de haut', '#c9bfff');
 }
 const playerGroup = new THREE.Group(); playerGroup.add(P.g); scene.add(playerGroup);
@@ -4490,10 +4490,34 @@ function buildWorld(id) {
   }
   return buildWorldInner(id);
 }
+/* 2.17 : nuages qui dérivent dans le ciel ; leur ombre glisse sur le sol (visible aussi en vue de dessus) */
+function addSkyClouds(T, rand) {
+  if (T.water || T.space) return;
+  const dark = T.fam === 'enfer' || /volcan|lave|ombre/.test(String(T.v || '') + String(W.theme || '')), col = dark ? 0x8a8090 : T.fam === 'sucre' ? 0xffe6f2 : 0xffffff;
+  const mat = new THREE.MeshLambertMaterial({color: col, emissive: dark ? 0x221a22 : 0x6a7080, flatShading: true});
+  const shMat = new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.09, depthWrite: false});
+  const n = 12 + Math.floor(rand() * 6), span = R + 70, list = [];
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.Group(), puffs = 4 + Math.floor(rand() * 4), sc = 2.2 + rand() * 2.6;
+    for (let k = 0; k < puffs; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat); m.position.set((k - puffs / 2) * 1.5 + rand() * 0.6, rand() * 0.8, (rand() - 0.5) * 1.6); m.scale.set(1.3 + rand() * 0.9, 0.8 + rand() * 0.5, 1.1 + rand() * 0.7); g.add(m); }
+    g.scale.setScalar(sc); g.position.set((rand() - 0.5) * span * 2, 30 + rand() * 18, (rand() - 0.5) * span * 2); g.rotation.y = rand() * Math.PI;
+    worldGroup.add(g);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 20), shMat); sh.rotation.x = -Math.PI / 2; sh.scale.set(sc * puffs * 0.9, sc * 2.2, 1); sh.position.y = 0.06; sh.renderOrder = 1; worldGroup.add(sh);
+    list.push({g, sh, v: 0.6 + rand() * 0.8});
+  }
+  const wind = rand() * Math.PI * 2, wx = Math.cos(wind), wz = Math.sin(wind);
+  animated.push(() => { for (const c of list) {
+    c.g.position.x += wx * c.v * 0.016; c.g.position.z += wz * c.v * 0.016;
+    if (c.g.position.x > span) c.g.position.x -= span * 2; else if (c.g.position.x < -span) c.g.position.x += span * 2;
+    if (c.g.position.z > span) c.g.position.z -= span * 2; else if (c.g.position.z < -span) c.g.position.z += span * 2;
+    c.sh.position.x = c.g.position.x + 6; c.sh.position.z = c.g.position.z + 4; c.sh.rotation.z = -c.g.rotation.y; c.sh.visible = Math.hypot(c.sh.position.x, c.sh.position.z) < R + 4;
+  } });
+}
 function buildWorldInner(id) {
   clearWorld(); if (typeof NIGHT !== 'undefined') NIGHT.base = null;
   worldId = id; W = WORLDS[id]; R = W.R; const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
   if (W.interior) { buildInterior(); return; }
+  addSkyClouds(T, rand);
   scene.background = new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.sky, T.water ? 12 : 70, T.space ? 260 : T.water ? 66 : 170);
   hemi.color.set(T.space ? 0xc9c4ff : T.water ? 0x86e0ff : 0xffffff); if (T.sky2) scene.fog = new THREE.Fog(T.sky, 90, 230); hemi.groundColor.set(T.space ? 0x2a2550 : T.water ? 0x1a5f8f : 0x6b7a55);
   hemi.intensity = T.space ? 0.7 : T.water ? 0.72 : 0.8; sun.intensity = T.space ? 0.7 : T.water ? 0.55 : 0.8;
@@ -9568,9 +9592,13 @@ function startMinigame(id) {
    ========================================================= */
 function toast(text, color) {
   if (color === '#ff9a8b') sfx('error', 0.2);
-  const el = document.createElement('div'); el.className = 'card toast'; el.textContent = text; if (color) el.style.background = color;
-  const T = $('#toast'); T.appendChild(el); while (T.children.length > (IS_TOUCH ? 2 : 3)) T.removeChild(T.firstChild);
-  setTimeout(() => el.remove(), 2600);
+  const say = / : « /.test(text); // un PNJ qui parle
+  const el = document.createElement('div'); el.className = 'card toast' + (say ? ' say' : ''); el.textContent = text; if (color) el.style.background = color;
+  const T = $('#toast'); if (say) [...T.querySelectorAll('.say')].forEach(o => o.remove()); T.appendChild(el);
+  while (T.children.length > (IS_TOUCH ? 2 : 3)) { const old = T.querySelector('.toast:not(.say)') || T.firstChild; T.removeChild(old); }
+  if (say) { el.style.pointerEvents = 'auto'; el.title = 'Touche pour fermer'; el.addEventListener('pointerdown', () => el.remove()); }
+  // 2.17 : un dialogue reste 1,5 s + 70 ms par lettre (entre 5 et 14 s) ; les autres messages 2,6 s
+  setTimeout(() => el.remove(), say ? Math.max(5000, Math.min(14000, 1500 + text.length * 70)) : 2600);
 }
 /* miniatures 3D des armes : chaque arme est rendue avec son vrai modèle (mis en cache) */
 const WTHUMB = {cache: {}, queue: [], r: null, scene: null, cam: null, busy: false};
@@ -9754,6 +9782,7 @@ function update(dt) {
       const st = (keys['d'] ? 1 : 0) - (keys['q'] || keys['a'] ? 1 : 0);
       const turn = (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0) - (joy.active ? joy.x : 0);
       player.rot += turn * 2.4 * dt;
+      const look = (keys[';'] ? 1 : 0) - (keys[','] ? 1 : 0); if (look) fpvPitch = Math.max(-1.25, Math.min(1.25, fpvPitch + look * 1.5 * dt)); // 2.17
       const sn = Math.sin(player.rot), cs = Math.cos(player.rot);
       mx = fw * sn - st * cs; mz = fw * cs + st * sn;
     } else if (tpv) { // vue du dragon : ← → tournent la caméra, ZQSD (et joystick) bougent par rapport à la caméra
@@ -10136,9 +10165,10 @@ const VERSIONS = [
   ['2.13', 'Compte : changer de pseudo · emotes pour tous (/dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh, /stop) · un mini-boss dans le dernier monde de chaque île · Grimoire du Néant seulement par commande (/grimoire) · Disque 2 fois plus rare dans les trésors · forge plus simple · une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs partout'],
   ['2.14', '5 nouveaux types d’armes à la forge de Havrebrume : fouet (très longue portée), boomerang (revient et touche 2 fois), hallebarde (grande portée, large), nunchaku (coups très rapides tout autour) et bombes (explosent en zone) — 2 modèles de chaque'],
   ['2.15', 'Interfaces plus belles : en-têtes en dégradé avec une couleur par panneau (sac, compte, forge, écurie, multijoueur…), ouverture animée, cartes en relief, titres de section, boutons et champs plus soignés'],
-  ['2.16', 'Arène : pseudos et positions des autres joueurs cachés (pas de nom au-dessus d’eux, pas de point sur la carte) · mobile : le bouton TP de la mine ne cache plus le bouton Voler · chez un ami, on reste chez lui même si la page se recharge (mine, maisons)']
+  ['2.16', 'Arène : pseudos et positions des autres joueurs cachés (pas de nom au-dessus d’eux, pas de point sur la carte) · mobile : le bouton TP de la mine ne cache plus le bouton Voler · chez un ami, on reste chez lui même si la page se recharge (mine, maisons)'],
+  ['2.17', 'Nuages qui dérivent dans le ciel (avec leur ombre au sol) · 1re personne : « ; » lève la tête et « , » la baisse · les PNJ laissent plus de temps pour lire (selon la longueur de la phrase, touche pour fermer)']
 ];
-const GAME_VERSION = '2.16'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.17'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
