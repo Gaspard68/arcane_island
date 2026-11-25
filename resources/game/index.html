@@ -6293,8 +6293,22 @@ function buildOuterHouses() {
 }
 /* dormir : écran de nuit « Zzz », puis vie et ki (mana) au maximum ; on se réveille en forme normale */
 let sleeping = false;
-function sleepNow() {
+function sleepNow(bed) {
   if (sleeping) return; sleeping = true; closePanel();
+  if (bed) { // 2.23 : allongé dans le lit, la pièce s'assombrit (sans écran noir) et des Z s'envolent
+    sitAt(bed.x, bed.z, bed.rot, bed.lift, true);
+    const dim = document.createElement('div'); dim.style.cssText = 'position:fixed;inset:0;z-index:15;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(20,24,60,.15),rgba(10,12,40,.72));transition:opacity .5s;opacity:0';
+    dim.innerHTML = '<div style="position:absolute;top:18%;width:100%;text-align:center;font-size:38px;font-weight:800;color:#c9bfff;text-shadow:0 0 18px #7b6cff">Z z z…</div>'; document.body.appendChild(dim); requestAnimationFrame(() => dim.style.opacity = '1');
+    [0, 600, 1200, 1800].forEach((t, i) => setTimeout(() => dmgNum(new THREE.Vector3(bed.x, 0, bed.z - 1.2), i % 2 ? 'z' : 'Z', '#c9bfff', 1.8 + i * 0.15), t));
+    sfx('close'); setTimeout(() => sfx('tame'), 900);
+    setTimeout(() => { dim.style.opacity = '0'; setTimeout(() => dim.remove(), 600);
+      S.hp = maxHp(); S.mana = maxMana(); if (S.ssj) { S.ssj = 0; outfitKey = null; const r0 = running; running = false; applyOutfit(wornFor(W)); running = r0; }
+      refreshHud(true); persist(); sleeping = false;
+      dmgNum(player.pos, '+ki', '#ffe27a', 2.8); dmgNum(player.pos, '+vie', '#7ee0a1', 2.3);
+      toast('Tu as bien dormi : vie et ki au maximum ! (bouge pour te lever)', '#7ee0a1');
+    }, 2600);
+    return;
+  }
   const fade = $('#fade'); fade.innerHTML = '<div style="font-size:46px;font-weight:800;color:#c9bfff;text-shadow:0 0 18px #7b6cff">Z z z…</div>'; fade.className = 'on';
   sfx('close'); setTimeout(() => sfx('tame'), 900);
   setTimeout(() => {
@@ -6787,13 +6801,14 @@ function buildMyInterior() {
   const rug = (x, z, r, sz) => { const m = add(CYL(r, r, 0.04, IN.rug, 20), x, 0.03, z); m.scale.z = sz || 0.7; m.castShadow = false; const m2 = add(CYL(r * 0.72, r * 0.72, 0.05, 0xffffff, 20, {transparent: true, opacity: 0.25}), x, 0.04, z); m2.scale.z = sz || 0.7; m2.castShadow = false; };
   const plant = (x, z) => { add(CYL(0.35, 0.28, 0.6, 0xc9774a, 8), x, 0.3, z); add(mesh(new THREE.IcosahedronGeometry(0.6, 0), 0x3f9a45), x, 1.05, z); deco(x, z, 0.5); };
   const picture = (x, col) => { add(B(2.2, 1.5, 0.1, 0x8b5a2b), x, 2.6, -5.76); add(B(1.9, 1.2, 0.05, col || 0x9fdcff, {basic: true}), x, 2.6, -5.7); add(B(1.9, 0.5, 0.06, 0x7ee081, {basic: true}), x, 2.25, -5.68); add(SPH(0.18, 0xffe27a, {basic: true}), x + 0.6, 2.9, -5.66); };
-  const seat = (x, z, rot, lift, lie, what) => interactables.push({pos: new THREE.Vector3(x, 0, z), r: 1.15, label: lie ? `S’allonger sur ${what || 'le lit'}` : `S’asseoir sur ${what || 'la chaise'}`, action: () => sitAt(x, z, rot, lift, lie)});
-  const tableChairs = (x, z) => { [-1.7, 1.7].forEach(a => seat(x + a, z, a < 0 ? Math.PI / 2 : -Math.PI / 2, 0.66, false, 'la chaise')); add(B(2.4, 0.15, 1.4, 0x8b5a2b), x, 1, z); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([a, b]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x + a, 0.5, z + b)); [-1.7, 1.7].forEach(a => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x + a, 0.6, z); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + a + Math.sign(a) * 0.3, 1, z); }); deco(x, z, 1.4); };
+  // 2.23 : le point où l'on appuie sur E est DEVANT le meuble (là où l'on peut vraiment se tenir), pas dans sa zone de collision
+  const seat = (x, z, rot, lift, lie, what, ax, az) => interactables.push({pos: new THREE.Vector3(ax != null ? ax : x, 0, az != null ? az : z), r: 1.6, label: lie ? `S’allonger sur ${what || 'le lit'}` : `S’asseoir sur ${what || 'la chaise'}`, action: () => sitAt(x, z, rot, lift, lie)});
+  const tableChairs = (x, z) => { [-1.7, 1.7].forEach(a => seat(x + a, z, a < 0 ? Math.PI / 2 : -Math.PI / 2, 0.66, false, 'la chaise', x + a * 1.6, z)); add(B(2.4, 0.15, 1.4, 0x8b5a2b), x, 1, z); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([a, b]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x + a, 0.5, z + b)); [-1.7, 1.7].forEach(a => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x + a, 0.6, z); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + a + Math.sign(a) * 0.3, 1, z); }); deco(x, z, 1.4); };
   const mirror = (x, y, z, rotY, w, h) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; const fr = B(w + 0.2, h + 0.2, 0.08, 0xffc933); g.add(fr); const gl = B(w, h, 0.05, 0xdff4ff, {shininess: 150}); gl.position.z = 0.04; g.add(gl); worldGroup.add(g); };
   if (room === 'salon') {
     if (F.tapis) rug(0, 0.8, 2.2);
     if (F.table) { tableChairs(0, -1.8); add(CYL(0.15, 0.12, 0.3, 0xffffff, 8), 0, 1.22, -1.8); }
-    if (F.canape) { [-0.75, 0.75].forEach(dx => seat(-3.4 + dx, 3.25, Math.PI, 0.8, false, 'le canapé')); add(B(3, 0.6, 1.1, IN.rug), -3.4, 0.45, 3.4); add(B(3, 0.9, 0.3, IN.rug), -3.4, 0.9, 3.85); [-1, 1].forEach(k => add(B(0.3, 0.8, 1.1, IN.rug), -3.4 + k * 1.5, 0.6, 3.4)); [-0.7, 0.7].forEach(x => add(B(0.6, 0.15, 0.9, 0xffffff), -3.4 + x, 0.8, 3.35)); deco(-3.4, 3.4, 1.4); }
+    if (F.canape) { [-0.75, 0.75].forEach(dx => seat(-3.4 + dx, 3.25, Math.PI, 0.8, false, 'le canapé', -3.4 + dx, 1.35)); add(B(3, 0.6, 1.1, IN.rug), -3.4, 0.45, 3.4); add(B(3, 0.9, 0.3, IN.rug), -3.4, 0.9, 3.85); [-1, 1].forEach(k => add(B(0.3, 0.8, 1.1, IN.rug), -3.4 + k * 1.5, 0.6, 3.4)); [-0.7, 0.7].forEach(x => add(B(0.6, 0.15, 0.9, 0xffffff), -3.4 + x, 0.8, 3.35)); deco(-3.4, 3.4, 1.4); }
     if (F.cheminee) { add(B(2.6, 3, 0.9, 0x8a8a96), -4.6, 1.5, -5.4); add(B(1.6, 1.2, 0.2, 0x15151c), -4.6, 0.7, -4.95); const fl = add(mesh(new THREE.ConeGeometry(0.4, 0.9, 6), 0xff8a3d, {basic: true}), -4.6, 0.5, -5.0); glowAt(-4.6, 0.7, -4.7, 0xff8a3d, 3); const fp = new THREE.PointLight(0xff8a3d, 0.9, 9); fp.position.set(-4.6, 1, -4.4); worldGroup.add(fp); animated.push(t => { fl.scale.y = 0.85 + Math.sin(t * 12) * 0.2; fp.intensity = 0.8 + Math.sin(t * 9) * 0.2; }); add(B(2.9, 0.2, 1.1, 0x6b4a2e), -4.6, 3.05, -5.3); deco(-4.6, -5.3, 1.3); }
     if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, -0.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 3 + i) % 5]), -6.3, 0.45 + r * 0.75, -1.85 + i * 0.3); deco(-6.4, -0.6, 1.6); }
     if (F.plantes) [[-6.2, 5.2], [6.2, 5.2], [2.6, -5.4]].forEach(([x, z]) => plant(x, z));
@@ -6817,9 +6832,9 @@ function buildMyInterior() {
   } else if (room === 'chambre' || room === 'chambre_amis') {
     if (F.tapis) rug(1, 0.2, 2.4);
     // le lit est toujours là : on y dort (ou on s'y allonge)
-    seat(4.6, -3.2, 0, 0.98, true, 'le lit');
+    seat(4.6, -3.2, 0, 0.98, true, 'le lit', 2.3, -3.3);
     add(B(2.4, 0.5, 3.2, 0x8b5a2b), 4.6, 0.25, -4.2); add(B(2.3, 0.25, 3, 0xf2ead2), 4.6, 0.6, -4.2); add(B(2.3, 0.3, 1.8, IN.rug), 4.6, 0.75, -3.5); [-0.5, 0.5].forEach(dx => add(B(0.8, 0.2, 0.5, 0xffffff), 4.6 + dx, 0.82, -5.4)); add(B(2.4, 1.4, 0.15, 0x6b4a2e), 4.6, 0.7, -5.85); deco(4.6, -4.2, 1.7);
-    interactables.push({pos: new THREE.Vector3(4.6, 0, -2.1), r: 1.8, label: 'Dormir dans ton lit (vie et ki au maximum)', action: () => sleepNow()});
+    interactables.push({pos: new THREE.Vector3(3.4, 0, -2.0), r: 1.6, label: 'Dormir dans ton lit (vie et ki au maximum)', action: () => sleepNow({x: 4.6, z: -3.2, rot: 0, lift: 0.98})});
     if (F.peluche) { add(SPH(0.28, 0xc9a26a), 4.2, 1.05, -5.1); add(SPH(0.2, 0xc9a26a), 4.2, 1.42, -5.1); [-0.14, 0.14].forEach(dx => add(SPH(0.08, 0xc9a26a), 4.2 + dx, 1.6, -5.1)); }
     if (F.chevet) { add(B(0.9, 0.9, 0.8, 0x6b4a2e), 2.5, 0.45, -5.3); add(CYL(0.08, 0.15, 0.5, 0xffc933, 8), 2.5, 1.15, -5.3); add(CYL(0.3, 0.2, 0.35, 0xfff2c9, 10, {basic: true}), 2.5, 1.5, -5.3); glowAt(2.5, 1.5, -5.3, 0xffd27a, 2); deco(2.5, -5.3, 0.6); }
     if (F.armoire) { add(B(2.2, 3.4, 1.1, 0x6b4a2e), -5.4, 1.7, -5.3); add(B(0.05, 3.1, 0.05, 0x3a2a20), -5.4, 1.7, -4.74); [-0.15, 0.15].forEach(dx => add(SPH(0.07, 0xffc933, {basic: true}), -5.4 + dx, 1.8, -4.72)); add(B(2.3, 0.2, 1.2, 0x5a3a20), -5.4, 3.45, -5.3); deco(-5.4, -5.3, 1.3); }
@@ -6835,7 +6850,7 @@ function buildMyInterior() {
     if (F.douche) { add(B(1.8, 0.15, 1.8, 0xdff4ff), 5.6, 0.08, -1.2); add(B(0.05, 3, 1.8, 0x9fdcff, {transparent: true, opacity: 0.35}), 4.7, 1.6, -1.2); add(CYL(0.04, 0.04, 2.6, 0xb7b7c2, 6), 6.6, 1.4, -1.2); add(CYL(0.25, 0.2, 0.08, 0xb7b7c2, 10), 6.3, 2.75, -1.2); deco(5.6, -1.2, 1.1); }
     if (F.lavabo) { add(CYL(0.15, 0.2, 1, 0xffffff, 8), 3, 0.5, -5.4); add(B(1.2, 0.25, 0.8, 0xffffff), 3, 1.05, -5.4); add(B(0.8, 0.05, 0.5, 0x9fdcff, {basic: true}), 3, 1.18, -5.35); add(CYL(0.04, 0.04, 0.3, 0xb7b7c2, 6), 3, 1.3, -5.7); deco(3, -5.4, 0.7); }
     if (F.miroir) mirror(3, 2.5, -5.75, 0, 1.2, 1.2);
-    if (F.toilettes) { seat(5.6, -4.95, 0, 0.6, false, 'les toilettes'); add(B(0.7, 1.2, 0.4, 0xffffff), 5.6, 0.9, -5.6); add(CYL(0.38, 0.3, 0.55, 0xffffff, 12), 5.6, 0.28, -5.05); add(CYL(0.4, 0.4, 0.06, IN.rug, 12), 5.6, 0.58, -5.05); deco(5.6, -5.2, 0.6); }
+    if (F.toilettes) { seat(5.6, -4.95, 0, 0.6, false, 'les toilettes', 5.6, -3.7); add(B(0.7, 1.2, 0.4, 0xffffff), 5.6, 0.9, -5.6); add(CYL(0.38, 0.3, 0.55, 0xffffff, 12), 5.6, 0.28, -5.05); add(CYL(0.4, 0.4, 0.06, IN.rug, 12), 5.6, 0.58, -5.05); deco(5.6, -5.2, 0.6); }
     if (F.serviettes) { add(B(0.1, 0.1, 2, 0xb7b7c2), -6.6, 2, 1.4); [0.8, 1.4, 2].forEach((z, i) => add(B(0.08, 1, 0.5, [IN.rug, 0xffffff, IN.rug][i]), -6.55, 1.5, z)); }
     if (F.plantes) [[6.2, 5.2], [-6.2, 5.2]].forEach(([x, z]) => plant(x, z));
   } else if (room === 'etage') {
@@ -10383,9 +10398,10 @@ const VERSIONS = [
   ['2.19', 'Mobile : en 1re personne, glisse le doigt sur l’écran pour lever, baisser la tête et regarder autour (et tourner la caméra en vue du dragon) · on peut survoler la Grande mine à dos de monture volante'],
   ['2.20', 'Maison : dès le niveau 6 (Étage), un escalier dans le salon monte à l’étage : salle de jeux (billard, borne d’arcade, télescope, juke-box, poufs…) et chambre d’amis (lit pour dormir), à décorer comme les autres pièces'],
   ['2.21', 'Dragons montures : leurs attaques spéciales sont animées — souffle qui jaillit de la gueule (tête rejetée puis projetée, ailes déployées), charge ailes repliées, onde de choc en se cabrant, rafale en battant des ailes, éclairs en rugissant'],
-  ['2.22', 'Maison : s’asseoir sur les chaises, le canapé, les poufs, les toilettes et s’allonger sur le lit (bouger pour se lever) · billard jouable (vise, tire, empoche les 7 boules, record de coups) · en vol à dos de monture : attaques animées (piqué et boule de feu qui explose au sol), souffle G dirigé vers le sol']
+  ['2.22', 'Maison : s’asseoir sur les chaises, le canapé, les poufs, les toilettes et s’allonger sur le lit (bouger pour se lever) · billard jouable (vise, tire, empoche les 7 boules, record de coups) · en vol à dos de monture : attaques animées (piqué et boule de feu qui explose au sol), souffle G dirigé vers le sol'],
+  ['2.23', 'Correction : on peut vraiment s’asseoir et s’allonger dans la maison (le bouton apparaît devant chaque meuble : chaises, canapé, lit, poufs, toilettes) · quand on dort, on voit son personnage allongé dans le lit, la pièce s’assombrit et des Z s’envolent']
 ];
-const GAME_VERSION = '2.22'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.23'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
