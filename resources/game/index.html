@@ -6466,16 +6466,42 @@ function interiorLight(bg, amb) {
   scene.background = new THREE.Color(bg); scene.fog = null; skyDome.visible = false; if (stars) { scene.remove(stars); stars = null; }
   hemi.color.set(0xfff2d8); hemi.groundColor.set(0x5a4030); hemi.intensity = amb; sun.intensity = amb * 0.65; sun.color.set(0xffe2b0); sunBase = sun.color.clone();
 }
+/* 2.18 : regroupe le décor fixe (même matière = un seul objet) : des milliers d'objets deviennent une dizaine — beaucoup moins de travail pour le téléphone */
+function markStatic(from) { for (let i = from; i < worldGroup.children.length; i++) worldGroup.children[i].userData.static = true; }
+function mergeStatic(lite) {
+  const groups = new Map(), drop = [];
+  worldGroup.updateMatrixWorld(true);
+  worldGroup.children.forEach(o => {
+    if (!o.userData.static) return;
+    let ok = true; o.traverse(c => { if (c.isSprite || c.isLight || (c.isMesh && (c.material.transparent || c.material.map || Array.isArray(c.material)))) ok = false; });
+    if (!ok) return;
+    o.traverse(c => { if (!c.isMesh) return; const k = c.material; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+    drop.push(o);
+  });
+  drop.forEach(o => worldGroup.remove(o));
+  const inv = new THREE.Matrix4().copy(worldGroup.matrixWorld).invert(), rel = new THREE.Matrix4();
+  groups.forEach((list, mat) => {
+    let n = 0; const parts = list.map(m => { let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(rel.multiplyMatrices(inv, m.matrixWorld)); if (!g.attributes.normal) g.computeVertexNormals(); n += g.attributes.position.count; return g; });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o2 = 0;
+    parts.forEach(g => { pos.set(g.attributes.position.array, o2 * 3); nor.set(g.attributes.normal.array, o2 * 3); o2 += g.attributes.position.count; g.dispose(); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.computeBoundingSphere();
+    const mesh2 = new THREE.Mesh(geo, mat); mesh2.receiveShadow = true; mesh2.castShadow = !lite; mesh2.matrixAutoUpdate = false; worldGroup.add(mesh2);
+  });
+}
 function buildMineInterior() {
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; }, rand = rng(424242);
-  interiorLight(0x0d0b10, 0.5); scene.fog = new THREE.Fog(0x0d0b10, 45, 160);
+  // 2.18 : mine allégée sur mobile (moins de lumières et de détails) ; le décor fixe est regroupé en quelques objets
+  const lite = IS_TOUCH || !HQ(), few = (n, k) => lite ? Math.round(n * k) : n, mark = () => worldGroup.children.length;
+  interiorLight(0x0d0b10, lite ? 0.8 : 0.5); scene.fog = new THREE.Fog(0x0d0b10, 45, 160);
   // sol de la caverne et parois rocheuses tout autour
   const floor = add(CYL(R + 3, R + 3, 0.4, 0x4a4440, 56), 0, -0.2, 0); floor.receiveShadow = true; floor.castShadow = false;
-  for (let i = 0; i < 160; i++) { const a = rand() * 6.28, d = rand() * (R - 2), p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; }
+  const st0 = mark();
+  for (let i = 0; i < few(160, 0.4); i++) { const a = rand() * 6.28, d = rand() * (R - 2), p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; }
   for (let i = 0; i < 225; i++) { const a = i / 225 * Math.PI * 2 + rand() * 0.02, s = 3 + rand() * 4, d = R + 1.5 + rand() * 2;
     if (Math.abs(a - Math.PI / 2) < 0.05) continue; // ouverture de la sortie
     // au sud (côté caméra) les parois restent basses pour ne pas cacher le joueur
     const south = Math.sin(a) > -0.15, w = add(mesh(new THREE.DodecahedronGeometry(south ? 1.6 + rand() : s, 0), [0x3a3438, 0x4a4048, 0x2e2a2e][i % 3]), Math.cos(a) * (south ? R + 1.8 : d), south ? 0.3 : s * 0.9 + rand() * 3, Math.sin(a) * (south ? R + 1.8 : d)); w.scale.y = south ? 0.7 : 1.6 + rand(); w.rotation.set(south ? 0 : rand(), rand() * 6, south ? 0 : rand()); }
+  markStatic(st0);
   // sortie : cadre en bois et lumière du jour
   const ez = R - 0.6; [-1.6, 1.6].forEach(x => add(B(0.4, 4, 0.4, 0x6b4a2e), x, 2, ez)); add(B(3.8, 0.45, 0.5, 0x6b4a2e), 0, 4, ez);
   const day = add(B(2.8, 3.8, 0.1, 0xfff2c9, {basic: true}), 0, 1.9, ez + 0.4); void day; const dg = glowSprite(0xfff2c9, 6); dg.position.set(0, 2, ez - 0.5); worldGroup.add(dg);
@@ -6484,8 +6510,9 @@ function buildMineInterior() {
   const clear = [{x: 0, z: R - 8, r: 9}, {x: 0, z: 0, r: 5}];
   // voie ferrée : de l'entrée vers le centre, puis une grande boucle
   const tie = (x, z, rot) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; [-0.55, 0.55].forEach(xx => { const r2 = B(0.08, 0.08, 1.05, 0x8d93a8); r2.position.set(xx, 0.08, 0); g.add(r2); }); const sl = B(1.5, 0.08, 0.22, 0x6b4a2e); sl.position.y = 0.04; g.add(sl); worldGroup.add(g); };
-  const RR = 24 * MK; for (let z = R - 3; z > RR; z -= 1) tie(0, z, 0);
+  const RR = 24 * MK, st1 = mark(); for (let z = R - 3; z > RR; z -= 1) tie(0, z, 0);
   for (let i = 0; i < 375; i++) { const a = i / 375 * Math.PI * 2; tie(Math.cos(a) * RR, Math.sin(a) * RR, -a); }
+  markStatic(st1);
   clear.push(...Array.from({length: 60}, (_, i) => ({x: Math.cos(i / 60 * 6.28) * RR, z: Math.sin(i / 60 * 6.28) * RR, r: 2.5})), ...Array.from({length: 18}, (_, i) => ({x: 0, z: RR + 3 + i * 3, r: 3})));
   // wagonnet qui roule sur la boucle
   const cart = new THREE.Group(), cb = B(1.2, 0.7, 1.5, 0x5b6282); cb.position.y = 0.6; cart.add(cb);
@@ -6493,11 +6520,12 @@ function buildMineInterior() {
   animated.push(t => { const a = t * 0.05; cart.position.set(Math.cos(a) * RR, 0, Math.sin(a) * RR); cart.rotation.y = -a; });
   [[6, 40 * MK], [-4, 30 * MK]].forEach(([x, z]) => { const c2 = add(B(1.2, 0.7, 1.4, 0x5b6282), x, 0.4, z); c2.rotation.y = rand(); const st2 = add(SPH(0.5, 0x8d8a80), x, 0.85, z); st2.scale.y = 0.5; colliders.push({x, z, r: 1}); });
   // étais en bois et lanternes le long des galeries
-  const lights = [];
+  const lights = [], st2 = mark();
   for (let z = R - 6; z > RR + 2; z -= 6) { [-2.2, 2.2].forEach(x => add(B(0.35, 4.2, 0.35, 0x6b4a2e), x, 2.1, z)); add(B(4.8, 0.4, 0.45, 0x6b4a2e), 0, 4.2, z); colliders.push({x: -2.2, z, r: 0.35}, {x: 2.2, z, r: 0.35}); lights.push([1.9, 3.3, z + 0.3]); }
   for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + 0.26, x = Math.cos(a) * (RR + 3), z = Math.sin(a) * (RR + 3); add(CYL(0.08, 0.1, 2.6, 0x3a3a42, 6), x, 1.3, z); colliders.push({x, z, r: 0.3}); lights.push([x, 2.7, z]); }
-  lights.forEach(([x, y, z], i) => { add(B(0.3, 0.38, 0.3, 0xffd27a, {basic: true}), x, y, z); const g = glowSprite(0xffb85a, 2.6); g.position.set(x, y, z); worldGroup.add(g); animated.push(t => { g.material.opacity = 0.75 + Math.sin(t * 7 + i * 2) * 0.15; }); });
-  [[0, R - 8], [0, 0], [RR, 0], [-RR, 0], [0, -RR], [0, RR], [RR * 0.7, RR * 0.7], [-RR * 0.7, -RR * 0.7], [0, R - 30]].forEach(([x, z]) => { const pl = new THREE.PointLight(0xffc08a, 0.9, 45); pl.position.set(x, 4, z); worldGroup.add(pl); });
+  lights.forEach(([x, y, z], i) => { add(B(0.3, 0.38, 0.3, 0xffd27a, {basic: true}), x, y, z); if (lite && i % 3) return; const g = glowSprite(0xffb85a, 2.6); g.position.set(x, y, z); worldGroup.add(g); animated.push(t => { g.material.opacity = 0.75 + Math.sin(t * 7 + i * 2) * 0.15; }); });
+  markStatic(st2);
+  [[0, R - 8], [0, 0], [RR, 0], [-RR, 0], [0, -RR], [0, RR], [RR * 0.7, RR * 0.7], [-RR * 0.7, -RR * 0.7], [0, R - 30]].filter((_, i) => !lite || i < 2).forEach(([x, z]) => { const pl = new THREE.PointLight(0xffc08a, lite ? 1.3 : 0.9, lite ? 70 : 45); pl.position.set(x, 4, z); worldGroup.add(pl); });
   // salle centrale : grand puits avec échelle et treuil
   const pit = add(CYL(3.2, 3.2, 0.1, 0x050407, 24, {basic: true}), 0, 0.03, 0); pit.castShadow = false;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.35, 6, 24), M(0x6b6560)); rim.rotation.x = -Math.PI / 2; add(rim, 0, 0.2, 0); colliders.push({x: 0, z: 0, r: 3.6});
@@ -6513,7 +6541,7 @@ function buildMineInterior() {
     harv(cr, x, z, 'cristalmine', s * 0.7); const hc = harvest[harvest.length - 1]; hc.hp = hc.max = 3 + Math.round(s * 2); hc.color = col; hc.extra = glow;
   };
   const CRY = [0x8fe3ff, 0xff7ad9, 0xb48cff, 0xfff27a];
-  for (let i = 0; i < 90; i++) { const a = rand() * 6.28, d = 2 + rand() * 14, s = 0.5 + rand() * 1.6; crystal(cx + Math.cos(a) * d, cz + Math.sin(a) * d, s, CRY[i % 4], i); } // 1.86 : grotte plus fournie (40 → 90)
+  for (let i = 0; i < few(90, 0.6); i++) { const a = rand() * 6.28, d = 2 + rand() * 14, s = 0.5 + rand() * 1.6; crystal(cx + Math.cos(a) * d, cz + Math.sin(a) * d, s, CRY[i % 4], i); } // 1.86 : grotte plus fournie (40 → 90)
   { const pl = new THREE.PointLight(0xb48cff, 1.4, 34); pl.position.set(cx, 3, cz); worldGroup.add(pl); }
   addLabel(add(new THREE.Group(), cx, 0, cz + 12), 3.5, 'Grotte de cristal', 'portal'); clear.push({x: cx, z: cz, r: 13});
   // lac souterrain (ouest)
@@ -6526,7 +6554,7 @@ function buildMineInterior() {
   const kx = -20 * MK, kz = 24 * MK;
   const tent = add(mesh(new THREE.ConeGeometry(2.2, 2.8, 4), 0x9b7a4a), kx, 1.4, kz); tent.rotation.y = Math.PI / 4; colliders.push({x: kx, z: kz, r: 2});
   add(CYL(0.6, 0.7, 0.25, 0x3a3438, 8), kx + 3.5, 0.12, kz - 1); const fire = add(mesh(new THREE.ConeGeometry(0.45, 1, 6), 0xff8a3d, {basic: true}), kx + 3.5, 0.6, kz - 1);
-  const fg = glowSprite(0xff8a3d, 3.5); fg.position.set(kx + 3.5, 0.8, kz - 1); worldGroup.add(fg); const fpl = new THREE.PointLight(0xff8a3d, 1, 12); fpl.position.set(kx + 3.5, 1.5, kz - 1); worldGroup.add(fpl);
+  const fg = glowSprite(0xff8a3d, 3.5); fg.position.set(kx + 3.5, 0.8, kz - 1); worldGroup.add(fg); const fpl = lite ? {intensity: 0} : new THREE.PointLight(0xff8a3d, 1, 12); if (!lite) { fpl.position.set(kx + 3.5, 1.5, kz - 1); worldGroup.add(fpl); }
   animated.push(t => { fire.scale.set(1, 0.85 + Math.sin(t * 12) * 0.2, 1); fpl.intensity = 0.9 + Math.sin(t * 9) * 0.25; });
   [[kx - 3, kz + 1.5], [kx - 2.2, kz - 2.4], [kx + 1.6, kz + 2.6]].forEach(([x, z], i) => { add(B(1, 1, 1, 0x8b5a2b), x, 0.5, z).rotation.y = i; colliders.push({x, z, r: 0.7}); });
   add(B(0.12, 1.1, 0.12, 0x6b4a2e), kx + 1, 0.55, kz + 4); clear.push({x: kx, z: kz, r: 7});
@@ -6538,16 +6566,20 @@ function buildMineInterior() {
   // vieux mineur
   makeNPC(-3.5, R - 10, {skin: 0xe8b48a, shirt: 0x6b4a2e, pants: 0x3a3a52, hair: 0xd8d8d8}, 'Barnabé le vieux mineur', (() => { let n = 0; const L = ['Bienvenue dans la grande mine ! Elle est bien plus grande qu’elle n’en a l’air de dehors.', 'Les filons brillent de toutes les couleurs : il y a des minerais de tous les univers ici.', 'Une pioche casse les rochers gris pour la pierre. Les filons, eux, se cassent avec n’importe quelle arme.', 'Va voir la grotte de cristal au nord-est, et le lac souterrain à l’ouest. Et ne tombe pas dans le puits !', 'Tout repousse vite ici : reviens quand tu veux.']; return () => { toast(`Barnabé : « ${L[n++ % L.length]} »`, '#fff7d6'); }; })(), 'Parler à Barnabé le vieux mineur');
   // stalagmites
-  for (let i = 0; i < 220; i++) { const p = freeSpot(rand, 5, R - 2, clear), h = 1 + rand() * 3.5; add(mesh(new THREE.ConeGeometry(0.35 + h * 0.18, h, 6), [0x5a524a, 0x6b625a, 0x4a4440][i % 3]), p.x, h / 2, p.z).rotation.y = rand() * 6; colliders.push({x: p.x, z: p.z, r: 0.4 + h * 0.1}); }
+  const st3 = mark();
+  for (let i = 0; i < few(220, 0.55); i++) { const p = freeSpot(rand, 5, R - 2, clear), h = 1 + rand() * 3.5; add(mesh(new THREE.ConeGeometry(0.35 + h * 0.18, h, 6), [0x5a524a, 0x6b625a, 0x4a4440][i % 3]), p.x, h / 2, p.z).rotation.y = rand() * 6; colliders.push({x: p.x, z: p.z, r: 0.4 + h * 0.1}); }
+  markStatic(st3);
   // filons de minerai de tous les univers et rochers de pierre
   const oreKeys = Object.keys(ORES);
-  for (let i = 0; i < 180; i++) { const p = freeSpot(rand, 6, R - 3, clear); makeOreNode(p.x, p.z, oreKeys[i % oreKeys.length]); }
+  for (let i = 0; i < few(180, 0.65); i++) { const p = freeSpot(rand, 6, R - 3, clear); makeOreNode(p.x, p.z, oreKeys[i % oreKeys.length]); }
   // 1.86 : petits amas de cristaux un peu partout dans la mine (12 amas de 6 à 9 cristaux, chacun éclairé)
   for (let k = 0; k < 12; k++) { const c0 = freeSpot(rand, 20, R - 10, clear), col = CRY[k % 4], n = 6 + Math.floor(rand() * 4);
     for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = rand() * 3.2; crystal(c0.x + Math.cos(a) * d, c0.z + Math.sin(a) * d, 0.4 + rand() * 1.0, col, i); }
-    const pl = new THREE.PointLight(col, 0.8, 16); pl.position.set(c0.x, 2.5, c0.z); worldGroup.add(pl); clear.push({x: c0.x, z: c0.z, r: 5}); }
-  for (let i = 0; i < 160; i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
+    if (!lite) { const pl = new THREE.PointLight(col, 0.8, 16); pl.position.set(c0.x, 2.5, c0.z); worldGroup.add(pl); } clear.push({x: c0.x, z: c0.z, r: 5}); }
+  for (let i = 0; i < few(160, 0.6); i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
+  mergeStatic(lite);
 }
+
 /* intérieur de ta maison : plusieurs pièces, chacune avec ses couleurs et ses meubles (gratuit) */
 const INSIDE_COLORS = {
   wall: ['Murs', [0xefe0c0, 0xffffff, 0xdcc9a3, 0xfff2dc, 0x9fdcff, 0xdff4ff, 0xc9bfff, 0xffd6e0, 0xc8f0c0, 0xb8a48a, 0x5a4a6a, 0x3a3a52]],
@@ -10166,9 +10198,10 @@ const VERSIONS = [
   ['2.14', '5 nouveaux types d’armes à la forge de Havrebrume : fouet (très longue portée), boomerang (revient et touche 2 fois), hallebarde (grande portée, large), nunchaku (coups très rapides tout autour) et bombes (explosent en zone) — 2 modèles de chaque'],
   ['2.15', 'Interfaces plus belles : en-têtes en dégradé avec une couleur par panneau (sac, compte, forge, écurie, multijoueur…), ouverture animée, cartes en relief, titres de section, boutons et champs plus soignés'],
   ['2.16', 'Arène : pseudos et positions des autres joueurs cachés (pas de nom au-dessus d’eux, pas de point sur la carte) · mobile : le bouton TP de la mine ne cache plus le bouton Voler · chez un ami, on reste chez lui même si la page se recharge (mine, maisons)'],
-  ['2.17', 'Nuages qui dérivent dans le ciel (avec leur ombre au sol) · 1re personne : « ; » lève la tête et « , » la baisse · les PNJ laissent plus de temps pour lire (selon la longueur de la phrase, touche pour fermer)']
+  ['2.17', 'Nuages qui dérivent dans le ciel (avec leur ombre au sol) · 1re personne : « ; » lève la tête et « , » la baisse · les PNJ laissent plus de temps pour lire (selon la longueur de la phrase, touche pour fermer)'],
+  ['2.18', 'Grande mine beaucoup plus fluide, surtout sur mobile : décor fixe regroupé (des milliers d’objets deviennent une dizaine), moins de lumières et de détails sur téléphone']
 ];
-const GAME_VERSION = '2.17'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.18'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
