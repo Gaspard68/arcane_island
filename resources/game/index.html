@@ -1458,7 +1458,7 @@ const ACC_KEY = 'arcaneIsles.accounts.v1', GUEST_KEY = 'arcaneIsles.guest.v1';
 function defaultSave() {
   return {level:1,xp:0,gold:50,power:0,hp:125,mana:56,weapons:['epee'],wstock:{epee:{1:1}},slot:0,enchants:{},inv:{potion:3},ores:{},
     boxes:[[],[],[],[],[],[],[],[],[],[]],selMount:null,quests:{sylves:0,maree:0,braise:0,stellaire:0},done:{},minigames:{},
-    world:'hub_origine',cheats:false,vip:false,uid:1,unlockedCosmos:false,sanct:[],wild:{},chest:{},res:{bois:0,pierre:0},house:{},lvlBought:0,outfits:{},sanctUntil:0,chestMounts:[],chestPotions:0,mgWins:{},treasures:{},houseLoot:{}};
+    world:'ile_depart',cheats:false,vip:false,uid:1,unlockedCosmos:false,sanct:[],wild:{},chest:{},res:{bois:0,pierre:0},house:{},lvlBought:0,outfits:{},sanctUntil:0,chestMounts:[],chestPotions:0,mgWins:{},treasures:{},houseLoot:{}};
 }
 function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v || d; } catch (e) { return d; } }
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -11485,9 +11485,10 @@ const VERSIONS = [
   ['2.52', 'Mode spectateur des rois : le roi joue pour le joueur observé — attaquer, sauter, parler/apprivoiser (E), potion, armes, monture, voler, attaque spéciale, transformation, et tous les boutons des fenêtres (tenues, ventes, montures, sac…) — avec la partie du joueur affichée ; chez le joueur, les actions se font sans qu’aucune fenêtre ne s’ouvre'],
   ['2.53', 'Tableau des comptes : bouton ⭐ Niveaux (donner de 1 à 100 niveaux) et bouton 🐾 Animal (offrir n’importe quel animal, jusqu’à 20 d’un coup, avec un message)'],
   ['2.54', 'Mode spectateur des rois : le roi voit aussi les fenêtres du joueur observé (sac, quêtes, écurie, boutiques, profil…) — quand le joueur en ouvre ou en ferme une, la même s’ouvre ou se ferme chez le roi, avec la partie du joueur'],
-  ['2.55', 'Mourir ne fait plus perdre que 5 % de son argent (au lieu de 10 %)']
+  ['2.55', 'Mourir ne fait plus perdre que 5 % de son argent (au lieu de 10 %)'],
+  ['2.56', 'Les nouveaux joueurs (nouveau compte ou première partie en invité) commencent sur l’Île de départ, face aux panneaux des classements · le tutoriel explique comment rejoindre Havrebrume en bateau']
 ];
-const GAME_VERSION = '2.55'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.56'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11943,8 +11944,9 @@ function tutoSteps() {
     {t: '🦘 Sauter', d: T ? 'Touche le bouton <b>Saut</b> pour sauter (et grimper sur les rochers).' : 'Appuie sur <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers.', hl: T ? ['#bJump'] : [], goal: 'Saute une fois', done: () => (player.vy || 0) > 0.5 || (player.jy || 0) > 0.6},
     {t: '⚔️ Attaquer', d: T ? 'Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.' : '<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.', hl: T ? ['#bAtk'] : [], goal: 'Donne un coup', done: () => TUTO.atk},
     {t: '🗡️ Tes armes', d: `Ta barre d’armes est en bas. ${T ? 'Touche une arme' : 'Appuie sur <b>1 à 5</b> (ou clique une arme)'} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? ' (bouton Potion)' : ' (touche H)'}.`, hl: ['#hotbar']},
-    {t: '🌀 Les portails', d: 'Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Chaque nouveau niveau ouvre d’autres mondes.'},
-    {t: '🧙 Les personnages', d: `Approche-toi des personnages de la place et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
+    W && W.depart ? {t: '⛵ Le port', d: 'Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.'}
+      : {t: '🌀 Les portails', d: 'Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Chaque nouveau niveau ouvre d’autres mondes.'},
+    {t: '🧙 Les personnages', d: `${W && W.depart ? 'Sur Havrebrume, approche-toi' : 'Approche-toi'} des personnages de la place et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
     {t: '🐗 Apprivoiser une monture', d: `Les animaux marqués « <b>paisible</b> » ne t’attaquent pas. Approche-toi et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur faire un câlin et les apprivoiser. Ensuite ${T ? 'le bouton <b>Monture</b>' : 'la touche <b>R</b>'} te fait monter dessus. Certaines montures volent !`, hl: T ? ['#bMount'] : ['#pcMount']},
     {t: '📋 Le menu', d: T ? 'Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.' : 'En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.', hl: T ? ['#bMenu'] : ['#menuBtns']},
     {t: '🗺️ La carte', d: 'La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.', hl: ['#mini']},
@@ -12018,6 +12020,7 @@ function startGame(user, save) {
   if (!user) log('Mode invité : progression gardée sur cet appareil.', '#c9cfe6');
   if (!WORLDS[S.world]) S.world = 'hub_origine';
   buildWorld(S.world); player.pos.set(0, 0, WORLDS[S.world].hub ? 0 : 2); player.rot = 0; player.portalLock = 1;
+  if (WORLDS[S.world].depart) { player.pos.set(0, 0, 9); player.rot = Math.PI; } // 2.56 : arrivée face aux panneaux de l'Île de départ
   S.outfits = S.outfits || {}; envT = 0; envAcc = 0;
   outfitKey = null; applyOutfit(wornFor(WORLDS[S.world])); armorShown = null; applyArmor();
   camPos.copy(player.pos).add(new THREE.Vector3(0, 17, 14));
