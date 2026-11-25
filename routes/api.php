@@ -21,7 +21,7 @@ Route::get('/realtime', fn () => response()->json([
     'scheme' => config('services.realtime.scheme'),
 ]));
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::get('/me', [GameAccountController::class, 'me']);
     Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');
     Route::post('/logout', [GameAccountController::class, 'logout']);

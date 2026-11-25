@@ -109,4 +109,14 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/unban')->assertOk();
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
     }
+
+    public function test_une_connexion_restee_ouverte_est_refusee_si_banni(): void
+    {
+        $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        // ban posé directement en base (sans passer par la commande qui coupe les connexions)
+        DB::table('users')->where('pseudo', 'Bob')->update(['banned_until' => now()->addDay()]);
+        $this->as($bob)->putJson('/api/save', ['save' => ['level' => 3], 'saved_at' => 5])->assertStatus(403)->assertJsonPath('banned', true);
+        $this->as($bob)->getJson('/api/me')->assertStatus(401); // et sa connexion est coupée
+    }
 }

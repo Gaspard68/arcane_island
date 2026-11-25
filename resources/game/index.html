@@ -1268,6 +1268,7 @@ async function syncNow(force, keepalive) {
       S = r.data.save; S._t = r.data.saved_at; saveJSON(cacheKey(account), {save: S, t: S._t});
       toast('Ta partie a avancé sur un autre appareil : elle est rechargée', '#ffc933'); startGame(account, S); return true;
     }
+    if (r.status === 403 && r.data && r.data.banned) { kickedOut(r.data.message); return false; }
     if (r.status === 401) { kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); return false; }
     SYNC.error = apiError(r.data); SYNC.dirty = true; return false;
   } catch (e) { SYNC.error = 'Hors ligne : la partie sera envoyée dès que possible'; SYNC.dirty = true; setTimeout(scheduleSync, 15000); return false; }
@@ -1300,6 +1301,7 @@ async function autoLogin() {
   try {
     const r = await api('GET', '/me');
     if (r.status === 401) { setSession(null); return false; }
+    if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (!r.ok) throw new Error('serveur');
     const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); IS_ADMIN = !!r.data.admin;
     online = true; startGame(r.data.pseudo, pick.save); mpStart();
@@ -3525,7 +3527,7 @@ async function mpTick() {
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
   try {
     const r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
-    if (r.ok) mpOnSync(r.data); else if (r.status === 401) { mpStop(); kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); }
+    if (r.ok) mpOnSync(r.data); else if (r.status === 403 && r.data && r.data.banned) { mpStop(); kickedOut(r.data.message); } else if (r.status === 401) { mpStop(); kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); }
   } catch (e) {}
   MP.busy = false;
 }
@@ -9750,9 +9752,10 @@ const VERSIONS = [
   ['2.03', 'Écurie : bouton « Tout vendre sauf l’équipée » pour vendre d’un coup toutes ses montures (celles du Sanctuaire et du coffre sont gardées)'],
   ['2.04', 'Vente : bouton « Tout vendre sauf celle en main » pour vendre d’un coup toutes ses armes (on garde une pioche, une hache, une pelle, les armes de quête, les armes forgées et le coffre)'],
   ['2.05', 'Administration : /user (infos d’un compte), /admin_user, /ban_user (durée ou définitif) et /unban_user, réservées aux admins (Gaspard est admin d’office)'],
-  ['2.06', 'Administration : /kick_user (déconnecter quelqu’un tout de suite) et /bandef (ban définitif, levé seulement avec /unban_user)']
+  ['2.06', 'Administration : /kick_user (déconnecter quelqu’un tout de suite) et /bandef (ban définitif, levé seulement avec /unban_user)'],
+  ['2.07', 'Correction du ban : un joueur banni est refusé partout (même avec une connexion restée ouverte) et le ban définitif tient sur la base du serveur']
 ];
-const GAME_VERSION = '2.06'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.07'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

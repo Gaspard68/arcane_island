@@ -18,9 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     // WebSocket (Reverb) : le jeu s'authentifie sur /api/broadcasting/auth avec son jeton de compte
-    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']])
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum', 'not.banned']])
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // joueur banni : refusé partout, même avec une connexion encore ouverte
+        $middleware->alias(['not.banned' => \App\Http\Middleware\RejectBanned::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
