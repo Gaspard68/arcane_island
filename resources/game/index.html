@@ -2771,7 +2771,8 @@ const outfitPrice = k => { if (OUTFIT_PRICES[k]) return OUTFIT_PRICES[k]; const 
 const hasOutfit = k => k === 'base' || !!(S && S.outfits && S.outfits[k]);
 const outfitOk = w => hasOutfit(outfitFor(w));
 const customOutfit = () => S && S.custom && OUTFITS[S.custom] && hasOutfit(S.custom) ? S.custom : null;
-const wornFor = w => { const need = outfitFor(w), ok = outfitOk(w); return ok && need !== 'base' ? need : customOutfit() || 'base'; };
+// 2.34 : transformé (Goku, Vegeta…), on garde son apparence de Saiyan partout, même dans un monde qui impose une tenue (on reste protégé tant qu'on possède cette tenue)
+const wornFor = w => { const need = outfitFor(w), ok = outfitOk(w), c = customOutfit(); if (c && S && S.ssj > 0 && typeof SAIYAN_FORMS !== 'undefined' && SAIYAN_FORMS[c]) return c; return ok && need !== 'base' ? need : c || 'base'; };
 function outfitPlaces(k) {
   // îles (avec leurs mondes) + mondes isolés qui demandent cette tenue
   const out = [];
@@ -9489,7 +9490,7 @@ function travel(target, spawn, msg, after, mode) {
     else { player.pos.set(0, 0, WORLDS[target].hub ? 0 : 2); player.rot = 0; }
     player.portalLock = 1.2;
     if (after) after();
-    updateBanner(); setRiding(keepRide); S.ssj = 0; applyOutfit(wornFor(WORLDS[target])); envT = 0; envAcc = 0; envWarnClosed = false; persist();
+    updateBanner(); setRiding(keepRide); if (!SAIYAN_FORMS[powerKey()] && !SAIYAN_FORMS[customOutfit()]) S.ssj = 0; applyOutfit(wornFor(WORLDS[target])); updateSsjBtn(); envT = 0; envAcc = 0; envWarnClosed = false; persist();
     if (!outfitOk(WORLDS[target])) toast(`Attention : il te faut la ${OUTFITS[outfitFor(WORLDS[target])].name} ici !`, '#ff9a8b');
   };
   // portail Base ↔ Sanctuaire : cinématique du passage magique
@@ -11098,9 +11099,10 @@ const VERSIONS = [
   ['2.30', 'Tableau des comptes : bouton ⚔️ Arme pour donner une arme à un joueur (choix de l’arme, du niveau 1 à 10, de la quantité et d’un message)'],
   ['2.31', 'Commande /king Pseudo (Gaspard seulement) : le joueur devient roi et a tous les pouvoirs de Gaspard (panneau complet, tableau des comptes, suppression de comptes, commandes test). /unking Pseudo pour les retirer · le roi peut redevenir un joueur normal avec /abandon ou le bouton « Abandonner mes pouvoirs » dans Compte'],
   ['2.32', 'Tableau des comptes : bouton 👕 Tenue pour offrir une tenue à un joueur (n’importe laquelle, ou toutes d’un coup, avec un message)'],
-  ['2.33', '5 nouvelles îles (en bateau ou en dirigeable) avec 4 mondes chacune : Île de l’Olympe (niv 230), Île du Soleil Levant (niv 250), Île Miniature (niv 270), Île du Far West (niv 290) et Pays des Jouets (niv 310) · 63 nouveaux monstres apprivoisables, un mini-boss dans chaque dernier monde · tenue spéciale de chaque île (hoplite, shogun, mini-explorateur, shérif, pyjama étoilé) · nouvelles armes, minerais, enchantements, quêtes, mini-jeux et musiques']
+  ['2.33', '5 nouvelles îles (en bateau ou en dirigeable) avec 4 mondes chacune : Île de l’Olympe (niv 230), Île du Soleil Levant (niv 250), Île Miniature (niv 270), Île du Far West (niv 290) et Pays des Jouets (niv 310) · 63 nouveaux monstres apprivoisables, un mini-boss dans chaque dernier monde · tenue spéciale de chaque île (hoplite, shogun, mini-explorateur, shérif, pyjama étoilé) · nouvelles armes, minerais, enchantements, quêtes, mini-jeux et musiques'],
+  ['2.34', 'Transformations (Goku, Vegeta…) utilisables partout : transformé, tu gardes ton apparence de Saiyan même dans les mondes et les îles qui demandent une tenue spéciale (tu restes protégé), et la transformation ne s’arrête plus quand tu voyages']
 ];
-const GAME_VERSION = '2.33'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.34'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
