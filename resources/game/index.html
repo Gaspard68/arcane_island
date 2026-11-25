@@ -1286,7 +1286,7 @@ async function onlineLogin(u, p, register) {
     // ancien compte créé sur cet appareil : on le transfère en ligne avec sa progression
     if (!register && r.status === 422 && r.data.known === false && legacyOk) { r = await api('POST', '/register', {pseudo: u, password: p, save: legacy.save, saved_at: Date.now()}); moved = r.ok; }
     if (!r.ok) return loginErr(apiError(r.data));
-    setSession(r.data.token, r.data.pseudo); IS_ADMIN = !!r.data.admin;
+    setSession(r.data.token, r.data.pseudo); IS_ADMIN = !!r.data.admin; renderChips();
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
     if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
     online = true; startGame(r.data.pseudo, pick.save); mpStart();
@@ -1303,7 +1303,7 @@ async function autoLogin() {
     if (r.status === 401) { setSession(null); return false; }
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (!r.ok) throw new Error('serveur');
-    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); IS_ADMIN = !!r.data.admin;
+    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); IS_ADMIN = !!r.data.admin; renderChips();
     online = true; startGame(r.data.pseudo, pick.save); mpStart();
     if (pick.fromCache) { persist(); syncNow(); }
     return true;
@@ -7115,8 +7115,13 @@ function closeChat() { chatOpen = false; $('#chatRow').style.display = 'none'; $
 function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()) runCommand(v); }
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
-$('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
-  .map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
+// raccourcis du chat : les commandes test n'apparaissent que pour les admins (2.10)
+const TEST_CHIPS = new Set(['/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
+function renderChips() {
+  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
+    .filter(c => IS_ADMIN || !TEST_CHIPS.has(c)).map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
+}
+renderChips();
 $('#chatChips').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); const c = b.dataset.c; if (c.endsWith(' ')) { const i = $('#chatInput'); i.value = c; i.focus(); } else { $('#chatInput').value = c; sendChat(); } });
 function resolveGive(q) {
   const r = resolveGive0(q); if (r) r.lvl = r.lvl || 1; return r;
@@ -7209,10 +7214,10 @@ function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
   if (!t.startsWith('/')) { log(`${account || 'Invité'} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log('Chat : connexion au multijoueur en cours…', '#9fb0d0'); return; }
   const parts = t.split(/\s+/), c = norm(parts[0]), rest = parts.slice(1).join(' ');
-  const ok = () => { if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
+  const ok = () => { if (!IS_ADMIN) { log('Commande test réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
   if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
-  if (c === '/activate') { S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
+  if (c === '/activate') { if (!IS_ADMIN) { log('Les commandes test sont réservées aux admins du jeu.', '#ff9a8b'); return; } S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
   else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes test désactivées.', '#ffc933'); }
   else if (c === '/vip') {
     // 1.85 : le VIP s'achète une fois 1 000 000 $ ; ensuite /vip l'active ou le désactive gratuitement
@@ -7315,24 +7320,22 @@ function runCommand(raw) {
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
   else if (c === '/aide' || c === '/help') {
-    log('/commandes (C) — panneau avec toutes les commandes', '#c9bfff');
-    log('/activate · /desactivate — commandes test · /vip (s’achète une fois 1 000 000 $, puis on l’active ou le désactive)', '#c9bfff');
-    log('/argent100 · /power100 · /niveau30 · /plusniveau15 (ajoute des niveaux) — tout nombre', '#c9bfff');
-    log('/enleverargent100 · /enleverpower100 (ou /argent-100 · /power-100) : enlève de l’argent ou de la force', '#c9bfff');
-    log('/maisonfinie : termine ta maison d’un coup · /maisontout : débloque toutes les couleurs, décorations et meubles', '#c9bfff');
-    log('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos', '#c9bfff');
-    log('/armure plastron cristal parfaite · /armurecomplete ambre parfaite — armures (pierre, fer, cristal, mithril, ambre)', '#c9bfff');
-    log('/forger epee cristal parfaite · /forger arc parfaite — arme forgée (épée, hache, pioche, pelle, lance, arc, bâton, marteau, dague)', '#c9bfff');
-    log('/give 50 cristal (cristaux de la mine) · /dragon (Île du Dragon, niveau 150)', '#c9bfff');
-    log('/minijeux : réussit 2 fois tous les mini-jeux', '#c9bfff');
-    log('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10', '#c9bfff');
-    log('/armeniv5 — arme en main au niveau 5 · /combiner', '#c9bfff');
-    log('/give monture pegase · /give monture tout · /give 5 or · /give 50 minerais · /give tout', '#c9bfff');
-    log('/tp <monde> (ex. /tp pixel, /tp codesource, /tp chateau) · /mondes · /boss · /soin · /enchant piratage', '#c9bfff');
-    log('/compte · /reinitialiser (avec confirmation)', '#c9bfff');
-    log('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux', '#c9bfff');
-    log('/base · /coffre (ranger tes armes à la Base) · /vendre (armes, potions, ressources) · /acheterniveau · /acheterlot · /profil · /tenues · /son (M : couper le son) · /jour · /nuit · /heure (resynchroniser)', '#c9bfff');
-    log('/give 50 bois · /give 50 pierre · /give 20 bois_bug (bois spéciaux) · /give pioche · /maison', '#c9bfff');
+    const L = t => log(t, '#c9bfff');
+    L('/commandes (C) — panneau avec toutes les commandes · /vip (s’achète une fois 1 000 000 $, puis on l’active ou le désactive)');
+    L('/base · /coffre (ranger tes armes à la Base) · /vendre (armes, potions, ressources) · /acheterniveau · /acheterlot · /profil · /tenues · /son (M : couper le son) · /jour · /nuit · /heure (resynchroniser)');
+    L('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos · /combiner · /maison');
+    L('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux · /mondes');
+    L('/compte · /reinitialiser (avec confirmation)');
+    if (IS_ADMIN) {
+      log('— Commandes test (admins) —', '#ffc933');
+      L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
+      L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
+      L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
+      L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
+      L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage');
+      log('— Administration —', '#ffc933');
+      L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user' + (account === 'Gaspard' ? ' · /unadmin_user' : ''));
+    }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
   refreshHud(true); persist();
@@ -8489,14 +8492,15 @@ function renderPanel() {
   } else if (panelOpen === 'cmds') {
     title.textContent = 'Commandes du jeu';
     const gl = giveLvl, ns = gl > 1 ? ' niv ' + gl : '';
-    const t = !S.cheats, c = (label, cmd, test, cls) => `<button class="cmd ${cls || ''}" data-act="cmd" data-cmd="${cmd}" ${test && t ? 'disabled' : ''}><b>${label}</b><code>${cmd}</code></button>`;
-    const sec = (name, items, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>`;
-    h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
-      ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}
+    const t = !S.cheats, c = (label, cmd, test, cls) => test && !IS_ADMIN ? '' : `<button class="cmd ${cls || ''}" data-act="cmd" data-cmd="${cmd}" ${test && t ? 'disabled' : ''}><b>${label}</b><code>${cmd}</code></button>`;
+    const sec = (name, items, note) => { items = items.filter(Boolean); return items.length ? `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>` : ''; };
+    h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
+      ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}` : '<b style="flex:1;min-width:180px">Commandes du joueur</b>'}
       ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
-    if (t) h += `<small>Activez les commandes test pour utiliser les boutons grisés. Cliquez un bouton pour lancer sa commande.</small>`;
+    if (t && IS_ADMIN) h += `<small>Activez les commandes test pour utiliser les boutons grisés. Cliquez un bouton pour lancer sa commande.</small>`;
     h += `<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += `<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
+    if (IS_ADMIN) {
     h += sec('Argent, force et niveau', [c('+100 $', '/argent100', 1), c('+1 000 $', '/argent1000', 1), c('+100 000 $', '/argent100000', 1), c('+100 de force', '/power100', 1), c('+1 000 de force', '/power1000', 1), c('−100 $', '/enleverargent100', 1), c('−1 000 $', '/enleverargent1000', 1), c('Tout l’argent', '/enleverargent999999999', 1), c('−100 de force', '/enleverpower100', 1), c('Toute la force', '/enleverpower999999999', 1), c('Niveau 10', '/niveau10', 1), c('Niveau 30', '/niveau30', 1), c('Niveau 50', '/niveau50', 1), c('Niveau 100', '/niveau100', 1), c('Soin complet', '/soin', 1)]);
     { const dis = t ? 'disabled' : ''; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande test)</small></div>`; }
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
@@ -8512,14 +8516,17 @@ function renderPanel() {
     h += sec2('Minerais', byUni(Object.keys(ORES), oreUni, id => c(`10 × ${ORES[id].name}`, '/give 10 ' + id, 1)));
     h += sec('Objets et ressources', Object.entries(ITEMS).map(([id, nm]) => c(`5 × ${nm}`, '/give 5 ' + id, 1)).concat([c('50 bois', '/give 50 bois', 1), c('50 pierre', '/give 50 pierre', 1)], Object.entries(WOODS).map(([k, w]) => c(`20 ${w.name}`, '/give 20 ' + k, 1)), [c('Pioche', '/give pioche', 1)]));
     h += sec2('Enchantements', byUni(Object.keys(ENCHANTS), id => ENCHANTS[id].uni, id => c(ENCHANTS[id].name, '/enchant ' + id, 1)), `S’applique à l’arme en main : ${WEAPONS[curWeaponId()].name}.`);
+    }
     h += sec('Forge et sac à dos', [c('Personnaliser le bateau', '/bateau', 0), c('Ouvrir la forge', '/forge', 0), c('Forge : armures', '/armures', 0), c('Ouvrir le sac', '/sac', 0), c('Enlever l’armure', '/enleverarmure', 0), c('50 cristaux de la mine', '/give 50 cristal', 1)],
       `5 armes en main, 25 dans le sac. Forge : mini-jeu du marteau, ${FORGE_PERFECT} points = objet parfait.`);
+    if (IS_ADMIN) {
     h += sec('Armures', Object.keys(FORGE_MATS).sort((a1, b1) => armorRed({m: a1}) - armorRed({m: b1})).flatMap(m => [c(`Armure complète ${FORGE_MATS[m].adj.m} (−${fmtPct(armorRed({m}))}/pièce)`, `/armurecomplete ${m === 'cristalmine' ? 'cristal' : m}`, 1), c(`… parfaite ★`, `/armurecomplete ${m === 'cristalmine' ? 'cristal' : m} parfaite`, 1)])
       .concat(Object.entries(ARMOR_SLOTS).map(([k, n]) => c(`${n} en cristal parfait`, `/armure ${k} cristal parfaite`, 1))),
       `Protection actuelle : −${fmtPct(armorTotal())} de dégâts reçus (maximum ${Math.round(ARMOR_MAX * 100)} %). Une nouvelle armure est portée tout de suite.`);
     h += sec('Armes forgées', Object.entries(FORGE_TYPES).flatMap(([k, n]) => CRYSTAL_ONLY[k] ? [c(`${n} de cristal parfait`, `/forger ${k.replace('_c', '')} parfaite`, 1)] : [c(`${n} de fer`, `/forger ${k} fer`, 1), c(`${n} de cristal parfaite`, `/forger ${k} cristal parfaite`, 1)]),
       'Arme parfaite : +50 % de dégâts, capacité spéciale (G), attaques plus rapides, 25 % de chance de minerais en double.');
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
+    }
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
     if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
@@ -9305,7 +9312,7 @@ function refreshHud(force) {
   $('#hpBar').style.width = (100 * clamp(S.hp / mh, 0, 1)) + '%'; $('#hpTxt').textContent = `${Math.ceil(Math.max(0, S.hp))} / ${mh}`;
   $('#mpBar').style.width = (100 * clamp(S.mana / mm, 0, 1)) + '%'; $('#mpTxt').textContent = `${Math.floor(S.mana)} / ${mm}`;
   $('#xpBar').style.width = (100 * S.xp / xpNeed()) + '%'; $('#xpTxt').textContent = `${fmt(Math.floor(S.xp))} / ${fmt(xpNeed())} XP`;
-  $('#plvl').textContent = `Niveau ${S.level}${S.vip ? ' · VIP' : ''}${S.cheats ? ' · TEST' : ''}`;
+  $('#plvl').textContent = `Niveau ${S.level}${S.vip ? ' · VIP' : ''}${S.cheats && IS_ADMIN ? ' · TEST' : ''}`;
   $('#gold').textContent = fmtG(S.gold); $('#power').textContent = fmt(S.power); $('#resBois').textContent = fmt(S.res.bois || 0); $('#resPierre').textContent = fmt(S.res.pierre || 0); updWname();
   $('#avatar').style.borderColor = S.vip ? '#ffc933' : '#1d2340';
 }
@@ -9776,9 +9783,10 @@ const VERSIONS = [
   ['2.06', 'Administration : /kick_user (déconnecter quelqu’un tout de suite) et /bandef (ban définitif, levé seulement avec /unban_user)'],
   ['2.07', 'Correction du ban : un joueur banni est refusé partout (même avec une connexion restée ouverte) et le ban définitif tient sur la base du serveur'],
   ['2.08', 'Administration : /unadmin_user pour retirer les droits admin, réservée à Gaspard'],
-  ['2.09', 'Multijoueur : liste de tous les joueurs connectés à la session (niveau, île, ami, créateur), avec recherche et boutons Aller le voir, Inviter, + Ami']
+  ['2.09', 'Multijoueur : liste de tous les joueurs connectés à la session (niveau, île, ami, créateur), avec recherche et boutons Aller le voir, Inviter, + Ami'],
+  ['2.10', 'Commandes test réservées aux admins : cachées (panneau Commandes, raccourcis du chat, /aide) et bloquées pour les autres joueurs']
 ];
-const GAME_VERSION = '2.09'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.10'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
