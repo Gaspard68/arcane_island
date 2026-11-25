@@ -262,4 +262,14 @@ class AdminTest extends TestCase
         $this->as($bob)->getJson('/api/me')->assertJsonPath('owner', false);
         $this->as($g)->postJson('/api/admin/abdicate')->assertStatus(422); // Gaspard garde ses pouvoirs
     }
+
+    public function test_offrir_une_tenue_a_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/money', ['items' => [['kind' => 'outfit', 'key' => 'goku', 'qty' => 1]]])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'outfit', 'key' => 'Goku!', 'qty' => 1]]])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'outfit', 'key' => 'goku', 'qty' => 1]], 'note' => 'joyeux anniversaire'])->assertOk()->assertJsonPath('items.0.kind', 'outfit');
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items.0.kind', 'outfit')->assertJsonPath('items.0.key', 'goku')->assertJsonPath('gifts.0.note', 'joyeux anniversaire');
+    }
 }
