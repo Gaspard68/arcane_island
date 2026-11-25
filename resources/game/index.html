@@ -7739,7 +7739,7 @@ const weaponOutfit = id => { for (const [k, v] of Object.entries(OUTFIT_WEAPONS)
 const weaponSpecialOk = id => { const k = weaponOutfit(id); return !k || outfitKey === k || powerKey() === k; };
 const curSpecial = () => (player.riding && mountObj && SPECIALS[mountObj.type]) || (S && WEAPONS[curWeaponId()] && WEAPONS[curWeaponId()].special && weaponSpecialOk(curWeaponId()) ? WEAPONS[curWeaponId()].special : null) || null;
 function updateFlyBtn() {
-  const can = player.riding && mountObj && mountObj.def.fly;
+  const can = canFlyNow();
   $('#pcFly').style.display = can && !IS_TOUCH ? '' : 'none';
   $('#bFly').style.display = can ? 'block' : 'none';
   const sp = curSpecial();
@@ -8162,9 +8162,9 @@ function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
 // raccourcis du chat : les commandes test n'apparaissent que pour les admins (2.10)
-const TEST_CHIPS = new Set(['/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
+const TEST_CHIPS = new Set(['/vol', '/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
 function renderChips() {
-  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/invincible', '/manainfini', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
+  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/invincible', '/manainfini', '/vol', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
     .filter(c => IS_ADMIN || !TEST_CHIPS.has(c)).map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
 }
 renderChips();
@@ -8437,6 +8437,7 @@ function runCommand(raw) {
   else if (c === '/compte') openPanel('account');
   else if (c === '/profil' || c === '/tenues') { openPanel('profile'); return; }
   else if (c === '/grimoire') { if (ok()) { giveWeapon('grimoire', 1, 1); log('Grimoire du Néant ajouté (il ne s’obtient que par cette commande).', '#c9bfff'); } }
+  else if (c === '/vol' || c === '/voler' || c === '/fly' || c === '/volpartout') { if (ok()) { S.flyAll = !S.flyAll; persist(); if (S.flyAll) { log('Vol libre ✓ : touche F (ou le bouton ✈) pour t’envoler et redescendre, partout, avec ou sans monture. Retape /vol pour arrêter.', '#7ee0a1'); toast('🕊️ Vol libre activé — F pour décoller', '#7ee0a1'); } else { if (player.soar && !(player.riding && mountObj && mountObj.def.fly)) soarSet(false); log('Vol libre désactivé.', '#ffc933'); toast('Vol libre désactivé', '#ffc933'); } updateFlyBtn(); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/invincible' || c === '/god' || c === '/vieinfinie') { if (ok()) { S.god = !S.god; if (S.god) S.hp = maxHp(); persist(); refreshHud(true); log(S.god ? 'Invincible ✓ : vie infinie (retape /invincible pour arrêter).' : 'Tu n’es plus invincible.', S.god ? '#7ee0a1' : '#ffc933'); toast(S.god ? '🛡️ Invincible' : 'Invincibilité désactivée', S.god ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/manainfini' || c === '/mana_infini' || c === '/infinitemana') { if (ok()) { S.infMana = !S.infMana; if (S.infMana) S.mana = maxMana(); persist(); refreshHud(true); log(S.infMana ? 'Mana infini ✓ (retape /manainfini pour arrêter).' : 'Mana normal.', S.infMana ? '#7ee0a1' : '#ffc933'); toast(S.infMana ? '🔮 Mana infini' : 'Mana infini désactivé', S.infMana ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/toutestenues') { if (ok()) { S.outfits = Object.fromEntries(Object.keys(OUTFITS).map(k => [k, true])); applyOutfit(wornFor(W)); log('Toutes les tenues débloquées.', '#7ee0a1'); } return; }
@@ -8500,7 +8501,7 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     if (IS_ADMIN) {
       log('— Commandes test (admins) —', '#ffc933');
-      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off)');
+      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (voler partout, avec ou sans monture, on/off — F pour décoller)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
@@ -8539,7 +8540,7 @@ function atkStyle(w) {
 }
 function attack() {
   if (player.atkCd > 0 || player.pending) return;
-  if (player.soar) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
+  if (player.soar && player.riding && mountObj && mountObj.def.fly) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
   const id = curWeaponId(), w = WEAPONS[id];
   if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
   if (w.type === 'book' && W.arena) { toast('Le Grimoire du Néant ne fonctionne pas dans l’Arène', '#ff9a8b'); player.atkCd = 0.8; return; }
@@ -8923,6 +8924,8 @@ function mineOre(o) {
   }
 }
 // 2.35 : commandes test /invincible (vie infinie) et /manainfini — admins seulement, commandes test activées
+function flyOn() { return !!(S && S.flyAll && IS_ADMIN && S.cheats); } // 2.36 : /vol — voler partout, avec ou sans monture
+function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn()); }
 const godOn = () => !!(S && S.god && IS_ADMIN && S.cheats), manaOn = () => !!(S && S.infMana && IS_ADMIN && S.cheats);
 function hurtPlayer(dmg, src) {
   if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte (2.22 : mais on peut attaquer du ciel)
@@ -9519,14 +9522,15 @@ function travel(target, spawn, msg, after, mode) {
 /* survol de l'île à dos de monture volante : on monte en altitude et on passe au-dessus de tout (2.02) */
 const SOAR_Y = 9;
 function soarSet(on) {
-  on = !!on && player.riding && mountObj && mountObj.def.fly && W && (!W.interior || W.interior === 'mine'); // 2.19 : la Grande mine se survole aussi
+  on = !!on && canFlyNow() && W && (!W.interior || W.interior === 'mine'); // 2.19 : la Grande mine se survole aussi
   if (on === !!player.soar) return;
   player.soar = on;
-  if (on) { player.glide = false; sfx('swish'); toast(`${mountObj.def.name} s’élève — attaque pour cracher des boules de feu sur les monstres en bas (G : souffle depuis le ciel)`, '#c9bfff'); }
+  if (on) { player.glide = false; sfx('swish'); toast(player.riding && mountObj && mountObj.def.fly ? `${mountObj.def.name} s’élève — attaque pour cracher des boules de feu sur les monstres en bas (G : souffle depuis le ciel)` : 'Tu t’envoles ! (F ou /vol pour redescendre)', '#c9bfff'); }
   else { player.glide = true; toast('Descente…', '#c9bfff'); }
   updateFlyBtn(); if (panelOpen === 'fly') renderPanel();
 }
 function tryFly() {
+  if (flyOn() && !(player.riding && mountObj && mountObj.def.fly)) { if (W && W.interior && W.interior !== 'mine') { toast('On ne peut pas voler à l’intérieur d’une maison'); return; } soarSet(!player.soar); return; }
   if (!player.riding || !mountObj || !mountObj.def.fly) { toast('Montez un dragon, une méduse ou une raie pour voler'); return; }
   openPanel('fly');
 }
@@ -9738,7 +9742,7 @@ function renderPanel() {
     h += `<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += `<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
     if (IS_ADMIN) {
-    h += sec('Vie et mana', [c(S.god ? '🛡️ Invincible : ACTIVÉ (toucher pour arrêter)' : '🛡️ Devenir invincible (vie infinie)', '/invincible', 1), c(S.infMana ? '🔮 Mana infini : ACTIVÉ (toucher pour arrêter)' : '🔮 Mana infini', '/manainfini', 1)]);
+    h += sec('Vie, mana et vol', [c(S.flyAll ? '🕊️ Vol libre : ACTIVÉ (toucher pour arrêter)' : '🕊️ Voler partout (F pour décoller)', '/vol', 1), c(S.god ? '🛡️ Invincible : ACTIVÉ (toucher pour arrêter)' : '🛡️ Devenir invincible (vie infinie)', '/invincible', 1), c(S.infMana ? '🔮 Mana infini : ACTIVÉ (toucher pour arrêter)' : '🔮 Mana infini', '/manainfini', 1)]);
     h += sec('Argent, force et niveau', [c('+100 $', '/argent100', 1), c('+1 000 $', '/argent1000', 1), c('+100 000 $', '/argent100000', 1), c('+100 de force', '/power100', 1), c('+1 000 de force', '/power1000', 1), c('−100 $', '/enleverargent100', 1), c('−1 000 $', '/enleverargent1000', 1), c('Tout l’argent', '/enleverargent999999999', 1), c('−100 de force', '/enleverpower100', 1), c('Toute la force', '/enleverpower999999999', 1), c('Niveau 10', '/niveau10', 1), c('Niveau 30', '/niveau30', 1), c('Niveau 50', '/niveau50', 1), c('Niveau 100', '/niveau100', 1), c('Soin complet', '/soin', 1)]);
     { const dis = t ? 'disabled' : ''; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande test)</small></div>`; }
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
@@ -10723,7 +10727,7 @@ function update(dt) {
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
-  if (player.soar && (!player.riding || !mountObj || !mountObj.def.fly || (W.interior && W.interior !== 'mine'))) soarSet(false);
+  if (player.soar && (!canFlyNow() || (W.interior && W.interior !== 'mine'))) soarSet(false);
   const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1);
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
@@ -10760,11 +10764,13 @@ function update(dt) {
   player.atkCd -= dt;
   // animation joueur
   const fly = player.riding && mountObj.def.fly;
+  if (player.flyTilt && !(player.soar && !player.riding)) { player.flyTilt = false; P.g.rotation.x = 0; }
   playerGroup.position.copy(player.pos);
   playerGroup.position.y = (fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0) + (player.jy || 0);
   playerGroup.rotation.y = player.rot;
   if (player.riding && mountObj.g.userData.dive > 0) { mountObj.g.userData.dive -= dt; }
   if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : (mountObj.g.userData.dive > 0 ? Math.sin(Math.PI * mountObj.g.userData.dive / 0.5) * 0.4 : 0); /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
+  else if (player.soar) { player.flyTilt = true; P.g.rotation.x = moving ? 1.15 : 0.15; P.legL.rotation.x = 0.15; P.legR.rotation.x = 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.armR.rotation.x = moving ? -2.9 : -0.4; P.armL.rotation.x = moving ? 0.3 : -0.4; }
   else if ((player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
@@ -11110,9 +11116,10 @@ const VERSIONS = [
   ['2.32', 'Tableau des comptes : bouton 👕 Tenue pour offrir une tenue à un joueur (n’importe laquelle, ou toutes d’un coup, avec un message)'],
   ['2.33', '5 nouvelles îles (en bateau ou en dirigeable) avec 4 mondes chacune : Île de l’Olympe (niv 230), Île du Soleil Levant (niv 250), Île Miniature (niv 270), Île du Far West (niv 290) et Pays des Jouets (niv 310) · 63 nouveaux monstres apprivoisables, un mini-boss dans chaque dernier monde · tenue spéciale de chaque île (hoplite, shogun, mini-explorateur, shérif, pyjama étoilé) · nouvelles armes, minerais, enchantements, quêtes, mini-jeux et musiques'],
   ['2.34', 'Transformations (Goku, Vegeta…) utilisables partout : transformé, tu gardes ton apparence de Saiyan même dans les mondes et les îles qui demandent une tenue spéciale (tu restes protégé), et la transformation ne s’arrête plus quand tu voyages'],
-  ['2.35', 'Commandes admin : /invincible (vie infinie, plus aucun dégât) et /manainfini (mana illimité, la transformation ne consomme plus de ki) — à activer ou couper en retapant la commande, aussi dans le panneau des commandes']
+  ['2.35', 'Commandes admin : /invincible (vie infinie, plus aucun dégât) et /manainfini (mana illimité, la transformation ne consomme plus de ki) — à activer ou couper en retapant la commande, aussi dans le panneau des commandes'],
+  ['2.36', 'Commande admin /vol : voler partout, à pied (pose de super-héros) ou sur n’importe quelle monture, dans tous les mondes et les îles (touche F ou bouton ✈ pour décoller et redescendre) — retape /vol pour arrêter']
 ];
-const GAME_VERSION = '2.35'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.36'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
