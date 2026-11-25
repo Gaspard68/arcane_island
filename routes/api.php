@@ -2,9 +2,13 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\GameAccountController;
+use App\Http\Controllers\GuestController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
 use Illuminate\Support\Facades\Route;
+
+// Joueurs invités (sans compte) : un signal anonyme de temps en temps, pour le tableau des admins (2.41)
+Route::post('/guest/ping', [GuestController::class, 'ping'])->middleware('throttle:guest');
 
 // Comptes joueurs : créer un compte, se connecter, retrouver et enregistrer sa partie.
 Route::middleware('throttle:auth')->group(function () {
@@ -31,6 +35,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
+    Route::get('/admin/guests', [AdminController::class, 'guests'])->middleware('throttle:admin'); // tableau des invités
     Route::post('/admin/abdicate', [AdminController::class, 'abdicate'])->middleware('throttle:admin'); // renoncer à ses pouvoirs
     Route::post('/admin/user/{pseudo}/join', [MultiplayerController::class, 'adminJoin'])->middleware('throttle:admin'); // rejoindre sa session
     Route::post('/admin/user/{pseudo}/tp', [MultiplayerController::class, 'adminTp'])->middleware('throttle:admin'); // se téléporter sur lui

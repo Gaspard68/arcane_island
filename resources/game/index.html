@@ -8241,7 +8241,7 @@ function openAccounts() {
 }
 async function admLoad() {
   ADM.loading = true; ADM.err = ''; if (panelOpen === 'accounts') renderPanel();
-  try { const r = await api('GET', '/admin/users'); if (r.ok) { ADM.users = r.data.users; ADM.total = r.data.total; } else ADM.err = apiError(r.data); } catch (e) { ADM.err = 'Impossible de joindre le serveur.'; }
+  try { const [r, rg] = await Promise.all([api('GET', '/admin/users'), api('GET', '/admin/guests').catch(() => ({ok: false}))]); if (r.ok) { ADM.users = r.data.users; ADM.total = r.data.total; } else ADM.err = apiError(r.data); if (rg.ok) { ADM.guests = rg.data.guests; ADM.gTotal = rg.data.total; } } catch (e) { ADM.err = 'Impossible de joindre le serveur.'; }
   ADM.loading = false; if (panelOpen === 'accounts') renderPanel();
 }
 function admPanel() {
@@ -8286,6 +8286,20 @@ function admPanel() {
       <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') + b2('admpower', '💪 Force', u, '') + b2('admweapon', '⚔️ Arme', u, '') + b2('admoutfit', '👕 Tenue', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admlogin', '🔑 Se connecter', u, 'violet') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
+  // 2.41 : deuxième tableau — les joueurs invités (sans compte), connectés en haut puis du plus récent au plus ancien
+  const G = (ADM.guests || []).slice().sort((a, b) => (b.online - a.online) || String(b.last_seen || '').localeCompare(String(a.last_seen || '')));
+  const gOn = G.filter(g => g.online).length, dur = s2 => s2 < 60 ? '< 1 min' : s2 < 3600 ? `${Math.round(s2 / 60)} min` : `${Math.floor(s2 / 3600)} h ${String(Math.round(s2 % 3600 / 60)).padStart(2, '0')}`;
+  h += `<h3 style="margin:14px 0 2px">👤 Joueurs invités (sans compte)</h3><small><b>${ADM.gTotal || 0}</b> invité${(ADM.gTotal || 0) > 1 ? 's' : ''} · <b>${gOn}</b> en train de jouer. Ils jouent sans compte : leur partie n’existe que sur leur appareil, on ne peut donc ni leur envoyer d’objets ni les bannir. Chacun a un numéro anonyme.</small>`;
+  if (!ADM.guests) h += '<small>Chargement…</small>';
+  else if (!G.length) h += '<small>Aucun joueur invité pour l’instant.</small>';
+  else h += `<div style="overflow:auto;max-height:min(46vh,460px);border:2px solid var(--ink);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;width:100%;font-size:13px">
+    <thead style="background:#eaf6ff;position:sticky;top:0;z-index:1;box-shadow:0 2px 0 #cfe2f5"><tr>${['Invité', 'Niv.', 'Argent', 'Force', 'Monde', 'Appareil', 'Temps de jeu', 'Vu ▼', 'Première visite'].map(t2 => `<th style="padding:6px;text-align:left;white-space:nowrap">${t2}</th>`).join('')}</tr></thead><tbody>`
+    + G.map((g, i) => `<tr style="border-top:1px solid #e4e7f3;${i % 2 ? 'background:#fafbff' : ''}">
+      <td style="padding:6px;white-space:nowrap"><b>Invité #${g.n}</b></td><td style="padding:6px">${fmt(g.level || 1)}</td><td style="padding:6px;white-space:nowrap">${fmtG(g.gold || 0)} $</td><td style="padding:6px">${fmt(g.power || 0)}</td>
+      <td style="padding:6px;white-space:nowrap">${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</td><td style="padding:6px">${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</td>
+      <td style="padding:6px;white-space:nowrap">${dur(g.playtime || 0)}</td><td style="padding:6px;white-space:nowrap">${g.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(g.last_seen)}</td>
+      <td style="padding:6px;white-space:nowrap">${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</td></tr>`).join('')
+    + `</tbody></table></div>`;
   return h;
 }
 // 2.27 : se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine)
@@ -11159,9 +11173,10 @@ const VERSIONS = [
   ['2.37', 'Commande admin /vitesse : aller plus vite (/vitesse 3, /vitesse 5… jusqu’à ×10), à pied, en monture et en vol — /vitesse 1 pour revenir à la normale'],
   ['2.38', 'Commande admin /invisible : les autres joueurs ne te voient plus (ni ton personnage, ni ton pseudo, ni ton point sur la mini-carte et la grande carte, ni dans la liste du multijoueur — seuls les admins te voient encore, en fantôme 👻) et les monstres ne t’attaquent plus — retape /invisible pour réapparaître'],
   ['2.39', 'Tableau des comptes : bouton 🔑 Se connecter (Gaspard et les rois) pour entrer dans le compte d’un joueur sans son mot de passe, avec un bouton « Revenir à mon compte »'],
-  ['2.40', 'Tableau des comptes classé par dernière connexion : les joueurs connectés tout en haut, puis du plus récent au plus ancien']
+  ['2.40', 'Tableau des comptes classé par dernière connexion : les joueurs connectés tout en haut, puis du plus récent au plus ancien'],
+  ['2.41', 'Deuxième tableau pour les admins : les joueurs invités (sans compte), avec leur numéro anonyme, niveau, argent, force, monde, appareil, temps de jeu et dernière visite — connectés tout en haut']
 ];
-const GAME_VERSION = '2.40'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.41'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11236,7 +11251,15 @@ $('#lp').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginGo')
 $('#voySkip').onclick = () => voySkip();
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.dataset.open && b.dataset.act !== 'autest') sfx('click', 0.03); }, true);
 $('#avatar').onclick = () => { if (running) openPanel('profile'); };
-$('#guestGo').onclick = () => { online = false; startGame(null, loadJSON(GUEST_KEY, null)); };
+$('#guestGo').onclick = () => { online = false; startGame(null, loadJSON(GUEST_KEY, null)); setTimeout(guestPing, 3000); };
+/* 2.41 : un joueur invité se signale (numéro anonyme, niveau, argent, force, monde) toutes les minutes, pour le tableau des invités des admins */
+const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
+function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
+function guestPing() {
+  if (!ONLINE || account || !running || !S || document.hidden) return;
+  fetch('/api/guest/ping', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc'})}).catch(() => {});
+}
+setInterval(guestPing, 60000);
 $('#logout').onclick = async () => { persist(); if (online) await onlineLogout(); running = false; $('#envWarn').style.display = 'none'; setRiding(false); closePanel(); $('#hud').style.display = 'none'; $('#login').style.display = 'flex'; clearLabels(); };
 /* =========================================================
    PROFIL : photos du personnage dans chaque tenue du jeu

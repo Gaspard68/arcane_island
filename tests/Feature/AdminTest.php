@@ -290,4 +290,18 @@ class AdminTest extends TestCase
         $this->as($alice)->postJson('/api/admin/user/Gaspard/login')->assertStatus(403);
         $this->as($alice)->postJson('/api/admin/user/Bob/login')->assertOk();
     }
+
+    public function test_tableau_des_joueurs_invites(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'court'])->assertStatus(422);
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-abcdef-123456', 'level' => 12, 'gold' => 340.5, 'power' => 80, 'world' => 'foret', 'device' => 'mobile'])->assertOk()->json('n');
+        $this->travel(1)->minutes();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-abcdef-123456', 'level' => 13, 'world' => 'desert', 'device' => 'mobile'])->assertOk()->assertJsonPath('n', $n);
+        $this->as($bob)->getJson('/api/admin/guests')->assertStatus(403);
+        $this->as($g)->getJson('/api/admin/guests')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('guests.0.level', 13)->assertJsonPath('guests.0.world', 'desert')->assertJsonPath('guests.0.playtime', 60)->assertJsonPath('guests.0.online', true);
+        $this->travel(10)->minutes();
+        $this->as($g)->getJson('/api/admin/guests')->assertJsonPath('guests.0.online', false);
+    }
 }

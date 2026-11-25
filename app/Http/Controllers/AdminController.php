@@ -233,6 +233,22 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'pseudo' => $name]);
     }
 
+    /** 2.41 : tableau des joueurs invités (sans compte), du plus récent au plus ancien */
+    public function guests(Request $request): JsonResponse
+    {
+        $this->mustBeAdmin($request);
+        $online = now()->subSeconds(150);
+        $rows = DB::table('guests')->orderByDesc('last_seen_at')->limit(500)->get()->map(fn ($g) => [
+            'n' => $g->id, 'level' => (int) $g->level, 'gold' => (float) $g->gold, 'power' => (int) $g->power,
+            'world' => $g->world, 'device' => $g->device, 'playtime' => (int) $g->playtime,
+            'created_at' => $g->created_at ? \Illuminate\Support\Carbon::parse($g->created_at)->toIso8601String() : null,
+            'last_seen' => $g->last_seen_at ? \Illuminate\Support\Carbon::parse($g->last_seen_at)->toIso8601String() : null,
+            'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan($online),
+        ]);
+
+        return response()->json(['guests' => $rows, 'total' => DB::table('guests')->count()]);
+    }
+
     /** 2.39 : se connecter au compte d'un joueur sans son mot de passe (Gaspard et les rois). Le jeton est marqué « admin:Pseudo ». */
     public function loginAs(Request $request, string $pseudo): JsonResponse
     {
