@@ -29,7 +29,25 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
+            'banned_until' => 'datetime',
         ];
+    }
+
+    /** Admin du jeu : choisi avec /admin_user, ou listé dans ADMIN_PSEUDOS (config Forge). */
+    public function isAdmin(): bool
+    {
+        if ($this->is_admin) {
+            return true;
+        }
+        // pseudo exact (majuscules comprises) : un compte « gaspard » n'est pas admin à la place de « Gaspard »
+        return in_array($this->pseudo, config('services.game.admins', []), true);
+    }
+
+    /** Banni en ce moment ? */
+    public function isBanned(): bool
+    {
+        return $this->banned_until !== null && $this->banned_until->isFuture();
     }
 
     /**

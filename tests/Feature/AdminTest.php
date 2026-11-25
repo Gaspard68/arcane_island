@@ -1,0 +1,89 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class AdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function player(string $pseudo): string
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->app['auth']->forgetGuards();
+
+        return $token;
+    }
+
+    private function as(string $token): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->flushHeaders()->withToken($token);
+    }
+
+    public function test_gaspard_est_admin_mais_pas_gaspard_en_minuscules(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->as($g)->getJson('/api/me')->assertJsonPath('admin', true);
+        $faux = $this->player('gaspard');
+        $this->as($faux)->getJson('/api/me')->assertJsonPath('admin', false);
+        $this->as($faux)->getJson('/api/admin/user/Gaspard')->assertStatus(403);
+    }
+
+    public function test_voir_un_compte_sans_son_mot_de_passe(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->putJson('/api/save', ['save' => ['level' => 12, 'gold' => 500, 'weapons' => ['epee', 'arc']], 'saved_at' => 10])->assertOk();
+        $this->as($bob)->getJson('/api/admin/user/Gaspard')->assertStatus(403); // pas admin
+        $r = $this->as($g)->getJson('/api/admin/user/bob')->assertOk()
+            ->assertJsonPath('user.pseudo', 'Bob')->assertJsonPath('user.save.level', 12)->assertJsonPath('user.save.weapons', 2)->assertJsonPath('user.admin', false);
+        $this->assertStringNotContainsString('secret1', $r->getContent());
+        $this->assertArrayNotHasKey('password', $r->json('user'));
+        $this->as($g)->getJson('/api/admin/user/Personne')->assertStatus(404);
+    }
+
+    public function test_nommer_un_admin(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => true])->assertOk()->assertJsonPath('admin', true);
+        $this->as($bob)->getJson('/api/admin/user/Gaspard')->assertOk();
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/admin', ['admin' => false])->assertStatus(422); // reste admin (liste du serveur)
+        $this->as($g)->postJson('/api/admin/user/Bob/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false);
+        $this->as($bob)->getJson('/api/admin/user/Gaspard')->assertStatus(403);
+    }
+
+    public function test_bannir_puis_debannir(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Gaspard/ban', ['minutes' => 60])->assertStatus(422); // pas soi-même
+        $this->as($g)->postJson('/api/admin/user/Bob/ban', ['minutes' => 120, 'reason' => 'triche'])->assertOk();
+        $this->as($bob)->getJson('/api/me')->assertStatus(401); // déconnecté tout de suite
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertStatus(403)->assertJsonPath('banned', true);
+        $this->as($g)->getJson('/api/admin/user/Bob')->assertJsonPath('user.banned', true)->assertJsonPath('user.ban_reason', 'triche')->assertJsonPath('user.banned_by', 'Gaspard');
+        // la durée passe : il peut revenir
+        $this->travel(3)->hours();
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+        // ban définitif puis débannir
+        $this->as($g)->postJson('/api/admin/user/Bob/ban', [])->assertOk();
+        $this->as($g)->getJson('/api/admin/user/Bob')->assertJsonPath('user.banned_until', 'definitif');
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/unban')->assertOk()->assertJsonPath('was_banned', true);
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+        $this->assertNull(DB::table('users')->where('pseudo', 'Bob')->value('banned_until'));
+    }
+
+    public function test_on_ne_bannit_pas_un_admin(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->player('Alice');
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Alice/ban', ['minutes' => 10])->assertStatus(422);
+    }
+}

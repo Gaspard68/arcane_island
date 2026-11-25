@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
@@ -26,6 +27,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [GameAccountController::class, 'logout']);
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
+
+    // Administration (admins du jeu seulement) : infos d'un compte, nommer un admin, bannir, débannir.
+    Route::prefix('admin/user/{pseudo}')->middleware('throttle:admin')->group(function () {
+        Route::get('/', [AdminController::class, 'show']);
+        Route::post('/admin', [AdminController::class, 'setAdmin']);
+        Route::post('/ban', [AdminController::class, 'ban']);
+        Route::post('/unban', [AdminController::class, 'unban']);
+    });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
     Route::middleware('throttle:market')->group(function () {

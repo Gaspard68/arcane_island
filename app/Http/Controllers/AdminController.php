@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Commandes d'administration du jeu (/user, /admin_user, /ban_user, /unban_user).
+ * Réservées aux admins : c'est le serveur qui vérifie, pas le jeu.
+ */
+class AdminController extends Controller
+{
+    /** /user : toutes les infos d'un compte (le mot de passe est chiffré, il ne peut pas être affiché). */
+    public function show(Request $request, string $pseudo): JsonResponse
+    {
+        $this->mustBeAdmin($request);
+        $u = $this->find($pseudo);
+        $save = $u->gameSave()->first();
+        $s = $save ? json_decode($save->data, true) : null;
+        $presence = DB::table('mp_presence')->where('user_id', $u->id)->orderByDesc('seen_at')->first();
+        $online = $presence && MultiplayerController::nowMs() - (int) $presence->seen_at < 30_000;
+        $mounts = is_array($s['boxes'] ?? null) ? array_sum(array_map(fn ($b) => is_array($b) ? count($b) : 0, $s['boxes'])) : 0;
+
+        return response()->json(['user' => [
+            'id' => $u->id,
+            'pseudo' => $u->pseudo,
+            'created_at' => $u->created_at?->toIso8601String(),
+            'last_seen' => $u->tokens()->max('last_used_at'),
+            'devices' => $u->tokens()->count(),
+            'admin' => $u->isAdmin(),
+            'admin_config' => $u->isAdmin() && ! $u->is_admin,
+            'banned' => $u->isBanned(),
+            'banned_until' => $u->isBanned() ? ($u->banned_until->year >= 9000 ? 'definitif' : $u->banned_until->toIso8601String()) : null,
+            'ban_reason' => $u->isBanned() ? $u->ban_reason : null,
+            'banned_by' => $u->isBanned() ? $u->banned_by : null,
+            'online' => $online,
+            'world' => $online ? $presence->world : null,
+            'friends' => DB::table('friendships')->where(fn ($q) => $q->where('user_id', $u->id)->orWhere('friend_id', $u->id))->where('status', 'accepted')->count(),
+            'save' => $s === null ? null : [
+                'level' => $s['level'] ?? null,
+                'xp' => $s['xp'] ?? null,
+                'gold' => $s['gold'] ?? null,
+                'power' => $s['power'] ?? null,
+                'world' => $s['world'] ?? null,
+                'vip' => (bool) ($s['vip'] ?? false),
+                'weapons' => is_array($s['weapons'] ?? null) ? count($s['weapons']) : 0,
+                'chest' => is_array($s['chest'] ?? null) ? count($s['chest']) : 0,
+                'mounts' => $mounts,
+                'sanct' => is_array($s['sanct'] ?? null) ? count($s['sanct']) : 0,
+                'outfits' => is_array($s['outfits'] ?? null) ? count($s['outfits']) : 0,
+                'boss_kills' => $s['bossKills'] ?? 0,
+                'saved_at' => $save->saved_at,
+            ],
+        ]]);
+    }
+
+    /** /admin_user : nommer (ou retirer) un admin. */
+    public function setAdmin(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $data = $request->validate(['admin' => ['required', 'boolean']]);
+        $u = $this->find($pseudo);
+        if (! $data['admin'] && $u->id === $me->id) {
+            return response()->json(['message' => 'Tu ne peux pas te retirer toi-même les droits admin.'], 422);
+        }
+        $u->is_admin = $data['admin'];
+        $u->save();
+        if (! $data['admin'] && $u->isAdmin()) {
+            return response()->json(['message' => $u->pseudo.' reste admin : il est dans la liste ADMIN_PSEUDOS du serveur.'], 422);
+        }
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'admin' => $u->isAdmin()]);
+    }
+
+    /** /ban_user : bannir pour une durée (en minutes) ou définitivement (minutes absent). Le joueur est déconnecté tout de suite. */
+    public function ban(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $data = $request->validate([
+            'minutes' => ['nullable', 'integer', 'min:1', 'max:5256000'], // 10 ans
+            'reason' => ['nullable', 'string', 'max:200'],
+        ]);
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'Tu ne peux pas te bannir toi-même.'], 422);
+        }
+        if ($u->isAdmin()) {
+            return response()->json(['message' => 'On ne peut pas bannir un admin : retire-lui d’abord les droits.'], 422);
+        }
+        $u->banned_until = isset($data['minutes']) ? now()->addMinutes($data['minutes']) : now()->setDate(9999, 12, 31);
+        $u->ban_reason = trim($data['reason'] ?? '') ?: null;
+        $u->banned_by = $me->pseudo;
+        $u->save();
+        $u->tokens()->delete(); // déconnecté de tous ses appareils
+        MarketController::closeStandOf($u->id);
+        DB::table('mp_presence')->where('user_id', $u->id)->delete();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'message' => GameAccountController::banMessage($u)]);
+    }
+
+    /** /unban_user : lever le bannissement (la durée restante est supprimée). */
+    public function unban(Request $request, string $pseudo): JsonResponse
+    {
+        $this->mustBeAdmin($request);
+        $u = $this->find($pseudo);
+        $was = $u->isBanned();
+        $u->banned_until = null;
+        $u->ban_reason = null;
+        $u->banned_by = null;
+        $u->save();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'was_banned' => $was]);
+    }
+
+    private function mustBeAdmin(Request $request): User
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+
+        return $me;
+    }
+
+    private function find(string $pseudo): User
+    {
+        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
+        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+
+        return $u;
+    }
+}

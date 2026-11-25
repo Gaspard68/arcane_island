@@ -28,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
         $by('auth', 10);        // inscription, connexion
         $by('save', 120);       // sauvegarde de la partie
         $by('account', 10);     // suppression du compte
+        $by('admin', 60);       // commandes d'administration
         $by('market', 120);     // stands de l'île du Commerce
         $by('mp-sync', 400);    // synchronisation multijoueur (4 par seconde)
         $by('mp', 200);         // sessions, chat, amis, invitations, échanges, arène

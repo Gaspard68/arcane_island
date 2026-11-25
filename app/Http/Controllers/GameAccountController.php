@@ -55,6 +55,9 @@ class GameAccountController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => 'Pseudo ou mot de passe incorrect', 'known' => (bool) $user], 422);
         }
+        if ($user->isBanned()) {
+            return response()->json(['message' => self::banMessage($user), 'banned' => true], 403);
+        }
 
         return $this->session($user);
     }
@@ -66,9 +69,18 @@ class GameAccountController extends Controller
 
         return response()->json([
             'pseudo' => $user->pseudo,
+            'admin' => $user->isAdmin(),
             'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
         ]);
+    }
+
+    /** Message affiché à un joueur banni qui essaie de se connecter. */
+    public static function banMessage(User $user): string
+    {
+        $until = $user->banned_until->year >= 9000 ? 'définitivement' : 'jusqu’au '.$user->banned_until->timezone('Europe/Paris')->format('d/m/Y à H:i');
+
+        return 'Ton compte est banni '.$until.($user->ban_reason ? ' (raison : '.$user->ban_reason.')' : '').'.';
     }
 
     public function save(Request $request): JsonResponse
@@ -111,6 +123,7 @@ class GameAccountController extends Controller
         return response()->json([
             'token' => $user->createToken('jeu')->plainTextToken,
             'pseudo' => $user->pseudo,
+            'admin' => $user->isAdmin(),
             'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
         ], $status);
@@ -139,7 +152,7 @@ class GameAccountController extends Controller
         return $raw === null ? null : json_decode($raw);
     }
 
-    /** Supprimer définitivement son compte (et sa partie), après avoir confirmé son mot de passe. */
+    /** Changer son mot de passe (il faut l'actuel). */
     public function changePassword(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -162,6 +175,7 @@ class GameAccountController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Supprimer définitivement son compte (et sa partie), après avoir confirmé son mot de passe. */
     public function destroy(Request $request): JsonResponse
     {
         $data = $request->validate(['password' => ['required', 'string']]);
