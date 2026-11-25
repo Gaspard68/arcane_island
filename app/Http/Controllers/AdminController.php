@@ -20,7 +20,7 @@ class AdminController extends Controller
         $this->mustBeAdmin($request);
         $now = MultiplayerController::nowMs();
         $online = DB::table('mp_presence')->where('seen_at', '>', $now - 30_000)->pluck('world', 'user_id');
-        $seen = DB::table('personal_access_tokens')->where('tokenable_type', User::class)->groupBy('tokenable_id')->selectRaw('tokenable_id, MAX(last_used_at) as seen')->pluck('seen', 'tokenable_id');
+        $seen = DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('name', 'not like', 'admin:%')->groupBy('tokenable_id')->selectRaw('tokenable_id, MAX(last_used_at) as seen')->pluck('seen', 'tokenable_id');
         $saves = DB::table('game_saves')->select('user_id', 'data', 'saved_at')->get()->keyBy('user_id');
         $rows = User::query()->orderBy('id')->limit(2000)->get()->map(function (User $u) use ($online, $seen, $saves) {
             $sv = $saves->get($u->id);

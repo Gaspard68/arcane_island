@@ -8234,7 +8234,7 @@ function banMinutes(tok) {
 const fmtDur = min => min == null ? 'définitivement' : min < 60 ? `${min} min` : min < 1440 ? `${+(min / 60).toFixed(1)} h` : `${+(min / 1440).toFixed(1)} jour${min >= 2880 ? 's' : ''}`;
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return iso; } };
 /* ===== 2.25 : tableau de tous les comptes (admins seulement) ===== */
-const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'id', dir: 1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku'};
+const ADM = {users: null, total: 0, loading: false, err: '', q: '', sort: 'seen', dir: -1, give: null, gW: 'epee', gL: 1, gQ: 1, gMsg: '', outfit: null, gO: 'goku'};
 function openAccounts() {
   if (!online || !IS_ADMIN) { log('Tableau des comptes : réservé aux admins du jeu.', '#ff9a8b'); return; }
   openPanel('accounts'); admLoad();
@@ -8270,7 +8270,7 @@ function admPanel() {
       <small>Le joueur la reçoit tout de suite s’il joue, sinon à sa prochaine connexion. Si son sac est plein, l’arme va dans le coffre de sa Base.</small></div>`;
   }
   const q = norm(ADM.q), list = ADM.users.filter(u => !q || norm(u.pseudo).includes(q));
-  const key = {pseudo: u => norm(u.pseudo), level: u => u.level, gold: u => u.gold, power: u => u.power, created: u => u.created_at || '', seen: u => u.last_seen || '', id: u => u.id}[ADM.sort] || (u => u.id);
+  const key = {pseudo: u => norm(u.pseudo), level: u => u.level, gold: u => u.gold, power: u => u.power, created: u => u.created_at || '', seen: u => (u.online ? '1' : '0') + (u.last_seen || ''), /* 2.40 : connectés tout en haut, puis du plus récent au plus ancien */ id: u => u.id}[ADM.sort] || (u => u.id);
   list.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * ADM.dir; });
   const on = ADM.users.filter(u => u.online).length, adm = ADM.users.filter(u => u.admin).length, ban = ADM.users.filter(u => u.banned).length;
   h += `<small><b>${ADM.total}</b> comptes · <b>${on}</b> en ligne · <b>${adm}</b> admin${adm > 1 ? 's' : ''} · <b>${ban}</b> banni${ban > 1 ? 's' : ''}${q ? ` · ${list.length} affiché${list.length > 1 ? 's' : ''}` : ''}. Touche un titre de colonne pour trier.</small>`;
@@ -11158,9 +11158,10 @@ const VERSIONS = [
   ['2.36', 'Commande admin /vol : voler partout, à pied (pose de super-héros) ou sur n’importe quelle monture, dans tous les mondes et les îles (touche F ou bouton ✈ pour décoller et redescendre) — retape /vol pour arrêter'],
   ['2.37', 'Commande admin /vitesse : aller plus vite (/vitesse 3, /vitesse 5… jusqu’à ×10), à pied, en monture et en vol — /vitesse 1 pour revenir à la normale'],
   ['2.38', 'Commande admin /invisible : les autres joueurs ne te voient plus (ni ton personnage, ni ton pseudo, ni ton point sur la mini-carte et la grande carte, ni dans la liste du multijoueur — seuls les admins te voient encore, en fantôme 👻) et les monstres ne t’attaquent plus — retape /invisible pour réapparaître'],
-  ['2.39', 'Tableau des comptes : bouton 🔑 Se connecter (Gaspard et les rois) pour entrer dans le compte d’un joueur sans son mot de passe, avec un bouton « Revenir à mon compte »']
+  ['2.39', 'Tableau des comptes : bouton 🔑 Se connecter (Gaspard et les rois) pour entrer dans le compte d’un joueur sans son mot de passe, avec un bouton « Revenir à mon compte »'],
+  ['2.40', 'Tableau des comptes classé par dernière connexion : les joueurs connectés tout en haut, puis du plus récent au plus ancien']
 ];
-const GAME_VERSION = '2.39'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.40'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
