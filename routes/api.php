@@ -33,6 +33,7 @@ Route::get('/realtime', fn () => response()->json([
 Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::get('/me', [GameAccountController::class, 'me']);
     Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');
+    Route::get('/save/stamp', [GameAccountController::class, 'stamp'])->middleware('throttle:save'); // 2.75
     Route::post('/logout', [GameAccountController::class, 'logout']);
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
     Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin

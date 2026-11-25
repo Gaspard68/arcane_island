@@ -361,6 +361,104 @@ class AdminTest extends TestCase
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonPath('replace.save._reset', true)->assertJsonMissingPath('gifts');
     }
 
+    /** 2.75 : une remise à zéro ne peut être annulée par aucune vieille sauvegarde (même forcée), seulement par le jeu qui l'a reprise (30 fois) */
+    public function test_reinitialisation_jamais_annulee_30_fois(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        for ($i = 0; $i < 30; $i++) {
+            $lvl = 10 + $i;
+            $this->as($bob)->putJson('/api/save', ['save' => ['level' => $lvl], 'saved_at' => (int) floor(microtime(true) * 1000), 'force' => true])->assertOk();
+            $this->as($g)->postJson('/api/admin/user/Bob/reset')->assertOk();
+            $id = $this->as($bob)->getJson('/api/me')->json('save._reset');
+            $this->assertIsInt($id);
+            // une vieille copie (même plus récente, même forcée) est refusée
+            $this->as($bob)->putJson('/api/save', ['save' => ['level' => $lvl], 'saved_at' => (int) floor(microtime(true) * 1000) + 5000, 'force' => (bool) ($i % 2)])->assertStatus(409)->assertJsonPath('save._reset', $id);
+            $this->as($bob)->putJson('/api/save', ['save' => ['level' => $lvl, '_resetId' => $id - 1], 'saved_at' => (int) floor(microtime(true) * 1000) + 5000])->assertStatus(409);
+            // le jeu qui a repris la remise à zéro peut sauvegarder
+            $this->as($bob)->putJson('/api/save', ['save' => ['level' => 1, '_resetId' => $id], 'saved_at' => (int) floor(microtime(true) * 1000) + 1000])->assertOk();
+            $this->assertSame(1, $this->as($bob)->getJson('/api/me')->json('save.level'));
+        }
+    }
+
+    /** 2.75 : une date de sauvegarde dans le futur est ramenée à maintenant (sinon les autres appareils sont bloqués) — 30 fois */
+    public function test_date_de_sauvegarde_dans_le_futur_30_fois(): void
+    {
+        $bob = $this->player('Bob');
+        for ($i = 0; $i < 30; $i++) {
+            $future = (int) floor(microtime(true) * 1000) + 86_400_000 * ($i + 1); // horloge en avance de plusieurs jours
+            $at = $this->as($bob)->putJson('/api/save', ['save' => ['level' => 5 + $i], 'saved_at' => $future])->assertOk()->json('saved_at');
+            $this->assertLessThan((int) floor(microtime(true) * 1000) + 61_000, $at, "essai $i");
+            // un autre appareil à l'heure juste peut sauvegarder juste après
+            $this->as($bob)->putJson('/api/save', ['save' => ['level' => 50 + $i], 'saved_at' => (int) floor(microtime(true) * 1000) + 61_000])->assertOk();
+            $this->assertSame((int) floor(microtime(true) * 1000) > 0 ? 50 + $i : 0, $this->as($bob)->getJson('/api/me')->json('save.level'));
+            $this->assertIsInt($this->as($bob)->getJson('/api/save/stamp')->assertOk()->json('saved_at'));
+        }
+    }
+
+    /** 2.75 : un roi ne peut pas supprimer le compte d'un autre roi ; Gaspard oui (30 rois) */
+    public function test_un_roi_ne_supprime_pas_un_roi_30_fois(): void
+    {
+        $g = $this->player('Gaspard');
+        $roi = $this->player('Roi');
+        $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
+        for ($i = 0; $i < 30; $i++) {
+            $p = "Roi$i";
+            \App\Models\User::forceCreate(['name' => $p, 'email' => strtolower($p).'@test.local', 'pseudo' => $p, 'password' => bcrypt('secret1'), 'is_king' => true]); // (l'inscription est limitée en nombre)
+            $this->as($roi)->postJson("/api/admin/user/$p/delete")->assertStatus(403);
+            $this->assertTrue(DB::table('users')->where('pseudo', $p)->exists(), "roi $i supprimé");
+            if ($i % 3 === 0) {
+                $this->as($g)->postJson("/api/admin/user/$p/delete")->assertOk(); // Gaspard peut
+                $this->assertFalse(DB::table('users')->where('pseudo', $p)->exists());
+            }
+        }
+        // un roi peut toujours supprimer un simple joueur
+        $this->player('Simple');
+        $this->as($roi)->postJson('/api/admin/user/Simple/delete')->assertOk();
+    }
+
+    /** 2.75 : un cadeau d'invité reste disponible tant que son jeu ne l'a pas confirmé (la réponse peut se perdre) — 30 cadeaux */
+    public function test_cadeaux_invite_confirmes_30_fois(): void
+    {
+        $g = $this->player('Gaspard');
+        $key = 'invite-confirme-123456';
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.75'])->json('n');
+        for ($i = 0; $i < 30; $i++) {
+            $take = $i % 3 === 0;
+            $this->travel(1)->minutes(); // (le signal des invités est limité à 12 par minute)
+            $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 10 + $i, 'take' => $take])->assertOk();
+            $first = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.75'])->assertOk()->json('gift_list');
+            $this->assertCount(1, $first, "cadeau $i");
+            $this->assertSame($take, $first[0]['take']);
+            $this->assertEquals(10 + $i, $first[0]['gold']);
+            // la réponse s'est perdue : le cadeau revient au signal suivant
+            $again = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.75'])->json('gift_list');
+            $this->assertSame($first[0]['id'], $again[0]['id']);
+            // confirmé : il ne revient plus
+            $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.75', 'ack' => [$first[0]['id']]])->assertOk()->assertJsonMissingPath('gift_list');
+        }
+        // un jeu plus ancien (sans confirmation) reçoit ses cadeaux une seule fois, comme avant
+        $this->travel(1)->minutes();
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 5])->assertOk();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.74'])->assertJsonPath('gifts.gold', 5);
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.74'])->assertJsonMissingPath('gifts');
+    }
+
+    /** 2.75 : la vieille partie que l'invité envoie en même temps n'écrase pas celle que l'admin vient de lui renvoyer (30 fois) */
+    public function test_partie_renvoyee_pas_ecrasee_30_fois(): void
+    {
+        $g = $this->player('Gaspard');
+        $key = 'invite-renvoi-1234567';
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.75', 'save' => ['level' => 1]])->json('n');
+        for ($i = 0; $i < 30; $i++) {
+            $this->travel(1)->minutes();
+            $this->as($g)->postJson("/api/admin/guests/$n/save", ['save' => ['level' => 100 + $i]])->assertOk();
+            // son jeu envoie encore l'ancienne partie dans le signal qui lui livre la nouvelle
+            $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'v' => '2.75', 'save' => ['level' => 2]])->assertOk()->assertJsonPath('replace.save.level', 100 + $i);
+            $this->as($g)->getJson("/api/admin/guests/$n/save")->assertJsonPath('save.level', 100 + $i);
+        }
+    }
+
     public function test_retirer_des_choses(): void
     {
         $g = $this->player('Gaspard');
@@ -396,7 +494,7 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Gaspard/reset')->assertStatus(403);
         $this->as($g)->postJson('/api/admin/user/Bob/reset')->assertOk();
         $me = $this->as($bob)->getJson('/api/me')->assertOk();
-        $this->assertSame(true, $me->json('save._reset'));
+        $this->assertIsInt($me->json('save._reset')); // numéro de remise à zéro
         $this->assertGreaterThan(1000, $me->json('saved_at'));
         // une ancienne sauvegarde de son appareil ne peut plus écraser la remise à zéro
         $this->as($bob)->putJson('/api/save', ['save' => ['level' => 30], 'saved_at' => 2000])->assertStatus(409);

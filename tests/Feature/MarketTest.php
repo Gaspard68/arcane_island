@@ -53,6 +53,30 @@ class MarketTest extends TestCase
         $this->as($vendeur)->postJson('/api/market/claim')->assertJsonPath('gold', 0);
     }
 
+    /** 2.75 : un joueur expulsé ne perd pas les objets de son stand : invisibles pendant son absence, rendus à sa reconnexion (30 fois) */
+    public function test_expulse_retrouve_les_objets_de_son_stand_30_fois(): void
+    {
+        $g = $this->player('Gaspard');
+        $vendeur = $this->player('Vendeur');
+        $acheteur = $this->player('Acheteur');
+        $code = $this->as($vendeur)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($acheteur)->postJson('/api/mp/join', ['code' => $code])->assertOk();
+        for ($i = 0; $i < 30; $i++) {
+            $this->at($vendeur, 'commerce');
+            $this->at($acheteur, 'commerce');
+            $qty = 1 + $i;
+            $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'fer', 'qty' => $qty, 'gold' => 10, 'power' => 0])->assertCreated();
+            $this->as($g)->postJson('/api/admin/user/Vendeur/kick')->assertOk();
+            $this->assertCount(0, $this->as($acheteur)->getJson('/api/market')->json('listings'), "essai $i : stand encore visible");
+            $vendeur = \App\Models\User::where('pseudo', 'Vendeur')->first()->createToken('jeu')->plainTextToken; // il se reconnecte (la connexion est limitée en nombre)
+            $this->app['auth']->forgetGuards();
+            $back = $this->as($vendeur)->postJson('/api/market/close')->assertOk()->json('returned');
+            $this->assertCount(1, $back, "essai $i : objets perdus");
+            $this->assertSame($qty, $back[0]['qty']);
+            $this->as($vendeur)->postJson('/api/mp/join', ['code' => $code]);
+        }
+    }
+
     public function test_vendre_et_acheter_un_animal_au_marche(): void
     {
         $vendeur = $this->player('Vendeur');

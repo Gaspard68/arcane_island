@@ -326,10 +326,10 @@ class AdminController extends Controller
             return $u;
         }
         $t = (int) floor(microtime(true) * 1000);
-        $u->gameSave()->updateOrCreate([], ['data' => json_encode(['_reset' => true]), 'saved_at' => $t]);
+        $u->gameSave()->updateOrCreate([], ['data' => json_encode(['_reset' => $t]), 'saved_at' => $t]); // 2.75 : numéro de remise à zéro
         DB::table('admin_gifts')->where('user_id', $u->id)->whereNull('claimed_at')->delete();
-        $id = DB::table('mp_events')->insertGetId(['session_id' => app(MultiplayerController::class)->sessionOf($u)->id, 'to_user_id' => $u->id, 'from_user_id' => $me->id, 'type' => 'remote', 'payload' => json_encode(['k' => 'reset']), 'created_at' => now(), 'updated_at' => now()]);
-        Realtime::player($u->id, 'event', ['id' => $id, 'type' => 'remote', 'from' => $me->id, 'payload' => ['k' => 'reset']]);
+        $id = DB::table('mp_events')->insertGetId(['session_id' => app(MultiplayerController::class)->sessionOf($u)->id, 'to_user_id' => $u->id, 'from_user_id' => $me->id, 'type' => 'remote', 'payload' => json_encode(['k' => 'reset', 'id' => $t]), 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::player($u->id, 'event', ['id' => $id, 'type' => 'remote', 'from' => $me->id, 'payload' => ['k' => 'reset', 'id' => $t]]);
 
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo]);
     }
@@ -396,7 +396,7 @@ class AdminController extends Controller
         if ($u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas supprimer ton propre compte avec cette commande.'], 422);
         }
-        if ($u->isRoot()) {
+        if ($u->isRoot() || ($u->isOwner() && ! $me->isRoot())) { // 2.75 : un roi ne supprime pas un autre roi (seul Gaspard le peut)
             return response()->json(['message' => 'On ne peut pas supprimer le compte de '.$u->pseudo.'.'], 403);
         }
         $name = $u->pseudo;
@@ -533,7 +533,8 @@ class AdminController extends Controller
     {
         Realtime::player($u->id, 'kicked', ['message' => $message]);
         $u->tokens()->delete();
-        MarketController::closeStandOf($u->id);
+        // 2.75 : on ne ferme plus son stand ici (ses objets seraient perdus) : sans lui sur l'île, le stand est invisible,
+        // et son jeu récupère les objets à sa prochaine connexion (mkCloseStand au démarrage du multijoueur)
         DB::table('mp_presence')->where('user_id', $u->id)->delete();
     }
 

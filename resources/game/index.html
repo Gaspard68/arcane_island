@@ -1479,8 +1479,13 @@ function visitRestore() {
    SPEC_LOCAL : le roi rejoue un bouton chez lui pour voir le résultat (pas d'appel au serveur, pas de voyage) ;
    REMOTE_EXEC : le jeu du joueur observé exécute un ordre du roi (aucune fenêtre ne s'ouvre, aucun message) */
 var SPEC_ON = false, SPEC_LOCAL = false, REMOTE_EXEC = false, GEDIT = null;
+var PERSIST_SIG = '';
+function saveSig() { const keep = {t: S._t, hp: S.hp, mana: S.mana}; delete S._t; delete S.hp; delete S.mana; let sg = ''; try { sg = JSON.stringify(S); } catch (e) {} S._t = keep.t; S.hp = keep.hp; S.mana = keep.mana; return sg; }
 function persist() {
   if (!S || SPEC_ON) return;
+  // 2.75 : un onglet resté ouvert sans jouer ne doit pas paraître « plus récent » qu'un autre appareil
+  const sg = saveSig(), changed = !S._t || sg !== PERSIST_SIG; PERSIST_SIG = sg;
+  if (!changed) { visitSave(); if (online && account) saveJSON(cacheKey(account), {save: S, t: S._t}); return; }
   S._t = Date.now(); visitSave();
   // compte en ligne : copie sur cet appareil + envoi au serveur (regroupé toutes les quelques secondes)
   if (online && account) { saveJSON(cacheKey(account), {save: S, t: S._t}); scheduleSync(); return; }
@@ -1520,7 +1525,7 @@ function kickedOut(msg) {
 }
 let IS_ADMIN = false; // admin du jeu (le serveur le dit à la connexion et le revérifie à chaque commande)
 let IS_OWNER = false, IS_ROOT = false; // 2.31 : IS_OWNER = tous les pouvoirs de Gaspard (Gaspard ou un roi nommé avec /king) · IS_ROOT = Gaspard lui-même
-function setRole(d) { IS_ADMIN = !!(d && d.admin); IS_OWNER = !!(d && d.owner); IS_ROOT = !!(d && d.root); if (!IS_ADMIN && S) S.cheats = false; renderChips(); }
+function setRole(d) { IS_ADMIN = !!(d && d.admin); IS_OWNER = !!(d && d.owner); IS_ROOT = !!(d && d.root); if (!IS_ADMIN && S) S.cheats = false; if (!IS_OWNER && typeof SPEC !== 'undefined' && SPEC.on) specStop(true); renderChips(); } // 2.75
 const apiError = d => (d && d.errors && Object.values(d.errors)[0] && Object.values(d.errors)[0][0]) || (d && d.message) || 'Erreur du serveur';
 /* 2.39 : Gaspard (ou un roi) peut se connecter au compte d'un joueur depuis le tableau, puis revenir au sien */
 const IMP_KEY = 'arcaneIsles.impBack.v1';
@@ -1606,7 +1611,18 @@ async function syncNow(force, keepalive) {
   finally { SYNC.busy = false; if (panelOpen === 'account') renderPanel(); }
 }
 // envoie la partie quand on quitte ou cache la page
-document.addEventListener('visibilitychange', () => { if (document.hidden && online && SYNC.dirty) syncNow(false, true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { SYNC.hiddenAt = Date.now(); if (online && SYNC.dirty) syncNow(false, true); } else if (SYNC.hiddenAt && Date.now() - SYNC.hiddenAt > 20000) checkNewerElsewhere(); });
+// 2.75 : la partie a-t-elle avancé sur un autre appareil pendant que cet onglet dormait ? Alors on la reprend au lieu de l'écraser
+async function checkNewerElsewhere() {
+  if (!online || !account || !S || SPEC_ON || SYNC.checking) return; SYNC.checking = true;
+  try {
+    const r = await api('GET', '/save/stamp');
+    if (r.ok && r.data.saved_at > (S._t || 0) + 500) {
+      const m = await api('GET', '/me');
+      if (m.ok && m.data.save && m.data.saved_at > (S._t || 0)) { const sv = m.data.save; sv._t = m.data.saved_at; if (sv._reset) sv._resetId = sv._reset; saveJSON(cacheKey(account), {save: sv, t: sv._t}); clearTimeout(SYNC.timer); SYNC.timer = null; SYNC.dirty = false; startGame(account, sv); PERSIST_SIG = saveSig(); toast('Ta partie a avancé sur un autre appareil : elle est rechargée', '#ffc933'); }
+    }
+  } catch (e) {} finally { SYNC.checking = false; }
+}
 window.addEventListener('pagehide', () => { if (online && SYNC.dirty) syncNow(false, true); });
 async function onlineLogin(u, p, register) {
   const btn = $('#loginGo'), label = btn.textContent; btn.disabled = true; btn.textContent = register ? 'Création du compte…' : 'Connexion…';
@@ -1619,6 +1635,7 @@ async function onlineLogin(u, p, register) {
     if (!r.ok) return loginErr(apiError(r.data));
     setSession(r.data.token, r.data.pseudo); setRole(r.data);
     const isNew = register && !moved; // 2.42 : tutoriel pour un tout nouveau compte
+    if (register && !moved) try { localStorage.removeItem(cacheKey(r.data.pseudo)); } catch (e) {} // 2.75 : pseudo d'un compte supprimé : on ne reprend pas sa vieille partie
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
     if (!pick.save && legacyOk) { pick = {save: legacy.save, fromCache: true}; moved = true; }
     online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
@@ -1663,6 +1680,7 @@ async function onlineConvertGuest(u, p) {
 }
 async function onlineLogout() {
   if (typeof mpStop === 'function') { if (W && W.market) await mkCloseStand(); mpStop(); }
+  for (let k = 0; k < 40 && SYNC.busy; k++) await new Promise(r => setTimeout(r, 100)); // 2.75 : une sauvegarde en cours ne doit pas faire perdre la dernière
   await syncNow(false);
   try { await api('POST', '/logout'); } catch (e) {}
   setSession(null); online = false;
@@ -3496,7 +3514,7 @@ function nightAmount() {
 function setTimeMode(m) {
   S.timeMode = m; NIGHT.clockT = 0; NIGHT.lastN = -1; persist();
   toast(m === 'day' ? 'Il fait jour (jusqu’à la resynchronisation)' : m === 'night' ? 'Il fait nuit (jusqu’à la resynchronisation)' : `Heure resynchronisée avec le monde réel : ${clockLabel()}`, '#c9bfff');
-  if (m && !HQ()) toast('La nuit ne s’affiche qu’en graphismes Élevés ou Ultra', '#ffc933');
+  if (m === 'night' && !HQ()) toast('La nuit ne s’affiche qu’en graphismes Élevés ou Ultra', '#ffc933'); // 2.75
   if (panelOpen === 'cmds') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
 }
 const clockLabel = () => { const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; };
@@ -3923,7 +3941,7 @@ function bkName(it) {
 }
 function mkSellable() {
   const out = [];
-  S.weapons.forEach(id => Object.entries(wStock(id)).forEach(([l, n]) => { if (n > 0 && WEAPONS[id] && WEAPONS[id].type !== 'book' && !WEAPONS[id].forged) out.push({kind: 'weapon', key: id, lvl: +l, have: n}); }));
+  S.weapons.forEach(id => Object.entries(wStock(id)).forEach(([l, n]) => { if (n > 0 && WEAPONS[id] && WEAPONS[id].type !== 'book' && !WEAPONS[id].forged && !WEAPONS[id].outfitWeapon) out.push({kind: 'weapon', key: id, lvl: +l, have: n}); }));
   Object.keys(ORES).forEach(k => { if ((S.ores[k] || 0) > 0) out.push({kind: 'ore', key: k, lvl: 1, have: S.ores[k]}); });
   ['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)).forEach(k => { if ((S.res[k] || 0) > 0) out.push({kind: 'res', key: k, lvl: 1, have: S.res[k]}); });
   if ((S.inv.potion || 0) > 0) out.push({kind: 'potion', key: 'potion', lvl: 1, have: S.inv.potion});
@@ -3975,24 +3993,30 @@ async function mkSell() {
   if (gold < 0 || power < 0 || !isFinite(gold) || !isFinite(power)) return toast('Prix invalide', '#ff9a8b');
   if (!mkTake(kind, key, lvl, qty)) return;
   MKT.busy = true; persist();
+  const known = new Set((MKT.mine || []).map(l => l.id));
   try {
     const r = await api('POST', '/market', {kind, key, level: lvl, qty, gold, power});
     if (!r.ok) { mkGive(kind, key, lvl, qty); toast(apiError(r.data), '#ff9a8b'); }
     else { toast(`En vente : ${qty} × ${mkName(kind, key, lvl)} pour ${mkPrice(gold, power)}`, '#7ee0a1'); MKT.tab = 'mine'; }
-  } catch (e) { mkGive(kind, key, lvl, qty); toast('Impossible de joindre le marché : objet rendu', '#ff9a8b'); }
+  } catch (e) {
+    // 2.75 : la connexion a coupé : l'objet est peut-être déjà sur le stand. On vérifie avant de le rendre (sinon il serait en double)
+    let listed = false; try { const c = await api('GET', '/market'); listed = c.ok && (c.data.mine || []).some(l => !known.has(l.id) && l.status === 'active' && l.kind === kind && l.key === key && (l.level || 1) === (lvl || 1) && l.qty === qty && l.gold === gold && l.power === power); } catch (e2) {}
+    if (listed) toast('Connexion lente, mais ton objet est bien en vente', '#ffc933'); else { mkGive(kind, key, lvl, qty); toast('Impossible de joindre le marché : objet rendu', '#ff9a8b'); }
+  }
   MKT.busy = false; persist(); syncNow(true); refreshHud(true); mkRefresh(true);
 }
 async function mkBuy(id) {
   const l = MKT.listings.find(x => x.id === id); if (!l || MKT.busy) return;
   if (S.gold < l.gold || S.power < l.power) return toast(`Pas assez : il faut ${mkPrice(l.gold, l.power)}`, '#ff9a8b');
-  MKT.busy = true;
+  MKT.busy = true; S.gold -= l.gold; S.power -= l.power; // 2.75 : le prix est mis de côté pendant l'achat (il ne peut pas être dépensé ailleurs en même temps)
+  const back = () => { S.gold += l.gold; S.power += l.power; };
   try {
     const r = await api('POST', `/market/${id}/buy`);
     if (r.ok) {
-      S.gold -= l.gold; S.power -= l.power; mkGive(l.kind, l.key, l.level, l.qty);
+      mkGive(l.kind, l.key, l.level, l.qty);
       toast(`Acheté à ${l.seller} : ${l.qty} × ${mkName(l.kind, l.key, l.level)} (${mkPrice(l.gold, l.power)})`, '#7ee0a1'); sfx('item');
-    } else toast(apiError(r.data), '#ff9a8b');
-  } catch (e) { toast('Impossible de joindre le marché', '#ff9a8b'); }
+    } else { back(); toast(apiError(r.data), '#ff9a8b'); }
+  } catch (e) { back(); toast('Impossible de joindre le marché', '#ff9a8b'); }
   MKT.busy = false; persist(); syncNow(true); refreshHud(true); mkRefresh(true);
 }
 async function mkCancel(id) {
@@ -4187,6 +4211,7 @@ let GIFT_BUSY = false;
 async function giftClaim() {
   if (GIFT_BUSY || !online || !session || !session.token || !S || SPEC_ON) return; GIFT_BUSY = true;
   try {
+    await checkNewerElsewhere(); // 2.75 : d'abord la partie la plus récente
     const r = await api('POST', '/gifts/claim');
     if (r.ok) { giftApply(r.data); if (r.data.takes) takeApply(r.data.takes); }
   } catch (e) {}
@@ -4716,7 +4741,11 @@ async function mpArenaEnter() {
   try {
     const r = await api('POST', '/mp/arena/enter', {stake: {gold, power, item: item || undefined}});
     if (r.ok) toast('Tu es inscrit au combat : il commence dès qu’un autre joueur mise', '#7ee0a1'); else { refund(); toast(apiError(r.data), '#ff9a8b'); }
-  } catch (e) { refund(); toast('Impossible de joindre le serveur : mise rendue', '#ff9a8b'); }
+  } catch (e) {
+    // 2.75 : la connexion a coupé : on regarde si l'inscription est passée avant de rendre la mise (sinon elle serait en double)
+    let entered = false; try { const c = await api('POST', '/mp/sync', {world: mpWorldKey(), state: {x: player.pos.x, z: player.pos.z, hp: Math.round(S.hp), max: maxHp()}}); entered = !!(c.ok && c.data.arena && c.data.arena.round && c.data.arena.round.me && c.data.arena.round.me.entered); } catch (e2) {}
+    if (entered) toast('Connexion lente, mais tu es bien inscrit au combat', '#ffc933'); else { refund(); toast('Impossible de joindre le serveur : mise rendue', '#ff9a8b'); }
+  }
   persist(); syncNow(true); refreshHud(true); renderPanel();
 }
 function mpArenaHud() {
@@ -4765,8 +4794,12 @@ const mpOfferOk = o => o && S.gold >= (o.gold || 0) && S.power >= (o.power || 0)
 function mpOnTrade(t) {
   const was = MP.trade; MP.trade = t || null;
   if (t && (!was || was.id !== t.id)) { MP.offer = {gold: 0, power: 0, items: [], note: ''}; if (t.status === 'open') { toast(`${t.partner} s’est assis en face : échange possible`, '#ffc933'); if (panelOpen !== 'trade') openPanel('trade'); } }
+  // 2.75 : déjà appliqué (même avant un rechargement) : on le redit seulement au serveur
+  if (t && t.status === 'done' && (MP.tradeApplied.has(t.id) || (S.tradesDone || []).includes(t.id))) { MP.tradeApplied.add(t.id); if (Date.now() - (MP.appliedAt || 0) > 3000) { MP.appliedAt = Date.now(); api('POST', `/mp/trade/${t.id}/applied`).catch(() => {}); } return; }
+  // 2.75 : mon offre n'est plus couverte (objet vendu ailleurs, argent dépensé) : on la corrige tout de suite, avant que l'autre l'accepte
+  if (t && t.status === 'open' && t.mine && !mpOfferOk(t.mine) && Date.now() - (MP.trimAt || 0) > 1500) { MP.trimAt = Date.now(); mpTrimOffer(t); }
   if (t && t.status === 'done' && !MP.tradeApplied.has(t.id)) {
-    MP.tradeApplied.add(t.id);
+    MP.tradeApplied.add(t.id); S.tradesDone = (S.tradesDone || []).concat(t.id).slice(-50); // gardé dans la partie : jamais appliqué deux fois
     const m = t.mine, o = t.theirs;
     S.gold = Math.max(0, S.gold - (m.gold || 0)); S.power = Math.max(0, S.power - (m.power || 0)); (m.items || []).forEach(it => mkTake(it.kind, it.key, it.level || 1, it.qty));
     S.gold += o.gold || 0; S.power += o.power || 0; (o.items || []).forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty));
@@ -4812,12 +4845,20 @@ async function mpBuyAtTable() {
   try {
     const r = await api('POST', `/mp/trade/${t.id}`, {gold: g, power: p, items: [], note: '', ask_gold: 0, ask_power: 0});
     if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
-    const r2 = await api('POST', `/mp/trade/${t.id}/ok`, {ok: true});
+    if (JSON.stringify(r.data.trade.theirs) !== JSON.stringify(o)) { MP.trade = r.data.trade; toast('Le vendeur vient de changer son offre : regarde-la à nouveau', '#ffc933'); renderPanel(); return; } // 2.75
+    const r2 = await api('POST', `/mp/trade/${t.id}/ok`, {ok: true, rev: r.data.trade.rev});
     if (r2.ok) { mpOnTrade(r2.data.trade); if (r2.data.trade.status !== 'done') toast('Achat demandé : en attente', '#ffc933'); } else toast(apiError(r2.data), '#ff9a8b');
   } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
   renderPanel();
 }
 function mpReadOffer() { if (!MP.offer) return; const ag = $('#trAskG'), ap = $('#trAskP'); if (ag) MP.offer.ask_gold = Math.max(0, Math.floor(+ag.value || 0)); if (ap) MP.offer.ask_power = Math.max(0, Math.floor(+ap.value || 0)); const g = $('#trGold'), p = $('#trPower'), n = $('#trNote'); if (g) MP.offer.gold = Math.max(0, Math.floor(+g.value || 0)); if (p) MP.offer.power = Math.max(0, Math.floor(+p.value || 0)); if (n) MP.offer.note = n.value.slice(0, 200); }
+// 2.75 : retire de mon offre ce que je n'ai plus
+async function mpTrimOffer(t) {
+  const m = t.mine, items = (m.items || []).map(it => Object.assign({}, it, {qty: Math.min(it.qty, mkHave(it.kind, it.key, it.level || 1))})).filter(it => it.qty > 0);
+  const o = {gold: Math.min(m.gold || 0, Math.max(0, Math.floor(S.gold))), power: Math.min(m.power || 0, Math.max(0, Math.floor(S.power))), items, note: m.note || '', ask_gold: m.ask_gold || 0, ask_power: m.ask_power || 0};
+  MP.offer = Object.assign({}, o);
+  try { const r = await api('POST', `/mp/trade/${t.id}`, o); if (r.ok) { MP.trade = r.data.trade; toast('Ton offre a été corrigée : tu n’as plus tout ce que tu proposais', '#ffc933'); if (panelOpen === 'trade') renderPanel(); } } catch (e) {}
+}
 async function mpSendOffer() {
   mpReadOffer(); const t = MP.trade, o = MP.offer; if (!t || !o) return;
   if (!mpOfferOk(o)) return toast('Tu n’as pas tout ce que tu proposes', '#ff9a8b');
@@ -5035,7 +5076,7 @@ function mpAct(a, b) {
   else if (a === 'trdel') { mpReadOffer(); MP.offer.items.splice(+b.dataset.i, 1); renderPanel(); }
   else if (a === 'troffer') mpSendOffer();
   else if (a === 'trbuy') { mpBuyAtTable(); return; }
-  else if (a === 'trok') { const t = MP.trade; if (!t) return; api('POST', `/mp/trade/${t.id}/ok`, {ok: !t.my_ok}).then(r => { if (r.ok) mpOnTrade(r.data.trade); renderPanel(); }).catch(() => {}); }
+  else if (a === 'trok') { const t = MP.trade; if (!t) return; if (!t.my_ok && !mpOfferOk(t.mine)) { toast('Tu n’as plus tout ce que tu proposes', '#ff9a8b'); return; } api('POST', `/mp/trade/${t.id}/ok`, {ok: !t.my_ok, rev: t.rev}).then(r => { if (r.ok) mpOnTrade(r.data.trade); else { toast(apiError(r.data), '#ff9a8b'); if (r.data && r.data.trade) mpOnTrade(r.data.trade); } renderPanel(); }).catch(() => {}); } // 2.75 : on accepte l'offre qu'on a vue
 }
 // en changeant de monde : stand fermé en quittant le Commerce, combat abandonné en quittant l'Arène, visite terminée
 function mpAfterTravel(prev, target) {
@@ -7791,7 +7832,7 @@ function sellAllList() {
   if (['pick', 'axe', 'shovel'].includes(ic(cur))) keepTool[ic(cur)] = cur;
   S.weapons.forEach(id => { const k = ic(id); if (['pick', 'axe', 'shovel'].includes(k) && !keepTool[k]) keepTool[k] = id; });
   const kept = new Set(Object.values(keepTool));
-  return S.weapons.filter(id => id !== cur && WEAPONS[id] && !WEAPONS[id].quest && !WEAPONS[id].forged && !kept.has(id));
+  return S.weapons.filter(id => id !== cur && WEAPONS[id] && !WEAPONS[id].quest && !WEAPONS[id].forged && !WEAPONS[id].outfitWeapon && !kept.has(id));
 }
 function sellAllTotal(list) {
   const t = {n: 0, gold: 0, power: 0, bois: 0, pierre: 0};
@@ -7819,6 +7860,7 @@ function sellAllMounts() {
   sfx('coin'); toast(`${n} monture${n > 1 ? 's' : ''} vendue${n > 1 ? 's' : ''} → +${fmt(tot.gold)} $ · +${fmt(tot.bois)} bois · +${fmt(tot.pierre)} pierre`, '#ffc933'); refreshHud(true); persist();
 }
 function sellWeapon(id, L, n) {
+  if (WEAPONS[id] && WEAPONS[id].outfitWeapon) { toast('Arme de tenue : elle ne se vend pas (tu peux la reprendre gratuitement avec ta tenue)', '#ff9a8b'); return; } // 2.75
   const st = wStock(id), have = st[L] || 0; n = Math.min(n, have); if (n <= 0) return;
   const total = Object.values(st).reduce((a, b) => a + b, 0);
   if (S.weapons.length <= 1 && n >= total) { toast('Impossible de vendre ta dernière arme'); return; }
@@ -7839,6 +7881,7 @@ function storeWeapon(id) {
 }
 function takeWeapon(id) {
   const ch = S.chest[id]; if (!ch) return;
+  if (!WEAPONS[id]) { delete S.chest[id]; renderPanel(); return; } // 2.75 : arme disparue du jeu
   if (!S.weapons.includes(id) && S.weapons.length >= CARRY_MAX) { toast(`Ton sac est plein (${BAG_MAX} armes + ${HAND_MAX} en main) : range d’abord une arme dans le coffre`, '#ff9a8b'); return; }
   if (!S.weapons.includes(id)) S.weapons.push(id);
   const st = wStock(id); Object.entries(ch).forEach(([l, n]) => st[l] = (st[l] || 0) + n); delete S.chest[id];
@@ -8131,6 +8174,7 @@ const wMult = id => 1 + 0.6 * (wLevel(id) - 1);
 const wDmg = id => Math.round(WEAPONS[id].dmg * wMult(id));
 const combineNeed = lvl => lvl + 1;
 function giveWeapon(id, n, lvl) {
+  if (!WEAPONS[id]) return; // arme inconnue : on ne casse pas la barre d'armes
   sfx('item', 0.15);
   const l = lvl || 1;
   if (!S.weapons.includes(id) && S.weapons.length >= CARRY_MAX) { // main et sac pleins : direction le coffre de la Base
@@ -8552,7 +8596,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? '<b>propriétaire</b>' : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', '♻️ Réinitialiser', u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', '♻️ Réinitialiser', u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? 'Retirer roi' : '👑 Faire roi', u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   return h;
@@ -8603,7 +8647,8 @@ function admBkAdd() {
   const it = {kind: B.kind, key: B.kind === 'gold' || B.kind === 'power' ? B.kind : B.kind === 'level' ? 'niveau' : B.kind === 'potion' ? 'potion' : B.kind === 'mpotion' ? 'mpotion' : B.key, qty: q};
   if (B.kind === 'weapon') it.level = B.lvl || 1;
   const same = B.list.find(x => x.kind === it.kind && x.key === it.key && (x.level || 1) === (it.level || 1)); // même chose : on additionne
-  if (same && B.kind !== 'outfit') same.qty = Math.round((same.qty + q) * 100) / 100; else if (!same) B.list.push(it);
+  const cap = B.kind === 'mount' ? 20 : B.kind === 'gold' || B.kind === 'power' ? 1e12 : 100;
+  if (same && B.kind !== 'outfit') { const nq = Math.round((same.qty + q) * 100) / 100; if (nq > cap) toast(`${cap} au maximum pour une même ligne`, '#ff9a8b'); same.qty = Math.min(cap, nq); } // 2.75 else if (!same) B.list.push(it);
   if (B.list.filter(x => x.kind !== 'gold' && x.kind !== 'power').length > 30) { B.list.pop(); toast('30 objets maximum dans une liste', '#ff9a8b'); }
   B.qty = ''; renderPanel();
 }
@@ -8678,7 +8723,7 @@ function specSendMove(mx, mz, tn) {
   if (rt) { try { RT.wch.trigger('client-ctrl', {to: SPEC.id, x, z, t}); return; } catch (e) {} }
   remoteSend({k: 'mv', x, z, t}); // sans temps réel : par le serveur (plus lent)
 }
-function remoteActOk(a) { return !/^(adm|spec|mprefresh|mpvis|mpjoin|mpjoinid|mpcreate|mpshare|syncnow|chpw|chpseudo|resetyes|resetask|convert|tuto|versions)$/.test(a) && !/^adm/.test(a); }
+function remoteActOk(a) { return !!a && !/^(adm|spec|mprefresh|mpvis|mpjoin|mpjoinid|mpcreate|mpshare|syncnow|chpw|chpseudo|resetyes|resetask|convert|tuto|versions|cmd|cmdrun|abdicate|delask|delno|delacc|trok|logout)$/.test(a) && !/^(adm|fr)/.test(a); } // 2.75 : ni commandes, ni compte, ni amis, ni abandon, ni accord d'échange
 function remoteSend(cmd) { if (!SPEC.on) return; if (SPEC.guest) { api('POST', `/admin/guests/${SPEC.guest}/remote`, {cmd}).then(r => { if (!r.ok && r.status) toast(apiError(r.data), '#ff9a8b'); }).catch(() => {}); specRefreshSoon(); return; } api('POST', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/remote`, {cmd}).then(r => { if (!r.ok && r.status) toast(apiError(r.data), '#ff9a8b'); }).catch(() => {}); specRefreshSoon(); }
 function remoteKey(k, n) { remoteSend(n == null ? {k} : {k, n}); }
 // un bouton d'une fenêtre : on le rejoue chez le roi (pour voir le résultat), en notant ses réponses aux questions, puis on l'envoie
@@ -8692,13 +8737,15 @@ function remoteAct(b) {
 }
 // chez le joueur observé : on exécute l'ordre comme s'il l'avait fait, sans rien ouvrir ni afficher
 function remoteExec(cmd, from) {
-  if (!cmd || !S || !running) return;
-  if (cmd.k === 'reset') { resetAccount(); setTimeout(() => toast('♻️ Un admin a réinitialisé ta partie : tu repars de zéro', '#ffc933'), 600); return; } // 2.66
+  if (!cmd || !S) return;
+  if (cmd.k === 'reset') { resetAccount(cmd.id); setTimeout(() => toast('♻️ Un admin a réinitialisé ta partie : tu repars de zéro', '#ffc933'), 600); return; } // 2.75 : même si le jeu est en pause
+  if (!running) return;
+  if (cmd.a && !remoteActOk(cmd.a)) return; // 2.75 : le jeu observé refuse aussi les actions interdites
   if (cmd.k === 'watch') { REMOTE.watcher = {id: +from || 0, until: performance.now() + 30000}; return; } // le serveur a vérifié que c'est un roi
   if (cmd.k === 'mv') { if (REMOTE.watcher && REMOTE.watcher.id === +from) REMOTE.mv = {x: +cmd.x || 0, z: +cmd.z || 0, t: +cmd.t || 0, until: performance.now() + 450}; return; }
   const oc = window.confirm, op = window.prompt, conf = (cmd.conf || []).slice(), prom = (cmd.prom || []).slice();
   REMOTE_EXEC = true; window.confirm = () => conf.length ? conf.shift() : true; window.prompt = () => prom.length ? prom.shift() : null;
-  let hold = null;
+  let hold = null; const restore = [];
   try {
     if (cmd.k) {
       const k = cmd.k;
@@ -8708,19 +8755,20 @@ function remoteExec(cmd, from) {
       else if (k === 'slot' && +cmd.n >= 0 && +cmd.n < handCount()) { S.slot = +cmd.n; equip(); }
     } else if (cmd.a) {
       hold = document.createElement('div'); hold.style.display = 'none'; document.body.appendChild(hold);
-      Object.entries(cmd.inp || {}).forEach(([id, o]) => { if (!/^[A-Za-z][\w-]{0,40}$/.test(id) || document.getElementById(id)) return; const el = document.createElement('input'); el.id = id; if (o.t === 'cb') { el.type = 'checkbox'; el.checked = !!o.v; } else el.value = String(o.v == null ? '' : o.v).slice(0, 200); hold.appendChild(el); });
+      Object.entries(cmd.inp || {}).forEach(([id, o]) => { if (!/^[A-Za-z][\w-]{0,40}$/.test(id)) return; const ex = document.getElementById(id); if (ex) { restore.push([ex, ex.type === 'checkbox' ? ex.checked : ex.value]); if (o.t === 'cb') ex.checked = !!o.v; else ex.value = String(o.v == null ? '' : o.v).slice(0, 200); return; } /* 2.75 : sa fenêtre est ouverte : on prend quand même les valeurs du roi */ const el = document.createElement('input'); el.id = id; if (o.t === 'cb') { el.type = 'checkbox'; el.checked = !!o.v; } else el.value = String(o.v == null ? '' : o.v).slice(0, 200); hold.appendChild(el); });
       const b = document.createElement('button'); Object.entries(cmd.ds || {}).forEach(([k, v]) => { if (/^[a-zA-Z]\w{0,30}$/.test(k)) b.dataset[k] = String(v).slice(0, 200); }); b.textContent = cmd.txt || ''; hold.appendChild(b);
       panelAct(b);
     }
-  } catch (e) {} finally { REMOTE_EXEC = false; window.confirm = oc; window.prompt = op; if (hold) hold.remove(); }
+  } catch (e) {} finally { REMOTE_EXEC = false; window.confirm = oc; window.prompt = op; if (hold) hold.remove(); restore.forEach(([el, v]) => { if (el.type === 'checkbox') el.checked = v; else el.value = v; }); }
   persist(); syncNow(true); refreshHud(true); renderHotbar(); if (panelOpen) renderPanel();
 }
 // chez le roi : la partie du joueur observé, relue sur le serveur
 async function specLoadSave() {
   if (!SPEC.on) return;
-  if (SPEC.guest) { try { const r = await api('GET', `/admin/guests/${SPEC.guest}/save`); if (r.ok && SPEC.on && SPEC.guest) specGuestSave(r.data.save); } catch (e) {} return; }
+  const gen = SPEC.gen;
+  if (SPEC.guest) { try { const r = await api('GET', `/admin/guests/${SPEC.guest}/save`); if (r.ok && SPEC.on && SPEC.guest && SPEC.gen === gen) specGuestSave(r.data.save); } catch (e) {} return; }
   try {
-    const r = await api('GET', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/save`); if (!r.ok || !SPEC.on) return;
+    const r = await api('GET', `/admin/user/${encodeURIComponent(SPEC.pseudo)}/save`); if (!r.ok || !SPEC.on || SPEC.gen !== gen) return; // 2.75
     const P2 = fixSaveMaps(Object.assign(defaultSave(), r.data.save || {})); while (P2.boxes.length < BOX_ALL) P2.boxes.push([]);
     P2.res = Object.assign({bois: 0, pierre: 0}, P2.res || {}); P2.house = P2.house || {}; P2.weapons = P2.weapons.filter(id => WEAPONS[id]); if (!P2.weapons.length) P2.weapons = ['epee'];
     S = P2; SPEC.loaded = true; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (panelOpen && panelOpen !== 'accounts') renderPanel();
@@ -8739,6 +8787,7 @@ async function specStartGuest(n) {
   if (SPEC.on) specStop(true);
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
   persist(); syncNow(true);
+  SPEC.gen = (SPEC.gen || 0) + 1; SPEC.gbusy = false;
   SPEC.on = true; SPEC_ON = true; SPEC.guest = +n; SPEC.id = -1; SPEC.pseudo = `Invité #${n}`; SPEC.lost = 0; SPEC.live = null; SPEC.msgId = null; SPEC.lookK = null; SPEC.t0 = performance.now(); SPEC.trav = false;
   SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
   SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; SPEC.pn = undefined; SPEC.mirrored = false;
@@ -8766,10 +8815,10 @@ function specGuestLook() {
   const r0 = running; running = false; try { outfitKey = null; applyOutfit(wornFor(W)); } finally { running = r0; }
 }
 async function specGuestPoll() {
-  if (!SPEC.on || !SPEC.guest || SPEC.busy) return; SPEC.busy = true;
+  if (!SPEC.on || !SPEC.guest || SPEC.gbusy) return; SPEC.gbusy = true; const gen = SPEC.gen;
   try {
     const r = await api('GET', `/admin/guests/${SPEC.guest}/live`);
-    if (!SPEC.on || !SPEC.guest) return;
+    if (!SPEC.on || !SPEC.guest || SPEC.gen !== gen) return;
     if (!r.ok) { specWait(`erreur du serveur : ${apiError(r.data)}`); return; }
     const d = r.data;
     if (d.live && d.now - d.live.t < 6000) { SPEC.lost = 0; specGuestLive(d.live); return; }
@@ -8781,7 +8830,7 @@ async function specGuestPoll() {
     else specWait(`son jeu n’envoie plus sa position depuis ${Math.round(d.live_ago / 1000)} s`);
     if (++SPEC.lost >= 75 && SPEC.live) { specStop(true); toast(`${SPEC.pseudo} ne joue plus : fin de l’observation`, '#ffc933'); }
     else if (SPEC.lost >= 200) { specStop(true); toast(`${SPEC.pseudo} n’a pas répondu (il ne joue peut-être plus, ou son jeu n’est pas à jour)`, '#ffc933'); }
-  } catch (e) {} finally { SPEC.busy = false; }
+  } catch (e) {} finally { SPEC.gbusy = false; }
 }
 function specWait(t) { const w = document.getElementById('specWait'); if (w) w.textContent = t ? ` — ${t}` : ''; }
 function specGuestLive(lv) {
@@ -8813,7 +8862,8 @@ function specStart(pseudo, id) {
   if (SPEC.on) specStop(true);
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
   persist(); syncNow(true);
-  SPEC.on = true; SPEC_ON = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw};
+  SPEC.gen = (SPEC.gen || 0) + 1; SPEC.busy = false;
+  SPEC.on = true; SPEC_ON = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z, visit: MP.visit || null};
   SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; specLoadSave(); SPEC.pn = undefined; SPEC.mirrored = false; SPEC.loadTimer = setInterval(specLoadSave, 3000);
   playerGroup.visible = false; closePanel();
   admTp(pseudo);
@@ -8828,7 +8878,8 @@ function specStop(silent) {
   if (SPEC.mine) { S = SPEC.mine; SPEC.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (SPEC.minePseudo) $('#pname').textContent = SPEC.minePseudo; }
   { if (wasGuest && player.riding) setRiding(false); const r0 = running; running = false; try { outfitKey = null; armorShown = null; applyOutfit(wornFor(W)); applyArmor(); equip(); } finally { running = r0; } try { applyProfileAvatar(); } catch (e) {} } // 2.74 : on reprend NOTRE apparence (tenue, couleurs, armure, arme), pour un compte comme pour un invité
   const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
-  if (wasGuest && sv.world) { if (WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', 'Retour', () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal'); else player.pos.set(sv.x || 0, 0, sv.z || 0); }
+  if (!wasGuest && 'visit' in sv) { MP.visit = sv.visit; visitSave(); } // 2.75
+  if (sv.world) { if (WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', 'Retour', () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal'); else player.pos.set(sv.x || 0, 0, sv.z || 0); }
   const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
   playerGroup.visible = true; const el = document.getElementById('specBar'); if (el) el.remove();
   if (!silent) toast('Tu ne regardes plus. Tu es de nouveau visible et tu peux bouger.', '#c9bfff');
@@ -8921,7 +8972,8 @@ async function adminCommand(c, parts) {
       say(off ? `${r.data.pseudo} n’est plus admin.` : `${r.data.pseudo} est maintenant admin ✓`, '#7ee0a1');
     } else if (cmd === 'ban_user') {
       let minutes, pseudo = null; const reason = [];
-      args.forEach(a => { const d = banMinutes(a); if (d !== undefined && minutes === undefined) minutes = d; else if (!pseudo) pseudo = a; else reason.push(a); });
+      if (args.length >= 2 && banMinutes(args[1]) !== undefined) { pseudo = args[0]; minutes = banMinutes(args[1]); reason.push(...args.slice(2)); } // 2.75 : « /ban_user Pseudo durée » (même si le pseudo ressemble à une durée)
+      else args.forEach(a => { const d = banMinutes(a); if (d !== undefined && minutes === undefined) minutes = d; else if (!pseudo) pseudo = a; else reason.push(a); });
       if (!pseudo || minutes === undefined) return say('Usage : /ban_user Pseudo durée [raison] — durée : 30s, 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_user Bob 2h triche', '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/ban`, {seconds: minutes == null ? undefined : Math.max(1, Math.round(minutes * 60)), reason: reason.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${r.data.pseudo} est banni ${fmtDur(minutes)}${reason.length ? ' (raison : ' + reason.join(' ') + ')' : ''}. Il est déconnecté de tous ses appareils.`, '#ffc933');
@@ -8930,7 +8982,8 @@ async function adminCommand(c, parts) {
       // montant : 1000, 1 000, 2k, 1,5m ; le pseudo et un message facultatif autour
       const amt = a => { const v = bkAmount(a, !isPow); return v > 0 ? v : null; }; // 2.73 : 12,50 accepté pour l'argent
       let gold = null, pseudo = null; const note = [];
-      args.forEach(a => { const v = amt(a); if (v != null && gold == null) gold = v; else if (!pseudo) pseudo = a; else note.push(a); });
+      if (args.length >= 2 && amt(args[1]) != null) { pseudo = args[0]; gold = amt(args[1]); note.push(...args.slice(2)); } // 2.75 : « Pseudo montant » d'abord (même si le pseudo ressemble à un nombre)
+      else args.forEach(a => { const v = amt(a); if (v != null && gold == null) gold = v; else if (!pseudo) pseudo = a; else note.push(a); });
       if (!pseudo || !gold) return say(isPow ? 'Usage : /force_user Pseudo montant [message] — ex. /force_user Bob 500 courage' : 'Usage : /argent_user Pseudo montant [message] — ex. /argent_user Bob 5000 bravo (montant : 5000, 2k, 1m)', '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/money`, isPow ? {power: gold, note: note.join(' ') || undefined} : {gold, note: note.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${isPow ? `${fmt(r.data.power)} de force envoyés` : `${fmt(r.data.gold)} $ envoyés`} à ${r.data.pseudo}${r.data.online ? ' : il les reçoit tout de suite.' : ' : il les recevra à sa prochaine connexion.'}`, '#7ee0a1');
@@ -9579,12 +9632,14 @@ function die() {
 // 2.74 : potion de mana (touche U) : rend 45 % du mana
 function useManaPotion() {
   if (SPEC.on) { remoteKey('mpot'); return; }
+  if (player.dying || S.hp <= 0) return; // 2.75
   if (!(S.inv.mpotion > 0)) { toast('Plus de potions de mana'); return; }
   if (S.mana >= maxMana()) { toast('Ton mana est déjà plein', '#c9bfff'); return; }
   S.inv.mpotion--; S.mana = Math.min(maxMana(), S.mana + maxMana() * 0.45); dmgNum(player.pos, '+mana', '#7b9bff', 2.4); sfx('item', 0.2); renderHotbar(); refreshHud(); persist();
 }
 function usePotion() {
   if (SPEC.on) { remoteKey('pot'); return; }
+  if (player.dying || S.hp <= 0) return; // 2.75
   if (!(S.inv.potion > 0)) { toast('Plus de potions'); return; }
   if (S.hp >= maxHp()) return;
   S.inv.potion--; S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.45); dmgNum(player.pos, '+soin', '#7ee0a1', 2.4); renderHotbar();
@@ -10216,9 +10271,9 @@ const UNI_ORDER = BOAT_DESTS.map(id => WORLDS[id].uni).filter((u, i, a) => !WORL
 const UNI_LABEL = Object.assign({all: 'Outils (toutes les forges)', quete: 'Récompenses de quête et de boss', boss: 'Île du boss'}, Object.fromEntries(Object.entries(UNIVERSES).map(([k, u]) => [k, u.name])));
 function mountUni(id) { for (const w of Object.values(WORLDS)) { if (w.boss === id) return 'boss'; if ((w.enemies || []).includes(id) || Object.keys(w.extra || {}).includes(id) || w.tame === id) return w.uni; } return 'origine'; }
 function oreUni(id) { const w = Object.values(WORLDS).find(w2 => w2.ore === id); return w ? w.uni : 'origine'; }
-function resetAccount() {
+function resetAccount(id) {
   closePanel(); player.hug = null; setRiding(false);
-  S = defaultSave(); persist();
+  S = defaultSave(); if (id) S._resetId = id; persist();
   startGame(account, S); if (online) syncNow(true);
   toast('Compte réinitialisé', '#ffc933');
 }
@@ -10242,7 +10297,7 @@ function renderPanel() {
     h += `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><b>Acheter</b><button class="btn" data-act="opensell">Vendre des armes (argent + force)</button></div>`;
     h += `<small>Armes de ${UNIVERSES[uni].name}. Achetez plusieurs exemplaires et combinez-les : 2 armes niv 1 = 1 arme niv 2, 3 armes niv 2 = 1 arme niv 3, etc. Chaque niveau ajoute 60 % de dégâts.</small><div class="grid">`;
     for (const [id, w] of Object.entries(WEAPONS)) {
-      if (w.quest || w.treasure || (w.uni !== uni && w.uni !== 'all')) continue;
+      if (w.quest || w.treasure || w.forged || w.outfitWeapon || !(w.price > 0) || (w.uni !== uni && w.uni !== 'all')) continue; // 2.75 : ni gratuites ni forgées (argent infini)
       const own = S.weapons.includes(id);
       h += `<div class="item"><b>${w.name}${own ? ' · niv ' + wLevel(id) : ''}</b><small>${w.type === 'bomb' ? 'Bombes (explosion)' : w.type === 'boomerang' ? 'Boomerang (revient)' : isRanged(w) ? 'À distance' : 'Corps à corps'} · ${w.dmg} dégâts au niv 1${w.effect === 'pull' ? ' · attire' : ''}</small>${own ? `<small>Vos exemplaires : ${copiesHtml(id)}</small>` : ''}<div>${costHtml(w.price, w.ore)}</div><button class="btn" data-act="buy" data-id="${id}" ${canPay(w.price, w.ore) ? '' : 'disabled'}>${own ? 'Acheter un exemplaire' : 'Acheter'}</button>${own ? combineBtns(id) : ''}</div>`;
     }
@@ -10353,6 +10408,9 @@ function renderPanel() {
       h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? ' · niveau ' + w.req + ' requis' : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? 'Vous êtes ici' : 'Embarquer'}</button></div>`;
     }
     h += '</div>';
+  } else if (panelOpen === 'fly' && !(player.riding && mountObj && mountObj.def && mountObj.def.fly)) { // 2.75 : plus sur une monture volante (descendu fenêtre ouverte)
+    title.textContent = 'Voler';
+    h += '<small>Monte sur une monture qui vole (touche R) pour choisir où voler.</small>';
   } else if (panelOpen === 'fly') {
     const scope = mountObj.def.fly;
     title.textContent = `Voler avec ${mountObj.def.name}`;
@@ -10658,7 +10716,7 @@ $('#panelBody').addEventListener('click', e => {
 function panelAct(b) {
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'buy') { const w = WEAPONS[id]; if (canPay(w.price, w.ore)) { pay(w.price, w.ore); giveWeapon(id); toast(`${w.name} : +1 exemplaire niv 1`); } }
-  else if (a === 'ench') { const en = ENCHANTS[id]; if (canPay(en.price, en.ore)) { pay(en.price, en.ore); S.enchants[curWeaponId()] = id; toast(`${WEAPONS[curWeaponId()].name} : ${en.name} !`, '#c9bfff'); } }
+  else if (a === 'ench') { const en = ENCHANTS[id], cw = curWeaponId(); if (!en) return; if (WEAPONS[cw] && WEAPONS[cw].type === 'book') { toast('Le grimoire ne peut pas être enchanté', '#ff9a8b'); return; } if (S.enchants[cw] === id) { toast('Ton arme a déjà cet enchantement', '#c9bfff'); return; } if (canPay(en.price, en.ore)) { /* 2.75 */ pay(en.price, en.ore); S.enchants[curWeaponId()] = id; toast(`${WEAPONS[curWeaponId()].name} : ${en.name} !`, '#c9bfff'); } }
   else if (a === 'msellask' || a === 'msellno') { sellMountAsk = a === 'msellask' ? S.selMount : null; }
   else if (a === 'msell') { const u = sellMountAsk; sellMountAsk = null; if (u) sellMount(u); }
   else if (a === 'msellallask' || a === 'msellallno') { sellAllMAsk = a === 'msellallask'; }
@@ -11882,9 +11940,10 @@ const VERSIONS = [
   ['2.71', 'Observer un invité : on voit maintenant SON personnage, son écran et ses messages, et on peut jouer pour lui comme pour un compte (se déplacer, attaquer, sauter, parler, potions, armes, monture, fenêtres) ; les panneaux de l’Île de départ sont une fois et demie plus grands'],
   ['2.72', 'Tableau des admins : nouvelles fenêtres « ➕ Donner » et « ➖ Retirer » pour les comptes et les invités — on fait une liste (argent, force, niveaux, armes, animaux, tenues, potions, minerais) avec « + Ajouter », comme aux tables, puis on envoie tout d’un coup'],
   ['2.73', 'Fenêtres « Donner / Retirer » : on peut aussi donner ou retirer du bois, de la pierre et les autres ressources, et envoyer de l’argent avec des centimes (ex. 12,50 $)'],
-  ['2.74', 'Nouvelle potion de mana (touche U, case bleue dans la barre) : elle rend 45 % du mana ; on en trouve sur les monstres et le mini-boss en donne 2. Elle est aussi dans les fenêtres « Donner / Retirer » des admins. Correction : après avoir observé quelqu’un, on retrouve bien sa propre tenue et ses armes']
+  ['2.74', 'Nouvelle potion de mana (touche U, case bleue dans la barre) : elle rend 45 % du mana ; on en trouve sur les monstres et le mini-boss en donne 2. Elle est aussi dans les fenêtres « Donner / Retirer » des admins. Correction : après avoir observé quelqu’un, on retrouve bien sa propre tenue et ses armes'],
+  ['2.75', 'Grande chasse aux bugs : sauvegardes (un onglet resté ouvert n’efface plus la partie jouée sur un autre appareil, réinitialisation définitive), arène (mise rendue jamais repayée, abandon si on se déconnecte en plein combat), tables d’échange (offre changée au dernier moment refusée, offre corrigée si on n’a plus l’objet, échange jamais appliqué deux fois), marché (objets du stand gardés si on est expulsé, pas de doublon si la connexion coupe), admins (un roi ne supprime plus un roi, pseudos qui ressemblent à une durée, ordres à distance limités), argent infini supprimé (épée gratuite, armes de tenue, armes forgées en boutique), vieilles sauvegardes réparées, fenêtre de vol, cadeaux des invités confirmés']
 ];
-const GAME_VERSION = '2.74'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.75'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11969,7 +12028,7 @@ $('#guestGo').onclick = () => {
 /* 2.41 : un joueur invité se signale (numéro anonyme, niveau, argent, force, monde) toutes les minutes, pour le tableau des invités des admins */
 const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
 function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
-const GP = {t: -1, busy: false};
+const GP = {t: -1, busy: false, ack: []};
 // 2.66 : pendant qu'un admin le regarde, sa position et son état partent toutes les secondes
 var GL = {timer: null, busy: false, t: -1, saveAt: 0, msgs: [], mid: 0};
 function guestLiveStop() { clearInterval(GL.timer); GL.timer = null; GL.msgs = []; if (REMOTE && REMOTE.watcher && REMOTE.watcher.id === -1) { REMOTE.watcher = null; REMOTE.mv = null; } }
@@ -11992,6 +12051,7 @@ function guestLive() {
 function guestPing() {
   if (!ONLINE || account || GEDIT || !running || !S || GP.busy) return; // 2.70 : même en arrière-plan (sinon un admin ne peut pas l'observer)
   const body = {key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc', v: GAME_VERSION}, t = S._t || 0;
+  const acking = GP.ack.slice(); if (acking.length) body.ack = acking; // 2.75 : je confirme les cadeaux reçus
   if (t !== GP.t) body.save = S; // 2.64 : copie de sa partie (seulement si elle a changé), pour que les admins puissent l'ouvrir
   GP.busy = true;
   fetch('/api/guest/ping', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify(body)})
@@ -11999,8 +12059,12 @@ function guestPing() {
       GP.busy = false; if (!d) return; if (body.save) GP.t = t;
       if (account || GEDIT || !running) return;
       if (d.replace && d.replace.save) guestReplace(d.replace);
+      GP.ack = GP.ack.filter(x => !acking.includes(x));
       if (d.gifts) giftApply(d.gifts);
       if (d.takes) takeApply(d.takes); // 2.72
+      // 2.75 : un cadeau à la fois, avec son numéro : jamais appliqué deux fois, confirmé au prochain signal
+      (d.gift_list || []).forEach(g => { S.guestGiftsDone = S.guestGiftsDone || []; if (!S.guestGiftsDone.includes(g.id)) { S.guestGiftsDone = S.guestGiftsDone.concat(g.id).slice(-200); if (g.take) takeApply(g); else giftApply(g); } if (!GP.ack.includes(g.id)) GP.ack.push(g.id); });
+      if ((d.gift_list || []).length) { persist(); setTimeout(guestPing, 1500); }
       if (d.watch && updateShown) { applyUpdate(); return; } // 2.69 : un admin veut le regarder et une nouvelle version attend : on l'installe tout de suite
       if (d.watch && !GL.timer) { GL.timer = setInterval(guestLive, 500); guestLive(); } // 2.66 : un admin le regarde
     }).catch(() => { GP.busy = false; });
@@ -12368,7 +12432,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
@@ -12444,6 +12508,7 @@ function tutoEnd() {
 function startGame(user, save) {
   account = user;
   S = fixSaveMaps(Object.assign(defaultSave(), save && save._reset ? {} : save || {})); delete S._reset; // 2.66 : partie réinitialisée par un admin
+  if (save && save._reset && save._reset !== true) S._resetId = save._reset; // 2.75 : numéro de la remise à zéro (le serveur refuse les vieilles copies)
   if (typeof MP !== 'undefined' && !MP.visit && user && visitRestore()) setTimeout(() => toast(`Tu es toujours chez ${MP.visit.pseudo}`, '#c9bfff'), 1500);
   while (S.boxes.length < BOX_ALL) S.boxes.push([]);
   S.res = Object.assign({bois: 0, pierre: 0}, S.res || {}); S.house = S.house || {};
@@ -12453,6 +12518,11 @@ function startGame(user, save) {
   S.armors = S.armors && !Array.isArray(S.armors) ? S.armors : {}; S.armor = S.armor && !Array.isArray(S.armor) ? S.armor : {};
   Object.keys(S.armor).forEach(sl => { if (!S.armors[S.armor[sl]]) S.armor[sl] = null; });
   S.weapons = S.weapons.filter(id => WEAPONS[id]);
+  // 2.75 : objets qui n'existent plus dans le jeu (vieille sauvegarde) : on les enlève pour ne rien casser
+  Object.keys(S.chest || {}).forEach(id => { if (!WEAPONS[id]) delete S.chest[id]; });
+  S.boxes = S.boxes.map(b => Array.isArray(b) ? b.filter(m => m && MOUNTS[m.type]) : []); S.chestMounts = (S.chestMounts || []).filter(m => m && MOUNTS[m.type]);
+  if (S.selMount != null && !S.boxes.some(b => b.some(m => m.uid === S.selMount))) S.selMount = null;
+  Object.keys(S.enchants || {}).forEach(id => { if (!ENCHANTS[S.enchants[id]]) delete S.enchants[id]; });
   const moved = fitCarry(); if (moved) setTimeout(() => log(`Sac à dos : ${moved} arme${moved > 1 ? 's' : ''} en trop (plus de ${CARRY_MAX}) rangée${moved > 1 ? 's' : ''} dans le coffre de la Base.`, '#ffc933'), 500);
   S.weapons.forEach(id => { const st = wStock(id); if (!Object.values(st).some(n => n > 0)) st[1] = 1; });
   $('#login').style.display = 'none'; $('#hud').style.display = 'block'; tutoStop(true); setTimeout(() => { if (S && S.tutoPending && !TUTO.on) tutoStart(); }, 2500);

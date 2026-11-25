@@ -156,11 +156,18 @@ class MultiplayerController extends Controller
     public function sessions(Request $request): JsonResponse
     {
         $me = $request->user();
-        $this->pruneEmptySessions();
+        if (\Illuminate\Support\Facades\Cache::add('mp.prune', 1, 60)) { // 2.75 : le ménage au plus une fois par minute (pas à chaque ouverture de la liste)
+            $this->pruneEmptySessions();
+        }
         $mine = $this->sessionOf($me);
         $king = $me->isOwner(); // 2.44 : Gaspard et les rois voient aussi les sessions privées
-        $list = DB::table('mp_sessions')->when(! $king, fn ($q) => $q->where('public_at', '<=', now()))->orderByDesc('id')->limit(200)->get()
-            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id, 'owner' => $s->owner_id ? DB::table('users')->where('id', $s->owner_id)->value('pseudo') : null, 'private' => now()->lessThan($s->public_at)])
+        $rows = DB::table('mp_sessions')->when(! $king, fn ($q) => $q->where('public_at', '<=', now()))->orderByDesc('id')->limit(200)->get();
+        // 2.75 : nombre de joueurs et pseudo du créateur en 2 requêtes pour toute la liste (au lieu de 2 par session)
+        $counts = DB::table('mp_presence')->whereIn('session_id', $rows->pluck('id'))->where('seen_at', '>', self::nowMs() - 60_000)
+            ->selectRaw('session_id, count(*) as n')->groupBy('session_id')->pluck('n', 'session_id');
+        $owners = DB::table('users')->whereIn('id', $rows->pluck('owner_id')->filter()->unique())->pluck('pseudo', 'id');
+        $list = $rows
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => (int) ($counts[$s->id] ?? 0), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id, 'owner' => $s->owner_id ? ($owners[$s->owner_id] ?? null) : null, 'private' => now()->lessThan($s->public_at)])
             ->filter(fn ($x) => $x['online'] > 0 || $x['mine']) // pas de session vide dans la liste
             ->sortByDesc('online')->values()->take(30);
 
@@ -582,7 +589,8 @@ class MultiplayerController extends Controller
         if ($alive->count() === 1) {
             $w = $alive->first();
             DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'done', 'winner_id' => $w->user_id, 'updated_at' => now()]);
-            DB::table('arena_entries')->where('round_id', $round->id)->update(['result' => DB::raw("CASE WHEN user_id = ".(int) $w->user_id." THEN 'win' ELSE 'lose' END")]);
+            // 2.75 : seulement les inscrits encore en jeu (une mise déjà rendue reste rendue)
+            DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->update(['result' => DB::raw("CASE WHEN user_id = ".(int) $w->user_id." THEN 'win' ELSE 'lose' END")]);
         } else {
             $this->cancelRound($round);
         }
@@ -608,10 +616,16 @@ class MultiplayerController extends Controller
                     $gone = ! $p || $p->seen_at < $now - self::ARENA_DROP_MS;
                     $away = $p && ! $gone && $p->world !== self::ARENA;
                     if ($round->status === 'fighting' && $e->alive && $gone) {
-                        // un combattant s'est déconnecté : combat annulé, chacun garde ses objets
-                        $this->cancelRound($round);
+                        if ($now < (int) $round->starts_at) {
+                            // déconnecté pendant le compte à rebours : combat annulé, chacun garde ses objets
+                            $this->cancelRound($round);
 
-                        return;
+                            return;
+                        }
+                        // 2.75 : déconnecté en plein combat = abandon (on ne peut plus annuler un combat perdu en fermant le jeu)
+                        DB::table('arena_entries')->where('id', $e->id)->update(['alive' => false]);
+
+                        continue;
                     }
                     if ($round->status === 'waiting' && ($gone || $away)) {
                         DB::table('arena_entries')->where('id', $e->id)->update(['alive' => false, 'result' => 'refund']);
@@ -639,6 +653,9 @@ class MultiplayerController extends Controller
             $entries = DB::table('arena_entries')->where('round_id', $show->id)->get();
             $pot = ['gold' => 0, 'power' => 0, 'items' => 0, 'mounts' => 0];
             foreach ($entries as $e) {
+                if ($e->result === 'refund') {
+                    continue; // 2.75 : une mise rendue n'est plus dans le pot
+                }
                 $st = json_decode($e->stake, true) ?: [];
                 $pot['gold'] += (int) ($st['gold'] ?? 0);
                 $pot['power'] += (int) ($st['power'] ?? 0);
@@ -688,6 +705,7 @@ class MultiplayerController extends Controller
         }
 
         return DB::transaction(function () use ($me, $s, $stake) {
+            DB::table('mp_sessions')->where('id', $s->id)->lockForUpdate()->first(); // 2.75 : une seule manche créée à la fois
             $round = $this->currentRound($s->id);
             if ($round && $round->status === 'fighting') {
                 return response()->json(['message' => 'Un combat est en cours : attends la fin pour entrer.'], 409);
@@ -795,7 +813,7 @@ class MultiplayerController extends Controller
                     }
                 } elseif ($e->result === 'win') {
                     $won++;
-                    foreach (DB::table('arena_entries')->where('round_id', $e->round_id)->get() as $o) {
+                    foreach (DB::table('arena_entries')->where('round_id', $e->round_id)->where(fn ($q) => $q->whereNull('result')->orWhere('result', '!=', 'refund'))->get() as $o) { // 2.75 : sans les mises déjà rendues
                         $st = json_decode($o->stake, true) ?: [];
                         $gold += (int) ($st['gold'] ?? 0);
                         $power += (int) ($st['power'] ?? 0);
@@ -829,6 +847,7 @@ class MultiplayerController extends Controller
             'my_ok' => (bool) $t->{$side.'_ok'},
             'their_ok' => (bool) $t->{$other.'_ok'},
             'applied' => (bool) $t->{$side.'_applied'},
+            'rev' => crc32(($t->a_offer ?? '').'|'.($t->b_offer ?? '')), // 2.75 : version des deux offres (accepter une offre qui vient de changer est refusé)
         ];
     }
 
@@ -890,27 +909,34 @@ class MultiplayerController extends Controller
             'ask_power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
         ]);
         $me = $request->user();
-        $t = DB::table('mp_trades')->where('id', $id)->where('status', 'open')->where(fn ($q) => $q->where('a_id', $me->id)->orWhere('b_id', $me->id))->first();
-        if (! $t) {
-            return response()->json(['message' => 'Cet échange est terminé.'], 409);
-        }
-        $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
-        $offer = ['gold' => $data['gold'], 'power' => $data['power'], 'items' => array_values($data['items'] ?? []), 'note' => trim($data['note'] ?? ''), 'ask_gold' => (int) ($data['ask_gold'] ?? 0), 'ask_power' => (int) ($data['ask_power'] ?? 0)];
-        DB::table('mp_trades')->where('id', $id)->update([$side.'_offer' => json_encode($offer), 'a_ok' => false, 'b_ok' => false, 'updated_at' => now()]);
-        Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');
 
-        return response()->json(['trade' => $this->tradeView(DB::table('mp_trades')->find($id), $me)]);
+        // 2.75 : verrou, et seulement si l'échange est encore ouvert (sinon on changerait un échange déjà conclu)
+        return DB::transaction(function () use ($me, $id, $data) {
+            $t = DB::table('mp_trades')->where('id', $id)->lockForUpdate()->first();
+            if (! $t || $t->status !== 'open' || ! in_array((int) $me->id, [(int) $t->a_id, (int) $t->b_id], true)) {
+                return response()->json(['message' => 'Cet échange est terminé.'], 409);
+            }
+            $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
+            $offer = ['gold' => $data['gold'], 'power' => $data['power'], 'items' => array_values($data['items'] ?? []), 'note' => trim($data['note'] ?? ''), 'ask_gold' => (int) ($data['ask_gold'] ?? 0), 'ask_power' => (int) ($data['ask_power'] ?? 0)];
+            DB::table('mp_trades')->where('id', $id)->where('status', 'open')->update([$side.'_offer' => json_encode($offer), 'a_ok' => false, 'b_ok' => false, 'updated_at' => now()]);
+            Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');
+
+            return response()->json(['trade' => $this->tradeView(DB::table('mp_trades')->find($id), $me)]);
+        });
     }
 
     public function tradeOk(Request $request, int $id): JsonResponse
     {
-        $data = $request->validate(['ok' => ['required', 'boolean']]);
+        $data = $request->validate(['ok' => ['required', 'boolean'], 'rev' => ['nullable', 'integer']]);
         $me = $request->user();
 
         return DB::transaction(function () use ($me, $id, $data) {
             $t = DB::table('mp_trades')->where('id', $id)->lockForUpdate()->first();
             if (! $t || $t->status !== 'open' || ! in_array((int) $me->id, [(int) $t->a_id, (int) $t->b_id], true)) {
                 return response()->json(['message' => 'Cet échange est terminé.'], 409);
+            }
+            if ($data['ok'] && isset($data['rev']) && (int) $data['rev'] !== crc32(($t->a_offer ?? '').'|'.($t->b_offer ?? ''))) {
+                return response()->json(['message' => 'L’offre vient de changer : regarde-la à nouveau avant d’accepter.', 'trade' => $this->tradeView($t, $me)], 409); // 2.75
             }
             $side = (int) $t->a_id === (int) $me->id ? 'a' : 'b';
             DB::table('mp_trades')->where('id', $id)->update([$side.'_ok' => $data['ok'], 'updated_at' => now()]);
@@ -940,7 +966,7 @@ class MultiplayerController extends Controller
     {
         $me = $request->user();
         $t = DB::table('mp_trades')->find($id);
-        if ($t && in_array((int) $me->id, [(int) $t->a_id, (int) $t->b_id], true)) {
+        if ($t && $t->status === 'done' && in_array((int) $me->id, [(int) $t->a_id, (int) $t->b_id], true)) { // 2.75 : seulement un échange conclu
             DB::table('mp_trades')->where('id', $id)->update([((int) $t->a_id === (int) $me->id ? 'a' : 'b').'_applied' => true]);
         }
 

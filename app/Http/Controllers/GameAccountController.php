@@ -62,6 +62,12 @@ class GameAccountController extends Controller
         return $this->session($user);
     }
 
+    /** 2.75 : date de la dernière sauvegarde du serveur (un onglet qui revient vérifie qu'il n'est pas en retard) */
+    public function stamp(Request $request): JsonResponse
+    {
+        return response()->json(['saved_at' => (int) ($request->user()->gameSave()->value('saved_at') ?? 0)]);
+    }
+
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -96,6 +102,16 @@ class GameAccountController extends Controller
 
         $user = $request->user();
         $current = $user->gameSave()->first(); // toujours relire en base
+        // 2.75 : une date dans le futur (horloge de l'appareil en avance) bloquerait les autres appareils : on la ramène à maintenant
+        $nowMs = (int) floor(microtime(true) * 1000);
+        $data['saved_at'] = min((int) $data['saved_at'], $nowMs + 60_000);
+        // 2.75 : partie réinitialisée par un admin : seul un jeu qui a repris CETTE remise à zéro peut la remplacer (même « forcé »)
+        if ($current) {
+            $cur = json_decode((string) $current->data, true);
+            if (is_array($cur) && isset($cur['_reset']) && (string) ($data['save']['_resetId'] ?? '') !== (string) $cur['_reset']) {
+                return response()->json(['message' => 'Ta partie a été réinitialisée par un admin', 'save' => $this->decode($current->data), 'saved_at' => $current->saved_at], 409);
+            }
+        }
 
         // Une sauvegarde plus récente existe déjà (envoyée depuis un autre appareil) : on la renvoie.
         if ($current && $current->saved_at > $data['saved_at'] && empty($data['force'])) {
