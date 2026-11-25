@@ -183,4 +183,19 @@ class AdminTest extends TestCase
         $this->assertStringNotContainsString('secret1', $r->getContent());
         $this->assertStringNotContainsString('password', $r->getContent());
     }
+
+    public function test_un_admin_rejoint_la_session_de_n_importe_qui(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $chloe = $this->player('Chloe');
+        $code = $this->as($bob)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($g)->postJson('/api/mp/hello');
+        $this->as($chloe)->postJson('/api/admin/user/Bob/join')->assertStatus(403); // pas admin
+        $this->as($g)->postJson('/api/admin/user/Bob/join')->assertOk()->assertJsonPath('session.code', $code)->assertJsonPath('target_pseudo', 'Bob');
+        $this->as($g)->postJson('/api/admin/user/Chloe/join')->assertStatus(404); // Chloé n'a pas de session
+        // demande d'ami depuis le tableau : la route habituelle avec l'id du joueur
+        $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        $this->as($g)->postJson('/api/mp/friends', ['user' => $bobId])->assertSuccessful();
+    }
 }

@@ -363,6 +363,32 @@ class MultiplayerController extends Controller
         return $this->joinSession($me, $s);
     }
 
+    /** Admins : rejoindre la session de n'importe quel joueur (depuis le tableau des comptes), sans être son ami. */
+    public function adminJoin(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $request->user();
+        abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
+        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'C’est toi !'], 422);
+        }
+        $s = $u->mp_session_id ? DB::table('mp_sessions')->find($u->mp_session_id) : null;
+        if (! $s) {
+            return response()->json(['message' => $u->pseudo.' n’a pas encore de session (il ne s’est pas connecté au multijoueur).'], 404);
+        }
+        $res = $this->joinSession($me, $s);
+        $data = $res->getData(true);
+        if ($res->getStatusCode() === 200) {
+            $data['target'] = (int) $u->id;
+            $data['target_pseudo'] = $u->pseudo;
+
+            return response()->json($data);
+        }
+
+        return $res;
+    }
+
     /** Quitter sa session : stand fermé (objets rendus), échanges annulés, combat abandonné ou mise rendue. */
     private function leaveSession(User $me): array
     {

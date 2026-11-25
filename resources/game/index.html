@@ -7731,10 +7731,22 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   return h;
+}
+// rejoindre la session d'un joueur depuis le tableau, puis aller le voir dès qu'il apparaît dans la liste
+async function admJoin(pseudo) {
+  try {
+    const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/join`);
+    if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+    closePanel(); if (!MP.session || MP.session.id !== r.data.session.id) mpAfterSwitch(r.data); else closePanel();
+    toast(`Session de ${r.data.target_pseudo} rejointe`, '#7ee0a1');
+    const id = r.data.target; let tries = 0;
+    const go = () => { const p = MP.players.find(x => x.id === id); if (p) { closePanel(); mpGoTo(id); } else if (++tries < 16) setTimeout(go, 500); else toast(`${r.data.target_pseudo} n’est pas en ligne en ce moment : tu es dans sa session`, '#ffc933'); };
+    setTimeout(go, 800);
+  } catch (e) { toast('Impossible de joindre le serveur', '#ff9a8b'); }
 }
 async function adminCommand(c, parts) {
   if (!online || !session || !session.token) { log('Les commandes admin demandent d’être connecté avec un compte en ligne.', '#ff9a8b'); return; }
@@ -9491,6 +9503,8 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'resetyes') { resetAsk = false; resetAccount(); return; }
   else if (a === 'admopen') { openAccounts(); return; }
   else if (a === 'admload') { admLoad(); return; }
+  else if (a === 'admjoin') { admJoin(b.dataset.p); return; }
+  else if (a === 'admfriend') { b.disabled = true; api('POST', '/mp/friends', {user: +b.dataset.id}).then(r => { toast(r.ok ? `Demande d’ami envoyée à ${b.dataset.p}` : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b'); mpLoadFriends(); if (!r.ok) b.disabled = false; else b.textContent = '✓ Envoyée'; }).catch(() => { b.disabled = false; }); return; }
   else if (a === 'admsort') { const k = b.dataset.k; if (ADM.sort === k) ADM.dir = -ADM.dir; else { ADM.sort = k; ADM.dir = k === 'pseudo' || k === 'id' ? 1 : -1; } renderPanel(); return; }
   else if (a === 'adminfo') { closePanel(); runCommand('/user ' + b.dataset.p); return; }
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
@@ -10477,9 +10491,10 @@ const VERSIONS = [
   ['2.22', 'Maison : s’asseoir sur les chaises, le canapé, les poufs, les toilettes et s’allonger sur le lit (bouger pour se lever) · billard jouable (vise, tire, empoche les 7 boules, record de coups) · en vol à dos de monture : attaques animées (piqué et boule de feu qui explose au sol), souffle G dirigé vers le sol'],
   ['2.23', 'Correction : on peut vraiment s’asseoir et s’allonger dans la maison (le bouton apparaît devant chaque meuble : chaises, canapé, lit, poufs, toilettes) · quand on dort, on voit son personnage allongé dans le lit, la pièce s’assombrit et des Z s’envolent'],
   ['2.24', 'Billard complet : 15 boules numérotées (pleines, rayées et la noire 8) · correction : les champs des panneaux (mot de passe, pseudo…) ne s’effacent plus pendant qu’on tape · /clear_compte Pseudo : Gaspard peut supprimer le compte d’un tricheur sans son mot de passe (le pseudo redevient libre)'],
-  ['2.25', 'Administration : tableau de tous les comptes (/comptes ou Commandes → Administration) — recherche, tri par colonne, en ligne, niveau, argent, force, admin, banni, et boutons Infos, Kick, Bannir, Débannir, Supprimer (Gaspard) · sessions multijoueur limitées à 25 joueurs']
+  ['2.25', 'Administration : tableau de tous les comptes (/comptes ou Commandes → Administration) — recherche, tri par colonne, en ligne, niveau, argent, force, admin, banni, et boutons Infos, Kick, Bannir, Débannir, Supprimer (Gaspard) · sessions multijoueur limitées à 25 joueurs'],
+  ['2.26', 'Tableau des comptes : boutons Rejoindre (aller dans la session du joueur et le retrouver) et + Ami (envoyer une demande d’ami)']
 ];
-const GAME_VERSION = '2.25'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.26'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
