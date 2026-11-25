@@ -3529,7 +3529,7 @@ const boatStyle = () => { if (!S) return Object.assign({deco: {}, name: ''}, BOA
 function boatOwned() { if (S.boatOwned && !Array.isArray(S.boatOwned)) return S.boatOwned; const o = S.boatOwned = {}, st = boatStyle(); Object.keys(BOAT_COLORS).forEach(k => o[`bc:${k}:${st[k]}`] = 1); Object.keys(st.deco).forEach(k => { if (st.deco[k]) o['bd:' + k] = 1; }); return o; }
 const boatOwns = key => !!boatOwned()[key];
 function boatBuy(key, what) { if (boatOwns(key)) return true; if (S.gold < HOUSE_EDIT_PRICE) { toast(`Il faut ${HOUSE_EDIT_PRICE} $ pour acheter ${what} (tu as ${fmtG(S.gold)} $)`, '#ff9a8b'); return false; } S.gold = Math.round((S.gold - HOUSE_EDIT_PRICE) * 100) / 100; sfx('coin', 0.05); boatOwned()[key] = 2; toast(`Acheté : ${what} (−${HOUSE_EDIT_PRICE} $) — tu peux maintenant l’utiliser quand tu veux`, '#ffc933'); refreshHud(true); return true; }
-function restyleBoat(fn) { fn(boatStyle()); persist(); if (W && !voyage && (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market)) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; } if (panelOpen === 'boatdeco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } }
+function restyleBoat(fn) { fn(boatStyle()); persist(); if (W && !voyage && (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart)) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; } if (panelOpen === 'boatdeco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } }
 function makeVehicleMesh(kind) {
   const space = kind === 'space', g = new THREE.Group();
   if (kind === 'air') {
@@ -3641,7 +3641,21 @@ function makeBoat(z, kind) {
    ========================================================= */
 THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, fog: [40, 150]};
 WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1};
+// 2.49 : Île de départ — pour l'instant seulement 3 pancartes (la suite viendra)
+THEMES.depart = {ground: 0x8fd16a, sand: 0xf2dc94, sea: 0x3aa8e6, sky: 0xaee3ff};
+WORLDS.ile_depart = {name: 'Île de départ', uni: 'origine', depart: true, theme: 'depart', R: 30, req: 1};
+function buildDepart() {
+  [-7, 0, 7].forEach((x, i) => { // trois pancartes en bois face à l'arrivée
+    const g = new THREE.Group(), z = -4 + (i === 1 ? -2 : 0);
+    const post = CYL(0.16, 0.18, 2.6, 0x6b4a2e, 8); post.position.y = 1.3; g.add(post);
+    const board = B(2.6, 1.4, 0.18, 0xc9955a); board.position.y = 2.5; g.add(board);
+    const rim = B(2.8, 1.6, 0.12, 0x8b5a2b); rim.position.set(0, 2.5, -0.05); g.add(rim);
+    g.position.set(x, 0, z); worldGroup.add(g); colliders.push({x, z, r: 0.5}); markStruct(x, z, 2.6, 0.6);
+  });
+  makeDock('boat');
+}
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene');
+BOAT_DESTS.unshift('ile_depart'); // 2.49 : tout en haut de la liste du bateau
 // 1.72 : île géante du Dragon Ancien (niveau 150)
 ENEMIES.dragon_ancien = {name: 'Dragon Ancien', shape: 'dragon', color: 0x6e1c13, accent: 0xff6a1a, size: 8, hp: 3200, dmg: 20, speed: 4.2, h: 22, boss: true};
 WORLDS.ile_dragon = {name: 'Île du Dragon', uni: 'origine', boss: 'dragon_ancien', theme: 'dragon', R: 78, lvl: [150, 150], req: 150};
@@ -3686,6 +3700,8 @@ function buildArena(rand) {
     smokes.forEach(([sp, x, z, o]) => { const u = (t * 0.12 + o) % 1; sp.position.set(x + Math.sin(t * 0.5 + o * 9) * u * 2, u * 18, z); sp.scale.setScalar(0.8 + u * 3); sp.material.opacity = 0.45 * (1 - u); });
   });
   makeDock('boat');
+  // 2.49 : le maître de l'arène, à l'entrée : miser à nouveau et refaire un combat
+  makeNPC(5, R - 7, {skin: 0xc98a5a, shirt: 0x8b1a1a, pants: 0x2a2a32, hat: 0xffc933}, 'Maître de l’arène', () => openPanel('arena'), 'Parler au maître de l’arène (miser et combattre)');
 }
 /* =========================================================
    ÎLE DU COMMERCE : tables, chaises et stands. Chaque joueur met ses objets
@@ -3693,7 +3709,7 @@ function buildArena(rand) {
    Le marché passe par le serveur (il faut un compte en ligne).
    ========================================================= */
 THEMES.commerce = {ground: 0x8fd16a, sand: 0xf2e2b0, sea: 0x3aa8e6, sky: 0xbfe8ff};
-WORLDS.commerce = {name: 'Île du Commerce', uni: 'origine', market: true, theme: 'commerce', R: 40, req: 1};
+WORLDS.commerce = {name: 'Île du Commerce', uni: 'origine', market: true, theme: 'commerce', R: 40, req: 10}; // 2.49 : niveau 10 minimum
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('arene'), 0, 'commerce');
 const MKT = {listings: [], mine: [], tab: 'buy', loading: false, err: '', focus: null, maxActive: 20, busy: false, myStand: null, seller: null, stallSig: ''};
 const MKT_KINDS = {weapon: 'Arme', ore: 'Minerai', res: 'Ressource', potion: 'Potion', mount: 'Animal'};
@@ -4978,7 +4994,7 @@ function buildWorldInner(id) {
       if (HQ()) addParticles(rand, 70, 0xfff6c9, 0.16, 'rise');
     } }
   const avoid = [{x: 0, z: 0, r: W.hub ? 15 : 9}];
-  if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) avoid.push({x: 0, z: R - 4, r: 6});
+  if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) avoid.push({x: 0, z: R - 4, r: 6});
   if (W.baseIsle) avoid.push({x: 0, z: -2, r: 14}, {x: -5, z: -9.5, r: 3});
   if (W.sanct) avoid.push({x: 0, z: 0, r: 7});
   if (W.boss) avoid.push({x: 0, z: 0, r: R - 8});
@@ -5133,6 +5149,7 @@ function buildWorldInner(id) {
   else if (W.boss) buildBossIsland(rand);
   else if (W.sanct) buildSanctuary(rand);
   else if (W.baseIsle) buildBase(rand);
+  else if (W.depart) { buildDepart(); return; }
   else if (W.arena) buildArena(rand);
   else if (W.market) buildMarket(rand);
   else buildZone(rand, avoid);
@@ -8471,6 +8488,10 @@ function runCommand(raw) {
   if (c === '/king' || c === '/unking' || c === '/deking') { if (!online || !IS_ROOT) { log('Commande réservée à Gaspard.', '#ff9a8b'); return; } adminCommand(c === '/king' ? '/king' : '/unking', parts); return; }
   if (c === '/abandon' || c === '/renoncer' || c === '/abdiquer') { abdicate(); return; }
   if (c === '/comptes' || c === '/accounts') { openAccounts(); return; }
+  if (c === '/tp_user' || c === '/tpuser' || c === '/goto') { // 2.49 : se téléporter sur un joueur (admins)
+    if (!online || !IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
+    if (!parts[1]) { log('Usage : /tp_user Pseudo — te téléporte sur le joueur (il doit être connecté)', '#ffc933'); return; }
+    log(`Téléportation vers ${parts[1]}…`, '#c9bfff'); admTp(parts[1]); return; }
   if (c === '/tuto' || c === '/tutoriel' || c === '/tutorial') { setTimeout(tutoStart, 100); return; }
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
   if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
@@ -8607,7 +8628,7 @@ function runCommand(raw) {
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
-      L('/comptes (tableau de tous les comptes) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
+      L('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
     }
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
@@ -9806,14 +9827,14 @@ function renderPanel() {
       h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c2 => { const own = boatOwns(`bc:${k}:${c2}`); return `<button class="pfpic" style="position:relative;width:34px;background:#${c2.toString(16).padStart(6, '0')}" data-act="bstyle" data-k="${k}" data-c="${c2}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${BS[k] === c2}">${lockMark(own)}</button>`; }).join('')}</div></div>`;
     });
     h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(BOAT_DECOS).map(([k, n]) => `<button class="btn ${BS.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="bdeco" data-k="${k}" aria-pressed="${!!BS.deco[k]}">${BS.deco[k] ? '✓ ' : ''}${n}${boatOwns('bd:' + k) ? '' : ` · ${HOUSE_EDIT_PRICE} $`}</button>`).join('')}</div></div>`;
-    if (!(W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market)) h += '<small>Va au port d’une île pour voir ton bateau.</small>';
+    if (!(W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart)) h += '<small>Va au port d’une île pour voir ton bateau.</small>';
   } else if (panelOpen === 'boat') {
     title.textContent = 'Bateau — îles';
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#eaf6ff"><b style="flex:1;min-width:180px">⛵ ${boatStyle().name ? '« ' + esc(boatStyle().name) + ' »' : 'Ton bateau'}</b><button class="btn" data-act="boatdeco">Personnaliser le bateau</button></div>`;
     h += `<small>Le bateau (ou le dirigeable) relie les îles principales des ${Object.keys(UNIVERSES).length} univers et l’île du boss. Les mondes s’ouvrent avec les portails de chaque île.</small><div class="grid">`;
     for (const id of BOAT_DESTS) {
       const w = WORLDS[id], here = worldId === id, ok = S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos';
-      const sub = w.arena ? 'Île géante au décor chaotique' : w.market ? 'Marché : vends et achète des objets entre joueurs' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
+      const sub = w.depart ? 'Le point de départ des aventuriers' : w.arena ? 'Île géante au décor chaotique' : w.market ? 'Marché : vends et achète des objets entre joueurs' : w.baseIsle ? 'Ta base : coffre d’armes' : w.boss ? `Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? `Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
       h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? ' · niveau ' + w.req + ' requis' : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? 'Vous êtes ici' : 'Embarquer'}</button></div>`;
     }
     h += '</div>';
@@ -9836,7 +9857,7 @@ function renderPanel() {
     const sec = (name, items, note) => { items = items.filter(Boolean); return items.length ? `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>` : ''; };
     if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
     if (IS_ADMIN && !IS_ROOT) h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7d6"><b style="flex:1;min-width:180px">${IS_OWNER ? '👑 Tu es roi : tu as tous les pouvoirs de Gaspard.' : '🛡️ Tu es admin du jeu.'}</b><button class="btn alt" data-act="abdicate">Abandonner mes pouvoirs</button></div>`;
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(IS_OWNER ? [['Retirer les droits admin', '/unadmin_user '], ['Supprimer un compte', '/clear_compte ']] : []).concat(IS_ROOT ? [['👑 Nommer un roi (tous tes pouvoirs)', '/king '], ['Retirer un roi', '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Se téléporter sur un joueur', '/tp_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(IS_OWNER ? [['Retirer les droits admin', '/unadmin_user '], ['Supprimer un compte', '/clear_compte ']] : []).concat(IS_ROOT ? [['👑 Nommer un roi (tous tes pouvoirs)', '/king '], ['Retirer un roi', '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes test : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
       ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}` : '<b style="flex:1;min-width:180px">Commandes du joueur</b>'}
       ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
@@ -10257,7 +10278,7 @@ $('#panelBody').addEventListener('click', e => {
     if (panelOpen === 'cmds') { $('#panelBody').scrollTop = sc; toast(cmd, '#c9bfff'); }
     return;
   }
-  else if (a === 'sail') { travel(id, 'dock', 'Le bateau prend la mer…', null, 'voyage'); return; }
+  else if (a === 'sail') { const sw = WORLDS[id]; if (sw && S.level < (sw.req || 1) && !(S.unlockedCosmos && id === 'hub_cosmos')) { toast(`${sw.name} : niveau ${sw.req} requis`, '#ff9a8b'); return; } travel(id, 'dock', 'Le bateau prend la mer…', null, 'voyage'); return; }
   else if (a === 'soar') { soarSet(!player.soar); closePanel(); return; }
   else if (a === 'fly') { travel(id, 'center', `${mountObj.def.name} s’envole…`); return; }
   persist(); refreshHud(true); renderPanel();
@@ -10875,7 +10896,7 @@ function update(dt) {
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
     else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; player.glide = false; } }
   if (jumpHeld && !player.soar) tryJump();
-  const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
+  const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = W.interior ? R - 0.8 : R + 3.2; /* 1.84 : on peut marcher sur la plage */
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
@@ -11253,9 +11274,10 @@ const VERSIONS = [
   ['2.45', 'Personnage personnalisable gratuitement : couleurs de la peau, des cheveux, des yeux, du t-shirt, du pantalon, des manches et des mains (Profil et tenues, ou /personnage), avec des teintes de peau rapides, « Au hasard » et « Couleurs d’origine » — les autres joueurs voient tes couleurs'],
   ['2.46', '12 coiffures au choix pour ton personnage (courts, frange, mèche, hérissés, longs, queue de cheval, couettes, tresses, chignon, afro, crête, chauve) dans Profil et tenues — gratuites, visibles par les autres joueurs'],
   ['2.47', 'Tenue spéciale (Goku, Vegeta…) en tenue de base : choix dans Profil et tenues entre « Apparence de Goku » et « Mon apparence » — les pouvoirs et les transformations (T) restent dans les deux cas ; avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche'],
-  ['2.48', 'Multijoueur temps réel plus solide : sur le site en https, le jeu se connecte toujours de façon sécurisée (wss, port 443) au serveur temps réel, même si sa configuration annonce encore le port 80']
+  ['2.48', 'Multijoueur temps réel plus solide : sur le site en https, le jeu se connecte toujours de façon sécurisée (wss, port 443) au serveur temps réel, même si sa configuration annonce encore le port 80'],
+  ['2.49', 'Commande admin /tp_user Pseudo pour se téléporter sur un joueur · le Maître de l’arène, à l’entrée de l’Arène, pour miser à nouveau et refaire un combat · nouvelle « Île de départ » tout en haut de la liste du bateau, avec 3 pancartes · l’Île du Commerce demande maintenant le niveau 10']
 ];
-const GAME_VERSION = '2.48'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.49'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
