@@ -7731,7 +7731,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? 'définitivement' : 'jusqu’au ' + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', 'Infos', u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? b2('admmoney', '💰 Argent', u, '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? 'Rejoindre' : 'Session', u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', 'Kick', u) + (u.banned ? b2('admunban', 'Débannir', u, 'green') : b2('admban', 'Bannir', u, 'red'))}${gasp && u.pseudo !== 'Gaspard' ? b2('admdel', 'Supprimer', u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += '<small>Aucun compte ne correspond.</small>';
   return h;
@@ -9521,6 +9521,9 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'admload') { admLoad(); return; }
   else if (a === 'admjoin') { admJoin(b.dataset.p); return; }
   else if (a === 'admtp') { admTp(b.dataset.p); return; }
+  else if (a === 'admmoney') { // 2.28 : envoyer de l'argent (reçu tout de suite s'il joue, sinon à sa prochaine connexion)
+    const amt = prompt(`Combien d’argent donner à ${b.dataset.p} ? (ex. 5000, 2k, 1m)`, '1000'); if (!amt || !amt.trim()) return;
+    const msg = prompt('Message (facultatif) :', '') || ''; runCommand(`/argent_user ${b.dataset.p} ${amt.trim().replace(/\s+/g, '')} ${msg}`.trim()); setTimeout(admLoad, 1200); return; }
   else if (a === 'admfriend') { b.disabled = true; api('POST', '/mp/friends', {user: +b.dataset.id}).then(r => { toast(r.ok ? `Demande d’ami envoyée à ${b.dataset.p}` : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b'); mpLoadFriends(); if (!r.ok) b.disabled = false; else b.textContent = '✓ Envoyée'; }).catch(() => { b.disabled = false; }); return; }
   else if (a === 'admsort') { const k = b.dataset.k; if (ADM.sort === k) ADM.dir = -ADM.dir; else { ADM.sort = k; ADM.dir = k === 'pseudo' || k === 'id' ? 1 : -1; } renderPanel(); return; }
   else if (a === 'adminfo') { closePanel(); runCommand('/user ' + b.dataset.p); return; }
@@ -10510,9 +10513,10 @@ const VERSIONS = [
   ['2.24', 'Billard complet : 15 boules numérotées (pleines, rayées et la noire 8) · correction : les champs des panneaux (mot de passe, pseudo…) ne s’effacent plus pendant qu’on tape · /clear_compte Pseudo : Gaspard peut supprimer le compte d’un tricheur sans son mot de passe (le pseudo redevient libre)'],
   ['2.25', 'Administration : tableau de tous les comptes (/comptes ou Commandes → Administration) — recherche, tri par colonne, en ligne, niveau, argent, force, admin, banni, et boutons Infos, Kick, Bannir, Débannir, Supprimer (Gaspard) · sessions multijoueur limitées à 25 joueurs'],
   ['2.26', 'Tableau des comptes : boutons Rejoindre (aller dans la session du joueur et le retrouver) et + Ami (envoyer une demande d’ami)'],
-  ['2.27', 'Tableau des comptes : bouton ⚡ TP pour se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine) · la partie Administration (et le tableau) est en haut du panneau Commandes']
+  ['2.27', 'Tableau des comptes : bouton ⚡ TP pour se téléporter directement sur un joueur en ligne (même dans sa Base, sa maison ou sa mine) · la partie Administration (et le tableau) est en haut du panneau Commandes'],
+  ['2.28', 'Tableau des comptes : bouton 💰 Argent pour donner de l’argent à un joueur (montant comme 5000, 2k ou 1m, et un message facultatif)']
 ];
-const GAME_VERSION = '2.27'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.28'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
