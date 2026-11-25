@@ -400,6 +400,8 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/pusher/8.4.0/pusher.min.js"></script>
 <script>
 'use strict';
@@ -2086,7 +2088,96 @@ function makeCreatureHD(def) {
   return {g, anim, mats};
 }
 
+/* ===== animaux en vrais modèles 3D animés (Ultimate Animated Animal Pack de Quaternius, licence CC0) (2.12) =====
+   Les dragons, méduses et fantômes gardent leurs modèles. Le modèle se charge quand l'animal apparaît :
+   en attendant, l'ancien modèle s'affiche, puis il est remplacé. */
+const ANIMAL_MODELS = {
+  loup: {f: 'wolf'},
+  loupgivre: {f: 'wolf', tint: 0.55},
+  fennec: {f: 'fox'},
+  chameau: {f: 'alpaca', tint: 0.45},
+  pegase: {f: 'horse_white', wings: true, tint: 0.55},
+  licorne: {f: 'horse_white', horn: true, tint: 0.55},
+  cerfastral: {f: 'stag', tint: 0.5, glow: 0x2a1a6a},
+  chienmeca: {f: 'husky', tint: 0.85, metal: true},
+  chienenfer: {f: 'husky', tint: 0.7, glow: 0x3a0800}
+};
+const GLTF = {cache: {}, wait: {}, failed: {}};
+let ENEMY_KEY = null;
+function enemyKeyOf(def) { if (!ENEMY_KEY) { ENEMY_KEY = new Map(); Object.keys(ENEMIES).forEach(k => ENEMY_KEY.set(ENEMIES[k], k)); } return ENEMY_KEY.get(def); }
+function gltfGet(name, cb) {
+  if (GLTF.cache[name]) { cb(GLTF.cache[name]); return; }
+  if (GLTF.failed[name] || !THREE.GLTFLoader) return;
+  const w = GLTF.wait[name]; if (w) { w.push(cb); return; }
+  GLTF.wait[name] = [cb];
+  new THREE.GLTFLoader().load('/models/animals/' + name + '.gltf', g => {
+    g.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
+    g.H = size.y || 1; g.minY = box.min.y; g.midZ = (box.min.z + box.max.z) / 2;
+    GLTF.cache[name] = g; const list = GLTF.wait[name]; delete GLTF.wait[name]; list.forEach(f => { try { f(g); } catch (e) { console.warn(e); } });
+  }, undefined, () => { GLTF.failed[name] = true; delete GLTF.wait[name]; });
+}
+function makeAnimalCreature(def, spec) {
+  const g = new THREE.Group(), base = makeCreatureCore(def), mats = base.mats ? base.mats.slice() : [];
+  base.g.scale.setScalar(1); g.add(base.g); g.userData.seat = base.g.userData.seat;
+  let anim = base.anim, swapped = false;
+  const res = {g, mats, anim: (t, mv, fly) => anim(t, mv, fly)};
+  g.scale.setScalar(def.size);
+  gltfGet(spec.f, gl => {
+    if (swapped) return; swapped = true;
+    const inst = THREE.SkeletonUtils.clone(gl.scene), targetH = (def.h || 2) * 0.82 / (def.size || 1), k = targetH / gl.H;
+    const col = new THREE.Color(def.color), cl = new Map(), own = [];
+    inst.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      const one = m => { let c = cl.get(m); if (c) return c; c = m.clone(); cl.set(m, c);
+        if (spec.tint && !/eye/i.test(m.name || '')) c.color.lerp(col, spec.tint);
+        if (spec.metal) { c.metalness = 0.35; c.roughness = 0.35; }
+        if (spec.glow && c.emissive && !/eye/i.test(m.name || '')) c.emissive.setHex(spec.glow);
+        c.userData.baseE = (c.emissive || new THREE.Color(0)).clone(); if (c.emissive) own.push(c); return c; };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+    });
+    inst.scale.setScalar(k); inst.position.set(0, -gl.minY * k, -gl.midZ * k);
+    const holder = new THREE.Group(); holder.add(inst);
+    // ailes du pégase (plumes) et corne de la licorne
+    let wings = null;
+    if (spec.wings) {
+      const fm = new THREE.MeshStandardMaterial({color: 0xf4f9ff, roughness: 0.8, side: THREE.DoubleSide}); fm.userData.baseE = new THREE.Color(0); own.push(fm);
+      wings = [-1, 1].map(s2 => { const p = new THREE.Group(); p.position.set(s2 * 0.22, targetH * 0.58, 0.15); for (let f = 0; f < 7; f++) { const fe = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), fm); fe.scale.set(0.5 - f * 0.03, 0.04, 0.13); fe.position.set(s2 * (0.25 + f * 0.18), -f * 0.05, -f * 0.06); fe.rotation.y = s2 * (0.1 + f * 0.05); fe.castShadow = true; p.add(fe); } holder.add(p); return p; });
+    }
+    if (spec.horn) {
+      const head = inst.getObjectByName('Head');
+      if (head) { const hm = new THREE.MeshStandardMaterial({color: 0xffe6a8, emissive: 0x3a2a00, roughness: 0.3, metalness: 0.4}); hm.userData.baseE = hm.emissive.clone(); own.push(hm);
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.62, 10), hm); horn.geometry.translate(0, 0.31, 0); horn.userData.horn = true;
+        // en pose de repos : on vise le front (un peu devant et au-dessus de l'os de la tête), pointe vers l'avant et le haut
+        holder.updateMatrixWorld(true); const hw = head.getWorldPosition(new THREE.Vector3()), hq = head.getWorldQuaternion(new THREE.Quaternion()), hsc = head.getWorldScale(new THREE.Vector3());
+        const front = hw.clone().add(new THREE.Vector3(0, targetH * 0.1, targetH * 0.13)), dir = new THREE.Vector3(0, 0.8, 0.6).normalize();
+        head.add(horn); horn.position.copy(head.worldToLocal(front.clone()));
+        const qInv = hq.clone().invert(); horn.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().applyQuaternion(qInv)); horn.scale.setScalar(1 / hsc.x); g.userData.horn = horn; }
+    }
+    // animations du modèle : repos, marche, galop
+    const mixer = new THREE.AnimationMixer(inst), clip = names => { for (const n of names) { const c = THREE.AnimationClip.findByName(gl.animations, n); if (c) return mixer.clipAction(c); } return null; };
+    const act = {idle: clip(['Idle', 'Idle_2']), walk: clip(['Walk']), run: clip(['Gallop', 'Walk'])};
+    let cur = null, lastT = null; const lastP = new THREE.Vector3(), wp = new THREE.Vector3(); let spd = 0;
+    const play = a => { if (!a || a === cur) return; a.reset().fadeIn(0.25).play(); if (cur) cur.fadeOut(0.25); cur = a; };
+    play(act.idle);
+    g.remove(base.g); g.add(holder);
+    g.userData.seat = targetH * 0.6;
+    mats.length = 0; own.forEach(m => mats.push(m)); res.mats = mats;
+    anim = (t, mv, fly) => {
+      const dt = lastT == null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
+      g.getWorldPosition(wp); if (dt > 0) spd = spd * 0.8 + 0.2 * (wp.distanceTo(lastP) / dt); lastP.copy(wp);
+      play(fly ? act.run : spd > 4.5 ? act.run : (mv || spd > 0.4) ? act.walk : act.idle);
+      mixer.update(dt);
+      if (wings) { const fl = Math.sin(t * (mv || fly ? 8 : 2.5)) * (mv || fly ? 0.6 : 0.15) + 0.25; wings[0].rotation.z = fl; wings[1].rotation.z = -fl; }
+    };
+  });
+  return res;
+}
 function makeCreature(def) {
+  if (!def.plainAnimal) { const k = enemyKeyOf(def); if (k && ANIMAL_MODELS[k] && THREE.GLTFLoader && THREE.SkeletonUtils) return makeAnimalCreature(def, ANIMAL_MODELS[k]); }
+  return makeCreatureCore(def);
+}
+function makeCreatureCore(def) {
   if (def.shape === 'dragon' && !def.boss && !def.plainDragon) { const look = dragonLook(def); if (look) return makeDragonCreature(def, look); }
   if (!def.lowpoly && HQ()) return makeCreatureHD(def);
   const g = new THREE.Group(), c = def.color, dark = new THREE.Color(c).multiplyScalar(0.7).getHex();
@@ -9811,9 +9902,10 @@ const VERSIONS = [
   ['2.08', 'Administration : /unadmin_user pour retirer les droits admin, réservée à Gaspard'],
   ['2.09', 'Multijoueur : liste de tous les joueurs connectés à la session (niveau, île, ami, créateur), avec recherche et boutons Aller le voir, Inviter, + Ami'],
   ['2.10', 'Commandes test réservées aux admins : cachées (panneau Commandes, raccourcis du chat, /aide) et bloquées pour les autres joueurs'],
-  ['2.11', 'Administration : /argent_user Pseudo montant pour donner de l’argent à un joueur (reçu tout de suite, ou à sa prochaine connexion)']
+  ['2.11', 'Administration : /argent_user Pseudo montant pour donner de l’argent à un joueur (reçu tout de suite, ou à sa prochaine connexion)'],
+  ['2.12', 'Animaux refaits en vrais modèles 3D animés (marche, galop, repos) : loups, fennec, chameau, pégase (avec ailes), licorne (avec corne), cerf astral et chiens — modèles libres de Quaternius (CC0). Dragons, méduses et fantômes inchangés']
 ];
-const GAME_VERSION = '2.11'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.12'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
