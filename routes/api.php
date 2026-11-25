@@ -71,6 +71,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
             Route::get('/sessions', [MultiplayerController::class, 'sessions']);
             Route::post('/sessions', [MultiplayerController::class, 'create']);
             Route::post('/join', [MultiplayerController::class, 'join']);
+            Route::post('/session/visibility', [MultiplayerController::class, 'visibility']); // publique / privée
             Route::post('/chat', [MultiplayerController::class, 'chat']);
             Route::post('/invite', [MultiplayerController::class, 'invite']);
             Route::post('/arena/enter', [MultiplayerController::class, 'arenaEnter']);

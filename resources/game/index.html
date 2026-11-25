@@ -4715,6 +4715,7 @@ async function deleteAccount() {
   } catch (e) { err('Impossible de joindre le serveur. Réessaie.'); }
 }
 /* ---- panneau Multijoueur : session, code, joueurs, invitations ---- */
+setInterval(() => { if (panelOpen === 'mp' && MP.on && !document.hidden) mpLoadSessions(); }, 10000); // 2.43
 function openMpPanel() { openPanel('mp'); if (MP.on) { mpLoadSessions(); mpLoadFriends(); } else if (mkOnline()) mpStart().then(() => { mpLoadSessions(); mpLoadFriends(); }); }
 async function mpLoadSessions() { try { const r = await api('GET', '/mp/sessions'); if (r.ok) { MP.sessions = r.data.sessions; MP.session = r.data.current; if (panelOpen === 'mp') renderPanel(); } } catch (e) {} }
 function mpAfterSwitch(d) {
@@ -4772,9 +4773,15 @@ function mpPanel() {
   if (!mkOnline()) return '<small>Le multijoueur demande un <b>compte en ligne</b> : crée un compte (bouton Compte) pour jouer avec les autres.</small>';
   if (!MP.on || !MP.session) return '<small>Connexion au multijoueur…</small>';
   const s = MP.session, mm = n => `${Math.floor(n / 60)} min ${String(n % 60).padStart(2, '0')}`;
-  let h = `<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? 'session publique' : `privée, devient publique dans ${mm(s.public_in)}`}${s.owner ? ` · créée par ${esc(s.owner)}` : ''}</small>
+  let h = `<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? '🌍 <b>publique</b> : tout le monde la voit et peut la rejoindre' : '🔒 <b>privée</b> : on la rejoint seulement avec le code'}${s.owner ? ` · créée par ${esc(s.owner)}` : ''}</small>${s.is_owner ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ${s.public ? 'alt' : 'green'}" data-act="mpvis" data-pub="${s.public ? 0 : 1}" style="min-height:34px">${s.public ? '🔒 Rendre privée' : '🌍 Rendre publique'}</button></div>` : ''}
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:24px;font-weight:800;letter-spacing:3px">${esc(s.code)}</span><small>le code change dans ${mm(s.code_left)}</small><button class="btn green" data-act="mpshare">Partager le code</button></div></div>`;
   h += `<small>Connexion : ${RT.connected ? '⚡ temps réel (WebSocket)' : 'standard (synchronisation 4 fois par seconde)'}</small>`;
+  { // 2.43 : toutes les sessions publiques, que tout le monde peut rejoindre d'un bouton
+    const pub = (MP.sessions || []).filter(x => !x.mine);
+    h += `<div class="item" style="border-width:3px;background:#eafbe9"><div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>🌍 Sessions publiques (${pub.length})</b><button class="btn alt" data-act="mprefresh" style="min-height:32px;padding:0 10px">↻ Actualiser</button></div>`;
+    h += pub.length ? '<div class="grid">' + pub.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${x.online} / ${x.max} joueurs en ligne${x.owner ? ` · créée par ${esc(x.owner)}` : ''}</small><button class="btn green" data-act="mpjoinid" data-id="${x.id}" ${x.online >= x.max ? 'disabled' : ''}>${x.online >= x.max ? 'Pleine' : 'Rejoindre'}</button></div>`).join('') + '</div>' : '<small>Aucune autre session publique avec des joueurs en ce moment. Crée la tienne plus bas, ou rejoins un ami avec son code.</small>';
+    h += '</div>';
+  }
   h += mpPlayersListHtml();
   h += mpInboxHtml();
   if (MP.visit) h += `<div class="item" style="background:#fff7d6"><b>Tu es invité chez ${esc(MP.visit.pseudo)}</b><button class="btn" data-act="mphome">Rentrer chez moi</button></div>`;
@@ -4783,8 +4790,6 @@ function mpPanel() {
   h += mpFriendsHtml();
   h += `<b>Changer de session</b><small>Ta partie (niveau, objets, maison…) te suit dans n’importe quelle session.</small>
     <div class="row" style="gap:6px;flex-wrap:wrap"><input id="mpCode" maxlength="10" placeholder="CODE" autocomplete="off" autocapitalize="characters" value="${esc(MP.codeDraft || '')}" oninput="MP.codeDraft = this.value" data-enter="#mpJoinGo" style="width:120px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;text-transform:uppercase;padding:0 8px"><button class="btn" id="mpJoinGo" data-act="mpjoin">Rejoindre avec un code</button></div>`;
-  const pub = (MP.sessions || []).filter(x => !x.mine);
-  h += pub.length ? '<div class="grid">' + pub.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${x.online} / ${x.max} en ligne · publique</small><button class="btn" data-act="mpjoinid" data-id="${x.id}" ${x.online >= x.max ? 'disabled' : ''}>${x.online >= x.max ? 'Pleine' : 'Rejoindre'}</button></div>`).join('') + '</div>' : '<small>Aucune autre session publique pour le moment (une session devient publique 1 h après sa création).</small>';
   h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="mpName" maxlength="38" placeholder="Nom de la nouvelle session" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn violet" data-act="mpcreate">Créer une session</button></div>`;
   return h;
 }
@@ -4792,6 +4797,8 @@ function mpAct(a, b) {
   if (a === 'mpshare') mpShare();
   else if (a === 'mpjoin') { const c = ($('#mpCode').value || MP.codeDraft || '').trim(); if (!c) { toast('Tape le code de session de ton ami', '#ff9a8b'); return; } mpJoin({code: c}); }
   else if (a === 'mpjoinid') mpJoin({id: +b.dataset.id});
+  else if (a === 'mprefresh') { mpLoadSessions(); toast('Liste des sessions à jour', '#c9bfff'); }
+  else if (a === 'mpvis') { b.disabled = true; api('POST', '/mp/session/visibility', {public: b.dataset.pub === '1'}).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); b.disabled = false; return; } MP.session = r.data.session; toast(r.data.session.public ? '🌍 Ta session est publique : tout le monde peut la rejoindre' : '🔒 Ta session est privée : seulement avec le code', '#7ee0a1'); MP.panelSig = ''; renderPanel(); mpLoadSessions(); }).catch(() => { b.disabled = false; }); }
   else if (a === 'mpcreate') api('POST', '/mp/sessions', {name: ($('#mpName').value || '').trim() || undefined}).then(r => r.ok ? mpAfterSwitch(r.data) : toast(apiError(r.data), '#ff9a8b')).catch(() => {});
   else if (a === 'mpgoto') mpGoTo(+b.dataset.id);
   else if (a === 'mpinvite') api('POST', '/mp/invite', {to: +b.dataset.id, house: S.house}).then(r => toast(r.ok ? 'Invitation envoyée' : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b')).catch(() => {});
@@ -10061,7 +10068,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'relask' || a === 'relno') { relAsk = a === 'relask'; }
   else if (a === 'rel') { const sm2 = findMount(S.selMount); relAsk = false; if (sm2) releaseMount(sm2.uid, id); }
   else if (a === 'syncnow') { persist(); syncNow().then(ok => toast(ok ? 'Partie sauvegardée en ligne ✓' : (SYNC.error || 'Échec de la sauvegarde'), ok ? '#7ee0a1' : '#ff9a8b')); return; }
-  else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok','trbuy'].includes(a)) { mpAct(a, b); return; }
+  else if (/^(mp|ar|tr)/.test(a) && typeof mpAct === 'function' && ['mpshare','mpjoin','mpjoinid','mprefresh','mpvis','mpcreate','mpgoto','mpinvite','mpvisit','mpnoinv','mphome','arenter','arleave','trstand','tradd','trdel','troffer','trok','trbuy'].includes(a)) { mpAct(a, b); return; }
   else if (a === 'versions') { openPanel('versions'); return; }
   else if (a === 'forgetype' || a === 'forgemat') { const nmEl = $('#forgeName'); if (nmEl) FORGE.name = nmEl.value; FORGE[a === 'forgetype' ? 'type' : 'mat'] = id; renderPanel(); return; }
   else if (a === 'forgego') { FORGE.result = null; forgeStart(FORGE.type, FORGE.mat); FORGE.name = ''; return; }
@@ -11183,9 +11190,10 @@ const VERSIONS = [
   ['2.39', 'Tableau des comptes : bouton 🔑 Se connecter (Gaspard et les rois) pour entrer dans le compte d’un joueur sans son mot de passe, avec un bouton « Revenir à mon compte »'],
   ['2.40', 'Tableau des comptes classé par dernière connexion : les joueurs connectés tout en haut, puis du plus récent au plus ancien'],
   ['2.41', 'Deuxième tableau pour les admins : les joueurs invités (sans compte), avec leur numéro anonyme, niveau, argent, force, monde, appareil, temps de jeu et dernière visite — connectés tout en haut'],
-  ['2.42', 'Tutoriel au début du jeu pour les nouveaux comptes et la première partie en invité (se déplacer, sauter, attaquer, armes, portails, personnages, montures, menu, carte, îles) — à revoir dans Aide → « Revoir le tutoriel » ou avec /tuto']
+  ['2.42', 'Tutoriel au début du jeu pour les nouveaux comptes et la première partie en invité (se déplacer, sauter, attaquer, armes, portails, personnages, montures, menu, carte, îles) — à revoir dans Aide → « Revoir le tutoriel » ou avec /tuto'],
+  ['2.43', 'Sessions publiques : une session est publique dès sa création (avant, il fallait attendre 1 h) — dans Multijoueur, la liste « Sessions publiques » est tout en haut avec un bouton Rejoindre, et le créateur peut rendre sa session privée (code seulement) ou publique']
 ];
-const GAME_VERSION = '2.42'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.43'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

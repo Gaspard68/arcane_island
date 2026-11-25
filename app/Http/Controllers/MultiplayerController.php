@@ -68,7 +68,7 @@ class MultiplayerController extends Controller
             'code' => $this->newCode(),
             'code_expires_at' => now()->addMinutes(self::CODE_TTL_MIN),
             'owner_id' => $owner->id,
-            'public_at' => now()->addMinutes(self::PUBLIC_AFTER_MIN),
+            'public_at' => now(), // 2.43 : publique tout de suite (le créateur peut la rendre privée)
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -159,7 +159,7 @@ class MultiplayerController extends Controller
         $this->pruneEmptySessions();
         $mine = $this->sessionOf($me);
         $list = DB::table('mp_sessions')->where('public_at', '<=', now())->orderByDesc('id')->limit(100)->get()
-            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id])
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'online' => $this->onlineCount($s->id), 'max' => self::MAX_PLAYERS, 'mine' => (int) $s->id === (int) $mine->id, 'owner' => $s->owner_id ? DB::table('users')->where('id', $s->owner_id)->value('pseudo') : null])
             ->filter(fn ($x) => $x['online'] > 0 || $x['mine']) // pas de session vide dans la liste
             ->sortByDesc('online')->values()->take(30);
 
@@ -175,6 +175,20 @@ class MultiplayerController extends Controller
         $me->forceFill(['mp_session_id' => $s->id])->save();
 
         return response()->json(['session' => $this->sessionInfo($s, $me), 'market_returned' => $returned]);
+    }
+
+    /** 2.43 : le créateur rend sa session publique (tout le monde la voit et la rejoint) ou privée (avec le code seulement) */
+    public function visibility(Request $request): JsonResponse
+    {
+        $data = $request->validate(['public' => ['required', 'boolean']]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        if ((int) $s->owner_id !== (int) $me->id) {
+            return response()->json(['message' => 'Seul le créateur de la session peut la rendre publique ou privée.'], 403);
+        }
+        DB::table('mp_sessions')->where('id', $s->id)->update(['public_at' => $data['public'] ? now() : now()->addYears(10), 'updated_at' => now()]);
+
+        return response()->json(['session' => $this->sessionInfo(DB::table('mp_sessions')->find($s->id), $me)]);
     }
 
     public function join(Request $request): JsonResponse

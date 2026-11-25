@@ -37,7 +37,8 @@ class MultiplayerTest extends TestCase
         $b = $this->player('Bob');
         $s = $this->as($a)->postJson('/api/mp/hello')->assertOk()->json('session');
         $this->assertSame('Session de Alice', $s['name']);
-        $this->assertFalse($s['public']);
+        $this->assertTrue($s['public']); // 2.43 : publique tout de suite
+        $this->as($a)->postJson('/api/mp/session/visibility', ['public' => false])->assertOk()->assertJsonPath('session.public', false); // Alice la rend privée
         $this->assertSame(6, strlen($s['code']));
 
         // une session privée ne se rejoint qu'avec son code
@@ -63,10 +64,18 @@ class MultiplayerTest extends TestCase
         $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertStatus(404);
         $this->travel(-32)->minutes();
 
-        // publique au bout d'une heure
-        $this->travel(61)->minutes();
-        $this->sync($a, 'plaines'); // Alice est là : la session n'est pas vide
-        $this->as($a)->getJson('/api/mp/sessions')->assertJsonPath('current.public', true)->assertJsonPath('sessions.0.id', $s['id']);
+        // privée : elle n'apparaît pas dans la liste ; rendue publique, tout le monde la voit et la rejoint d'un bouton
+        $c = $this->player('Chloe');
+        $this->sync($a, 'plaines');
+        $this->as($c)->getJson('/api/mp/sessions')->assertJsonMissing(['id' => $s['id'], 'mine' => false]);
+        $this->as($c)->postJson('/api/mp/session/visibility', ['public' => true])->assertOk(); // sa propre session
+        $codeA = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $codeA])->assertOk();
+        $this->as($b)->postJson('/api/mp/session/visibility', ['public' => true])->assertStatus(403); // Bob est dans la session d'Alice : il ne l'a pas créée
+        $this->as($a)->postJson('/api/mp/session/visibility', ['public' => true])->assertOk()->assertJsonPath('session.public', true);
+        $this->sync($a, 'plaines');
+        $this->as($c)->getJson('/api/mp/sessions')->assertJsonFragment(['id' => $s['id'], 'name' => 'Session de Alice', 'owner' => 'Alice']);
+        $this->as($c)->postJson('/api/mp/join', ['id' => $s['id']])->assertOk()->assertJsonPath('session.id', $s['id']);
     }
 
     public function test_table_d_echange_de_la_base(): void
