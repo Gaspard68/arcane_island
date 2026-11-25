@@ -1476,12 +1476,13 @@ function visitRestore() {
 /* 2.52 : prise en main par un roi — SPEC_ON : le roi regarde (sa partie est mise de côté, rien n'est sauvegardé) ;
    SPEC_LOCAL : le roi rejoue un bouton chez lui pour voir le résultat (pas d'appel au serveur, pas de voyage) ;
    REMOTE_EXEC : le jeu du joueur observé exécute un ordre du roi (aucune fenêtre ne s'ouvre, aucun message) */
-var SPEC_ON = false, SPEC_LOCAL = false, REMOTE_EXEC = false;
+var SPEC_ON = false, SPEC_LOCAL = false, REMOTE_EXEC = false, GEDIT = null;
 function persist() {
   if (!S || SPEC_ON) return;
   S._t = Date.now(); visitSave();
   // compte en ligne : copie sur cet appareil + envoi au serveur (regroupé toutes les quelques secondes)
   if (online && account) { saveJSON(cacheKey(account), {save: S, t: S._t}); scheduleSync(); return; }
+  if (GEDIT) { GEDIT.save = S; saveJSON(GEDIT_KEY, GEDIT); return; } // 2.64 : un admin joue la partie d'un invité
   if (account) { const a = loadJSON(ACC_KEY, {}); if (a[account]) { a[account].save = S; saveJSON(ACC_KEY, a); } }
   else saveJSON(GUEST_KEY, S);
 }
@@ -1542,6 +1543,38 @@ async function impLogin(pseudo) {
   try { if (typeof mpStop === 'function') mpStop(); await syncNow(true); } catch (e) {}
   saveJSON(IMP_KEY, {token: session.token, pseudo: session.pseudo, as: r.data.pseudo});
   setSession(r.data.token, r.data.pseudo); location.reload();
+}
+/* 2.64 : Gaspard (ou un roi) ouvre la partie d'un invité, joue avec, puis la lui renvoie */
+var GEDIT_KEY = 'arcaneIsles.guestEdit.v1';
+const admIsGuest = who => /^Invité #\d+$/.test(who || '');
+const admGiftUrl = who => { const m = /^Invité #(\d+)$/.exec(who || ''); return m ? `/admin/guests/${m[1]}/gift` : `/admin/user/${encodeURIComponent(who)}/money`; };
+async function geditOpen(n) {
+  if (!IS_OWNER) { toast('Réservé à Gaspard et aux rois', '#ff9a8b'); return; }
+  if (loadJSON(IMP_KEY, null)) { toast('Reviens d’abord sur ton compte', '#ff9a8b'); return; }
+  const r = await api('GET', `/admin/guests/${n}/save`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+  if (!confirm(`Ouvrir la partie de l’Invité #${n} ? Tu joues avec sa partie. Quand tu as fini, « Renvoyer » la lui rend : son jeu la reprend en moins de 20 secondes (s’il joue pendant ce temps, ce qu’il fait sera remplacé).`)) return;
+  try { persist(); if (typeof mpStop === 'function') mpStop(); await syncNow(true); } catch (e) {}
+  saveJSON(GEDIT_KEY, {n: +n, save: r.data.save}); location.reload();
+}
+function geditBoot() {
+  const ge = loadJSON(GEDIT_KEY, null);
+  if (!ge || !ge.save || !session || !session.token) { if (ge) try { localStorage.removeItem(GEDIT_KEY); } catch (e) {} return false; }
+  GEDIT = ge; online = false; startGame(null, ge.save); $('#pname').textContent = `Invité #${ge.n}`;
+  log(`🔑 Tu joues la partie de l’Invité #${ge.n}. Bouton « Renvoyer » en bas quand tu as fini.`, '#c9bfff'); geditBanner(); return true;
+}
+function geditBanner() {
+  let el = document.getElementById('geditBar'); if (!GEDIT) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'geditBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#f0ecff;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:6px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
+  el.innerHTML = `<span>🔑 Partie de <b>l’Invité #${GEDIT.n}</b></span><button class="btn green" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="geditSend()" title="Lui rendre sa partie modifiée et revenir sur ton compte">✅ Renvoyer</button><button class="btn alt" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="geditCancel()" title="Revenir sur ton compte sans rien changer chez lui">✖ Annuler</button>`;
+}
+async function geditSend() {
+  if (!GEDIT || !S) return; S._t = Date.now();
+  const r = await api('POST', `/admin/guests/${GEDIT.n}/save`, {save: S}); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+  try { localStorage.removeItem(GEDIT_KEY); } catch (e) {} running = false; GEDIT = null; location.reload();
+}
+function geditCancel() {
+  if (!GEDIT || !confirm('Revenir sur ton compte sans renvoyer la partie ? Rien ne changera chez l’invité.')) return;
+  try { localStorage.removeItem(GEDIT_KEY); } catch (e) {} running = false; GEDIT = null; location.reload();
 }
 function setSession(token, pseudo) { session = token ? {token, pseudo} : null; if (session) saveJSON(SESSION_KEY, session); else try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 // garde la plus récente entre la sauvegarde du serveur et la copie de cet appareil
@@ -4098,19 +4131,24 @@ async function giftClaim() {
   if (GIFT_BUSY || !online || !session || !session.token || !S || SPEC_ON) return; GIFT_BUSY = true;
   try {
     const r = await api('POST', '/gifts/claim');
-    const gg = r.ok ? r.data.gold || 0 : 0, pw = r.ok ? r.data.power || 0 : 0, its = r.ok ? (r.data.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout') && (it.kind !== 'mount' || MOUNTS[it.key])) : [];
-    if (gg > 0 || pw > 0 || its.length) {
-      S.gold = Math.round((S.gold + gg) * 100) / 100; S.power += pw; its.forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1)); persist(); syncNow(true); refreshHud(true); sfx(its.length ? 'item' : 'coin');
-      const by = [...new Set(r.data.gifts.map(g => g.from))].join(', '), notes = r.data.gifts.map(g => g.note).filter(Boolean), what = [gg ? `${fmt(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => it.kind === 'level' ? `${it.qty} niveau${it.qty > 1 ? 'x' : ''}` : `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
-      const ico = its.length && !gg && !pw ? (its.every(it => it.kind === 'outfit') ? '👕' : its.every(it => it.kind === 'level') ? '⭐' : its.every(it => it.kind === 'mount') ? '🐾' : '⚔️') : pw && !gg ? '💪' : '💰';
-      if (its.some(it => it.kind === 'level') && W && W.hub) buildWorld(worldId); // de nouveaux portails peuvent s'ouvrir
-      if (its.some(it => it.kind === 'outfit')) log('Tes nouvelles tenues t’attendent dans /tenues.', '#c9bfff');
-      toast(`${ico} ${by} t’a envoyé ${what} !`, '#ffc933');
-      log(`${ico} ${by} t’a envoyé ${what}${notes.length ? ' — « ' + notes.join(' » · « ') + ' »' : ''}`, '#ffc933');
-      if (gg) dmgNum(player.pos, `+${fmt(gg)} $`, '#ffc933', 2.6); if (pw) dmgNum(player.pos, `+${fmt(pw)} force`, '#ff9a6b', 3.1);
-    }
+    if (r.ok) giftApply(r.data);
   } catch (e) {}
   GIFT_BUSY = false;
+}
+// 2.64 : applique les cadeaux reçus (compte en ligne ou invité)
+function giftApply(d) {
+  if (!d || !S) return;
+  const gg = d.gold || 0, pw = d.power || 0, its = (d.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout') && (it.kind !== 'mount' || MOUNTS[it.key]));
+  if (gg > 0 || pw > 0 || its.length) {
+    S.gold = Math.round((S.gold + gg) * 100) / 100; S.power += pw; its.forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1)); persist(); syncNow(true); refreshHud(true); sfx(its.length ? 'item' : 'coin');
+    const by = [...new Set((d.gifts || []).map(g => g.from))].join(', '), notes = (d.gifts || []).map(g => g.note).filter(Boolean), what = [gg ? `${fmt(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => it.kind === 'level' ? `${it.qty} niveau${it.qty > 1 ? 'x' : ''}` : `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
+    const ico = its.length && !gg && !pw ? (its.every(it => it.kind === 'outfit') ? '👕' : its.every(it => it.kind === 'level') ? '⭐' : its.every(it => it.kind === 'mount') ? '🐾' : '⚔️') : pw && !gg ? '💪' : '💰';
+    if (its.some(it => it.kind === 'level') && W && W.hub) buildWorld(worldId); // de nouveaux portails peuvent s'ouvrir
+    if (its.some(it => it.kind === 'outfit')) log('Tes nouvelles tenues t’attendent dans /tenues.', '#c9bfff');
+    toast(`${ico} ${by} t’a envoyé ${what} !`, '#ffc933');
+    log(`${ico} ${by} t’a envoyé ${what}${notes.length ? ' — « ' + notes.join(' » · « ') + ' »' : ''}`, '#ffc933');
+    if (gg) dmgNum(player.pos, `+${fmt(gg)} $`, '#ffc933', 2.6); if (pw) dmgNum(player.pos, `+${fmt(pw)} force`, '#ff9a6b', 3.1);
+  }
 }
 function mpOnSync(d) {
   if (d && d.gift) giftClaim();
@@ -8441,7 +8479,7 @@ function admPanel() {
   // 2.41 : deuxième tableau — les joueurs invités (sans compte), connectés en haut puis du plus récent au plus ancien
   const G = (ADM.guests || []).slice().sort((a, b) => (b.online - a.online) || String(b.last_seen || '').localeCompare(String(a.last_seen || '')));
   const gOn = G.filter(g => g.online).length, dur = s2 => s2 < 60 ? '< 1 min' : s2 < 3600 ? `${Math.round(s2 / 60)} min` : `${Math.floor(s2 / 3600)} h ${String(Math.round(s2 % 3600 / 60)).padStart(2, '0')}`;
-  h += `<h3 style="margin:14px 0 2px">👤 Joueurs invités (sans compte)</h3><small><b>${ADM.gTotal || 0}</b> invité${(ADM.gTotal || 0) > 1 ? 's' : ''} · <b>${gOn}</b> en train de jouer. Ils jouent sans compte : leur partie n’existe que sur leur appareil, on ne peut donc ni leur envoyer d’objets ni les bannir. Chacun a un numéro anonyme.</small>`;
+  h += `<h3 style="margin:14px 0 2px">👤 Joueurs invités (sans compte)</h3><small><b>${ADM.gTotal || 0}</b> invité${(ADM.gTotal || 0) > 1 ? 's' : ''} · <b>${gOn}</b> en train de jouer. Ils jouent sans compte (chacun a un numéro anonyme) : leur jeu reçoit tes cadeaux dans les 20 secondes s’ils jouent, sinon à leur prochain passage.${IS_OWNER ? ' 🔑 Ouvrir sa partie : tu joues avec, puis tu la lui renvoies.' : ''}</small>`;
   if (!ADM.guests) h += '<small>Chargement…</small>';
   else if (!G.length) h += '<small>Aucun joueur invité pour l’instant.</small>';
   else h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">` // 2.63 : une carte par invité (tout est visible, même sur téléphone)
@@ -8449,6 +8487,7 @@ function admPanel() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:14px">👤 Invité #${g.n}</b><span>${g.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : 'vu ' + ago(g.last_seen)}</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px"><span>⭐ Niv. <b>${fmt(g.level || 1)}</b></span><span>💰 <b>${fmtG(g.gold || 0)} $</b></span><span>💪 <b>${fmt(g.power || 0)}</b></span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px;color:#4a5068"><span>🗺️ ${g.world && WORLDS[g.world] ? esc(WORLDS[g.world].name) : esc(g.world || '—')}</span><span>${g.device === 'mobile' ? '📱 mobile' : g.device === 'pc' ? '💻 PC' : '—'}</span><span>⏱️ ${dur(g.playtime || 0)} de jeu</span><span>📅 depuis le ${g.created_at ? new Date(g.created_at).toLocaleDateString('fr-FR') : '—'}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${[['admmoney', '💰 Argent'], ['admpower', '💪 Force'], ['admweapon', '⚔️ Arme'], ['admoutfit', '👕 Tenue'], ['admlevel', '⭐ Niveaux'], ['admanimal', '🐾 Animal']].map(([k, l]) => `<button class="btn" data-act="${k}" data-p="Invité #${g.n}" style="padding:2px 8px;font-size:12px;min-height:30px">${l}</button>`).join('')}${IS_OWNER ? `<button class="btn violet" data-act="admguestopen" data-id="${g.n}" ${g.has_save ? '' : 'disabled title="Sa partie n’a pas encore été envoyée (il doit avoir la version 2.64)"'} style="padding:2px 8px;font-size:12px;min-height:30px">🔑 Ouvrir sa partie</button>` : ''}</div>
     </div>`).join('') + `</div>`;
   return h;
 }
@@ -10470,14 +10509,14 @@ function panelAct(b) {
   else if (a === 'admtp') { admTp(b.dataset.p); return; }
   else if (a === 'admlevel') { // 2.53 : donner des niveaux
     const n = Math.floor(+(prompt(`Combien de niveaux donner à ${b.dataset.p} ? (1 à 100)`, '5') || 0)); if (!(n >= 1)) return; if (n > 100) { toast('100 niveaux maximum à la fois', '#ff9a8b'); return; }
-    api('POST', `/admin/user/${encodeURIComponent(b.dataset.p)}/money`, {items: [{kind: 'level', key: 'niveau', qty: n}]}).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } toast(`⭐ +${n} niveau${n > 1 ? 'x' : ''} pour ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1'); log(`⭐ +${n} niveau${n > 1 ? 'x' : ''} envoyé${n > 1 ? 's' : ''} à ${r.data.pseudo}`, '#7ee0a1'); setTimeout(admLoad, 1500); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
+    api('POST', admGiftUrl(b.dataset.p), {items: [{kind: 'level', key: 'niveau', qty: n}]}).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } toast(`⭐ +${n} niveau${n > 1 ? 'x' : ''} pour ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1'); log(`⭐ +${n} niveau${n > 1 ? 'x' : ''} envoyé${n > 1 ? 's' : ''} à ${r.data.pseudo}`, '#7ee0a1'); setTimeout(admLoad, 1500); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
     return; }
   else if (a === 'admanimal') { ADM.animal = b.dataset.p; ADM.give = null; ADM.outfit = null; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
   else if (a === 'admanimalno') { ADM.animal = null; renderPanel(); return; }
   else if (a === 'admanimalgo') {
     const who = ADM.animal, k = ($('#admGA') || {}).value || ADM.gA, q = Math.max(1, Math.min(20, Math.floor(+(($('#admGAQ') || {}).value || ADM.gAQ)))), msg = (($('#admAM') || {}).value || '').trim();
     if (!who || !MOUNTS[k]) return; b.disabled = true;
-    api('POST', `/admin/user/${encodeURIComponent(who)}/money`, {items: [{kind: 'mount', key: k, qty: q}], note: msg || undefined}).then(r => {
+    api('POST', admGiftUrl(who), {items: [{kind: 'mount', key: k, qty: q}], note: msg || undefined}).then(r => {
       if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); b.disabled = false; return; }
       toast(`🐾 ${q > 1 ? q + ' × ' : ''}${MOUNTS[k].name} offert${q > 1 ? 's' : ''} à ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1');
       log(`🐾 ${q > 1 ? q + ' × ' : ''}${MOUNTS[k].name} offert${q > 1 ? 's' : ''} à ${r.data.pseudo}`, '#7ee0a1'); ADM.animal = null; ADM.gMsg = ''; renderPanel();
@@ -10489,7 +10528,7 @@ function panelAct(b) {
     const who = ADM.outfit, k = ($('#admGO') || {}).value || ADM.gO, msg = (($('#admOM') || {}).value || '').trim();
     if (!who || (k !== 'tout' && !OUTFITS[k])) return; b.disabled = true;
     const nm = k === 'tout' ? 'Toutes les tenues' : OUTFITS[k].name;
-    api('POST', `/admin/user/${encodeURIComponent(who)}/money`, {items: [{kind: 'outfit', key: k, qty: 1}], note: msg || undefined}).then(r => {
+    api('POST', admGiftUrl(who), {items: [{kind: 'outfit', key: k, qty: 1}], note: msg || undefined}).then(r => {
       if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); b.disabled = false; return; }
       toast(`👕 ${nm} offert${k === 'tout' ? 'es' : 'e'} à ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1');
       log(`👕 ${nm} offert${k === 'tout' ? 'es' : 'e'} à ${r.data.pseudo}`, '#7ee0a1');
@@ -10501,13 +10540,21 @@ function panelAct(b) {
   else if (a === 'admgivego') {
     const who = ADM.give, id = ($('#admGW') || {}).value || ADM.gW, lv = +(($('#admGL') || {}).value || ADM.gL), qty = Math.max(1, Math.min(100, Math.floor(+(($('#admGQ') || {}).value || ADM.gQ)))), msg = (($('#admGM') || {}).value || '').trim();
     if (!who || !WEAPONS[id]) return; b.disabled = true;
-    api('POST', `/admin/user/${encodeURIComponent(who)}/money`, {items: [{kind: 'weapon', key: id, level: lv, qty}], note: msg || undefined}).then(r => {
+    api('POST', admGiftUrl(who), {items: [{kind: 'weapon', key: id, level: lv, qty}], note: msg || undefined}).then(r => {
       if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); b.disabled = false; return; }
       toast(`${qty > 1 ? qty + ' × ' : ''}${WEAPONS[id].name} niv ${lv} envoyé${qty > 1 ? 's' : ''} à ${r.data.pseudo}${r.data.online ? '' : ' (à sa prochaine connexion)'}`, '#7ee0a1');
       log(`⚔️ ${qty > 1 ? qty + ' × ' : ''}${WEAPONS[id].name} niv ${lv} envoyé${qty > 1 ? 's' : ''} à ${r.data.pseudo}`, '#7ee0a1');
       ADM.give = null; ADM.gMsg = ''; renderPanel();
     }).catch(() => { b.disabled = false; toast('Impossible de joindre le serveur', '#ff9a8b'); });
     return; }
+  else if ((a === 'admpower' || a === 'admmoney') && admIsGuest(b.dataset.p)) { // 2.64 : argent ou force pour un invité
+    const pw = a === 'admpower', amt = prompt(`Combien ${pw ? 'de force' : 'd’argent'} donner à l’${b.dataset.p} ? (ex. 500, 2k, 1m)`, pw ? '100' : '1000'); if (!amt || !amt.trim()) return;
+    const m = norm(amt).replace(/[\s.]/g, '').replace(',', '.').match(/^(\d+(?:\.\d+)?)(k|m|md)?\$?$/), v = m ? Math.round(+m[1] * ({k: 1e3, m: 1e6, md: 1e9}[m[2]] || 1)) : 0;
+    if (!(v >= 1)) { toast('Montant invalide', '#ff9a8b'); return; }
+    const msg = prompt('Message (facultatif) :', '') || '';
+    api('POST', admGiftUrl(b.dataset.p), pw ? {power: v, note: msg.trim() || undefined} : {gold: v, note: msg.trim() || undefined}).then(r => { if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } const w = pw ? `${fmt(v)} de force` : `${fmt(v)} $`; toast(`${pw ? '💪' : '💰'} ${w} envoyés à l’${r.data.pseudo}${r.data.online ? '' : ' (à son prochain passage)'}`, '#7ee0a1'); log(`${pw ? '💪' : '💰'} ${w} envoyés à l’${r.data.pseudo}`, '#7ee0a1'); }).catch(() => toast('Impossible de joindre le serveur', '#ff9a8b'));
+    return; }
+  else if (a === 'admguestopen') { geditOpen(b.dataset.id); return; }
   else if (a === 'admpower') { // 2.29 : envoyer de la force
     const amt = prompt(`Combien de force donner à ${b.dataset.p} ? (ex. 500, 2k)`, '100'); if (!amt || !amt.trim()) return;
     const msg = prompt('Message (facultatif) :', '') || ''; runCommand(`/force_user ${b.dataset.p} ${amt.trim().replace(/\s+/g, '')} ${msg}`.trim()); setTimeout(admLoad, 1200); return; }
@@ -11559,9 +11606,10 @@ const VERSIONS = [
   ['2.60', 'Mode spectateur des rois : le roi peut aussi déplacer le joueur observé (clavier ou joystick, et tourner en 1re personne), et voit exactement son écran — ses barres de vie et de mana en direct, ses messages et ses fenêtres'],
   ['2.61', 'Île de départ : on ne traverse plus les grands panneaux des classements'],
   ['2.62', 'Île de départ : les grands panneaux sont remis bien droits, poteaux derrière le tableau, bien espacés (ils ne se chevauchent plus)'],
-  ['2.63', 'Tableau des comptes : les joueurs invités s’affichent en cartes, avec toutes leurs infos visibles, même sur téléphone (avant, des colonnes étaient coupées)']
+  ['2.63', 'Tableau des comptes : les joueurs invités s’affichent en cartes, avec toutes leurs infos visibles, même sur téléphone (avant, des colonnes étaient coupées)'],
+  ['2.64', 'Tableau des invités : envoyer de l’argent, de la force, une arme, une tenue, des niveaux ou un animal à un joueur invité, et (Gaspard et les rois) ouvrir sa partie pour jouer avec, puis la lui renvoyer']
 ];
-const GAME_VERSION = '2.63'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.64'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11600,6 +11648,7 @@ setTimeout(async function resumeAfterUpdate() {
   if (r && Date.now() - r.t > 5 * 60 * 1000) r = null;
   // compte en ligne mémorisé sur cet appareil : connexion automatique
   let started = false;
+  if (geditBoot()) return; // 2.64
   if (ONLINE && session) { const b = $('#loginGo'); b.disabled = true; b.textContent = 'Connexion…'; started = await autoLogin(); b.disabled = false; setTab(loginMode); }
   if (!r) return;
   if (!started) {
@@ -11640,11 +11689,27 @@ $('#guestGo').onclick = () => { online = false; const first = !loadJSON(GUEST_KE
 /* 2.41 : un joueur invité se signale (numéro anonyme, niveau, argent, force, monde) toutes les minutes, pour le tableau des invités des admins */
 const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
 function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
+const GP = {t: -1, busy: false};
 function guestPing() {
-  if (!ONLINE || account || !running || !S || document.hidden) return;
-  fetch('/api/guest/ping', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc'})}).catch(() => {});
+  if (!ONLINE || account || GEDIT || !running || !S || document.hidden || GP.busy) return;
+  const body = {key: guestId(), level: S.level, gold: Math.max(0, S.gold || 0), power: Math.max(0, Math.floor(S.power || 0)), world: worldId || null, device: IS_TOUCH ? 'mobile' : 'pc'}, t = S._t || 0;
+  if (t !== GP.t) body.save = S; // 2.64 : copie de sa partie (seulement si elle a changé), pour que les admins puissent l'ouvrir
+  GP.busy = true;
+  fetch('/api/guest/ping', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify(body)})
+    .then(r => r.ok ? r.json() : null).then(d => {
+      GP.busy = false; if (!d) return; if (body.save) GP.t = t;
+      if (account || GEDIT || !running) return;
+      if (d.replace && d.replace.save) guestReplace(d.replace);
+      if (d.gifts) giftApply(d.gifts);
+    }).catch(() => { GP.busy = false; });
 }
-setInterval(guestPing, 60000);
+// 2.64 : un admin a modifié ma partie : je la reprends
+function guestReplace(rp) {
+  try { closePanel(); } catch (e) {}
+  startGame(null, rp.save); persist(); GP.t = S._t; sfx('item');
+  toast(`🔑 ${rp.by || 'Un admin'} a modifié ta partie !`, '#c9bfff'); log(`🔑 ${rp.by || 'Un admin'} a modifié ta partie.`, '#c9bfff');
+}
+setInterval(guestPing, 20000);
 $('#logout').onclick = async () => { persist(); if (online) await onlineLogout(); running = false; $('#envWarn').style.display = 'none'; setRiding(false); closePanel(); $('#hud').style.display = 'none'; $('#login').style.display = 'flex'; clearLabels(); };
 /* =========================================================
    PROFIL : photos du personnage dans chaque tenue du jeu

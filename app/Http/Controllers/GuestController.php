@@ -18,6 +18,7 @@ class GuestController extends Controller
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000000'],
             'world' => ['nullable', 'string', 'max:60'],
             'device' => ['nullable', 'in:pc,mobile'],
+            'save' => ['nullable', 'array'], // 2.64 : copie de sa partie, pour que les admins puissent l'ouvrir
         ]);
         $now = now();
         $g = DB::table('guests')->where('key', $data['key'])->first();
@@ -25,6 +26,13 @@ class GuestController extends Controller
             'level' => (int) ($data['level'] ?? 1), 'gold' => (float) ($data['gold'] ?? 0), 'power' => (int) ($data['power'] ?? 0),
             'world' => $data['world'] ?? null, 'device' => $data['device'] ?? null, 'last_seen_at' => $now, 'updated_at' => $now,
         ];
+        if (! empty($data['save'])) {
+            $json = json_encode($data['save']);
+            if ($json !== false && strlen($json) <= 600_000) {
+                $fields['save'] = $json;
+                $fields['save_at'] = $now;
+            }
+        }
         if ($g) {
             // temps de jeu : on compte l'écart depuis le dernier signal (au plus 2 minutes, sinon c'était une pause)
             $gap = $g->last_seen_at ? $now->getTimestamp() - strtotime($g->last_seen_at) : 0;
@@ -38,6 +46,32 @@ class GuestController extends Controller
             }
         }
 
-        return response()->json(['ok' => true, 'n' => $id]);
+        // 2.64 : cadeaux des admins et partie modifiée par un admin (une seule fois)
+        return DB::transaction(function () use ($id) {
+            $gifts = DB::table('guest_gifts')->where('guest_id', $id)->whereNull('claimed_at')->lockForUpdate()->get();
+            if ($gifts->isNotEmpty()) {
+                DB::table('guest_gifts')->whereIn('id', $gifts->pluck('id'))->update(['claimed_at' => now(), 'updated_at' => now()]);
+            }
+            $row = DB::table('guests')->where('id', $id)->lockForUpdate()->first(['pending_save', 'pending_by']);
+            $replace = null;
+            if ($row && $row->pending_save) {
+                $replace = ['save' => json_decode($row->pending_save, true), 'by' => $row->pending_by];
+                DB::table('guests')->where('id', $id)->update(['pending_save' => null, 'pending_by' => null]);
+            }
+            $out = ['ok' => true, 'n' => $id];
+            if ($gifts->isNotEmpty()) {
+                $out['gifts'] = [
+                    'gold' => (int) $gifts->sum('gold'),
+                    'power' => (int) $gifts->sum('power'),
+                    'items' => $gifts->flatMap(fn ($g) => $g->items ? json_decode($g->items, true) : [])->values(),
+                    'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) $g->power, 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
+                ];
+            }
+            if ($replace) {
+                $out['replace'] = $replace;
+            }
+
+            return response()->json($out);
+        });
     }
 }

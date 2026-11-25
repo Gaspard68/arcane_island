@@ -169,6 +169,69 @@ class AdminController extends Controller
     public function giveMoney(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
+        [$data, $items] = $this->giftData($request);
+        if ($data['gold'] + $data['power'] < 1 && ! $items) {
+            return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
+        }
+        $u = $this->find($pseudo);
+        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::player($u->id, 'poke', ['what' => 'gift']);
+        $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'online' => $online]);
+    }
+
+    /** 2.64 : un cadeau pour un invité (son jeu le reçoit à son prochain signal, toutes les 20 s) */
+    public function giveGuest(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        [$data, $items] = $this->giftData($request);
+        if ($data['gold'] + $data['power'] < 1 && ! $items) {
+            return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
+        }
+        $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
+        DB::table('guest_gifts')->insert(['guest_id' => $g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        $online = $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150));
+
+        return response()->json(['ok' => true, 'pseudo' => 'Invité #'.$g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'online' => $online]);
+    }
+
+    /** 2.64 : la dernière copie de la partie d'un invité (Gaspard et les rois) */
+    public function guestSave(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
+        if (! $g->save) {
+            return response()->json(['message' => 'Sa partie n’a pas encore été envoyée : il doit relancer le jeu (version 2.64 ou plus).'], 404);
+        }
+
+        return response()->json(['n' => $g->id, 'save' => json_decode($g->save, true), 'save_at' => $g->save_at ? \Illuminate\Support\Carbon::parse($g->save_at)->toIso8601String() : null]);
+    }
+
+    /** 2.64 : renvoyer la partie modifiée à l'invité (son jeu la reprend au prochain signal) */
+    public function guestSetSave(Request $request, int $n): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $data = $request->validate(['save' => ['required', 'array']]);
+        $json = json_encode($data['save']);
+        if ($json === false || strlen($json) > 600_000) {
+            return response()->json(['message' => 'Partie trop grosse.'], 422);
+        }
+        $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
+        DB::table('guests')->where('id', $g->id)->update(['pending_save' => $json, 'pending_by' => $me->pseudo, 'save' => $json, 'save_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** validation commune des cadeaux (comptes et invités) */
+    private function giftData(Request $request): array
+    {
         $data = $request->validate([
             'gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
@@ -182,15 +245,8 @@ class AdminController extends Controller
         $items = array_values(array_map(fn ($i) => ['kind' => $i['kind'], 'key' => $i['key'], 'level' => (int) ($i['level'] ?? 1), 'qty' => (int) $i['qty']], $data['items'] ?? []));
         $data['gold'] = (int) ($data['gold'] ?? 0);
         $data['power'] = (int) ($data['power'] ?? 0);
-        if ($data['gold'] + $data['power'] < 1 && ! $items) {
-            return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
-        }
-        $u = $this->find($pseudo);
-        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
-        Realtime::player($u->id, 'poke', ['what' => 'gift']);
-        $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
 
-        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'online' => $online]);
+        return [$data, $items];
     }
 
     /** Le jeu du joueur récupère l'argent qu'on lui a envoyé (une seule fois). */
@@ -239,12 +295,13 @@ class AdminController extends Controller
     {
         $this->mustBeAdmin($request);
         $online = now()->subSeconds(150);
-        $rows = DB::table('guests')->orderByDesc('last_seen_at')->limit(500)->get()->map(fn ($g) => [
+        $rows = DB::table('guests')->select('id', 'level', 'gold', 'power', 'world', 'device', 'playtime', 'created_at', 'last_seen_at')->selectRaw('save is not null as has_save')->orderByDesc('last_seen_at')->limit(500)->get()->map(fn ($g) => [
             'n' => $g->id, 'level' => (int) $g->level, 'gold' => (float) $g->gold, 'power' => (int) $g->power,
             'world' => $g->world, 'device' => $g->device, 'playtime' => (int) $g->playtime,
             'created_at' => $g->created_at ? \Illuminate\Support\Carbon::parse($g->created_at)->toIso8601String() : null,
             'last_seen' => $g->last_seen_at ? \Illuminate\Support\Carbon::parse($g->last_seen_at)->toIso8601String() : null,
             'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan($online),
+            'has_save' => (bool) $g->has_save,
         ]);
 
         return response()->json(['guests' => $rows, 'total' => DB::table('guests')->count()]);

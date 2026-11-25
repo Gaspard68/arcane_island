@@ -35,6 +35,6 @@ class AppServiceProvider extends ServiceProvider
         $by('mp-hit', 600);     // coups dans l'arène
         $by('board', 30);
         $by('remote', 600);     // ordres d'un roi au joueur qu'il observe (attaques…)       // classements de l'Île de départ
-        $by('guest', 6);        // signal des joueurs invités (1 par minute environ)
+        $by('guest', 12);       // signal des joueurs invités (toutes les 20 s)
     }
 }

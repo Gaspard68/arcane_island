@@ -40,6 +40,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
     Route::get('/admin/guests', [AdminController::class, 'guests'])->middleware('throttle:admin'); // tableau des invités
+    Route::post('/admin/guests/{n}/gift', [AdminController::class, 'giveGuest'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : cadeau à un invité
+    Route::get('/admin/guests/{n}/save', [AdminController::class, 'guestSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : ouvrir sa partie
+    Route::post('/admin/guests/{n}/save', [AdminController::class, 'guestSetSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : lui renvoyer
     Route::post('/admin/user/{pseudo}/remote', [AdminController::class, 'remote'])->middleware('throttle:remote'); // 2.52 : ordres du roi au joueur observé
     Route::post('/admin/abdicate', [AdminController::class, 'abdicate'])->middleware('throttle:admin'); // renoncer à ses pouvoirs
     Route::post('/admin/user/{pseudo}/join', [MultiplayerController::class, 'adminJoin'])->middleware('throttle:admin'); // rejoindre sa session

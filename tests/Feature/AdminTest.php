@@ -305,6 +305,30 @@ class AdminTest extends TestCase
         $this->as($g)->getJson('/api/admin/guests')->assertJsonPath('guests.0.online', false);
     }
 
+    public function test_cadeaux_et_partie_des_invites(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $key = 'invite-zyxwvu-987654';
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'level' => 3, 'save' => ['level' => 3, 'gold' => 50, 'world' => 'plaines']])->assertOk()->assertJsonMissingPath('gifts')->assertJsonMissingPath('replace')->json('n');
+        $this->as($g)->getJson('/api/admin/guests')->assertJsonPath('guests.0.has_save', true);
+        // cadeaux : seulement les admins ; l'invité les reçoit une seule fois
+        $this->as($bob)->postJson("/api/admin/guests/$n/gift", ['gold' => 100])->assertStatus(403);
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 0])->assertStatus(422);
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['gold' => 100, 'note' => 'Bravo'])->assertOk()->assertJsonPath('pseudo', "Invité #$n");
+        $this->as($g)->postJson("/api/admin/guests/$n/gift", ['items' => [['kind' => 'level', 'key' => 'lvl', 'qty' => 2]]])->assertOk();
+        $this->as($g)->postJson('/api/admin/guests/99999/gift', ['gold' => 5])->assertStatus(404);
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()
+            ->assertJsonPath('gifts.gold', 100)->assertJsonPath('gifts.items.0.kind', 'level')->assertJsonPath('gifts.gifts.0.from', 'Gaspard')->assertJsonPath('gifts.gifts.0.note', 'Bravo');
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonMissingPath('gifts');
+        // ouvrir sa partie et la lui renvoyer : Gaspard et les rois seulement
+        $this->as($bob)->getJson("/api/admin/guests/$n/save")->assertStatus(403);
+        $this->as($g)->getJson("/api/admin/guests/$n/save")->assertOk()->assertJsonPath('save.gold', 50);
+        $this->as($g)->postJson("/api/admin/guests/$n/save", ['save' => ['level' => 3, 'gold' => 999]])->assertOk();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key, 'save' => ['level' => 3, 'gold' => 51]])->assertOk()->assertJsonPath('replace.save.gold', 999)->assertJsonPath('replace.by', 'Gaspard');
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => $key])->assertOk()->assertJsonMissingPath('replace');
+    }
+
     public function test_classements_sans_les_rois(): void
     {
         $g = $this->player('Gaspard');
