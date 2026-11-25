@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -94,11 +95,37 @@ class AdminController extends Controller
         $u->ban_reason = trim($data['reason'] ?? '') ?: null;
         $u->banned_by = $me->pseudo;
         $u->save();
-        $u->tokens()->delete(); // déconnecté de tous ses appareils
-        MarketController::closeStandOf($u->id);
-        DB::table('mp_presence')->where('user_id', $u->id)->delete();
+        $this->disconnect($u, GameAccountController::banMessage($u));
 
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'message' => GameAccountController::banMessage($u)]);
+    }
+
+    /** /kick_user : déconnecter quelqu'un de tous ses appareils (il peut se reconnecter tout de suite). */
+    public function kick(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:200']]);
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'Tu ne peux pas te déconnecter toi-même avec cette commande.'], 422);
+        }
+        if ($u->isAdmin()) {
+            return response()->json(['message' => 'On ne peut pas déconnecter un admin.'], 422);
+        }
+        $devices = $u->tokens()->count();
+        $reason = trim($data['reason'] ?? '');
+        $this->disconnect($u, 'Tu as été déconnecté par un admin'.($reason !== '' ? ' (raison : '.$reason.')' : '').'.');
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'devices' => $devices]);
+    }
+
+    /** Coupe toutes les connexions d'un joueur et prévient son jeu tout de suite (temps réel). */
+    private function disconnect(User $u, string $message): void
+    {
+        Realtime::player($u->id, 'kicked', ['message' => $message]);
+        $u->tokens()->delete();
+        MarketController::closeStandOf($u->id);
+        DB::table('mp_presence')->where('user_id', $u->id)->delete();
     }
 
     /** /unban_user : lever le bannissement (la durée restante est supprimée). */

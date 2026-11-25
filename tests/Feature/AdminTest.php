@@ -86,4 +86,27 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
         $this->as($g)->postJson('/api/admin/user/Alice/ban', ['minutes' => 10])->assertStatus(422);
     }
+
+    public function test_deconnecter_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/kick')->assertStatus(403); // pas admin
+        $this->as($g)->postJson('/api/admin/user/Gaspard/kick')->assertStatus(422); // pas soi-même
+        $this->as($g)->postJson('/api/admin/user/Bob/kick', ['reason' => 'AFK'])->assertOk()->assertJsonPath('devices', 1);
+        $this->as($bob)->getJson('/api/me')->assertStatus(401);
+        // pas banni : il peut se reconnecter tout de suite
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+    }
+
+    public function test_ban_definitif_seul_un_admin_peut_le_lever(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Bob/ban', ['reason' => 'triche'])->assertOk();
+        $this->travel(5)->years();
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/unban')->assertOk();
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+    }
 }

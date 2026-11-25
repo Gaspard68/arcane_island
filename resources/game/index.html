@@ -1235,6 +1235,17 @@ async function api(method, url, body, keepalive) {
   let data = {}; try { data = await r.json(); } catch (e) {}
   return {status: r.status, ok: r.ok, data};
 }
+// déconnecté par un admin (ou banni) : retour à l'écran de connexion ; la partie reste gardée sur l'appareil (2.06)
+let KICKED = false;
+function kickedOut(msg) {
+  if (KICKED || !online) return; KICKED = true;
+  try { if (S && account) saveJSON(cacheKey(account), {save: S, t: S._t || Date.now()}); } catch (e) {}
+  try { mpStop(); } catch (e) {}
+  try { rtStop(); } catch (e) {}
+  online = false; setSession(null); clearTimeout(SYNC.timer); SYNC.dirty = false;
+  alert(msg || 'Tu as été déconnecté. Reconnecte-toi pour continuer.');
+  location.reload();
+}
 let IS_ADMIN = false; // admin du jeu (le serveur le dit à la connexion et le revérifie à chaque commande)
 const apiError = d => (d && d.errors && Object.values(d.errors)[0] && Object.values(d.errors)[0][0]) || (d && d.message) || 'Erreur du serveur';
 function setSession(token, pseudo) { session = token ? {token, pseudo} : null; if (session) saveJSON(SESSION_KEY, session); else try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
@@ -1257,7 +1268,7 @@ async function syncNow(force, keepalive) {
       S = r.data.save; S._t = r.data.saved_at; saveJSON(cacheKey(account), {save: S, t: S._t});
       toast('Ta partie a avancé sur un autre appareil : elle est rechargée', '#ffc933'); startGame(account, S); return true;
     }
-    if (r.status === 401) { SYNC.error = 'Session expirée : reconnecte-toi pour sauvegarder en ligne'; toast(SYNC.error, '#ff9a8b'); return false; }
+    if (r.status === 401) { kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); return false; }
     SYNC.error = apiError(r.data); SYNC.dirty = true; return false;
   } catch (e) { SYNC.error = 'Hors ligne : la partie sera envoyée dès que possible'; SYNC.dirty = true; setTimeout(scheduleSync, 15000); return false; }
   finally { SYNC.busy = false; if (panelOpen === 'account') renderPanel(); }
@@ -3514,7 +3525,7 @@ async function mpTick() {
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
   try {
     const r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
-    if (r.ok) mpOnSync(r.data); else if (r.status === 401) mpStop();
+    if (r.ok) mpOnSync(r.data); else if (r.status === 401) { mpStop(); kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); }
   } catch (e) {}
   MP.busy = false;
 }
@@ -3587,6 +3598,7 @@ function rtEnsure() {
     RT.pch = RT.pusher.subscribe('private-player.' + MP.me);
     RT.pch.bind('event', e => mpEventIn(e));
     RT.pch.bind('poke', rtPoke);
+    RT.pch.bind('kicked', d => kickedOut(d && d.message));
   }
   const key = voyage ? null : mpWorldKey(), name = key ? `presence-mp.${sid}.${key}` : null;
   if ((RT.wch ? RT.wch.name : null) !== name) {
@@ -7128,7 +7140,7 @@ async function adminCommand(c, parts) {
   if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
   const say = (t, col) => log(t, col || '#c9bfff'), err = r => say(apiError(r.data), '#ff9a8b');
   // la durée peut être collée à la commande : /ban_user2h Pseudo
-  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|admin_user|user)/)[1];
+  const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|admin_user|kick_user|bandef|user)/)[1];
   try {
     if (cmd === 'user') {
       const p = args[0]; if (!p) return say('Usage : /user Pseudo');
@@ -7154,6 +7166,15 @@ async function adminCommand(c, parts) {
       if (!pseudo || minutes === undefined) return say('Usage : /ban_user Pseudo durée [raison] — durée : 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_user Bob 2h triche', '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/ban`, {minutes: minutes == null ? undefined : minutes, reason: reason.join(' ') || undefined}); if (!r.ok) return err(r);
       say(`${r.data.pseudo} est banni ${fmtDur(minutes)}${reason.length ? ' (raison : ' + reason.join(' ') + ')' : ''}. Il est déconnecté de tous ses appareils.`, '#ffc933');
+    } else if (cmd === 'kick_user') {
+      const p = args[0]; if (!p) return say('Usage : /kick_user Pseudo [raison]');
+      const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/kick`, {reason: args.slice(1).join(' ') || undefined}); if (!r.ok) return err(r);
+      say(`${r.data.pseudo} est déconnecté${r.data.devices ? ` (${r.data.devices} appareil${r.data.devices > 1 ? 's' : ''})` : ' (il n’était pas connecté)'}. Il peut se reconnecter.`, '#ffc933');
+    } else if (cmd === 'bandef') {
+      const p = args[0]; if (!p) return say('Usage : /bandef Pseudo [raison] — ban définitif, levé seulement par un admin avec /unban_user');
+      const reason = args.slice(1).join(' ');
+      const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/ban`, {reason: reason || undefined}); if (!r.ok) return err(r);
+      say(`${r.data.pseudo} est banni définitivement${reason ? ' (raison : ' + reason + ')' : ''}. Seul un admin peut le débannir avec /unban_user.`, '#ffc933');
     } else if (cmd === 'unban_user') {
       const p = args[0]; if (!p) return say('Usage : /unban_user Pseudo');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/unban`); if (!r.ok) return err(r);
@@ -7167,7 +7188,7 @@ function runCommand(raw) {
   const parts = t.split(/\s+/), c = norm(parts[0]), rest = parts.slice(1).join(' ');
   const ok = () => { if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
-  if (/^\/(user|admin_user|ban_user|unban_user)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
   if (c === '/activate') { S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
   else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes test désactivées.', '#ffc933'); }
   else if (c === '/vip') {
@@ -8477,7 +8498,7 @@ function renderPanel() {
       'Arme parfaite : +50 % de dégâts, capacité spéciale (G), attaques plus rapides, 25 % de chance de minerais en double.');
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
-    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Débannir', '/unban_user ']].map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
+    if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user ']].map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
@@ -9728,9 +9749,10 @@ const VERSIONS = [
   ['2.02', 'Dragons refaits sur le modèle du Dragon Ancien : écailles, ailes veinées, squelette animé, à leurs couleurs (wyverne à 2 pattes, hydres à 3 têtes, gargouilles de pierre, dragon mécanique en métal, dragons de cristal et de givre…) · Mode vol : voyage animé à dos de dragon entre les îles (décollage, vol au-dessus des nuages, atterrissage) et survol de l’île (Voler → Décoller et survoler)'],
   ['2.03', 'Écurie : bouton « Tout vendre sauf l’équipée » pour vendre d’un coup toutes ses montures (celles du Sanctuaire et du coffre sont gardées)'],
   ['2.04', 'Vente : bouton « Tout vendre sauf celle en main » pour vendre d’un coup toutes ses armes (on garde une pioche, une hache, une pelle, les armes de quête, les armes forgées et le coffre)'],
-  ['2.05', 'Administration : /user (infos d’un compte), /admin_user, /ban_user (durée ou définitif) et /unban_user, réservées aux admins (Gaspard est admin d’office)']
+  ['2.05', 'Administration : /user (infos d’un compte), /admin_user, /ban_user (durée ou définitif) et /unban_user, réservées aux admins (Gaspard est admin d’office)'],
+  ['2.06', 'Administration : /kick_user (déconnecter quelqu’un tout de suite) et /bandef (ban définitif, levé seulement avec /unban_user)']
 ];
-const GAME_VERSION = '2.05'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.06'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
