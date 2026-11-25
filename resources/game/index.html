@@ -4065,9 +4065,11 @@ async function rtStart() {
   if (!window.Pusher) { if (RT.tries++ < 5) setTimeout(rtStart, 3000); return; } // bibliothèque pas encore chargée
   try { const r = await fetch('/api/realtime', {headers: {Accept: 'application/json'}}); RT.cfg = await r.json(); } catch (e) { return; }
   const c = RT.cfg; if (!c || !c.enabled || !c.key) return;
+  // 2.48 : page en https → toujours une connexion sécurisée (wss), sur le port 443 si le serveur annonce encore 80/http
+  const tls = c.scheme === 'https' || location.protocol === 'https:', port = tls && (!c.port || +c.port === 80) ? 443 : (c.port || 80);
   try {
     RT.pusher = new window.Pusher(c.key, {
-      wsHost: c.host || location.hostname, wsPort: c.port || 80, wssPort: c.port || 443, forceTLS: c.scheme === 'https',
+      wsHost: c.host || location.hostname, wsPort: port, wssPort: port, forceTLS: tls,
       enabledTransports: ['ws', 'wss'], cluster: 'mt1', disableStats: true, activityTimeout: 30000,
       channelAuthorization: {endpoint: '/api/broadcasting/auth', transport: 'ajax', headers: {Authorization: 'Bearer ' + session.token, Accept: 'application/json'}}
     });
@@ -11250,9 +11252,10 @@ const VERSIONS = [
   ['2.44', 'Les rois (et Gaspard) voient aussi les sessions privées dans la liste du multijoueur (marquées 🔒) et peuvent les rejoindre d’un bouton, sans le code'],
   ['2.45', 'Personnage personnalisable gratuitement : couleurs de la peau, des cheveux, des yeux, du t-shirt, du pantalon, des manches et des mains (Profil et tenues, ou /personnage), avec des teintes de peau rapides, « Au hasard » et « Couleurs d’origine » — les autres joueurs voient tes couleurs'],
   ['2.46', '12 coiffures au choix pour ton personnage (courts, frange, mèche, hérissés, longs, queue de cheval, couettes, tresses, chignon, afro, crête, chauve) dans Profil et tenues — gratuites, visibles par les autres joueurs'],
-  ['2.47', 'Tenue spéciale (Goku, Vegeta…) en tenue de base : choix dans Profil et tenues entre « Apparence de Goku » et « Mon apparence » — les pouvoirs et les transformations (T) restent dans les deux cas ; avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche']
+  ['2.47', 'Tenue spéciale (Goku, Vegeta…) en tenue de base : choix dans Profil et tenues entre « Apparence de Goku » et « Mon apparence » — les pouvoirs et les transformations (T) restent dans les deux cas ; avec ton apparence, tes cheveux prennent la couleur de la transformation et l’aura s’affiche'],
+  ['2.48', 'Multijoueur temps réel plus solide : sur le site en https, le jeu se connecte toujours de façon sécurisée (wss, port 443) au serveur temps réel, même si sa configuration annonce encore le port 80']
 ];
-const GAME_VERSION = '2.47'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.48'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
