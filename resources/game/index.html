@@ -519,7 +519,7 @@ const WEAPONS = {
   grimoire:{name:'Grimoire du Néant',type:'book',icon:'book',dmg:0,range:4.5,arc:2.6,cd:0.55,color:0x3b2a66,quest:true}
 };
 const ORES = {fer:{name:'Fer',color:0xb7b7c2},mithril:{name:'Mithril',color:0x8fe3ff},ambre:{name:'Ambre',color:0xffa63d},titane:{name:'Titane stellaire',color:0xdfe6ff},cristal:{name:'Cristal de nébuleuse',color:0xff7ad9},matiere:{name:'Matière noire',color:0x4b3a86},perle:{name:'Perle des abysses',color:0xe8f4ff},rubis:{name:'Rubis du désert',color:0xe0115f},etherite:{name:'Éthérite',color:0xbfe8ff},or:{name:'Or des pharaons',color:0xffd700},astralite:{name:'Astralite',color:0xfff27a}};
-const ITEMS = {potion:'Potion de soin'};
+const ITEMS = {potion:'Potion de soin', mpotion:'Potion de mana'}; // 2.74 : potion de mana
 const ENCHANTS = {
   flamme:{name:'Flamme',uni:'origine',desc:'Brûle l’ennemi : dégâts sur 3 s',price:150,ore:{fer:3},color:'#ff8a3d'},
   givre:{name:'Givre',uni:'origine',desc:'Ralentit l’ennemi de 60 %',price:200,ore:{fer:4},color:'#7fd6ff'},
@@ -1510,6 +1510,7 @@ async function api(method, url, body, keepalive) {
 let KICKED = false;
 function kickedOut(msg) {
   if (KICKED || !online) return; KICKED = true;
+  try { if (SPEC.on) specStop(true); } catch (e) {} // 2.74
   try { if (S && account) saveJSON(cacheKey(account), {save: S, t: S._t || Date.now()}); } catch (e) {}
   try { mpStop(); } catch (e) {}
   try { rtStop(); } catch (e) {}
@@ -3822,6 +3823,7 @@ function mkName(kind, key, lvl) {
   if (kind === 'ore') return ORES[key] ? ORES[key].name : key;
   if (kind === 'res') { const n = resName(key); return n.charAt(0).toUpperCase() + n.slice(1); }
   if (kind === 'potion') return 'Potion de soin';
+  if (kind === 'mpotion') return 'Potion de mana';
   if (kind === 'mount') return MOUNTS[key] ? `Animal : ${MOUNTS[key].name}` : key;
   if (kind === 'outfit') return key === 'tout' ? 'toutes les tenues' : OUTFITS[key] ? OUTFITS[key].name : key;
   if (kind === 'level') return 'niveau' + (lvl > 1 ? 'x' : '');
@@ -3859,6 +3861,7 @@ function mkGive(kind, key, lvl, n) {
   else if (kind === 'ore') S.ores[key] = (S.ores[key] || 0) + n;
   else if (kind === 'res') S.res[key] = (S.res[key] || 0) + n;
   else if (kind === 'potion') S.inv.potion = (S.inv.potion || 0) + n;
+  else if (kind === 'mpotion') S.inv.mpotion = (S.inv.mpotion || 0) + n; // 2.74
   else if (kind === 'level') { const nl = Math.max(1, Math.min(100, Math.floor(n || 1))); S.level += nl; S.xp = 0; S.hp = maxHp(); S.mana = maxMana(); dmgNum(player.pos, `+${nl} niveau${nl > 1 ? 'x' : ''}`, '#ffe27a', 3.4); sfx('level'); }
   else if (kind === 'outfit') { S.outfits = S.outfits || {}; (key === 'tout' ? Object.keys(OUTFITS) : OUTFITS[key] ? [key] : []).forEach(k => { if (k !== 'base') S.outfits[k] = true; }); if (panelOpen === 'profile') renderPanel(); }
   else if (kind === 'mount' && MOUNTS[key]) for (let k = 0; k < n; k++) if (addMount(key) < 0) { // boîtes pleines : l'animal attend dans le coffre de la Base
@@ -3879,6 +3882,7 @@ function mkRemove(kind, key, lvl, n) {
     equip();
   } else if (kind === 'ore') { got = Math.min(n, S.ores[key] || 0); S.ores[key] = (S.ores[key] || 0) - got; }
   else if (kind === 'potion') { got = Math.min(n, S.inv.potion || 0); S.inv.potion = (S.inv.potion || 0) - got; }
+  else if (kind === 'mpotion') { got = Math.min(n, S.inv.mpotion || 0); S.inv.mpotion = (S.inv.mpotion || 0) - got; }
   else if (kind === 'res') { got = Math.min(n, S.res[key] || 0); S.res[key] = (S.res[key] || 0) - got; }
   else if (kind === 'level') { got = Math.min(n, (S.level || 1) - 1); S.level = (S.level || 1) - got; S.xp = 0; S.hp = Math.min(S.hp, maxHp()); S.mana = Math.min(S.mana, maxMana()); }
   else if (kind === 'outfit') {
@@ -3912,7 +3916,8 @@ function bkName(it) {
   if (it.kind === 'power') return `${fmt(q)} de force`;
   if (it.kind === 'level') return `${q} niveau${q > 1 ? 'x' : ''}`;
   if (it.kind === 'outfit') { const nm = OUTFITS[it.key] ? OUTFITS[it.key].name : it.key; return it.key === 'tout' ? 'toutes les tenues' : /^tenue/i.test(nm) ? nm : `tenue ${nm}`; }
-  if (it.kind === 'potion') return `${q} potion${q > 1 ? 's' : ''}`;
+  if (it.kind === 'potion') return `${q} potion${q > 1 ? 's' : ''} de soin`;
+  if (it.kind === 'mpotion') return `${q} potion${q > 1 ? 's' : ''} de mana`;
   if (it.kind === 'res') return `${q} × ${resLabel(it.key)}`;
   return `${q > 1 ? q + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`;
 }
@@ -8336,6 +8341,7 @@ window.addEventListener('keydown', e => {
   if (k === 'g') mountSpecial();
   if (k === 't') transform();
   if (k === 'h') usePotion();
+  if (k === 'u') useManaPotion(); // 2.74
   if (k === 'i') openPanel('bag');
   if (k === 'j') openPanel('quests');
   if (k === 'b') openPanel('stable');
@@ -8553,7 +8559,7 @@ function admPanel() {
 }
 // 2.66 : l'onglet des joueurs invités
 // 2.72 : fenêtre « Donner » / « Retirer » : on fait une liste (bouton Ajouter), puis on envoie tout d'un coup
-const BK_KINDS = [['gold', '💰 Argent'], ['power', '💪 Force'], ['level', '⭐ Niveaux'], ['weapon', '⚔️ Arme'], ['mount', '🐾 Animal'], ['outfit', '👕 Tenue'], ['potion', '🧪 Potions'], ['ore', '⛏️ Minerais'], ['res', '🪵 Bois et pierre']];
+const BK_KINDS = [['gold', '💰 Argent'], ['power', '💪 Force'], ['level', '⭐ Niveaux'], ['weapon', '⚔️ Arme'], ['mount', '🐾 Animal'], ['outfit', '👕 Tenue'], ['potion', '❤️ Potions de soin'], ['mpotion', '💙 Potions de mana'], ['ore', '⛏️ Minerais'], ['res', '🪵 Bois et pierre']];
 const resLabel = k => ({bois: 'Bois', pierre: 'Pierre', cristalmine: 'Cristal de la mine'})[k] || resName(k);
 const BK_RES = () => [...new Set(['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)))];
 function admBkOpen(who, take) { ADM.bk = {who, take: !!take, list: [], kind: 'gold', key: '', lvl: 1, qty: '', msg: ''}; openPanel('admbasket'); }
@@ -8568,7 +8574,7 @@ function admBasketHtml() {
   let f = '';
   if (B.kind === 'gold') f = qty('Montant (ex. 5000, 2k, 1m)');
   else if (B.kind === 'power') f = qty('Force (ex. 500, 2k)');
-  else if (B.kind === 'level' || B.kind === 'potion') f = `<small style="align-self:center">Combien :</small>${qty('1', 100)}`;
+  else if (B.kind === 'level' || B.kind === 'potion' || B.kind === 'mpotion') f = `<small style="align-self:center">Combien :</small>${qty('1', 100)}`;
   else if (B.kind === 'weapon') { const ws = Object.keys(WEAPONS).filter(id => !WEAPONS[id].forged).sort((a, b) => WEAPONS[a].name.localeCompare(WEAPONS[b].name, 'fr')); if (!WEAPONS[B.key]) B.key = ws[0]; f = sel(ws.map(id => [id, WEAPONS[id].name + (WEAPONS[id].quest ? ' (quête)' : '')]), B.key) + `<select id="bkL" onchange="ADM.bk.lvl = +this.value" style="${ip}">${Array.from({length: 10}, (_, i) => `<option value="${i + 1}" ${i + 1 === B.lvl ? 'selected' : ''}>niv ${i + 1}</option>`).join('')}</select>` + qty('1', 100); }
   else if (B.kind === 'mount') { const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr')); if (!MOUNTS[B.key]) B.key = ms[0]; f = sel(ms.map(k => [k, MOUNTS[k].name + (MOUNTS[k].fly ? ' (vole)' : '')]), B.key) + qty('1', 20); }
   else if (B.kind === 'outfit') { const os = Object.keys(OUTFITS).filter(k => k !== 'base').sort((a, b) => OUTFITS[a].name.localeCompare(OUTFITS[b].name, 'fr')); if (B.key !== 'tout' && !OUTFITS[B.key]) B.key = os[0]; f = sel([['tout', '⭐ Toutes les tenues']].concat(os.map(k => [k, OUTFITS[k].name])), B.key); }
@@ -8594,7 +8600,7 @@ function admBkAdd() {
   let q;
   if (B.kind === 'gold' || B.kind === 'power') { q = bkAmount(B.qty, B.kind === 'gold'); if (!(q > 0)) { toast(B.kind === 'gold' ? 'Écris un montant (ex. 5000, 12,50, 2k, 1m)' : 'Écris un nombre (ex. 500, 2k)', '#ff9a8b'); return; } }
   else q = B.kind === 'outfit' ? 1 : Math.max(1, Math.min(B.kind === 'mount' ? 20 : 100, Math.floor(+B.qty || 1)));
-  const it = {kind: B.kind, key: B.kind === 'gold' || B.kind === 'power' ? B.kind : B.kind === 'level' ? 'niveau' : B.kind === 'potion' ? 'potion' : B.key, qty: q};
+  const it = {kind: B.kind, key: B.kind === 'gold' || B.kind === 'power' ? B.kind : B.kind === 'level' ? 'niveau' : B.kind === 'potion' ? 'potion' : B.kind === 'mpotion' ? 'mpotion' : B.key, qty: q};
   if (B.kind === 'weapon') it.level = B.lvl || 1;
   const same = B.list.find(x => x.kind === it.kind && x.key === it.key && (x.level || 1) === (it.level || 1)); // même chose : on additionne
   if (same && B.kind !== 'outfit') same.qty = Math.round((same.qty + q) * 100) / 100; else if (!same) B.list.push(it);
@@ -8697,7 +8703,7 @@ function remoteExec(cmd, from) {
     if (cmd.k) {
       const k = cmd.k;
       if (k === 'atk') attack(); else if (k === 'jump') tryJump();
-      else if (k === 'act') interact(); else if (k === 'pot') usePotion(); else if (k === 'mount') setRiding(!player.riding);
+      else if (k === 'act') interact(); else if (k === 'pot') usePotion(); else if (k === 'mpot') useManaPotion(); else if (k === 'mount') setRiding(!player.riding);
       else if (k === 'fly') tryFly(); else if (k === 'sp') mountSpecial(); else if (k === 'tr') transform();
       else if (k === 'slot' && +cmd.n >= 0 && +cmd.n < handCount()) { S.slot = +cmd.n; equip(); }
     } else if (cmd.a) {
@@ -8820,7 +8826,7 @@ function specStop(silent) {
   const wasGuest = SPEC.guest; SPEC.guest = null; SPEC.live = null; specWait('');
   if (wasGuest) api('POST', `/admin/guests/${wasGuest}/watch`, {stop: true}).catch(() => {});
   if (SPEC.mine) { S = SPEC.mine; SPEC.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (SPEC.minePseudo) $('#pname').textContent = SPEC.minePseudo; }
-  if (wasGuest) { if (player.riding) setRiding(false); const r0 = running; running = false; try { outfitKey = null; applyOutfit(wornFor(W)); } finally { running = r0; } } // on reprend notre apparence
+  { if (wasGuest && player.riding) setRiding(false); const r0 = running; running = false; try { outfitKey = null; armorShown = null; applyOutfit(wornFor(W)); applyArmor(); equip(); } finally { running = r0; } try { applyProfileAvatar(); } catch (e) {} } // 2.74 : on reprend NOTRE apparence (tenue, couleurs, armure, arme), pour un compte comme pour un invité
   const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
   if (wasGuest && sv.world) { if (WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', 'Retour', () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal'); else player.pos.set(sv.x || 0, 0, sv.z || 0); }
   const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
@@ -9495,10 +9501,10 @@ function killEnemy(e) {
   } else if (e.def.miniboss) {
     // mini-boss : beaucoup d'argent et d'XP, des potions et des minerais du monde ; il revient au bout de 2 min
     S.miniKills = S.miniKills || {}; const first = !S.miniKills[worldId]; S.miniKills[worldId] = (S.miniKills[worldId] || 0) + 1;
-    const g2 = 1500 + e.level * 50; S.gold += g2; gainXp(e.level * 80 * (S.vip ? 2 : 1)); S.inv.potion = (S.inv.potion || 0) + 3;
+    const g2 = 1500 + e.level * 50; S.gold += g2; gainXp(e.level * 80 * (S.vip ? 2 : 1)); S.inv.potion = (S.inv.potion || 0) + 3; S.inv.mpotion = (S.inv.mpotion || 0) + 2;
     const ore = W.ore && ORES[W.ore] ? W.ore : null; if (ore) S.ores[ore] = (S.ores[ore] || 0) + 15;
     camShake = Math.max(camShake, 0.5); sfx('level');
-    toast(`👑 Mini-boss vaincu ! +${fmt(g2)} $ · 3 potions${ore ? ` · 15 ${ORES[ore].name}` : ''}${first ? ' (première victoire)' : ''}`, '#ffc933');
+    toast(`👑 Mini-boss vaincu ! +${fmt(g2)} $ · 3 potions · 2 potions de mana${ore ? ` · 15 ${ORES[ore].name}` : ''}${first ? ' (première victoire)' : ''}`, '#ffc933');
     log('Le mini-boss réapparaît dans 2 minutes.', '#ffe27a');
   } else if (e.def.boss) {
     const first = !S.bossKills; S.bossKills = (S.bossKills || 0) + 1; S.gold += 5000; gainXp(4000 * (S.vip ? 2 : 1));
@@ -9511,6 +9517,7 @@ function killEnemy(e) {
   S.power += e.level; dmgNum(e.pos, `+${e.level} force`, '#ff9a6b', 2.9); // force = niveau du monstre vaincu
   dmgNum(e.pos, `+${gold} $`, '#ffc933', 2.2);
   if (Math.random() < 0.08) { S.inv.potion = (S.inv.potion || 0) + 1; toast('Potion trouvée'); }
+  else if (Math.random() < 0.06) { S.inv.mpotion = (S.inv.mpotion || 0) + 1; renderHotbar(); toast('Potion de mana trouvée', '#7b9bff'); } // 2.74
   for (const [qid, q] of Object.entries(QUESTS)) if (q.target === e.kind && !S.done[qid]) { S.quests[qid] = Math.min(q.count, (S.quests[qid] || 0) + 1); checkQuest(qid); }
   refreshQuests();
 }
@@ -9568,6 +9575,13 @@ function die() {
   S.hp = 0; const lost = Math.floor(S.gold * 0.05); S.gold -= lost; // 2.55 : 5 % de l'argent perdu à la mort (avant : 10 %)
   let home = UNIVERSES[W.uni].hub; if (!outfitOk(WORLDS[home])) home = 'hub_origine';
   travel(home, 'center', `Vous êtes tombé… (−${fmt(lost)} $)`, () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; });
+}
+// 2.74 : potion de mana (touche U) : rend 45 % du mana
+function useManaPotion() {
+  if (SPEC.on) { remoteKey('mpot'); return; }
+  if (!(S.inv.mpotion > 0)) { toast('Plus de potions de mana'); return; }
+  if (S.mana >= maxMana()) { toast('Ton mana est déjà plein', '#c9bfff'); return; }
+  S.inv.mpotion--; S.mana = Math.min(maxMana(), S.mana + maxMana() * 0.45); dmgNum(player.pos, '+mana', '#7b9bff', 2.4); sfx('item', 0.2); renderHotbar(); refreshHud(); persist();
 }
 function usePotion() {
   if (SPEC.on) { remoteKey('pot'); return; }
@@ -11285,11 +11299,12 @@ function renderHotbar() {
     h += `<div class="hcol"><button class="slot ${S.slot === i ? 'on' : ''}" data-i="${i}" aria-label="${w.name}" style="color:${col}">${wThumb(id, svg(w.icon))}<span class="k">${i + 1}</span><span class="n">N${wLevel(id)}</span>${en ? `<span class="dot" style="background:${ENCHANTS[en].color}"></span>` : ''}</button>${dmgBadge(id)}</div>`;
   });
   h += `<div class="hcol"><button class="slot" data-pot="1" aria-label="Potion de soin" style="color:#d1405a">${svg('potion')}<span class="k">H</span><span class="n">${S.inv.potion || 0}</span></button><span class="hdmg" style="visibility:hidden">–</span></div>`;
+  if (S.inv.mpotion > 0) h += `<div class="hcol"><button class="slot" data-mpot="1" aria-label="Potion de mana" style="color:#4a6bff">${svg('potion')}<span class="k">U</span><span class="n">${S.inv.mpotion}</span></button><span class="hdmg" style="visibility:hidden">–</span></div>`; // 2.74
   hb.innerHTML = h;
   const w = WEAPONS[curWeaponId()], en = S.enchants[curWeaponId()];
   updWname();
 }
-$('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
+$('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else if (b.dataset.mpot) useManaPotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
 function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? 'Île géante · décor chaotique' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
@@ -11866,9 +11881,10 @@ const VERSIONS = [
   ['2.70', 'Observer un invité : position gardée de façon plus fiable sur le serveur, son jeu se signale même en arrière-plan, et la barre d’observation explique en direct où ça bloque'],
   ['2.71', 'Observer un invité : on voit maintenant SON personnage, son écran et ses messages, et on peut jouer pour lui comme pour un compte (se déplacer, attaquer, sauter, parler, potions, armes, monture, fenêtres) ; les panneaux de l’Île de départ sont une fois et demie plus grands'],
   ['2.72', 'Tableau des admins : nouvelles fenêtres « ➕ Donner » et « ➖ Retirer » pour les comptes et les invités — on fait une liste (argent, force, niveaux, armes, animaux, tenues, potions, minerais) avec « + Ajouter », comme aux tables, puis on envoie tout d’un coup'],
-  ['2.73', 'Fenêtres « Donner / Retirer » : on peut aussi donner ou retirer du bois, de la pierre et les autres ressources, et envoyer de l’argent avec des centimes (ex. 12,50 $)']
+  ['2.73', 'Fenêtres « Donner / Retirer » : on peut aussi donner ou retirer du bois, de la pierre et les autres ressources, et envoyer de l’argent avec des centimes (ex. 12,50 $)'],
+  ['2.74', 'Nouvelle potion de mana (touche U, case bleue dans la barre) : elle rend 45 % du mana ; on en trouve sur les monstres et le mini-boss en donne 2. Elle est aussi dans les fenêtres « Donner / Retirer » des admins. Correction : après avoir observé quelqu’un, on retrouve bien sa propre tenue et ses armes']
 ];
-const GAME_VERSION = '2.73'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.74'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11889,6 +11905,7 @@ function showUpdatePanel(name) {
   if (name && name !== GAME_VERSION) el.querySelector('span').textContent = `✨ La version ${name} d’Arcane Island est disponible ! (tu as la ${GAME_VERSION})`;
 }
 function applyUpdate() {
+  if (SPEC.on) specStop(true); // 2.74 : on reprend notre partie avant de la sauvegarder
   const el = $('#updPanel'); el.querySelector('button').textContent = 'Mise à jour…'; el.querySelector('button').disabled = true;
   persist(); if (online) syncNow(false, true);
   try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({account, online, world: worldId, x: player.pos.x, z: player.pos.z, rot: player.rot, riding: player.riding, t: Date.now()})); } catch (e) {}
@@ -11997,7 +12014,7 @@ function guestReplace(rp) {
   toast(`🔑 ${rp.by || 'Un admin'} a modifié ta partie !`, '#c9bfff'); log(`🔑 ${rp.by || 'Un admin'} a modifié ta partie.`, '#c9bfff');
 }
 setInterval(guestPing, 20000);
-$('#logout').onclick = async () => { persist(); if (online) await onlineLogout(); running = false; $('#envWarn').style.display = 'none'; setRiding(false); closePanel(); $('#hud').style.display = 'none'; $('#login').style.display = 'flex'; clearLabels(); };
+$('#logout').onclick = async () => { if (SPEC.on) specStop(true); persist(); if (online) await onlineLogout(); running = false; $('#envWarn').style.display = 'none'; setRiding(false); closePanel(); $('#hud').style.display = 'none'; $('#login').style.display = 'flex'; clearLabels(); };
 /* =========================================================
    PROFIL : photos du personnage dans chaque tenue du jeu
    ========================================================= */
