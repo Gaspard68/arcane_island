@@ -472,7 +472,7 @@ function touchLayout() {
   st.style.setProperty('--st-top', top + 'px'); document.documentElement.style.setProperty('--st-top', top + 'px');
   const hb = r('hotbar'); // à l'horizontale, tout s'arrête au-dessus de la barre d'outils
   st.style.setProperty('--st-bottom', (land ? (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) : Math.max(8, innerHeight - btnTop + 6)) + 'px');
-  if (land && chat && !chatting) { chat.style.top = top + 'px'; chat.style.bottom = (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) + 'px'; }
+  if (land && chat && !chatting) { chat.style.top = top + 'px'; chat.style.bottom = Math.max(142, hb ? innerHeight - hb.top + 6 : 8) + 'px'; } // 2.65 : laisse la place au joystick en bas à gauche
   else if (chat) { chat.style.top = ''; chat.style.bottom = ''; }
   if (land) {
     const cb = r('bChat'), btnLeft = btns.length ? Math.min(...btns.map(b => b.left)) : innerWidth - 230;
@@ -8301,9 +8301,17 @@ canvas.addEventListener('wheel', e => { camZoom = clamp(camZoom + e.deltaY * 0.0
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // tactile
 const joyZone = $('#joyzone'), joyBase = $('#joyBase'), joyKnob = $('#joyKnob');
+// 2.65 : au repos, un joystick discret montre où poser le pouce ; il se place sous le doigt (coordonnées de la zone, pas de l'écran)
+function joyRest() {
+  if (joy.active) return; const h = joyZone.clientHeight || 200;
+  const land = innerHeight <= 500, m = land ? 72 : 86;
+  joyBase.style.display = 'block'; joyBase.style.opacity = '.45'; joyBase.style.left = m + 'px'; joyBase.style.top = Math.max(70, h - m) + 'px'; joyKnob.style.transform = '';
+}
+joyRest(); window.addEventListener('resize', () => setTimeout(joyRest, 50)); window.addEventListener('orientationchange', () => setTimeout(joyRest, 300));
 joyZone.addEventListener('touchstart', e => {
   const t = e.changedTouches[0]; joy.active = true; joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY; joy.x = joy.y = 0;
-  joyBase.style.display = 'block'; joyBase.style.left = t.clientX + 'px'; joyBase.style.top = t.clientY + 'px'; joyKnob.style.transform = '';
+  const zr = joyZone.getBoundingClientRect();
+  joyBase.style.display = 'block'; joyBase.style.opacity = '1'; joyBase.style.left = (t.clientX - zr.left) + 'px'; joyBase.style.top = (t.clientY - zr.top) + 'px'; joyKnob.style.transform = '';
   e.preventDefault();
 }, {passive: false});
 window.addEventListener('touchmove', e => {
@@ -8327,7 +8335,7 @@ window.addEventListener('touchmove', e => {
 }, {passive: true});
 const endLook = e => { for (const t of e.changedTouches) if (t.identifier === look.id) look.id = null; };
 window.addEventListener('touchend', endLook); window.addEventListener('touchcancel', endLook);
-const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { joy.active = false; joy.x = joy.y = 0; joyBase.style.display = 'none'; } };
+const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { joy.active = false; joy.x = joy.y = 0; joyRest(); } };
 window.addEventListener('touchend', endJoy); window.addEventListener('touchcancel', endJoy);
 const holdBtn = (el, down, up) => { el.addEventListener('touchstart', e => { e.preventDefault(); down(); }, {passive: false}); el.addEventListener('touchend', e => { e.preventDefault(); up && up(); }, {passive: false}); el.addEventListener('mousedown', down); el.addEventListener('mouseup', () => up && up()); };
 holdBtn($('#bAtk'), () => atkHeld = true, () => atkHeld = false);
@@ -11607,9 +11615,10 @@ const VERSIONS = [
   ['2.61', 'Île de départ : on ne traverse plus les grands panneaux des classements'],
   ['2.62', 'Île de départ : les grands panneaux sont remis bien droits, poteaux derrière le tableau, bien espacés (ils ne se chevauchent plus)'],
   ['2.63', 'Tableau des comptes : les joueurs invités s’affichent en cartes, avec toutes leurs infos visibles, même sur téléphone (avant, des colonnes étaient coupées)'],
-  ['2.64', 'Tableau des invités : envoyer de l’argent, de la force, une arme, une tenue, des niveaux ou un animal à un joueur invité, et (Gaspard et les rois) ouvrir sa partie pour jouer avec, puis la lui renvoyer']
+  ['2.64', 'Tableau des invités : envoyer de l’argent, de la force, une arme, une tenue, des niveaux ou un animal à un joueur invité, et (Gaspard et les rois) ouvrir sa partie pour jouer avec, puis la lui renvoyer'],
+  ['2.65', 'Tous les nouveaux joueurs, comptes ou invités, commencent sur l’Île de départ avec le tutoriel ; mobile : le joystick s’affiche enfin sous le doigt, et reste visible en bas à gauche au repos']
 ];
-const GAME_VERSION = '2.64'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.65'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -12157,6 +12166,8 @@ function startGame(user, save) {
   log(`Bienvenue${user ? ', ' + user : ''} ! Tapez /aide pour les commandes.`, '#ffe27a');
   if (!user) log('Mode invité : progression gardée sur cet appareil.', '#c9cfe6');
   if (!WORLDS[S.world]) S.world = 'hub_origine';
+  // 2.65 : un joueur qui débute (niveau 1, rien gagné, tutoriel jamais vu) part de l'Île de départ avec le tutoriel
+  if (!S.tutoDone && (S.level || 1) <= 1 && !S.xp && !S.power && !S.lvlBought) { if (WORLDS.ile_depart && !WORLDS[S.world].depart && !GEDIT) S.world = 'ile_depart'; if (!GEDIT && !SPEC_ON) S.tutoPending = true; }
   buildWorld(S.world); player.pos.set(0, 0, WORLDS[S.world].hub ? 0 : 2); player.rot = 0; player.portalLock = 1;
   if (WORLDS[S.world].depart) { player.pos.set(0, 0, 5); player.rot = Math.PI; } // 2.56 : arrivée face aux panneaux de l'Île de départ
   S.outfits = S.outfits || {}; envT = 0; envAcc = 0;
