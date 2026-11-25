@@ -11700,9 +11700,10 @@ const VERSIONS = [
   ['2.63', 'Tableau des comptes : les joueurs invités s’affichent en cartes, avec toutes leurs infos visibles, même sur téléphone (avant, des colonnes étaient coupées)'],
   ['2.64', 'Tableau des invités : envoyer de l’argent, de la force, une arme, une tenue, des niveaux ou un animal à un joueur invité, et (Gaspard et les rois) ouvrir sa partie pour jouer avec, puis la lui renvoyer'],
   ['2.65', 'Tous les nouveaux joueurs, comptes ou invités, commencent sur l’Île de départ avec le tutoriel ; mobile : le joystick s’affiche enfin sous le doigt, et reste visible en bas à gauche au repos'],
-  ['2.66', 'Tableau des admins : deux onglets séparés, Comptes et Invités (le tableau des comptes a enfin toute la place) ; observer un joueur invité à travers ses yeux ; réinitialiser la partie d’un invité ou d’un compte']
+  ['2.66', 'Tableau des admins : deux onglets séparés, Comptes et Invités (le tableau des comptes a enfin toute la place) ; observer un joueur invité à travers ses yeux ; réinitialiser la partie d’un invité ou d’un compte'],
+  ['2.67', 'Joueurs invités : ils commencent toujours sur l’Île de départ quand ils lancent le jeu, même s’ils avaient déjà joué sur cet appareil']
 ];
-const GAME_VERSION = '2.66'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.67'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11778,7 +11779,11 @@ $('#lp').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginGo')
 $('#voySkip').onclick = () => voySkip();
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.dataset.open && b.dataset.act !== 'autest') sfx('click', 0.03); }, true);
 $('#avatar').onclick = () => { if (running) openPanel('profile'); };
-$('#guestGo').onclick = () => { online = false; const first = !loadJSON(GUEST_KEY, null); startGame(null, loadJSON(GUEST_KEY, null)); if (first) { S.tutoPending = true; persist(); } setTimeout(guestPing, 3000); };
+$('#guestGo').onclick = () => {
+  online = false; const sv = loadJSON(GUEST_KEY, null), first = !sv;
+  if (sv && WORLDS.ile_depart) sv.world = 'ile_depart'; // 2.67 : un invité commence toujours sur l'Île de départ
+  startGame(null, sv); if (first) { S.tutoPending = true; persist(); } else persist(); setTimeout(guestPing, 3000);
+};
 /* 2.41 : un joueur invité se signale (numéro anonyme, niveau, argent, force, monde) toutes les minutes, pour le tableau des invités des admins */
 const GUEST_ID_KEY = 'arcaneIsles.guestId.v1';
 function guestId() { let k = null; try { k = localStorage.getItem(GUEST_ID_KEY); } catch (e) {} if (!k || !/^[A-Za-z0-9-]{16,40}$/.test(k)) { k = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(GUEST_ID_KEY, k); } catch (e) {} } return k; }
