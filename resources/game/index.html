@@ -2493,8 +2493,8 @@ function toggleView() {
   fpvPitch = 0; try { localStorage.setItem(VIEW_KEY, fpv ? 'fp' : tpv ? 'tp' : 'top'); } catch (e) {}
   if (!fpv && document.pointerLockElement) document.exitPointerLock();
   const b = document.getElementById('bView'); if (b) b.textContent = viewBtnText();
-  toast(fpv ? (IS_TOUCH ? 'Vue à la 1re personne : joystick haut/bas pour avancer, gauche/droite pour tourner' : 'Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger, ; et , pour lever et baisser la tête')
-    : tpv ? (IS_TOUCH ? 'Vue du dragon : la caméra suit ton personnage par derrière' : 'Vue du dragon : caméra derrière toi, flèches ← → pour la tourner, ZQSD pour bouger') : 'Vue de haut', '#c9bfff');
+  toast(fpv ? (IS_TOUCH ? 'Vue à la 1re personne : joystick pour avancer et tourner, glisse le doigt sur l’écran pour regarder en haut, en bas et autour' : 'Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger, ; et , pour lever et baisser la tête')
+    : tpv ? (IS_TOUCH ? 'Vue du dragon : la caméra suit ton personnage par derrière, glisse le doigt pour la tourner' : 'Vue du dragon : caméra derrière toi, flèches ← → pour la tourner, ZQSD pour bouger') : 'Vue de haut', '#c9bfff');
 }
 const playerGroup = new THREE.Group(); playerGroup.add(P.g); scene.add(playerGroup);
 const aura = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 28), new THREE.MeshBasicMaterial({color: 0xffc933, transparent: true, opacity: 0.6, side: THREE.DoubleSide}));
@@ -7414,6 +7414,20 @@ window.addEventListener('touchmove', e => {
     joy.x = dx / m; joy.y = dy / m; joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
   }
 }, {passive: false});
+const look = {id: null, x: 0, y: 0};
+window.addEventListener('touchstart', e => {
+  if (!(fpv || tpv) || look.id !== null || panelOpen || mapOpen) return;
+  const t = e.changedTouches[0], tg = e.target; if (!(tg === canvas || tg.id === 'mobile' || tg.id === 'mbtns')) return; // pas sur un bouton ni sur le joystick
+  look.id = t.identifier; look.x = t.clientX; look.y = t.clientY;
+}, {passive: true});
+window.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (t.identifier === look.id) {
+    const dx = t.clientX - look.x, dy = t.clientY - look.y; look.x = t.clientX; look.y = t.clientY;
+    if (fpv) { player.rot -= dx * 0.007; fpvPitch = Math.max(-1.25, Math.min(1.25, fpvPitch - dy * 0.006)); } else tpYaw -= dx * 0.007; // 2.19
+  }
+}, {passive: true});
+const endLook = e => { for (const t of e.changedTouches) if (t.identifier === look.id) look.id = null; };
+window.addEventListener('touchend', endLook); window.addEventListener('touchcancel', endLook);
 const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { joy.active = false; joy.x = joy.y = 0; joyBase.style.display = 'none'; } };
 window.addEventListener('touchend', endJoy); window.addEventListener('touchcancel', endJoy);
 const holdBtn = (el, down, up) => { el.addEventListener('touchstart', e => { e.preventDefault(); down(); }, {passive: false}); el.addEventListener('touchend', e => { e.preventDefault(); up && up(); }, {passive: false}); el.addEventListener('mousedown', down); el.addEventListener('mouseup', () => up && up()); };
@@ -8690,7 +8704,7 @@ function travel(target, spawn, msg, after, mode) {
 /* survol de l'île à dos de monture volante : on monte en altitude et on passe au-dessus de tout (2.02) */
 const SOAR_Y = 9;
 function soarSet(on) {
-  on = !!on && player.riding && mountObj && mountObj.def.fly && W && !W.interior;
+  on = !!on && player.riding && mountObj && mountObj.def.fly && W && (!W.interior || W.interior === 'mine'); // 2.19 : la Grande mine se survole aussi
   if (on === !!player.soar) return;
   player.soar = on;
   if (on) { player.glide = false; sfx('swish'); toast(`${mountObj.def.name} s’élève au-dessus de l’île — rien ne peut t’atteindre là-haut (tu ne peux pas attaquer)`, '#c9bfff'); }
@@ -8872,7 +8886,7 @@ function renderPanel() {
   } else if (panelOpen === 'fly') {
     const scope = mountObj.def.fly;
     title.textContent = `Voler avec ${mountObj.def.name}`;
-    h += `<div class="item" style="background:#efeaff;border-width:3px"><b>${player.soar ? 'Tu survoles l’île' : 'Survoler l’île'}</b><small>${player.soar ? 'Tu planes en altitude : rien ne te bloque et les monstres ne peuvent pas t’atteindre (mais tu ne peux pas attaquer).' : 'Monte en altitude et plane au-dessus des arbres, des rochers et des monstres.'}</small><button class="btn ${player.soar ? 'alt' : 'violet'}" data-act="soar" ${W.interior ? 'disabled' : ''}>${player.soar ? 'Atterrir' : 'Décoller et survoler'}</button></div>`;
+    h += `<div class="item" style="background:#efeaff;border-width:3px"><b>${player.soar ? (W.interior === 'mine' ? 'Tu survoles la mine' : 'Tu survoles l’île') : (W.interior === 'mine' ? 'Survoler la mine' : 'Survoler l’île')}</b><small>${player.soar ? 'Tu planes en altitude : rien ne te bloque et les monstres ne peuvent pas t’atteindre (mais tu ne peux pas attaquer).' : 'Monte en altitude et plane au-dessus des arbres, des rochers et des monstres.'}</small><button class="btn ${player.soar ? 'alt' : 'violet'}" data-act="soar" ${W.interior && W.interior !== 'mine' ? 'disabled' : ''}>${player.soar ? 'Atterrir' : 'Décoller et survoler'}</button></div>`;
     h += `<small>${scope === 'all' ? 'La raie du vide traverse les univers.' : 'Vol d’île en île dans cet univers.'} Le voyage se fait en vol, à dos de ${esc(mountObj.def.name)}.</small><div class="grid">`;
     for (const [id, w] of Object.entries(WORLDS)) {
       if (w.interior) continue;
@@ -9830,7 +9844,7 @@ function update(dt) {
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
-  if (player.soar && (!player.riding || !mountObj || !mountObj.def.fly || W.interior)) soarSet(false);
+  if (player.soar && (!player.riding || !mountObj || !mountObj.def.fly || (W.interior && W.interior !== 'mine'))) soarSet(false);
   const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1);
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
@@ -10199,9 +10213,10 @@ const VERSIONS = [
   ['2.15', 'Interfaces plus belles : en-têtes en dégradé avec une couleur par panneau (sac, compte, forge, écurie, multijoueur…), ouverture animée, cartes en relief, titres de section, boutons et champs plus soignés'],
   ['2.16', 'Arène : pseudos et positions des autres joueurs cachés (pas de nom au-dessus d’eux, pas de point sur la carte) · mobile : le bouton TP de la mine ne cache plus le bouton Voler · chez un ami, on reste chez lui même si la page se recharge (mine, maisons)'],
   ['2.17', 'Nuages qui dérivent dans le ciel (avec leur ombre au sol) · 1re personne : « ; » lève la tête et « , » la baisse · les PNJ laissent plus de temps pour lire (selon la longueur de la phrase, touche pour fermer)'],
-  ['2.18', 'Grande mine beaucoup plus fluide, surtout sur mobile : décor fixe regroupé (des milliers d’objets deviennent une dizaine), moins de lumières et de détails sur téléphone']
+  ['2.18', 'Grande mine beaucoup plus fluide, surtout sur mobile : décor fixe regroupé (des milliers d’objets deviennent une dizaine), moins de lumières et de détails sur téléphone'],
+  ['2.19', 'Mobile : en 1re personne, glisse le doigt sur l’écran pour lever, baisser la tête et regarder autour (et tourner la caméra en vue du dragon) · on peut survoler la Grande mine à dos de monture volante']
 ];
-const GAME_VERSION = '2.18'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.19'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
