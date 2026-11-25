@@ -216,4 +216,14 @@ class AdminTest extends TestCase
             ->assertJsonPath('x', 2.5)->assertJsonPath('z', -3)->assertJsonPath('house.porte', true);
         $this->as($g)->postJson('/api/admin/user/Bob/tp')->assertJsonPath('switched', false); // déjà dans sa session
     }
+
+    public function test_envoyer_de_la_force_a_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['power' => 0])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['power' => 750, 'note' => 'courage'])->assertOk()->assertJsonPath('power', 750)->assertJsonPath('gold', 0);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 100])->assertOk();
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('power', 750)->assertJsonPath('gold', 100)->assertJsonPath('gifts.0.note', 'courage');
+    }
 }

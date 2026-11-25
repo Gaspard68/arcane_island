@@ -40,7 +40,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/ban', [AdminController::class, 'ban']);
         Route::post('/unban', [AdminController::class, 'unban']);
         Route::post('/kick', [AdminController::class, 'kick']);
-        Route::post('/money', [AdminController::class, 'giveMoney']);
+        Route::post('/money', [AdminController::class, 'giveMoney']); // argent et/ou force
         Route::post('/delete', [AdminController::class, 'destroyAccount']);
     });
 

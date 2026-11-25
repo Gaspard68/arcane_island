@@ -159,15 +159,21 @@ class AdminController extends Controller
     {
         $me = $this->mustBeAdmin($request);
         $data = $request->validate([
-            'gold' => ['required', 'integer', 'min:1', 'max:1000000000000'],
+            'gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'note' => ['nullable', 'string', 'max:200'],
-        ], ['gold.min' => 'Le montant doit être d’au moins 1 $.', 'gold.max' => 'Montant trop grand.']);
+        ], ['gold.max' => 'Montant trop grand.', 'power.max' => 'Montant trop grand.']);
+        $data['gold'] = (int) ($data['gold'] ?? 0);
+        $data['power'] = (int) ($data['power'] ?? 0);
+        if ($data['gold'] + $data['power'] < 1) {
+            return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
+        }
         $u = $this->find($pseudo);
-        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
         Realtime::player($u->id, 'poke', ['what' => 'gift']);
         $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
 
-        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'online' => $online]);
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'online' => $online]);
     }
 
     /** Le jeu du joueur récupère l'argent qu'on lui a envoyé (une seule fois). */
@@ -183,7 +189,8 @@ class AdminController extends Controller
 
             return response()->json([
                 'gold' => (int) $gifts->sum('gold'),
-                'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
+                'power' => (int) $gifts->sum('power'),
+                'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) ($g->power ?? 0), 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
             ]);
         });
     }
