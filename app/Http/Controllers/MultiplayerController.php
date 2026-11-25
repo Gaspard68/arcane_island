@@ -450,13 +450,16 @@ class MultiplayerController extends Controller
         $s = $this->sessionOf($me);
         $now = self::nowMs();
         $state = $data['state'] ?? [];
+        if (! $me->isAdmin()) {
+            unset($state['iv']); // invisibilité (/invisible) : réservée aux admins
+        }
         $encoded = json_encode($state);
         if (strlen($encoded) > 8000) {
             // trop gros : on enlève d'abord les effets d'attaque, mais on garde toujours l'apparence (tenue, transformation, armure, arme)
             unset($state['fx'], $state['wd']);
             $encoded = json_encode($state);
             if (strlen($encoded) > 8000) {
-                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'pk', 'em', 'el', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand']));
+                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'pk', 'em', 'el', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand', 'iv']));
                 $encoded = json_encode($state);
             }
         }

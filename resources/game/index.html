@@ -3933,7 +3933,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -4070,7 +4070,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: invisOn() ? 1 : undefined, em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -4345,7 +4345,7 @@ function mpSpecialFx(d) {
 function mpFighterIds() { const rd = MP.arena && MP.arena.round; return rd && rd.status === 'fighting' ? new Set(rd.fighters.filter(f => f.alive).map(f => f.id)) : new Set(); }
 function mpLabel(R) {
   const p = R.p, fight = W && W.arena && mpFighterIds().has(p.id);
-  let h = W && W.arena ? '' : `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>`; // Arène : pas de pseudo au-dessus des joueurs
+  let h = W && W.arena ? '' : `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
   if (fight) h += `<div class="hp" style="width:70px"><i style="width:${Math.max(0, Math.min(100, 100 * (p.hp || 0) / (p.max || 1)))}%"></i></div>`;
   if (R.bubble) h = `<div style="background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;margin-bottom:2px;max-width:220px;white-space:normal;font-size:12px">${esc(R.bubble)}</div>` + h;
   if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
@@ -4374,6 +4374,7 @@ function mpFrame(dt) {
     const rfly = !!(R.mount && R.mount.def.fly);
     R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
     R.root.position.set(R.x, R.jy + (rfly ? 1.2 + Math.sin(time * 2) * 0.25 : 0), R.z); R.root.rotation.y = R.rot;
+    R.root.visible = !R.p.iv || IS_ADMIN; // invisible (/invisible) : seuls les admins le voient encore
     if (R.aura) animAura(R.aura, dt);
     const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
     if (R.mount) { // à cheval : assis sur la selle, jambes écartées, la monture marche ou vole
@@ -4723,7 +4724,7 @@ async function mpShare() {
 function mpPlayersListHtml() {
   const fr = MP.friends ? MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming) : [], isFriend = id => fr.some(f => +f.user === +id), isMate = id => MP.friends && MP.friends.friends.some(f => +f.user === +id);
   const owner = MP.session && MP.session.owner, q = norm(MP.plFilter || ''), here = mpWorldKey();
-  const all = [{me: true, pseudo: account, lvl: S.level, world: here}].concat(MP.players.slice().sort((a, b) => (b.world === here) - (a.world === here) || a.pseudo.localeCompare(b.pseudo)));
+  const all = [{me: true, pseudo: account, lvl: S.level, world: here}].concat(MP.players.filter(p => !p.iv || IS_ADMIN).sort((a, b) => (b.world === here) - (a.world === here) || a.pseudo.localeCompare(b.pseudo)));
   const shown = q ? all.filter(p => norm(p.pseudo).includes(q)) : all;
   const row = p => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:2px dashed #d8d2f0;flex-wrap:wrap${p.me ? ';background:#efeaff' : p.world === here ? ';background:#eafbe9' : ''}">
     <span style="width:10px;height:10px;border-radius:50%;background:#2ecc71;flex:none" aria-hidden="true"></span>
@@ -8162,9 +8163,9 @@ function sendChat() { const v = $('#chatInput').value; closeChat(); if (v.trim()
 $('#chatSend').onclick = sendChat;
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
 // raccourcis du chat : les commandes test n'apparaissent que pour les admins (2.10)
-const TEST_CHIPS = new Set(['/vitesse ', '/vol', '/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
+const TEST_CHIPS = new Set(['/invisible', '/vitesse ', '/vol', '/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
 function renderChips() {
-  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/invincible', '/manainfini', '/vol', '/vitesse ', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
+  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/invincible', '/manainfini', '/vol', '/vitesse ', '/invisible', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
     .filter(c => IS_ADMIN || !TEST_CHIPS.has(c)).map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
 }
 renderChips();
@@ -8444,6 +8445,8 @@ function runCommand(raw) {
     if (S.speedX > 1) { log(`Vitesse ×${String(S.speedX).replace('.', ',')} ✓ (/vitesse 1 ou /vitesse pour revenir à la normale)`, '#7ee0a1'); toast(`⚡ Vitesse ×${String(S.speedX).replace('.', ',')}`, '#7ee0a1'); }
     else { log('Vitesse normale.', '#ffc933'); toast('Vitesse normale', '#ffc933'); }
     if (panelOpen === 'cmds') renderPanel(); } return; }
+  else if (c === '/invisible' || c === '/invisibilite' || c === '/invis') { if (ok()) { S.invis = !S.invis; persist(); refreshHud(true); syncNow && syncNow(true); if (typeof rtSendState === 'function') try { RT.last = null; rtSendState(); } catch (e) {}
+    log(S.invis ? '👻 Invisible ✓ : les autres joueurs (sauf les admins), les monstres et les cartes ne te voient plus. Retape /invisible pour réapparaître.' : 'Tu es de nouveau visible.', S.invis ? '#7ee0a1' : '#ffc933'); toast(S.invis ? '👻 Invisible' : 'Visible', S.invis ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/vol' || c === '/voler' || c === '/fly' || c === '/volpartout') { if (ok()) { S.flyAll = !S.flyAll; persist(); if (S.flyAll) { log('Vol libre ✓ : touche F (ou le bouton ✈) pour t’envoler et redescendre, partout, avec ou sans monture. Retape /vol pour arrêter.', '#7ee0a1'); toast('🕊️ Vol libre activé — F pour décoller', '#7ee0a1'); } else { if (player.soar && !(player.riding && mountObj && mountObj.def.fly)) soarSet(false); log('Vol libre désactivé.', '#ffc933'); toast('Vol libre désactivé', '#ffc933'); } updateFlyBtn(); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/invincible' || c === '/god' || c === '/vieinfinie') { if (ok()) { S.god = !S.god; if (S.god) S.hp = maxHp(); persist(); refreshHud(true); log(S.god ? 'Invincible ✓ : vie infinie (retape /invincible pour arrêter).' : 'Tu n’es plus invincible.', S.god ? '#7ee0a1' : '#ffc933'); toast(S.god ? '🛡️ Invincible' : 'Invincibilité désactivée', S.god ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/manainfini' || c === '/mana_infini' || c === '/infinitemana') { if (ok()) { S.infMana = !S.infMana; if (S.infMana) S.mana = maxMana(); persist(); refreshHud(true); log(S.infMana ? 'Mana infini ✓ (retape /manainfini pour arrêter).' : 'Mana normal.', S.infMana ? '#7ee0a1' : '#ffc933'); toast(S.infMana ? '🔮 Mana infini' : 'Mana infini désactivé', S.infMana ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
@@ -8508,7 +8511,7 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     if (IS_ADMIN) {
       log('— Commandes test (admins) —', '#ffc933');
-      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (voler partout, avec ou sans monture, on/off — F pour décoller) · /vitesse 3 (aller plus vite, ×1 à ×10)');
+      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (voler partout, avec ou sans monture, on/off — F pour décoller) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
@@ -8931,6 +8934,7 @@ function mineOre(o) {
   }
 }
 // 2.35 : commandes test /invincible (vie infinie) et /manainfini — admins seulement, commandes test activées
+function invisOn() { return !!(S && S.invis && IS_ADMIN && S.cheats); } // 2.38 : /invisible — caché aux autres joueurs, aux monstres et sur les cartes
 function speedMult() { return S && S.speedX > 1 && IS_ADMIN && S.cheats ? S.speedX : 1; } // 2.37 : /vitesse — aller plus vite (×2 à ×10)
 function flyOn() { return !!(S && S.flyAll && IS_ADMIN && S.cheats); } // 2.36 : /vol — voler partout, avec ou sans monture
 function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn()); }
@@ -9750,7 +9754,7 @@ function renderPanel() {
     h += `<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += `<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
     if (IS_ADMIN) {
-    h += sec('Vie, mana et vol', [c(S.speedX > 1 ? `⚡ Vitesse ×${String(S.speedX).replace('.', ',')} : ACTIVÉE (toucher pour revenir à la normale)` : '⚡ Aller 3 fois plus vite', S.speedX > 1 ? '/vitesse1' : '/vitesse3', 1), c('⚡ Vitesse ×5', '/vitesse5', 1), c('⚡ Vitesse ×10', '/vitesse10', 1), c(S.flyAll ? '🕊️ Vol libre : ACTIVÉ (toucher pour arrêter)' : '🕊️ Voler partout (F pour décoller)', '/vol', 1), c(S.god ? '🛡️ Invincible : ACTIVÉ (toucher pour arrêter)' : '🛡️ Devenir invincible (vie infinie)', '/invincible', 1), c(S.infMana ? '🔮 Mana infini : ACTIVÉ (toucher pour arrêter)' : '🔮 Mana infini', '/manainfini', 1)]);
+    h += sec('Vie, mana et vol', [c(S.invis ? '👻 Invisible : ACTIVÉ (toucher pour réapparaître)' : '👻 Devenir invisible', '/invisible', 1), c(S.speedX > 1 ? `⚡ Vitesse ×${String(S.speedX).replace('.', ',')} : ACTIVÉE (toucher pour revenir à la normale)` : '⚡ Aller 3 fois plus vite', S.speedX > 1 ? '/vitesse1' : '/vitesse3', 1), c('⚡ Vitesse ×5', '/vitesse5', 1), c('⚡ Vitesse ×10', '/vitesse10', 1), c(S.flyAll ? '🕊️ Vol libre : ACTIVÉ (toucher pour arrêter)' : '🕊️ Voler partout (F pour décoller)', '/vol', 1), c(S.god ? '🛡️ Invincible : ACTIVÉ (toucher pour arrêter)' : '🛡️ Devenir invincible (vie infinie)', '/invincible', 1), c(S.infMana ? '🔮 Mana infini : ACTIVÉ (toucher pour arrêter)' : '🔮 Mana infini', '/manainfini', 1)]);
     h += sec('Argent, force et niveau', [c('+100 $', '/argent100', 1), c('+1 000 $', '/argent1000', 1), c('+100 000 $', '/argent100000', 1), c('+100 de force', '/power100', 1), c('+1 000 de force', '/power1000', 1), c('−100 $', '/enleverargent100', 1), c('−1 000 $', '/enleverargent1000', 1), c('Tout l’argent', '/enleverargent999999999', 1), c('−100 de force', '/enleverpower100', 1), c('Toute la force', '/enleverpower999999999', 1), c('Niveau 10', '/niveau10', 1), c('Niveau 30', '/niveau30', 1), c('Niveau 50', '/niveau50', 1), c('Niveau 100', '/niveau100', 1), c('Soin complet', '/soin', 1)]);
     { const dis = t ? 'disabled' : ''; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande test)</small></div>`; }
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
@@ -10620,7 +10624,7 @@ function refreshHud(force) {
   $('#hpBar').style.width = (100 * clamp(S.hp / mh, 0, 1)) + '%'; $('#hpTxt').textContent = `${Math.ceil(Math.max(0, S.hp))} / ${mh}`;
   $('#mpBar').style.width = (100 * clamp(S.mana / mm, 0, 1)) + '%'; $('#mpTxt').textContent = `${Math.floor(S.mana)} / ${mm}`;
   $('#xpBar').style.width = (100 * S.xp / xpNeed()) + '%'; $('#xpTxt').textContent = `${fmt(Math.floor(S.xp))} / ${fmt(xpNeed())} XP`;
-  $('#plvl').textContent = `Niveau ${S.level}${S.vip ? ' · VIP' : ''}${S.cheats && IS_ADMIN ? ' · TEST' : ''}`;
+  $('#plvl').textContent = `Niveau ${S.level}${S.vip ? ' · VIP' : ''}${S.cheats && IS_ADMIN ? ' · TEST' : ''}${invisOn() ? ' · 👻 INVISIBLE' : ''}`;
   $('#gold').textContent = fmtG(S.gold); $('#power').textContent = fmt(S.power); $('#resBois').textContent = fmt(S.res.bois || 0); $('#resPierre').textContent = fmt(S.res.pierre || 0); updWname();
   $('#avatar').style.borderColor = S.vip ? '#ffc933' : '#1d2340';
 }
@@ -10656,7 +10660,7 @@ function drawMap(c, s, big) {
   // PNJ (vert), monstres (rouge), autres joueurs (bleu)
   npcs.forEach(o => dot(o.position.x, o.position.z, 3, '#3ccf78'));
   enemies.forEach(e => { if (e.dead) return; dot(e.pos.x, e.pos.z, e.def.boss ? 6 : 2.6, '#ff3b4e'); });
-  const remotes = typeof MP !== 'undefined' && !(W && W.arena) ? [...MP.remotes.values()].filter(R2 => R2.p) : []; // Arène : positions cachées sur la carte
+  const remotes = typeof MP !== 'undefined' && !(W && W.arena) ? [...MP.remotes.values()].filter(R2 => R2.p && (!R2.p.iv || IS_ADMIN)) : []; // Arène : positions cachées sur la carte
   remotes.forEach(R2 => dot(R2.x, R2.z, 3.6, '#3a8dff'));
   if (big) { // noms sur la grande carte
     text(player.pos.x, player.pos.z, 'toi', -9, '#ffffff');
@@ -10812,8 +10816,8 @@ function update(dt) {
     if (e.burn > 0) { e.burn -= dt; if (Math.floor(e.t * 2) !== Math.floor((e.t - dt) * 2)) { const b = Math.max(1, Math.round(e.maxHp * (e.def.boss ? 0.003 : 0.03))); e.hp -= b; dmgNum(e.pos, b, '#ff8a3d', e.def.h * e.def.size * 0.5); if (e.hp <= 0) { killEnemy(e); continue; } updateEnemyLabel(e); } }
     e.slow -= dt; e.root -= dt; e.cd -= dt; e.blind = (e.blind || 0) - dt;
     const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz);
-    if (d < (e.def.boss ? 18 : 9) && !e.tame) e.aggro = true;
-    if (d > (e.def.boss ? 40 : 22)) e.aggro = false;
+    if (d < (e.def.boss ? 18 : 9) && !e.tame && !invisOn()) e.aggro = true;
+    if (d > (e.def.boss ? 40 : 22) || invisOn()) e.aggro = false;
     if (e.def.boss && updateBoss(e, dt, d)) { e.anim(e.t, false); continue; }
     let vx = 0, vz = 0, mv = false;
     const reach = 1.3 + 0.6 * e.def.size;
@@ -11126,9 +11130,10 @@ const VERSIONS = [
   ['2.34', 'Transformations (Goku, Vegeta…) utilisables partout : transformé, tu gardes ton apparence de Saiyan même dans les mondes et les îles qui demandent une tenue spéciale (tu restes protégé), et la transformation ne s’arrête plus quand tu voyages'],
   ['2.35', 'Commandes admin : /invincible (vie infinie, plus aucun dégât) et /manainfini (mana illimité, la transformation ne consomme plus de ki) — à activer ou couper en retapant la commande, aussi dans le panneau des commandes'],
   ['2.36', 'Commande admin /vol : voler partout, à pied (pose de super-héros) ou sur n’importe quelle monture, dans tous les mondes et les îles (touche F ou bouton ✈ pour décoller et redescendre) — retape /vol pour arrêter'],
-  ['2.37', 'Commande admin /vitesse : aller plus vite (/vitesse 3, /vitesse 5… jusqu’à ×10), à pied, en monture et en vol — /vitesse 1 pour revenir à la normale']
+  ['2.37', 'Commande admin /vitesse : aller plus vite (/vitesse 3, /vitesse 5… jusqu’à ×10), à pied, en monture et en vol — /vitesse 1 pour revenir à la normale'],
+  ['2.38', 'Commande admin /invisible : les autres joueurs ne te voient plus (ni ton personnage, ni ton pseudo, ni ton point sur la mini-carte et la grande carte, ni dans la liste du multijoueur — seuls les admins te voient encore, en fantôme 👻) et les monstres ne t’attaquent plus — retape /invisible pour réapparaître']
 ];
-const GAME_VERSION = '2.37'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.38'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)

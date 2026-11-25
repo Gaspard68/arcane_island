@@ -295,4 +295,15 @@ class MultiplayerTest extends TestCase
         $this->assertTrue($ids->contains($sa));
         $this->assertCount(1, $ids);
     }
+
+    public function test_seul_un_admin_peut_etre_invisible(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $s = $this->as($g)->postJson('/api/mp/hello')->json('session');
+        $this->as($bob)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $this->sync($g, 'plaines', ['iv' => 1]);
+        $this->sync($bob, 'plaines', ['iv' => 1])->assertJsonPath('players.0.pseudo', 'Gaspard')->assertJsonPath('players.0.iv', 1);
+        $this->sync($g, 'plaines')->assertJsonPath('players.0.pseudo', 'Bob')->assertJsonMissingPath('players.0.iv'); // Bob n'est pas admin : ignoré
+    }
 }
