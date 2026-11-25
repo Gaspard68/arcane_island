@@ -152,6 +152,47 @@ class GameAccountController extends Controller
         return $raw === null ? null : json_decode($raw);
     }
 
+    /** Changer son pseudo (il faut son mot de passe). Les amis, la partie et tout le reste suivent : ils sont liés au compte, pas au pseudo. */
+    public function changePseudo(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'pseudo' => ['required', 'string', 'regex:'.self::PSEUDO],
+            'password' => ['required', 'string', 'max:100'],
+        ], [
+            'pseudo.required' => 'Entre ton nouveau pseudo',
+            'pseudo.regex' => 'Pseudo : 3 à 16 lettres ou chiffres',
+            'password.required' => 'Entre ton mot de passe',
+        ]);
+        $user = $request->user();
+        if (! Hash::check($data['password'], $user->password)) {
+            return response()->json(['message' => 'Mot de passe incorrect.'], 422);
+        }
+        $new = $data['pseudo'];
+        if ($new === $user->pseudo) {
+            return response()->json(['message' => 'C’est déjà ton pseudo.'], 422);
+        }
+        // les admins d'office (Gaspard…) perdraient leurs droits : leur pseudo ne change pas, et personne ne peut le prendre
+        $reserved = array_map('mb_strtolower', config('services.game.admins', []));
+        if (in_array($user->pseudo, config('services.game.admins', []), true)) {
+            return response()->json(['message' => 'Ce compte est admin d’office : son pseudo ne peut pas changer.'], 422);
+        }
+        if (in_array(mb_strtolower($new), $reserved, true)) {
+            return response()->json(['message' => 'Ce pseudo est réservé.'], 422);
+        }
+        // pas deux pseudos qui ne diffèrent que par les majuscules (sauf le sien, pour changer juste la casse)
+        $taken = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($new)])->where('id', '!=', $user->id)->exists();
+        if ($taken) {
+            return response()->json(['message' => 'Ce pseudo est déjà pris'], 422);
+        }
+        $old = $user->pseudo;
+        $user->pseudo = $new;
+        $user->name = $new;
+        $user->save();
+        \Illuminate\Support\Facades\DB::table('mp_presence')->where('user_id', $user->id)->update(['pseudo' => $new]);
+
+        return response()->json(['ok' => true, 'pseudo' => $new, 'old' => $old]);
+    }
+
     /** Changer son mot de passe (il faut l'actuel). */
     public function changePassword(Request $request): JsonResponse
     {

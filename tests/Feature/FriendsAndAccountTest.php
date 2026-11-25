@@ -102,4 +102,28 @@ class FriendsAndAccountTest extends TestCase
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'secret1'])->assertStatus(422);
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'nouveau1'])->assertOk();
     }
+
+    public function test_changer_son_pseudo(): void
+    {
+        $a = $this->player('Alice');
+        $this->player('Bob');
+        $this->as($a)->putJson('/api/save', ['save' => ['level' => 7], 'saved_at' => 10])->assertOk();
+        $this->as($a)->putJson('/api/account/pseudo', ['pseudo' => 'Alicia', 'password' => 'faux'])->assertStatus(422)->assertJsonPath('message', 'Mot de passe incorrect.');
+        $this->as($a)->putJson('/api/account/pseudo', ['pseudo' => 'bob', 'password' => 'secret1'])->assertStatus(422)->assertJsonPath('message', 'Ce pseudo est déjà pris');
+        $this->as($a)->putJson('/api/account/pseudo', ['pseudo' => 'gaspard', 'password' => 'secret1'])->assertStatus(422)->assertJsonPath('message', 'Ce pseudo est réservé.');
+        $this->as($a)->putJson('/api/account/pseudo', ['pseudo' => 'A', 'password' => 'secret1'])->assertStatus(422);
+        $this->as($a)->putJson('/api/account/pseudo', ['pseudo' => 'Alicia', 'password' => 'secret1'])->assertOk()->assertJsonPath('pseudo', 'Alicia');
+        // même compte, même partie, on reste connecté ; on se reconnecte avec le nouveau pseudo
+        $this->as($a)->getJson('/api/me')->assertJsonPath('pseudo', 'Alicia')->assertJsonPath('save.level', 7);
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'secret1'])->assertStatus(422);
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Alicia', 'password' => 'secret1'])->assertOk();
+        // l'ancien pseudo est libre
+        $this->flushHeaders()->postJson('/api/register', ['pseudo' => 'Alice', 'password' => 'autre12'])->assertCreated();
+    }
+
+    public function test_gaspard_ne_change_pas_de_pseudo(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->as($g)->putJson('/api/account/pseudo', ['pseudo' => 'Gaspard2', 'password' => 'secret1'])->assertStatus(422);
+    }
 }

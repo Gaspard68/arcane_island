@@ -27,6 +27,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/logout', [GameAccountController::class, 'logout']);
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
     Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin
+    Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
 
     // Administration (admins du jeu seulement) : infos d'un compte, nommer un admin, bannir, débannir.

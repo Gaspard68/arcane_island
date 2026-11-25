@@ -1185,6 +1185,7 @@ BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'hub_arcane');
 QUESTS.archimage = {name: 'Le Sceptre de l’Archimage', desc: 'Vaincre 2 Archimages (Sanctum de l’Archimage).', target: 'archimage', count: 2, reward: 'sceptre_archimage'};
 Object.assign(MINIGAMES, {runesjumelles: {name: 'Runes jumelles', type: 'pairs', color: '#b48cff'}, constellation: {name: 'Constellation', type: 'dots', color: '#ffe27a'}});
 QUESTS.grimoire.count = Object.keys(MINIGAMES).length; QUESTS.grimoire.desc = `Réussir 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés dans les mondes, être au moins niveau 200 et avoir vaincu au moins 10 fois le Roi Titan.`;
+delete QUESTS.grimoire; // 2.13 : le Grimoire du Néant ne s'obtient plus que par commande (/grimoire, réservée aux admins)
 const ICONS = {
   disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
@@ -2174,7 +2175,7 @@ function makeAnimalCreature(def, spec) {
   return res;
 }
 function makeCreature(def) {
-  if (!def.plainAnimal) { const k = enemyKeyOf(def); if (k && ANIMAL_MODELS[k] && THREE.GLTFLoader && THREE.SkeletonUtils) return makeAnimalCreature(def, ANIMAL_MODELS[k]); }
+  if (!def.plainAnimal) { const k = enemyKeyOf(def.baseDef || def); if (k && ANIMAL_MODELS[k] && THREE.GLTFLoader && THREE.SkeletonUtils) return makeAnimalCreature(def, ANIMAL_MODELS[k]); }
   return makeCreatureCore(def);
 }
 function makeCreatureCore(def) {
@@ -2887,7 +2888,10 @@ const SAIYAN_FORMS = {
     {name: 'Ultra Ego', hair: 0x7b3fbf, aura: 0xb48cff, mult: 4.0, lvl: 1, drain: 6.5, up: true}
   ]
 };
-const saiyanForm = () => S && SAIYAN_FORMS[outfitKey] ? SAIYAN_FORMS[outfitKey][Math.min(S.ssj || 0, SAIYAN_FORMS[outfitKey].length - 1)] : null;
+// 2.13 : une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs, même dans un monde qui impose une autre tenue
+const hasPowers = k => !!(k && (SAIYAN_FORMS[k] || OUTFIT_WEAPONS[k]));
+const powerKey = () => hasPowers(outfitKey) ? outfitKey : hasPowers(customOutfit()) ? customOutfit() : outfitKey;
+const saiyanForm = () => { const k = powerKey(); return S && SAIYAN_FORMS[k] ? SAIYAN_FORMS[k][Math.min(S.ssj || 0, SAIYAN_FORMS[k].length - 1)] : null; };
 const saiyanMult = () => { const f = saiyanForm(); return f ? f.mult : 1; };
 // bonus de vitesse selon la transformation : proportionnel à sa puissance, jusqu'à +35 % (Ultra Instinct / Ultra Ego)
 const SAIYAN_MAX_MULT = 4, SAIYAN_MAX_SPEED = 35;
@@ -2924,7 +2928,7 @@ function setSaiyan(i, msg) {
   updateSsjBtn(); if (msg) toast(msg, '#ffe27a');
 }
 function transform() {
-  const forms = SAIYAN_FORMS[outfitKey];
+  const forms = SAIYAN_FORMS[powerKey()];
   if (!forms) { toast('Porte la tenue de Goku ou de Vegeta pour te transformer (T)', '#ff9a8b'); return; }
   let next = (S.ssj || 0) + 1;
   if (next >= forms.length || S.level < forms[next].lvl) {
@@ -2936,7 +2940,7 @@ function transform() {
   sfx('special'); setTimeout(() => sfx('level'), 150); spRing(player.pos.x, player.pos.z, 4, f.aura, 0.5); camShake = Math.max(camShake, 0.4);
 }
 function updateSsjBtn() {
-  const forms = S && SAIYAN_FORMS[outfitKey], f = saiyanForm(), on = !!forms;
+  const forms = S && SAIYAN_FORMS[powerKey()], f = saiyanForm(), on = !!forms;
   $('#pcSsj').style.display = on && !IS_TOUCH ? '' : 'none'; $('#bSsj').style.display = on ? 'block' : 'none';
   if (!on) return;
   const nx = forms[(S.ssj || 0) + 1], lbl = nx && S.level >= nx.lvl ? `→ ${nx.name}` : '→ Normal';
@@ -3612,7 +3616,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
@@ -3734,7 +3738,7 @@ function rtPoke(d) {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, em: player.emote ? player.emote.k : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -3784,7 +3788,7 @@ function mpSyncRemotes() {
       const h = mpMakeHero(p.o, p.ss || 0, p.ar || ''), root = new THREE.Group(); root.add(h.g);
       root.position.set(p.x, 0, p.z); root.userData.remote = true; worldGroup.add(root);
       R = {h, root, o: p.o, ss: p.ss || 0, ar: p.ar || '', x: keep ? keep.x : p.x, z: keep ? keep.z : p.z, rot: keep ? keep.rot : p.rot || 0, w: null, wm: null, a: keep ? keep.a : p.a, atkT: 1, st: 'slashR', wk: 0, fxSeen: keep ? keep.fx : mpFxMax(p.fx), bubble: '', bubbleT: 0, html: ''};
-      const fo = formOf(p.o, p.ss || 0); if (fo && fo.aura) { R.aura = makeAura(fo); root.add(R.aura); } // halo Super Saiyan visible par les autres
+      const fo = formOf(p.pk || p.o, p.ss || 0); if (fo && fo.aura) { R.aura = makeAura(fo); root.add(R.aura); } // halo Super Saiyan visible par les autres
       R.label = addLabel(root, 3.5, '', 'npc'); MP.remotes.set(p.id, R);
     }
     R.p = p; R.tx = p.x; R.tz = p.z; R.trot = p.rot || 0;
@@ -3796,6 +3800,37 @@ function mpSyncRemotes() {
   });
 }
 // copie du personnage local habillé avec la tenue (et la transformation) d'un autre joueur
+/* ===== emotes (2.13) : /dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh — pour tout le monde ===== */
+const EMOTES = {
+  dance: {name: 'Danse', alias: ['danse']}, dance2: {name: 'Danse 2', alias: ['danse2']}, dance3: {name: 'Danse 3 (toupie)', alias: ['danse3']},
+  workout: {name: 'Sport (sauts)', alias: ['sport']}, squat: {name: 'Squats', alias: ['squats', 'flexions']},
+  wave: {name: 'Coucou', alias: ['coucou', 'salutmain']}, clap: {name: 'Applaudir', alias: ['applaudir', 'bravo']},
+  sit: {name: 'S’asseoir', alias: ['assis', 'asseoir']}, flex: {name: 'Muscles', alias: ['muscles']},
+  salute: {name: 'Salut militaire', alias: ['salut']}, laugh: {name: 'Rire', alias: ['rire', 'mdr']}
+};
+const EMOTE_ALIAS = {}; Object.entries(EMOTES).forEach(([k, e]) => { EMOTE_ALIAS[k] = k; e.alias.forEach(a => EMOTE_ALIAS[a] = k); });
+function emotePose(h, k, t) {
+  const s = Math.sin, aL = h.armL.rotation, aR = h.armR.rotation, lL = h.legL.rotation, lR = h.legR.rotation, T = h.torso ? h.torso.rotation : {x: 0, y: 0, z: 0}, H = h.head ? h.head.rotation : {x: 0, y: 0};
+  aL.set(0, 0, 0); aR.set(0, 0, 0); lL.set(0, 0, 0); lR.set(0, 0, 0); if (h.torso) T.set(0, 0, 0); if (h.head) H.set(0, 0, 0);
+  let y = 0, ry = 0;
+  if (k === 'dance') { const b = s(t * 8); aL.x = -2.6 + b * 0.5; aR.x = -2.6 - b * 0.5; aL.z = 0.3; aR.z = -0.3; T.z = b * 0.15; lL.x = Math.max(0, b) * 0.6; lR.x = Math.max(0, -b) * 0.6; y = Math.abs(b) * 0.18; }
+  else if (k === 'dance2') { const b = s(t * 7); aL.x = -0.4; aR.x = -0.4; aL.z = b * 0.9; aR.z = b * 0.9; T.y = -b * 0.45; ry = 0; lL.z = b * 0.15; lR.z = b * 0.15; y = Math.abs(s(t * 14)) * 0.08; }
+  else if (k === 'dance3') { aL.z = 1.4; aR.z = -1.4; aL.x = s(t * 6) * 0.3; aR.x = -s(t * 6) * 0.3; ry = t * 7; y = Math.abs(s(t * 7)) * 0.2; lL.x = s(t * 14) * 0.4; lR.x = -s(t * 14) * 0.4; }
+  else if (k === 'workout') { const j = (s(t * 7) + 1) / 2; aL.z = 0.25 + j * 2.6; aR.z = -0.25 - j * 2.6; lL.z = j * 0.35; lR.z = -j * 0.35; y = j * 0.35; }
+  else if (k === 'squat') { const q = (1 - Math.cos(t * 4)) / 2; lL.x = lR.x = -q * 1.3; aL.x = aR.x = -q * 1.5; y = -q * 0.45; T.x = q * 0.25; }
+  else if (k === 'wave') { aR.x = -2.7; aR.z = -0.4 + s(t * 9) * 0.45; H.y = 0.15; }
+  else if (k === 'clap') { const c = Math.abs(s(t * 9)); aL.x = aR.x = -1.3; aL.z = -0.15 - c * 0.45; aR.z = 0.15 + c * 0.45; H.x = -0.1; }
+  else if (k === 'sit') { lL.x = lR.x = -1.5; lL.z = 0.12; lR.z = -0.12; aL.x = aR.x = -0.5; y = -0.62; T.x = -0.05; }
+  else if (k === 'flex') { const f = s(t * 3) * 0.15; aL.z = 1.5; aR.z = -1.5; aL.x = -1.3 + f; aR.x = -1.3 - f; T.x = 0.05; y = 0.02; }
+  else if (k === 'salute') { aR.x = -2.2; aR.z = 0.55; aR.y = 0.6; T.x = -0.05; H.x = -0.05; }
+  else if (k === 'laugh') { const b = s(t * 18); T.x = 0.25 + b * 0.08; H.x = -0.35 + b * 0.1; aL.x = aR.x = -0.6; aL.z = -0.3; aR.z = 0.3; y = Math.abs(b) * 0.06; }
+  h.g.position.y = y; h.g.rotation.y = ry;
+}
+function startEmote(k) {
+  if (!S) return;
+  if (player.riding) { toast('Descends de ta monture pour faire une emote', '#ff9a8b'); return; }
+  player.emote = {k, t: 0}; log(`Emote : ${EMOTES[k].name} (bouge ou tape /stop pour arrêter)`, '#c9bfff');
+}
 function mpMakeHero(key, ssj, ar) {
   if (!OUTFITS[key]) key = 'base';
   const prevKey = outfitKey, prevSsj = (S && S.ssj) || 0, r0 = running, need = key !== prevKey || ssj !== prevSsj;
@@ -3953,6 +3988,7 @@ function mpFrame(dt) {
       if ((ud.kind === 'gun' || ud.kind === 'axe') && !attacking) h.armR.rotation.x = Math.min(h.armR.rotation.x, -0.45);
       if (ud.kind === 'book' && !attacking) h.armL.rotation.x = -1.0;
     }
+    if (R.p.em && EMOTES[R.p.em] && !moving && !R.mount && !attacking) { R.emT = (R.emT || 0) + dt; emotePose(h, R.p.em, R.emT); } else if (R.emT) { R.emT = 0; h.g.rotation.y = 0; }
     if (R.bubbleT > 0) { R.bubbleT -= dt; if (R.bubbleT <= 0) { R.bubble = ''; mpLabel(R); } }
   });
 }
@@ -4201,6 +4237,20 @@ async function mpFriendAct(a, b) {
     }
   } catch (e) { toast('Impossible de joindre le serveur : vérifie ta connexion et réessaie', '#ff9a8b'); }
   finally { MP.frBusy = false; if (b.isConnected) { b.disabled = false; b.textContent = label; } MP.holdUntil = 0; mpLoadFriends(); }
+}
+async function changePseudo() {
+  const nw = (($('#psNew') || {}).value || '').trim(), pw = ($('#psPw') || {}).value || '', err = t => { const e = $('#psErr'); if (e) e.textContent = t; };
+  if (!/^[\wÀ-ÿ-]{3,16}$/.test(nw)) return err('Pseudo : 3 à 16 lettres ou chiffres');
+  if (!pw) return err('Entre ton mot de passe');
+  const b = $('#psGo'); if (b) b.disabled = true;
+  try {
+    const r = await api('PUT', '/account/pseudo', {pseudo: nw, password: pw});
+    if (!r.ok) { err(apiError(r.data)); if (b) b.disabled = false; return; }
+    // la partie gardée sur l'appareil suit le nouveau pseudo, puis on recharge le jeu connecté avec lui
+    persist(); try { const c = loadJSON(cacheKey(account), null); if (c) { saveJSON(cacheKey(r.data.pseudo), c); localStorage.removeItem(cacheKey(account)); } } catch (e) {}
+    SYNC.dirty = false; setSession(session.token, r.data.pseudo);
+    alert(`Ton pseudo est maintenant « ${r.data.pseudo} ».`); location.reload();
+  } catch (e) { err('Impossible de joindre le serveur. Réessaie.'); if (b) b.disabled = false; }
 }
 async function changePassword() {
   const v = id => ($(id) || {}).value || '', oldP = v('#pwOld'), np = v('#pwNew'), np2 = v('#pwNew2');
@@ -4585,7 +4635,7 @@ function buildWorldInner(id) {
 }
 /* trésors cachés : un par monde et par île, à un endroit différent à chaque visite.
    Récompense : une arme niveau 1, ou de l'argent (10 à 150 $), ou les deux (25 % de chance),
-   et 5 % de chance d'y trouver en plus le Disque (on ne l'obtient que là, ou avec /give). Il réapparaît 15 min après. */
+   et 2,5 % de chance d'y trouver en plus le Disque (on ne l'obtient que là, ou avec /give). Il réapparaît 15 min après. */
 const TREASURE_RESPAWN_MS = 15 * 60 * 1000;
 const treasureReady = id => !(S.treasures && S.treasures[id] > Date.now());
 function spawnTreasure() {
@@ -4650,8 +4700,8 @@ function openTreasure(g, it, st) {
   S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; st.open = true;
   const roll = Math.random(), both = roll < 0.25, weapon = both || roll < 0.625, money = both || !weapon, got = [];
   if (weapon) { const pool = Object.keys(WEAPONS).filter(k => WEAPONS[k].type !== 'book' && !WEAPONS[k].treasure && !WEAPONS[k].forged), id = pool[Math.floor(Math.random() * pool.length)]; giveWeapon(id, 1, 1); got.push(`${WEAPONS[id].name} (niv 1)`); dmgNum(g.position, WEAPONS[id].name, '#c9bfff', 3.2); }
-  // 5 % de chance : le Disque, qu'on ne trouve que dans les trésors
-  const disc = Math.random() < 0.05;
+  // 2,5 % de chance (2.13 : divisé par 2) : le Disque, qu'on ne trouve que dans les trésors
+  const disc = Math.random() < 0.025;
   if (disc) { giveWeapon('disque', 1, 1); got.push('le Disque (niv 1) !'); dmgNum(new THREE.Vector3(g.position.x, 0.8, g.position.z), 'Disque !', '#5ff0ff', 3.8); sparks(new THREE.Vector3(g.position.x, 1.4, g.position.z), 0x5ff0ff, 24, 2); }
   if (money) { const n = 10 + Math.floor(Math.random() * 141); S.gold = Math.round((S.gold + n) * 100) / 100; got.push(`${n} $`); dmgNum(g.position, `+${n} $`, '#ffc933', 2.6); }
   sparks(new THREE.Vector3(g.position.x, 1, g.position.z), 0xffe27a, 18, 1.6); sfx('crack');
@@ -5665,6 +5715,28 @@ function buildZone(rand, avoid) {
   list.forEach(k => spawnEnemy(k, false, rand));
   spawnEnemy(W.tame, true, rand); spawnEnemy(W.tame, true, rand);
   spawnReleased(rand);
+  if (isLastWorld(worldId)) spawnMiniBoss(rand);
+}
+/* ===== mini-boss (2.13) : dans le dernier monde de chaque île, une version géante du monstre le plus fort ===== */
+function isLastWorld(id) {
+  const w = WORLDS[id]; if (!w || w.hub || w.boss || !w.enemies || !UNIVERSES[w.uni]) return false;
+  const pl = (UNIVERSES[w.uni].portals || []).filter(k => WORLDS[k]);
+  return pl.length > 0 && pl.reduce((a, b) => ((WORLDS[b].req || 0) >= (WORLDS[a].req || 0) ? b : a)) === id;
+}
+function miniBossKey(id) {
+  const key = 'mb_' + id;
+  if (!ENEMIES[key]) {
+    const w = WORLDS[id], kinds = [...w.enemies, ...Object.keys(w.extra || {})].filter(k => ENEMIES[k]);
+    const base = kinds.reduce((a, b) => (ENEMIES[b].hp > ENEMIES[a].hp ? b : a)), d = ENEMIES[base];
+    ENEMIES[key] = Object.assign({}, d, {name: `👑 ${d.name} (mini-boss)`, size: d.size * 1.8, hp: d.hp * 12, dmg: d.dmg * 2, speed: d.speed * 0.9, h: (d.h || 2) * 1.7, miniboss: true, baseDef: d, baseKind: base});
+  }
+  return key;
+}
+function spawnMiniBoss(rand) {
+  spawnEnemy(miniBossKey(worldId), false, rand);
+  const e = enemies[enemies.length - 1]; resetEnemy(e); updateEnemyLabel(e);
+  e.label.el.style.color = '#ffc933';
+  const here = worldId; setTimeout(() => { if (worldId === here && running) toast(`👑 Un mini-boss rôde dans ce monde : ${e.def.baseDef.name} géant`, '#ffc933'); }, 2500);
 }
 function enemyLevel(tame) { return tame ? 5 : Math.round(W.lvl[0] + Math.random() * (W.lvl[1] - W.lvl[0])); }
 function spawnReleased(rand) {
@@ -6716,7 +6788,7 @@ function spawnEnemy(kind, tame, rand) {
   enemies.push(e);
 }
 function resetEnemy(e) {
-  e.level = enemyLevel(e.tame);
+  e.level = e.def.miniboss ? W.lvl[1] + 5 : enemyLevel(e.tame);
   const L = e.level - 1;
   e.maxHp = (e.def.fixedHp && W && W.boss === e.kind && !e.released) ? e.def.fixedHp : Math.round(e.def.hp * (1 + L * 0.35)); e.hp = e.maxHp; // fixedHp : vie fixe du boss (Roi Titan)
   e.dmg = Math.round(e.def.dmg * (1 + L * 0.25));
@@ -6815,7 +6887,7 @@ function setRiding(on) {
 }
 // l'attaque spéciale d'une arme ne marche qu'avec la tenue qui va avec (ex. les Trois sabres avec la Tenue de Zoro)
 const weaponOutfit = id => { for (const [k, v] of Object.entries(OUTFIT_WEAPONS)) if (v[0] === id) return k; return null; };
-const weaponSpecialOk = id => { const k = weaponOutfit(id); return !k || outfitKey === k; };
+const weaponSpecialOk = id => { const k = weaponOutfit(id); return !k || outfitKey === k || powerKey() === k; };
 const curSpecial = () => (player.riding && mountObj && SPECIALS[mountObj.type]) || (S && WEAPONS[curWeaponId()] && WEAPONS[curWeaponId()].special && weaponSpecialOk(curWeaponId()) ? WEAPONS[curWeaponId()].special : null) || null;
 function updateFlyBtn() {
   const can = player.riding && mountObj && mountObj.def.fly;
@@ -6976,7 +7048,7 @@ const FORGE_MATS = {
   ambre:       {name: 'ambre',   adj: {f: 'd’ambre', m: 'd’ambre'}, mult: 4.0, color: 0xffa63d, cost: {ores: {ambre: 6}, res: {cristalmine: 6}}, gold: 2000, glow: true}
 };
 const forgeMatOf = x => !x ? null : FORGE_MATS[x] ? x : (x === 'cristal' || x === 'cristaux') ? 'cristalmine' : (Object.keys(FORGE_MATS).find(k => norm(FORGE_MATS[k].name).split(' ')[0] === x) || null);
-const FORGE_BOOST = 1.5, FORGE_HASTE = 0.87, FORGE_LUCK = 0.25, FORGE_PERFECT = 70; // parfaite : +50 % de dégâts, attaques 15 % plus rapides, 25 % de chance de minerais en double
+const FORGE_BOOST = 1.5, FORGE_HASTE = 0.87, FORGE_LUCK = 0.25, FORGE_PERFECT = 60; // parfaite : +50 % de dégâts, attaques 15 % plus rapides, 25 % de chance de minerais en double
 // capacité spéciale (touche G) d'une arme forgée parfaite, selon l'outil
 const FORGE_SPECIALS = {
   epee:   {name: 'Lame tourbillon', type: 'shock', r: 5.5, mult: 2.4},
@@ -6990,7 +7062,7 @@ const FORGE_SPECIALS = {
   dague_c:   {name: 'Éclair tranchant', type: 'charge', mult: 2.2}
 };
 // mini-jeu : 5 coups de marteau ; la zone rétrécit et le curseur accélère à chaque coup
-const FG_WIDTH = [0.24, 0.21, 0.18, 0.16, 0.14], FG_PERIOD = [1.35, 1.25, 1.15, 1.05, 0.95]; // 1.60 : zones plus larges, marteau plus lent
+const FG_WIDTH = [0.31, 0.28, 0.25, 0.22, 0.2], FG_PERIOD = [1.55, 1.45, 1.35, 1.25, 1.15]; // 2.13 : encore plus simple : // 1.60 : zones plus larges, marteau plus lent
 // une arme forgée est rangée dans la sauvegarde (S.forged) et recréée dans WEAPONS au chargement
 function forgedDef(d) {
   const base = forgeBase(d.b) || WEAPONS.epee, m = FORGE_MATS[d.m] || FORGE_MATS.pierre;
@@ -7227,7 +7299,7 @@ $('#chatSend').onclick = sendChat;
 // raccourcis du chat : les commandes test n'apparaissent que pour les admins (2.10)
 const TEST_CHIPS = new Set(['/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
 function renderChips() {
-  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes']
+  $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
     .filter(c => IS_ADMIN || !TEST_CHIPS.has(c)).map(c => `<button type="button" data-c="${c}">${c.trim()}${c.endsWith(' ') ? '…' : ''}</button>`).join('');
 }
 renderChips();
@@ -7334,6 +7406,9 @@ function runCommand(raw) {
   const ok = () => { if (!IS_ADMIN) { log('Commande test réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes test désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
   if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
+  if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
+  if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
+  if (c === '/emotes' || c === '/emote') { log('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' — /stop pour arrêter (ou bouge).', '#c9bfff'); return; }
   if (c === '/activate') { if (!IS_ADMIN) { log('Les commandes test sont réservées aux admins du jeu.', '#ff9a8b'); return; } S.cheats = true; log('Commandes test ACTIVÉES.', '#7ee0a1'); }
   else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes test désactivées.', '#ffc933'); }
   else if (c === '/vip') {
@@ -7385,6 +7460,7 @@ function runCommand(raw) {
   else if (c === '/commandes' || c === '/cmd') openPanel('cmds');
   else if (c === '/compte') openPanel('account');
   else if (c === '/profil' || c === '/tenues') { openPanel('profile'); return; }
+  else if (c === '/grimoire') { if (ok()) { giveWeapon('grimoire', 1, 1); log('Grimoire du Néant ajouté (il ne s’obtient que par cette commande).', '#c9bfff'); } }
   else if (c === '/toutestenues') { if (ok()) { S.outfits = Object.fromEntries(Object.keys(OUTFITS).map(k => [k, true])); applyOutfit(wornFor(W)); log('Toutes les tenues débloquées.', '#7ee0a1'); } return; }
   else if (c === '/acheterniveau') { buyLevel(); return; }
   else if (c === '/acheterlot') { buyLevelPack(); return; }
@@ -7393,7 +7469,7 @@ function runCommand(raw) {
   else if (c === '/minijeux' || c === '/finirminijeux') { if (ok()) {
     S.mgWins = S.mgWins || {}; Object.keys(MINIGAMES).forEach(id => { S.minigames[id] = true; S.mgWins[id] = Math.max(MG_TIMES, S.mgWins[id] || 0); });
     checkQuest('grimoire'); refreshQuests(); if (W.mg) buildWorld(worldId);
-    log(`Les ${Object.keys(MINIGAMES).length} mini-jeux sont réussis 2 fois.${S.done.grimoire ? '' : ` Grimoire du Néant : il faut encore le niveau 200 (tu es niveau ${S.level}).`}`, '#7ee0a1'); toast('Tous les mini-jeux sont terminés !', '#7ee0a1'); } }
+    log(`Les ${Object.keys(MINIGAMES).length} mini-jeux sont réussis 2 fois.`, '#7ee0a1'); toast('Tous les mini-jeux sont terminés !', '#7ee0a1'); } }
   else if (c === '/maisonfinie' || c === '/finirmaison') { if (ok()) {
     HOUSE_PARTS.forEach(p2 => { S.house[p2.id] = true; }); houseKeepColors();
     if (W.baseIsle || inMyHouse()) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; }
@@ -7443,13 +7519,14 @@ function runCommand(raw) {
     L('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos · /combiner · /maison');
     L('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux · /mondes');
     L('/compte · /reinitialiser (avec confirmation)');
+    L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     if (IS_ADMIN) {
       log('— Commandes test (admins) —', '#ffc933');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
-      L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage');
+      L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
       L('/user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant' + (account === 'Gaspard' ? ' · /unadmin_user' : ''));
     }
@@ -7776,7 +7853,7 @@ function updateBossBar() {
 }
 function killEnemy(e) {
   sfx('kill', 0.05);
-  e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : 12; e.label.el.style.display = 'none';
+  e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : e.def.miniboss ? 120 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.slamMesh) { worldGroup.remove(e.slamMesh); worldGroup.remove(e.slamFill); e.slamMesh = e.slamFill = null; e.slamT = 0; }
   if (e.D) drgCleanup(e);
@@ -7785,6 +7862,14 @@ function killEnemy(e) {
     giveWeapon('croc_dragon'); drgSound('roar'); camShake = Math.max(camShake, 0.8);
     toast(`${e.def.name} vaincu ! +25 000 $ · Croc du Dragon Ancien${first ? ' (première victoire)' : ' +1 exemplaire'}`, '#ffc933');
     log('Le Dragon Ancien réapparaît dans 45 s. Son Croc a une attaque spéciale : Souffle du Dragon (G).', '#ffe27a');
+  } else if (e.def.miniboss) {
+    // mini-boss : beaucoup d'argent et d'XP, des potions et des minerais du monde ; il revient au bout de 2 min
+    S.miniKills = S.miniKills || {}; const first = !S.miniKills[worldId]; S.miniKills[worldId] = (S.miniKills[worldId] || 0) + 1;
+    const g2 = 1500 + e.level * 50; S.gold += g2; gainXp(e.level * 80 * (S.vip ? 2 : 1)); S.inv.potion = (S.inv.potion || 0) + 3;
+    const ore = W.ore && ORES[W.ore] ? W.ore : null; if (ore) S.ores[ore] = (S.ores[ore] || 0) + 15;
+    camShake = Math.max(camShake, 0.5); sfx('level');
+    toast(`👑 Mini-boss vaincu ! +${fmt(g2)} $ · 3 potions${ore ? ` · 15 ${ORES[ore].name}` : ''}${first ? ' (première victoire)' : ''}`, '#ffc933');
+    log('Le mini-boss réapparaît dans 2 minutes.', '#ffe27a');
   } else if (e.def.boss) {
     const first = !S.bossKills; S.bossKills = (S.bossKills || 0) + 1; S.gold += 5000; gainXp(4000 * (S.vip ? 2 : 1));
     giveWeapon('lame_titan');
@@ -7800,7 +7885,7 @@ function killEnemy(e) {
   refreshQuests();
 }
 function checkQuest(qid) {
-  const q = QUESTS[qid];
+  const q = QUESTS[qid]; if (!q) return;
   const prog = q.minigames ? mgQuestProg() : S.quests[qid] || 0;
   if (!S.done[qid] && prog >= q.count && S.level >= (q.minLevel || 0) && (S.bossKills || 0) >= (q.minTitan || 0)) {
     S.done[qid] = true; giveWeapon(q.reward);
@@ -8503,7 +8588,7 @@ function renderPanel() {
       const p = q.minigames ? mgQuestProg() : (S.quests[id] || 0);
       h += `<div class="item"><b>${q.name}${S.done[id] ? ' — terminée' : ''}</b><small>${q.desc}</small><div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
     }
-    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Grimoire du Néant : réussir 2 fois chaque mini-jeu, être au moins niveau 200 et vaincre 10 fois le Roi Titan (${mgQuestProg()} / ${Object.keys(MINIGAMES).length} · niveau ${S.level} / 200 · Roi Titan ${S.bossKills || 0} / 10).</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? 'réussi ' + mgWins(k) + ' fois ✓✓' : `réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
+    h += `<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Chaque mini-jeu réussi pour la première fois rapporte 250 $.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? 'réussi ' + mgWins(k) + ' fois ✓✓' : `réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
   } else if (panelOpen === 'sound') {
     title.textContent = 'Son';
     const st = STYLES[MUS.style];
@@ -8647,6 +8732,7 @@ function renderPanel() {
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
     if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user ']].concat(account === 'Gaspard' ? [['Retirer les droits admin (Gaspard)', '/unadmin_user ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
+    h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
     h += sec('Autres', [c('Liste des commandes dans le chat', '/aide', 0), c('Liste des mondes dans le chat', '/mondes', 0), c('Ouvrir ce panneau', '/commandes', 0)]);
@@ -8792,6 +8878,11 @@ function renderPanel() {
     h += `<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres 4K plus larges, soleil qui tourne avec lumière dorée, eau qui reflète le ciel, herbe deux fois plus dense qui bouge au vent, ombres de contact sous les personnages, brume de profondeur. « Élevés » : ombres fines, herbe dense, vagues fluides. « Normaux » : plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', 'Ultra (réalisme)'], ['haute', 'Élevés'], ['normal', 'Normaux']].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += `<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? 'Le pseudo et le mot de passe sont gardés.' : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
+    if (online && account) h += `<div class="item"><b>Changer de pseudo</b><small>Ton pseudo actuel : <b>${esc(account)}</b>. Ta partie, tes amis et tes objets te suivent. Tu te reconnecteras ensuite avec le nouveau pseudo.</small>
+      <div class="field"><label for="psNew">Nouveau pseudo</label><input id="psNew" maxlength="16" autocomplete="off" autocapitalize="off" data-enter="#psGo" placeholder="3 à 16 lettres ou chiffres"></div>
+      <div class="field"><label for="psPw">Mot de passe (pour confirmer)</label><input id="psPw" type="password" autocomplete="current-password" data-enter="#psGo"></div>
+      <div id="psErr" role="status" style="font-weight:600;min-height:18px;color:#c22a3a"></div>
+      <button class="btn green" id="psGo" data-act="chpseudo" style="align-self:flex-start">Changer de pseudo</button></div>`;
     if (online && account) h += `<div class="item"><b>Changer de mot de passe</b><small>Tes autres appareils devront se reconnecter avec le nouveau mot de passe.</small>
       <div class="field"><label for="pwOld">Mot de passe actuel</label><input id="pwOld" type="password" autocomplete="current-password" data-enter="#pwGo"></div>
       <div class="field"><label for="pwNew">Nouveau mot de passe</label><input id="pwNew" type="password" autocomplete="new-password" data-enter="#pwGo" placeholder="4 caractères minimum"></div>
@@ -8882,6 +8973,7 @@ $('#panelBody').addEventListener('click', e => {
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
   else if (a === 'chpw') { changePassword(); return; }
+  else if (a === 'chpseudo') { changePseudo(); return; }
   else if (['frreq', 'frsug', 'fradd', 'fracc', 'frdel', 'frjoin', 'fraccall', 'frdelall'].includes(a)) { mpFriendAct(a, b); return; }
   else if (a === 'mkall') { MKT.seller = null; renderPanel(); return; }
   else if (a === 'mktab') { MKT.tab = b.dataset.k; MKT.focus = null; renderPanel(); return; }
@@ -9246,7 +9338,7 @@ function startMinigame(id) {
     mgClear(); setKey(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); countdown(); } });
     card.innerHTML = header(`Mini-jeu caché · ${mgWorldOf(id)}`) +
       `<div class="mgrules"><b>Comment jouer</b><ol>${R2.how.map(x => `<li>${x}</li>`).join('')}</ol></div>
-       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois${mgWins(id) < MG_TIMES && !S.done.grimoire ? ' : réussis-le encore une fois pour le Grimoire du Néant' : ''}.` : `Récompense : <b>+250 $</b>. Pour le Grimoire du Néant, il faut réussir 2 fois chaque mini-jeu (${mgQuestProg()} / ${Object.keys(MINIGAMES).length}), être au moins niveau 200 et vaincre 10 fois le Roi Titan (${S.bossKills || 0} / 10).`}</div>
+       <div class="mgreward">${already ? `✓ Déjà réussi ${mgWins(id)} fois.` : `Récompense : <b>+250 $</b>.`}</div>
        <div class="row" style="gap:8px"><button class="btn green" id="mgGo" style="flex:1;min-height:52px;font-size:18px">Jouer</button><button class="btn alt" id="mgLater">Plus tard</button></div>`;
     bindQuit(); $('#mgGo').onclick = countdown; $('#mgLater').onclick = close;
   };
@@ -9423,7 +9515,7 @@ function updWname() { const w = WEAPONS[curWeaponId()], en = S.enchants[curWeapo
 }
 function refreshHud(force) {
   hudT -= 1; if (!force && hudT > 0) return; hudT = 6;
-  if (!S.done.grimoire && S.level >= (QUESTS.grimoire.minLevel || 0) && (S.bossKills || 0) >= (QUESTS.grimoire.minTitan || 0)) checkQuest('grimoire'); // niveau / Roi Titan obtenus après les mini-jeux
+  if (QUESTS.grimoire && !S.done.grimoire && S.level >= (QUESTS.grimoire.minLevel || 0) && (S.bossKills || 0) >= (QUESTS.grimoire.minTitan || 0)) checkQuest('grimoire'); // niveau / Roi Titan obtenus après les mini-jeux
   document.querySelectorAll('.hdmg[data-dmgid]').forEach(el => { const t = effDmgTxt(el.dataset.dmgid); if (el.textContent !== t) el.textContent = t; });
   const mh = maxHp(), mm = maxMana();
   $('#hpBar').style.width = (100 * clamp(S.hp / mh, 0, 1)) + '%'; $('#hpTxt').textContent = `${Math.ceil(Math.max(0, S.hp))} / ${mh}`;
@@ -9593,6 +9685,7 @@ function update(dt) {
   if (player.hug) {} else if (player.atkT < 1) poseAttack(player.atkStyle || 'slashR', player.atkT);
   else { P.armR.rotation.x = lerp(P.armR.rotation.x, player.riding ? -0.6 : -0.3 + (moving ? Math.sin(time * 10) * 0.5 : 0), 0.3); P.torso.rotation.y = lerp(P.torso.rotation.y, 0, 0.3); P.torso.rotation.x = lerp(P.torso.rotation.x, 0, 0.3); P.g.position.z = lerp(P.g.position.z, 0, 0.3); P.head.rotation.x = 0; }
   if (!player.hug) poseWeapon(player.atkT < 1, player.atkT, player.atkStyle); else if (weaponMesh) weaponMesh.visible = false;
+  if (player.emote) { if (moving || player.atkT < 1 || player.riding || player.hug || player.dying) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; } else { player.emote.t += dt; emotePose(P, player.emote.k, player.emote.t); } }
   aura.visible = S.vip; if (S.vip) { aura.rotation.z = time; aura.material.opacity = 0.45 + Math.sin(time * 4) * 0.2; }
   // régénération
   player.combatT -= dt;
@@ -9903,9 +9996,10 @@ const VERSIONS = [
   ['2.09', 'Multijoueur : liste de tous les joueurs connectés à la session (niveau, île, ami, créateur), avec recherche et boutons Aller le voir, Inviter, + Ami'],
   ['2.10', 'Commandes test réservées aux admins : cachées (panneau Commandes, raccourcis du chat, /aide) et bloquées pour les autres joueurs'],
   ['2.11', 'Administration : /argent_user Pseudo montant pour donner de l’argent à un joueur (reçu tout de suite, ou à sa prochaine connexion)'],
-  ['2.12', 'Animaux refaits en vrais modèles 3D animés (marche, galop, repos) : loups, fennec, chameau, pégase (avec ailes), licorne (avec corne), cerf astral et chiens — modèles libres de Quaternius (CC0). Dragons, méduses et fantômes inchangés']
+  ['2.12', 'Animaux refaits en vrais modèles 3D animés (marche, galop, repos) : loups, fennec, chameau, pégase (avec ailes), licorne (avec corne), cerf astral et chiens — modèles libres de Quaternius (CC0). Dragons, méduses et fantômes inchangés'],
+  ['2.13', 'Compte : changer de pseudo · emotes pour tous (/dance, /dance2, /dance3, /workout, /squat, /wave, /clap, /sit, /flex, /salute, /laugh, /stop) · un mini-boss dans le dernier monde de chaque île · Grimoire du Néant seulement par commande (/grimoire) · Disque 2 fois plus rare dans les trésors · forge plus simple · une tenue spéciale (Goku, Vegeta…) choisie comme tenue de base garde ses pouvoirs partout']
 ];
-const GAME_VERSION = '2.12'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.13'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
