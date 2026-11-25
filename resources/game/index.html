@@ -3681,6 +3681,19 @@ async function depLoad() {
   DEP.boards.forEach(b => depDraw(b, DEP.data[b.kind] || []));
 }
 setInterval(() => { if (typeof W !== 'undefined' && W && W.depart && running && !document.hidden) depLoad(); }, 60000);
+const GUIDE = {page: 0};
+const GUIDE_PAGES = () => [
+  {ico: '🧙', t: 'Bienvenue, jeune aventurier !', d: ['Je suis le <b>Vieux Sage</b> de l’Île de départ. Je vais t’expliquer comment marche ce monde.', 'Tourne les pages avec <b>Suivant</b>. Tu peux revenir me voir quand tu veux.']},
+  {ico: '🏆', t: 'Le but du jeu', d: ['Deviens le plus <b>fort</b>, le plus <b>riche</b> et le plus <b>haut niveau</b> !', 'Les grands panneaux derrière moi affichent les 6 meilleurs joueurs dans chaque catégorie. Un jour, ton nom y sera peut-être.']},
+  {ico: '⚔️', t: 'Combattre et progresser', d: ['Bats les monstres des mondes pour gagner de l’<b>expérience</b> (les niveaux), de l’<b>argent</b> et de la <b>force</b>.', 'Chaque niveau te rend plus résistant et ouvre de nouveaux mondes, plus dangereux mais plus riches.', 'Si tu tombes, tu perds 5 % de ton argent et tu repars de l’île principale. Pense aux <b>potions</b> (touche H) !']},
+  {ico: '🗡️', t: 'Armes, forge et magie', d: ['Les forgerons vendent des épées, haches, arcs, bâtons magiques… Plusieurs exemplaires d’une arme se <b>combinent</b> en une arme plus forte.', 'À la <b>forge</b> de ta Base, crée tes propres armes et armures. Les <b>enchanteurs</b> ajoutent des pouvoirs : feu, givre, foudre…']},
+  {ico: '🐾', t: 'Les montures', d: ['Les animaux marqués « paisible » s’apprivoisent : approche-toi et fais-leur un câlin (E). Il y en a juste ici !', 'Monte dessus avec R : elles vont plus vite, et certaines <b>volent</b>. Tu les ranges dans tes boîtes, à l’Écurie (B).']},
+  {ico: '⛵', t: 'Voyager entre les îles', d: [`Le <b>capitaine</b> du port t’emmène vers les îles de ${Object.keys(UNIVERSES).length} univers : océan, désert, espace, Olympe, Far West, Pays des Jouets…`, 'Chaque île a ses mondes, ses monstres, ses minerais et sa <b>tenue spéciale</b> : achète-la au Tailleur, sinon l’île te fait perdre de la vie.', 'Commence par <b>Havrebrume</b>, l’île principale, et ses Plaines Dorées.']},
+  {ico: '📜', t: 'Quêtes, trésors et secrets', d: ['Les personnages des quêtes te donnent des <b>armes légendaires</b> si tu bats certains monstres (touche J pour suivre tes quêtes).', 'Cherche les <b>trésors cachés</b> et les <b>mini-jeux secrets</b> (étoile dorée sur la carte). Et dans le dernier monde de chaque île rôde un <b>mini-boss</b>…']},
+  {ico: '🏠', t: 'Ta Base et ta maison', d: ['Ta <b>Base</b> est ton île à toi : un coffre pour tes armes, une forge, et une <b>maison</b> à construire étape par étape.', 'Dors dans ton lit pour retrouver toute ta vie et ton mana.']},
+  {ico: '👥', t: 'Jouer ensemble', d: ['Avec un <b>compte</b>, ta partie est sauvegardée en ligne et tu joues en <b>multijoueur</b> (touche P) : rejoins une session publique ou invite tes amis.', 'Échange et vends sur l’<b>Île du Commerce</b> (dès le niveau 10), et défie les autres joueurs à l’<b>Arène</b> en misant.']},
+  {ico: '💡', t: 'Derniers conseils', d: ['<b>Aide</b> (dans le menu) et <b>Commandes</b> (touche C) répondent à toutes tes questions. Personnalise ton personnage dans <b>Profil et tenues</b>.', 'Et maintenant, va au port : l’aventure t’attend ! Bonne chance, aventurier.']}
+];
 function buildDepart() {
   // 2.50 : trois grands panneaux d'affichage (deux gros poteaux, grand tableau encadré, petit toit), face à l'arrivée
   DEP.boards = [];
@@ -3700,6 +3713,8 @@ function buildDepart() {
     markStruct(x, z, 8.4, 0.8, g.rotation.y);
   });
   depLoad();
+  // 2.57 : le Vieux Sage, qui explique le jeu (livret de 10 pages)
+  makeNPC(-5, 4, {skin: 0xf5c99b, shirt: 0x5a3a9a, pants: 0x3b2a66, hair: 0xe8e8e8}, 'Le Vieux Sage', () => { GUIDE.page = 0; openPanel('guide'); }, 'Parler au Vieux Sage (il t’explique le jeu)');
   // 2.51 : des animaux de base, paisibles : ils se promènent et n'attaquent jamais (on peut les apprivoiser)
   ['sanglier', 'sanglier', 'loup', 'loup', 'fennec', 'chameau', 'chat'].forEach(k => { if (ENEMIES[k]) spawnEnemy(k, true, Math.random); });
   makeDock('boat');
@@ -10250,6 +10265,12 @@ function renderPanel() {
       <button class="btn green" id="pwGo" data-act="chpw" style="align-self:flex-start">Changer le mot de passe</button></div>`;
     if (online) h += delAsk ? `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Supprimer définitivement le compte ${esc(nm)} ?</b><small>Ton compte, ta partie, tes amis et tes objets en vente sont effacés du serveur. Cette action ne peut pas être annulée.</small><div class="field"><label for="delP">Mot de passe pour confirmer</label><input id="delP" type="password" autocomplete="current-password" data-enter="#delGo"></div><div id="delErr" style="color:#c22a3a;font-weight:600;min-height:18px"></div><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn red" id="delGo" data-act="delacc">Supprimer mon compte</button><button class="btn alt" data-act="delno">Annuler</button></div></div>`
       : `<div class="item" style="background:#fff0f0"><b>Supprimer le compte</b><small>Efface ton compte en ligne et ta partie du serveur, puis libère ton pseudo.</small><button class="btn red" data-act="delask" style="align-self:flex-start">Supprimer mon compte…</button></div>`;
+  } else if (panelOpen === 'guide') {
+    const pg = GUIDE_PAGES(), i = Math.max(0, Math.min(pg.length - 1, GUIDE.page)), P2 = pg[i];
+    title.textContent = 'Le Vieux Sage';
+    h += `<div class="item" style="flex-direction:row;align-items:flex-start;gap:14px;background:#f7f4ff;border-width:3px"><div style="font-size:44px;line-height:1">${P2.ico}</div><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><b style="font-size:20px">${P2.t}</b>${P2.d.map(x => `<small style="font-size:15px;line-height:1.45">${x}</small>`).join('')}</div></div>`;
+    h += `<div class="row" style="gap:5px;justify-content:center;flex-wrap:wrap">${pg.map((_, k) => `<button data-act="guidego" data-id="${k}" aria-label="Page ${k + 1}" style="all:unset;cursor:pointer;width:${k === i ? 22 : 10}px;height:10px;border-radius:9px;background:${k <= i ? '#7b6cff' : '#d8d2f0'}"></button>`).join('')}</div>`;
+    h += `<div class="row" style="gap:8px;justify-content:space-between;flex-wrap:wrap"><button class="btn alt" data-act="guidego" data-id="${i - 1}" ${i === 0 ? 'disabled' : ''}>◀ Précédent</button><small style="align-self:center">Page ${i + 1} / ${pg.length}</small>${i < pg.length - 1 ? `<button class="btn green" data-act="guidego" data-id="${i + 1}">Suivant ▶</button>` : '<button class="btn green" data-act="guidetuto">🎓 Revoir le tutoriel</button>'}</div>`;
   } else if (panelOpen === 'help') {
     title.textContent = 'Comment jouer';
     h += `<div class="item" style="background:#efeaff;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">🎓 Tutoriel : les bases en une minute</b><button class="btn green" data-act="tuto">Revoir le tutoriel</button></div>`;
@@ -10463,6 +10484,8 @@ function panelAct(b) {
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admban') { const d = prompt(`Bannir ${b.dataset.p} combien de temps ? (ex. 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
+  else if (a === 'guidego') { GUIDE.page = Math.max(0, Math.min(GUIDE_PAGES().length - 1, +id || 0)); renderPanel(); return; }
+  else if (a === 'guidetuto') { closePanel(); setTimeout(tutoStart, 250); return; }
   else if (a === 'tuto') { closePanel(); setTimeout(tutoStart, 250); return; }
   else if (a === 'admwatch') { specStart(b.dataset.p, b.dataset.id); return; }
   else if (a === 'admlogin') { impLogin(b.dataset.p); return; }
@@ -11486,9 +11509,10 @@ const VERSIONS = [
   ['2.53', 'Tableau des comptes : bouton ⭐ Niveaux (donner de 1 à 100 niveaux) et bouton 🐾 Animal (offrir n’importe quel animal, jusqu’à 20 d’un coup, avec un message)'],
   ['2.54', 'Mode spectateur des rois : le roi voit aussi les fenêtres du joueur observé (sac, quêtes, écurie, boutiques, profil…) — quand le joueur en ouvre ou en ferme une, la même s’ouvre ou se ferme chez le roi, avec la partie du joueur'],
   ['2.55', 'Mourir ne fait plus perdre que 5 % de son argent (au lieu de 10 %)'],
-  ['2.56', 'Les nouveaux joueurs (nouveau compte ou première partie en invité) commencent sur l’Île de départ, face aux panneaux des classements · le tutoriel explique comment rejoindre Havrebrume en bateau']
+  ['2.56', 'Les nouveaux joueurs (nouveau compte ou première partie en invité) commencent sur l’Île de départ, face aux panneaux des classements · le tutoriel explique comment rejoindre Havrebrume en bateau'],
+  ['2.57', 'Île de départ : le Vieux Sage, un personnage qui explique le jeu dans un livret de 10 pages (but du jeu, combats, armes, montures, voyages, quêtes, Base, multijoueur, conseils)']
 ];
-const GAME_VERSION = '2.56'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.57'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -11944,7 +11968,7 @@ function tutoSteps() {
     {t: '🦘 Sauter', d: T ? 'Touche le bouton <b>Saut</b> pour sauter (et grimper sur les rochers).' : 'Appuie sur <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers.', hl: T ? ['#bJump'] : [], goal: 'Saute une fois', done: () => (player.vy || 0) > 0.5 || (player.jy || 0) > 0.6},
     {t: '⚔️ Attaquer', d: T ? 'Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.' : '<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.', hl: T ? ['#bAtk'] : [], goal: 'Donne un coup', done: () => TUTO.atk},
     {t: '🗡️ Tes armes', d: `Ta barre d’armes est en bas. ${T ? 'Touche une arme' : 'Appuie sur <b>1 à 5</b> (ou clique une arme)'} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? ' (bouton Potion)' : ' (touche H)'}.`, hl: ['#hotbar']},
-    W && W.depart ? {t: '⛵ Le port', d: 'Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.'}
+    W && W.depart ? {t: '⛵ Le port', d: 'Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs, et le <b>Vieux Sage</b> t’explique tout le jeu. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.'}
       : {t: '🌀 Les portails', d: 'Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Chaque nouveau niveau ouvre d’autres mondes.'},
     {t: '🧙 Les personnages', d: `${W && W.depart ? 'Sur Havrebrume, approche-toi' : 'Approche-toi'} des personnages de la place et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
     {t: '🐗 Apprivoiser une monture', d: `Les animaux marqués « <b>paisible</b> » ne t’attaquent pas. Approche-toi et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur faire un câlin et les apprivoiser. Ensuite ${T ? 'le bouton <b>Monture</b>' : 'la touche <b>R</b>'} te fait monter dessus. Certaines montures volent !`, hl: T ? ['#bMount'] : ['#pcMount']},
