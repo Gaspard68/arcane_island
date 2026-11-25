@@ -161,19 +161,25 @@ class AdminController extends Controller
         $data = $request->validate([
             'gold' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'items' => ['nullable', 'array', 'max:10'],
+            'items.*.kind' => ['required', 'in:weapon,ore,potion,mount'],
+            'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
+            'items.*.level' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:100'],
             'note' => ['nullable', 'string', 'max:200'],
-        ], ['gold.max' => 'Montant trop grand.', 'power.max' => 'Montant trop grand.']);
+        ], ['gold.max' => 'Montant trop grand.', 'power.max' => 'Montant trop grand.', 'items.*.qty.max' => '100 exemplaires maximum.']);
+        $items = array_values(array_map(fn ($i) => ['kind' => $i['kind'], 'key' => $i['key'], 'level' => (int) ($i['level'] ?? 1), 'qty' => (int) $i['qty']], $data['items'] ?? []));
         $data['gold'] = (int) ($data['gold'] ?? 0);
         $data['power'] = (int) ($data['power'] ?? 0);
-        if ($data['gold'] + $data['power'] < 1) {
+        if ($data['gold'] + $data['power'] < 1 && ! $items) {
             return response()->json(['message' => 'Le montant doit être d’au moins 1.'], 422);
         }
         $u = $this->find($pseudo);
-        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
         Realtime::player($u->id, 'poke', ['what' => 'gift']);
         $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
 
-        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'online' => $online]);
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'online' => $online]);
     }
 
     /** Le jeu du joueur récupère l'argent qu'on lui a envoyé (une seule fois). */
@@ -190,6 +196,7 @@ class AdminController extends Controller
             return response()->json([
                 'gold' => (int) $gifts->sum('gold'),
                 'power' => (int) $gifts->sum('power'),
+                'items' => $gifts->flatMap(fn ($g) => $g->items ? json_decode($g->items, true) : [])->values(),
                 'gifts' => $gifts->map(fn ($g) => ['gold' => (int) $g->gold, 'power' => (int) ($g->power ?? 0), 'from' => $g->from_pseudo, 'note' => $g->note])->values(),
             ]);
         });

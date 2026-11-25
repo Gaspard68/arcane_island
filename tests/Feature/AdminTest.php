@@ -226,4 +226,15 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['gold' => 100])->assertOk();
         $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('power', 750)->assertJsonPath('gold', 100)->assertJsonPath('gifts.0.note', 'courage');
     }
+
+    public function test_envoyer_une_arme_a_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->postJson('/api/admin/user/Gaspard/money', ['items' => [['kind' => 'weapon', 'key' => 'katana', 'level' => 3, 'qty' => 1]]])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'weapon', 'key' => 'katana', 'level' => 11, 'qty' => 1]]])->assertStatus(422); // niveau 10 max
+        $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => [['kind' => 'weapon', 'key' => 'katana', 'level' => 3, 'qty' => 2]], 'note' => 'cadeau'])->assertOk()->assertJsonPath('items.0.key', 'katana');
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items.0.key', 'katana')->assertJsonPath('items.0.level', 3)->assertJsonPath('items.0.qty', 2)->assertJsonPath('gold', 0);
+        $this->as($bob)->postJson('/api/gifts/claim')->assertJsonPath('items', []);
+    }
 }
