@@ -7,6 +7,7 @@ use App\Http\Controllers\GuestController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
+use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,7 @@ Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware(
 
 // Météo choisie par un admin pour tout le monde (lue par tous les joueurs, invités compris)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
+Route::get('/spawns', [SpawnController::class, 'index'])->middleware('throttle:spawns'); // ce que les admins font apparaître
 
 // Comptes joueurs : créer un compte, se connecter, retrouver et enregistrer sa partie.
 Route::middleware('throttle:auth')->group(function () {
@@ -44,6 +46,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/logout', [GameAccountController::class, 'logout']);
     Route::post('/weather', [WeatherController::class, 'set'])->middleware('throttle:admin'); // admins : changer la météo de tous
     Route::post('/weather/ping', [WeatherController::class, 'ping'])->middleware('throttle:weather'); // l'admin est toujours là
+    Route::post('/spawns', [SpawnController::class, 'store'])->middleware('throttle:admin'); // admins : faire apparaître pour tous
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
     Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
