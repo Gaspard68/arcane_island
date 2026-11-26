@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.122.0](https://github.com/greggythefly/arcane_island/compare/v2.121.0...v2.122.0) (2026-11-26)
+
+### Nouveautés
+
+* nouveaux modèles 3D pour 45 monstres, inspirés des dessins (sanglier, bison, panthère, tigre, crocodile, minotaure, loup-garou, golems, squelettes, zombies, mages, liche, vampire, diablotin, centaure, satyre, abeille, libellules, fourmis, crabe, requin, poissons-lanternes, coffre mimique) ([84e4187](https://github.com/greggythefly/arcane_island/commit/84e4187deb9c13a665e8604659341587f490e770))
+
 ## [2.121.0](https://github.com/greggythefly/arcane_island/compare/v2.120.1...v2.121.0) (2026-11-26)
 
 ### Nouveautés
