@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.151.0](https://github.com/greggythefly/arcane_island/compare/v2.150.0...v2.151.0) (2026-11-26)
+
+### Nouveautés
+
+* panneau des cadeaux à jour (compagnons jusqu'au niveau 50, œufs, poissons, montures dorées) et musique commune à tous les joueurs, calée sur l'heure du serveur ([03b5103](https://github.com/greggythefly/arcane_island/commit/03b5103935fb7149d3c6cad7998ee7b66fe2f819))
+
 ## [2.150.0](https://github.com/greggythefly/arcane_island/compare/v2.149.1...v2.150.0) (2026-11-26)
 
 ### Nouveautés
