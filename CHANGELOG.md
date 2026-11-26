@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.167.0](https://github.com/greggythefly/arcane_island/compare/v2.166.0...v2.167.0) (2026-11-26)
+
+### Nouveautés
+
+* le panneau Donner des admins offre aussi gemmes, cartes à collectionner, potions spéciales, récoltes, cartes au trésor et jetons de fête ; le panneau Apparition a une rubrique Nouveautés ([6305a37](https://github.com/greggythefly/arcane_island/commit/6305a3733763e4b2b5d327576051ff873df1f4ea))
+
 ## [2.166.0](https://github.com/greggythefly/arcane_island/compare/v2.165.0...v2.166.0) (2026-11-26)
 
 ### Nouveautés
