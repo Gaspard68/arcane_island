@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.149.0](https://github.com/greggythefly/arcane_island/compare/v2.148.0...v2.149.0) (2026-11-26)
+
+### Nouveautés
+
+* jusqu'à 3 compagnons en même temps, et commandes /niveaucompagnon 25 et /pluscompagnon 5 pour les compagnons équipés ([c660ef9](https://github.com/greggythefly/arcane_island/commit/c660ef953f8795b9ced82288bde427dd09998e9a))
+
 ## [2.148.0](https://github.com/greggythefly/arcane_island/compare/v2.147.3...v2.148.0) (2026-11-26)
 
 ### Nouveautés
