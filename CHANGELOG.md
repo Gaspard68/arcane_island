@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.147.1](https://github.com/greggythefly/arcane_island/compare/v2.147.0...v2.147.1) (2026-11-26)
+
+### Corrections
+
+* le jeu ne plante plus pendant les nuits d'éclipse en hiver (variable de l'heure avalée par un commentaire) ([d1852a8](https://github.com/greggythefly/arcane_island/commit/d1852a8f19966d541a04a459bda015a750230cce))
+
 ## [2.147.0](https://github.com/greggythefly/arcane_island/compare/v2.146.0...v2.147.0) (2026-11-26)
 
 ### Nouveautés
