@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GuestController;
+use App\Http\Controllers\GuildController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
@@ -49,6 +50,19 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/spawns', [SpawnController::class, 'store'])->middleware('throttle:admin'); // admins : faire apparaître dans sa session
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
     Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin
+    // 2.165 : guildes
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/guild', [GuildController::class, 'show']);
+        Route::get('/guilds', [GuildController::class, 'index']);
+        Route::post('/guild', [GuildController::class, 'store']);
+        Route::post('/guild/join', [GuildController::class, 'join']);
+        Route::post('/guild/leave', [GuildController::class, 'leave']);
+        Route::post('/guild/manage', [GuildController::class, 'manage']);
+        Route::post('/guild/chat', [GuildController::class, 'chat']);
+        Route::post('/guild/kills', [GuildController::class, 'kills']);
+        Route::post('/guild/claim', [GuildController::class, 'claim']);
+        Route::post('/guild/bank', [GuildController::class, 'bank']);
+    });
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
     Route::post('/account/email', [EmailController::class, 'send'])->middleware('throttle:mail'); // relier un email (code envoyé)
