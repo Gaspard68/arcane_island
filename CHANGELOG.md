@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.161.0](https://github.com/greggythefly/arcane_island/compare/v2.160.0...v2.161.0) (2026-11-26)
+
+### Nouveautés
+
+* le panneau Apparition peut faire apparaître les 236 monstres en doré (boss compris), avec la recherche ([893f8b2](https://github.com/greggythefly/arcane_island/commit/893f8b28c075fc789a50e3bce2c180621f4b6b0d))
+
 ## [2.160.0](https://github.com/greggythefly/arcane_island/compare/v2.159.0...v2.160.0) (2026-11-26)
 
 ### Nouveautés
