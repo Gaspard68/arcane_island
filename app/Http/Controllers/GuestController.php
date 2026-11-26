@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Lottery;
 
 /** Joueurs invités (sans compte) : ils se signalent de temps en temps pour apparaître dans le tableau des admins. */
 class GuestController extends Controller
@@ -56,7 +57,7 @@ class GuestController extends Controller
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000000'],
             'world' => ['nullable', 'string', 'max:60'],
             'device' => ['nullable', 'in:pc,mobile'],
-            'v' => ['nullable', 'string', 'regex:/^\d{1,2}\.\d{1,3}$/'], // 2.69 : version de son jeu
+            'v' => ['nullable', 'string', 'regex:/^\d{1,2}\.\d{1,3}(\.\d{1,4})?$/'], // version de son jeu (« 2.75 » ou, avec semantic-release, « 2.76.0 »)
             'save' => ['nullable', 'array'], // 2.64 : copie de sa partie, pour que les admins puissent l'ouvrir
             'ack' => ['nullable', 'array', 'max:200'], // 2.75 : cadeaux bien reçus (son jeu confirme)
             'ack.*' => ['integer'],
@@ -83,9 +84,9 @@ class GuestController extends Controller
             $id = $g->id;
         } else {
             $id = DB::table('guests')->insertGetId($fields + ['key' => $data['key'], 'playtime' => 0, 'created_at' => $now]);
-            if (random_int(1, 50) === 1) {
+            Lottery::odds(1, 50)->winner(function () use ($now) {
                 DB::table('guests')->where('last_seen_at', '<', $now->copy()->subDays(90))->delete(); // ménage : invités disparus depuis 3 mois
-            }
+            })->choose();
         }
 
         // 2.64 : cadeaux des admins et partie modifiée par un admin (une seule fois)
