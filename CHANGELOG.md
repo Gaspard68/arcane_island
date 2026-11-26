@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.133.0](https://github.com/greggythefly/arcane_island/compare/v2.132.0...v2.133.0) (2026-11-26)
+
+### Nouveautés
+
+* deux nouvelles îles arènes (Arène de Marbre et Arène de Cristal), chacune avec ses propres combats ; le sol des arènes ne change plus jamais (ni neige, ni sable, ni feuilles, ni flaques, ni cratères) ([6ace7da](https://github.com/greggythefly/arcane_island/commit/6ace7da731caf9bc99319d0540db47f722ba3ced))
+
 ## [2.132.0](https://github.com/greggythefly/arcane_island/compare/v2.131.1...v2.132.0) (2026-11-26)
 
 ### Nouveautés
