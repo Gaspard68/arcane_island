@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\GameSave;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class GameAccountTest extends TestCase
@@ -66,5 +69,31 @@ class GameAccountTest extends TestCase
         // puis il achète une tenue : elle doit être retrouvée après rechargement
         $this->withToken($token)->putJson('/api/save', ['save' => ['outfits' => ['cowboy' => true], 'gold' => 0], 'saved_at' => 2])->assertOk();
         $this->withToken($token)->getJson('/api/me')->assertJsonPath('save.outfits.cowboy', true);
+    }
+
+    public function test_une_sauvegarde_illisible_n_apparait_pas_dans_les_classements(): void
+    {
+        $a = $this->postJson('/api/register', ['pseudo' => 'Nami', 'password' => 'secret1'])->json('token');
+        $this->app['auth']->forgetGuards();
+        $b = $this->postJson('/api/register', ['pseudo' => 'Usopp', 'password' => 'secret1'])->json('token');
+        $this->app['auth']->forgetGuards();
+        $this->withToken($a)->putJson('/api/save', ['save' => ['level' => 9, 'gold' => 70, 'power' => 3], 'saved_at' => 1])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($b)->putJson('/api/save', ['save' => ['level' => 5], 'saved_at' => 1])->assertOk();
+        $usopp = User::where('pseudo', 'Usopp')->first();
+        GameSave::where('user_id', $usopp->id)->update(['data' => '"abime"']); // pas un objet de jeu
+        Cache::forget('leaderboard.v1');
+        $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()
+            ->assertJsonCount(1, 'level')->assertJsonPath('level.0.pseudo', 'Nami')->assertJsonPath('level.0.value', 9)
+            ->assertJsonMissing(['pseudo' => 'Usopp']);
+    }
+
+    public function test_une_sauvegarde_appartient_a_son_joueur(): void
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => 'Sanji', 'password' => 'secret1'])->json('token');
+        $this->withToken($token)->putJson('/api/save', ['save' => ['level' => 2], 'saved_at' => 1])->assertOk();
+        $save = GameSave::firstOrFail();
+        $this->assertSame('Sanji', $save->user->pseudo);
+        $this->assertTrue($save->user->is(User::where('pseudo', 'Sanji')->first()));
     }
 }

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\MultiplayerController;
+use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -135,7 +137,7 @@ class MultiplayerTest extends TestCase
     {
         $toks = [];
         for ($i = 0; $i < 30; $i++) {
-            $u = \App\Models\User::forceCreate(['name' => "J$i", 'email' => "j$i@test.local", 'pseudo' => "Joueur$i", 'password' => bcrypt('secret1')]);
+            $u = User::forceCreate(['name' => "J$i", 'email' => "j$i@test.local", 'pseudo' => "Joueur$i", 'password' => bcrypt('secret1')]);
             $toks[$i] = $u->createToken('jeu')->plainTextToken;
             $this->as($toks[$i])->postJson('/api/mp/hello')->assertOk();
             $this->sync($toks[$i], 'plaines');
@@ -213,7 +215,7 @@ class MultiplayerTest extends TestCase
         $this->sync($b, 'plaines')->assertJsonPath('players.0.o', 'paille')->assertJsonPath('players.0.ss', 2)->assertJsonPath('players.0.ar', 'casque:rubis:1')->assertJsonMissingPath('players.0.fx');
     }
 
-        public function test_25_joueurs_maximum_par_session(): void
+    public function test_25_joueurs_maximum_par_session(): void
     {
         $owner = $this->player('Chef');
         $s = $this->as($owner)->postJson('/api/mp/hello')->json('session');
@@ -409,13 +411,13 @@ class MultiplayerTest extends TestCase
         // 6 minutes plus tard, Alice est toujours là, Bob est parti en laissant un objet en vente
         $this->travel(6)->minutes();
         $this->sync($a, 'plaines');
-        $this->assertSame(0, app(\App\Http\Controllers\MultiplayerController::class)->pruneEmptySessions());
+        $this->assertSame(0, app(MultiplayerController::class)->pruneEmptySessions());
         $this->assertDatabaseHas('mp_sessions', ['id' => $sa]);
         $this->assertDatabaseHas('mp_sessions', ['id' => $sb]); // gardée : l'objet de Bob y est encore
 
         // une fois l'objet rendu, la session vide de Bob est supprimée ; Bob en reçoit une nouvelle en revenant
         $this->as($b)->postJson('/api/market/close')->assertJsonPath('returned.0.key', 'fer');
-        $this->assertSame(1, app(\App\Http\Controllers\MultiplayerController::class)->pruneEmptySessions());
+        $this->assertSame(1, app(MultiplayerController::class)->pruneEmptySessions());
         $this->assertDatabaseMissing('mp_sessions', ['id' => $sb]);
         $this->assertNotSame($sb, $this->as($b)->postJson('/api/mp/hello')->json('session.id'));
 
@@ -452,5 +454,168 @@ class MultiplayerTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
         $this->as($roi)->getJson('/api/mp/sessions')->assertJsonFragment(['id' => $s['id'], 'private' => true]);
         $this->as($roi)->postJson('/api/mp/join', ['id' => $s['id']])->assertOk()->assertJsonPath('session.id', $s['id']);
+    }
+
+    public function test_code_expire_sans_personne_pour_le_changer(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        // 20 min sans qu'Alice se manifeste : le code a expiré mais il reste valable 15 min de plus
+        $this->travel(20)->minutes();
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk()->assertJsonPath('session.id', $s['id']);
+        $this->assertSame($s['code'], DB::table('mp_sessions')->where('id', $s['id'])->value('prev_code'));
+        // plus de 30 min : refusé
+        $c = $this->player('Chloe');
+        $s2 = $this->as($c)->postJson('/api/mp/hello')->json('session');
+        $this->travel(31)->minutes();
+        $this->as($a)->postJson('/api/mp/join', ['code' => $s2['code']])->assertStatus(404);
+        $this->assertNull(DB::table('mp_sessions')->where('id', $s2['id'])->value('prev_code'));
+        $this->assertNotSame($s2['code'], DB::table('mp_sessions')->where('id', $s2['id'])->value('code'));
+    }
+
+    public function test_admin_rejoindre_ou_se_teleporter_soi_meme_ou_session_pleine(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Gaspard/join')->assertStatus(422)->assertJsonPath('message', 'C’est toi !');
+        $this->as($g)->postJson('/api/admin/user/Gaspard/tp')->assertStatus(422)->assertJsonPath('message', 'C’est toi !');
+        $s = $this->as($bob)->postJson('/api/mp/hello')->json('session');
+        $this->sync($bob, 'plaines');
+        $now = MultiplayerController::nowMs();
+        for ($i = 0; $i < 24; $i++) { // avec Bob : 25 joueurs
+            $uid = DB::table('users')->insertGetId(['pseudo' => 'J'.$i, 'name' => 'J'.$i, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('mp_presence')->insert(['session_id' => $s['id'], 'user_id' => $uid, 'pseudo' => 'J'.$i, 'world' => 'plaines', 'state' => '{}', 'seen_at' => $now]);
+        }
+        $this->as($g)->postJson('/api/mp/hello');
+        $this->as($g)->postJson('/api/admin/user/Bob/join')->assertStatus(422)->assertJsonPath('message', 'Session pleine (25 joueurs maximum).')->assertJsonMissingPath('target');
+        $this->as($g)->postJson('/api/admin/user/Bob/tp')->assertStatus(422)->assertJsonPath('message', 'Session pleine (25 joueurs maximum).');
+        $this->assertNotSame($s['id'], DB::table('users')->where('pseudo', 'Gaspard')->value('mp_session_id'));
+    }
+
+    public function test_etat_encore_trop_gros_sans_les_effets(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        // une clé inconnue énorme : on ne garde que la position et l'apparence
+        $this->sync($a, 'plaines', ['o' => 'paille', 'fx' => [1, 2], 'pad' => str_repeat('a', 9000)]);
+        $this->sync($b, 'plaines')->assertJsonPath('players.0.o', 'paille')->assertJsonPath('players.0.x', 1)->assertJsonMissingPath('players.0.pad')->assertJsonMissingPath('players.0.fx');
+    }
+
+    /** un message fait seulement d'espaces est refusé, même sans le nettoyage automatique des requêtes (TrimStrings) */
+    public function test_message_vide_refuse(): void
+    {
+        $a = $this->player('Alice');
+        $this->as($a)->postJson('/api/mp/chat', ['text' => "\u{3000}\u{00A0}"])->assertStatus(422)->assertJsonValidationErrors('text'); // espaces enlevés : champ vide
+        $this->withoutMiddleware(TrimStrings::class);
+        $this->as($a)->postJson('/api/mp/chat', ['text' => "\u{3000}\u{00A0}"])->assertStatus(422)->assertJsonPath('message', 'Message vide');
+        $this->assertSame(0, DB::table('mp_messages')->count());
+    }
+
+    public function test_inviter_un_joueur_dans_sa_base(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        $aliceId = DB::table('users')->where('pseudo', 'Alice')->value('id');
+        $this->as($a)->postJson('/api/mp/invite', ['to' => $bobId])->assertStatus(404); // Bob pas encore en ligne
+        $this->sync($b, 'plaines');
+        $this->as($a)->postJson('/api/mp/invite', ['to' => $bobId, 'house' => ['toit' => 'rouge']])->assertOk()->assertJsonPath('ok', true);
+        $this->sync($b, 'plaines')->assertJsonPath('events.0.type', 'invite')->assertJsonPath('events.0.from', $aliceId)
+            ->assertJsonPath('events.0.payload.pseudo', 'Alice')->assertJsonPath('events.0.payload.host', $aliceId)->assertJsonPath('events.0.payload.house.toit', 'rouge');
+        // maison trop grosse : invitation envoyée sans elle
+        $this->as($a)->postJson('/api/mp/invite', ['to' => $bobId, 'house' => ['pad' => str_repeat('a', 60_001)]])->assertOk();
+        $this->sync($b, 'plaines')->assertJsonPath('events.0.type', 'invite')->assertJsonPath('events.0.payload.house', []);
+    }
+
+    public function test_arene_cas_refuses(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $c = $this->player('Chloe');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->as($c)->postJson('/api/mp/join', ['code' => $code]);
+        $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        $chloeId = DB::table('users')->where('pseudo', 'Chloe')->value('id');
+        $this->as($a)->postJson('/api/mp/arena/hit', ['to' => $bobId, 'dmg' => 5])->assertStatus(409)->assertJsonPath('message', 'Pas de combat en cours');
+        $this->as($a)->postJson('/api/mp/arena/dead')->assertOk(); // pas de combat : rien ne change
+        $this->assertSame(0, DB::table('arena_entries')->count());
+        $this->sync($a, 'arene');
+        $this->sync($b, 'arene');
+        $this->sync($c, 'arene');
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 10, 'power' => 0]])->assertCreated();
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 10, 'power' => 0]])->assertStatus(409)->assertJsonPath('message', 'Tu es déjà inscrit à ce combat.');
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 10, 'power' => 0]])->assertCreated();
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.status', 'fighting');
+        $this->as($c)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 10, 'power' => 0]])->assertStatus(409)->assertJsonPath('message', 'Un combat est en cours : attends la fin pour entrer.');
+        DB::table('arena_rounds')->update(['starts_at' => 0]);
+        $this->as($a)->postJson('/api/mp/arena/hit', ['to' => $chloeId, 'dmg' => 5])->assertStatus(409)->assertJsonPath('message', 'Ce joueur ne combat pas');
+        $this->assertSame(2, DB::table('arena_entries')->count());
+    }
+
+    public function test_arene_quitter_avant_et_pendant_le_combat(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->as($a)->postJson('/api/mp/arena/leave')->assertOk(); // pas de combat : rien à faire
+        $this->sync($a, 'arene');
+        $this->sync($b, 'arene');
+        // avant le combat : la mise (avec son objet) est rendue
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 30, 'power' => 2, 'item' => ['kind' => 'ore', 'key' => 'fer', 'qty' => 4]]])->assertCreated();
+        $this->as($a)->postJson('/api/mp/arena/leave')->assertOk()->assertJsonPath('ok', true);
+        $this->as($a)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 30)->assertJsonPath('power', 2)->assertJsonPath('items.0.key', 'fer')->assertJsonPath('items.0.qty', 4)->assertJsonPath('refunded', 1);
+        // pendant le combat : quitter = abandon, l'autre gagne
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 40, 'power' => 0]])->assertCreated();
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 60, 'power' => 0]])->assertCreated();
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.status', 'fighting');
+        $this->as($a)->postJson('/api/mp/arena/leave')->assertOk();
+        $this->sync($b, 'arene')->assertJsonPath('arena.round.status', 'done')->assertJsonPath('arena.round.winner', 'Bob');
+        $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 100)->assertJsonPath('won', 1);
+        $this->as($a)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 0);
+    }
+
+    public function test_arene_les_deux_combattants_partent_en_plein_combat(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->sync($a, 'arene');
+        $this->sync($b, 'arene');
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 40, 'power' => 0]])->assertCreated();
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 60, 'power' => 0]])->assertCreated();
+        $this->sync($a, 'arene')->assertJsonPath('arena.round.status', 'fighting');
+        DB::table('arena_rounds')->update(['starts_at' => 0]);
+        // les deux sont partis sur une autre île (toujours connectés) : personne ne gagne, chacun récupère sa mise
+        DB::table('mp_presence')->update(['world' => 'plaines', 'seen_at' => MultiplayerController::nowMs()]);
+        $this->sync($a, 'plaines');
+        $this->assertSame('cancelled', DB::table('arena_rounds')->value('status'));
+        $this->assertSame(0, DB::table('arena_entries')->where('alive', true)->count());
+        $this->as($a)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 40)->assertJsonPath('refunded', 1);
+        $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 60)->assertJsonPath('refunded', 1);
+    }
+
+    public function test_accepter_un_echange_termine_ou_d_un_autre_est_refuse(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $c = $this->player('Chloe');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->sync($a, 'commerce', ['table' => 2]);
+        $t = $this->sync($b, 'commerce', ['table' => 2])->json('trade');
+        $this->as($c)->postJson("/api/mp/trade/{$t['id']}/ok", ['ok' => true])->assertStatus(409)->assertJsonPath('message', 'Cet échange est terminé.'); // pas à elle
+        $this->as($a)->postJson('/api/mp/trade/99999/ok', ['ok' => true])->assertStatus(409);
+        $this->sync($a, 'commerce', []); // Alice se lève : échange annulé
+        $this->as($b)->postJson("/api/mp/trade/{$t['id']}/ok", ['ok' => true])->assertStatus(409)->assertJsonPath('message', 'Cet échange est terminé.');
+        $this->assertSame('cancelled', DB::table('mp_trades')->where('id', $t['id'])->value('status'));
+        $this->assertFalse((bool) DB::table('mp_trades')->where('id', $t['id'])->value('b_ok'));
     }
 }

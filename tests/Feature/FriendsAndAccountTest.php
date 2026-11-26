@@ -126,4 +126,45 @@ class FriendsAndAccountTest extends TestCase
         $g = $this->player('Gaspard');
         $this->as($g)->putJson('/api/account/pseudo', ['pseudo' => 'Gaspard2', 'password' => 'secret1'])->assertStatus(422);
     }
+
+    public function test_demandes_croisees_et_ami_sans_session(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $this->as($a)->postJson('/api/mp/friends', ['user' => 99999])->assertStatus(404)->assertJsonPath('message', 'Ce joueur n’existe plus.');
+        // Bob avait déjà demandé Alice : quand Alice le demande à son tour, ils deviennent amis
+        $this->as($b)->postJson('/api/mp/friends', ['pseudo' => 'Alice'])->assertCreated();
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Bob'])->assertOk()->assertJsonPath('status', 'accepted')->assertJsonPath('message', 'Vous êtes maintenant amis !');
+        $this->assertSame(1, DB::table('friendships')->count());
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Bob'])->assertStatus(422)->assertJsonPath('message', 'Bob est déjà ton ami.');
+        $this->as($b)->postJson('/api/mp/friends', ['pseudo' => 'Alice'])->assertStatus(422)->assertJsonPath('message', 'Alice est déjà ton ami.');
+        // Bob ne s'est jamais connecté au multijoueur : pas de session à rejoindre
+        $id = $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('friends.0.pseudo', 'Bob')->json('friends.0.id');
+        $this->as($a)->postJson("/api/mp/friends/$id/join")->assertStatus(404)->assertJsonPath('message', 'Ton ami n’a pas encore de session.');
+    }
+
+    /** un ami supprimé pendant que la liste se construit (entre les deux requêtes) est simplement ignoré */
+    public function test_liste_d_amis_avec_un_compte_supprime_en_meme_temps(): void
+    {
+        $a = $this->player('Alice');
+        $this->player('Bob');
+        $this->player('Chloe');
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Bob'])->assertCreated();
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Chloe'])->assertCreated();
+        $done = false;
+        DB::listen(function ($q) use (&$done) {
+            if (! $done && str_contains($q->sql, 'from "friendships"')) {
+                $done = true;
+                DB::table('users')->where('pseudo', 'Bob')->delete(); // son compte disparaît juste après la lecture des amitiés
+            }
+        });
+        $this->as($a)->getJson('/api/mp/friends')->assertOk()->assertJsonCount(1, 'outgoing')->assertJsonPath('outgoing.0.pseudo', 'Chloe');
+        $this->assertTrue($done);
+    }
+
+    public function test_changer_pour_le_meme_pseudo(): void
+    {
+        $a = $this->player('Alice');
+        $this->as($a)->putJson('/api/account/pseudo', ['pseudo' => 'Alice', 'password' => 'secret1'])->assertStatus(422)->assertJsonPath('message', 'C’est déjà ton pseudo.');
+    }
 }

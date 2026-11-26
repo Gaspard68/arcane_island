@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Events\MpPush;
+use App\Support\Realtime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class RealtimeTest extends TestCase
@@ -59,7 +62,7 @@ class RealtimeTest extends TestCase
         $aliceId = DB::table('users')->where('pseudo', 'Alice')->value('id');
         $auth = fn ($token, $channel) => $this->as($token)->postJson('/api/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => $channel]);
 
-        $auth($a, "private-session.$sa")->assertOk()->assertJsonStructure(["auth"]);
+        $auth($a, "private-session.$sa")->assertOk()->assertJsonStructure(['auth']);
         $auth($b, "private-session.$sa")->assertForbidden();
         $auth($a, "private-player.$aliceId")->assertOk();
         $auth($b, "private-player.$aliceId")->assertForbidden();
@@ -77,5 +80,24 @@ class RealtimeTest extends TestCase
         $this->as($b)->postJson('/api/mp/chat', ['text' => 'coucou'])->assertCreated();
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'plaines'])->assertJsonPath('chat.0.text', 'coucou');
         $this->assertNotSame($sa, $sb);
+    }
+
+    /** pendant une requête, l'envoi attend la fin de la réponse ; en console (commande, file d'attente), il part tout de suite */
+    public function test_envoi_immediat_hors_requete_web(): void
+    {
+        config(['broadcasting.default' => 'reverb']);
+        Event::fake([MpPush::class]);
+        Realtime::player(7, 'poke', ['what' => 'friends']);
+        Event::assertNotDispatched(MpPush::class); // envoyé seulement après la réponse
+
+        $env = $this->app['env'];
+        $this->app['env'] = 'production'; // console, mais pas les tests
+        try {
+            Realtime::player(7, 'poke', ['what' => 'gift']);
+        } finally {
+            $this->app['env'] = $env;
+        }
+        Event::assertDispatchedTimes(MpPush::class, 1);
+        Event::assertDispatched(MpPush::class, fn (MpPush $e) => $e->channels === ['player.7'] && $e->name === 'poke' && $e->data === ['what' => 'gift']);
     }
 }

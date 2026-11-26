@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MarketTest extends TestCase
@@ -68,7 +70,7 @@ class MarketTest extends TestCase
             $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'fer', 'qty' => $qty, 'gold' => 10, 'power' => 0])->assertCreated();
             $this->as($g)->postJson('/api/admin/user/Vendeur/kick')->assertOk();
             $this->assertCount(0, $this->as($acheteur)->getJson('/api/market')->json('listings'), "essai $i : stand encore visible");
-            $vendeur = \App\Models\User::where('pseudo', 'Vendeur')->first()->createToken('jeu')->plainTextToken; // il se reconnecte (la connexion est limitée en nombre)
+            $vendeur = User::where('pseudo', 'Vendeur')->first()->createToken('jeu')->plainTextToken; // il se reconnecte (la connexion est limitée en nombre)
             $this->app['auth']->forgetGuards();
             $back = $this->as($vendeur)->postJson('/api/market/close')->assertOk()->json('returned');
             $this->assertCount(1, $back, "essai $i : objets perdus");
@@ -115,5 +117,43 @@ class MarketTest extends TestCase
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/market')->assertStatus(401);
+    }
+
+    public function test_20_objets_en_vente_au_maximum(): void
+    {
+        $vendeur = $this->player('Vendeur');
+        $this->as($vendeur)->postJson('/api/mp/hello');
+        $this->at($vendeur, 'commerce');
+        for ($i = 0; $i < 20; $i++) {
+            $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'fer', 'qty' => 1 + $i, 'gold' => 5, 'power' => 0])->assertCreated();
+        }
+        $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'or', 'qty' => 1, 'gold' => 5, 'power' => 0])
+            ->assertStatus(422)->assertJsonPath('message', 'Tu as déjà 20 objets en vente : retires-en un d’abord.');
+        $this->assertSame(20, DB::table('market_listings')->where('status', 'active')->count());
+        // en retirer un libère une place
+        $id = DB::table('market_listings')->value('id');
+        $this->as($vendeur)->postJson("/api/market/{$id}/cancel")->assertOk();
+        $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'or', 'qty' => 1, 'gold' => 5, 'power' => 0])->assertCreated();
+    }
+
+    public function test_retirer_un_objet_de_son_stand(): void
+    {
+        $vendeur = $this->player('Vendeur');
+        $acheteur = $this->player('Acheteur');
+        $code = $this->as($vendeur)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($acheteur)->postJson('/api/mp/join', ['code' => $code])->assertOk();
+        $this->at($vendeur, 'commerce');
+        $this->at($acheteur, 'commerce');
+        $id = $this->as($vendeur)->postJson('/api/market', ['kind' => 'potion', 'key' => 'potion', 'qty' => 3, 'gold' => 10, 'power' => 0])->assertCreated()->json('listing.id');
+        $vendu = $this->as($vendeur)->postJson('/api/market', ['kind' => 'ore', 'key' => 'fer', 'qty' => 1, 'gold' => 10, 'power' => 0])->assertCreated()->json('listing.id');
+        $this->as($acheteur)->postJson("/api/market/{$id}/cancel")->assertStatus(409); // pas son objet
+        $this->as($vendeur)->postJson("/api/market/{$id}/cancel")->assertOk()->assertJsonPath('listing.id', $id)->assertJsonPath('listing.key', 'potion')->assertJsonPath('listing.qty', 3);
+        $this->assertDatabaseHas('market_listings', ['id' => $id, 'status' => 'cancelled', 'returned' => true]);
+        $this->as($vendeur)->postJson("/api/market/{$id}/cancel")->assertStatus(409); // déjà retiré
+        $this->as($acheteur)->getJson('/api/market')->assertJsonCount(1, 'listings')->assertJsonPath('listings.0.key', 'fer');
+        // un objet déjà acheté ne peut plus être retiré
+        $this->as($acheteur)->postJson("/api/market/{$vendu}/buy")->assertOk();
+        $this->as($vendeur)->postJson("/api/market/{$vendu}/cancel")->assertStatus(409)->assertJsonPath('message', 'Cet objet n’est plus en vente (il a peut-être été acheté).');
+        $this->as($vendeur)->postJson('/api/market/99999/cancel')->assertStatus(409);
     }
 }

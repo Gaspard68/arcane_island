@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Lottery;
 use Tests\TestCase;
 
 class AdminTest extends TestCase
@@ -404,7 +407,7 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
         for ($i = 0; $i < 30; $i++) {
             $p = "Roi$i";
-            \App\Models\User::forceCreate(['name' => $p, 'email' => strtolower($p).'@test.local', 'pseudo' => $p, 'password' => bcrypt('secret1'), 'is_king' => true]); // (l'inscription est limitée en nombre)
+            User::forceCreate(['name' => $p, 'email' => strtolower($p).'@test.local', 'pseudo' => $p, 'password' => bcrypt('secret1'), 'is_king' => true]); // (l'inscription est limitée en nombre)
             $this->as($roi)->postJson("/api/admin/user/$p/delete")->assertStatus(403);
             $this->assertTrue(DB::table('users')->where('pseudo', $p)->exists(), "roi $i supprimé");
             if ($i % 3 === 0) {
@@ -510,7 +513,7 @@ class AdminTest extends TestCase
             $this->as($tok)->putJson('/api/save', ['save' => ['level' => $lvl, 'gold' => $gold, 'power' => $pow], 'saved_at' => 10])->assertOk();
         }
         $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
-        \Illuminate\Support\Facades\Cache::forget('leaderboard.v1');
+        Cache::forget('leaderboard.v1');
         $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()
             ->assertJsonPath('level.0.pseudo', 'Bob')->assertJsonPath('level.0.value', 55)
             ->assertJsonPath('gold.0.pseudo', 'Alice')->assertJsonPath('power.0.pseudo', 'Bob')
@@ -552,5 +555,106 @@ class AdminTest extends TestCase
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertStatus(403)->assertJsonPath('banned', true);
         $this->travel(31)->seconds();
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+    }
+
+    public function test_un_roi_ne_retire_pas_les_droits_d_un_autre_roi(): void
+    {
+        $g = $this->player('Gaspard');
+        $roi = $this->player('Roi');
+        $this->player('Reine');
+        $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Reine/king', ['king' => true])->assertOk();
+        $this->as($roi)->postJson('/api/admin/user/Reine/admin', ['admin' => false])->assertStatus(403)
+            ->assertJsonPath('message', 'Reine est roi : seul Gaspard peut lui retirer ses pouvoirs (/unking).');
+        $this->assertTrue((bool) DB::table('users')->where('pseudo', 'Reine')->value('is_king'));
+        // Gaspard, lui, retire tout d'un coup (admin et roi)
+        $this->as($g)->postJson('/api/admin/user/Reine/admin', ['admin' => false])->assertOk()->assertJsonPath('admin', false);
+        $this->assertFalse((bool) DB::table('users')->where('pseudo', 'Reine')->value('is_king'));
+    }
+
+    public function test_un_admin_de_la_config_reste_admin(): void
+    {
+        config(['services.game.admins' => ['Gaspard', 'Carl']]);
+        $g = $this->player('Gaspard');
+        $this->player('Carl');
+        $this->as($g)->postJson('/api/admin/user/Carl/admin', ['admin' => false])->assertStatus(422)
+            ->assertJsonPath('message', 'Carl reste admin : il est dans la liste ADMIN_PSEUDOS du serveur.');
+        $this->as($g)->getJson('/api/admin/user/Carl')->assertJsonPath('user.admin', true)->assertJsonPath('user.admin_config', true);
+    }
+
+    public function test_on_ne_deconnecte_pas_un_admin(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Alice/kick')->assertStatus(422)->assertJsonPath('message', 'On ne peut pas déconnecter un admin.');
+        $this->as($alice)->getJson('/api/me')->assertOk(); // toujours connectée
+    }
+
+    public function test_commandes_d_invites_reservees_aux_rois(): void
+    {
+        $g = $this->player('Gaspard');
+        $alice = $this->player('Alice');
+        $this->as($g)->postJson('/api/admin/user/Alice/admin', ['admin' => true])->assertOk();
+        $n = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-reserve-123456', 'level' => 4])->assertOk()->json('n');
+        $roi = 'Réservé à Gaspard et aux rois.';
+        // Alice est admin, mais pas roi
+        $this->as($alice)->postJson("/api/admin/guests/$n/gift", ['gold' => 10, 'take' => true])->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->as($alice)->getJson("/api/admin/guests/$n/save")->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->as($alice)->postJson("/api/admin/guests/$n/save", ['save' => ['level' => 99]])->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->as($alice)->postJson("/api/admin/guests/$n/watch")->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->as($alice)->getJson("/api/admin/guests/$n/live")->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->as($alice)->postJson("/api/admin/guests/$n/remote", ['cmd' => ['k' => 'atk']])->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->as($alice)->postJson("/api/admin/guests/$n/reset")->assertStatus(403)->assertJsonPath('message', $roi);
+        $this->assertSame(0, DB::table('guest_gifts')->count());
+        $this->assertSame(0, DB::table('guest_cmds')->count());
+        $this->assertNull(DB::table('guests')->where('id', $n)->value('pending_save'));
+        $this->assertNull(DB::table('guests')->where('id', $n)->value('watch_until'));
+        // un simple admin peut quand même lui offrir quelque chose
+        $this->as($alice)->postJson("/api/admin/guests/$n/gift", ['gold' => 10])->assertOk();
+
+        // sa partie n'a pas encore été envoyée
+        $this->as($g)->getJson("/api/admin/guests/$n/save")->assertStatus(404);
+        // partie ou ordre trop gros
+        $this->as($g)->postJson("/api/admin/guests/$n/save", ['save' => ['pad' => str_repeat('a', 600_001)]])->assertStatus(422)->assertJsonPath('message', 'Partie trop grosse.');
+        $this->assertNull(DB::table('guests')->where('id', $n)->value('pending_save'));
+        $this->as($g)->postJson("/api/admin/guests/$n/watch")->assertOk();
+        $this->as($g)->postJson("/api/admin/guests/$n/remote", ['cmd' => ['pad' => str_repeat('a', 6001)]])->assertStatus(422)->assertJsonPath('message', 'Ordre trop gros.');
+        $this->assertSame(0, DB::table('guest_cmds')->count());
+    }
+
+    public function test_ordre_trop_gros_pour_un_joueur(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($bob)->postJson('/api/mp/hello');
+        $this->as($g)->postJson('/api/admin/user/Bob/remote', ['cmd' => ['pad' => str_repeat('a', 6001)]])->assertStatus(422)->assertJsonPath('message', 'Ordre trop gros.');
+        $this->assertSame(0, DB::table('mp_events')->count());
+    }
+
+    public function test_gaspard_ne_se_nomme_pas_roi_et_un_joueur_normal_n_abdique_pas(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->as($g)->postJson('/api/admin/user/Gaspard/king', ['king' => false])->assertStatus(422)->assertJsonPath('message', 'C’est déjà toi le roi !');
+        $this->as($bob)->postJson('/api/admin/abdicate')->assertStatus(422)->assertJsonPath('message', 'Tu es déjà un joueur normal.');
+    }
+
+    /** de temps en temps (1 fois sur 50), un nouvel invité déclenche le ménage des invités disparus depuis 3 mois */
+    public function test_menage_des_invites_disparus_depuis_3_mois(): void
+    {
+        $vieux = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-vieux-1234567'])->assertOk()->json('n');
+        $this->travel(30)->days();
+        $recent = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-recent-123456'])->assertOk()->json('n');
+        $this->travel(61)->days();
+        Lottery::alwaysLose();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-nouveau-12345'])->assertOk();
+        $this->assertSame(3, DB::table('guests')->count()); // pas de ménage cette fois
+        Lottery::alwaysWin();
+        $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-nouveau2-1234'])->assertOk();
+        Lottery::determineResultNormally();
+        $this->assertFalse(DB::table('guests')->where('id', $vieux)->exists()); // 91 jours : effacé
+        $this->assertTrue(DB::table('guests')->where('id', $recent)->exists()); // 61 jours : gardé
+        $this->assertSame(3, DB::table('guests')->count());
     }
 }
