@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.147.0](https://github.com/greggythefly/arcane_island/compare/v2.146.0...v2.147.0) (2026-11-26)
+
+### Nouveautés
+
+* commandes à jour — /give oeuf, compagnon (doré, niveau, tous), poissons, monture dorée, carnet, cartes dorées, grand coffre, série des défis ; nouvelle rubrique dans le panneau Commandes ([6e2dfa7](https://github.com/greggythefly/arcane_island/commit/6e2dfa7f0a3ddb391b6b74e9151462f1028a2c97))
+
 ## [2.146.0](https://github.com/greggythefly/arcane_island/compare/v2.145.0...v2.146.0) (2026-11-26)
 
 ### Nouveautés
