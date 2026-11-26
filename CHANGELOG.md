@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.130.0](https://github.com/greggythefly/arcane_island/compare/v2.129.0...v2.130.0) (2026-11-26)
+
+### Nouveautés
+
+* bouton « Ajouter » dans le panneau Commandes pour combiner soi-même les météos (chaque météo touchée s'ajoute à celle en cours, ou s'enlève) ([68f5069](https://github.com/greggythefly/arcane_island/commit/68f5069f3c9d0ab0d16aa01de0858913d5da6f1f))
+
 ## [2.129.0](https://github.com/greggythefly/arcane_island/compare/v2.128.0...v2.129.0) (2026-11-26)
 
 ### Nouveautés
