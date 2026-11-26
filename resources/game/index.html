@@ -4086,7 +4086,8 @@ const ECLIPSE_RED = new THREE.Color(0xa8442a), NIGHT_SKY = new THREE.Color(0x0b1
    l'ombre de la Terre glisse sur la Lune, qui devient rouge cuivré au milieu de l'éclipse, et la nuit s'assombrit un peu */
 function eclipseAmount() {
   if (typeof WX === 'undefined' || !W || W.interior) return null;
-  if (WX.c && WX.c.ecl > 0.5) return {p: (srvNow() % 180000) / 180000, n: 'meteo'}; // « éclipse » choisie : la Lune passe dans l'ombre toutes les 3 min (la nuit) const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null;
+  if (WX.c && WX.c.ecl > 0.5) return {p: (srvNow() % 180000) / 180000, n: 'meteo'}; /* « éclipse » choisie : la Lune passe dans l'ombre toutes les 3 min (la nuit) */
+  const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null;
   const sea = WX.sea != null ? WX.sea : seasonTarget(); if (seasonW(sea, 3) < 0.5) return null;
   const n = Math.floor(srvNow() / DAY_MS); if (rng(strHash('eclipse:' + n) % 2147483000 + 6)() >= 0.5) return null;
   return {p: e / 3, n};
