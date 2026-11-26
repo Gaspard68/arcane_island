@@ -520,15 +520,16 @@ class AdminTest extends TestCase
         $roi = $this->player('Roi');
         $alice = $this->player('Alice');
         $bob = $this->player('Bob');
-        foreach ([[$g, 999, 9e9, 999999], [$roi, 500, 5e8, 50000], [$alice, 40, 1200.5, 300], [$bob, 55, 80, 900]] as [$tok, $lvl, $gold, $pow]) {
-            $this->as($tok)->putJson('/api/save', ['save' => ['level' => $lvl, 'gold' => $gold, 'power' => $pow], 'saved_at' => 10])->assertOk();
+        foreach ([[$g, 999, 9e9, 999999, 99], [$roi, 500, 5e8, 50000, 80], [$alice, 40, 1200.5, 300, 12], [$bob, 55, 80, 900, null]] as [$tok, $lvl, $gold, $pow, $tour]) {
+            $this->as($tok)->putJson('/api/save', ['save' => ['level' => $lvl, 'gold' => $gold, 'power' => $pow] + ($tour ? ['tower' => ['best' => $tour]] : []), 'saved_at' => 10])->assertOk();
         }
         $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
         Cache::forget('leaderboard.v1');
         $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()
             ->assertJsonPath('level.0.pseudo', 'Bob')->assertJsonPath('level.0.value', 55)
             ->assertJsonPath('gold.0.pseudo', 'Alice')->assertJsonPath('power.0.pseudo', 'Bob')
-            ->assertJsonCount(2, 'level')->assertJsonMissing(['pseudo' => 'Roi'])->assertJsonMissing(['pseudo' => 'Gaspard']);
+            ->assertJsonCount(2, 'level')->assertJsonMissing(['pseudo' => 'Roi'])->assertJsonMissing(['pseudo' => 'Gaspard'])
+            ->assertJsonCount(1, 'tower')->assertJsonPath('tower.0.pseudo', 'Alice')->assertJsonPath('tower.0.value', 12);
     }
 
     public function test_un_roi_prend_la_main_sur_un_joueur(): void

@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/** 2.51 : classements affichés sur les panneaux de l'Île de départ (force, argent, niveau) — sans les rois ni Gaspard,
+/** 2.51 : classements affichés sur les panneaux de l'Île de départ (force, argent, niveau, et record de la Tour des épreuves) — sans les rois ni Gaspard,
  *  ni les joueurs cachés (board_hidden_at) tant que leur partie n'a pas été réinitialisée. */
 class LeaderboardController extends Controller
 {
@@ -27,12 +27,16 @@ class LeaderboardController extends Controller
                         if (! is_array($s)) {
                             continue;
                         }
-                        $rows[] = ['pseudo' => $r->pseudo, 'power' => (float) ($s['power'] ?? 0), 'gold' => (float) ($s['gold'] ?? 0), 'level' => (int) ($s['level'] ?? 1)];
+                        $rows[] = ['pseudo' => $r->pseudo, 'power' => (float) ($s['power'] ?? 0), 'gold' => (float) ($s['gold'] ?? 0), 'level' => (int) ($s['level'] ?? 1),
+                            'tower' => is_array($s['tower'] ?? null) ? (int) ($s['tower']['best'] ?? 0) : 0];
                     }
                 });
             $top = fn (string $k) => collect($rows)->sortByDesc($k)->take(self::TOP)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => $r[$k]])->values()->all();
 
-            return ['power' => $top('power'), 'gold' => $top('gold'), 'level' => $top('level')];
+            // 2.154 : record de la Tour des épreuves (seulement les joueurs qui ont réussi au moins un étage)
+            $tower = collect($rows)->where('tower', '>', 0)->sortByDesc('tower')->take(self::TOP)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => $r['tower']])->values()->all();
+
+            return ['power' => $top('power'), 'gold' => $top('gold'), 'level' => $top('level'), 'tower' => $tower];
         });
 
         return response()->json($data)->header('Cache-Control', 'no-store');

@@ -4351,7 +4351,7 @@ function wxMeteor(impact, r) {
   WX.mets.push({l, g, head, from, to, t: 0, dur: impact ? 1.6 : 0.9 + rnd() * 0.6, impact});
   if (impact) sfx('meteor', 0.3);
 }
-function wxCrater(x, z) { if (W && W.arena) return; // 2.133 : pas de cratère dans les arènes
+function wxCrater(x, z) { if (W && (W.arena || W.tower)) return; // 2.133 : pas de cratère dans les arènes
   const y = hAt(x, z), g = new THREE.Group(); g.position.set(x, y + 0.05, z); g.userData.noRelief = true;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.9, 14).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x3a3440, polygonOffset: true, polygonOffsetFactor: -3})); g.add(ring);
   const core = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xff7a2a, transparent: true, opacity: 0.95})); core.position.y = 0.01; g.add(core);
@@ -4425,7 +4425,7 @@ function setSeason(k) {
   wxAdminSet('season', kind, () => { const f = SEASONS[seasonIdx2()]; return kind ? `Saison pour ta session : ${f[1]} ${f[2]} (les arbres changent petit à petit)` : `Saisons automatiques : ${f[1]} ${f[2]} en ce moment`; });
 }
 // pas de saisons dans les déserts, les volcans, sous l'eau, dans l'espace ni dans les intérieurs
-function wxSeasonal() { if (wxEnv() !== 'air' || (W && W.arena)) return false; /* 2.133 : les arènes n'ont pas de saisons au sol */ if (WX.seaW === worldId) return WX.seaOK; const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''); WX.seaW = worldId; return (WX.seaOK = !(/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k) || T.lava || /volcan|lave|enfer|cendre/.test(k))); }
+function wxSeasonal() { if (wxEnv() !== 'air' || (W && (W.arena || W.tower))) return false; /* 2.133 : les arènes n'ont pas de saisons au sol */ if (WX.seaW === worldId) return WX.seaOK; const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''); WX.seaW = worldId; return (WX.seaOK = !(/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k) || T.lava || /volcan|lave|enfer|cendre/.test(k))); }
 const seasonIdx2 = () => Math.floor(((seasonTarget() % 4) + 4) % 4);
 /* tornades pendant les tempêtes : un entonnoir de vent qui tourne et se balade sur l'île, soulève la poussière et les débris,
    aspire le joueur (il tourne autour et peut être soulevé), fait voler les monstres et secoue les arbres. Sous l'eau : un tourbillon de sable. */
@@ -4794,7 +4794,7 @@ function wxTick(dt) {
   if ((tp.snow || 0) > 0.05 && c.snow > 0.05) A.snow = Math.min(1, A.snow + dts * c.snow / 90);
   else if (A.snow > 0 && !(c.hail > 0.1)) { const m = Math.min(A.snow, rdt / 60); /* pas de fonte pendant la grêle */ A.snow -= m; if (env === 'air') A.wet = Math.min(1, A.wet + m * 0.6); }
   grow('wet', c.rain); grow('silt', c.silt); grow('dust', c.dust);
-  if (W && W.arena) { A.snow = A.wet = A.silt = A.dust = A.leaves = A.sandL = 0; } // 2.133 : rien ne change le sol des arènes (ni neige, ni sable, ni feuilles, ni flaques)
+  if (W && (W.arena || W.tower)) { A.snow = A.wet = A.silt = A.dust = A.leaves = A.sandL = 0; } // 2.133 : rien ne change le sol des arènes (ni neige, ni sable, ni feuilles, ni flaques)
   if (!c.met && WX.craters.length && Math.random() < dts / 25) { const o = WX.craters.shift(); if (o.g.parent) o.g.parent.remove(o.g); }
   if (env) {
     // feuilles mortes : elles tombent et s'entassent en automne, puis pourrissent doucement le reste de l'année
@@ -4802,7 +4802,7 @@ function wxTick(dt) {
       if (A.leaves > 0.002 && (!WX.leafL || WX.leafL[0].m.parent !== worldGroup)) wxMakeLeaves();
       if (WX.leafL) WX.leafL.forEach((L3, i) => { const cv = Math.min(0.42 - i * 0.1, A.leaves * (0.5 - i * 0.12)); L3.u.value = cv; L3.m.visible = cv > 0.002; }); }
     // sable de la tempête : il recouvre tout pendant la tempête, puis disparaît petit à petit en 30 secondes
-    { if (c.sand > 0.3 && !W.arena) A.sandL = Math.min(1, A.sandL + dts * c.sand / 35); else A.sandL = Math.max(0, A.sandL - rdt / 30);
+    { if (c.sand > 0.3 && !W.arena && !W.tower) A.sandL = Math.min(1, A.sandL + dts * c.sand / 35); else A.sandL = Math.max(0, A.sandL - rdt / 30);
       if (A.sandL > 0.002 && (!WX.sandLay || WX.sandLay[0].m.parent !== worldGroup)) WX.sandLay = wxMakeDeposit([[0xd9b97a, 11, 0.21], [0xc9a46a, 15, 0.66], [0xe6cf9a, 19, 0.43]], 0.045);
       if (WX.sandLay) WX.sandLay.forEach((L3, i) => { const cv = Math.min(0.92 - i * 0.12, A.sandL * (1.1 - i * 0.2)); L3.u.value = cv; L3.m.visible = cv > 0.002; }); }
     const lay = env === 'eau' ? A.silt : env === 'espace' ? A.dust : A.snow;
@@ -4811,8 +4811,8 @@ function wxTick(dt) {
     // l'herbe s'enfonce dans la neige
     if (WX.grass === undefined) WX.grass = worldGroup.children.find(o => o.isInstancedMesh && o.geometry && o.geometry.type === 'ConeGeometry') || null;
     if (WX.grass) { if (WX.grass.userData.y0 == null) { WX.grass.userData.y0 = WX.grass.position.y; WX.grass.userData.c0 = WX.grass.material.color.clone(); } WX.grass.position.y = WX.grass.userData.y0 - (env === 'air' ? A.snow * 0.45 : 0);
-      const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; if (W.arena) WX.grass.material.color.copy(WX.grass.userData.c0); else WX.grass.material.color.copy(WX.grass.userData.c0).lerp(SEASON_GRASS_AUT, seasonW(s0, 2) * 0.55).lerp(SEASON_GRASS_WIN, seasonW(s0, 3) * 0.45); }
-    if (RELIEF && env === 'air' && !W.arena && RELIEF.material && RELIEF.material.color) { const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; RELIEF.material.color.setRGB(1, 1, 1).lerp(SEASON_GND_SPR, seasonW(s0, 0)).lerp(SEASON_GND_AUT, seasonW(s0, 2)).lerp(SEASON_GND_WIN, seasonW(s0, 3)); }
+      const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; if (W.arena || W.tower) WX.grass.material.color.copy(WX.grass.userData.c0); else WX.grass.material.color.copy(WX.grass.userData.c0).lerp(SEASON_GRASS_AUT, seasonW(s0, 2) * 0.55).lerp(SEASON_GRASS_WIN, seasonW(s0, 3) * 0.45); }
+    if (RELIEF && env === 'air' && !W.arena && !W.tower && RELIEF.material && RELIEF.material.color) { const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; RELIEF.material.color.setRGB(1, 1, 1).lerp(SEASON_GND_SPR, seasonW(s0, 0)).lerp(SEASON_GND_AUT, seasonW(s0, 2)).lerp(SEASON_GND_WIN, seasonW(s0, 3)); }
     // arc-en-ciel : après une averse (une minute), ou pendant une averse au soleil
     if (env === 'air') { if (c.rain > 0.5) WX.wasRain = true; if (WX.wasRain && c.rain < 0.15) { WX.wasRain = false; WX.rbT = 35; WX.rbDouble = wxDouble(); } /* l'arc-en-ciel reste 35 secondes après l'averse */ if (c.rain > 0.3 && c.cov < 0.3) { if (!(WX.rbT > 0)) WX.rbDouble = wxDouble(); WX.rbT = Math.max(WX.rbT || 0, 2); } } // arc-en-ciel double 45 % du temps
     if (c.rb > 0.5) { if (!(WX.rbT > 0)) WX.rbDouble = wxDouble(); WX.rbT = Math.max(WX.rbT || 0, 9); } // « arc-en-ciel » choisi : il reste
@@ -5325,6 +5325,9 @@ function buildArenaCristal(rand) {
    ========================================================= */
 THEMES.commerce = {ground: 0x8fd16a, sand: 0xf2e2b0, sea: 0x3aa8e6, sky: 0xbfe8ff};
 WORLDS.commerce = {name: 'Île du Commerce', uni: 'origine', market: true, theme: 'commerce', R: 40, req: 10}; // 2.49 : niveau 10 minimum
+/* 2.154 : la Tour des épreuves (entrée sur l'Île du Commerce) : le sommet de la tour, dans les nuages */
+WORLDS.tour_epreuves = {name: 'Tour des épreuves', uni: 'origine', tower: true, theme: 'tour_epreuves', R: 30, req: 1, sub: 'Étages de plus en plus durs : 3 vagues de monstres par étage'};
+THEMES.tour_epreuves = {ground: 0x9a9488, sand: 0x6a645c, sea: 0x9fc4ff, sky: 0x8fb4e8, sky2: true, fog: [70, 220]};
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('arene'), 0, 'commerce');
 const MKT = {listings: [], mine: [], tab: 'buy', loading: false, err: '', focus: null, maxActive: 20, busy: false, myStand: null, seller: null, stallSig: ''};
 const MKT_KINDS = {weapon: 'Arme', ore: 'Minerai', res: 'Ressource', potion: 'Potion', mount: 'Animal'};
@@ -5652,6 +5655,7 @@ function buildMarket(rand) {
   }
   makeNPC(4.5, R - 12, {skin: 0xf5c99b, shirt: 0xffc933, pants: 0x3a3a52, hair: 0x5a3a22, hat: 0x1d2340}, 'Commissaire-priseur', () => { MKT.seller = null; openMarket('buy'); }, 'Voir tous les stands');
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + 0.13, x = Math.cos(a) * (R - 4), z = Math.sin(a) * (R - 4); if (z > R - 10 && Math.abs(x) < 6) continue; tree(x, z, 0.9, i % 2 ? 'round' : 'pine', rand); }
+  buildTowerEntrance(add); buildTrophyWall(add); buildGarden(add); /* 2.154 */
   makeDock('boat');
   mkShowStalls(); mkRefresh(true);
 }
@@ -5754,7 +5758,7 @@ function mpOnSync(d) {
   MP.arena = d.arena || null;
   const rd = MP.arena && MP.arena.round;
   if (rd && rd.status === 'fighting' && rd.starts_in != null) MP.startAt = performance.now() + rd.starts_in;
-  if (rd && rd.status === 'done' && (!prevRound || prevRound.status !== 'done') && W && W.arena) toast(`Combat terminé : ${rd.winner} gagne toutes les mises !`, '#ffc933');
+  if (rd && rd.status === 'done' && (!prevRound || prevRound.status !== 'done') && W && W.arena) { toast(`Combat terminé : ${rd.winner} gagne toutes les mises !`, '#ffc933'); if (S && account && rd.winner === account) { S.stats = S.stats || {}; S.stats.arena = (S.stats.arena || 0) + 1; achCheck(); } }
   if (rd && rd.status === 'cancelled' && prevRound && prevRound.status === 'fighting' && W && W.arena) toast('Un combattant s’est déconnecté : combat annulé, chacun récupère sa mise', '#c9bfff');
   if (MP.arena && MP.arena.payout) mpArenaClaim();
   mpArenaHud();
@@ -6946,6 +6950,7 @@ function buildWorldInner(id) {
   else if (W.depart) { buildDepart(); return; }
   else if (W.arena) buildArena(rand);
   else if (W.market) buildMarket(rand);
+  else if (W.tower) buildTower(rand);
   else buildZone(rand, avoid);
   spawnTreasure();
   applyRelief(id);
@@ -6977,7 +6982,7 @@ function trRemove(L, fx) {
 }
 function spawnTreasure(opt) {
   const key = (opt && opt.key) || trKey();
-  if (!S || !W || W.arena || W.market || (!opt && (W.interior || W.depart || voyage)) || !treasureReady(key)) return null;
+  if (!S || !W || W.arena || W.market || W.tower || (!opt && (W.interior || W.depart || voyage)) || !treasureReady(key)) return null;
   const shared = trShared(), n = shared ? trInfo(key).n : 0, rnd = shared ? rng(strHash(MP.session.id + ':tresor:' + key + ':' + n) % 2147483000 + 7) : Math.random;
   const T = THEMES[W.theme] || {}, p = opt && opt.x != null ? {x: opt.x, z: opt.z} : freeSpot(rnd, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
   const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); // 0 pendant la construction du monde (le relief est ajouté après)
@@ -10851,6 +10856,15 @@ function runCommand(raw) {
   else if (c === '/defis' || c === '/defi') { openPanel('defis'); }
   else if (c === '/poissons' || c === '/peche') { openPanel('poissons'); }
   else if (c === '/compagnons' || c === '/compagnon' || c === '/familiers') { openPanel('pets'); }
+  else if (c === '/tour' || c === '/tourdesepreuves') { openPanel('tour'); }
+  else if (c === '/succes' || c === '/trophees' || c === '/succès') { openPanel('succes'); }
+  else if (c === '/jardin' || c === '/potager') { GARDEN.only = null; openPanel('jardin'); }
+  else if ((m = c.match(/^\/tour(\d+)$/))) { if (ok()) { const f = Math.max(1, Math.min(9999, +m[1])), T = towerSave(); T.cp = Math.max(T.cp, f); towerStart(f); } }
+  else if ((m = c.match(/^\/(tourrecord|recordtour)(\d+)$/))) { if (ok()) { const T = towerSave(); T.best = Math.max(0, +m[2]); T.cp = Math.max(1, Math.floor(T.best / 5) * 5 + 1); persist(); achCheck(); log(`Record de la tour : étage ${T.best} (reprise possible à l’étage ${T.cp})`, '#7ee0a1'); } }
+  else if (c === '/pousse' || c === '/potagerpret') { if (ok()) { const G = gardenS(); let n = 0; G.plots.forEach(p => { if (p) { p.t0 = srvNow() - CROPS[p.k].min * 60000; n++; } }); gardenVisSync(true); persist(); log(n ? `🌱 ${n} plantation${n > 1 ? 's' : ''} prête${n > 1 ? 's' : ''} à récolter` : 'Rien n’est planté au potager', '#7ee0a1'); if (panelOpen === 'jardin') renderPanel(); } }
+  else if (c === '/recoltes' || c === '/récoltes') { if (ok()) { const G = gardenS(); Object.keys(CROPS).forEach(k => { G.crops[k] = (G.crops[k] || 0) + 10; }); persist(); log('🧺 +10 de chaque récolte du potager', '#7ee0a1'); if (panelOpen === 'jardin') renderPanel(); } }
+  else if (c === '/succestout') { if (ok()) { S.ach = S.ach || {}; ACH.forEach(a => { S.ach[a.id] = 3; }); persist(); log('🏆 Tous les succès en or (sans les récompenses en argent) : titres et cadres débloqués', '#7ee0a1'); if (panelOpen === 'succes') renderPanel(); } }
+  else if (c === '/succeszero') { if (ok()) { S.ach = {}; S.achInit = 0; S.frame = ''; applyProfileAvatar(); persist(); log('🏆 Succès remis à zéro (ils se redébloquent d’après ta partie)', '#7ee0a1'); achCheck(); } }
   else if ((m = c.match(/^\/(niveaucompagnon|compagnonniv|petniveau)(\d+)?$/)) || (m = c.match(/^\/(pluscompagnon|compagnonplus)(\d+)?$/))) { if (ok()) {
       const L = petsCur(), raw = +(m[2] || parts[1] || 0), add = /plus/.test(m[1]); if (!L.length) { log('Aucun compagnon avec toi : Menu → Compagnons', '#ff9a8b'); return; } if (!(raw > 0)) { log('Usage : /niveaucompagnon 25 (fixe le niveau) · /pluscompagnon 5 (ajoute des niveaux)', '#ff9a8b'); return; }
       L.forEach(pt => { pt.lvl = clamp(add ? pt.lvl + raw : raw, 1, 50); pt.xp = 0; }); petRebuild(); persist(); if (panelOpen === 'pets') renderPanel();
@@ -10869,6 +10883,9 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
     L('🐾 Compagnons (/compagnons, menu → Compagnons) : des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis ; ils éclosent en marchant ; le compagnon te suit (jusqu’à 3 en même temps), attaque, ramasse +10 % d’argent et évolue au niveau 25');
+    L('🏰 Tour des épreuves (/tour, Île du Commerce) : 3 vagues de monstres par étage avant la fin du chrono, un gardien tous les 10 étages, reprise tous les 5 étages, classement des meilleurs grimpeurs');
+    L('🏆 Succès (/succes, Profil ou Mur des trophées de l’Île du Commerce) : 14 succès en bronze, argent et or ; argent, titres et cadres de profil');
+    L('🌱 Potager (/jardin, Île du Commerce) : achète une graine, plante-la, elle pousse en temps réel ; vends ou cuisine tes récoltes');
     L('📈 Niveaux des compagnons : seuls ceux emmenés avec toi progressent ; chaque monstre battu leur donne 2 × son niveau en expérience (niveau 50 max) — va dans des mondes de ton niveau');
     L('🎣 Pêche (/poissons, menu → Poissons) : canne à pêche à la forge, vise l’eau et attaque, puis appuie quand le trait est dans le vert ; 48 poissons à collectionner, à vendre ou à cuisiner (bonus 5 min)');
     L('🎯 /defis (menu → Défis du jour) : 3 défis par jour, les mêmes pour tous ; série de 7 jours = grand coffre (25 000 $, arme parfaite, 3 fois plus de monstres dorés pendant 1 h)');
@@ -10890,6 +10907,7 @@ function runCommand(raw) {
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
       L('/niveaucompagnon 25 (fixe le niveau des compagnons avec toi, 1 à 50) · /pluscompagnon 5 (leur ajoute des niveaux)');
+      L('/tour20 (aller directement à l’étage 20 de la tour) · /tourrecord30 (fixe ton record) · /pousse (potager prêt à récolter) · /recoltes (+10 de chaque récolte) · /succestout · /succeszero');
       L('/give <nom d’un compagnon> (ex. /give braisou, /give louveteau dore niv 25) · /give <nom d’un poisson> (ex. /give truite arc-en-ciel, /give carpe koi dore)');
       L('/give oeuf · /give oeuf dore · /give compagnon (dore) (niv 25) · /give compagnon tout · /give 10 poissons · /give poissons tout · /give monture doree sanglier · /give carnet (etoiles) · /give cartes dorees tout · /give grand coffre · /give serie 6');
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
@@ -11347,6 +11365,7 @@ function hurtPlayer(dmg, src) {
 function die() {
   if (godOn()) { S.hp = maxHp(); return; }
   if (player.dying) return; player.dying = true; sfx('die');
+  if (W && W.tower) { S.hp = 0; towerEnd('mort'); travel('commerce', 'center', 'Tu es tombé dans la tour (tu gardes ton argent)', () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; }); return; } /* 2.154 */
   S.hp = 0; const lost = Math.floor(S.gold * 0.05); S.gold -= lost; // 2.55 : 5 % de l'argent perdu à la mort (avant : 10 %)
   let home = UNIVERSES[W.uni].hub; if (!outfitOk(WORLDS[home])) home = 'hub_origine';
   travel(home, 'center', `Vous êtes tombé… (−${fmt(lost)} $)`, () => { S.hp = maxHp(); S.mana = maxMana(); player.dying = false; });
@@ -11379,7 +11398,7 @@ function findInteract() {
   let best = null, bd = 1e9;
   for (const it of interactables) { const d = it.pos.distanceTo(player.pos); if (d < it.r && d < bd) { bd = d; best = it; } }
   for (const e of enemies) {
-    if (e.dead || !MOUNTS[e.kind]) continue; // le Dragon Ancien ne s'apprivoise pas
+    if (e.dead || !MOUNTS[e.kind] || e.tower) continue; // le Dragon Ancien ne s'apprivoise pas (ni les monstres de la tour)
     const d = e.pos.distanceTo(player.pos), reach = 2.6 + 0.8 * e.def.size;
     if (d < reach && d - 1 < bd) { bd = d - 1; best = {label: `Faire un câlin à ${e.def.name} (apprivoiser${e.D ? ` · ${fmt(DRAGON_TAME_PRICE)} $` : ''})`, action: () => startHug(e)}; }
   }
@@ -12204,7 +12223,7 @@ function renderPanel() {
     const sec2 = (name, inner, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}${inner}</div>`;
     const byUni = (list, uniOf, make) => ['all'].concat(UNI_ORDER, ['quete', 'boss']).map(u => grp(UNI_LABEL[u], list.filter(x => uniOf(x) === u).map(make))).join('');
     h += sec('Tout d’un coup', [c('Toutes les armes, minerais et potions', '/give tout', 1), c(`Toutes les armes niv ${gl}`, '/give armes niv ' + gl, 1), c('Toutes les montures', '/give monture tout', 1), c('50 de chaque minerai', '/give 50 minerais', 1), c('20 potions', '/give 20 potion', 1), c('Terminer la maison', '/maisonfinie', 1), c('Finir tous les mini-jeux (2 fois)', '/minijeux', 1)]);
-    h += sec('Nouveautés (œufs, compagnons, pêche, carnet, défis)', [c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Compagnons équipés niv 25', '/niveaucompagnon 25', 1), c('Compagnons équipés niv 50', '/niveaucompagnon 50', 1), c('+1 niveau aux compagnons', '/pluscompagnon 1', 1), c('+5 niveaux aux compagnons', '/pluscompagnon 5', 1), c('+1 niveau (voir l’animation)', '/plusniveau1', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
+    h += sec('Nouveautés (tour, succès, potager, œufs, compagnons, pêche, carnet, défis)', [c('🏰 Tour des épreuves', '/tour', 0), c('🏆 Succès', '/succes', 0), c('🌱 Potager', '/jardin', 0), c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Compagnons équipés niv 25', '/niveaucompagnon 25', 1), c('Compagnons équipés niv 50', '/niveaucompagnon 50', 1), c('+1 niveau aux compagnons', '/pluscompagnon 1', 1), c('+5 niveaux aux compagnons', '/pluscompagnon 5', 1), c('+1 niveau (voir l’animation)', '/plusniveau1', 1), c('Tour : étage 10 (gardien)', '/tour10', 1), c('Tour : étage 25', '/tour25', 1), c('Record de la tour : 50', '/tourrecord50', 1), c('Potager prêt à récolter', '/pousse', 1), c('+10 de chaque récolte', '/recoltes', 1), c('Tous les succès en or', '/succestout', 1), c('Succès remis à zéro', '/succeszero', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
     h += sec2('Compagnons (un par un)', `<div class="cmdgrid">${Object.entries(PET_UNI).map(([u, [, nm]]) => c(`${nm} · ${UNIVERSES[u] ? UNIVERSES[u].name.replace(/^Univers /, '') : u}`, '/give ' + norm(nm), 1)).join('')}</div>`, 'Ajoute « dore » et « niv 25 » pour un compagnon doré et évolué : /give braisou dore niv 25.');
     h += sec2('Poissons (un par un)', byUni(Object.keys(FISH_DB), fk => FISH_DB[fk].uni || 'all', fk => c(`${FISH_DB[fk].name} · ${FISH_RAR[FISH_DB[fk].rar][0]}`, '/give ' + norm(FISH_DB[fk].name), 1)), 'Ajoute « dore » pour un poisson doré : /give carpe koi dore.');
     h += sec2('Téléportation', byUni(Object.keys(WORLDS).filter(id => !WORLDS[id].interior), id => WORLDS[id].boss ? 'boss' : WORLDS[id].uni, id => { const w = WORLDS[id]; return c(w.name + (w.hub ? ' (île principale)' : w.lvl ? ` · Nv ${w.lvl[0]}` : ''), '/tp ' + id, 1); }), 'Liste aussi dans le chat avec /mondes.');
@@ -12252,6 +12271,16 @@ function renderPanel() {
     title.textContent = 'Aide : toutes les commandes';
     h += `<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
     h += `<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('');
+  } else if (panelOpen === 'tour') {
+    title.textContent = '🏰 Tour des épreuves';
+    h += towerHtml();
+  } else if (panelOpen === 'succes') {
+    title.textContent = '🏆 Succès et trophées';
+    h += achHtml();
+  } else if (panelOpen === 'jardin') {
+    title.textContent = '🌱 Potager';
+    h += gardenHtml(GARDEN.only);
+    if (GARDEN.only != null) h += `<button class="btn alt" data-act="gall">Voir tout le potager et mes récoltes</button>`;
   } else if (panelOpen === 'pets') {
     title.textContent = '🐾 Compagnons';
     h += petHtml();
@@ -12392,6 +12421,7 @@ function renderPanel() {
     h += `<b>Armes dans le coffre (${inChest.length})</b>` + (inChest.length ? '<div class="grid">' + inChest.map(id => `<div class="item" style="background:#fff7d6"><div class="wtbig">${wThumb(id, wIconSvg(id))}</div><b>${WEAPONS[id] ? WEAPONS[id].name : id}</b><small>${lv(S.chest[id])}${S.enchants[id] ? ' · ' + ENCHANTS[S.enchants[id]].name : ''}</small><button class="btn green" data-act="take" data-id="${id}">Reprendre</button></div>`).join('') + '</div>' : '<small>Le coffre est vide.</small>');
   } else if (panelOpen === 'profile') {
     title.textContent = 'Profil et tenues';
+    h += `<button class="btn" data-act="cmd" data-cmd="/succes" style="align-self:flex-start">🏆 Mes succès et trophées (🥇 ${achCount(3)} / ${ACH.length})</button>`;
     const p = profile(), nm = account || 'Invité', owned = Object.keys(OUTFITS).filter(hasOutfit).length;
     h += `<div class="item" style="flex-direction:row;align-items:center;gap:16px;flex-wrap:wrap"><div style="width:132px;height:132px;border-radius:20px;border:4px solid ${S.vip ? '#ffc933' : 'var(--ink)'};background:${avatarCss(p)};flex-shrink:0" role="img" aria-label="Photo de profil : ${OUTFITS[p.outfit].name}"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><b style="font-size:20px">${nm}</b><small>Niveau ${fmt(S.level)}${S.vip ? ' · VIP' : ''}</small><small>Photo : <b>${OUTFITS[p.outfit].name}</b> · ${PROFILE_FRAMES[p.frame]}</small></div></div>`;
     { // 2.45 : personnaliser son personnage, gratuitement
@@ -12494,6 +12524,9 @@ function renderPanel() {
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
     <div class="item"><b>🐾 Compagnons</b><small>Menu → Compagnons (ou /compagnons). On trouve des œufs dans les coffres au trésor (souvent), sur les monstres dorés et au jour 7 des défis du jour. Un œuf éclot en marchant. Jusqu’à 3 compagnons te suivent partout (bouton « L’emmener » ; les autres joueurs les voient), attaquent les monstres près de toi et te font gagner 10 % d’argent en plus. Pour les faire monter de niveau, emmène-les et bats des monstres : chaque monstre battu (par toi ou par eux) leur donne 2 × son niveau en expérience, donc les mondes de ton niveau les font progresser bien plus vite (niveau 50 max ; les compagnons rangés ne gagnent rien) : niveau 10, il te soigne un peu ; niveau 20, il trouve parfois une potion ; niveau 25, il évolue (plus grand, plus fort). Les œufs dorés, très rares, donnent un compagnon doré.</small></div>
+    <div class="item"><b>🏰 Tour des épreuves</b><small>Île du Commerce (ou /tour). Chaque étage : 3 vagues de monstres à battre en 90 secondes ; tous les 10 étages, un gardien remplace la 3e vague (120 s). Les monstres sont de plus en plus forts. Chaque étage réussi rapporte de l’argent et de l’expérience ; tous les 5 étages, des potions et le droit de reprendre plus haut ; tous les 10 étages, un œuf. Si tu tombes ou si le temps est écoulé, tu sors en gardant tout (sans perdre d’argent). Les meilleurs records sont dans le classement.</small></div>
+    <div class="item"><b>🏆 Succès et trophées</b><small>Profil → Succès, le Mur des trophées (Île du Commerce) ou /succes. 14 succès (monstres, carnet, pêche, montures, compagnons, niveau, trésors, minerais, mini-jeux, tour, potager, série de défis, arènes, fortune), chacun en bronze (+1 000 $), argent (+5 000 $) et or (+25 000 $ et un titre). Ce que tu avais déjà fait compte. Cadres de profil : 5 bronze, 5 argent ou 3 or.</small></div>
+    <div class="item"><b>🌱 Potager</b><small>Île du Commerce (ou /jardin). 6 carrés de terre : achète une graine (carotte, fraise, herbe magique, citrouille, fleur de lune), plante-la et reviens plus tard : ça pousse en temps réel, même hors du jeu. Une récolte donne 2 ou 3 légumes à vendre à la Jardinière ou à cuisiner (soin, vitesse, mana, dégâts, minerais en double).</small></div>
     <div class="item"><b>👥 En multijoueur</b><small>Dans une session, tout le monde voit le même monde (trésors, arbres, ce qui est cassé), la même météo et entend la même musique au même moment. Les monstres, eux, sont à chacun : tu ne vois pas ceux des autres et personne ne te vole tes combats.</small></div>
     <div class="item"><b>⭐ Monter de niveau</b><small>Bats des monstres pour remplir ta barre d’expérience. À chaque niveau, une animation dorée l’annonce et ta vie et ton mana reviennent au maximum.</small></div>
     <div class="item"><b>🎣 Pêche</b><small>Achète une canne à pêche à la forge (outils, 60 $). Prends-la en main, mets-toi au bord de l’eau, vise l’eau et attaque pour lancer ta ligne. Ne bouge plus. Quand ça mord, une barre apparaît : appuie quand le trait est dans la zone verte (jaune = poisson parfait). 48 poissons (commun, rare, épique, légendaire, et parfois doré ✨) : chaque univers a les siens. Menu → Poissons (ou /poissons) : ta collection, vendre au marchand, ou cuisiner sur l’île Base ou une île principale pour un bonus de 5 minutes.</small></div>
@@ -12733,7 +12766,8 @@ function dailyEnsure() {
 function dailyTxt(c) { const d = DAILY_DEFS[c.id]; return d.txt(c.n, c.w && WORLDS[c.w] ? c.w : null); }
 function dailyRewardTxt(c) { const d = DAILY_DEFS[c.id], L = S.level || 1; return [`${fmt(d.gold(L))} $`, d.power ? `${fmt(d.power(L))} force` : '', d.pot ? `${d.pot} potion${d.pot > 1 ? 's' : ''}` : '', d.mpot ? `${d.mpot} potion de mana` : ''].filter(Boolean).join(' · '); }
 function dailyEv(ev, n) {
-  if (!S || !running) return; const D = dailyEnsure(); if (!D) return;
+  if (!S || !running) return; S.stats = S.stats || {}; S.stats[ev] = (S.stats[ev] || 0) + (n || 1); /* 2.154 : compteurs pour les succès */
+  const D = dailyEnsure(); if (!D) return;
   for (const c of D.list) {
     if (c.done || DAILY_DEFS[c.id].ev !== ev || (c.w && c.w !== worldId)) continue;
     const half = c.got < c.n / 2; c.got = Math.min(c.n, c.got + n);
@@ -12745,7 +12779,7 @@ function dailyDone(c) {
   S.gold += d.gold(L); if (d.power) S.power += d.power(L); if (d.pot) S.inv.potion = (S.inv.potion || 0) + d.pot; if (d.mpot) S.inv.mpotion = (S.inv.mpotion || 0) + d.mpot;
   toast(`🎯 Défi réussi : ${dailyTxt(c)} ! ${dailyRewardTxt(c)}`, '#7ee0a1'); sfx('level');
   if (D.sDay !== day) { // premier défi réussi du jour : la série avance
-    D.streak = D.sDay === day - 1 ? D.streak + 1 : 1; D.sDay = day; const k = ((D.streak - 1) % 7) + 1;
+    D.streak = D.sDay === day - 1 ? D.streak + 1 : 1; D.sDay = day; S.stats = S.stats || {}; S.stats.bestStreak = Math.max(S.stats.bestStreak || 0, D.streak); const k = ((D.streak - 1) % 7) + 1;
     if (k === 7) { // grand coffre du 7e jour
       S.gold += 25000; const types = Object.keys(FORGE_TYPES), t0 = types[Math.floor(Math.random() * types.length)], mats = Object.keys(FORGE_MATS), mat = CRYSTAL_ONLY[t0] ? 'cristalmine' : mats[Math.floor(Math.random() * mats.length)];
       try { forgeMake(t0, mat, 100, ''); } catch (e) { void e; } S.goldBoost = srvNow() + 3600000; eggGive(W.uni, Math.random() < 0.25);
@@ -12768,7 +12802,7 @@ function dailyHtml() {
 /* ===== 2.139 : monstres dorés — rares (1 chance sur 300 toutes les 2 min par monstre), le même pour toute la session multijoueur,
    s'enfuient au bout de 2 min, deux fois plus de vie, grosse récompense, collection dorée dans le carnet, monture dorée ===== */
 const GOLD = {ms: 120000, chance: 300}, GOLD_C = new THREE.Color(0xffc933);
-const goldOk = e => !!e && !e.dead && !e.def.boss && !e.def.miniboss && !e.D && !e.released && !e.spawned && W && !W.arena;
+const goldOk = e => !!e && !e.dead && !e.def.boss && !e.def.miniboss && !e.D && !e.released && !e.spawned && W && !W.arena && !W.tower;
 function goldRoll(e, slot) { const sid = typeof MP !== 'undefined' && MP.on && MP.session ? MP.session.id : 'solo', h = strHash(`dore:${sid}:${worldId}:${e.gIdx}:${slot}`); return h % GOLD.chance === 0 || (S && S.goldBoost > srvNow() && h % 100 === 1); } // 2.141 : bonus du grand coffre = 3 fois plus de dorés
 // donne un aspect doré à un modèle (matériaux copiés : les autres monstres gardent leurs couleurs)
 function goldify(g) {
@@ -12803,14 +12837,14 @@ function goldReward(e) {
   if (ENEMIES[k]) goldFound(k); eggGive(W.uni, Math.random() < 0.1); persist();
 }
 function goldCheck() {
-  if (!running || !S || !W || W.arena || voyage) return; const slot = Math.floor(srvNow() / GOLD.ms);
+  if (!running || !S || !W || W.arena || W.tower || voyage) return; const slot = Math.floor(srvNow() / GOLD.ms);
   for (const e of enemies) {
     if (e.gold != null && e.gold !== slot) goldEnd(e, true); // 2 minutes passées : il s'enfuit (redevient normal)
     if (e.gold != null || !goldOk(e) || e.goldTried === slot) continue;
     e.goldTried = slot; if (goldRoll(e, slot)) goldStart(e, slot);
   }
 }
-setInterval(goldCheck, 1000);
+setInterval(goldCheck, 1000); setInterval(achCheck, 5000); /* 2.154 : succès */
 /* ===== 2.137 : carnet de chasse — on découvre les monstres en les battant, étoiles (bonus de dégâts) et récompense par univers ===== */
 const HUNT_STARS = [[10, 0.05], [50, 0.10], [200, 0.15]];
 const huntKey = e => (e && e.def && e.def.baseKind) || (e && e.kind);
@@ -12994,6 +13028,15 @@ function panelAct(b) {
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
+  if (a === 'towergo') { towerStart(+b.dataset.f || 1); return; }
+  if (a === 'towerquit') { towerEnd('sortie'); closePanel(); travel('commerce', 'center', 'Retour à l’Île du Commerce'); return; }
+  if (a === 'achtitle') { S.title = b.dataset.t || ''; persist(); renderPanel(); toast(S.title ? `Ton titre : ${S.title}` : 'Plus de titre affiché', '#c9bfff'); return; }
+  if (a === 'achframe') { const f = b.dataset.f || ''; if (!frameOk(f)) { toast('Ce cadre n’est pas encore débloqué', '#ff9a8b'); return; } S.frame = f; applyProfileAvatar(); persist(); renderPanel(); return; }
+  if (a === 'gplant') { gardenPlant(+b.dataset.i, b.dataset.k); if (GARDEN.only != null) { GARDEN.only = null; renderPanel(); } return; }
+  if (a === 'gharvest') { gardenHarvest(+b.dataset.i); return; }
+  if (a === 'gsell') { gardenSell(b.dataset.k, !!b.dataset.all); return; }
+  if (a === 'gcook') { gardenCook(b.dataset.k); return; }
+  if (a === 'gall') { GARDEN.only = null; renderPanel(); return; }
   if (a === 'petpick') { const r = petEquip(+b.dataset.k); if (r === 'full') toast(`Tu as déjà ${PET_MAX} compagnons avec toi : range-en un d’abord`, '#ff9a8b'); petRebuild(); persist(); renderPanel(); return; }
   if (a === 'petname') { const inp = document.getElementById('petName' + b.dataset.k), pt = (S.pets || []).find(x => x.uid === +b.dataset.k); if (pt && inp) { pt.name = inp.value.trim().slice(0, 20) || petSpecies(pt).name; persist(); renderPanel(); toast('Nom changé : ' + pt.name, '#c9bfff'); } return; }
   if (a === 'egghatch') { eggHatch(+b.dataset.k); return; }
@@ -13663,7 +13706,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else if (b.dataset.mpot) useManaPotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? (W.sub || 'Île arène') + ' · combats entre joueurs' : W.market ? 'Marché entre joueurs · vends et achète tes objets' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? (W.sub || 'Île arène') + ' · combats entre joueurs' : W.tower ? 'Bats 3 vagues par étage avant la fin du chrono' : W.market ? 'Marché entre joueurs · tour des épreuves · potager · trophées' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -14008,7 +14051,7 @@ function update(dt) {
     for (const e of enemies) if (!e.dead && !D.hit.has(e) && e.pos.distanceTo(player.pos) < 2 + 0.6 * e.def.size) { D.hit.add(e); spHit(e, D.dmg, D.fx, D.dir); }
     if (D.t <= 0) player.dash = null;
   }
-  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); lvlFxTick(dt); saiyanTick(dt);
+  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); lvlFxTick(dt); towerTick(dt); saiyanTick(dt);
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
@@ -14791,7 +14834,7 @@ function portraitURL(outfit, frame) {
   return portraitCache[k];
 }
 function avatarCss(p) { return `${p.bg} url(${portraitURL(hasOutfit(p.outfit) ? p.outfit : 'base', p.frame)}) center/cover no-repeat`; }
-function applyProfileAvatar() { const el = $('#avatar'); if (el) el.style.background = avatarCss(profile()); }
+function applyProfileAvatar() { const el = $('#avatar'); if (el) { el.style.background = avatarCss(profile()); const [bc, sh] = frameCss(S && S.frame); el.style.borderColor = bc; el.style.boxShadow = sh; } } /* 2.154 : cadre gagné avec les succès */
 function setProfile(field, val) {
   const p = profile(); p[field] = val; applyProfileAvatar(); persist();
   const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc;
@@ -15055,6 +15098,7 @@ function musicFor() {
   if (!running || !W) return 'village';
   if (W.boss) return 'boss';
   if (W.arena) return 'shadow';
+  if (W.tower) return TOWER.on ? 'boss' : 'sanct';
   if (W.market) return 'village';
   if (W.sanct) return 'sanct';
   if (W.baseIsle || W.interior) return 'village';
@@ -15123,6 +15167,271 @@ function musicTick() {
   for (; k * spb < now + 0.25; k++) scheduleStep(st, k, ac + (k * spb - now));
   MUS.step = k;
 }
+/* =========================================================
+   2.154 : ÎLE DU COMMERCE — Tour des épreuves, succès et trophées, potager
+   ========================================================= */
+/* ---------- Tour des épreuves : des étages de plus en plus durs, 3 vagues par étage, un gardien tous les 10 étages ---------- */
+const TOWER = {on: false, floor: 0, wave: 0, t: 0, pause: 0, boss: false, mobs: [], board: null, boardAt: 0};
+const towerLvl = f => 2 + f * 4;
+const towerTime = f => (f % 10 === 0 ? 120 : 90);
+function towerSave() { if (!S) return {best: 0, cp: 1, floors: 0, runs: 0}; S.tower = Object.assign({best: 0, cp: 1, floors: 0, runs: 0}, S.tower || {}); return S.tower; }
+function towerKinds(lv) {
+  const ws = Object.values(WORLDS).filter(w => w.enemies && w.enemies.length && w.lvl && !w.arena && !w.boss);
+  let ok = ws.filter(w => w.lvl[0] <= lv).sort((a, b) => b.lvl[0] - a.lvl[0]).slice(0, 5);
+  if (!ok.length) ok = ws.sort((a, b) => a.lvl[0] - b.lvl[0]).slice(0, 3);
+  const L = []; ok.forEach(w => w.enemies.forEach(k => { if (ENEMIES[k] && !ENEMIES[k].boss && !L.includes(k)) L.push(k); }));
+  return L.length ? L : ['loup'];
+}
+function towerSpawn(kind, lv, boss) {
+  const e = spawnMonster(kind); if (!e) return null;
+  const a = Math.random() * Math.PI * 2, d = 9 + Math.random() * (R - 13);
+  e.pos.set(Math.cos(a) * d, 0, Math.sin(a) * d); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
+  e.spawned = true; e.tower = true;
+  if (boss) { e.def = Object.assign({}, e.def, {name: '👑 Gardien ' + e.def.name, size: e.def.size * 1.7}); e.g.scale.setScalar(e.def.size); }
+  const L = lv - 1; e.level = lv; e.maxHp = Math.round(e.def.hp * (1 + L * 0.35) * (boss ? 6 : 1)); e.hp = e.maxHp; e.dmg = Math.round(e.def.dmg * (1 + L * 0.25) * (boss ? 1.4 : 1)); e.aggro = true;
+  updateEnemyLabel(e); puff(e.pos.x, e.pos.z, boss ? 0xffc933 : 0xb48cff); return e;
+}
+function towerWave() {
+  TOWER.wave++; const f = TOWER.floor, lv = towerLvl(f), kinds = towerKinds(lv), last = TOWER.wave === 3;
+  if (TOWER.boss && last) { const e = towerSpawn(kinds[Math.floor(Math.random() * kinds.length)], lv + 5, true); TOWER.mobs = e ? [e] : []; camShake = Math.max(camShake, 0.4); sfx('level', 0.25); toast(`👑 Étage ${f} : le gardien de l’étage arrive !`, '#ffc933'); }
+  else { const n = 2 + TOWER.wave + Math.min(4, Math.floor(f / 8)); TOWER.mobs = []; for (let i = 0; i < n; i++) { const e = towerSpawn(kinds[Math.floor(Math.random() * kinds.length)], lv, false); if (e) TOWER.mobs.push(e); } toast(`🏰 Étage ${f} · vague ${TOWER.wave} / 3 : ${TOWER.mobs.length} monstres (niv ${lv})`, '#c9bfff'); }
+}
+function towerClearMobs() { TOWER.mobs.forEach(e => { if (!e.dead) { enemySilentDeath(e, 1e9); } e.g.visible = false; if (e.label) e.label.el.style.display = 'none'; }); TOWER.mobs = []; }
+function towerFloor(f) {
+  if (!W || !W.tower) return; towerClearMobs();
+  Object.assign(TOWER, {on: true, floor: f, wave: 0, t: towerTime(f), pause: 0, boss: f % 10 === 0});
+  towerWave(); towerHud();
+}
+function towerStart(f) {
+  const T = towerSave(); f = Math.max(1, Math.min(f || 1, T.cp)); closePanel();
+  T.runs++; persist();
+  if (W && W.tower) { towerFloor(f); return; }
+  travel('tour_epreuves', 'center', `🏰 Tour des épreuves · étage ${f}`, () => setTimeout(() => towerFloor(f), 1200), 'portal');
+}
+function towerCleared() {
+  const T = towerSave(), f = TOWER.floor, lv = towerLvl(f), gold = Math.round(150 * f + 8 * f * f), rec = f > T.best;
+  S.gold += gold; gainXp(Math.round(30 * Math.pow(lv, 1.2))); T.floors++;
+  let extra = '';
+  if (rec) T.best = f;
+  if (f % 5 === 0) { T.cp = Math.max(T.cp, f + 1); S.inv.potion = (S.inv.potion || 0) + 2; S.inv.mpotion = (S.inv.mpotion || 0) + 1; extra += ' · 2 potions · 1 potion de mana · tu pourras reprendre à l’étage ' + (f + 1); renderHotbar(); }
+  if (f % 10 === 0) { const us = Object.keys(PET_UNI), b = 5000 * f / 10; S.gold += b; eggGive(us[Math.floor(Math.random() * us.length)], Math.random() < 0.15); extra += ` · gardien vaincu : +${fmt(b)} $ et un œuf`; }
+  toast(`🏆 Étage ${f} réussi ! +${fmt(gold)} $${extra}${rec ? ' · nouveau record !' : ''}`, '#ffc933'); sfx('chest', 0.3);
+  TOWER.pause = 6; TOWER.wave = 3; persist(); achCheck();
+}
+function towerEnd(why) {
+  if (!TOWER.on) return; const f = TOWER.floor; TOWER.on = false; towerClearMobs(); towerHud(); persist();
+  const T = towerSave();
+  if (why === 'temps') { toast(`⏱️ Temps écoulé à l’étage ${f} ! Ton record : étage ${T.best}`, '#ff9a8b'); setTimeout(() => { if (W && W.tower && !player.dying) travel('commerce', 'center', 'Retour à l’Île du Commerce'); }, 1800); }
+  else if (why === 'mort') toast(`Tu es tombé à l’étage ${f}. Ton record : étage ${T.best}`, '#ff9a8b');
+  else if (why === 'sortie') toast(`Tu sors de la tour. Ton record : étage ${T.best}`, '#c9bfff');
+}
+function towerTick(dt) {
+  if (TOWER.on && (!W || !W.tower)) { towerEnd(null); return; }
+  if (!TOWER.on) return;
+  if (TOWER.pause > 0) { TOWER.pause -= dt; if (TOWER.pause <= 0) towerFloor(TOWER.floor + 1); towerHud(); return; }
+  if (player.dying) return;
+  TOWER.t -= dt; if (TOWER.t <= 0) { towerEnd('temps'); return; }
+  TOWER.mobs = TOWER.mobs.filter(e => !e.dead && enemies.includes(e));
+  if (!TOWER.mobs.length) { if (TOWER.wave < 3) towerWave(); else towerCleared(); }
+  towerHud();
+}
+function towerHud() {
+  let el = document.getElementById('towerHud');
+  if (!TOWER.on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'towerHud'; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;background:#1d2340e6;color:#fff;border:3px solid #ffc933;border-radius:14px;padding:5px 14px;font:800 14px system-ui,sans-serif;white-space:nowrap'; document.body.appendChild(el); }
+  const t = Math.max(0, Math.ceil(TOWER.t)), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
+  el.innerHTML = TOWER.pause > 0 ? `🏰 Étage ${TOWER.floor} réussi · étage ${TOWER.floor + 1} dans ${Math.ceil(TOWER.pause)} s` : `🏰 Étage ${TOWER.floor}${TOWER.boss ? ' 👑' : ''} · vague ${TOWER.wave} / 3 · <span style="color:${t <= 15 ? '#ff8a8a' : '#ffe27a'}">⏱️ ${mm}:${ss}</span> · ${TOWER.mobs.length} 👾`;
+}
+async function towerBoard() {
+  if (TOWER.boardAt && Date.now() - TOWER.boardAt < 30000) return;
+  TOWER.boardAt = Date.now();
+  try { const r = await fetch('/api/leaderboard', {headers: {Accept: 'application/json'}}); if (r.ok) { const d = await r.json(); TOWER.board = Array.isArray(d.tower) ? d.tower : []; if (panelOpen === 'tour') renderPanel(); } } catch (e) {}
+}
+function towerHtml() {
+  const T = towerSave(); towerBoard();
+  let h = `<small>Chaque étage : <b>3 vagues</b> de monstres à battre avant la fin du chrono (90 s). Tous les <b>10 étages</b>, un <b>gardien</b> (beaucoup de vie) remplace la 3e vague. Les monstres sont de plus en plus forts : niveau ${towerLvl(1)} à l’étage 1, niveau ${towerLvl(10)} à l’étage 10, niveau ${towerLvl(30)} à l’étage 30… Si tu tombes ou si le temps est écoulé, tu sors de la tour et tu gardes tout ce que tu as gagné.</small>`;
+  h += `<div class="item"><b>🏆 Ton record : étage ${T.best}</b><small>${T.floors} étage${T.floors > 1 ? 's' : ''} réussi${T.floors > 1 ? 's' : ''} en tout · tous les 5 étages réussis, tu peux reprendre plus haut.</small><div class="row" style="flex-wrap:wrap;gap:8px">`
+    + `<button class="btn green" data-act="towergo" data-f="1">Commencer à l’étage 1</button>`
+    + (T.cp > 1 ? `<button class="btn" data-act="towergo" data-f="${T.cp}">Reprendre à l’étage ${T.cp}</button>` : '') + `</div></div>`;
+  h += `<div class="item"><b>🎁 Récompenses</b><small>Chaque étage : de l’argent (plus l’étage est haut, plus il y en a) et de l’expérience, en plus de ce que donnent les monstres · tous les 5 étages : 2 potions et 1 potion de mana · tous les 10 étages : le gardien donne un gros bonus et un <b>œuf</b> (parfois doré).</small></div>`;
+  const B2 = TOWER.board;
+  h += `<div class="item"><b>📊 Meilleurs grimpeurs</b>${B2 == null ? '<small>Chargement…</small>' : !B2.length ? '<small>Personne n’a encore réussi d’étage : sois le premier !</small>' : B2.map((r, i) => `<div class="row" style="justify-content:space-between"><span>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${esc(r.pseudo)}</span><b>étage ${fmt(r.value)}</b></div>`).join('')}</div>`;
+  if (W && W.tower && TOWER.on) h += `<button class="btn red" data-act="towerquit">Abandonner et sortir de la tour</button>`;
+  return h;
+}
+function buildTower(rand) {
+  const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
+  const floor = add(CYL(R - 0.5, R - 0.5, 0.25, 0x9a9488, 48), 0, 0.02, 0); floor.castShadow = false;
+  for (let i = 0; i < 70; i++) { const a = rand() * 6.28, d = rand() * (R - 2), t = add(B(1.4, 0.05, 1.4, [0x8a8478, 0xa8a294, 0x7c776c][i % 3]), Math.cos(a) * d, 0.16, Math.sin(a) * d); t.rotation.y = rand() * 3; t.castShadow = false; }
+  /* cercle de runes au centre */
+  const rune = add(new THREE.Mesh(new THREE.RingGeometry(4.2, 4.8, 48), new THREE.MeshBasicMaterial({color: 0xb48cff, transparent: true, opacity: 0.6, side: THREE.DoubleSide})), 0, 0.2, 0); rune.rotation.x = -Math.PI / 2;
+  const rune2 = add(new THREE.Mesh(new THREE.RingGeometry(2.2, 2.5, 6), new THREE.MeshBasicMaterial({color: 0xffc933, transparent: true, opacity: 0.6, side: THREE.DoubleSide})), 0, 0.21, 0); rune2.rotation.x = -Math.PI / 2;
+  animated.push(t => { rune.rotation.z = t * 0.2; rune2.rotation.z = -t * 0.4; rune.material.opacity = 0.45 + Math.sin(t * 2) * 0.2; });
+  /* créneaux tout autour */
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, x = Math.cos(a) * (R - 0.6), z = Math.sin(a) * (R - 0.6); if (z > R - 8 && Math.abs(x) < 4) continue; const hh = i % 2 ? 1.4 : 2.3, c = add(B(2.4, hh, 1, 0x8a8478), x, hh / 2, z); c.rotation.y = -a + Math.PI / 2; colliders.push({x, z, r: 1.2}); }
+  /* piliers avec braseros et bannières */
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, x = Math.cos(a) * (R - 5), z = Math.sin(a) * (R - 5);
+    add(CYL(0.7, 0.9, 5, 0xbab3a4, 10), x, 2.5, z); add(CYL(1.0, 0.7, 0.6, 0x5a544c, 10), x, 5.2, z); colliders.push({x, z, r: 1.1});
+    const fl = glowSprite(i % 2 ? 0xff8a3d : 0xb48cff, 3); fl.position.set(x, 6, z); worldGroup.add(fl); animated.push(t => { fl.scale.setScalar(2.6 + Math.sin(t * 7 + i) * 0.4); });
+    const ban = add(B(1.1, 2.4, 0.06, [0xc0392b, 0x2f5fa8, 0x7b3fbf, 0xffc933][i % 4]), x * 0.93, 3.1, z * 0.93); ban.rotation.y = -a + Math.PI / 2; }
+  /* porte de sortie */
+  const dz = R - 4; add(B(0.6, 4.2, 0.6, 0x6b655c), -2, 2.1, dz); add(B(0.6, 4.2, 0.6, 0x6b655c), 2, 2.1, dz); add(B(4.8, 0.7, 0.7, 0x6b655c), 0, 4.4, dz);
+  const pf = add(B(3.4, 3.8, 0.1, 0x7ee0ff, {basic: true}), 0, 1.95, dz); pf.material.transparent = true; pf.material.opacity = 0.45; animated.push(t => { pf.material.opacity = 0.35 + Math.sin(t * 3) * 0.12; });
+  colliders.push({x: -2, z: dz, r: 0.6}, {x: 2, z: dz, r: 0.6});
+  addLabel(add(new THREE.Group(), 0, 0, dz), 5.2, 'Sortie', 'portal');
+  interactables.push({pos: new THREE.Vector3(0, 0, dz - 1.2), r: 2.6, label: 'Sortir de la tour (retour à l’Île du Commerce)', action: () => { towerEnd('sortie'); travel('commerce', 'center', 'Retour à l’Île du Commerce'); }});
+  interactables.push({pos: new THREE.Vector3(0, 0, 0), r: 3, get label() { return TOWER.on ? `Étage ${TOWER.floor} en cours` : 'Tour des épreuves : choisir un étage'; }, action: () => openPanel('tour')});
+}
+/* sur l'Île du Commerce : la tour, à l'ouest */
+function buildTowerEntrance(add) {
+  const x = -27, z = -6, g = new THREE.Group(); g.position.set(x, 0, z); g.lookAt(0, 0, 0); worldGroup.add(g);
+  const body = CYL(3.4, 3.9, 16, 0xa8a294, 14); body.position.y = 8; g.add(body);
+  const top = CYL(4.3, 3.6, 1.4, 0x8a8478, 14); top.position.y = 16.6; g.add(top);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, c = B(1.1, 1.2, 0.8, 0x8a8478); c.position.set(Math.cos(a) * 4, 17.8, Math.sin(a) * 4); c.rotation.y = -a; g.add(c); }
+  const roof = mesh(new THREE.ConeGeometry(3.4, 5, 14), 0x7b3fbf); roof.position.y = 20.5; g.add(roof);
+  const flag = B(1.6, 0.9, 0.06, 0xffc933); flag.position.set(0.8, 24, 0); g.add(flag); const pole = CYL(0.06, 0.06, 2.4, 0x5a3a22, 5); pole.position.set(0, 23.5, 0); g.add(pole);
+  for (let k = 1; k < 4; k++) { const w = B(0.7, 1.1, 0.2, 0xffe27a, {basic: true}); w.position.set(0, k * 4, 3.45); g.add(w); }
+  const door = B(2, 3, 0.3, 0x3a2a1a); door.position.set(0, 1.5, 3.7); g.add(door);
+  const glow = glowSprite(0xb48cff, 4); glow.position.set(0, 2, 4.2); g.add(glow);
+  colliders.push({x, z, r: 4.2}); markStruct(x, z, 8, 8, 0, true);
+  addLabel(g, 19, 'Tour des épreuves', 'portal');
+  const fx = x + (0 - x) / Math.hypot(x, z) * 5.4, fz = z + (0 - z) / Math.hypot(x, z) * 5.4;
+  interactables.push({pos: new THREE.Vector3(fx, 0, fz), r: 2.6, get label() { const T = towerSave(); return `Tour des épreuves (ton record : étage ${T.best})`; }, action: () => openPanel('tour')});
+}
+
+/* ---------- Succès et trophées : bronze, argent, or ; ce qui a déjà été fait compte tout de suite ---------- */
+const ACH_TIER = [['🥉', 'bronze', 1000, '#c07a3a'], ['🥈', 'argent', 5000, '#9aa4b8'], ['🥇', 'or', 25000, '#e0a800']];
+const achStat = k => (S && S.stats && S.stats[k]) || 0;
+const ACH = [
+  {id: 'chasseur', name: 'Chasseur', what: 'monstres battus', t: [100, 1000, 10000], title: 'Grand Chasseur', get: () => Object.values((huntN('x'), S.hunt) || {}).reduce((a, b) => a + (+b || 0), 0)},
+  {id: 'carnet', name: 'Naturaliste', what: 'monstres dans le carnet', t: [10, 40, 100], title: 'Naturaliste', get: () => Object.values((huntN('x'), S.hunt) || {}).filter(n => n > 0).length},
+  {id: 'peche', name: 'Pêcheur', what: 'poissons différents', t: [5, 20, 48], title: 'Maître Pêcheur', get: () => Object.values(S.fishLog || {}).filter(l => l && l.n).length},
+  {id: 'dompteur', name: 'Dompteur', what: 'montures apprivoisées', t: [5, 20, 60], title: 'Dompteur Légendaire', get: () => Math.max(achStat('tame'), (S.boxes || []).reduce((a, b) => a + b.length, 0) + (S.sanct || []).length)},
+  {id: 'compagnon', name: 'Ami des bêtes', what: 'niveau de ton meilleur compagnon', t: [10, 25, 50], title: 'Ami des Bêtes', get: () => Math.max(0, ...(S.pets || []).map(p => p.lvl || 0))},
+  {id: 'niveau', name: 'Aventurier', what: 'niveau', t: [25, 100, 300], title: 'Héros d’Arcane', get: () => S.level || 1},
+  {id: 'tresor', name: 'Chercheur de trésors', what: 'trésors trouvés', t: [5, 25, 100], title: 'Chasseur de Trésors', get: () => Math.max(achStat('treasure'), Object.keys(S.treasures || {}).length)},
+  {id: 'mineur', name: 'Mineur', what: 'minerais récoltés', t: [200, 2000, 20000], title: 'Roi de la Mine', get: () => achStat('ore')},
+  {id: 'minijeux', name: 'Joueur', what: 'mini-jeux gagnés', t: [5, 25, 100], title: 'Champion des Jeux', get: () => Math.max(achStat('mg'), Object.values(S.mgWins || {}).reduce((a, b) => a + (+b || 0), 0))},
+  {id: 'tour', name: 'Grimpeur', what: 'étage record de la tour', t: [10, 25, 50], title: 'Maître de la Tour', get: () => (S.tower && S.tower.best) || 0},
+  {id: 'jardin', name: 'Jardinier', what: 'récoltes au potager', t: [10, 100, 500], title: 'Main Verte', get: () => (S.garden && S.garden.harvests) || 0},
+  {id: 'serie', name: 'Régulier', what: 'jours de suite (défis du jour)', t: [3, 7, 30], title: 'Infatigable', get: () => Math.max(achStat('bestStreak'), (S.daily && S.daily.streak) || 0)},
+  {id: 'arene', name: 'Champion', what: 'combats d’arène gagnés', t: [1, 5, 25], title: 'Champion de l’Arène', get: () => achStat('arena')},
+  {id: 'riche', name: 'Fortune', what: '$ en poche', t: [100000, 10000000, 1000000000], title: 'Magnat', get: () => Math.floor(S.gold || 0)}
+];
+function achVal(a) { try { return a.get() || 0; } catch (e) { return 0; } }
+const achTier = a => { const v = achVal(a); return a.t.filter(n => v >= n).length; };
+function achCheck() {
+  if (!S || !running || SPEC_ON) return; S.ach = S.ach || {}; const first = !S.achInit; let n = 0, g = 0; const got = [];
+  for (const a of ACH) { const tier = achTier(a), was = S.ach[a.id] || 0; if (tier <= was) continue;
+    for (let k = was; k < tier; k++) { g += ACH_TIER[k][2]; n++; got.push(`${ACH_TIER[k][0]} ${a.name}`); }
+    S.ach[a.id] = tier; if (tier === 3 && !S.title) S.title = a.title; }
+  S.achInit = 1; if (!n) { if (first) persist(); return; }
+  S.gold += g; sfx('chest', 0.3);
+  toast(first && n > 2 ? `🏆 ${n} succès débloqués avec ce que tu avais déjà fait : +${fmt(g)} $ (Profil → Succès)` : `🏆 Succès : ${got.join(' · ')} · +${fmt(g)} $`, '#ffc933');
+  persist(); if (panelOpen === 'succes') renderPanel();
+}
+const achCount = k => ACH.filter(a => (S.ach && S.ach[a.id] || 0) >= k).length;
+const FRAMES = [['', 'Sans cadre', 0, 0], ['bronze', 'Cadre bronze', 1, 5], ['argent', 'Cadre argent', 2, 5], ['or', 'Cadre doré', 3, 3]];
+const frameOk = f => { const F = FRAMES.find(x => x[0] === f); return !!F && (!F[2] || achCount(F[2]) >= F[3]); };
+function achHtml() {
+  achCheck(); const all = ACH.length;
+  let h = `<small>Chaque succès a 3 paliers : 🥉 bronze (+1 000 $), 🥈 argent (+5 000 $) et 🥇 or (+25 000 $ et un <b>titre</b> affiché au-dessus de ta tête en multijoueur). Tout ce que tu as déjà fait compte.</small>`;
+  h += `<div class="row" style="gap:8px;flex-wrap:wrap"><b>🥉 ${achCount(1)} / ${all}</b><b>🥈 ${achCount(2)} / ${all}</b><b>🥇 ${achCount(3)} / ${all}</b></div>`;
+  h += ACH.map(a => { const v = achVal(a), tier = (S.ach && S.ach[a.id]) || 0, next = a.t[tier], prev = tier ? a.t[tier - 1] : 0, pc = next ? Math.max(0, Math.min(100, Math.round((v - prev) / (next - prev) * 100))) : 100;
+    return `<div class="item" style="gap:4px${tier === 3 ? ';background:#fff1c4;border-color:#e0a800' : ''}"><div class="row" style="justify-content:space-between;align-items:center"><b>${a.name}</b><span style="font-size:18px;letter-spacing:2px">${ACH_TIER.map((t, k) => `<span style="opacity:${k < tier ? 1 : 0.22}">${t[0]}</span>`).join('')}</span></div>`
+      + `<small>${next ? `${fmt(Math.min(v, next))} / ${fmt(next)} ${a.what} · prochain palier : ${ACH_TIER[tier][1]}` : `Terminé : ${fmt(v)} ${a.what} · titre « ${a.title} »`}</small>`
+      + `<div style="height:8px;border-radius:5px;background:#e6e1f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${tier === 3 ? '#e0a800' : '#7b6cff'}"></i></div></div>`; }).join('');
+  const titles = ACH.filter(a => (S.ach && S.ach[a.id]) === 3).map(a => a.title);
+  h += `<div class="item"><b>🏅 Titres gagnés</b>${titles.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${titles.map(t => `<button class="btn ${S.title === t ? '' : 'alt'}" style="padding:4px 10px" data-act="achtitle" data-t="${esc(t)}">${esc(t)}</button>`).join('')}<button class="btn alt" style="padding:4px 10px" data-act="achtitle" data-t="">Aucun titre</button></div>` : '<small>Atteins le palier 🥇 or d’un succès pour gagner son titre.</small>'}</div>`;
+  h += `<div class="item"><b>🖼️ Cadres de profil</b><small>Bronze : 5 succès bronze · argent : 5 succès argent · doré : 3 succès or.</small><div class="row" style="flex-wrap:wrap;gap:6px">${FRAMES.map(([k, nm, , need]) => frameOk(k) ? `<button class="btn ${(S.frame || '') === k ? '' : 'alt'}" style="padding:4px 10px" data-act="achframe" data-f="${k}">${nm}</button>` : `<button class="btn alt" style="padding:4px 10px;opacity:.45" data-act="achframe" data-f="${k}" title="Il faut ${need} succès de ce palier">🔒 ${nm}</button>`).join('')}</div></div>`;
+  return h;
+}
+function frameCss(f) { return f === 'or' ? ['#e0a800', '0 0 0 2px #fff1c4, 0 0 12px 3px rgba(255,201,51,.85)'] : f === 'argent' ? ['#9aa4b8', '0 0 0 2px #eef1f7, 0 0 8px 2px rgba(180,190,210,.8)'] : f === 'bronze' ? ['#c07a3a', '0 0 0 2px #f6dcc2'] : ['', '']; }
+function buildTrophyWall(add) {
+  const x = 0, z = -28, g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+  const wall = B(9, 4.2, 0.8, 0x5a3a22); wall.position.y = 2.1; g.add(wall); const trim = B(9.4, 0.4, 1, 0xffc933); trim.position.y = 4.3; g.add(trim);
+  [[-3, 0xc07a3a], [0, 0xe0a800], [3, 0x9aa4b8]].forEach(([dx, col], i) => { const ped = B(1.3, 0.9 + (i === 1 ? 0.5 : 0), 1, 0xe8e2d4); ped.position.set(dx, 0.45 + (i === 1 ? 0.25 : 0), 1); g.add(ped);
+    const cup = CYL(0.5, 0.22, 0.8, col, 10); cup.position.set(dx, 1.4 + (i === 1 ? 0.5 : 0), 1); g.add(cup); const st = CYL(0.1, 0.1, 0.4, col, 6); st.position.set(dx, 0.95 + (i === 1 ? 0.5 : 0), 1); g.add(st);
+    const gl = glowSprite(col, 1.6); gl.position.set(dx, 1.6 + (i === 1 ? 0.5 : 0), 1.1); g.add(gl); animated.push(t => { cup.rotation.y = t * 0.8 + i; }); });
+  for (let i = 0; i < 12; i++) { const s = B(0.5, 0.5, 0.06, [0xc07a3a, 0x9aa4b8, 0xe0a800][i % 3]); s.position.set(-3.6 + (i % 6) * 1.45, 2.4 + Math.floor(i / 6) * 1.1, 0.43); g.add(s); }
+  colliders.push({x: -3, z: z + 0.4, r: 1.6}, {x: 0, z: z + 0.4, r: 1.6}, {x: 3, z: z + 0.4, r: 1.6}); markStruct(x, z, 9.4, 2, 0, true);
+  addLabel(g, 5.4, 'Mur des trophées', 'portal');
+  interactables.push({pos: new THREE.Vector3(x, 0, z + 2.6), r: 2.8, get label() { return `Mur des trophées : tes succès (🥇 ${achCount(3)} / ${ACH.length})`; }, action: () => openPanel('succes')});
+}
+
+/* ---------- Potager : 6 carrés de terre sur l'Île du Commerce ; ça pousse en temps réel, même quand on ne joue pas ---------- */
+const CROPS = {
+  carotte: {name: 'Carotte', ico: '🥕', min: 2, price: 40, sell: 110, cook: ['soin', '❤️ +30 % de vie tout de suite'], col: 0xff8a2a},
+  fraise: {name: 'Fraise', ico: '🍓', min: 5, price: 150, sell: 420, cook: ['vite', '👟 +20 % de vitesse pendant 5 min'], col: 0xe8344a},
+  herbe: {name: 'Herbe magique', ico: '🌿', min: 8, price: 300, sell: 850, cook: ['mana', '💙 mana au maximum tout de suite'], col: 0x9b6bff},
+  citrouille: {name: 'Citrouille', ico: '🎃', min: 15, price: 600, sell: 1800, cook: ['force', '⚔️ +25 % de dégâts pendant 5 min'], col: 0xff8a1a},
+  lune: {name: 'Fleur de lune', ico: '🌸', min: 30, price: 2000, sell: 6500, cook: ['minerai', '⛏️ minerais en double pendant 5 min'], col: 0xf2eaff}
+};
+const GARDEN_N = 6, GARDEN = {vis: [], sig: ''};
+function gardenS() { if (!S) return null; const G = S.garden = Object.assign({plots: [], crops: {}, harvests: 0}, S.garden || {}); if (Array.isArray(G.crops)) G.crops = Object.assign({}, G.crops); if (!Array.isArray(G.plots)) G.plots = Object.values(G.plots || {}); while (G.plots.length < GARDEN_N) G.plots.push(null); return G; }
+const plotLeft = p => p ? Math.max(0, p.t0 + CROPS[p.k].min * 60000 - srvNow()) : 0;
+const plotStage = p => !p || !CROPS[p.k] ? -1 : plotLeft(p) <= 0 ? 3 : Math.min(2, Math.floor((1 - plotLeft(p) / (CROPS[p.k].min * 60000)) * 3));
+const fmtLeft = ms => { const s = Math.ceil(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}` : `${s} s`; };
+function gardenPlant(i, k) {
+  const G = gardenS(), C = CROPS[k]; if (!G || !C || G.plots[i]) return;
+  if (S.gold < C.price) { toast(`Il te faut ${fmt(C.price)} $ pour une graine de ${C.name}`, '#ff9a8b'); return; }
+  S.gold -= C.price; G.plots[i] = {k, t0: srvNow()}; sfx('item', 0.2); toast(`🌱 ${C.name} planté(e) : prêt(e) dans ${C.min} min`, '#7ee0a1'); gardenVisSync(true); persist(); renderPanel();
+}
+function gardenHarvest(i) {
+  const G = gardenS(), p = G && G.plots[i]; if (!p || plotLeft(p) > 0) return; const C = CROPS[p.k], n = 2 + (Math.random() < 0.3 ? 1 : 0);
+  G.crops[p.k] = (G.crops[p.k] || 0) + n; G.plots[i] = null; G.harvests++; sfx('coin', 0.2);
+  const v = GARDEN.vis[i]; if (v) sparks(new THREE.Vector3(v.x, 1, v.z), C.col, 10, 1.2);
+  toast(`🧺 Récolte : ${n} ${C.ico} ${C.name}${n > 1 ? 's' : ''}`, '#7ee0a1'); gardenVisSync(true); persist(); achCheck(); if (panelOpen) renderPanel();
+}
+function gardenSell(k, all) { const G = gardenS(), C = CROPS[k]; if (!G || !C || !G.crops[k]) return; const n = all ? G.crops[k] : 1; G.crops[k] -= n; if (!G.crops[k]) delete G.crops[k]; S.gold += C.sell * n; toast(`💰 ${n} ${C.name}${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +${fmt(C.sell * n)} $`, '#ffc933'); persist(); renderPanel(); }
+function gardenCook(k) {
+  const G = gardenS(), C = CROPS[k]; if (!G || !C || !G.crops[k]) return;
+  if (!(W.market || W.baseIsle || W.hub || W.depart)) { toast('On cuisine au feu de camp : Île du Commerce, île Base ou île principale', '#ff9a8b'); return; }
+  G.crops[k]--; if (!G.crops[k]) delete G.crops[k]; const [kind, txt] = C.cook;
+  if (kind === 'soin') S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.3); else if (kind === 'mana') S.mana = maxMana(); else S.cook = {k: kind, until: srvNow() + 5 * 60000};
+  toast(`🍳 ${C.name} cuisiné(e) : ${txt}`, '#7ee0a1'); sfx('level', 0.2); refreshHud(true); persist(); renderPanel();
+}
+function gardenHtml(only) {
+  const G = gardenS(); if (!G) return '';
+  let h = `<small>Achète une graine et plante-la dans un carré de terre du potager (Île du Commerce). Elle pousse en temps réel, <b>même quand tu ne joues pas</b>. Une récolte donne 2 ou 3 légumes : vends-les ou cuisine-les pour un effet.</small>`;
+  h += `<div class="bgrid">` + G.plots.map((p, i) => { if (only != null && only !== i) return '';
+    if (!p || !CROPS[p.k]) return `<div class="item" style="gap:4px;padding:8px"><b>Carré ${i + 1} · vide</b>${Object.entries(CROPS).map(([k, C]) => `<button class="btn alt" style="padding:3px 8px;font-size:12px;justify-content:space-between" data-act="gplant" data-i="${i}" data-k="${k}">${C.ico} ${C.name} · ${C.min} min · ${fmt(C.price)} $</button>`).join('')}</div>`;
+    const C = CROPS[p.k], left = plotLeft(p), pc = Math.round((1 - left / (C.min * 60000)) * 100);
+    return `<div class="item" style="gap:4px;padding:8px${left <= 0 ? ';background:#eafbe9;border-color:#3f8a5a' : ''}"><b>Carré ${i + 1} · ${C.ico} ${C.name}</b><small>${left <= 0 ? 'Prêt à récolter !' : `Prêt dans ${fmtLeft(left)}`}</small><div style="height:8px;border-radius:5px;background:#e6e1f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#3f8a5a"></i></div>${left <= 0 ? `<button class="btn green" style="padding:4px 10px" data-act="gharvest" data-i="${i}">Récolter</button>` : ''}</div>`; }).join('') + `</div>`;
+  const crops = Object.entries(G.crops || {}).filter(([k, n]) => CROPS[k] && n > 0);
+  h += `<div class="item"><b>🧺 Tes récoltes (${G.harvests} récolte${G.harvests > 1 ? 's' : ''} en tout)</b>` + (crops.length ? crops.map(([k, n]) => { const C = CROPS[k]; return `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between"><span>${C.ico} <b>${C.name}</b> × ${n}</span><span class="row" style="gap:4px;flex-wrap:wrap"><button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="gcook" data-k="${k}" title="${esc(C.cook[1])}">🍳 Cuisiner</button><button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="gsell" data-k="${k}">Vendre ${fmt(C.sell)} $</button>${n > 1 ? `<button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="gsell" data-k="${k}" data-all="1">Tout vendre</button>` : ''}</span></div>`; }).join('') : '<small>Rien pour l’instant.</small>') + `</div>`;
+  h += `<div class="item"><b>🍳 Cuisine</b><small>${Object.values(CROPS).map(C => `${C.ico} ${C.name} : ${C.cook[1]}`).join(' · ')}</small></div>`;
+  return h;
+}
+function gardenPlantMesh(k, st) {
+  const C = CROPS[k], g = new THREE.Group();
+  if (st <= 0) { const s = SPH(0.18, 0x5a3a22); s.scale.y = 0.5; s.position.y = 0.25; g.add(s); return g; }
+  const n = st === 1 ? 1 : 3; for (let j = 0; j < n; j++) { const l = mesh(new THREE.ConeGeometry(0.09 * st, 0.45 * st, 5), 0x3f9a3a); l.position.set((j - 1) * 0.16, 0.3 + 0.1 * st, 0); l.rotation.z = (j - 1) * 0.4; g.add(l); }
+  if (st >= 3) { const fr = k === 'carotte' ? mesh(new THREE.ConeGeometry(0.16, 0.5, 6), C.col) : SPH(k === 'citrouille' ? 0.42 : 0.2, C.col, k === 'herbe' || k === 'lune' ? {basic: true} : undefined, 10, 8); fr.position.y = k === 'carotte' ? 0.3 : k === 'citrouille' ? 0.45 : 0.75; if (k === 'carotte') fr.rotation.x = Math.PI; g.add(fr);
+    if (k === 'herbe' || k === 'lune') { const gl = glowSprite(C.col, 1.4); gl.position.y = 0.8; g.add(gl); } }
+  return g;
+}
+function gardenVisSync(force) {
+  if (!W || !W.market || !GARDEN.vis.length || !S) return; const G = gardenS();
+  const sig = G.plots.map(p => p ? p.k + plotStage(p) : '-').join(); if (!force && sig === GARDEN.sig) return; GARDEN.sig = sig;
+  GARDEN.vis.forEach((v, i) => { if (v.plant) { v.g.remove(v.plant); v.plant = null; } const p = G.plots[i]; if (p && CROPS[p.k]) { v.plant = gardenPlantMesh(p.k, plotStage(p)); v.plant.position.y = 0.3; v.g.add(v.plant); } });
+}
+function buildGarden(add) {
+  GARDEN.vis = []; GARDEN.sig = '';
+  const fence = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), r = add(B(L, 0.12, 0.12, 0xc9a26a), (x1 + x2) / 2, 0.75, (z1 + z2) / 2); r.rotation.y = -Math.atan2(z2 - z1, x2 - x1); for (let k = 0; k <= Math.round(L / 1.6); k++) { const t = k / Math.round(L / 1.6); add(B(0.16, 1, 0.16, 0x8b5a2b), x1 + (x2 - x1) * t, 0.5, z1 + (z2 - z1) * t); } };
+  fence(22, -7, 33, -7); fence(33, -7, 33, 7); fence(22, 7, 33, 7); fence(22, -7, 22, -2); fence(22, 2, 22, 7);
+  for (let i = 0; i < GARDEN_N; i++) { const x = 25 + (i % 2) * 5, z = -4.5 + Math.floor(i / 2) * 4.5, g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+    const soil = B(3.2, 0.3, 3.2, 0x6b4a2e); soil.position.y = 0.15; soil.castShadow = false; g.add(soil); for (let r = 0; r < 3; r++) { const row = B(2.8, 0.08, 0.25, 0x4a3220); row.position.set(0, 0.32, -1 + r); row.castShadow = false; g.add(row); }
+    const v = {x, z, g, plant: null}; GARDEN.vis.push(v);
+    v.lbl = addLabel(g, 1.8, '', 'tame');
+    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, get label() { const p = gardenS().plots[i]; return !p ? `Carré ${i + 1} : planter une graine` : plotLeft(p) <= 0 ? `Récolter : ${CROPS[p.k].ico} ${CROPS[p.k].name}` : `${CROPS[p.k].ico} ${CROPS[p.k].name} : prêt dans ${fmtLeft(plotLeft(p))}`; }, action: () => { const p = gardenS().plots[i]; if (p && plotLeft(p) <= 0) gardenHarvest(i); else { GARDEN.only = p ? null : i; openPanel('jardin'); } }}); }
+  makeNPC(27.5, 9.5, {skin: 0xf5c99b, shirt: 0x3f8a5a, pants: 0x5a3a22, hair: 0xc0392b, hat: 0xe8d28a}, 'Jardinière', () => { GARDEN.only = null; openPanel('jardin'); }, 'Graines, récoltes et cuisine');
+  const fire = add(CYL(0.8, 0.9, 0.3, 0x5a544c, 10), 31, 0.15, 9.5); const fl = glowSprite(0xff8a3d, 2.2); fl.position.set(31, 0.9, 9.5); worldGroup.add(fl); colliders.push({x: 31, z: 9.5, r: 0.9}); void fire;
+  animated.push(t => { fl.scale.setScalar(1.9 + Math.sin(t * 8) * 0.3); if (Math.floor(t) !== GARDEN.sec) { GARDEN.sec = Math.floor(t); gardenVisSync(); const G = gardenS(); if (G) GARDEN.vis.forEach((v, i) => { const p = G.plots[i]; v.lbl.el.innerHTML = !p || !CROPS[p.k] ? '' : plotLeft(p) <= 0 ? `${CROPS[p.k].ico} prêt !` : `${CROPS[p.k].ico} ${fmtLeft(plotLeft(p))}`; }); if (panelOpen === 'jardin' && (GARDEN.sig !== GARDEN.psig || GARDEN.sec % 10 === 0)) { GARDEN.psig = GARDEN.sig; const sc = $('#panelBody') && $('#panelBody').scrollTop; renderPanel(); if (sc != null && $('#panelBody')) $('#panelBody').scrollTop = sc; } } });
+  addLabel(add(new THREE.Group(), 27.5, 0, -7), 2.2, 'Potager', 'portal');
+  gardenVisSync(true);
+}
+
 /* 2.152 : petite animation de 3 secondes quand on monte de niveau (quelle que soit la façon : combat, quête, commande…) :
    un grand « NIVEAU 42 ! » avec des rayons dorés, et autour du personnage un anneau de lumière, une colonne dorée et des étincelles qui montent. */
 const LVFX = {S: null, lvl: 0, t: -1, g: null, ring: null, beam: null, sp: []};
@@ -15171,7 +15480,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['tower', 'ach', 'stats', 'garden', 'hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
@@ -15201,6 +15510,7 @@ function tutoSteps() {
     {t: '🎣 La pêche', d: `Achète une <b>canne à pêche</b> à la forge, prends-la en main, mets-toi au bord de l’eau, vise l’eau et ${T ? 'touche <b>Attaque</b>' : '<b>attaque</b>'} pour lancer la ligne. Ne bouge plus. Quand ça mord, une barre apparaît : ${T ? 'touche' : 'clique'} quand le trait est dans le <b>vert</b> (le jaune donne un poisson parfait). 48 poissons à collectionner, à vendre ou à cuisiner pour un bonus. Menu → <b>Poissons</b>.${tutoBtn('poissons', '🎣 Voir les poissons')}`},
     {t: '🐾 Les compagnons', d: `Les <b>coffres au trésor</b>, les monstres dorés et les défis donnent des <b>œufs</b>. Un œuf <b>éclot en marchant</b>. Ton compagnon te suit, <b>attaque</b> les monstres près de toi, te fait gagner 10 % d’argent en plus et gagne des niveaux : il te soigne (niv 10), trouve des potions (niv 20) et <b>évolue</b> (niv 25). Tu peux en emmener <b>3</b> à la fois. Menu → <b>Compagnons</b>.${tutoBtn('pets', '🐾 Voir les compagnons')}`},
     {t: '📈 Faire monter tes compagnons', d: `Seuls les compagnons <b>avec toi</b> progressent : dans Menu → <b>Compagnons</b>, touche <b>L’emmener</b> (jusqu’à 3). Ensuite, <b>chaque monstre battu</b> (par toi ou par eux) leur donne de l’<b>expérience</b> : 2 points × le niveau du monstre. Va donc dans des <b>mondes de ton niveau</b> : un monstre niv 40 rapporte 80 points, un monstre niv 5 seulement 10. La <b>barre violette</b> sous chaque compagnon montre où il en est ; chaque niveau demande un peu plus d’expérience, jusqu’au <b>niveau 50</b>. Plus il monte, plus il frappe fort (4 + 2 × son niveau). <b>Niv 10</b> : il te soigne · <b>niv 20</b> : il trouve des potions · <b>niv 25</b> : il <b>évolue</b> (plus grand, ×1,5 de dégâts). Les compagnons rangés ne gagnent rien.${tutoBtn('pets', '🐾 Mes compagnons')}`},
+    {t: '🏝️ L’Île du Commerce', d: `Dès le niveau 10, le bateau t’emmène sur l’<b>Île du Commerce</b> : des <b>stands</b> pour acheter et vendre entre joueurs, et trois nouveautés. La <b>Tour des épreuves</b> : à chaque étage, bats 3 vagues de monstres avant la fin du chrono (un <b>gardien</b> tous les 10 étages) et grimpe le plus haut possible dans le classement. Le <b>Mur des trophées</b> : tes <b>succès</b> (bronze, argent, or) qui donnent de l’argent, des <b>titres</b> et des <b>cadres</b> de profil. Le <b>potager</b> : plante des graines, elles poussent même quand tu ne joues pas, puis vends ou cuisine tes récoltes.${tutoBtn('succes', '🏆 Voir mes succès')}`},
     {t: '🛒 Acheter et vendre', d: 'La <b>Forge</b> (sur chaque île principale) vend les armes et les outils de son univers et rachète tes armes, potions, ressources et minerais. Au <b>coffre de la Base</b>, tu ranges tes armes et tu peux aussi vendre. Parfois, un admin fait apparaître des <b>marchands</b> (marchand ambulant, forgeron, poissonnier) qui achètent et vendent partout. L’<b>Île du Commerce</b> (bateau) sert à échanger avec les autres joueurs.'},
     {t: '🗺️ La carte', d: 'La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.', hl: ['#mini']},
     {t: '⛵ Les autres îles', d: `Au <b>port</b>, le capitaine t’emmène sur d’autres îles, chacune avec ses mondes, ses monstres et ses trésors. ${account ? 'Avec <b>Multijoueur (P)</b>, joue avec tes amis.' : 'Crée un <b>compte</b> (bouton Compte) pour garder ta partie en ligne et jouer en multijoueur avec tes amis.'}`, hl: account ? [T ? '#bMenu' : '#bMp'] : []},
