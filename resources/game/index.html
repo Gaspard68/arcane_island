@@ -121,6 +121,9 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 .bcard .bimg .btag span{background:#ffc933;color:#1d2340;border-radius:8px;padding:1px 6px;font-size:11px;font-weight:800}
 .bcard .bimg .btag span.boss{background:#ff6b6b;color:#fff}
 .bcard>b{font-size:16px}
+.bcard.locked .bimg img{filter:brightness(0) opacity(.55)}
+.bcard.locked .bimg .bq{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:800;opacity:.85}
+.bcard.locked>b{color:#8a86a8}
 .bcard .bst{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:13px}
 .bcard .bst span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bunis{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;flex-shrink:0}
@@ -5610,7 +5613,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; if (MPMON.q.length) mpFx({k: 'mhit', h: MPMON.q.splice(0, 40)}); }
@@ -5764,7 +5767,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -6107,7 +6110,7 @@ function mpSpecialFx(d) {
 function mpFighterIds() { const rd = MP.arena && MP.arena.round; return rd && rd.status === 'fighting' ? new Set(rd.fighters.filter(f => f.alive).map(f => f.id)) : new Set(); }
 function mpLabel(R) {
   const p = R.p, fight = W && W.arena && mpFighterIds().has(p.id);
-  let h = W && W.arena ? '' : `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
+  let h = W && W.arena ? '' : `<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>${p.ti ? `<br><span style="font-size:10px;color:#ffc933">🏅 ${esc(String(p.ti).slice(0, 48))}</span>` : ''}${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
   if (fight) h += `<div class="hp" style="width:70px"><i style="width:${Math.max(0, Math.min(100, 100 * (p.hp || 0) / (p.max || 1)))}%"></i></div>`;
   if (R.bubble) h = `<div style="background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;margin-bottom:2px;max-width:220px;white-space:normal;font-size:12px">${esc(R.bubble)}</div>` + h;
   if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
@@ -11041,6 +11044,7 @@ function hitEnemy(e, w, wid, dir, mult, flat) {
     d *= saiyanMult(); // transformation de Goku / Vegeta
     if (mult) d *= mult; // ex. disque : +10 % par rebond
     if (flat) d += flat * saiyanMult(); // ex. disque qui tourne autour d'un animal : +15 à chaque coup (× la transformation)
+    d *= 1 + huntBonus(huntKey(e)); // carnet de chasse : +5 / +10 / +15 % contre un monstre souvent vaincu
     if (ench === 'ionique') d *= 1.7;
     if (ench === 'arcanique') d *= 1.6;
     if (ench === 'sucre') d *= 1.25;
@@ -11103,7 +11107,7 @@ function updateBossBar() {
   $('#bossTxt').textContent = b.dead ? '' : `${fmt(Math.max(0, b.hp))} / ${fmt(b.maxHp)}`;
 }
 function killEnemy(e) {
-  sfx('kill', 0.05);
+  sfx('kill', 0.05); huntKill(e);
   e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : e.def.miniboss ? 120 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.spawned) e.respawn = 1e9; // apparu grâce à un admin : ne revient pas
@@ -12340,6 +12344,43 @@ function bestiMake(k) {
   if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
   return makeCreature(ENEMIES[k]);
 }
+/* ===== 2.137 : carnet de chasse — on découvre les monstres en les battant, étoiles (bonus de dégâts) et récompense par univers ===== */
+const HUNT_STARS = [[10, 0.05], [50, 0.10], [200, 0.15]];
+const huntKey = e => (e && e.def && e.def.baseKind) || (e && e.kind);
+const huntN = k => (S && S.hunt && S.hunt[k]) || 0;
+const huntStars = k => HUNT_STARS.filter(([n]) => huntN(k) >= n).length;
+const huntBonus = k => { const s = huntStars(k); return s ? HUNT_STARS[s - 1][1] : 0; };
+const huntStarsTxt = k => '★'.repeat(huntStars(k)) + '☆'.repeat(3 - huntStars(k));
+let HUNT_UNIS = null;
+function huntUnis() { if (HUNT_UNIS) return HUNT_UNIS; HUNT_UNIS = {}; bestiList().forEach(i => i.unis.forEach(u => (HUNT_UNIS[u] = HUNT_UNIS[u] || []).push(i.k))); return HUNT_UNIS; }
+const huntUniName = u => UNIVERSES[u] ? UNIVERSES[u].name : u;
+const huntTitle = u => `Explorateur de l’${huntUniName(u)}`;
+const huntReward = u => 1000 * (huntUnis()[u] || []).length;
+function huntKill(e) {
+  if (!S) return; const k = huntKey(e); if (!k || !ENEMIES[k]) return;
+  S.hunt = S.hunt || {}; const first = !S.hunt[k], before = huntStars(k); S.hunt[k] = (S.hunt[k] || 0) + 1; const after = huntStars(k), name = ENEMIES[k].name;
+  if (first) toast(`📖 Nouveau monstre dans ton carnet de chasse : ${name}`, '#c9bfff');
+  else if (after > before) toast(`⭐ ${name} : ${after} étoile${after > 1 ? 's' : ''} — +${Math.round(huntBonus(k) * 100)} % de dégâts contre lui`, '#ffc933');
+  if (first) huntCheckUnis();
+}
+function huntCheckUnis() {
+  S.huntDone = S.huntDone || {};
+  for (const [u, list] of Object.entries(huntUnis())) {
+    if (S.huntDone[u] || !list.every(k => huntN(k) > 0)) continue;
+    S.huntDone[u] = 1; const g = huntReward(u); S.gold += g; if (!S.title) S.title = huntTitle(u);
+    toast(`🏅 Carnet complet pour l’${huntUniName(u)} ! +${fmt(g)} $ et le titre « ${huntTitle(u)} »`, '#ffc933'); sfx('level');
+  }
+}
+function huntHeadHtml(list) {
+  const found = list.filter(i => huntN(i.k) > 0).length, U = huntUnis(), done = Object.keys((S && S.huntDone) || {}).filter(u => U[u]);
+  let h = `<div class="item" style="gap:6px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>📖 Carnet de chasse</b><span>${found} monstre${found > 1 ? 's' : ''} découvert${found > 1 ? 's' : ''} sur ${list.length}</span></div>`;
+  const u = BESTI.uni, inU = u ? (U[u] || []) : list.map(i => i.k), got = inU.filter(k => huntN(k) > 0).length, pc = inU.length ? Math.round(got / inU.length * 100) : 0;
+  h += `<div style="height:10px;border-radius:6px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${u && S && S.huntDone && S.huntDone[u] ? '#3fbf7a' : '#7b6cff'}"></i></div>`;
+  h += u ? `<small>${esc(huntUniName(u))} : ${got} / ${inU.length} découverts. ${S && S.huntDone && S.huntDone[u] ? `✅ Complet : titre « ${esc(huntTitle(u))} » gagné.` : `🎁 Univers complet : <b>${fmt(huntReward(u))} $</b> et le titre « ${esc(huntTitle(u))} ».`}</small>`
+    : `<small>Bats un monstre pour découvrir sa carte. ★ à 10, ★★ à 50, ★★★ à 200 victoires : +5, +10, +15 % de dégâts contre lui. Choisis un univers pour voir sa récompense.</small>`;
+  if (done.length) h += `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><small>Ton titre :</small>` + done.map(d => `<button class="btn ${S.title === huntTitle(d) ? '' : 'alt'}" style="padding:3px 9px;font-size:12px" data-act="hunttitle" data-t="${esc(huntTitle(d))}">🏅 ${esc(huntTitle(d))}</button>`).join('') + `<button class="btn alt" style="padding:3px 9px;font-size:12px" data-act="hunttitle" data-t="">Aucun</button></div>`;
+  return h + '</div>';
+}
 function bestiBigHtml(k) {
   const i = bestiInfo(k), d = i.d, m = MOUNTS[k], sp = SPECIALS[k], rng = (a, b) => a === b ? fmt(a) : `${fmt(a)} à ${fmt(b)}`;
   const n = bestiList().findIndex(x => x.k === k) + 1, uni = i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' · ') || '—';
@@ -12348,6 +12389,7 @@ function bestiBigHtml(k) {
     + `<div class="bview" id="bestiView"><span class="bhint">Glisse pour le faire tourner</span></div>`
     + `<div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><h3>#${n} ${esc(d.name)}</h3><span>${i.boss ? '<b style="color:#c22a3a">Boss</b>' : i.mini ? '<b style="color:#c22a3a">Mini-boss</b>' : ''}${i.tame ? ' · <b>Monture</b>' : ''}</span></div>`
     + `<small>${esc(uni)}<br>📍 ${esc(where)}</small>`
+    + `<div class="item" style="background:#fff7d6"><b>📖 Carnet de chasse : ${fmt(huntN(k))} vaincu${huntN(k) > 1 ? 's' : ''} · <span style="color:#d9a400">${huntStarsTxt(k)}</span></b><small>${huntBonus(k) ? `+${Math.round(huntBonus(k) * 100)} % de dégâts contre lui. ` : ''}${huntStars(k) < 3 ? `Encore ${fmt(HUNT_STARS[huntStars(k)][0] - huntN(k))} victoire(s) pour ${huntStars(k) + 1} étoile${huntStars(k) ? 's' : ''} (+${Math.round(HUNT_STARS[huntStars(k)][1] * 100)} %).` : 'Toutes les étoiles !'}</small></div>`
     + `<div class="item"><div class="bst"><span>⭐ Niveau ${rng(i.lo, i.hi)}</span><span>❤️ ${rng(i.hp(i.lo), i.hp(i.hi))} PV</span><span>⚔️ ${rng(i.dmg(i.lo), i.dmg(i.hi))} dégâts</span><span>👟 Vitesse ${d.speed}</span><span>📏 Taille ${d.size}</span><span>↕️ ${d.h} m de haut</span></div></div>`
     + (m ? `<div class="item"><b>🐴 Monture</b><small>Vitesse ×${m.speed}${m.fly ? ' · vole' : ''}${m.perk ? ' · ' + esc(m.perk) : ''}${sp ? `<br>✨ Attaque spéciale : <b>${esc(sp.name)}</b>` : ''}</small></div>` : '')
     + `</div>`;
@@ -12385,19 +12427,23 @@ function bestiLive() {
   BESTI.raf = requestAnimationFrame(loop);
 }
 function bestiHtml() {
-  if (BESTI.sel && ENEMIES[BESTI.sel]) return bestiBigHtml(BESTI.sel);
+  if (BESTI.sel && ENEMIES[BESTI.sel] && huntN(BESTI.sel) > 0) return bestiBigHtml(BESTI.sel);
   const list = bestiList(), unis = [...new Set(list.flatMap(i => i.unis))];
   const rng = (a, b) => a === b ? fmt(a) : `${fmt(a)} à ${fmt(b)}`;
   let h = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><small>${list.length} monstres. Chaque carte montre où le trouver, ses niveaux, sa vie et ses dégâts (du plus faible au plus fort), et ce qu’il donne comme monture.</small><button class="btn alt" data-act="bestiaide">← Aide</button></div>`;
+  h += huntHeadHtml(list);
   h += `<input id="bestiQ" type="search" placeholder="Chercher un monstre ou un monde…" value="${esc(BESTI.q)}" autocomplete="off">`;
   h += `<div class="bunis"><button class="btn" data-act="bestiuni" data-u="" aria-pressed="${!BESTI.uni}">Tous</button>` + unis.map(u => `<button class="btn" data-act="bestiuni" data-u="${u}" aria-pressed="${BESTI.uni === u}">${esc(UNIVERSES[u] ? UNIVERSES[u].name.replace(/^Univers /, '') : u)}</button>`).join('') + `</div>`;
   h += '<div class="bgrid">' + list.map((i, n) => {
     if (BESTI.uni && !i.unis.includes(BESTI.uni)) return '';
     const d = i.d, m = MOUNTS[i.k], sp = SPECIALS[i.k], where = i.ws.length ? i.ws.map(([, o]) => o.name).join(', ') : 'Introuvable dans les mondes (événement ou boss spécial)';
     const tags = (i.boss ? '<span class="boss">Boss</span>' : i.mini ? '<span class="boss">Mini-boss</span>' : '') + (i.tame ? '<span>Monture</span>' : '');
-    const s = norm([d.name, where, i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' ')].join(' '));
+    const seen = huntN(i.k) > 0;
+    const s = norm([seen ? d.name : '', where, i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' ')].join(' '));
+    if (!seen) return `<div class="item bcard locked" data-act="bestilock" data-k="${i.k}" role="button" tabindex="0" aria-label="Monstre pas encore découvert" data-s="${esc(s)}"><div class="bimg"><img data-k="${i.k}" alt="Monstre inconnu" ${BESTI.img[i.k] ? `src="${BESTI.img[i.k]}"` : ''}><span class="bnum">#${n + 1}</span><span class="bq">?</span></div>`
+      + `<b>???</b><small>Pas encore découvert<br>📍 Il rôde dans : ${esc(where)}</small></div>`;
     return `<div class="item bcard" data-act="bestisel" data-k="${i.k}" role="button" tabindex="0" aria-label="Voir ${esc(d.name)} en grand" data-s="${esc(s)}"><div class="bimg"><img data-k="${i.k}" alt="${esc(d.name)}" ${BESTI.img[i.k] ? `src="${BESTI.img[i.k]}"` : ''}><span class="bnum">#${n + 1}</span><div class="btag">${tags}</div></div>`
-      + `<b>${esc(d.name)}</b><small>${esc(i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' · ') || '—')}<br>📍 ${esc(where)}</small>`
+      + `<b>${esc(d.name)}</b><small>⚔️ ${fmt(huntN(i.k))} vaincu${huntN(i.k) > 1 ? 's' : ''} · <span style="color:#d9a400;font-size:14px">${huntStarsTxt(i.k)}</span>${huntBonus(i.k) ? ` · <span style="color:#2f9a5a">+${Math.round(huntBonus(i.k) * 100)} % dégâts</span>` : ''}</small><small>${esc(i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' · ') || '—')}<br>📍 ${esc(where)}</small>`
       + `<div class="bst"><span>⭐ Niveau ${rng(i.lo, i.hi)}</span><span>❤️ ${rng(i.hp(i.lo), i.hp(i.hi))} PV</span><span>⚔️ ${rng(i.dmg(i.lo), i.dmg(i.hi))} dégâts</span><span>👟 Vitesse ${d.speed}</span><span>📏 Taille ${d.size}</span><span>↕️ ${d.h} m de haut</span></div>`
       + (m ? `<small>🐴 <b>Monture</b> : vitesse ×${m.speed}${m.fly ? ' · vole' : ''}${m.perk ? ' · ' + esc(m.perk) : ''}${sp ? `<br>✨ Attaque spéciale : <b>${esc(sp.name)}</b>` : ''}</small>` : '')
       + `</div>`;
@@ -12460,6 +12506,8 @@ function panelAct(b) {
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
+  if (a === 'bestilock') { toast('Pas encore découvert : bats ce monstre pour découvrir sa carte', '#c9bfff'); return; }
+  if (a === 'hunttitle') { S.title = b.dataset.t || ''; persist(); renderPanel(); toast(S.title ? `Ton titre : ${S.title}` : 'Plus de titre affiché', '#c9bfff'); return; }
   if (a === 'bestisel') { BESTI.sel = b.dataset.k; BESTI.walk = false; BESTI.scroll = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = 0; return; }
   if (a === 'bestiback') { BESTI.sel = null; renderPanel(); $('#panelBody').scrollTop = BESTI.scroll || 0; return; }
   if (a === 'bestiwalk') { BESTI.walk = !BESTI.walk; const bw = b; bw.textContent = BESTI.walk ? '🧍 Au repos' : '🚶 Le faire marcher'; bw.setAttribute('aria-pressed', BESTI.walk); return; }
@@ -14552,7 +14600,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['hunt', 'huntDone', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
@@ -14575,7 +14623,7 @@ function tutoSteps() {
     {t: '🧙 Les personnages', d: `${W && W.depart ? 'Sur Havrebrume, approche-toi' : 'Approche-toi'} des personnages de la place et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
     {t: '🐗 Apprivoiser une monture', d: `Les animaux marqués « <b>paisible</b> » ne t’attaquent pas. Approche-toi et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur faire un câlin et les apprivoiser. Ensuite ${T ? 'le bouton <b>Monture</b>' : 'la touche <b>R</b>'} te fait monter dessus. Certaines montures volent !`, hl: T ? ['#bMount'] : ['#pcMount']},
     {t: '📋 Le menu', d: T ? 'Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.' : 'En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.', hl: T ? ['#bMenu'] : ['#menuBtns']},
-    {t: '🐾 Les monstres', d: `Dans l’<b>Aide</b> ${T ? '(bouton <b>☰ Menu</b>)' : '(en haut à droite)'}, le bouton <b>Voir les monstres</b> montre la <b>carte d’identité</b> de chaque monstre : où le trouver, son niveau, sa vie, ses dégâts et la monture qu’il donne. Aussi avec la commande <b>/monstres</b>.<div style="margin-top:8px"><button class="btn" data-tutomon="1">🐾 Voir les monstres</button></div>`, hl: T ? ['#bMenu'] : ['[data-open="help"]']},
+    {t: '🐾 Les monstres', d: `Dans l’<b>Aide</b> ${T ? '(bouton <b>☰ Menu</b>)' : '(en haut à droite)'}, le bouton <b>Voir les monstres</b> ouvre ton <b>carnet de chasse</b> : bats un monstre pour découvrir sa carte (où le trouver, son niveau, sa vie, ses dégâts, sa monture), gagne des <b>étoiles</b> en le battant souvent (+ de dégâts contre lui) et complète chaque univers pour une récompense et un titre. Aussi avec <b>/monstres</b>.<div style="margin-top:8px"><button class="btn" data-tutomon="1">🐾 Voir les monstres</button></div>`, hl: T ? ['#bMenu'] : ['[data-open="help"]']},
     {t: '🗺️ La carte', d: 'La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.', hl: ['#mini']},
     {t: '⛵ Les autres îles', d: `Au <b>port</b>, le capitaine t’emmène sur d’autres îles, chacune avec ses mondes, ses monstres et ses trésors. ${account ? 'Avec <b>Multijoueur (P)</b>, joue avec tes amis.' : 'Crée un <b>compte</b> (bouton Compte) pour garder ta partie en ligne et jouer en multijoueur avec tes amis.'}`, hl: account ? [T ? '#bMenu' : '#bMp'] : []},
     {t: '🎉 À toi de jouer !', d: 'Tu peux revoir ce tutoriel à tout moment : <b>Aide → Revoir le tutoriel</b> (ou la commande <b>/tuto</b>). Bonne aventure !', btn: 'Terminer'}
