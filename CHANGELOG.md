@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.83.0](https://github.com/greggythefly/arcane_island/compare/v2.82.0...v2.83.0) (2026-11-26)
+
+### Nouveautés
+
+* les feuillages blanchissent petit à petit sous la neige ([52ef0e3](https://github.com/greggythefly/arcane_island/commit/52ef0e33b26959ad42b9b182cdf5d95d05cfbaea))
+
 ## [2.82.0](https://github.com/greggythefly/arcane_island/compare/v2.81.0...v2.82.0) (2026-11-26)
 
 ### Nouveautés
