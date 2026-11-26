@@ -408,6 +408,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button class="btn alt" data-open="account">Compte</button>
       <button class="btn alt" data-open="defis">Défis du jour</button>
       <button class="btn alt" data-open="poissons">Poissons</button>
+      <button class="btn alt" data-open="pets">Compagnons</button>
       <button class="btn alt" data-open="help">Aide</button>
       <button class="btn green" id="bMp">Multijoueur (P)</button>
       <button class="btn alt" id="bView">1re personne (V)</button>
@@ -5659,7 +5660,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; if (MPMON.q.length) mpFx({k: 'mhit', h: MPMON.q.splice(0, 40)}); }
@@ -5813,7 +5814,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -6182,6 +6183,8 @@ function mpFrame(dt) {
     R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
     let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
     if ((R.p.mt || null) !== (R.mtype || null) || !!R.p.mg !== !!R.mgold) remoteMount(R, R.p.mt || null);
+    if ((R.p.pt || null) !== (R.ptKey || null)) remotePet(R, R.p.pt || null);
+    if (R.pet) { R.pet.g.position.y = R.pet.fly ? 1.1 + Math.sin(time * 2.4) * 0.2 : 0; try { R.pet.anim(time, Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m, R.pet.fly); } catch (e) { void e; } }
     const rfly = !!(R.mount && R.mount.def.fly);
     R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
     R.root.position.set(R.x, R.jy + (rfly ? 1.2 + Math.sin(time * 2) * 0.25 : 0), R.z); R.root.rotation.y = R.rot;
@@ -6994,7 +6997,7 @@ function dirtBurst(at, n, color) {
 }
 function openTreasure(g, it, st) {
   const i = interactables.indexOf(it); if (i >= 0) interactables.splice(i, 1);
-  if (!it.tr || !it.tr.spawned) { S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; } st.open = true; dailyEv('treasure', 1);
+  if (!it.tr || !it.tr.spawned) { S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; } st.open = true; dailyEv('treasure', 1); if (Math.random() < 0.4) eggGive(W.uni);
   if (it.tr) { const k = TR.live.indexOf(it.tr); if (k >= 0) TR.live.splice(k, 1); }
   const roll = Math.random(), both = roll < 0.25, weapon = both || roll < 0.625, money = both || !weapon, got = [];
   if (weapon) { const pool = Object.keys(WEAPONS).filter(k => WEAPONS[k].type !== 'book' && !WEAPONS[k].treasure && !WEAPONS[k].forged), id = pool[Math.floor(Math.random() * pool.length)]; giveWeapon(id, 1, 1); got.push(`${WEAPONS[id].name} (niv 1)`); dmgNum(g.position, WEAPONS[id].name, '#c9bfff', 3.2); }
@@ -10768,6 +10771,8 @@ function runCommand(raw) {
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
   else if (c === '/defis' || c === '/defi') { openPanel('defis'); }
   else if (c === '/poissons' || c === '/peche') { openPanel('poissons'); }
+  else if (c === '/compagnons' || c === '/compagnon' || c === '/familiers') { openPanel('pets'); }
+  else if (c === '/oeuf') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } eggGive(W.uni, /dore/.test(norm(rest))); const eg = S.eggs[S.eggs.length - 1]; if (eg) eg.steps = eg.need; }
   else if (c === '/dore') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } const e = nearestEnemy(60); if (!e || !goldOk(e)) { log('Aucun monstre proche à dorer', '#ff9a8b'); return; } goldStart(e, Math.floor(srvNow() / GOLD.ms)); }
   else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); }
   else if (c === '/aide' || c === '/help') {
@@ -10780,6 +10785,7 @@ function runCommand(raw) {
     L('/compte (et relier un email pour retrouver ton compte) · /reinitialiser (avec confirmation) · P : Multijoueur (amis, sessions, tchat, arène)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
+    L('🐾 Compagnons (/compagnons, menu → Compagnons) : des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis ; ils éclosent en marchant ; le compagnon te suit, attaque, ramasse +10 % d’argent, gagne des niveaux et évolue au niveau 25');
     L('🎣 Pêche (/poissons, menu → Poissons) : canne à pêche à la forge, vise l’eau et attaque, puis appuie quand le trait est dans le vert ; 48 poissons à collectionner, à vendre ou à cuisiner (bonus 5 min)');
     L('🎯 /defis (menu → Défis du jour) : 3 défis par jour, les mêmes pour tous ; série de 7 jours = grand coffre (25 000 $, arme parfaite, 3 fois plus de monstres dorés pendant 1 h)');
     L('📖 Carnet de chasse (/monstres) : bats un monstre pour découvrir sa carte, ★ à 10, 50 et 200 victoires (+5 / +10 / +15 % de dégâts contre lui), univers complet = argent + titre affiché en multijoueur');
@@ -10799,6 +10805,7 @@ function runCommand(raw) {
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
+      L('/oeuf (un œuf prêt à éclore) · /oeuf dore');
       L('/dore (le monstre le plus proche devient doré) · /tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
       L('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
@@ -11166,7 +11173,7 @@ function updateBossBar() {
   $('#bossTxt').textContent = b.dead ? '' : `${fmt(Math.max(0, b.hp))} / ${fmt(b.maxHp)}`;
 }
 function killEnemy(e) {
-  sfx('kill', 0.05); huntKill(e); dailyEv('kill', 1); if (e.def.miniboss) dailyEv('miniboss', 1); if (e.gold != null) { goldReward(e); goldEnd(e, false); }
+  sfx('kill', 0.05); huntKill(e); petKill(e); dailyEv('kill', 1); if (e.def.miniboss) dailyEv('miniboss', 1); if (e.gold != null) { goldReward(e); goldEnd(e, false); }
   e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : e.def.miniboss ? 120 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.spawned) e.respawn = 1e9; // apparu grâce à un admin : ne revient pas
@@ -11191,7 +11198,7 @@ function killEnemy(e) {
     toast(`${e.def.name} vaincu ! +5 000 $ · Lame du Titan${first ? ' (première victoire)' : ' +1 exemplaire'}`, '#ffc933');
     log('Le boss réapparaît dans 45 s. Chaque victoire donne un exemplaire de la Lame du Titan à combiner.', '#ffe27a');
   }
-  let xp = Math.round(6 * Math.pow(e.level, 1.1) * (S.vip ? 2 : 1) * (mfx().xp || 1)), gold = Math.round((2 * e.level + Math.random() * 3 * e.level) * (mfx().gold || 1) * (S.enchants[curWeaponId()] === 'pillage' ? 1.6 : 1));
+  let xp = Math.round(6 * Math.pow(e.level, 1.1) * (S.vip ? 2 : 1) * (mfx().xp || 1)), gold = Math.round((2 * e.level + Math.random() * 3 * e.level) * (mfx().gold || 1) * (S.enchants[curWeaponId()] === 'pillage' ? 1.6 : 1) * (petCur() ? 1.1 : 1));
   gainXp(xp); S.gold += gold;
   S.power += e.level; dmgNum(e.pos, `+${e.level} force`, '#ff9a6b', 2.9); // force = niveau du monstre vaincu
   dmgNum(e.pos, `+${gold} $`, '#ffc933', 2.2);
@@ -12153,6 +12160,9 @@ function renderPanel() {
     title.textContent = 'Aide : toutes les commandes';
     h += `<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
     h += `<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('');
+  } else if (panelOpen === 'pets') {
+    title.textContent = '🐾 Compagnons';
+    h += petHtml();
   } else if (panelOpen === 'merch') {
     title.textContent = `🧺 ${MERCH.name || 'Marchand ambulant'}`;
     h += merchHtml();
@@ -12391,6 +12401,7 @@ function renderPanel() {
     <div class="item"><b>Relâcher et Sanctuaire</b><small>Dans l’écurie, choisissez une monture puis « Relâcher… ». Si tu loues le Sanctuaire des Montures (25 $ par heure de jeu, 1 h = 5 min réelles ; gardien près du portail de la Base ou /louer) ou si tu es VIP (gratuit et illimité), tu peux l’y envoyer : elle vit avec les autres et reste apprivoisée (touche E près d’elle pour la reprendre). À la fin de la location, tu reviens à la Base et tes montures t’attendent au Sanctuaire. Sinon, elle retourne dans son monde d’origine et redevient sauvage.</small></div>
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
+    <div class="item"><b>🐾 Compagnons</b><small>Menu → Compagnons (ou /compagnons). On trouve des œufs dans les coffres au trésor (souvent), sur les monstres dorés et au jour 7 des défis du jour. Un œuf éclot en marchant. Le compagnon choisi te suit partout (les autres joueurs le voient), attaque les monstres près de toi et te fait gagner 10 % d’argent en plus. Il gagne des niveaux quand tu bats des monstres : niveau 10, il te soigne un peu ; niveau 20, il trouve parfois une potion ; niveau 25, il évolue (plus grand, plus fort). Les œufs dorés, très rares, donnent un compagnon doré.</small></div>
     <div class="item"><b>🎣 Pêche</b><small>Achète une canne à pêche à la forge (outils, 60 $). Prends-la en main, mets-toi au bord de l’eau, vise l’eau et attaque pour lancer ta ligne. Ne bouge plus. Quand ça mord, une barre apparaît : appuie quand le trait est dans la zone verte (jaune = poisson parfait). 48 poissons (commun, rare, épique, légendaire, et parfois doré ✨) : chaque univers a les siens. Menu → Poissons (ou /poissons) : ta collection, vendre au marchand, ou cuisiner sur l’île Base ou une île principale pour un bonus de 5 minutes.</small></div>
     <div class="item"><b>🎯 Défis du jour</b><small>Menu → Défis du jour (ou /defis). Trois défis par jour, les mêmes pour tous et adaptés à ton niveau (monstres, minerais, arbres, câlins, mini-jeux, trésors, mini-boss, carnet). Ils changent à minuit. Réussis-en au moins un chaque jour pour faire avancer ta série : le 7e jour, grand coffre avec 25 000 $, une arme parfaite et plus de monstres dorés pendant 1 heure.</small></div>
     <div class="item"><b>📖 Carnet de chasse</b><small>Aide → Voir les monstres (ou /monstres). Un monstre jamais vaincu est une silhouette « ??? » avec un indice sur son monde ; bats-le pour découvrir sa carte. Les monstres trouvés sont en haut. Étoiles à 10, 50 et 200 victoires : +5, +10, +15 % de dégâts contre lui. Découvre tous les monstres d’un univers pour gagner de l’argent et un titre que les autres voient en multijoueur.</small></div>
@@ -12420,6 +12431,72 @@ function bestiList() {
 function bestiMake(k) {
   if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
   return makeCreature(ENEMIES[k]);
+}
+/* ===== 2.145 : compagnons — œufs (coffres, monstres dorés, défis), éclosion en marchant, compagnon qui suit, attaque, niveaux, évolution ===== */
+const PET_UNI = {origine: ['loup', 'Louveteau'], abyssal: ['pieuvre', 'Bébé pieuvre'], sable: ['fennec', 'Fenneki'], celeste: ['harpie', 'Oisillon des vents'], cosmos: ['meduse', 'Méduse de poche'], sucre: ['oursguimauve', 'Ourson guimauve'], jungle: ['panthere', 'Panthéreau'], glace: ['manchot', 'Manchot'], ombre: ['fantome', 'Petit fantôme'], pirate: ['perroquet', 'Perroquet'], fee: ['licorne', 'Poulain licorne'], dino: ['raptor', 'Bébé raptor'], meca: ['chienmeca', 'Chiot mécanique'], enfer: ['dragon', 'Braisou'], olympe: ['phenix', 'Petit phénix'], nippon: ['kitsune', 'Renardeau kitsune'], micro: ['grenouille', 'Grenouillette'], western: ['chat', 'Chaton du saloon'], jouets: ['robotjouet', 'Petit robot'], info: ['sourisrobot', 'Souris pixel'], arcane: ['lapin', 'Lapin lunaire']};
+const PET_FLY = s => ['bird', 'jelly', 'ghost', 'dragon', 'ray'].includes(s);
+const PET = {obj: null, uid: null, cd: 1.5, healT: 10, lastX: null, lastZ: null};
+const petSpecies = pt => { const u = PET_UNI[pt.u] ? pt.u : 'origine', [k, name] = PET_UNI[u]; return {k: ENEMIES[k] ? k : 'slime', name}; };
+const petCur = () => (S && S.pets && S.petOn != null) ? S.pets.find(x => x.uid === S.petOn) || null : null;
+const petNeed = lvl => 50 + lvl * 40;
+const petEvo = pt => pt.lvl >= 25;
+const petStateKey = () => { const pt = petCur(); return pt ? `${pt.u}${petEvo(pt) ? '+' : ''}${pt.gold ? '*' : ''}` : undefined; };
+function eggGive(uni, gold) {
+  if (!S) return; S.eggs = S.eggs || []; if (S.eggs.length >= 9) { toast('Tu as déjà 9 œufs : fais-en éclore avant d’en trouver d’autres', '#ff9a8b'); return; }
+  const u = PET_UNI[uni] ? uni : 'origine'; S.eggs.push({u, gold: gold ? 1 : 0, steps: 0, need: gold ? 300 : 150});
+  toast(`🥚 Tu as trouvé un œuf${gold ? ' doré ✨' : ''} (${UNIVERSES[u] ? UNIVERSES[u].name : u}) ! Marche pour le faire éclore`, gold ? '#ffd84a' : '#fff7d6'); sfx('item'); persist();
+}
+function eggHatch(i) {
+  const eg = S.eggs && S.eggs[i]; if (!eg || eg.steps < eg.need) return; S.eggs.splice(i, 1); S.pets = S.pets || [];
+  const pt = {uid: S.uid++, u: eg.u, gold: eg.gold, lvl: 1, xp: 0}; pt.name = petSpecies(pt).name + (pt.gold ? ' doré' : ''); S.pets.push(pt); if (S.petOn == null) S.petOn = pt.uid;
+  toast(`🐣 Ton œuf a éclos : ${pt.name} ! ${S.petOn === pt.uid ? 'Il te suit maintenant.' : 'Choisis-le dans Compagnons.'}`, '#7ee0a1'); sfx('tame'); petRebuild(); persist(); if (panelOpen === 'pets') renderPanel();
+}
+function petMake(pt, evo, gold) {
+  const sp = petSpecies(pt), def = ENEMIES[sp.k], cr = makeCreature(def), k = (evo ? 0.62 : 0.4) / Math.max(0.6, def.size || 1);
+  cr.g.scale.multiplyScalar(k); if (gold) goldify(cr.g); const holder = new THREE.Group(); holder.add(cr.g); return {g: holder, inner: cr.g, anim: cr.anim, fly: PET_FLY(def.shape)};
+}
+function petRebuild() {
+  if (PET.obj) { if (PET.obj.g.parent) PET.obj.g.parent.remove(PET.obj.g); PET.obj = null; } PET.uid = null;
+  const pt = petCur(); if (!pt) return; PET.obj = petMake(pt, petEvo(pt), pt.gold); PET.uid = pt.uid; PET.evo = petEvo(pt);
+  scene.add(PET.obj.g); PET.obj.g.position.set(player.pos.x - 1.5, 0, player.pos.z - 1.5);
+}
+function remotePet(R, key) {
+  if (R.pet) { R.root.remove(R.pet.g); R.pet = null; } R.ptKey = key || null; if (!key) return;
+  const m = /^([a-z]+)(\+?)(\*?)$/.exec(key); if (!m || !PET_UNI[m[1]]) return;
+  const o = petMake({u: m[1]}, !!m[2], !!m[3]); o.g.position.set(1.4, 0, -1.1); R.root.add(o.g); R.pet = o;
+}
+function petTick(dt, moving) {
+  if (!S || !running) return;
+  // œufs : ils éclosent en marchant
+  if (PET.lastX != null && S.eggs && S.eggs.length) { const d = Math.hypot(player.pos.x - PET.lastX, player.pos.z - PET.lastZ); if (d > 0 && d < 5) S.eggs.forEach(eg => { const was = eg.steps < eg.need; eg.steps = Math.min(eg.need, eg.steps + d); if (was && eg.steps >= eg.need) toast(`🥚 Un œuf${eg.gold ? ' doré' : ''} est prêt à éclore ! Menu → Compagnons`, '#7ee0a1'); }); }
+  PET.lastX = player.pos.x; PET.lastZ = player.pos.z;
+  const pt = petCur(); if (!pt) { if (PET.obj) petRebuild(); return; }
+  if (!PET.obj || PET.uid !== pt.uid || PET.evo !== petEvo(pt) || PET.obj.g.parent !== scene) petRebuild();
+  const o = PET.obj; if (!o) return; const g = o.g, side = player.rot + 2.4, tx = player.pos.x + Math.sin(side) * 1.8, tz = player.pos.z + Math.cos(side) * 1.8;
+  const dx = tx - g.position.x, dz = tz - g.position.z, dist = Math.hypot(dx, dz);
+  if (dist > 25) g.position.set(tx, 0, tz); else if (dist > 0.3) { const k = Math.min(1, dt * (dist > 4 ? 6 : 3.5)); g.position.x += dx * k; g.position.z += dz * k; g.rotation.y = Math.atan2(dx, dz); }
+  const gy = typeof groundAt === 'function' ? groundAt(g.position.x, g.position.z) : 0; g.position.y = Math.max(gy, (player.jy || 0) * 0.6) + (o.fly ? 1.3 + Math.sin(time * 2.4) * 0.25 : 0);
+  try { o.anim(time, dist > 0.4, o.fly); } catch (e) { void e; }
+  // il attaque les monstres près de toi
+  PET.cd -= dt; if (PET.cd <= 0) { PET.cd = petEvo(pt) ? 1.1 : 1.5; let tgt = null, bd = 8; for (const e of enemies) { if (e.dead || e.tame || e.released) continue; const d2 = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d2 < bd && (e.aggro || player.combatT > 0)) { bd = d2; tgt = e; } }
+    if (tgt) { const dmg = Math.round((4 + pt.lvl * 2) * (petEvo(pt) ? 1.5 : 1) * (pt.gold ? 1.3 : 1)); tgt.hp -= dmg; tgt.flash = 0.12; tgt.flashOn = true; tgt.aggro = true; dmgNum(tgt.pos, `🐾 ${dmg}`, '#c9bfff', 2); sparks(new THREE.Vector3(tgt.pos.x, tgt.pos.y + 1, tgt.pos.z), pt.gold ? 0xffd84a : 0xc9bfff, 6, 1); if (tgt.nmEl) updateEnemyLabel(tgt); if (tgt.hp <= 0) killEnemy(tgt); } }
+  // niveau 10 : il te soigne un peu
+  if (pt.lvl >= 10) { PET.healT -= dt; if (PET.healT <= 0) { PET.healT = 10; if (S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.02); refreshHud(); } } }
+}
+function petKill(e) {
+  const pt = petCur(); if (!pt || e.tame) return; pt.xp += Math.max(1, Math.round((e.level || 1) * 2));
+  while (pt.lvl < 50 && pt.xp >= petNeed(pt.lvl)) { pt.xp -= petNeed(pt.lvl); pt.lvl++; toast(`🐾 ${pt.name} passe au niveau ${pt.lvl} !${pt.lvl === 10 ? ' Il te soigne maintenant un peu.' : pt.lvl === 20 ? ' Il trouve parfois des potions.' : pt.lvl === 25 ? ' Il évolue : plus grand et plus fort !' : ''}`, '#c9bfff'); if (pt.lvl === 25) sfx('level'); }
+  if (pt.lvl >= 20 && Math.random() < 0.05) { S.inv.potion = (S.inv.potion || 0) + 1; toast(`🐾 ${pt.name} a trouvé une potion !`, '#7ee0a1'); }
+}
+function petHtml() {
+  if (!S) return ''; const pets = S.pets || [], eggs = S.eggs || [];
+  let h = `<small>On trouve des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis du jour. Un œuf éclot en marchant. Ton compagnon te suit, attaque les monstres près de toi, te fait gagner 10 % d’argent en plus et gagne des niveaux quand tu bats des monstres.</small>`;
+  h += `<div class="item"><b>🥚 Tes œufs (${eggs.length} / 9)</b>` + (eggs.length ? `<div class="bgrid">` + eggs.map((eg, i) => { const ready = eg.steps >= eg.need, pc = Math.round(eg.steps / eg.need * 100); return `<div class="item" style="gap:4px;padding:8px${eg.gold ? ';background:#fff1c4;border-color:#e0a800' : ''}"><b>${eg.gold ? '✨ Œuf doré' : '🥚 Œuf'} · ${esc(UNIVERSES[eg.u] ? UNIVERSES[eg.u].name.replace(/^Univers /, '') : eg.u)}</b><div style="height:8px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${ready ? '#3fbf7a' : '#7b6cff'}"></i></div>${ready ? `<button class="btn green" data-act="egghatch" data-k="${i}">Faire éclore</button>` : `<small>Marche encore ${Math.ceil(eg.need - eg.steps)} pas</small>`}</div>`; }).join('') + '</div>' : '<small>Pas d’œuf pour l’instant : ouvre des coffres au trésor !</small>') + '</div>';
+  h += `<div class="item"><b>🐾 Tes compagnons (${pets.length})</b>` + (pets.length ? `<div class="bgrid">` + pets.map(pt => { const on = S.petOn === pt.uid, evo = petEvo(pt), pc = pt.lvl >= 50 ? 100 : Math.round(pt.xp / petNeed(pt.lvl) * 100);
+    return `<div class="item" style="gap:4px;padding:8px${on ? ';border-width:3px;border-color:#7b6cff' : ''}${pt.gold ? ';background:#fff1c4' : ''}"><b>${pt.gold ? '✨ ' : '🐾 '}${esc(pt.name)}</b><small>${esc(petSpecies(pt).name)}${evo ? ' · évolué' : ''} · niveau ${pt.lvl}</small><div style="height:8px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#7b6cff"></i></div>`
+      + `<small>Attaque ${Math.round((4 + pt.lvl * 2) * (evo ? 1.5 : 1) * (pt.gold ? 1.3 : 1))} · +10 % d’argent${pt.lvl >= 10 ? ' · soin' : ' · 🔒 niv 10 : soin'}${pt.lvl >= 20 ? ' · potions' : ' · 🔒 niv 20 : potions'}${evo ? '' : ' · 🔒 niv 25 : évolution'}</small>`
+      + `<button class="btn ${on ? 'green' : 'alt'}" data-act="petpick" data-k="${pt.uid}">${on ? '✓ Il te suit (le ranger)' : 'Le choisir'}</button><div class="row" style="gap:4px"><input id="petName${pt.uid}" value="${esc(pt.name)}" maxlength="20" style="flex:1;min-width:0;height:32px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="petname" data-k="${pt.uid}">Renommer</button></div></div>`; }).join('') + '</div>' : '<small>Fais éclore un œuf pour avoir ton premier compagnon.</small>') + '</div>';
+  return h;
 }
 /* ===== 2.143 : la pêche — canne (forge), lancer au bord de l'eau, ferrer au bon moment, 48 poissons, collection, vente, cuisine ===== */
 const FISH_RAR = {c: ['Commun', '#7a8aa8', 60, 0.7, 0.26, [0.3, 2.5]], r: ['Rare', '#2f6fd8', 250, 1.05, 0.2, [1, 5]], e: ['Épique', '#8a3ad8', 1200, 1.45, 0.14, [3, 14]], l: ['Légendaire', '#d98a00', 6000, 1.9, 0.1, [8, 40]]};
@@ -12563,7 +12640,7 @@ function dailyDone(c) {
     D.streak = D.sDay === day - 1 ? D.streak + 1 : 1; D.sDay = day; const k = ((D.streak - 1) % 7) + 1;
     if (k === 7) { // grand coffre du 7e jour
       S.gold += 25000; const types = Object.keys(FORGE_TYPES), t0 = types[Math.floor(Math.random() * types.length)], mats = Object.keys(FORGE_MATS), mat = CRYSTAL_ONLY[t0] ? 'cristalmine' : mats[Math.floor(Math.random() * mats.length)];
-      try { forgeMake(t0, mat, 100, ''); } catch (e) { void e; } S.goldBoost = srvNow() + 3600000;
+      try { forgeMake(t0, mat, 100, ''); } catch (e) { void e; } S.goldBoost = srvNow() + 3600000; eggGive(W.uni, Math.random() < 0.25);
       toast('🎁 Série de 7 jours ! Grand coffre : 25 000 $, une arme parfaite et 3 fois plus de monstres dorés pendant 1 heure', '#ffd84a'); camShake = Math.max(camShake, 0.4);
     } else { S.gold += 1000 * k; toast(`🔥 Série : ${D.streak} jour${D.streak > 1 ? 's' : ''} de suite ! +${fmt(1000 * k)} $`, '#ffc933'); }
   }
@@ -12615,7 +12692,7 @@ function goldReward(e) {
   S.gold += g; S.inv.potion = (S.inv.potion || 0) + 5; S.inv.mpotion = (S.inv.mpotion || 0) + 2; if (ore) S.ores[ore] = (S.ores[ore] || 0) + 10;
   gainXp(e.level * 100 * (S.vip ? 2 : 1)); camShake = Math.max(camShake, 0.3); sfx('level');
   toast(`✨ ${e.def.name} doré vaincu ! +${fmt(g)} $ · 5 potions · 2 potions de mana${ore ? ` · 10 ${ORES[ore].name}` : ''}`, '#ffd84a');
-  if (ENEMIES[k]) goldFound(k); persist();
+  if (ENEMIES[k]) goldFound(k); eggGive(W.uni, Math.random() < 0.1); persist();
 }
 function goldCheck() {
   if (!running || !S || !W || W.arena || voyage) return; const slot = Math.floor(srvNow() / GOLD.ms);
@@ -12809,6 +12886,9 @@ function panelAct(b) {
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
+  if (a === 'petpick') { S.petOn = S.petOn === +b.dataset.k ? null : +b.dataset.k; petRebuild(); persist(); renderPanel(); return; }
+  if (a === 'petname') { const inp = document.getElementById('petName' + b.dataset.k), pt = (S.pets || []).find(x => x.uid === +b.dataset.k); if (pt && inp) { pt.name = inp.value.trim().slice(0, 20) || petSpecies(pt).name; persist(); renderPanel(); toast('Nom changé : ' + pt.name, '#c9bfff'); } return; }
+  if (a === 'egghatch') { eggHatch(+b.dataset.k); return; }
   if (a === 'merchbuy') { merchBuy(b.dataset.k, +b.dataset.n || 1); return; }
   if (a === 'merchfish') { openPanel('poissons'); return; }
   if (a === 'fishsell') { fishSell(b.dataset.k || null); return; }
@@ -13858,7 +13938,7 @@ function update(dt) {
     ray.setFromCamera({x: mouse.x / innerWidth * 2 - 1, y: -(mouse.y / innerHeight) * 2 + 1}, camera);
     groundPlane.constant = -(player.jy || 0); if (ray.ray.intersectPlane(groundPlane, tmpV)) player.rot = Math.atan2(tmpV.x - player.pos.x, tmpV.z - player.pos.z);
   }
-  updateHug(dt, moving); fishTick(dt, moving);
+  updateHug(dt, moving); fishTick(dt, moving); petTick(dt, moving);
   if (!busy && !player.hug && (atkHeld || mouse.down)) attack();
   player.atkCd -= dt;
   // animation joueur
