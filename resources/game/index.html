@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=62ef41211b"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=10aee28955"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -498,6 +498,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
     <div class="field"><label for="lu">Pseudo</label><input id="lu" maxlength="16" autocomplete="username"></div>
     <div class="field"><label for="lp">Mot de passe</label><input id="lp" type="password" autocomplete="current-password"></div>
     <div class="field" id="leBox" hidden><label for="le">Email <small style="font-weight:400">(facultatif : pour retrouver ton mot de passe si tu l’oublies)</small></label><input id="le" type="email" maxlength="120" autocomplete="email" placeholder="ton@email.fr"></div>
+    <div class="field" id="langBox" hidden><label>🌐 Langue / Language</label><div class="row" style="gap:8px"><button class="btn" type="button" id="langFr" style="flex:1;min-height:40px">🇫🇷 Français</button><button class="btn alt" type="button" id="langEn" style="flex:1;min-height:40px">🇬🇧 English</button></div></div>
     <div id="loginErr"></div>
     <button class="btn" id="loginGo">Jouer</button>
     <button class="btn alt" id="forgotGo" hidden style="min-height:40px;font-size:14px">Mot de passe oublié ?</button>
@@ -526,6 +527,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/pusher/8.4.0/pusher.min.js"></script>
 <script>
 'use strict';
+if (__LANG_CODE === 'en') __tDom(document.body); /* 2.164 : la page est traduite tout de suite (pas d'éclair de français au chargement) */
 /* =========================================================
    OUTILS
    ========================================================= */
@@ -14794,7 +14796,7 @@ setTimeout(async function resumeAfterUpdate() {
    CONNEXION / DÉMARRAGE
    ========================================================= */
 let loginMode = 'login';
-function setTab(m) { loginMode = m; $('#tabLogin').classList.toggle('off', m !== 'login'); $('#tabReg').classList.toggle('off', m !== 'register'); $('#loginGo').textContent = m === 'login' ? __t('Jouer') : __t('Créer le compte et jouer'); $('#loginErr').textContent = ''; $('#lp').autocomplete = m === 'login' ? 'current-password' : 'new-password'; $('#leBox').hidden = !(ONLINE && m === 'register'); $('#forgotGo').hidden = !(ONLINE && m === 'login'); forgotShow(false); }
+function setTab(m) { loginMode = m; $('#tabLogin').classList.toggle('off', m !== 'login'); $('#tabReg').classList.toggle('off', m !== 'register'); $('#loginGo').textContent = m === 'login' ? __t('Jouer') : __t('Créer le compte et jouer'); $('#loginErr').textContent = ''; $('#lp').autocomplete = m === 'login' ? 'current-password' : 'new-password'; $('#leBox').hidden = !(ONLINE && m === 'register'); $('#langBox').hidden = m !== 'register'; $('#forgotGo').hidden = !(ONLINE && m === 'login'); forgotShow(false); }
 // mot de passe oublié : un code est envoyé à l'email relié au compte
 function forgotShow(on) {
   const f = $('#forgot'); f.hidden = !on; f.style.display = on ? 'flex' : 'none';
@@ -14834,6 +14836,11 @@ $('#forgotGo').onclick = () => forgotShow(true); $('#fgBack').onclick = () => fo
 $('#fgSend').onclick = forgotSend; $('#fgReset').onclick = forgotReset;
 ['#fgLogin', '#fgCode', '#fgPw', '#fgPw2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $(id === '#fgLogin' ? '#fgSend' : '#fgReset').click(); }));
 $('#tabLogin').onclick = () => setTab('login'); $('#tabReg').onclick = () => setTab('register');
+/* 2.164 : choisir sa langue en créant son compte : le jeu se recharge dans cette langue et on retrouve le formulaire (pseudo et email déjà remplis) */
+{ const fr = $('#langFr'), en = $('#langEn'), mark = () => { fr.className = 'btn' + (__LANG_CODE === 'fr' ? '' : ' alt'); en.className = 'btn' + (__LANG_CODE === 'en' ? '' : ' alt'); fr.setAttribute('aria-pressed', __LANG_CODE === 'fr'); en.setAttribute('aria-pressed', __LANG_CODE === 'en'); };
+  const pick = k => { if (k === __LANG_CODE) return; try { localStorage.setItem('arcane_lang', k); sessionStorage.setItem('arcane_reg', JSON.stringify({u: $('#lu').value, e: ($('#le') || {}).value || ''})); } catch (e) {} location.reload(); };
+  fr.onclick = () => pick('fr'); en.onclick = () => pick('en'); mark();
+  try { const back = JSON.parse(sessionStorage.getItem('arcane_reg') || 'null'); if (back) { sessionStorage.removeItem('arcane_reg'); setTab('register'); $('#lu').value = back.u || ''; if ($('#le')) $('#le').value = back.e || ''; setTimeout(() => $('#lp').focus(), 50); } } catch (e) {} }
 setTimeout(() => setTab(loginMode), 0); // email et « mot de passe oublié » seulement avec les comptes en ligne
 function loginErr(t) { $('#loginErr').textContent = t; }
 $('#loginGo').onclick = () => {
@@ -15998,6 +16005,7 @@ function startGame(user, save) {
   equip(); setRiding(false); updateBanner(); refreshQuests(); refreshHud(true); applyProfileAvatar();
   running = true;
   /* 2.163 : la langue choisie suit le compte : sur un autre appareil, le jeu se remet dans la langue du compte (une seule fois) */
+  if (!S.lang) S.lang = __LANG_CODE; /* 2.164 : un nouveau compte garde la langue choisie à l'inscription */
   try { if (S.lang && S.lang !== __LANG_CODE && !sessionStorage.getItem('arcane_lang_sync')) { sessionStorage.setItem('arcane_lang_sync', '1'); localStorage.setItem('arcane_lang', S.lang); location.reload(); } } catch (e) {}
 }
 </script>
