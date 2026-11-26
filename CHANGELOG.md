@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.113.0](https://github.com/greggythefly/arcane_island/compare/v2.112.0...v2.113.0) (2026-11-26)
+
+### Nouveautés
+
+* poissons dans la mer et nage réaliste (brasse) ([17d574b](https://github.com/greggythefly/arcane_island/commit/17d574bc0dadf86ffe436457e7b0417a411f39ad))
+
 ## [2.112.0](https://github.com/greggythefly/arcane_island/compare/v2.111.0...v2.112.0) (2026-11-26)
 
 ### Nouveautés
