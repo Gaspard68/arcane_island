@@ -34,6 +34,9 @@ class WeatherTest extends TestCase
         $this->as($bob)->postJson('/api/weather', ['env' => 'air', 'kind' => 'neige'])->assertStatus(403);
         $this->as($g)->postJson('/api/weather', ['env' => 'air', 'kind' => 'Neige!'])->assertStatus(422);
         $this->as($g)->postJson('/api/weather', ['env' => 'piscine', 'kind' => 'neige'])->assertStatus(422);
+        $all = 'soleil+nuages+pluie+orage+tornade+grele+tempete_sable+eruption+neige+brouillard+calme+courant+trouble+tempete_mer+neige_marine+meteores+tempete_solaire+poussiere+etoiles_filantes';
+        $this->as($g)->postJson('/api/weather', ['env' => 'air', 'kind' => $all])->assertOk()->assertJsonPath('weather.air', $all); // tout se combine
+        $this->as($g)->postJson('/api/weather', ['env' => 'air', 'kind' => str_repeat('a', 256)])->assertStatus(422);
 
         $this->as($g)->postJson('/api/weather', ['env' => 'air', 'kind' => 'neige+brouillard'])->assertOk()->assertJsonPath('weather.air', 'neige+brouillard');
         $this->as($g)->postJson('/api/weather', ['env' => 'season', 'kind' => 'hiver'])->assertJsonPath('weather.season', 'hiver')->assertJsonPath('weather.air', 'neige+brouillard');

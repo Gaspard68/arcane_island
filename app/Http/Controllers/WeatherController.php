@@ -29,7 +29,7 @@ class WeatherController extends Controller
         abort_unless($me->isAdmin(), 403, 'Seuls les admins peuvent changer la météo.');
         $data = $request->validate([
             'env' => ['required', 'in:air,eau,espace,season'],
-            'kind' => ['nullable', 'string', 'max:80', 'regex:/^[a-z_]+(\+[a-z_]+)*$/'],
+            'kind' => ['nullable', 'string', 'max:255', 'regex:/^[a-z_]+(\+[a-z_]+)*$/'], // toutes les météos peuvent se combiner
         ]);
         $fields = array_intersect_key(self::current() ?? [], array_flip(self::FIELDS)) + array_fill_keys(self::FIELDS, null);
         $fields[$data['env']] = $data['kind'] ?? null;
