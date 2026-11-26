@@ -4057,7 +4057,8 @@ function wxTick(dt) {
   WX.flash = Math.max(0, WX.flash - dts * 3.5);
   // météores et étoiles filantes
   if (c.met > 0.5) { WX.metT -= dts; if (WX.metT <= 0) { WX.metT = 2.5 + Math.random() * 5; wxMeteor(true); } }
-  if (c.shoot > 0.1) { WX.shootT -= dts * c.shoot; if (WX.shootT <= 0) { WX.shootT = 0.6 + Math.random() * 1.6; wxMeteor(false); } }
+  const shoot = Math.max(c.shoot, env === 'air' && wxSeasonal() ? seasonW(WX.sea || 0, 1) * Math.max(0, nightAmount() * 1.4 - 0.4) * (1 - c.cov) * 0.6 : 0); // étoiles filantes les nuits d'été
+  if (shoot > 0.1) { WX.shootT -= dts * shoot; if (WX.shootT <= 0) { WX.shootT = 0.6 + Math.random() * 1.6; wxMeteor(false); } }
   for (let i = WX.mets.length - 1; i >= 0; i--) { const m = WX.mets[i]; m.t += dts / m.dur; const u = Math.min(1, m.t), hp = m.from.clone().lerp(m.to, u), tail = m.from.clone().lerp(m.to, Math.max(0, u - 0.18));
     const p = m.g.attributes.position; p.setXYZ(0, tail.x, tail.y, tail.z); p.setXYZ(1, hp.x, hp.y, hp.z); p.needsUpdate = true; m.head.position.copy(hp); m.l.material.opacity = m.impact ? 1 : Math.sin(u * Math.PI);
     if (u >= 1) { scene.remove(m.l); scene.remove(m.head); m.g.dispose(); WX.mets.splice(i, 1); if (m.impact) wxCrater(m.to.x, m.to.z); } }
@@ -4084,7 +4085,7 @@ function wxTick(dt) {
       const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; WX.grass.material.color.copy(WX.grass.userData.c0).lerp(SEASON_GRASS_AUT, seasonW(s0, 2) * 0.55).lerp(SEASON_GRASS_WIN, seasonW(s0, 3) * 0.45); }
     if (RELIEF && env === 'air' && RELIEF.material && RELIEF.material.color) { const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; RELIEF.material.color.setRGB(1, 1, 1).lerp(SEASON_GND_SPR, seasonW(s0, 0)).lerp(SEASON_GND_AUT, seasonW(s0, 2)).lerp(SEASON_GND_WIN, seasonW(s0, 3)); }
     // arc-en-ciel : après une averse (une minute), ou pendant une averse au soleil
-    if (env === 'air') { if (c.rain > 0.5) WX.wasRain = true; if (WX.wasRain && c.rain < 0.15) { WX.wasRain = false; WX.rbT = 60; } if (c.rain > 0.3 && c.cov < 0.3) WX.rbT = Math.max(WX.rbT || 0, 2); }
+    if (env === 'air') { if (c.rain > 0.5) WX.wasRain = true; if (WX.wasRain && c.rain < 0.15) { WX.wasRain = false; WX.rbT = 35; } /* l'arc-en-ciel reste 35 secondes après l'averse */ if (c.rain > 0.3 && c.cov < 0.3) WX.rbT = Math.max(WX.rbT || 0, 2); }
     WX.rbT = Math.max(0, (WX.rbT || 0) - rdt);
     { const want = env === 'air' && WX.rbT > 0 && (typeof nightAmount !== 'function' || nightAmount() < 0.5) ? 0.32 * Math.min(1, WX.rbT / 8) : 0; WX.rbA = (WX.rbA || 0) + (want - (WX.rbA || 0)) * Math.min(1, dts * 0.6);
       // arc-en-ciel : un grand arc posé à l'horizon, au-dessus de la mer ; il ne bouge pas, il apparaît et disparaît doucement
