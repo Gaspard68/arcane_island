@@ -12395,7 +12395,7 @@ function refreshHud(force) {
 const mini = $('#mini').getContext('2d');
 /* carte : la mini-carte en haut à droite, et la grande carte (clic sur la mini-carte) qui montre tout ce qu'il y a sur l'île */
 function drawMap(c, s, big) {
-  const k = (s / 2 - 6) / (shapeMax() + 6), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
+  const k = (s / 2 - 6) / Math.max(shapeMax() + 6, W.interior ? 0 : Math.hypot(player.pos.x, player.pos.z) + 4), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
   c.clearRect(0, 0, s, s);
   c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
   c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
@@ -12463,7 +12463,11 @@ window.addEventListener('resize', resize); resize();
 
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
-function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
+/* nager : dans les mondes entourés d'une vraie mer (pas la lave, pas le vide de l'espace ou du ciel), on peut entrer dans l'eau au-delà de la plage */
+const SWIM_Y = -1.5, SWIM_FAR = 40; // dans l'eau jusqu'à la taille
+function canSwim() { if (!W || W.interior) return false; const T = THEMES[W.theme] || {}; return !T.space && !T.water && !T.sky2 && !T.lava; }
+const inSea = (x, z) => canSwim() && Math.hypot(x, z) > edgeAt(x, z) + 4.6;
+function groundAt(x, z) { let h = W && !W.interior && inSea(x, z) ? SWIM_Y : W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
@@ -12512,7 +12516,8 @@ function update(dt) {
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
   if (player.soar && (!canFlyNow() || (W.interior && W.interior !== 'mine'))) soarSet(false);
-  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * speedMult() * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1);
+  const swimming = !player.soar && inSea(player.pos.x, player.pos.z) && (player.jy || 0) < SWIM_Y + 0.4; player.swim = swimming;
+  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * speedMult() * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1) * (swimming ? 0.55 : 1); // on nage plus lentement
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
     if ((IS_TOUCH || !mouse.active) && !fpv) player.rot = Math.atan2(mx, mz);
@@ -12536,12 +12541,12 @@ function update(dt) {
   else if (!player.vy && !player.glide && jy0 > groundAt(player.pos.x, player.pos.z) && jy0 - groundAt(player.pos.x, player.pos.z) < 0.45) player.jy = groundAt(player.pos.x, player.pos.z); /* on descend une pente sans décoller */
   else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
-    else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); }
-      if (player.vy < -13 && !player.glide && !player.dying && S.hp > 0 && !godOn() && !(W && W.depart) && !mgOpen) { S.hp -= 2; sfx('hurt', 0.12); player.hurtFlash = 0.2; dmgNum(player.pos, '-2', '#ff4d5e', 2.4); camShake = Math.max(camShake, 0.2); if (S.hp <= 0) { S.hp = 0; die(); } } // dégâts de chute (tombé de plus de 3 de haut ; un saut normal ne fait rien)
+    else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { if (inSea(player.pos.x, player.pos.z)) { sfx('splash', 0.1); wxKick(player.pos.x, SWIM_Y + 0.6, player.pos.z, 0xdff2ff, 12, 4, 1.6, 10); wxRipple(player.pos.x, -0.72, player.pos.z); } else { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } } // plouf dans l'eau
+      if (player.vy < -13 && !player.glide && !inSea(player.pos.x, player.pos.z) && !player.dying && S.hp > 0 && !godOn() && !(W && W.depart) && !mgOpen) { S.hp -= 2; sfx('hurt', 0.12); player.hurtFlash = 0.2; dmgNum(player.pos, '-2', '#ff4d5e', 2.4); camShake = Math.max(camShake, 0.2); if (S.hp <= 0) { S.hp = 0; die(); } } // dégâts de chute (tombé de plus de 3 de haut ; un saut normal ne fait rien)
       player.jy = gH; player.vy = 0; player.glide = false; } }
   if (jumpHeld && !player.soar) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
-  const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : 3.2); /* 1.84 : on peut marcher sur la plage */
+  const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
   lavaTick(dt); // la lave brûle
   if (player.kbv) { player.pos.addScaledVector(player.kbv, dt); player.kbv.multiplyScalar(Math.pow(0.02, dt)); if (player.kbv.lengthSq() < 0.05) player.kbv = null; } // repoussé par une onde de choc
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
@@ -12563,6 +12568,8 @@ function update(dt) {
   if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : (mountObj.g.userData.dive > 0 ? Math.sin(Math.PI * mountObj.g.userData.dive / 0.5) * 0.4 : 0); /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
   else if (player.soar) { player.flyTilt = true; P.g.rotation.x = moving ? 1.15 : 0.15; P.legL.rotation.x = 0.15; P.legR.rotation.x = 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.armR.rotation.x = moving ? -2.9 : -0.4; P.armL.rotation.x = moving ? 0.3 : -0.4; }
   else if ((player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
+  else if (player.swim) { const sw = time * (moving ? 7 : 2.5); P.armL.rotation.x = -1.2 + Math.sin(sw) * 1.3; P.armR.rotation.x = -1.2 - Math.sin(sw) * 1.3; P.legL.rotation.x = Math.sin(sw * 1.6) * 0.5; P.legR.rotation.x = -Math.sin(sw * 1.6) * 0.5; P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = Math.sin(time * 2) * 0.06; // on nage
+    if (moving && Math.random() < dt * 6) { wxKick(player.pos.x, SWIM_Y + 0.3, player.pos.z, 0xdff2ff, 2, 1.8, 0.8, 9); } if ((player.swimSnd = (player.swimSnd || 0) - dt) <= 0 && moving) { player.swimSnd = 0.7; sfx('splash', 0.3); wxRipple(player.pos.x, -0.72, player.pos.z); } }
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
   if (player.pending) { player.pending.t -= dt; if (player.pending.t <= 0) { const fn = player.pending.fn; player.pending = null; fn(); } }
