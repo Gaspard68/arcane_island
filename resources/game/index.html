@@ -3713,7 +3713,7 @@ function nightTick(dt) {
   // horloge du jeu
   NIGHT.clockT -= dt; if (NIGHT.clockT <= 0) { NIGHT.clockT = 1; const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), isNight = h >= 18 || h < 6;
     const el = $('#clock'), forced = S && S.timeMode;
-    const wk2 = wxKind(), wi = !wxCalm(wk2) ? wxIcon(wk2) + ' ' : ''; if (el) el.textContent = wi + (forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); }
+    const wk2 = wxKind(), wi = (W && wxSeasonal() ? SEASONS[seasonIdx2()][1] : '') + (!wxCalm(wk2) ? wxIcon(wk2) : '') + ' '; if (el) el.textContent = wi + (forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); }
 }
 /* météo réaliste, adaptée au milieu :
    - à la surface : soleil, nuages, pluie (gouttes poussées par le vent, ronds, flaques qui grandissent), orage (éclairs, tonnerre),
@@ -3747,6 +3747,17 @@ const WX_GREY = new THREE.Color(0x8a929c), WX_DARK = new THREE.Color(0x5e646c), 
 function wxEnv() { if (!W || W.interior) return null; const T = THEMES[W.theme] || {}; return T.water ? 'eau' : T.space ? 'espace' : 'air'; }
 const wxOk = () => !!wxEnv();
 function wxClimate(env) {
+  const cl = wxClimate0(env); if (env !== 'air') return cl;
+  const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || '');
+  if (/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k) || T.lava || /volcan|lave|enfer|cendre/.test(k)) return cl;
+  const si = seasonIdx2(); // la météo automatique suit la saison
+  if (si === 3) { cl.neige = (cl.neige || 0) + 3; if (cl.pluie) cl.pluie *= 0.4; if (cl.orage) cl.orage *= 0.2; }
+  else if (si === 1) { cl.soleil = (cl.soleil || 0) + 2; if (cl.neige) cl.neige *= 0.1; }
+  else if (si === 2) { cl.pluie = (cl.pluie || 0) + 1; cl.brouillard = (cl.brouillard || 0) + 1; }
+  else { cl.pluie = (cl.pluie || 0) + 1; if (cl.neige) cl.neige *= 0.5; }
+  return cl;
+}
+function wxClimate0(env) {
   if (env === 'eau') return {calme: 4, courant: 3, trouble: 2, tempete_mer: 1, neige_marine: 2};
   if (env === 'espace') return {calme_espace: 4, meteores: 2, tempete_solaire: 1.5, poussiere: 2, etoiles_filantes: 2};
   const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || '');
@@ -3900,11 +3911,32 @@ function wxPrint(x, y, z) {
   const f = WX.prints[WX.pi = (WX.pi + 1) % WX.prints.length], side = WX.pi % 2 ? 0.22 : -0.22, r = player.rot;
   f.m.position.set(x + Math.cos(r) * side, y, z - Math.sin(r) * side); f.m.rotation.y = r; f.m.visible = true; f.age = 0;
 }
+/* saisons : printemps, été, automne, hiver. Elles suivent l'heure du jeu (1 h de jeu = 5 min réelles) : chaque saison dure 3 jours du jeu,
+   soit 6 heures réelles, et une année du jeu dure 1 jour réel. Chaque arbre change à son rythme (décalé des autres) : fleurs roses et vert tendre
+   au printemps, feuilles jaunes, orange et rouges en automne, arbres presque nus en hiver (les sapins restent verts), herbe et sol qui changent aussi.
+   Commande /saison printemps|ete|automne|hiver|auto, ou boutons du panneau Météo et du panneau Commandes. */
+const SEASONS = [['printemps', '🌸', 'Printemps'], ['ete', '🌞', 'Été'], ['automne', '🍂', 'Automne'], ['hiver', '❄️', 'Hiver']], SEASON_MS = 3 * DAY_MS;
+const SEASON_AUT = [0xe8b030, 0xe07a2a, 0xc0392b, 0xd9a441, 0xb85a1e].map(c => new THREE.Color(c)), SEASON_PINK = new THREE.Color(0xffb3d1), SEASON_FRESH = new THREE.Color(0x8fe86a), SEASON_EVER = new THREE.Color(0x24483a), SEASON_BARE = new THREE.Color(0x8a7a52);
+const SEASON_GRASS_AUT = new THREE.Color(0xc8a64a), SEASON_GRASS_WIN = new THREE.Color(0x8a9a80), SEASON_GND_AUT = new THREE.Color(1, 0.9, 0.72), SEASON_GND_WIN = new THREE.Color(0.9, 0.94, 1), SEASON_GND_SPR = new THREE.Color(0.95, 1, 0.9);
+const seasonAuto = () => (Date.now() / SEASON_MS) % 4; // 0 → 1 printemps, 1 → 2 été, 2 → 3 automne, 3 → 4 hiver
+const seasonForced = () => SEASONS.findIndex(x => S && x[0] === S.season);
+const seasonTarget = () => { const i = seasonForced(); return i >= 0 ? i + 0.5 : seasonAuto(); };
+const seasonCirc = (a, b) => { const d = ((a - b) % 4 + 4) % 4; return Math.min(d, 4 - d); };
+const seasonW = (s, k) => Math.max(0, 1 - seasonCirc(s, k + 0.5)); // poids de la saison k (1 au milieu de la saison, 0,5 à la frontière)
+const seasonIdx = () => Math.floor((((WX.sea != null ? WX.sea : seasonTarget()) % 4) + 4) % 4);
+function setSeason(k) {
+  if (!S) return; S.season = SEASONS.some(x => x[0] === k) ? k : null; persist(); NIGHT.clockT = 0;
+  const f = SEASONS[seasonIdx2()]; toast(S.season ? `Saison : ${f[1]} ${f[2]} (les arbres changent petit à petit)` : `Saisons automatiques : ${f[1]} ${f[2]} en ce moment (une saison = 3 jours du jeu = 6 h réelles)`, '#c9f0a0');
+}
+// pas de saisons dans les déserts, les volcans, sous l'eau, dans l'espace ni dans les intérieurs
+function wxSeasonal() { if (wxEnv() !== 'air') return false; if (WX.seaW === worldId) return WX.seaOK; const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''); WX.seaW = worldId; return (WX.seaOK = !(/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k) || T.lava || /volcan|lave|enfer|cendre/.test(k))); }
+const seasonIdx2 = () => Math.floor(((seasonTarget() % 4) + 4) % 4);
 function wxSnd(name, every, k) { WX.sndT[name] = (WX.sndT[name] || 0) - k; if (WX.sndT[name] <= 0) { WX.sndT[name] = every * (0.7 + Math.random() * 0.6); sfx(name, 0.5); } }
 function wxTick(dt) {
   const env = wxEnv(), kind = wxKind(), tp = kind ? wxParams(kind) : {}, snap = WX.world !== worldId, c = WX.c;
-  if (snap) { WX.world = worldId; WX.windA = Math.random() * Math.PI * 2; WX.flash = 0; WX.layer = null; WX.puddles = null; WX.trees = null; WX.kst = null; WX.grass = undefined; if (WX.prints) WX.prints.forEach(f => { f.m.visible = false; }); WX.craters = []; for (const k in WX.acc) WX.acc[k] = 0; WX.mets.forEach(m => { scene.remove(m.l); scene.remove(m.head); }); WX.mets = []; }
+  if (snap) { WX.world = worldId; WX.windA = Math.random() * Math.PI * 2; WX.flash = 0; WX.layer = null; WX.puddles = null; WX.trees = null; WX.kst = null; WX.grass = undefined; WX.rbT = 0; WX.rbA = 0; WX.wasRain = false; if (WX.prints) WX.prints.forEach(f => { f.m.visible = false; }); WX.craters = []; for (const k in WX.acc) WX.acc[k] = 0; WX.mets.forEach(m => { scene.remove(m.l); scene.remove(m.head); }); WX.mets = []; }
   for (const k of WX_F) { const t = tp[k] || 0; c[k] = snap ? t : c[k] + (t - c[k]) * Math.min(1, dt * 0.35); }
+  { const tg = seasonTarget(); if (snap || WX.sea == null) WX.sea = tg; else { let d = ((tg - WX.sea) % 4 + 6) % 4 - 2; WX.sea = (WX.sea + Math.sign(d) * Math.min(Math.abs(d), Math.min(dt, 0.1) * 0.05) + 4) % 4; } } // un changement de saison prend ~20 s
   const px = player.pos.x, pz = player.pos.z, wind = c.wind * 6, wx = Math.cos(WX.windA) * wind, wz = Math.sin(WX.windA) * wind, by = (player.jy || 0), dts = Math.min(dt, 0.1);
   // pluie
   if (c.rain > 0.02 && !WX.rain) wxMakeRain();
@@ -3965,7 +3997,9 @@ function wxTick(dt) {
     if (WX.layer) { const L2 = WX.layer, y = lay * (env === 'air' ? 0.32 : 0.12); L2.u.value = Math.min(1, lay * 1.6); L2.m.visible = L2.m2.visible = lay > 0.002; L2.m.material.opacity = 0.35 + 0.65 * Math.min(1, lay * 1.4); L2.m.position.y = L2.m2.position.y = y; } // la neige s'ajoute par-dessus le sol : d'abord une fine pellicule, puis une couche qui s'épaissit
     // l'herbe s'enfonce dans la neige
     if (WX.grass === undefined) WX.grass = worldGroup.children.find(o => o.isInstancedMesh && o.geometry && o.geometry.type === 'ConeGeometry') || null;
-    if (WX.grass) { if (WX.grass.userData.y0 == null) WX.grass.userData.y0 = WX.grass.position.y; WX.grass.position.y = WX.grass.userData.y0 - (env === 'air' ? A.snow * 0.45 : 0); }
+    if (WX.grass) { if (WX.grass.userData.y0 == null) { WX.grass.userData.y0 = WX.grass.position.y; WX.grass.userData.c0 = WX.grass.material.color.clone(); } WX.grass.position.y = WX.grass.userData.y0 - (env === 'air' ? A.snow * 0.45 : 0);
+      const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; WX.grass.material.color.copy(WX.grass.userData.c0).lerp(SEASON_GRASS_AUT, seasonW(s0, 2) * 0.55).lerp(SEASON_GRASS_WIN, seasonW(s0, 3) * 0.45); }
+    if (RELIEF && env === 'air' && RELIEF.material && RELIEF.material.color) { const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; RELIEF.material.color.setRGB(1, 1, 1).lerp(SEASON_GND_SPR, seasonW(s0, 0)).lerp(SEASON_GND_AUT, seasonW(s0, 2)).lerp(SEASON_GND_WIN, seasonW(s0, 3)); }
     // arc-en-ciel : après une averse (une minute), ou pendant une averse au soleil
     if (env === 'air') { if (c.rain > 0.5) WX.wasRain = true; if (WX.wasRain && c.rain < 0.15) { WX.wasRain = false; WX.rbT = 60; } if (c.rain > 0.3 && c.cov < 0.3) WX.rbT = Math.max(WX.rbT || 0, 2); }
     WX.rbT = Math.max(0, (WX.rbT || 0) - rdt);
@@ -3991,19 +4025,29 @@ function wxTick(dt) {
     for (const t of WX.trees) { const h = t.h, o = h.obj; if (!o.parent) continue;
       if (h.kind === 'bois' && !(h.shake > 0)) { o.rotation.z = (h.rz || 0) + Math.sin(time * 1.6 + t.ph) * sw + Math.sin(time * 4.1 + t.ph * 3) * sw * 0.25 * c.storm; o.rotation.x = Math.sin(time * 1.1 + t.ph * 1.7) * sw * 0.6; }
       const amt = Math.max(0, Math.min(1, (so - t.th) / 0.45));
-      // la neige blanchit petit à petit tout ce qui est vert (feuillage), jamais le tronc ; les rochers blanchissent un peu
-      if (amt > 0.001 || (t.mats && t.last > 0)) {
+      // saisons et neige : le feuillage change de couleur (chaque arbre à son rythme), jamais le tronc ; les rochers blanchissent sous la neige
+      const deco = h.kind === 'bois' && wxSeasonal();
+      if (deco || amt > 0.001 || (t.mats && t.last !== 0)) {
         if (!t.mats) { t.mats = []; o.traverse(m => { if (!m.isMesh || !m.material || Array.isArray(m.material) || !m.material.color) return; const hs = {}; m.material.color.getHSL(hs);
           if (h.kind === 'bois' && hs.h > 0.015 && hs.h < 0.15 && hs.s > 0.2 && hs.l < 0.5) return; // tronc et branches (brun)
-          const mat = m.material.clone(); m.material = mat; t.mats.push({mat, base: mat.color.clone()}); }); t.last = -1; }
-        const k = h.kind === 'bois' ? amt * 0.93 : amt * 0.55;
-        if (Math.abs(k - t.last) > 0.004) { t.last = k; for (const q of t.mats) q.mat.color.copy(q.base).lerp(WX_SNOWCOL, k); }
+          if (m.geometry && m.geometry.type === 'ConeGeometry') t.ever = true; // sapin : reste vert en hiver
+          const mat = m.material.clone(); m.material = mat; t.mats.push({mat, base: mat.color.clone(), m, s0: m.scale.clone()}); });
+          t.last = -1; t.so = (Math.random() - 0.5) * 0.6; t.bl = !t.ever && Math.random() < 0.4; t.ac = SEASON_AUT[Math.floor(Math.random() * SEASON_AUT.length)]; }
+        const ls = (WX.sea || 0) + (t.so || 0), sOK = wxSeasonal(), w = k2 => h.kind === 'bois' && sOK ? seasonW(ls, k2) : 0, wsp = w(0), wau = w(2), wwi = w(3);
+        const key = Math.round(ls * 60) + '|' + Math.round(amt * 150);
+        if (key !== t.last) { t.last = key;
+          for (const q of t.mats) { const col = q.mat.color.copy(q.base);
+            if (wsp) col.lerp(t.bl ? SEASON_PINK : SEASON_FRESH, wsp * (t.bl ? 0.6 : 0.3));
+            if (wau) col.lerp(t.ac, wau * (t.ever ? 0.12 : 0.88));
+            if (wwi) col.lerp(t.ever ? SEASON_EVER : SEASON_BARE, wwi * (t.ever ? 0.3 : 0.45));
+            col.lerp(WX_SNOWCOL, amt * 0.93); // la pierre blanchit autant que les feuilles
+            if (h.kind === 'bois' && !t.ever) q.m.scale.copy(q.s0).multiplyScalar(1 - 0.55 * wwi + 0.08 * wsp); } } // feuilles qui tombent en hiver, bourgeons au printemps
       }
     } }
   // particules d'ambiance selon le monde : sable qui vole, feuilles qui tombent, braises, poussière de la mine
   { const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''), trees = WX.trees.filter(t => t.h.kind === 'bois').length;
     const dry = env === 'air' && /desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k), hot = env === 'air' && (T.lava || /volcan|lave|enfer|cendre/.test(k));
-    WX.amb = {sable: dry ? 0.25 + c.wind * 0.9 : 0, feuilles: env === 'air' && trees > 6 && c.snow < 0.3 ? 0.12 + c.wind * 0.5 : 0, braises: hot ? 0.6 : 0, mine: W.interior === 'mine' ? 0.6 : 0}; }
+    WX.amb = {sable: dry ? 0.25 + c.wind * 0.9 : 0, feuilles: env === 'air' && trees > 6 && c.snow < 0.3 ? 0.12 + c.wind * 0.5 + seasonW(WX.sea || 0, 2) * 0.7 : 0, braises: hot ? 0.6 : 0, mine: W.interior === 'mine' ? 0.6 : 0}; }
   // bruitages d'ambiance
   if (c.snow > 0.4) wxSnd('windHowl', 4.5, dts);
   if (c.fog > 0.7 && env === 'air') wxSnd('foghorn', 26, dts);
@@ -9625,6 +9669,7 @@ function runCommand(raw) {
   else if (c === '/maisontout') { if (ok()) { const o = houseOwned(); Object.entries(HOUSE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ec:${k}:${col}`] = 2)); Object.entries(INSIDE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ic:${k}:${col}`] = 2)); Object.keys(HOUSE_DECOS).forEach(k => o['d:' + k] = 2); ROOM_ORDER.forEach(r => Object.keys(ROOMS[r].furn).forEach(k => o[`f:${r}:${k}`] = 2)); persist(); log('Maison : toutes les couleurs, décorations et meubles sont débloqués.', '#7ee0a1'); if (panelOpen) renderPanel(); } return; }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
   else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
+  else if (c === '/saison' || c === '/saisons') { const k = norm(rest).split(' ')[0]; if (!k) { openPanel('meteo'); return; } if (k === 'auto' || k === 'automatique') { setSeason(null); } else { const f = SEASONS.find(x => norm(x[0]) === k || norm(x[2]) === k || norm(x[0]).startsWith(k)); if (!f) { log('Saisons : printemps, ete, automne, hiver, auto', '#ff9a8b'); return; } setSeason(f[0]); } if (panelOpen === 'cmds' || panelOpen === 'meteo') renderPanel(); return; }
   else if (c === '/meteo' || c === '/météo') { // /meteo neige · /meteo neige+brouillard · /meteo soleil pluie · /meteo auto
     const words = norm(rest).split(/[\s+,&]+/).filter(w => w && w !== 'et' && w !== 'avec'); if (!words.length) { openPanel('meteo'); return; }
     const L = WX_ENV[wxEnv() || 'air'].list, pick = w => L.find(x => norm(x[0]) === w || norm(x[2]) === w || norm(x[2]).startsWith(w) || norm(x[0]).startsWith(w)), found = words.map(pick);
@@ -10814,6 +10859,9 @@ function renderPanel() {
     const env = wxEnv(), E = WX_ENV[env || 'air'], cur = wxKind(), sel = wxSel(env || 'air') || 'auto', where = env === 'eau' ? 'sous l’eau' : env === 'espace' ? 'dans l’espace' : 'à la surface';
     h += `<div class="item"><b>${env ? `En ce moment : ${wxIcon(cur)} ${wxName(cur)}` : 'Pas de météo dans les intérieurs'}</b><small>${env ? (sel === 'auto' ? `Automatique : le temps change toutes les 6 minutes selon le climat du monde, le même pour tous les joueurs.` : 'Tu as choisi cette météo : elle reste jusqu’à ce que tu remettes « Automatique ».') + ` Choix ${where} (la surface, le fond de la mer et l’espace ont chacun leur météo). La neige, les flaques, la vase et la poussière s’installent petit à petit.` : 'Sors pour voir la météo. Ton choix s’appliquera dehors.'}</small></div>`;
     h += `<div class="row" style="flex-wrap:wrap;gap:8px">${E.list.map(([k, ic, nm]) => `<button class="btn ${sel === k ? 'green' : 'alt'}" data-act="meteo" data-k="${k}" aria-pressed="${sel === k}">${ic} ${nm}</button>`).join('')}</div>`;
+    { const fs = S && S.season, cur2 = SEASONS[seasonIdx2()];
+      h += `<div class="item"><b>Saison : ${cur2[1]} ${cur2[2]}${fs ? ' (choisie)' : ''}</b><small>${fs ? 'Elle reste jusqu’à ce que tu remettes « Automatique ».' : 'Automatique : chaque saison dure 3 jours du jeu (6 heures réelles), une année du jeu = 1 jour réel.'} Les arbres changent chacun à leur rythme : fleurs au printemps, feuilles jaunes et rouges en automne, arbres nus en hiver. Commande : /saison automne</small>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn ${!fs ? 'green' : 'alt'}" data-act="saison" data-k="auto" aria-pressed="${!fs}">🔄 Automatique</button>${SEASONS.map(([k, ic, nm]) => `<button class="btn ${fs === k ? 'green' : 'alt'}" data-act="saison" data-k="${k}" aria-pressed="${fs === k}">${ic} ${nm}</button>`).join('')}</div></div>`; }
     h += `<div class="item"><b>Combiner des météos</b><small>Tape par exemple <b>/meteo ${WX_COMBOS[env || 'air'][0]}</b> dans le chat (mets un + ou un espace entre les météos).</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${WX_COMBOS[env || 'air'].map(k => `<button class="btn ${sel === k ? 'green' : 'alt'}" data-act="meteo" data-k="${k}" aria-pressed="${sel === k}">${wxIcon(k)} ${wxName(k)}</button>`).join('')}</div></div>`;
   } else if (panelOpen === 'sanctrent') {
     title.textContent = 'Louer le Sanctuaire';
@@ -10953,6 +11001,7 @@ function renderPanel() {
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
+    h += sec('Saisons', [c('🔄 Automatique', '/saison auto', 0, !S.season ? 'on' : '')].concat(SEASONS.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/saison ' + k, 0, S.season === k ? 'on' : ''))), `Saison : ${SEASONS[seasonIdx2()][1]} ${SEASONS[seasonIdx2()][2]}${S.season ? ' (choisie)' : ' (automatique : 3 jours du jeu = 6 h réelles par saison)'}.`);
     { const env = wxEnv(), sel = wxSel(env || 'air') || 'auto'; h += sec('Météo', WX_ENV[env || 'air'].list.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/meteo ' + k, 0, sel === k ? 'on' : '')).concat(WX_COMBOS[env || 'air'].map(k => c(`${wxIcon(k)} ${wxName(k)}`, '/meteo ' + k, 0, sel === k ? 'on' : ''))), `Météo actuelle : ${env ? `${wxIcon(wxKind())} ${wxName(wxKind())}` : 'aucune ici'}${sel !== 'auto' ? ' (choisie)' : ' (automatique, la même pour tous les joueurs)'}. Les boutons changent sous l’eau et dans l’espace. Combine avec /meteo neige+brouillard. Tu peux aussi toucher l’horloge.`); }
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
@@ -11253,6 +11302,7 @@ function panelAct(b) {
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'sndt') { soundTest(b.dataset.k); return; }
   else if (a === 'meteo') { setWeather(b.dataset.k); renderPanel(); return; }
+  else if (a === 'saison') { setSeason(b.dataset.k === 'auto' ? null : b.dataset.k); renderPanel(); return; }
   else if (a === 'sndout') { AU.out = b.dataset.k; audioSave(); audioReset(); audioUnlock(); toast('Sortie du son changée', '#7ee0a1'); setTimeout(() => renderPanel(), 600); return; }
   else if (a === 'autest') { audioUnlock(); if (AU.mute) { AU.mute = false; audioSave(); } setTimeout(() => renderPanel(), 700); sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
