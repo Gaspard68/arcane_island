@@ -407,6 +407,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button class="btn violet" id="bSpawn" style="display:none" title="Admins : faire apparaître des monstres, une tornade, un éclair…">✨ Apparaître</button>
       <button class="btn alt" data-open="account">Compte</button>
       <button class="btn alt" data-open="defis">Défis du jour</button>
+      <button class="btn alt" data-open="poissons">Poissons</button>
       <button class="btn alt" data-open="help">Aide</button>
       <button class="btn green" id="bMp">Multijoueur (P)</button>
       <button class="btn alt" id="bView">1re personne (V)</button>
@@ -544,7 +545,7 @@ setInterval(touchLayout, 1000);
    DONNÉES DU JEU
    ========================================================= */
 const WEAPONS = {
-  pioche:{name:'Pioche',type:'melee',icon:'pick',dmg:8,range:2.6,arc:1.6,cd:0.55,color:0x9aa0ad,uni:'all',price:40},
+  pioche:{name:'Pioche',type:'melee',icon:'pick',dmg:8,range:2.6,arc:1.6,cd:0.55,color:0x9aa0ad,uni:'all',price:40},canne:{name:'Canne à pêche',type:'melee',icon:'rod',dmg:3,range:2.2,arc:1.2,cd:0.6,color:0x8b5a2b,uni:'all',price:60,fish:true},
   pelle:{name:'Pelle',type:'melee',icon:'shovel',dmg:6,range:2.4,arc:1.4,cd:0.6,color:0xa8aeb8,uni:'all',price:60},
   epee:{name:'Épée de fer',type:'melee',icon:'sword',dmg:14,range:2.8,arc:2.0,cd:0.42,color:0xd5dbe5,uni:'origine',price:0},
   hache:{name:'Hache de bûcheron',type:'melee',icon:'axe',dmg:24,range:2.6,arc:1.8,cd:0.75,color:0x9b7653,uni:'origine',price:120},
@@ -1491,6 +1492,7 @@ Object.assign(MINIGAMES, {
 const isRanged = w => w.type === 'bow' || w.type === 'boomerang' || w.type === 'bomb';
 const ICONS = {
   disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"/>',
+  rod:'<path d="M4 20L18 4"/><path d="M18 4c2 4 2 9 0 13"/><circle cx="18" cy="19" r="1.6"/>',
   shovel:'<path d="M4 20l9-9"/><path d="M3 21l2-2"/><path d="M13 11l2-2"/><path d="M14 6l4 4 3-3-4-4z"/>',
   pick:'<path d="M4 20L16 8"/><path d="M10 4c5 0 9 2 11 6"/><path d="M10 4c2 4 4 8 4 12"/>',
   sword:'<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>',
@@ -1989,6 +1991,11 @@ function makeWeaponMesh(id) {
     [[-0.12, -0.18, 0xf2f2f2], [0, 0, 0x1d1d28], [0.12, 0.18, 0x8b1a1a]].forEach(([dx, rz2, hc]) => { const sw = new THREE.Group(); sw.rotation.z = rz2; sw.position.x = dx; g.add(sw);
       const hd = CYL(0.04, 0.045, 0.32, hc, 6); hd.position.y = 0.05; sw.add(hd); const gd = B(0.16, 0.04, 0.16, 0xffc933); gd.position.y = 0.23; sw.add(gd);
       const bl = B(0.05, 1.25, 0.02, 0xe8ecf4, {shininess: 120}); bl.position.y = 0.88; sw.add(bl); });
+  } else if (w.icon === 'rod') { // 2.143 : canne à pêche
+    ud.kind = 'axe'; ud.rest = 0.6; ud.strike = 1.5; g.position.y = -0.15;
+    add(CYL(0.05, 0.055, 0.45, leather, 7), 0, 0.2, 0); add(CYL(0.022, 0.035, 1.9, w.color, 6), 0, 1.35, 0);
+    const reel = add(CYL(0.09, 0.09, 0.08, 0x9aa0ad, 10), 0.08, 0.5, 0); reel.rotation.z = Math.PI / 2;
+    add(SPH(0.03, 0xffffff, null, 6, 4), 0, 2.3, 0);
   } else if (w.icon === 'pick') {
     ud.fwd = g; ud.kind = 'axe'; ud.rest = 0.95; ud.strike = 2.45; g.position.y = -0.15;
     add(CYL(0.04, 0.045, 1.4, leather, 7), 0, 0.55, 0);
@@ -10732,6 +10739,7 @@ function runCommand(raw) {
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
   else if (c === '/defis' || c === '/defi') { openPanel('defis'); }
+  else if (c === '/poissons' || c === '/peche') { openPanel('poissons'); }
   else if (c === '/dore') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } const e = nearestEnemy(60); if (!e || !goldOk(e)) { log('Aucun monstre proche à dorer', '#ff9a8b'); return; } goldStart(e, Math.floor(srvNow() / GOLD.ms)); }
   else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); }
   else if (c === '/aide' || c === '/help') {
@@ -10744,6 +10752,7 @@ function runCommand(raw) {
     L('/compte (et relier un email pour retrouver ton compte) · /reinitialiser (avec confirmation) · P : Multijoueur (amis, sessions, tchat, arène)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
+    L('🎣 Pêche (/poissons, menu → Poissons) : canne à pêche à la forge, vise l’eau et attaque, puis appuie quand le trait est dans le vert ; 48 poissons à collectionner, à vendre ou à cuisiner (bonus 5 min)');
     L('🎯 /defis (menu → Défis du jour) : 3 défis par jour, les mêmes pour tous ; série de 7 jours = grand coffre (25 000 $, arme parfaite, 3 fois plus de monstres dorés pendant 1 h)');
     L('📖 Carnet de chasse (/monstres) : bats un monstre pour découvrir sa carte, ★ à 10, 50 et 200 victoires (+5 / +10 / +15 % de dégâts contre lui), univers complet = argent + titre affiché en multijoueur');
     L('✨ Monstres dorés : très rares (1 chance sur 300 toutes les 2 min par monstre), ils s’enfuient au bout de 2 min ; grosse récompense, carte dorée dans le carnet, et une monture dorée si tu leur fais un câlin');
@@ -10800,6 +10809,8 @@ function attack() {
   if (TUTO.on) TUTO.atk = true;
   if (player.soar && player.riding && mountObj && mountObj.def.fly) { airAttack(); return; } // 2.22 : en vol, la monture attaque du ciel
   const id = curWeaponId(), w = WEAPONS[id];
+  if (FISH.st) { fishPress(); return; }
+  if (w.fish && !player.riding) { if (fishCast()) return; toast('Approche-toi de l’eau et vise-la pour lancer ta ligne', '#9fdcff'); player.atkCd = 0.5; return; }
   if (w.disc && DISC.out) { discReturn(); player.atkCd = 0.3; return; }
   if (w.type === 'book' && W.arena) { toast('Le Grimoire du Néant ne fonctionne pas dans l’Arène', '#ff9a8b'); player.atkCd = 0.8; return; }
   if ((IS_TOUCH || !mouse.active) && !fpv) { const t = nearestEnemy(9); if (t) player.rot = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z); }
@@ -11062,6 +11073,7 @@ function hitEnemy(e, w, wid, dir, mult, flat) {
     d *= saiyanMult(); // transformation de Goku / Vegeta
     if (mult) d *= mult; // ex. disque : +10 % par rebond
     if (flat) d += flat * saiyanMult(); // ex. disque qui tourne autour d'un animal : +15 à chaque coup (× la transformation)
+    if (cookOn('force')) d *= 1.25; // plat cuisiné : +25 % de dégâts
     d *= 1 + huntBonus(huntKey(e)); // carnet de chasse : +5 / +10 / +15 % contre un monstre souvent vaincu
     if (ench === 'ionique') d *= 1.7;
     if (ench === 'arcanique') d *= 1.6;
@@ -11180,6 +11192,7 @@ function mineOre(o) {
   if (o.hits >= need) {
     let n = mfx().ore || 1; const cw = WEAPONS[curWeaponId()];
     if (cw && cw.lucky && Math.random() < FORGE_LUCK) { n *= 2; dmgNum(o.pos, '★ Chance !', '#ffc933', 2.8); } // arme forgée parfaite : 25 % de chance de minerais en double
+    if (cookOn('minerai')) n *= 2;
     S.ores[o.ore] = (S.ores[o.ore] || 0) + n; dailyEv('ore', n); o.hits = 0; o.respawn = 5; o.g.visible = false; mpBreak('o', oreNodes.indexOf(o), o.ore); // réapparaît en 5 s (avant 15 s)
     dmgNum(o.pos, `+${n} ${ORES[o.ore].name}`, '#8fe3ff', 2);
   }
@@ -12110,6 +12123,9 @@ function renderPanel() {
     title.textContent = 'Aide : toutes les commandes';
     h += `<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
     h += `<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('');
+  } else if (panelOpen === 'poissons') {
+    title.textContent = '🎣 Poissons';
+    h += fishHtml();
   } else if (panelOpen === 'defis') {
     title.textContent = '🎯 Défis du jour';
     h += dailyHtml();
@@ -12342,6 +12358,7 @@ function renderPanel() {
     <div class="item"><b>Relâcher et Sanctuaire</b><small>Dans l’écurie, choisissez une monture puis « Relâcher… ». Si tu loues le Sanctuaire des Montures (25 $ par heure de jeu, 1 h = 5 min réelles ; gardien près du portail de la Base ou /louer) ou si tu es VIP (gratuit et illimité), tu peux l’y envoyer : elle vit avec les autres et reste apprivoisée (touche E près d’elle pour la reprendre). À la fin de la location, tu reviens à la Base et tes montures t’attendent au Sanctuaire. Sinon, elle retourne dans son monde d’origine et redevient sauvage.</small></div>
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
+    <div class="item"><b>🎣 Pêche</b><small>Achète une canne à pêche à la forge (outils, 60 $). Prends-la en main, mets-toi au bord de l’eau, vise l’eau et attaque pour lancer ta ligne. Ne bouge plus. Quand ça mord, une barre apparaît : appuie quand le trait est dans la zone verte (jaune = poisson parfait). 48 poissons (commun, rare, épique, légendaire, et parfois doré ✨) : chaque univers a les siens. Menu → Poissons (ou /poissons) : ta collection, vendre au marchand, ou cuisiner sur l’île Base ou une île principale pour un bonus de 5 minutes.</small></div>
     <div class="item"><b>🎯 Défis du jour</b><small>Menu → Défis du jour (ou /defis). Trois défis par jour, les mêmes pour tous et adaptés à ton niveau (monstres, minerais, arbres, câlins, mini-jeux, trésors, mini-boss, carnet). Ils changent à minuit. Réussis-en au moins un chaque jour pour faire avancer ta série : le 7e jour, grand coffre avec 25 000 $, une arme parfaite et plus de monstres dorés pendant 1 heure.</small></div>
     <div class="item"><b>📖 Carnet de chasse</b><small>Aide → Voir les monstres (ou /monstres). Un monstre jamais vaincu est une silhouette « ??? » avec un indice sur son monde ; bats-le pour découvrir sa carte. Les monstres trouvés sont en haut. Étoiles à 10, 50 et 200 victoires : +5, +10, +15 % de dégâts contre lui. Découvre tous les monstres d’un univers pour gagner de l’argent et un titre que les autres voient en multijoueur.</small></div>
     <div class="item"><b>✨ Monstres dorés</b><small>Très rares : un monstre peut devenir doré et brillant (le même pour toute la session multijoueur). Il a deux fois plus de vie et s’enfuit au bout de 2 minutes. Bats-le pour beaucoup d’argent, des potions, des minerais et une carte dorée dans le carnet, ou fais-lui un câlin pour une monture dorée.</small></div>
@@ -12371,6 +12388,103 @@ function bestiMake(k) {
   if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
   return makeCreature(ENEMIES[k]);
 }
+/* ===== 2.143 : la pêche — canne (forge), lancer au bord de l'eau, ferrer au bon moment, 48 poissons, collection, vente, cuisine ===== */
+const FISH_RAR = {c: ['Commun', '#7a8aa8', 60, 0.7, 0.26, [0.3, 2.5]], r: ['Rare', '#2f6fd8', 250, 1.05, 0.2, [1, 5]], e: ['Épique', '#8a3ad8', 1200, 1.45, 0.14, [3, 14]], l: ['Légendaire', '#d98a00', 6000, 1.9, 0.1, [8, 40]]};
+const FISH_UNI = {origine: ['Gardon doré', 'Truite arc-en-ciel'], abyssal: ['Poisson-lanterne nain', 'Baudroie des abysses'], sable: ['Poisson-chat des oasis', 'Anguille des sables'], celeste: ['Poisson-nuage', 'Carpe des vents'], cosmos: ['Poisson-étoile', 'Raie nébuleuse'], sucre: ['Poisson-guimauve', 'Truite caramel'], jungle: ['Piranha vert', 'Arapaïma tacheté'], glace: ['Morue des glaces', 'Omble polaire'], ombre: ['Poisson fantôme', 'Silure des ténèbres'], pirate: ['Sardine des pirates', 'Espadon corsaire'], fee: ['Poisson-papillon', 'Carpe enchantée'], dino: ['Cœlacanthe', 'Dunkléostée junior'], meca: ['Poisson-boulon', 'Carpe à ressort'], enfer: ['Poisson-lave', 'Salamandre des braises'], olympe: ['Bar d’Athéna', 'Daurade de Poséidon'], nippon: ['Carpe koï', 'Fugu impérial'], micro: ['Têtard géant', 'Épinoche de flaque'], western: ['Poisson-chat du canyon', 'Brochet du saloon'], jouets: ['Poisson en plastique', 'Canard de bain doré'], info: ['Poisson-pixel', 'Bug aquatique'], arcane: ['Poisson-rune', 'Carpe arcanique']};
+const FISH_DB = {}; Object.entries(FISH_UNI).forEach(([u, [cn, rn]]) => { FISH_DB[u + '_c'] = {name: cn, rar: 'c', uni: u}; FISH_DB[u + '_r'] = {name: rn, rar: 'r', uni: u}; });
+[['poissonlune', 'Poisson-lune géant'], ['espadon', 'Espadon royal'], ['raieelec', 'Raie électrique'], ['anguillearg', 'Anguille d’argent']].forEach(([k, n]) => FISH_DB[k] = {name: n, rar: 'e', uni: null});
+[['leviathan_mini', 'Léviathan miniature'], ['carpeceleste', 'Carpe céleste légendaire']].forEach(([k, n]) => FISH_DB[k] = {name: n, rar: 'l', uni: null});
+const FISH = {st: null, t: 0, wait: 0, bob: null, line: null, x: 0, z: 0, y: -0.9, px: 0, pz: 0, game: null, el: null};
+const cookOn = k => !!(S && S.cook && S.cook.k === k && S.cook.until > srvNow());
+const COOK = {c: ['soin', '❤️ +30 % de vie tout de suite'], r: ['vite', '👟 +20 % de vitesse pendant 5 min'], e: ['force', '⚔️ +25 % de dégâts pendant 5 min'], l: ['minerai', '⛏️ minerais en double pendant 5 min']};
+function fishWaterAt(x, z) { if (!W) return false; if (W.interior) return W.interior === 'mine' && typeof inMineLake === 'function' && inMineLake(x, z); return Math.hypot(x, z) > edgeAt(x, z) + 0.6; }
+function fishCast() {
+  if (player.swim) return false; const dir = player.rot; let px = 0, pz = 0, ok = false;
+  for (const d of [2.5, 3.5, 4.5, 5.5, 6.5, 7.5]) { px = player.pos.x + Math.sin(dir) * d; pz = player.pos.z + Math.cos(dir) * d; if (fishWaterAt(px, pz)) { ok = true; break; } }
+  if (!ok) return false;
+  FISH.y = W.interior ? -0.5 : (typeof sea !== 'undefined' && sea && sea.position ? sea.position.y : -0.9) + 0.06;
+  const bob = new THREE.Group(); const top = SPH(0.13, 0xff3b3b, {basic: true}, 10, 8); top.position.y = 0.08; bob.add(top); const bot = SPH(0.13, 0xffffff, {basic: true}, 10, 8); bot.position.y = -0.05; bob.add(bot);
+  bob.position.set(px, FISH.y, pz); worldGroup.add(bob); bob.userData.noRelief = true;
+  const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), line = new THREE.Line(lg, new THREE.LineBasicMaterial({color: 0xf4f4f4})); worldGroup.add(line);
+  Object.assign(FISH, {st: 'wait', t: 0, wait: 2 + Math.random() * 5, bob, line, x: px, z: pz, px: player.pos.x, pz: player.pos.z, game: null});
+  player.atkCd = 0.5; sfx('swish', 0.25); wxRipple(px, FISH.y + 0.02, pz); return true;
+}
+function fishStop(msg, col) {
+  [FISH.bob, FISH.line].forEach(o => { if (o && o.parent) o.parent.remove(o); }); if (FISH.line) FISH.line.geometry.dispose();
+  if (FISH.el) { FISH.el.remove(); FISH.el = null; } FISH.st = null; FISH.bob = FISH.line = FISH.game = null; if (msg) toast(msg, col || '#c9bfff');
+}
+function fishPick() {
+  const u = W.uni && FISH_UNI[W.uni] ? W.uni : 'origine', r = Math.random(), rar = r < 0.015 ? 'l' : r < 0.08 ? 'e' : r < 0.30 ? 'r' : 'c';
+  const ks = Object.keys(FISH_DB).filter(k => FISH_DB[k].rar === rar && (!FISH_DB[k].uni || FISH_DB[k].uni === u)); return ks[Math.floor(Math.random() * ks.length)];
+}
+function fishBite() {
+  const k = fishPick(), R = FISH_RAR[FISH_DB[k].rar]; FISH.st = 'game'; FISH.t = 0;
+  FISH.game = {k, speed: R[3] * (0.9 + Math.random() * 0.3), zone: R[4], at: 0.25 + Math.random() * (0.65 - R[4]), cur: 0, gold: Math.random() < 1 / 300};
+  sfx('splash', 0.4); wxKick(FISH.x, FISH.y + 0.1, FISH.z, 0xdff2ff, 8, 2.2, 1, 6); wxRipple(FISH.x, FISH.y + 0.02, FISH.z);
+  const el = document.createElement('div'); el.id = 'fishBar'; el.className = 'card pe';
+  el.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:18;width:min(420px,calc(100vw - 32px));padding:10px 14px;background:#fffdf4;border:4px solid #1d2340;border-radius:16px;display:flex;flex-direction:column;gap:6px;cursor:pointer';
+  const G = FISH.game;
+  el.innerHTML = `<b style="font-size:16px">🎣 Ça mord ! ${IS_TOUCH ? 'Touche' : 'Clique (ou X)'} quand le trait est dans le vert</b><div style="position:relative;height:26px;border-radius:13px;background:#e3e0f5;overflow:hidden;border:2px solid #1d2340"><i style="position:absolute;top:0;bottom:0;left:${G.at * 100}%;width:${G.zone * 100}%;background:#8fe0a8"></i><i style="position:absolute;top:0;bottom:0;left:${(G.at + G.zone / 2 - 0.025) * 100}%;width:5%;background:#ffc933"></i><i id="fishCur" style="position:absolute;top:-2px;width:5px;height:30px;background:#1d2340;border-radius:3px;left:0"></i></div><small>Zone verte : attrapé · zone jaune : poisson parfait (plus gros, plus cher)</small>`;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fishPress(); });
+  document.body.appendChild(el); FISH.el = el;
+}
+function fishPress() {
+  if (FISH.st === 'wait') { fishStop('Tu as relevé ta ligne trop tôt', '#c9bfff'); player.atkCd = 0.4; return; }
+  if (FISH.st !== 'game' || FISH.t < 0.35) return; // on ignore le clic maintenu du lancer
+  const G = FISH.game, c = G.cur, ok = c >= G.at && c <= G.at + G.zone, perfect = ok && Math.abs(c - (G.at + G.zone / 2)) <= 0.025; player.atkCd = 0.6;
+  if (!ok) { fishStop('Raté ! Le poisson s’est échappé', '#ff9a8b'); sfx('splash', 0.2); return; }
+  fishCatch(G.k, perfect, G.gold); fishStop();
+}
+function fishCatch(k, perfect, gold) {
+  const F = FISH_DB[k], R = FISH_RAR[F.rar], [w0, w1] = R[5], kg = Math.round((w0 + Math.random() * (w1 - w0)) * (perfect ? 1.5 : 1) * (gold ? 2 : 1) * 10) / 10;
+  S.fish = S.fish || {}; S.fishLog = S.fishLog || {}; const key = k + (gold ? '*' : '');
+  S.fish[key] = (S.fish[key] || 0) + 1; const L = S.fishLog[k] = S.fishLog[k] || {n: 0, best: 0}; const first = !L.n, rec = kg > L.best; L.n++; if (rec) L.best = kg; if (gold) L.gold = (L.gold || 0) + 1;
+  dmgNum(new THREE.Vector3(FISH.x, FISH.y, FISH.z), `${gold ? '✨ ' : ''}${F.name} ${kg} kg`, gold ? '#ffd84a' : R[1], 1.5); sfx(F.rar === 'c' ? 'chest' : 'level', 0.3);
+  toast(`🎣 ${gold ? '✨ ' : ''}${F.name}${gold ? ' doré' : ''} (${R[0]}${perfect ? ', parfait' : ''}) — ${kg} kg${rec && !first ? ' · nouveau record !' : ''}${first ? ' · nouveau poisson dans ta collection !' : ''}`, gold ? '#ffd84a' : F.rar === 'c' ? '#9fdcff' : R[1]);
+  dailyEv('fish', 1); if (F.rar !== 'c') dailyEv('fishrare', 1);
+  if (first) fishCheckUni(F.uni); persist(); if (panelOpen === 'poissons') renderPanel();
+}
+function fishCheckUni(u) {
+  if (!u) return; S.fishDone = S.fishDone || {}; if (S.fishDone[u]) return;
+  if (![u + '_c', u + '_r'].every(k => S.fishLog[k] && S.fishLog[k].n)) return;
+  S.fishDone[u] = 1; S.gold += 5000; toast(`🏅 Tous les poissons de l’${UNIVERSES[u] ? UNIVERSES[u].name : u} pêchés ! +5 000 $`, '#ffc933');
+}
+function fishTick(dt, moving) {
+  if (!FISH.st) return; FISH.t += dt;
+  if (!S || !running || curWeaponId() !== 'canne' || player.riding || Math.hypot(player.pos.x - FISH.px, player.pos.z - FISH.pz) > 1.5 || (FISH.bob && FISH.bob.parent !== worldGroup)) { fishStop(moving ? 'Tu as bougé : ligne relevée' : null); return; }
+  const b = FISH.bob; if (b) { const dip = FISH.st === 'game' ? -0.16 + Math.sin(FISH.t * 18) * 0.06 : Math.sin(FISH.t * 2.2) * 0.04; b.position.y = FISH.y + dip; }
+  if (FISH.line) { const tip = new THREE.Vector3(player.pos.x + Math.sin(player.rot) * 0.9, (player.jy || 0) + 3.2, player.pos.z + Math.cos(player.rot) * 0.9), p2 = FISH.line.geometry.attributes.position; p2.setXYZ(0, tip.x, tip.y, tip.z); p2.setXYZ(1, FISH.x, (b ? b.position.y : FISH.y) + 0.1, FISH.z); p2.needsUpdate = true; FISH.line.geometry.computeBoundingSphere(); }
+  if (FISH.st === 'wait') { if (Math.random() < dt * 0.6) wxRipple(FISH.x + (Math.random() - 0.5), FISH.y + 0.02, FISH.z + (Math.random() - 0.5)); if (FISH.t >= FISH.wait) fishBite(); return; }
+  if (FISH.st === 'game') { const G = FISH.game; G.cur = (Math.sin(FISH.t * G.speed * Math.PI) + 1) / 2 * 0.95; const cur = document.getElementById('fishCur'); if (cur) cur.style.left = (G.cur * 100) + '%';
+    if (FISH.t > 6) fishStop('Trop tard : le poisson s’est décroché', '#ff9a8b'); }
+}
+function fishPrice(k, gold) { const F = FISH_DB[k.replace('*', '')]; return F ? Math.round(FISH_RAR[F.rar][2] * (1 + (S.level || 1) / 60) * (gold ? 10 : 1)) : 0; }
+function fishSell(k) {
+  if (!canSell()) { toast('On vend au marchand : à la forge d’une île principale ou au coffre de la Base', '#ff9a8b'); return; }
+  const keys = k ? [k] : Object.keys(S.fish || {}); let g = 0, n = 0; keys.forEach(kk => { const c = (S.fish || {})[kk] || 0; if (!c) return; g += fishPrice(kk, kk.endsWith('*')) * c; n += c; delete S.fish[kk]; });
+  if (!n) return; S.gold += g; toast(`🐟 ${n} poisson${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +${fmt(g)} $`, '#ffc933'); refreshHud(true); persist(); renderPanel();
+}
+function fishCook(k) {
+  if (!(W.baseIsle || W.hub || W.depart)) { toast('On cuisine au feu de camp : sur l’île Base ou une île principale', '#ff9a8b'); return; }
+  if (!S.fish || !S.fish[k]) return; const F = FISH_DB[k.replace('*', '')]; if (!F) return; const [kind, txt] = COOK[F.rar];
+  S.fish[k]--; if (!S.fish[k]) delete S.fish[k];
+  if (kind === 'soin') S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.3); else S.cook = {k: kind, until: srvNow() + 5 * 60000};
+  toast(`🍳 ${F.name} cuisiné : ${txt}`, '#7ee0a1'); sfx('level', 0.2); refreshHud(true); persist(); renderPanel();
+}
+function fishHtml() {
+  const log = (S && S.fishLog) || {}, inv = (S && S.fish) || {}, all = Object.keys(FISH_DB), got = all.filter(k => log[k] && log[k].n).length;
+  let h = `<small>Achète une <b>canne à pêche</b> à la forge (60 $), prends-la en main, vise l’eau au bord d’une île et attaque pour lancer ta ligne. Quand ça mord, ${IS_TOUCH ? 'touche' : 'clique'} quand le trait est dans le vert (jaune : poisson parfait). Ne bouge pas pendant que tu pêches. Chaque univers a ses poissons ; les épiques et légendaires se pêchent partout. Très rarement, un poisson est doré ✨.</small>`;
+  if (S && S.cook && S.cook.until > srvNow()) h += `<div class="item" style="background:#eafbe9"><b>🍳 Plat actif : ${esc(Object.values(COOK).find(c => c[0] === S.cook.k)[1])}</b><small>Encore ${Math.ceil((S.cook.until - srvNow()) / 60000)} min</small></div>`;
+  const invK = Object.keys(inv).filter(k => inv[k] > 0 && FISH_DB[k.replace('*', '')]);
+  h += `<div class="item" style="gap:6px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>🧺 Ton panier : ${invK.reduce((s, k) => s + inv[k], 0)} poisson(s)</b>${invK.length ? `<button class="btn" data-act="fishsell">Tout vendre (${fmt(invK.reduce((s, k) => s + fishPrice(k, k.endsWith('*')) * inv[k], 0))} $)</button>` : ''}</div>`
+    + (invK.length ? invK.map(k => { const g = k.endsWith('*'), F = FISH_DB[k.replace('*', '')], R = FISH_RAR[F.rar]; return `<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border-top:1px dashed var(--ink);padding-top:6px"><span><b style="color:${g ? '#b8860b' : R[1]}">${g ? '✨ ' : ''}${esc(F.name)}${g ? ' doré' : ''}</b> × ${inv[k]} <small>(${R[0]})</small></span><span class="row" style="gap:6px"><button class="btn alt" style="padding:3px 9px;font-size:12px" data-act="fishcook" data-k="${k}" title="${esc(COOK[F.rar][1])}">🍳 Cuisiner</button><button class="btn alt" style="padding:3px 9px;font-size:12px" data-act="fishsell" data-k="${k}">Vendre ${fmt(fishPrice(k, g))} $</button></span></div>`; }).join('') : '<small>Panier vide : va pêcher !</small>')
+    + `<small>Cuisiner (feu de camp de la Base ou d’une île principale) : commun ${COOK.c[1]} · rare ${COOK.r[1]} · épique ${COOK.e[1]} · légendaire ${COOK.l[1]}.</small></div>`;
+  h += `<div class="item" style="gap:6px"><b>📘 Collection : ${got} / ${all.length} poissons</b><div style="height:10px;border-radius:6px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(got / all.length * 100)}%;background:#2f8fd8"></i></div><small>Pêche les deux poissons d’un univers : +5 000 $.</small></div><div class="bgrid">`
+    + all.map(k => { const F = FISH_DB[k], R = FISH_RAR[F.rar], L = log[k]; const where = F.uni ? (UNIVERSES[F.uni] ? UNIVERSES[F.uni].name : F.uni) : 'Partout (eaux profondes)';
+      return L && L.n ? `<div class="item" style="gap:3px;padding:8px"><b style="color:${R[1]}">🐟 ${esc(F.name)}</b><small>${R[0]} · ${esc(where)}</small><small>Pêché ${fmt(L.n)} fois · record ${L.best} kg${L.gold ? ` · ✨ ${L.gold} doré${L.gold > 1 ? 's' : ''}` : ''}</small></div>`
+        : `<div class="item" style="gap:3px;padding:8px;opacity:.75"><b style="color:#8a86a8">❓ ???</b><small>${R[0]} · ${esc(where)}</small><small>Pas encore pêché</small></div>`; }).join('') + '</div>';
+  return h;
+}
 /* ===== 2.141 : défis du jour — 3 défis (les mêmes pour tous, adaptés au niveau), changent à minuit (heure de Paris), série de 7 jours ===== */
 const REAL_DAY_MS = 86400000, dayNow = () => Math.floor((srvNow() + 3600000) / REAL_DAY_MS);
 const DAILY_DEFS = {
@@ -12382,7 +12496,9 @@ const DAILY_DEFS = {
   mg: {ev: 'mg', n: 1, txt: () => 'Gagne 1 mini-jeu', gold: L => 2000 + L * 40, pot: 1},
   treasure: {ev: 'treasure', n: 1, txt: () => 'Ouvre 1 coffre au trésor', gold: L => 2500 + L * 50},
   miniboss: {ev: 'miniboss', n: 1, txt: () => 'Bats 1 mini-boss', gold: L => 4000 + L * 80, pot: 3},
-  discover: {ev: 'discover', n: 1, txt: () => 'Découvre 1 nouveau monstre dans ton carnet', gold: L => 2000 + L * 40, mpot: 1}
+  discover: {ev: 'discover', n: 1, txt: () => 'Découvre 1 nouveau monstre dans ton carnet', gold: L => 2000 + L * 40, mpot: 1},
+  fish: {ev: 'fish', n: 5, txt: n => `Pêche ${n} poissons`, gold: L => 1500 + L * 35, pot: 1},
+  fishrare: {ev: 'fishrare', n: 1, txt: () => 'Pêche 1 poisson rare (ou mieux)', gold: L => 2500 + L * 50, mpot: 1}
 };
 function dailyWorld() { const L = S.level || 1, ws = Object.entries(WORLDS).filter(([, w]) => w.enemies && w.enemies.length && w.lvl && !w.arena); const been = ([, w]) => w.enemies.some(k => huntN(k) > 0), fit = ws.filter(([, w]) => L >= w.lvl[0] && L <= w.lvl[1] + 5), fitBeen = fit.filter(been), low = ws.filter(([, w]) => (w.req || 0) <= L && been([0, w])); const pool = fitBeen.length ? fitBeen : low.length ? [low.sort((a2, b2) => b2[1].lvl[0] - a2[1].lvl[0])[0]] : fit.length ? fit : ws.filter(([, w]) => (w.req || 0) <= L); /* de préférence un monde de son niveau où l'on est déjà allé */ return pool.length ? pool[strHash('defimonde:' + dayNow()) % pool.length][0] : null; }
 function dailyEnsure() {
@@ -12659,6 +12775,8 @@ function panelAct(b) {
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
+  if (a === 'fishsell') { fishSell(b.dataset.k || null); return; }
+  if (a === 'fishcook') { fishCook(b.dataset.k); return; }
   if (a === 'bestilock') { toast('Pas encore découvert : bats ce monstre pour découvrir sa carte', '#c9bfff'); return; }
   if (a === 'hunttitle') { S.title = b.dataset.t || ''; persist(); renderPanel(); toast(S.title ? `Ton titre : ${S.title}` : 'Plus de titre affiché', '#c9bfff'); return; }
   if (a === 'bestisel') { BESTI.sel = b.dataset.k; BESTI.walk = false; BESTI.scroll = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = 0; return; }
@@ -13654,7 +13772,7 @@ function update(dt) {
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
   if (player.soar && (!canFlyNow() || (W.interior && W.interior !== 'mine'))) soarSet(false);
   const swimming = !player.soar && inSea(player.pos.x, player.pos.z) && (player.jy || 0) < SWIM_Y + 0.4; player.swim = swimming;
-  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * speedMult() * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1) * (swimming ? 0.55 * swimThrust() : 1); // on nage plus lentement, par à-coups comme à la brasse
+  const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * speedMult() * (cookOn('vite') ? 1.2 : 1) * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1) * (swimming ? 0.55 * swimThrust() : 1); // on nage plus lentement, par à-coups comme à la brasse
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
     if ((IS_TOUCH || !mouse.active) && !fpv) player.rot = Math.atan2(mx, mz);
@@ -13704,7 +13822,7 @@ function update(dt) {
     ray.setFromCamera({x: mouse.x / innerWidth * 2 - 1, y: -(mouse.y / innerHeight) * 2 + 1}, camera);
     groundPlane.constant = -(player.jy || 0); if (ray.ray.intersectPlane(groundPlane, tmpV)) player.rot = Math.atan2(tmpV.x - player.pos.x, tmpV.z - player.pos.z);
   }
-  updateHug(dt, moving);
+  updateHug(dt, moving); fishTick(dt, moving);
   if (!busy && !player.hug && (atkHeld || mouse.down)) attack();
   player.atkCd -= dt;
   // animation joueur
@@ -14759,7 +14877,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['hunt', 'huntDone', 'goldHunt', 'daily', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
