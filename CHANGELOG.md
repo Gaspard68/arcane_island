@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.141.0](https://github.com/greggythefly/arcane_island/compare/v2.140.0...v2.141.0) (2026-11-26)
+
+### Nouveautés
+
+* défis du jour — 3 défis par jour (les mêmes pour tous, adaptés au niveau), série de 7 jours avec un grand coffre (25 000 $, arme parfaite, 3 fois plus de monstres dorés pendant 1 h) ([f4ad4d1](https://github.com/greggythefly/arcane_island/commit/f4ad4d12fda50d1251b8781f70a1562fecd09c86))
+
 ## [2.140.0](https://github.com/greggythefly/arcane_island/compare/v2.139.0...v2.140.0) (2026-11-26)
 
 ### Nouveautés
