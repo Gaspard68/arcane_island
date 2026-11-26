@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.76.0](https://github.com/greggythefly/arcane_island/compare/v2.75.2...v2.76.0) (2026-11-26)
+
+### Nouveautés
+
+* îles aux formes variées ([999471d](https://github.com/greggythefly/arcane_island/commit/999471d36badc943340bd4cc8c4d6ea0cf1604dc))
+
+### Technique
+
+* **deps:** bump phpunit/phpunit from 12.5.45 to 13.4.8 ([9b9a710](https://github.com/greggythefly/arcane_island/commit/9b9a710572df626d0cf6fbb1034bab40b2e831b5))
+* une PR fusionnée crée toujours une release ; plus de Dependabot (pas de PR, on pousse sur main) ([4b4aae6](https://github.com/greggythefly/arcane_island/commit/4b4aae6ab07ae33b7b3893537fcc5617ae9919f0))
+
 ## [2.75.2](https://github.com/greggythefly/arcane_island/compare/v2.75.1...v2.75.2) (2026-11-26)
 
 ### Corrections
