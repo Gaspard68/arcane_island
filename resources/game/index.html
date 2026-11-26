@@ -4020,7 +4020,7 @@ function wxTorDrop(T) {
 function wxTornadoTick(dts, env) {
   const T = WX.tor, g = T.g; if (!g.parent || g.parent !== worldGroup) { WX.tor = null; return; }
   T.age = (srvNow() - T.t0) / 1000; const k = Math.min(1, T.age / 4, Math.max(0, (T.life - T.age) / 4)); g.scale.setScalar(Math.max(0.01, k));
-  if (T.age >= T.life) { wxTorDrop(T); worldGroup.remove(g); WX.tor = null; if (T.caught) { player.vy = 0; toast('La tornade s’est dissipée', '#9fdcff'); } return; } // le joueur relâché retombe au sol
+  if (T.age >= T.life) { wxTorDrop(T); worldGroup.remove(g); WX.tor = null; if (T.caught) updateFlyBtn(); if (T.caught) { player.vy = 0; toast('La tornade s’est dissipée', '#9fdcff'); } return; } // le joueur relâché retombe au sol
   // déplacement : un chemin calculé à partir de l'heure du serveur (le même chez tous les joueurs), toujours sur l'île
   if (!T.pin) [T.x, T.z] = torPos(T.P, srvNow() - T.t0); g.position.set(T.x, hAt(T.x, T.z), T.z);
   // entonnoir qui tourne et ondule
@@ -4032,14 +4032,16 @@ function wxTornadoTick(dts, env) {
   // le joueur est aspiré : il tourne autour, et tout près il est soulevé puis éjecté
   const dx = player.pos.x - T.x, dz = player.pos.z - T.z, d = Math.hypot(dx, dz);
   if (T.caught && (player.dying || S.hp <= 0)) T.caught = false;
+  if (T.caught && player.soar) { T.caught = false; T.escaped = 4; player.kbv = new THREE.Vector3(player.pos.x - T.x, 0, player.pos.z - T.z).setLength(14); toast('🪽 Tu t’échappes de la tornade en volant !', '#9fdcff'); updateFlyBtn(); } // en volant (dragon, ou admin) on en sort
+  if (T.escaped > 0) T.escaped -= dts;
   if (T.caught) { // pris dans la tornade : on tourne dedans, en l'air, jusqu'à ce qu'elle disparaisse, et on perd 1 PV par seconde
     T.cy = Math.min(T.H * 0.75, (T.cy || 1) + dts * 2.2); // on monte en spirale le long de l'entonnoir, jusqu'aux trois quarts de la tornade
     T.ca += dts * (4.5 - T.cy * 0.06); const rr = 1.2 + Math.pow(T.cy / T.H, 1.6) * 6.3 + Math.sin(time * 1.3) * 0.4; player.pos.x = T.x + Math.cos(T.ca) * rr; player.pos.z = T.z + Math.sin(T.ca) * rr;
     player.jy = g.position.y + T.cy + Math.sin(time * 2.1) * 0.6; player.vy = 0; player.rot = T.ca + Math.PI;
     T.hurtAcc += dts; while (T.hurtAcc >= 1) { T.hurtAcc -= 1; if (!godOn() && !(W && W.depart)) { S.hp -= 1; sfx('hurt', 0.12); player.hurtFlash = 0.25; player.combatT = 4; dmgNum(player.pos, '-1', '#ff4d5e', 2.6); if (S.hp <= 0) { S.hp = 0; T.caught = false; die(); } } }
-  } else if (d < 11 && !player.soar && !busy()) { const f = (1 - d / 11) * k, nx = dx / (d || 1), nz = dz / (d || 1);
+  } else if (d < 11 && !player.soar && !(T.escaped > 0) && !busy()) { const f = (1 - d / 11) * k, nx = dx / (d || 1), nz = dz / (d || 1);
     player.pos.x += (-nz * 7 - nx * 2.2) * f * dts; player.pos.z += (nx * 7 - nz * 2.2) * f * dts;
-    if (d < 2.6 && !player.dying) { T.caught = true; T.cy = 1; T.ca = Math.atan2(dz, dx); T.hurtAcc = 0; sfx('swish', 0.4); toast('🌪️ Tu es pris dans la tornade ! Attends qu’elle disparaisse…', '#ff9a8b'); } }
+    if (d < 2.6 && !player.dying) { T.caught = true; T.cy = 1; T.ca = Math.atan2(dz, dx); T.hurtAcc = 0; sfx('swish', 0.4); updateFlyBtn(); toast(canFlyNow() ? '🌪️ Tu es pris dans la tornade ! Envole-toi (F ou ✈) pour t’échapper' : '🌪️ Tu es pris dans la tornade ! Attends qu’elle disparaisse… (ou monte un dragon pour t’envoler)', '#ff9a8b'); } }
   // monstres soulevés, arbres secoués
   T.mAcc = (T.mAcc || 0) + dts; const mTick = T.mAcc >= 1; if (mTick) T.mAcc -= 1;
   for (const e of enemies) { if (e.dead || e.def.boss) continue; const ex = e.pos.x - T.x, ez = e.pos.z - T.z, ed = Math.hypot(ex, ez); if (ed < 3 && mTick) wxHurtEnemy(e, 1); if (ed < 7) { e.kb.set(-ez / (ed || 1) * 6, 0, ex / (ed || 1) * 6); if (ed < 3 && !(e.lift > 0)) e.lift = 0.6; } }
@@ -10441,7 +10443,7 @@ function mineOre(o) {
 function invisOn() { return !!(S && S.invis && IS_ADMIN && S.cheats); } // 2.38 : /invisible — caché aux autres joueurs, aux monstres et sur les cartes
 function speedMult() { return S && S.speedX > 1 && IS_ADMIN && S.cheats ? S.speedX : 1; } // 2.37 : /vitesse — aller plus vite (×2 à ×10)
 function flyOn() { return !!(S && S.flyAll && IS_ADMIN && S.cheats); } // 2.36 : /vol — voler partout, avec ou sans monture
-function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn()); }
+function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn() || (IS_ADMIN && typeof WX !== 'undefined' && WX.tor && WX.tor.caught)); } // un admin pris dans une tornade peut s'envoler même sans monture
 const godOn = () => !!(S && S.god && IS_ADMIN && S.cheats), manaOn = () => !!(S && S.infMana && IS_ADMIN && S.cheats);
 function hurtPlayer(dmg, src) {
   if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte (2.22 : mais on peut attaquer du ciel)
@@ -11061,6 +11063,7 @@ function soarSet(on) {
 }
 function tryFly() {
   if (SPEC.on) { remoteKey('fly'); return; }
+  if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught && canFlyNow()) { soarSet(true); return; } // s'échapper de la tornade en volant
   if (flyOn() && !(player.riding && mountObj && mountObj.def.fly)) { if (W && W.interior && W.interior !== 'mine') { toast('On ne peut pas voler à l’intérieur d’une maison'); return; } soarSet(!player.soar); return; }
   if (!player.riding || !mountObj || !mountObj.def.fly) { toast('Montez un dragon, une méduse ou une raie pour voler'); return; }
   openPanel('fly');
