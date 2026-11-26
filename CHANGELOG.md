@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.95.0](https://github.com/greggythefly/arcane_island/compare/v2.94.0...v2.95.0) (2026-11-26)
+
+### Nouveautés
+
+* tempêtes de sable dans le désert, pas de voyage pris dans une tornade ([ab6e3cc](https://github.com/greggythefly/arcane_island/commit/ab6e3cc465f61aa09224643113b0162352d34944))
+
 ## [2.94.0](https://github.com/greggythefly/arcane_island/compare/v2.93.0...v2.94.0) (2026-11-26)
 
 ### Nouveautés
