@@ -2024,9 +2024,26 @@ function getEnv() {
   const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(es, 0.02).texture; pm.dispose();
   return envTex;
 }
+/* couleurs et motifs repris des dessins de monstres (2.121) : seulement pour les monstres qui ont un dessin.
+   motif : 'rayures' (tigre, abeille) ou 'taches' (coccinelle), posé sur la couleur principale du monstre */
+const LOOK_REF = {
+  sanglier: {color: 0x5c3d28}, scorpion: {color: 0x7a3524}, minotaure: {color: 0x6b4630}, lougarou: {color: 0x6a5f57},
+  squelette: {color: 0xd6c6a2}, squelettepirate: {color: 0xd6c6a2}, zombie: {color: 0x76866a}, sherifzombie: {color: 0x76866a},
+  magenoir: {color: 0x2b2840, accent: 0x5fa8ff}, apprenti: {color: 0x3d4a78}, archimage: {color: 0x4a5a86, accent: 0x7fd0ff}, liche: {color: 0x37425e, accent: 0x7fd0ff},
+  golem: {color: 0x4a2418, accent: 0xff6a1a}, golemglace: {color: 0x8cc4ef}, statue: {color: 0x8c8476}, gardienjade: {color: 0x55693a}, seigneur: {color: 0x3a352c, accent: 0xffd84a},
+  mimique: {color: 0x7a4a26, accent: 0xd23a3a}, phenix: {color: 0xff5a1a}, centaure: {color: 0x86573a}, satyre: {color: 0x6e4a32},
+  panthere: {color: 0x24242e}, chatgeant: {color: 0xe88a2a, motif: 'rayures'}, bison: {color: 0x4a3c34}, crocodile: {color: 0x55693a},
+  requin: {color: 0x6f8aa8}, leviathan: {color: 0x2c384c}, lanterne: {color: 0x2c384c, lure: 0x5fb8ff}, pieuvre: {color: 0xb84a44}, kraken: {color: 0x2e3c6a},
+  crabe: {color: 0xe0602a}, abeille: {color: 0xf0b020, motif: 'rayures'}, scarabee: {color: 0x5a3c26}, coccinelle: {color: 0xd42a26, motif: 'taches'},
+  fourmi: {color: 0x8a3820}, fourmisoldat: {color: 0x8a3820}, reinefourmi: {color: 0x8a3820}, vampire: {color: 0x2a2228, accent: 0xc0202a},
+  diablotin: {color: 0xb82a20}, libellule: {color: 0x4a9ab8}
+};
+Object.entries(LOOK_REF).forEach(([k, o]) => { if (ENEMIES[k]) Object.assign(ENEMIES[k], o); });
 const SKIN_TEX = {};
+let SKIN_MOTIF = null, SKIN_MOTIF_C = null;
 function skinTexture(kind, color) {
-  const key = kind + '|' + color; if (SKIN_TEX[key]) return SKIN_TEX[key];
+  const motif = SKIN_MOTIF && color === SKIN_MOTIF_C && ['fur', 'chitin', 'skin', 'scales', 'feather'].includes(kind) ? SKIN_MOTIF : null;
+  const key = kind + '|' + color + (motif ? '|' + motif : ''); if (SKIN_TEX[key]) return SKIN_TEX[key];
   const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
   const base = new THREE.Color(color), sh = (dl, ds) => { const k = base.clone(); k.offsetHSL(0, ds || 0, dl); return '#' + k.getHexString(); };
   let sd = (color % 997) + kind.length * 31 + 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
@@ -2040,6 +2057,8 @@ function skinTexture(kind, color) {
   else if (kind === 'feather') { for (let row = 0, y = -4; y < N + 8; y += 8, row++) for (let xx = (row % 2) * 5 - 5; xx < N + 10; xx += 10) { x.fillStyle = sh(0.04 + (rnd() - 0.5) * 0.08); x.strokeStyle = sh(-0.15); x.lineWidth = 1; x.beginPath(); x.ellipse(xx, y, 5, 7, 0, 0, Math.PI); x.fill(); x.stroke(); } }
   else if (kind === 'gel' || kind === 'crystal') { for (let i = 0; i < 26; i++) { const r = 2 + rnd() * 7; x.strokeStyle = 'rgba(255,255,255,.35)'; x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(rnd() * N, rnd() * N, r, 0, 7); x.fill(); x.stroke(); } if (kind === 'crystal') { x.strokeStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 14; i++) { x.beginPath(); x.moveTo(rnd() * N, rnd() * N); x.lineTo(rnd() * N, rnd() * N); x.stroke(); } } }
   else { for (let i = 0; i < 2600; i++) { x.fillStyle = sh((rnd() - 0.5) * 0.12); x.fillRect(rnd() * N, rnd() * N, 1.3, 1.3); } for (let i = 0; i < 22; i++) { x.fillStyle = sh(-0.08 - rnd() * 0.06); x.beginPath(); x.arc(rnd() * N, rnd() * N, 1 + rnd() * 4, 0, 7); x.fill(); } }
+  if (motif === 'rayures') { x.fillStyle = '#141018'; for (let k = 0; k < 5; k++) { const x0 = k * N / 5 + rnd() * 6, w = 7 + rnd() * 5; x.beginPath(); x.moveTo(x0, 0); for (let y = 0; y <= N; y += 8) x.lineTo(x0 + Math.sin(y * 0.09 + k) * 3, y); for (let y = N; y >= 0; y -= 8) x.lineTo(x0 + w + Math.sin(y * 0.11 + k) * 3, y); x.closePath(); x.fill(); } }
+  else if (motif === 'taches') { x.fillStyle = '#121014'; for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(rnd() * N, rnd() * N, 7 + rnd() * 5, 0, 7); x.fill(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.anisotropy = 4;
   return (SKIN_TEX[key] = t);
 }
@@ -2070,10 +2089,11 @@ function smat(kind, color, mats, extra) {
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nfloat rimF = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6);\ngl_FragColor.rgb += vec3(1.0, 0.95, 0.85) * rimF * 0.32;'); };
   m.userData.baseE = m.emissive.clone(); mats.push(m); return m;
 }
-function makeCreatureHD(def) {
+function makeCreatureHD(def) { const keep = [SKIN_MOTIF, SKIN_MOTIF_C]; SKIN_MOTIF = (def.baseDef || def).motif || def.motif || null; try { return makeCreatureHDBody(def); } finally { [SKIN_MOTIF, SKIN_MOTIF_C] = keep; } }
+function makeCreatureHDBody(def) {
   const g = new THREE.Group(), mats = [], seg = ULTRA() ? 24 : 18; let c = def.color;
   const kind = skinOf(def), col = new THREE.Color(c), hsl = {}; col.getHSL(hsl);
-  col.setHSL(hsl.h, Math.min(1, hsl.s * 1.12 + 0.04), Math.max(0.2, hsl.l)); c = col.getHex(); col.getHSL(hsl);
+  col.setHSL(hsl.h, Math.min(1, hsl.s * 1.12 + 0.04), Math.max(0.2, hsl.l)); c = col.getHex(); col.getHSL(hsl); SKIN_MOTIF_C = c;
   const dark = col.clone().offsetHSL(0, 0, -0.14).getHex(), light = col.clone().offsetHSL(0, -0.05, 0.16).getHex();
   const M1 = smat(kind, c, mats), M2 = smat(kind, dark, mats), M3 = smat(kind === 'fur' || kind === 'scales' ? 'skin' : kind, light, mats);
   const hornM = smat('bone', 0xe8dcc0, mats), clawM = smat('chitin', 0x2a2420, mats), mouthM = smat('wet', 0x5a1a22, mats), toothM = smat('bone', 0xfff6e0, mats);
@@ -12537,7 +12557,7 @@ function seaCreature(kind, r) {
     const dome = L(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), col, {transparent: true, opacity: 0.7, emissive: col, emissiveIntensity: 0.25, flatShading: false, side: THREE.DoubleSide}); g.add(dome);
     const tent = []; for (let k = 0; k < 6; k++) { const t = L(new THREE.CylinderGeometry(0.03, 0.015, 1.3, 4), col, {transparent: true, opacity: 0.6}); t.geometry.translate(0, -0.65, 0); const a2 = k / 6 * Math.PI * 2; t.position.set(Math.cos(a2) * 0.35, 0, Math.sin(a2) * 0.35); g.add(t); tent.push(t); }
     g.scale.setScalar(0.7 + r() * 0.9); return {g, kind, d: 8 + r() * (SWIM_FAR - 12), y0: SEABED + 3 + r() * 8, sp: (r() - 0.5) * 0.02, dome, tent}; }
-  if (kind === 'shark') { const grey = 0x7d8794, body = L(new THREE.SphereGeometry(0.6, 10, 8), grey, {flatShading: false}); body.scale.set(0.75, 0.8, 3.2); g.add(body);
+  if (kind === 'shark') { const grey = 0x6f8aa8, body = L(new THREE.SphereGeometry(0.6, 10, 8), grey, {flatShading: false}); body.scale.set(0.75, 0.8, 3.2); g.add(body);
     const belly = L(new THREE.SphereGeometry(0.55, 8, 6), 0xe8edf2, {flatShading: false}); belly.scale.set(0.7, 0.5, 2.9); belly.position.y = -0.2; g.add(belly);
     const nose = L(new THREE.ConeGeometry(0.4, 1.0, 8), grey, {flatShading: false}); nose.rotation.x = Math.PI / 2; nose.position.z = 2.1; nose.scale.set(0.9, 1, 0.8); g.add(nose);
     const fin = L(new THREE.ConeGeometry(0.42, 0.95, 4), grey); fin.position.set(0, 0.75, 0.1); fin.scale.set(0.25, 1, 1.3); fin.rotation.x = -0.35; g.add(fin);
@@ -12576,7 +12596,7 @@ function seaCreature(kind, r) {
     const fl = [[-1, 0.5], [1, 0.5], [-1, -0.6], [1, -0.6]].map(([s2, z2]) => { const f = L(new THREE.BoxGeometry(0.8, 0.07, 0.34), 0x8fbf6a); f.geometry.translate(s2 * 0.4, 0, 0); f.position.set(s2 * 0.55, -0.05, z2); g.add(f); return [f, s2]; });
     return {g, kind, d: 9 + r() * (SWIM_FAR - 14), y0: SEABED + 4 + r() * 6, sp: (0.03 + r() * 0.02) * (r() < 0.5 ? -1 : 1), fl}; }
   // crabe
-  const b = L(new THREE.BoxGeometry(0.5, 0.2, 0.34), 0xd9475b); b.position.y = 0.2; g.add(b); [-1, 1].forEach(s2 => { const cl = L(new THREE.BoxGeometry(0.16, 0.14, 0.16), 0xff6b6b); cl.position.set(s2 * 0.34, 0.26, 0.2); g.add(cl); for (let k = 0; k < 3; k++) { const lg = L(new THREE.BoxGeometry(0.22, 0.05, 0.05), 0xb53a4a); lg.position.set(s2 * 0.34, 0.1, -0.12 + k * 0.1); g.add(lg); } });
+  const b = L(new THREE.BoxGeometry(0.5, 0.2, 0.34), 0xe0602a); b.position.y = 0.2; g.add(b); [-1, 1].forEach(s2 => { const cl = L(new THREE.BoxGeometry(0.16, 0.14, 0.16), 0xff6b6b); cl.position.set(s2 * 0.34, 0.26, 0.2); g.add(cl); for (let k = 0; k < 3; k++) { const lg = L(new THREE.BoxGeometry(0.22, 0.05, 0.05), 0xb53a4a); lg.position.set(s2 * 0.34, 0.1, -0.12 + k * 0.1); g.add(lg); } });
   const a = r() * Math.PI * 2, d = edgeR(a) + 14 + r() * (SWIM_FAR - 16); return {g, kind: 'crab', x0: Math.cos(a) * d, z0: Math.sin(a) * d, dir: r() * 6};
 }
 function uwMakeCreatures(r, lite) {
