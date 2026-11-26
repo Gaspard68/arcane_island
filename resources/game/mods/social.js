@@ -253,7 +253,7 @@
     if (!show) { if (el) el.style.display = 'none'; return; }
     if (!el) { el = D.hud = document.createElement('div'); el.style.cssText = 'position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:40;background:rgba(20,16,40,.85);color:#fff;border-radius:12px;padding:8px 12px;font:600 13px system-ui;min-width:240px;pointer-events:none'; document.body.appendChild(el); }
     const d = D.d, bar = (name, hp, col) => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="width:90px;overflow:hidden;white-space:nowrap">${esc(name)}</span><div style="flex:1;height:10px;background:#443;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, hp))}%;background:${col}"></i></div><span>${Math.round(hp)} %</span></div>`;
-    const end = d.status === 'done' ? `<div style="text-align:center">${d.winner === 'me' ? '🏆 Tu as gagné le duel !' : d.winner === 'foe' ? `${esc(d.foe)} a gagné` : 'Égalité !'}</div>` : `<div style="text-align:center">⚔️ Duel amical${d.ends_at ? ' · ' + Math.max(0, Math.ceil((d.ends_at - srvNow()) / 1000)) + ' s' : ''}</div>`;
+    const end = d.status === 'done' ? `<div style="text-align:center">${d.winner === 'me' ? '🏆 Tu as gagné le duel !' : d.winner === 'foe' ? `${esc(d.foe)} a gagné` : 'Égalité !'}</div>` : `<div style="text-align:center">⚔️ ${'Duel amical'}${d.ends_at ? ' · ' + Math.max(0, Math.ceil((d.ends_at - srvNow()) / 1000)) + ' s' : ''}</div>`;
     el.innerHTML = end + bar('Toi', d.me_hp, '#7ee0a1') + bar(d.foe, d.foe_hp, '#ff6b6b'); el.style.display = 'block';
   }
   function duelSet(d) {
