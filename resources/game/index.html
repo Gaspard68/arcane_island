@@ -1808,7 +1808,7 @@ const shadowSize = () => ULTRA() ? 4096 : HQ() ? 2048 : 1024;
 sun.castShadow = true; sun.shadow.mapSize.set(shadowSize(), shadowSize()); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:150});
 function setGfx(q) {
-  GFX = q; try { localStorage.setItem(GFX_KEY, q); } catch (e) {}
+  GFX = q; try { localStorage.setItem(GFX_KEY, q); } catch (e) {} if (typeof BESTI !== 'undefined') { BESTI.img = {}; BESTI.live = null; } // les photos des monstres suivent le réglage
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, HQ() ? 2 : 1.25)); resize();
   const sz = shadowSize(); sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   const ext = ULTRA() ? 40 : 30; Object.assign(sun.shadow.camera, {left: -ext, right: ext, top: ext, bottom: -ext}); sun.shadow.camera.updateProjectionMatrix();
@@ -12210,7 +12210,12 @@ function bestiInfo(k) {
 }
 function bestiList() {
   const order = Object.keys(UNIVERSES); const rank = i => i.unis.length ? Math.min(...i.unis.map(u => { const x = order.indexOf(u); return x < 0 ? 99 : x; })) : 999;
-  return Object.keys(ENEMIES).map(bestiInfo).sort((a, b) => rank(a) - rank(b) || a.lo - b.lo || a.d.name.localeCompare(b.d.name));
+  return Object.keys(ENEMIES).filter(k => !ENEMIES[k].miniboss || !ENEMIES[k].baseDef).map(bestiInfo).sort((a, b) => rank(a) - rank(b) || a.lo - b.lo || a.d.name.localeCompare(b.d.name));
+}
+// le modèle exactement comme dans le jeu (avec le réglage graphique du joueur) ; le Dragon Ancien a son grand modèle à part
+function bestiMake(k) {
+  if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
+  return makeCreature(ENEMIES[k]);
 }
 function bestiBigHtml(k) {
   const i = bestiInfo(k), d = i.d, m = MOUNTS[k], sp = SPECIALS[k], rng = (a, b) => a === b ? fmt(a) : `${fmt(a)} à ${fmt(b)}`;
@@ -12232,7 +12237,7 @@ function bestiLive() {
   const r = BESTI.lr; view.appendChild(r.domElement); const sz = Math.max(200, Math.round(view.clientWidth)); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.setSize(sz, sz, false);
   if (!BESTI.live || BESTI.live.k !== k) {
     if (BESTI.live) { BESTI.ls.remove(BESTI.live.g); BESTI.live.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-    const gfx0 = GFX; if (GFX === 'normal') GFX = 'haute'; let cr; try { cr = makeCreature(ENEMIES[k]); } finally { GFX = gfx0; }
+    const cr = bestiMake(k);
     const holder = new THREE.Group(); holder.add(cr.g); BESTI.ls.add(holder); cr.anim(0.5, false, false); cr.g.updateMatrixWorld(true);
     const box = new THREE.Box3(); cr.g.traverse(o => { if (!o.isMesh || !o.geometry) return; for (let p2 = o; p2; p2 = p2.parent) if (!p2.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
     if (box.isEmpty()) box.setFromObject(cr.g); const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
@@ -12286,8 +12291,7 @@ function bestiFilter() {
 function bestiShot(k) {
   if (!BESTI.r) { BESTI.r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); BESTI.r.setSize(220, 220); BESTI.r.setPixelRatio(1); BESTI.r.outputEncoding = renderer.outputEncoding; BESTI.r.toneMapping = renderer.toneMapping; BESTI.r.toneMappingExposure = renderer.toneMappingExposure;
     BESTI.sc = new THREE.Scene(); BESTI.sc.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.0)); const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(4, 8, 6); BESTI.sc.add(dl); const d2 = new THREE.DirectionalLight(0xbfd4ff, 0.4); d2.position.set(-5, 3, -4); BESTI.sc.add(d2); BESTI.cam = new THREE.PerspectiveCamera(30, 1, 0.05, 500); }
-  const gfx0 = GFX; if (GFX === 'normal') GFX = 'haute'; // la photo montre toujours le modèle détaillé, même en graphismes normaux
-  let cr; try { cr = makeCreature(ENEMIES[k]); } finally { GFX = gfx0; } BESTI.sc.add(cr.g); try { cr.anim(0.5, false, false); cr.anim(1, false, false); cr.anim(1.2, false, false); } catch (e) { void e; }
+  const cr = bestiMake(k); BESTI.sc.add(cr.g); try { cr.anim(0.5, false, false); cr.anim(1, false, false); cr.anim(1.2, false, false); } catch (e) { void e; }
   cr.g.updateMatrixWorld(true); const box = new THREE.Box3(); // cadrage sur les parties visibles seulement (les dragons ont des effets cachés très grands)
   cr.g.traverse(o => { if (!o.isMesh || !o.geometry) return; for (let p2 = o; p2; p2 = p2.parent) if (!p2.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
   if (box.isEmpty()) box.setFromObject(cr.g); const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
