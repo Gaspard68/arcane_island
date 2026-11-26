@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.118.1](https://github.com/greggythefly/arcane_island/compare/v2.118.0...v2.118.1) (2026-11-26)
+
+### Corrections
+
+* le bouton Multijoueur s'ouvre de nouveau ([a00478e](https://github.com/greggythefly/arcane_island/commit/a00478e145e7198319d3e72ed99e7b2f6d9e0f6f))
+
 ## [2.118.0](https://github.com/greggythefly/arcane_island/compare/v2.117.0...v2.118.0) (2026-11-26)
 
 ### Nouveautés
