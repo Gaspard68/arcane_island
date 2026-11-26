@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.136.0](https://github.com/greggythefly/arcane_island/compare/v2.135.0...v2.136.0) (2026-11-26)
+
+### Nouveautés
+
+* le centre de l'Arène de Marbre est sur une grande colline (sommet plat avec le cercle de combat, pentes douces) ([dca5c08](https://github.com/greggythefly/arcane_island/commit/dca5c0875f86f7b75a49469a907da3e57b7a0579))
+
 ## [2.135.0](https://github.com/greggythefly/arcane_island/compare/v2.134.0...v2.135.0) (2026-11-26)
 
 ### Nouveautés
