@@ -6069,7 +6069,7 @@ function buildWorldInner(id) {
   // mer / lave / vide
   const waves = !T.space && !T.water && !T.sky2;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), T.lava || T.space || T.water ? new THREE.MeshBasicMaterial({color: T.sea}) : new THREE.MeshPhongMaterial({color: new THREE.Color(T.sea).multiplyScalar(0.85), shininess: 60, specular: 0x99ccff}));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = waves ? -1.25 : -0.9; sea.receiveShadow = !T.space; sea.userData.noRelief = true; worldGroup.add(sea);
+  sea.rotation.x = -Math.PI / 2; sea.position.y = waves ? -1.25 : -0.9; sea.receiveShadow = !T.space; sea.userData.noRelief = true; sea.userData.isSea = true; worldGroup.add(sea);
   if (waves) {
     // vagues low-poly animées autour de l'île
     const seg = HQ() ? 70 : 40, size = shapeMax() * 2 + 90;
@@ -6077,7 +6077,7 @@ function buildWorldInner(id) {
     const wmat = T.lava ? new THREE.MeshPhongMaterial({color: T.sea, emissive: 0xff3a0a, emissiveIntensity: 0.55, flatShading: true, shininess: 20})
                         : new THREE.MeshPhongMaterial({color: T.sea, flatShading: true, shininess: 90, specular: 0xbfe6ff, transparent: true, opacity: 0.92});
     if (ULTRA() && !T.lava) { wmat.shininess = 140; wmat.onBeforeCompile = sh => { sh.uniforms.uSky = {value: new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.25)}; sh.fragmentShader = 'uniform vec3 uSky;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nfloat fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, clamp(fr * 0.8, 0.0, 0.8));'); }; }
-    const wmesh = new THREE.Mesh(wgeo, wmat); wmesh.position.y = -0.9; wmesh.receiveShadow = true; wmesh.userData.noRelief = true; worldGroup.add(wmesh);
+    const wmesh = new THREE.Mesh(wgeo, wmat); wmesh.position.y = -0.9; wmesh.receiveShadow = true; wmesh.userData.noRelief = true; wmesh.userData.isWaves = true; worldGroup.add(wmesh);
     const wp = wgeo.attributes.position, base = Float32Array.from(wp.array);
     // écume autour de la plage
     const foam = new THREE.Mesh(shapeGeo(new THREE.RingGeometry(R + 6.6, R + 8.6, SHAPE ? 240 : 64).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({color: T.lava ? 0xffd27a : 0xffffff, transparent: true, opacity: 0.55, depthWrite: false}));
@@ -8972,7 +8972,7 @@ function updateFlyBtn() {
   const can = canFlyNow();
   $('#pcFly').style.display = can && !IS_TOUCH ? '' : 'none';
   $('#bFly').style.display = can ? 'block' : 'none';
-  { const sh = player.soar ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; }
+  { const sh = player.soar || player.inSeaB ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; }
   const sp = curSpecial();
   $('#pcSp').style.display = sp && !IS_TOUCH ? '' : 'none';
   $('#bSp').style.display = sp ? 'block' : 'none';
@@ -12465,9 +12465,36 @@ window.addEventListener('resize', resize); resize();
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
 /* nager : dans les mondes entourés d'une vraie mer (pas la lave, pas le vide de l'espace ou du ciel), on peut entrer dans l'eau au-delà de la plage */
 const SWIM_Y = -1.5, SWIM_FAR = 40; // dans l'eau jusqu'à la taille
+/* plongée : dans la mer, Option (Alt) ou ▼ pour descendre jusqu'au fond, Maj ou ▲ pour remonter. Sous l'eau : la surface s'éclaircit pour voir le plongeur,
+   un fond marin apparaît (sable, algues, rochers, la base de l'île), la lumière devient bleue, des bulles montent, et l'air s'épuise en 20 secondes
+   (ensuite on se noie : 2 dégâts par seconde, jusqu'à ce qu'on remonte respirer). */
+const SEABED = -14, AIR_MAX = 20, UW = {on: false, world: null, fog: null, bed: null, wo: 0.92};
+function uwMakeSeabed() {
+  const g = new THREE.Group(), T = THEMES[W.theme] || {}, sand = new THREE.Color(T.sand || 0xd9c9a0).multiplyScalar(0.75), size = (shapeMax() + SWIM_FAR + 20) * 2;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: sand})); floor.position.y = SEABED; g.add(floor);
+  const cliff = new THREE.Mesh(shapeGeo(new THREE.CylinderGeometry(R + 6.5, R + 13, -3 - SEABED, SHAPE ? 200 : 64, 1, true)), new THREE.MeshLambertMaterial({color: sand.clone().multiplyScalar(0.8), side: THREE.DoubleSide})); cliff.position.y = (SEABED - 3) / 2; g.add(cliff); // le pied de l'île
+  const r = rng(strHash('fond:' + worldId) % 2147483000 + 5), weeds = [];
+  for (let i = 0; i < 90; i++) { const a = r() * Math.PI * 2, d = edgeR(a) + 9 + r() * (SWIM_FAR - 6), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (i % 3) { const h = 1.5 + r() * 3, w = new THREE.Mesh(new THREE.ConeGeometry(0.25, h, 5), new THREE.MeshLambertMaterial({color: [0x2f8a4a, 0x3aa85a, 0x6a8a2a][i % 3]})); w.position.set(x, SEABED + h / 2, z); g.add(w); weeds.push([w, r() * 6]); }
+    else { const s = 0.6 + r() * 1.4, k = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), new THREE.MeshLambertMaterial({color: [0x7a7f8a, 0x8a7a6a, 0xd97a8a][i % 3], flatShading: true})); k.position.set(x, SEABED + s * 0.5, z); g.add(k); } }
+  g.userData.noRelief = true; g.visible = false; worldGroup.add(g); UW.bed = g; UW.weeds = weeds;
+}
+function uwTick(dt, under) {
+  if (UW.world !== worldId) { UW.world = worldId; UW.on = false; UW.bed = null; }
+  const sea = worldGroup.children.find(o => o.userData.isSea), wav = worldGroup.children.find(o => o.userData.isWaves);
+  if (under && !UW.on) { UW.on = true; UW.fog = scene.fog ? {c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far} : null; if (sea) sea.visible = false; if (wav) { UW.wo = wav.material.opacity; wav.material.opacity = 0.3; } if (!UW.bed || UW.bed.parent !== worldGroup) uwMakeSeabed(); UW.bed.visible = true; sfx('splash', 0.3); }
+  if (!under && UW.on) { UW.on = false; if (sea) sea.visible = true; if (wav) wav.material.opacity = UW.wo; if (UW.fog && scene.fog) { scene.fog.color.copy(UW.fog.c); scene.fog.near = UW.fog.n; scene.fog.far = UW.fog.f; } if (UW.bed) UW.bed.visible = false; NIGHT.lastW = null; }
+  if (UW.on) { if (scene.fog) { scene.fog.color.set(0x1d6a96); scene.fog.near = 3; scene.fog.far = 48; } if (UW.weeds) UW.weeds.forEach(([w, ph]) => { w.rotation.z = Math.sin(time * 1.2 + ph) * 0.15; });
+    if (Math.random() < dt * 5) wxKick(player.pos.x, (player.jy || 0) + 1.6, player.pos.z, 0xdff6ff, 1, 1.2, 0.3, -2.5); } // bulles
+  // air
+  if (player.air == null) player.air = AIR_MAX;
+  if (under) { player.air -= dt; if (player.air < 7 && !UW.warned) { UW.warned = true; toast('🫧 Plus beaucoup d’air ! Remonte respirer (Maj ou ▲)', '#9fdcff'); }
+    if (player.air <= 0 && S && S.hp > 0 && !player.dying && !godOn()) { UW.dAcc = (UW.dAcc || 0) + dt; if (!UW.drown) { UW.drown = true; toast('🫧 Tu te noies !', '#ff9a8b'); } while (UW.dAcc >= 0.5) { UW.dAcc -= 0.5; S.hp -= 1; sfx('hurt', 0.2); player.hurtFlash = 0.2; dmgNum(player.pos, '-1 🫧', '#9fdcff', 2.4); if (S.hp <= 0) { S.hp = 0; die(); break; } } } }
+  else { player.air = Math.min(AIR_MAX, player.air + dt * 8); UW.warned = false; UW.drown = false; UW.dAcc = 0; }
+}
 function canSwim() { if (!W || W.interior) return false; const T = THEMES[W.theme] || {}; return !T.space && !T.water && !T.sky2 && !T.lava; }
 const inSea = (x, z) => canSwim() && Math.hypot(x, z) > edgeAt(x, z) + 4.6;
-function groundAt(x, z) { let h = W && !W.interior && inSea(x, z) ? SWIM_Y : W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
+function groundAt(x, z) { let h = W && !W.interior && inSea(x, z) ? SEABED : W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
@@ -12544,7 +12571,16 @@ function update(dt) {
     else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { if (inSea(player.pos.x, player.pos.z)) { sfx('splash', 0.1); wxKick(player.pos.x, SWIM_Y + 0.6, player.pos.z, 0xdff2ff, 12, 4, 1.6, 10); wxRipple(player.pos.x, -0.72, player.pos.z); } else { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } } // plouf dans l'eau
       if (player.vy < -13 && !player.glide && !inSea(player.pos.x, player.pos.z) && !player.dying && S.hp > 0 && !godOn() && !(W && W.depart) && !mgOpen) { S.hp -= 2; sfx('hurt', 0.12); player.hurtFlash = 0.2; dmgNum(player.pos, '-2', '#ff4d5e', 2.4); camShake = Math.max(camShake, 0.2); if (S.hp <= 0) { S.hp = 0; die(); } } // dégâts de chute (tombé de plus de 3 de haut ; un saut normal ne fait rien)
       player.jy = gH; player.vy = 0; player.glide = false; } }
-  if (jumpHeld && !player.soar) tryJump();
+  if (jumpHeld && !player.soar && !player.swim) tryJump();
+  // nage : en surface on flotte (allongé quand on avance) ; Option / ▼ pour plonger, Maj / ▲ pour remonter
+  { const inS = !player.soar && !player.riding && inSea(player.pos.x, player.pos.z);
+    if (inS) { if (player.diveY == null) player.diveY = SWIM_Y; const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN;
+      if (dn) player.diveY = Math.max(SEABED + 0.6, player.diveY - 6 * dt); if (up) player.diveY = Math.min(SWIM_Y, player.diveY + 7 * dt);
+      const surf = player.diveY >= SWIM_Y - 0.05, target = surf ? (moving ? -1.15 : SWIM_Y) : player.diveY;
+      if ((player.jy || 0) <= SWIM_Y + 0.6 || !surf) { player.vy = 0; player.jy = (player.jy || 0) + (target - (player.jy || 0)) * Math.min(1, dt * 5); } }
+    else player.diveY = null;
+    uwTick(dt, inS && (player.jy || 0) < -2.2);
+    if (inS !== !!player.inSeaB) { player.inSeaB = inS; const sh = inS || player.soar ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; if (inS && !UW.tip) { UW.tip = true; toast(IS_TOUCH ? 'Dans l’eau : ▼ pour plonger, ▲ pour remonter' : 'Dans l’eau : Option (Alt) pour plonger, Maj pour remonter', '#9fdcff'); } } }
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
   lavaTick(dt); // la lave brûle
@@ -12560,7 +12596,7 @@ function update(dt) {
   player.atkCd -= dt;
   // animation joueur
   const fly = player.riding && mountObj.def.fly;
-  if (player.flyTilt && !(player.soar && !player.riding)) { player.flyTilt = false; P.g.rotation.x = 0; }
+  if (player.flyTilt && !(player.soar && !player.riding) && !player.swim) { player.flyTilt = false; P.g.rotation.x = 0; P.g.position.y = 0; }
   playerGroup.position.copy(player.pos);
   playerGroup.position.y = (fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0) + (player.jy || 0);
   playerGroup.rotation.y = player.rot;
@@ -12568,8 +12604,17 @@ function update(dt) {
   if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : (mountObj.g.userData.dive > 0 ? Math.sin(Math.PI * mountObj.g.userData.dive / 0.5) * 0.4 : 0); /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
   else if (player.soar) { player.flyTilt = true; P.g.rotation.x = moving ? 1.15 : 0.15; P.legL.rotation.x = 0.15; P.legR.rotation.x = 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.armR.rotation.x = moving ? -2.9 : -0.4; P.armL.rotation.x = moving ? 0.3 : -0.4; }
   else if ((player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
-  else if (player.swim) { const sw = time * (moving ? 7 : 2.5); P.armL.rotation.x = -1.2 + Math.sin(sw) * 1.3; P.armR.rotation.x = -1.2 - Math.sin(sw) * 1.3; P.legL.rotation.x = Math.sin(sw * 1.6) * 0.5; P.legR.rotation.x = -Math.sin(sw * 1.6) * 0.5; P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = Math.sin(time * 2) * 0.06; // on nage
-    if (moving && Math.random() < dt * 6) { wxKick(player.pos.x, SWIM_Y + 0.3, player.pos.z, 0xdff2ff, 2, 1.8, 0.8, 9); } if ((player.swimSnd = (player.swimSnd || 0) - dt) <= 0 && moving) { player.swimSnd = 0.7; sfx('splash', 0.3); wxRipple(player.pos.x, -0.72, player.pos.z); } }
+  else if (player.swim) { // vraie nage : crawl allongé en surface, sur place on se tient debout en brassant l'eau, en plongée le corps suit la descente
+    player.flyTilt = true; const under = (player.jy || 0) < -2.2, sp = time * (moving ? 5.5 : 2.2), up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN;
+    const tilt = moving ? (under ? 1.5 + (dn ? 0.35 : up ? -0.5 : 0) : 1.35) : under ? (dn ? 1.9 : up ? 0.4 : 0.9) : 0.12;
+    P.g.rotation.x += (tilt - P.g.rotation.x) * Math.min(1, dt * 5);
+    if (moving || under) { P.armL.rotation.x = -(sp % (Math.PI * 2)); P.armR.rotation.x = -((sp + Math.PI) % (Math.PI * 2)); P.armL.rotation.z = 0.12; P.armR.rotation.z = -0.12; // bras qui tournent (crawl)
+      P.legL.rotation.x = Math.sin(sp * 2.6) * 0.45; P.legR.rotation.x = -Math.sin(sp * 2.6) * 0.45; } // battements de jambes
+    else { P.armL.rotation.x = -0.35 + Math.sin(sp) * 0.15; P.armR.rotation.x = -0.35 - Math.sin(sp) * 0.15; P.armL.rotation.z = 0.9 + Math.sin(sp * 1.3) * 0.35; P.armR.rotation.z = -(0.9 + Math.sin(sp * 1.3) * 0.35); // on brasse sur place
+      P.legL.rotation.x = Math.sin(sp * 1.4) * 0.3; P.legR.rotation.x = -Math.sin(sp * 1.4) * 0.3; }
+    P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? 0 : Math.sin(time * 2) * 0.06;
+    if (!under && moving && Math.random() < dt * 8) wxKick(player.pos.x, SWIM_Y + 0.5, player.pos.z, 0xdff2ff, 2, 1.8, 0.8, 9);
+    if (!under && (player.swimSnd = (player.swimSnd || 0) - dt) <= 0 && moving) { player.swimSnd = 0.55; sfx('splash', 0.3); wxRipple(player.pos.x, -0.72, player.pos.z); } }
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
   if (player.pending) { player.pending.t -= dt; if (player.pending.t <= 0) { const fn = player.pending.fn; player.pending = null; fn(); } }
