@@ -618,4 +618,26 @@ class MultiplayerTest extends TestCase
         $this->assertSame('cancelled', DB::table('mp_trades')->where('id', $t['id'])->value('status'));
         $this->assertFalse((bool) DB::table('mp_trades')->where('id', $t['id'])->value('b_ok'));
     }
+
+    /** le nettoyage automatique (une requête sur 200 en vrai) efface les présences et messages trop vieux ; forcé ici pour que la couverture ne dépende plus du hasard */
+    public function test_le_nettoyage_automatique_efface_les_vieilles_donnees(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->sync($a, 'plaines');
+        $this->sync($b, 'plaines');
+        $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        DB::table('mp_presence')->where('user_id', $bobId)->update(['seen_at' => 0]); // Bob est parti depuis longtemps
+
+        MultiplayerController::$cleanupOdds = 1;
+        try {
+            $this->sync($a, 'plaines');
+        } finally {
+            MultiplayerController::$cleanupOdds = 200;
+        }
+        $this->assertDatabaseMissing('mp_presence', ['user_id' => $bobId]);
+        $this->assertSame(200, MultiplayerController::$cleanupOdds);
+    }
 }

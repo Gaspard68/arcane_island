@@ -25,6 +25,9 @@ class MultiplayerController extends Controller
 {
     public const MAX_PLAYERS = 25;
 
+    /** nettoyage automatique : une requête sur $cleanupOdds (réglable par les tests pour qu'ils ne dépendent plus du hasard) */
+    public static int $cleanupOdds = 200;
+
     public const ONLINE_MS = 10_000;          // vu il y a moins de 10 s = en ligne
 
     public const ARENA_DROP_MS = 12_000;      // combattant muet depuis 12 s = déconnecté
@@ -493,7 +496,7 @@ class MultiplayerController extends Controller
         ]);
 
         // nettoyage léger de temps en temps
-        if (random_int(1, 200) === 1) {
+        if (random_int(1, self::$cleanupOdds) === 1) {
             DB::table('mp_presence')->where('seen_at', '<', $now - 3_600_000)->delete();
             DB::table('mp_messages')->where('created_at', '<', now()->subDay())->delete();
             DB::table('mp_events')->where('created_at', '<', now()->subHour())->delete();
