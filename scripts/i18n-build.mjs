@@ -81,8 +81,15 @@ if (__LANG_CODE === 'en') document.addEventListener('DOMContentLoaded', function
 </script>`;
 }
 
+/** 2.166 : les modules (resources/game/mods/*.js) sont recopiés dans la page, chacun dans sa balise <script>, entre <!-- MODS --> et <!-- /MODS --> */
+export function inlineMods(html) {
+  const dir = join(ROOT, 'resources/game/mods'), files = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.js')).sort() : [];
+  const block = '<!-- MODS -->\n' + files.map(f => `<script id="mod-${f.replace(/\.js$/, '')}">\n${readFileSync(join(dir, f), 'utf8').replace(/<\/script/gi, '<\\/script')}\n</script>\n`).join('') + '<!-- /MODS -->';
+  return html.replace(/<!-- MODS -->[\s\S]*?<!-- \/MODS -->/, () => block);
+}
+
 export function build() {
-  let html = readFileSync(FILE, 'utf8');
+  let html = inlineMods(readFileSync(FILE, 'utf8'));
   const all = new Set(); let wrapped = 0;
   const parts = []; let last = 0;
   const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi; let m;

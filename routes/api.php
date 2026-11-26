@@ -1,11 +1,15 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuctionController;
+use App\Http\Controllers\ContestController;
+use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\LeaderboardController;
+use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\SpawnController;
@@ -62,6 +66,28 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/guild/kills', [GuildController::class, 'kills']);
         Route::post('/guild/claim', [GuildController::class, 'claim']);
         Route::post('/guild/bank', [GuildController::class, 'bank']);
+    });
+    // module social : courrier, hôtel des ventes, concours de la semaine, duels amicaux
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/mail', [MailController::class, 'index']);
+        Route::post('/mail', [MailController::class, 'store']);
+        Route::post('/mail/{id}/read', [MailController::class, 'read'])->whereNumber('id');
+        Route::post('/mail/{id}/claim', [MailController::class, 'claim'])->whereNumber('id');
+        Route::post('/mail/{id}/delete', [MailController::class, 'destroy'])->whereNumber('id');
+        Route::get('/auctions', [AuctionController::class, 'index']);
+        Route::post('/auctions', [AuctionController::class, 'store']);
+        Route::post('/auctions/{id}/bid', [AuctionController::class, 'bid'])->whereNumber('id');
+        Route::get('/contest', [ContestController::class, 'show']);
+        Route::post('/contest/vote', [ContestController::class, 'vote']);
+        Route::post('/contest/pet', [ContestController::class, 'enter']);
+        Route::post('/contest/claim', [ContestController::class, 'claim']);
+        Route::post('/duel', [DuelController::class, 'store']);
+        Route::post('/duel/answer', [DuelController::class, 'answer']);
+        Route::post('/duel/leave', [DuelController::class, 'leave']);
+    });
+    Route::middleware('throttle:mp-hit')->group(function () {
+        Route::get('/duel', [DuelController::class, 'show']); // lu chaque seconde pendant un duel
+        Route::post('/duel/hit', [DuelController::class, 'hit']);
     });
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
