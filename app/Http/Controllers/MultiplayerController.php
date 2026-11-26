@@ -540,22 +540,29 @@ class MultiplayerController extends Controller
 
     /* ------------------------------------------------------------ boss géant de session (2.157) */
 
-    public const BOSS_EVERY_MS = 3_600_000; // un boss par heure
+    public const BOSS_EVERY_MS = 7_200_000; // un boss toutes les 2 heures, toujours aux mêmes heures (0 h, 2 h, 4 h… heure de Paris)
 
     public const BOSS_WINDOW_MS = 600_000;  // il reste 10 minutes
 
     public const BOSS_HIT_MAX = 3.0;        // au plus 3 % de sa vie par synchro et par joueur
 
     /**
-     * Le boss de l'heure de la session : il apparaît au début de chaque heure, tous les joueurs de la session tapent
+     * Le boss géant de la session : il apparaît toutes les 2 heures (heures paires de Paris), tous les joueurs de la session tapent
      * sur le même (vie commune en %). Chacun envoie ce qu'il lui a enlevé avec sa synchro.
      *
      * @return array<string, mixed>|null
      */
+    /** Décalage de l'heure de Paris (heure d'hiver ou d'été) en ms, pour que le boss arrive toujours aux mêmes heures. */
+    public static function parisOffsetMs(int $ms): int
+    {
+        return \Carbon\Carbon::createFromTimestampMs($ms)->setTimezone('Europe/Paris')->getOffset() * 1000;
+    }
+
     private function bossTick(User $me, int $sessionId, int $now, float $hit): ?array
     {
-        $slot = intdiv($now, self::BOSS_EVERY_MS);
-        $active = $now % self::BOSS_EVERY_MS < self::BOSS_WINDOW_MS;
+        $off = self::parisOffsetMs($now);
+        $slot = intdiv($now + $off, self::BOSS_EVERY_MS);
+        $active = ($now + $off) % self::BOSS_EVERY_MS < self::BOSS_WINDOW_MS;
         $boss = DB::table('session_bosses')->where('session_id', $sessionId)->where('slot', $slot)->first();
         if (! $boss) {
             if (! $active) {
@@ -593,7 +600,7 @@ class MultiplayerController extends Controller
 
         return [
             'slot' => $slot, 'hp' => round((float) $boss->hp, 3), 'status' => $boss->status,
-            'ends' => $slot * self::BOSS_EVERY_MS + self::BOSS_WINDOW_MS,
+            'ends' => $slot * self::BOSS_EVERY_MS + self::BOSS_WINDOW_MS - $off,
             'top' => $hits->take(5)->map(fn ($h) => ['pseudo' => $h->pseudo, 'pct' => round((float) $h->pct, 2)])->values()->all(),
             'mine' => $rank === false ? 0 : round((float) $hits[$rank]->pct, 3),
             'rank' => $rank === false ? null : $rank + 1,

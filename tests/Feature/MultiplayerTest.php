@@ -684,14 +684,14 @@ class MultiplayerTest extends TestCase
 
     public function test_boss_geant_de_session(): void
     {
-        $this->travelTo(Carbon::createFromTimestampMs(1_800_000_000_000 - (1_800_000_000_000 % 3_600_000) + 3_000_000)); // 50 min après l'heure : pas de boss
+        $this->travelTo(Carbon::create(2027, 1, 10, 13, 50, 0, 'Europe/Paris')); // 13 h 50 à Paris : pas de boss
         $a = $this->player('Alice');
         $b = $this->player('Bob');
         $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
         $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss', null);
 
-        $this->travel(15)->minutes(); // 5 min après l'heure suivante : le boss est là
+        $this->travel(15)->minutes(); // 14 h 05 : le boss de 14 h est là
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.hp', 100)->assertJsonPath('boss.status', 'on')->assertJsonPath('boss.mine', 0)->assertJsonPath('boss.rank', null);
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 101])->assertStatus(422);
         // au plus 3 % par synchro
@@ -704,13 +704,15 @@ class MultiplayerTest extends TestCase
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 3])->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 5); // déjà vaincu : plus de coups
 
         // un coup qui arrive alors que le boss vient d'être vaincu par quelqu'un d'autre ne compte pas
-        $this->travel(1)->hours();
-        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
+        $this->travel(1)->hours(); // 15 h 05 : pas de nouveau boss aux heures impaires (on voit encore celui de 14 h, vaincu)
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.ends', Carbon::create(2027, 1, 10, 14, 10, 0, 'Europe/Paris')->getTimestampMs());
+        $this->travel(1)->hours(); // 16 h 05 : le suivant
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on')->assertJsonPath('boss.ends', Carbon::create(2027, 1, 10, 16, 10, 0, 'Europe/Paris')->getTimestampMs());
         DB::table('session_bosses')->where('status', 'on')->update(['status' => 'won']);
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 1])->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 0);
 
-        // l'heure suivante, personne ne le bat en 10 minutes : il repart
-        $this->travel(1)->hours();
+        // 2 heures plus tard, personne ne le bat en 10 minutes : il repart
+        $this->travel(2)->hours();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
         $this->travel(11)->minutes();
         $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 2])->assertJsonPath('boss.status', 'gone')->assertJsonPath('boss.hp', 100);
@@ -719,7 +721,7 @@ class MultiplayerTest extends TestCase
 
     public function test_un_coup_arrive_apres_la_victoire(): void
     {
-        $this->travelTo(Carbon::createFromTimestampMs(1_800_000_000_000 - (1_800_000_000_000 % 3_600_000) + 60_000));
+        $this->travelTo(Carbon::create(2027, 7, 10, 20, 1, 0, 'Europe/Paris')); // 20 h 01 en heure d'été
         $a = $this->player('Alice');
         $this->as($a)->postJson('/api/mp/hello')->assertOk();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
