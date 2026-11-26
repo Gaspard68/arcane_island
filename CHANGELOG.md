@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.145.0](https://github.com/greggythefly/arcane_island/compare/v2.144.0...v2.145.0) (2026-11-26)
+
+### Nouveautés
+
+* compagnons — œufs à trouver (coffres, monstres dorés, défis) qui éclosent en marchant ; le compagnon te suit, attaque, rapporte +10 % d'argent, gagne des niveaux et évolue ; visible par les autres joueurs ([9ac48d7](https://github.com/greggythefly/arcane_island/commit/9ac48d7d76a8d0aa7efcb5665de99754c1edada1))
+
 ## [2.144.0](https://github.com/greggythefly/arcane_island/compare/v2.143.1...v2.144.0) (2026-11-26)
 
 ### Nouveautés
