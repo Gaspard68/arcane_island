@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.88.0](https://github.com/greggythefly/arcane_island/compare/v2.87.0...v2.88.0) (2026-11-26)
+
+### Nouveautés
+
+* les tornades blessent et retiennent le joueur ([a19271d](https://github.com/greggythefly/arcane_island/commit/a19271d2034c457d2d0540a25eaa300961c7ecd2))
+
 ## [2.87.0](https://github.com/greggythefly/arcane_island/compare/v2.86.0...v2.87.0) (2026-11-26)
 
 ### Nouveautés
