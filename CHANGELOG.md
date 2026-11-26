@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.164.0](https://github.com/greggythefly/arcane_island/compare/v2.163.0...v2.164.0) (2026-11-26)
+
+### Nouveautés
+
+* choisir la langue (français / anglais) en créant son compte ; le nouveau compte garde cette langue ([2ee78eb](https://github.com/greggythefly/arcane_island/commit/2ee78eb2f2043bb5100289b0a906e9f9a1b8a91a))
+
 ## [2.163.0](https://github.com/greggythefly/arcane_island/compare/v2.162.0...v2.163.0) (2026-11-26)
 
 ### Nouveautés
