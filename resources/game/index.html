@@ -4216,7 +4216,7 @@ async function spawnPoll() {
   } catch (e) {}
 }
 setTimeout(() => { spawnPoll(); setInterval(spawnPoll, 3000); }, 2000);
-const SPAWN_SEA = [['mer:shark', '🦈 Requin'], ['mer:jelly', '🪼 Méduse'], ['mer:ray', '🐟 Raie'], ['mer:turtle', '🐢 Tortue'], ['mer:crab', '🦀 Crabe'], ['mer:fish', '🐠 Banc de poissons']];
+const SPAWN_SEA = [['mer:shark', '🦈 Requin'], ['mer:jelly', '🪼 Méduse'], ['mer:ray', '🐟 Raie'], ['mer:turtle', '🐢 Tortue'], ['mer:crab', '🦀 Crabe'], ['mer:whale', '🐋 Baleine'], ['mer:dolphin', '🐬 Dauphin'], ['mer:fish', '🐠 Banc de poissons']];
 const SPAWN_FX = [['tornade', '🌪️ Tornade'], ['eclair', '⚡ Éclair'], ['meteore', '☄️ Météore'], ['lave', '🌋 Pluie de lave'], ['eruption', '🌋 Éruption du volcan'], ['arc', '🌈 Arc-en-ciel'], ['miniboss', '👑 Mini-boss'], ['paisible', '🐾 Animal paisible'], ['arbre', '🌳 Arbre'], ['sapin', '🌲 Sapin'], ['rocher', '🪨 Rocher'], ['coffre', '🎁 Coffre au trésor']];
 function wxSnd(name, every, k) { WX.sndT[name] = (WX.sndT[name] || 0) - k; if (WX.sndT[name] <= 0) { WX.sndT[name] = every * (0.7 + Math.random() * 0.6); sfx(name, 0.5); } }
 function wxTick(dt) {
@@ -10140,7 +10140,7 @@ function runCommand(raw) {
     if (IS_ADMIN) {
       log('— Admins —', '#ffc933');
       L('Vol : F pour voler partout · Maj monter (jusqu’aux nuages) · Option descendre');
-      L('/spawn (menu) · /spawn loup 5 · /spawn tornade · /spawn requin · /spawn meduse · /spawn raie · /spawn tortue · /spawn crabe · /spawn poissons · /spawn boss, pnj, arbre, coffre… (visible par tous, partout)');
+      L('/spawn (menu) · /spawn loup 5 · /spawn tornade · /spawn requin · /spawn meduse · /spawn raie · /spawn tortue · /spawn crabe · /spawn baleine · /spawn dauphin · /spawn poissons · /spawn boss, pnj, arbre, coffre… (visible par tous, partout)');
       L('/despawn (faire disparaître ce qui est apparu) · /kill@z (tuer tous les monstres et boss, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
       L('/meteo neige+brouillard (combiner : pluie, orage, grele, sable, tornade, eruption…) · /meteo auto · /saison hiver|printemps|ete|automne|auto');
       log('— Commandes test (admins) —', '#ffc933');
@@ -12548,6 +12548,22 @@ function seaCreature(kind, r) {
     const wings = [-1, 1].map(s2 => { const pv = new THREE.Group(); pv.position.x = s2 * 0.45; const w = L(new THREE.ConeGeometry(0.85, 1.7, 3), col); w.scale.set(1, 1, 0.08); w.rotation.set(Math.PI / 2, 0, -s2 * Math.PI / 2); w.position.x = s2 * 0.8; pv.add(w); g.add(pv); return [pv, s2]; });
     const tl = L(new THREE.CylinderGeometry(0.04, 0.01, 2.2, 4), col); tl.rotation.x = Math.PI / 2; tl.position.z = -1.8; g.add(tl);
     g.scale.setScalar(0.9 + r() * 0.8); return {g, kind, d: 10 + r() * (SWIM_FAR - 14), y0: 1.4 + r() * 1.6, sp: (0.035 + r() * 0.03) * (r() < 0.5 ? -1 : 1), wings}; }
+  if (kind === 'whale') { const blue = 0x3f5a78, body = L(new THREE.SphereGeometry(1, 14, 10), blue, {flatShading: false}); body.scale.set(1.6, 1.4, 5.5); g.add(body);
+    const belly = L(new THREE.SphereGeometry(1, 12, 8), 0xdfe6ee, {flatShading: false}); belly.scale.set(1.35, 0.9, 4.8); belly.position.set(0, -0.6, 0.6); g.add(belly);
+    for (let k = 0; k < 7; k++) { const gr = L(new THREE.BoxGeometry(0.06, 0.05, 3.2), 0xb9c4d0); gr.position.set(-0.75 + k * 0.25, -1.25, 2.4); g.add(gr); } // sillons sous la gorge
+    const tail = new THREE.Group(); tail.position.z = -5.2; const stem = L(new THREE.CylinderGeometry(0.35, 0.7, 2.2, 8), blue, {flatShading: false}); stem.rotation.x = Math.PI / 2; stem.position.z = -0.6; tail.add(stem);
+    [-1, 1].forEach(s2 => { const fl = L(new THREE.ConeGeometry(1.0, 2.6, 4), blue); fl.scale.set(1, 1, 0.12); fl.rotation.set(Math.PI / 2, 0, s2 * 1.15); fl.position.set(s2 * 1.1, 0, -1.7); tail.add(fl); }); g.add(tail);
+    [-1, 1].forEach(s2 => { const p = L(new THREE.ConeGeometry(0.5, 3.2, 4), blue); p.scale.set(1, 1, 0.18); p.position.set(s2 * 1.7, -0.7, 2.0); p.rotation.set(0.4, 0, s2 * 2.0); g.add(p); });
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), new THREE.MeshBasicMaterial({color: 0x10131c})); eye.position.set(1.25, -0.2, 3.6); g.add(eye); const e2 = eye.clone(); e2.position.x = -1.25; g.add(e2);
+    g.scale.setScalar(1 + r() * 0.4); return {g, kind, d: 26 + r() * 10, y0: SEABED + 6 + r() * 2, sp: (0.012 + r() * 0.008) * (r() < 0.5 ? -1 : 1), tail}; }
+  if (kind === 'dolphin') { const grey = 0x8a9aae, body = L(new THREE.SphereGeometry(0.5, 10, 8), grey, {flatShading: false}); body.scale.set(0.8, 0.85, 3); g.add(body);
+    const belly = L(new THREE.SphereGeometry(0.45, 8, 6), 0xeef2f6, {flatShading: false}); belly.scale.set(0.7, 0.55, 2.6); belly.position.y = -0.15; g.add(belly);
+    const beak = L(new THREE.CylinderGeometry(0.1, 0.16, 0.6, 6), grey, {flatShading: false}); beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.1, 1.7); g.add(beak);
+    const fin = L(new THREE.ConeGeometry(0.3, 0.7, 4), grey); fin.scale.set(0.25, 1, 1.2); fin.position.set(0, 0.55, -0.1); fin.rotation.x = -0.5; g.add(fin);
+    const tail = new THREE.Group(); tail.position.z = -1.5; [-1, 1].forEach(s2 => { const fl = L(new THREE.ConeGeometry(0.3, 0.8, 4), grey); fl.scale.set(1, 1, 0.12); fl.rotation.set(Math.PI / 2, 0, s2 * 1.2); fl.position.set(s2 * 0.3, 0, -0.4); tail.add(fl); }); g.add(tail);
+    [-1, 1].forEach(s2 => { const p = L(new THREE.ConeGeometry(0.18, 0.6, 4), grey); p.scale.set(1, 1, 0.2); p.position.set(s2 * 0.42, -0.25, 0.6); p.rotation.z = s2 * 1.9; g.add(p); });
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), new THREE.MeshBasicMaterial({color: 0x10131c})); eye.position.set(0.32, 0.05, 1.15); g.add(eye); const e2 = eye.clone(); e2.position.x = -0.32; g.add(e2);
+    g.scale.setScalar(0.9 + r() * 0.3); return {g, kind, d: 10 + r() * (SWIM_FAR - 16), y0: -3.2 - r() * 2, sp: (0.08 + r() * 0.04) * (r() < 0.5 ? -1 : 1), tail}; }
   if (kind === 'turtle') { const shell = L(new THREE.SphereGeometry(0.7, 8, 6), 0x4a8a4a); shell.scale.set(1, 0.45, 1.25); g.add(shell); const hd = L(new THREE.SphereGeometry(0.24, 6, 5), 0x8fbf6a); hd.position.set(0, 0, 1.0); g.add(hd);
     const fl = [[-1, 0.5], [1, 0.5], [-1, -0.6], [1, -0.6]].map(([s2, z2]) => { const f = L(new THREE.BoxGeometry(0.8, 0.07, 0.34), 0x8fbf6a); f.geometry.translate(s2 * 0.4, 0, 0); f.position.set(s2 * 0.55, -0.05, z2); g.add(f); return [f, s2]; });
     return {g, kind, d: 9 + r() * (SWIM_FAR - 14), y0: SEABED + 4 + r() * 6, sp: (0.03 + r() * 0.02) * (r() < 0.5 ? -1 : 1), fl}; }
@@ -12557,7 +12573,8 @@ function seaCreature(kind, r) {
 }
 function uwMakeCreatures(r, lite) {
   const cre = [], add = (kind, n) => { for (let i = 0; i < n; i++) { const q = seaCreature(kind, r); q.a = r() * Math.PI * 2; q.ph = r() * 6; UW.bed.add(q.g); cre.push(q); } };
-  add('jelly', lite ? 6 : 12); add('shark', lite ? 1 : 3); add('ray', lite ? 2 : 4); add('turtle', 2); add('crab', lite ? 4 : 8);
+  add('jelly', lite ? 6 : 12); add('shark', lite ? 1 : 3); add('ray', lite ? 2 : 4); add('turtle', 2); add('crab', lite ? 4 : 8); add('whale', 1);
+  { const pod = seaCreature('dolphin', r), a0 = r() * Math.PI * 2; for (let i = 0; i < (lite ? 3 : 5); i++) { const q = i ? seaCreature('dolphin', r) : pod; q.a = a0 + i * 0.03; q.d = pod.d + (i % 2 ? 1.5 : -1.5) * Math.ceil(i / 2); q.y0 = pod.y0 - (i % 3) * 0.6; q.sp = pod.sp; q.ph = i * 0.9; UW.bed.add(q.g); cre.push(q); } } // un groupe de dauphins qui nagent ensemble
   UW.cre = cre;
 }
 // faire apparaître un animal marin (ou un banc de poissons) à un endroit précis de la mer
@@ -12566,7 +12583,7 @@ function seaSpawnAt(kind, x, z, r) {
   if (kind === 'fish') { const g = new THREE.Group(), col = FISH_COLS[Math.floor(r() * FISH_COLS.length)], fish = []; for (let i = 0; i < 7; i++) { const f = makeFish(col, 0.7 + r() * 0.6); f.position.set((r() - 0.5) * 3, (r() - 0.5) * 1.5, (r() - 0.5) * 3); g.add(f); fish.push(f); }
     const a = Math.atan2(z, x); UW.bed.add(g); const S2 = {g, fish, a, d: Math.max(6, Math.hypot(x, z) - edgeR(a)), y: Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)), sp: 0.06 * (r() < 0.5 ? -1 : 1), ph: r() * 6}; (UW.schools = UW.schools || []).push(S2); return {g, school: S2}; }
   const q = seaCreature(kind, r), a = Math.atan2(z, x); q.a = a; q.ph = r() * 6;
-  if (kind === 'crab') { q.x0 = x; q.z0 = z; } else { q.d = Math.max(6, Math.hypot(x, z) - edgeR(a)); if (kind !== 'ray') q.y0 = Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)); }
+  if (kind === 'crab') { q.x0 = x; q.z0 = z; } else { q.d = Math.max(6, Math.hypot(x, z) - edgeR(a)); if (kind === 'whale') q.y0 = Math.max(bedY(x, z) + 3, Math.min(-5, (player.jy || 0) - 1)); else if (kind !== 'ray') q.y0 = Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)); } /* la baleine reste assez profonde pour ne pas sortir de l'eau */
   if (kind === 'shark') { q.init = true; q.g.position.set(x, q.y0, z); }
   UW.bed.add(q.g); (UW.cre = UW.cre || []).push(q); return q;
 }
@@ -12586,6 +12603,9 @@ function uwCreatureTick(dt) {
       if (dd > 0.05) { g.position.addScaledVector(dir, Math.min(1, sp * dt / dd)); const want = Math.atan2(dir.x, dir.z); g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * 4); }
       q.tail.rotation.y = Math.sin(t * (q.chase ? 7 : 2.4) + 1) * 0.5;
       if (q.chase && d < 2.4 && q.cd <= 0) { q.cd = 1.8; hurtPlayer(9); sfx('heavy', 0.2); camShake = Math.max(camShake, 0.35); wxKick(pp.x, pp.y - 0.5, pp.z, 0xc9302c, 8, 1.5, 1.2, -1); player.kbv = new THREE.Vector3(pp.x - g.position.x, 0, pp.z - g.position.z).setLength(8); } } // morsure : 9 dégâts
+    else if (q.kind === 'whale') { g.position.set(x, q.y0 + Math.sin(t * 0.15) * 1.5, z); g.rotation.y = face; g.rotation.x = Math.sin(t * 0.3) * 0.04; q.tail.rotation.x = Math.sin(t * 0.9) * 0.3; } // la baleine ondule lentement de la queue
+    else if (q.kind === 'dolphin') { const u = (t * 0.25) % 1, jump = u > 0.82 ? Math.sin((u - 0.82) / 0.18 * Math.PI) : 0; // de temps en temps, il bondit vers la surface
+      g.position.set(x, q.y0 + Math.sin(t * 1.4) * 0.5 + jump * 3.4, z); g.rotation.y = face; g.rotation.x = jump ? -Math.cos((u - 0.82) / 0.18 * Math.PI) * 0.6 : Math.sin(t * 1.4) * 0.12; q.tail.rotation.x = Math.sin(t * 6) * 0.45; }
     else if (q.kind === 'ray') { g.position.set(x, bedY(x, z) + q.y0 + Math.sin(t * 0.5) * 0.4, z); g.rotation.y = face; g.rotation.x = Math.sin(t * 0.5) * 0.08; q.wings.forEach(([pv, s2]) => { pv.rotation.z = s2 * Math.sin(t * 2.0) * 0.45; }); }
     else { g.position.set(x, q.y0 + Math.sin(t * 0.4) * 1.5, z); g.rotation.y = face; q.fl.forEach(([f, s2], i) => { f.rotation.z = s2 * Math.sin(t * 2 + (i > 1 ? 1.5 : 0)) * 0.5; }); } }
   if (UW.rays) { UW.rays.position.set(player.pos.x, 0, player.pos.z); UW.rays.children.forEach(m => { m.material.opacity = 0.035 + 0.03 * (0.5 + 0.5 * Math.sin(time * 0.8 + m.userData.ph)); }); }
