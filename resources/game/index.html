@@ -12187,7 +12187,8 @@ function bestiFilter() {
 function bestiShot(k) {
   if (!BESTI.r) { BESTI.r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); BESTI.r.setSize(220, 220); BESTI.r.setPixelRatio(1); BESTI.r.outputEncoding = renderer.outputEncoding; BESTI.r.toneMapping = renderer.toneMapping; BESTI.r.toneMappingExposure = renderer.toneMappingExposure;
     BESTI.sc = new THREE.Scene(); BESTI.sc.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.0)); const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(4, 8, 6); BESTI.sc.add(dl); const d2 = new THREE.DirectionalLight(0xbfd4ff, 0.4); d2.position.set(-5, 3, -4); BESTI.sc.add(d2); BESTI.cam = new THREE.PerspectiveCamera(30, 1, 0.05, 500); }
-  const cr = makeCreature(ENEMIES[k]); BESTI.sc.add(cr.g); try { cr.anim(0.5, false, false); cr.anim(1, false, false); cr.anim(1.2, false, false); } catch (e) { void e; }
+  const gfx0 = GFX; if (GFX === 'normal') GFX = 'haute'; // la photo montre toujours le modèle détaillé, même en graphismes normaux
+  let cr; try { cr = makeCreature(ENEMIES[k]); } finally { GFX = gfx0; } BESTI.sc.add(cr.g); try { cr.anim(0.5, false, false); cr.anim(1, false, false); cr.anim(1.2, false, false); } catch (e) { void e; }
   cr.g.updateMatrixWorld(true); const box = new THREE.Box3(); // cadrage sur les parties visibles seulement (les dragons ont des effets cachés très grands)
   cr.g.traverse(o => { if (!o.isMesh || !o.geometry) return; for (let p2 = o; p2; p2 = p2.parent) if (!p2.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
   if (box.isEmpty()) box.setFromObject(cr.g); const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
