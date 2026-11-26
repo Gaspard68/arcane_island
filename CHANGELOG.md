@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.152.0](https://github.com/greggythefly/arcane_island/compare/v2.151.0...v2.152.0) (2026-11-26)
+
+### Nouveautés
+
+* chaque joueur a ses propres monstres ; un roi qui observe un joueur voit exactement les monstres de ce joueur au même endroit ; petite animation de 3 secondes quand on monte de niveau ([14c6114](https://github.com/greggythefly/arcane_island/commit/14c611454259b17c3bef3a1db86f2b8077bfcadb))
+
 ## [2.151.0](https://github.com/greggythefly/arcane_island/compare/v2.150.0...v2.151.0) (2026-11-26)
 
 ### Nouveautés
