@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.89.0](https://github.com/greggythefly/arcane_island/compare/v2.88.1...v2.89.0) (2026-11-26)
+
+### Nouveautés
+
+* aurores boréales en hiver, tornade sur la mini-carte, portails sans voyage par-dessus ([ab4f277](https://github.com/greggythefly/arcane_island/commit/ab4f27731cc65f775d5a62c1d39fe19fa12e46fc))
+
 ## [2.88.1](https://github.com/greggythefly/arcane_island/compare/v2.88.0...v2.88.1) (2026-11-26)
 
 ### Corrections
