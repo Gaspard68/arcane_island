@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.103.0](https://github.com/greggythefly/arcane_island/compare/v2.102.0...v2.103.0) (2026-11-26)
+
+### Nouveautés
+
+* on peut s'échapper d'une tornade en volant ([4dc7900](https://github.com/greggythefly/arcane_island/commit/4dc7900e13e1ac0693034f788e30433413937a91))
+
 ## [2.102.0](https://github.com/greggythefly/arcane_island/compare/v2.101.0...v2.102.0) (2026-11-26)
 
 ### Nouveautés
