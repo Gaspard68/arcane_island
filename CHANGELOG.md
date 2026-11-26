@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.159.0](https://github.com/greggythefly/arcane_island/compare/v2.158.0...v2.159.0) (2026-11-26)
+
+### Nouveautés
+
+* faire apparaître des œufs, des œufs dorés (à ramasser par terre) et des animaux dorés paisibles à apprivoiser (panneau Apparition et /spawn) ([fe3d328](https://github.com/greggythefly/arcane_island/commit/fe3d3282ba421b5fb4e02bff529477b283275fe5))
+
 ## [2.158.0](https://github.com/greggythefly/arcane_island/compare/v2.157.2...v2.158.0) (2026-11-26)
 
 ### Nouveautés
