@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.99.0](https://github.com/greggythefly/arcane_island/compare/v2.98.0...v2.99.0) (2026-11-26)
+
+### Nouveautés
+
+* tempête de sable qui recouvre, pousse et blesse, météo qui blesse les monstres, toutes les météos combinables, dégâts de chute ([316e203](https://github.com/greggythefly/arcane_island/commit/316e20323d6dce91f8abe2932896f1670c23b886))
+
 ## [2.98.0](https://github.com/greggythefly/arcane_island/compare/v2.97.0...v2.98.0) (2026-11-26)
 
 ### Nouveautés
