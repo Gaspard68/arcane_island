@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.136.1](https://github.com/greggythefly/arcane_island/compare/v2.136.0...v2.136.1) (2026-11-26)
+
+### Corrections
+
+* la colline de l'Arène de Marbre est moins large et moins longue (même hauteur), le cercle de combat tient sur son sommet ([fe6b453](https://github.com/greggythefly/arcane_island/commit/fe6b4534ae614eea7900d61c59b80267596ca084))
+
 ## [2.136.0](https://github.com/greggythefly/arcane_island/compare/v2.135.0...v2.136.0) (2026-11-26)
 
 ### Nouveautés
