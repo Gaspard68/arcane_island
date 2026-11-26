@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.120.0](https://github.com/greggythefly/arcane_island/compare/v2.119.0...v2.120.0) (2026-11-26)
+
+### Nouveautés
+
+* peaux des monstres plus détaillées (texture plus fine, relief plus marqué) ([905ff4b](https://github.com/greggythefly/arcane_island/commit/905ff4bc03aac380ec4556dfc46c7d867c958b8b))
+
 ## [2.119.0](https://github.com/greggythefly/arcane_island/compare/v2.118.1...v2.119.0) (2026-11-26)
 
 ### Nouveautés
