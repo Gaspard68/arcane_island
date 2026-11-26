@@ -10133,9 +10133,9 @@ function runCommand(raw) {
     L('/base · /coffre (ranger tes armes à la Base) · /vendre (armes, potions, ressources) · /acheterniveau · /acheterlot · /profil · /tenues · /son (M : couper le son) · /jour · /nuit · /heure (resynchroniser)');
     L('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos · /combiner · /maison');
     L('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux · /mondes');
-    L('/compte · /reinitialiser (avec confirmation)');
+    L('/compte (et relier un email pour retrouver ton compte) · /reinitialiser (avec confirmation) · P : Multijoueur (amis, sessions, tchat, arène)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
-    L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · les requins mordent !');
+    L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, dauphins, baleine… et les requins mordent !');
     L('/meteo (voir la météo, la même pour tous) · saisons automatiques (3 jours du jeu par saison)');
     if (IS_ADMIN) {
       log('— Admins —', '#ffc933');
@@ -11256,6 +11256,7 @@ function closePanel() { if (REMOTE_EXEC) return; const pb0 = document.getElement
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
+$('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = viewBtnText();
 $('#bSpawn').onclick = () => { if (IS_ADMIN) openPanel('spawn'); }; document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'spawnQ' && panelOpen === 'spawn') { PANEL_SPAWN_Q = ev.target.value; const pos = ev.target.selectionStart; renderPanel(); const i2 = document.getElementById('spawnQ'); if (i2) { i2.focus(); try { i2.setSelectionRange(pos, pos); } catch (e) {} } } }); // recherche de monstres $('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = viewBtnText();
 function costHtml(price, ore) {
   let s = `<b style="color:#b8860b">${fmt(price)} $</b>`;
@@ -11468,11 +11469,11 @@ function renderPanel() {
       'Arme parfaite : +50 % de dégâts, capacité spéciale (G), attaques plus rapides, 25 % de chance de minerais en double.');
     h += sec('Boss', [c('Aller affronter le Roi Titan', '/boss', 1), c('Aller affronter le Dragon Ancien (niveau 150)', '/dragon', 1)]);
     }
-    h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
+    h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'Dans Compte, relie un email pour retrouver ton compte si tu oublies ton mot de passe (« Mot de passe oublié ? » sur l’écran de connexion). La réinitialisation demande toujours une confirmation.');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
-    if (IS_ADMIN) h += sec('Apparitions (admins, pour tous)', [c('✨ Ouvrir le menu d’apparition', '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c('🌪️ Tornade', '/spawn tornade', 0), c('🦈 Requin dans la mer', '/spawn requin', 0), c('🐠 Banc de poissons', '/spawn poissons', 0), c('🧹 Tout faire disparaître', '/despawn', 0, 'off'), c('💀 Tuer tous les monstres', '/kill@z', 0, 'off'), c('☠️ Tuer tous les joueurs', '/kill@a', 0, 'off')],
-      'Tout ce qui apparaît est visible par tous les joueurs du monde, partout (même sur les îles). Les animaux marins apparaissent dans la mer : plonge pour les voir. /despawn enlève ce qui est apparu.');
+    if (IS_ADMIN) h += sec('Apparitions (admins, pour tous)', [c('✨ Ouvrir le menu d’apparition', '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c('🌪️ Tornade', '/spawn tornade', 0), c('🦈 Requin dans la mer', '/spawn requin', 0), c('🐠 Banc de poissons', '/spawn poissons', 0), c('🐋 Baleine', '/spawn baleine', 0), c('🐬 Dauphins', '/spawn dauphin 4', 0), c('🧹 Tout faire disparaître', '/despawn', 0, 'off'), c('💀 Tuer tous les monstres', '/kill@z', 0, 'off'), c('☠️ Tuer tous les joueurs', '/kill@a', 0, 'off')],
+      'Tout ce qui apparaît est visible par tous les joueurs du monde, partout (même sur les îles). Les animaux marins (requin, méduse, raie, tortue, crabe, poissons, baleine, dauphin) apparaissent dans la mer : plonge pour les voir. /despawn enlève ce qui est apparu.');
     if (IS_ADMIN) h += sec('Vol, nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)],
       'Admins : <b>F</b> pour voler partout (Maj monte jusqu’aux nuages, Option descend). Tout le monde : on nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
     else h += sec('Nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)], 'On nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
