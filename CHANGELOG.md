@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.165.0](https://github.com/greggythefly/arcane_island/compare/v2.164.0...v2.165.0) (2026-11-26)
+
+### Nouveautés
+
+* guildes (sigle, tchat, coffre commun, objectif de la semaine et prime), cartes au trésor en 4 morceaux et alchimie (chaudron, 12 recettes de potions spéciales) ([bfb5f39](https://github.com/greggythefly/arcane_island/commit/bfb5f39adf8f82d908b9a1f873093fcab3780782))
+
 ## [2.164.0](https://github.com/greggythefly/arcane_island/compare/v2.163.0...v2.164.0) (2026-11-26)
 
 ### Nouveautés
