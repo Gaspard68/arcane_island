@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.106.0](https://github.com/greggythefly/arcane_island/compare/v2.105.0...v2.106.0) (2026-11-26)
+
+### Nouveautés
+
+* ce qu'on casse disparaît aussi chez les autres joueurs ([6cfc428](https://github.com/greggythefly/arcane_island/commit/6cfc4283f19deaa9b575a3dff5ddabcf8f075f6a))
+
 ## [2.105.0](https://github.com/greggythefly/arcane_island/compare/v2.104.0...v2.105.0) (2026-11-26)
 
 ### Nouveautés
