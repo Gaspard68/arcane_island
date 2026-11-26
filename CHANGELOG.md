@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.84.1](https://github.com/greggythefly/arcane_island/compare/v2.84.0...v2.84.1) (2026-11-26)
+
+### Corrections
+
+* la neige fond petit à petit dès qu'il ne neige plus ([7230454](https://github.com/greggythefly/arcane_island/commit/723045455977e78025a2e36f73465966abbeeddc))
+
 ## [2.84.0](https://github.com/greggythefly/arcane_island/compare/v2.83.0...v2.84.0) (2026-11-26)
 
 ### Nouveautés
