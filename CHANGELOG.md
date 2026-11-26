@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.97.0](https://github.com/greggythefly/arcane_island/compare/v2.96.0...v2.97.0) (2026-11-26)
+
+### Nouveautés
+
+* éruptions volcaniques dans les mondes à volcan ([b9cf72e](https://github.com/greggythefly/arcane_island/commit/b9cf72ebf9aae0c6816e8c32453c7f4311d17d8a))
+
 ## [2.96.0](https://github.com/greggythefly/arcane_island/compare/v2.95.0...v2.96.0) (2026-11-26)
 
 ### Nouveautés
