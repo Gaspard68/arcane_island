@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.104.0](https://github.com/greggythefly/arcane_island/compare/v2.103.0...v2.104.0) (2026-11-26)
+
+### Nouveautés
+
+* tout le monde voit les mêmes animaux, l'onde du disque repousse ([e14eb33](https://github.com/greggythefly/arcane_island/commit/e14eb335aaf67604c70488e741032d6462b8e1a4))
+
 ## [2.103.0](https://github.com/greggythefly/arcane_island/compare/v2.102.0...v2.103.0) (2026-11-26)
 
 ### Nouveautés
