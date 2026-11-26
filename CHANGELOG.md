@@ -1,5 +1,12 @@
 # Historique des versions d'Arcane Island
 
+## [2.94.0](https://github.com/greggythefly/arcane_island/compare/v2.93.0...v2.94.0) (2026-11-26)
+
+### Nouveautés
+
+* éclipses de lune en hiver, tornades moins dangereuses ([cca808a](https://github.com/greggythefly/arcane_island/commit/cca808a12a867ad349dbce1e283698c42db0eaae))
+* la grêle fait 1 dégât par seconde, sauf à l'abri ([e617414](https://github.com/greggythefly/arcane_island/commit/e6174142092af4b61151263f649acf71ff375314))
+
 ## [2.93.0](https://github.com/greggythefly/arcane_island/compare/v2.92.0...v2.93.0) (2026-11-26)
 
 ### Nouveautés
