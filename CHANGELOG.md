@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.129.0](https://github.com/greggythefly/arcane_island/compare/v2.128.0...v2.129.0) (2026-11-26)
+
+### Nouveautés
+
+* 30 combinaisons de météo toutes prêtes avec un nom dans le panneau Météo (Apocalypse, Supercellule, Tornade de sable, Volcan dans la brume, Maelström…), aussi avec /meteo <nom> ([686e539](https://github.com/greggythefly/arcane_island/commit/686e53910b552c476e77c3fc056b42152a8cb10a))
+
 ## [2.128.0](https://github.com/greggythefly/arcane_island/compare/v2.127.0...v2.128.0) (2026-11-26)
 
 ### Nouveautés
