@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.121.0](https://github.com/greggythefly/arcane_island/compare/v2.120.1...v2.121.0) (2026-11-26)
+
+### Nouveautés
+
+* couleurs et motifs des monstres repris des nouveaux dessins (rayures du chat géant et de l'abeille, taches de la coccinelle) ([82cc9d6](https://github.com/greggythefly/arcane_island/commit/82cc9d6dc029bf992e976f72286220e329a30051))
+
 ## [2.120.1](https://github.com/greggythefly/arcane_island/compare/v2.120.0...v2.120.1) (2026-11-26)
 
 ### Corrections
