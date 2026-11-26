@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.135.0](https://github.com/greggythefly/arcane_island/compare/v2.134.0...v2.135.0) (2026-11-26)
+
+### Nouveautés
+
+* le grand désordre passe dans l'Arène de Cristal (cristaux brisés, obélisques renversés, anneaux tombés, failles lumineuses, roches qui flottent, brume et étincelles) ; l'Arène de Marbre redevient un colisée bien rangé ([4aa38c4](https://github.com/greggythefly/arcane_island/commit/4aa38c4a5b557a61038d3b8b71fc834e5fdbe125))
+
 ## [2.134.0](https://github.com/greggythefly/arcane_island/compare/v2.133.0...v2.134.0) (2026-11-26)
 
 ### Nouveautés
