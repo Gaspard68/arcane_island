@@ -12543,7 +12543,17 @@ function uwCreatureTick(dt) {
     if (q.kind === 'crab') { const u = Math.sin(t * 0.6) * 2.2, x = q.x0 + Math.cos(q.dir) * u, z = q.z0 + Math.sin(q.dir) * u; g.position.set(x, bedY(x, z), z); g.rotation.y = -q.dir + Math.PI / 2; continue; } // il marche de côté
     q.a += q.sp * dt; const e = edgeR(q.a) + q.d, x = Math.cos(q.a) * e, z = Math.sin(q.a) * e, face = -q.a + (q.sp > 0 ? 0 : Math.PI);
     if (q.kind === 'jelly') { const p = Math.sin(t * 2.2); g.position.set(x + Math.sin(t * 0.3) * 1.5, q.y0 + Math.sin(t * 0.45) * 2.2, z + Math.cos(t * 0.27) * 1.5); q.dome.scale.set(1 - p * 0.14, 1 + p * 0.22, 1 - p * 0.14); q.tent.forEach((tt, i) => { tt.rotation.x = Math.sin(t * 2.2 + i) * 0.25; tt.rotation.z = Math.cos(t * 1.8 + i) * 0.25; }); }
-    else if (q.kind === 'shark') { g.position.set(x, q.y0 + Math.sin(t * 0.3) * 1.2, z); g.rotation.y = face + Math.sin(t * 2.4) * 0.08; q.tail.rotation.y = Math.sin(t * 2.4 + 1) * 0.45; }
+    else if (q.kind === 'shark') { // le requin patrouille ; s'il voit un plongeur, il fonce, mord, recule puis revient à la charge
+      const patrol = new THREE.Vector3(x, q.y0 + Math.sin(t * 0.3) * 1.2, z), pp = new THREE.Vector3(player.pos.x, (player.jy || 0) + 1, player.pos.z), d = g.position.distanceTo(pp);
+      if (!q.init) { q.init = true; g.position.copy(patrol); }
+      const hunt = UW.on && S && S.hp > 0 && !player.dying && !voyage && !godOn() && !(W && W.depart);
+      if (hunt && d < 14) { if (!q.chase && !UW.sharkTip) { UW.sharkTip = true; toast('🦈 Un requin t’attaque ! Éloigne-toi ou remonte à la surface (Maj ou ▲)', '#ff9a8b'); } q.chase = true; } if (!hunt || d > 26) q.chase = false;
+      q.cd = (q.cd || 0) - dt;
+      const tgt = !q.chase ? patrol : q.cd > 0.8 ? g.position.clone().add(g.position.clone().sub(pp).setY(0).normalize().multiplyScalar(6)) : pp;
+      const dir = tgt.clone().sub(g.position), dd = dir.length(), sp = q.chase ? (q.cd > 0.8 ? 5 : 8) : 4.5;
+      if (dd > 0.05) { g.position.addScaledVector(dir, Math.min(1, sp * dt / dd)); const want = Math.atan2(dir.x, dir.z); g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * 4); }
+      q.tail.rotation.y = Math.sin(t * (q.chase ? 7 : 2.4) + 1) * 0.5;
+      if (q.chase && d < 2.4 && q.cd <= 0) { q.cd = 1.8; hurtPlayer(9); sfx('heavy', 0.2); camShake = Math.max(camShake, 0.35); wxKick(pp.x, pp.y - 0.5, pp.z, 0xc9302c, 8, 1.5, 1.2, -1); player.kbv = new THREE.Vector3(pp.x - g.position.x, 0, pp.z - g.position.z).setLength(8); } } // morsure : 9 dégâts
     else if (q.kind === 'ray') { g.position.set(x, bedY(x, z) + q.y0 + Math.sin(t * 0.5) * 0.4, z); g.rotation.y = face; g.rotation.x = Math.sin(t * 0.5) * 0.08; q.wings.forEach(([pv, s2]) => { pv.rotation.z = s2 * Math.sin(t * 2.0) * 0.45; }); }
     else { g.position.set(x, q.y0 + Math.sin(t * 0.4) * 1.5, z); g.rotation.y = face; q.fl.forEach(([f, s2], i) => { f.rotation.z = s2 * Math.sin(t * 2 + (i > 1 ? 1.5 : 0)) * 0.5; }); } }
   if (UW.rays) { UW.rays.position.set(player.pos.x, 0, player.pos.z); UW.rays.children.forEach(m => { m.material.opacity = 0.035 + 0.03 * (0.5 + 0.5 * Math.sin(time * 0.8 + m.userData.ph)); }); }
