@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.156.0](https://github.com/greggythefly/arcane_island/compare/v2.155.0...v2.156.0) (2026-11-26)
+
+### Nouveautés
+
+* les animaux paisibles aussi ne s'apprivoisent qu'après en avoir vaincu un ; tuto et aide à jour ([4df8b42](https://github.com/greggythefly/arcane_island/commit/4df8b420d7c352be98093da0e07f81b332f9ddf3))
+
 ## [2.155.0](https://github.com/greggythefly/arcane_island/compare/v2.154.0...v2.155.0) (2026-11-26)
 
 ### Nouveautés
