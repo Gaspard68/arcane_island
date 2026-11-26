@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.143.0](https://github.com/greggythefly/arcane_island/compare/v2.142.0...v2.143.0) (2026-11-26)
+
+### Nouveautés
+
+* la pêche — canne à pêche à la forge, lancer au bord de l'eau, ferrer au bon moment, 48 poissons (commun, rare, épique, légendaire, doré) à collectionner, vendre ou cuisiner pour un bonus, et des défis du jour de pêche ([d9e8cc4](https://github.com/greggythefly/arcane_island/commit/d9e8cc48406c8cc86c1d30e883c5239d4ea7a196))
+
 ## [2.142.0](https://github.com/greggythefly/arcane_island/compare/v2.141.0...v2.142.0) (2026-11-26)
 
 ### Nouveautés
