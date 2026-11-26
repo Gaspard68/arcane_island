@@ -5856,7 +5856,7 @@ async function roleRefresh() {
   try {
     const r = await api('GET', '/me'); if (!r.ok) return;
     const was = IS_OWNER, wasA = IS_ADMIN; setRole(r.data);
-    if (IS_OWNER && !was) { toast('👑 Gaspard t’a nommé roi : tu as tous ses pouvoirs ! (/abandon pour y renoncer)', '#ffc933'); log('👑 Tu es roi : panneau d’administration complet, tableau des comptes, commandes admins… Tape /aide pour la liste, /abandon pour redevenir un joueur normal.', '#ffc933'); }
+    if (IS_OWNER && !was) { toast('👑 Gaspard t’a nommé roi : tu as tous ses pouvoirs ! (/abandon pour y renoncer)', '#ffc933'); log('👑 Tu es roi : panneau d’administration complet, tableau des comptes, commandes admin… Tape /aide pour la liste, /abandon pour redevenir un joueur normal.', '#ffc933'); }
     else if (!IS_OWNER && was) toast('Tu n’es plus roi.', '#c9bfff');
     else if (IS_ADMIN && !wasA) toast('Tu es maintenant admin du jeu ✓', '#7ee0a1');
     else if (!IS_ADMIN && wasA) toast('Tu n’es plus admin.', '#c9bfff');
@@ -10134,7 +10134,7 @@ function setChatHidden(h, quiet) {
 $('#bChatVis').onclick = () => setChatHidden(!document.body.classList.contains('chatHidden'));
 try { setChatHidden(localStorage.getItem(CHAT_HIDE_KEY) === '1', true); } catch (e) {}
 // commandes rapides sur mobile (un appui lance la commande ; « … » la prépare pour la compléter)
-// raccourcis du chat : les commandes admins n'apparaissent que pour les admins (2.10)
+// raccourcis du chat : les commandes admin n'apparaissent que pour les admins (2.10)
 const TEST_CHIPS = new Set(['/invisible', '/vitesse ', '/vol', '/invincible', '/manainfini', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/maisonfinie', '/minijeux', '/toutestenues']);
 function renderChips() {
   $('#chatChips').innerHTML = ['/aide', '/activate', '/desactivate', '/argent1000', '/power100', '/niveau10', '/plusniveau5', '/give ', '/version', '/maisonfinie', '/minijeux', '/vip', '/toutestenues', '/invincible', '/manainfini', '/vol', '/vitesse ', '/invisible', '/base', '/sanctuaire', '/tenues', '/son', '/jour', '/nuit', '/heure', '/louer', '/acheterniveau', '/mondes', '/dance', '/dance2', '/workout', '/wave', '/sit', '/emotes']
@@ -10663,7 +10663,7 @@ async function adminCommand(c, parts) {
     } else if (cmd === 'king' || cmd === 'unking') {
       const p = args[0]; if (!p) return say(cmd === 'king' ? 'Usage : /king Pseudo — lui donne tous tes pouvoirs (il peut y renoncer avec /abandon). /unking Pseudo pour les lui retirer.' : 'Usage : /unking Pseudo');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/king`, {king: cmd === 'king'}); if (!r.ok) return err(r);
-      say(r.data.king ? `👑 ${r.data.pseudo} est roi : il a tous tes pouvoirs (panneau complet, tableau des comptes, commandes admins). Il peut y renoncer avec /abandon.` : `${r.data.pseudo} n’est plus roi.${r.data.admin ? ' Il reste admin.' : ''}`, '#ffc933');
+      say(r.data.king ? `👑 ${r.data.pseudo} est roi : il a tous tes pouvoirs (panneau complet, tableau des comptes, commandes admin). Il peut y renoncer avec /abandon.` : `${r.data.pseudo} n’est plus roi.${r.data.admin ? ' Il reste admin.' : ''}`, '#ffc933');
     } else if (cmd === 'clear_compte') {
       if (!IS_OWNER) return say('Commande réservée à Gaspard (et aux rois).', '#ff9a8b');
       const g2 = (parts[0] || '').match(/^\/clear_compte:(.+)$/i), p = (g2 ? [g2[1]] : []).concat(args.map(a => a.replace(/^:/, ''))).filter(Boolean)[0]; // « /clear_compte: Pseudo » et « /clear_compte:Pseudo » marchent aussi
@@ -10697,14 +10697,14 @@ async function abdicate() {
     const r = await api('POST', '/admin/abdicate'); if (!r.ok) { log(apiError(r.data), '#ff9a8b'); return; }
     setRole(r.data); ADM.users = null; persist(); syncNow(true); refreshHud(true);
     if (panelOpen === 'accounts') closePanel(); else if (panelOpen) renderPanel();
-    toast('Tu es redevenu un joueur normal.', '#c9bfff'); log('Tu as abandonné tes pouvoirs : tu es redevenu un joueur normal (commandes admins désactivées).', '#c9bfff');
+    toast('Tu es redevenu un joueur normal.', '#c9bfff'); log('Tu as abandonné tes pouvoirs : tu es redevenu un joueur normal (commandes admin désactivées).', '#c9bfff');
   } catch (e) { log('Impossible de joindre le serveur.', '#ff9a8b'); }
 }
 function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
   if (!t.startsWith('/')) { log(`${account || 'Invité'} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log('Chat : connexion au multijoueur en cours…', '#9fb0d0'); return; }
   const parts = t.split(/\s+/), c = norm(parts[0]).replace(/:$/, ''), rest = parts.slice(1).join(' ');
-  const ok = () => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes admins désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
+  const ok = () => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; } if (!S.cheats) { log('Commandes admin désactivées. Tapez /activate.', '#ff9a8b'); return false; } return true; };
   let m;
   if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent|force_user|donner_force|clear_compte)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
   if (c === '/king' || c === '/unking' || c === '/deking') { if (!online || !IS_ROOT) { log('Commande réservée à Gaspard.', '#ff9a8b'); return; } adminCommand(c === '/king' ? '/king' : '/unking', parts); return; }
@@ -10722,8 +10722,8 @@ function runCommand(raw) {
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
   if (c === '/stop') { if (player.emote) { player.emote = null; P.g.rotation.y = 0; P.g.position.y = 0; log('Emote arrêtée.', '#c9bfff'); } return; }
   if (c === '/emotes' || c === '/emote') { log('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' — /stop pour arrêter (ou bouge).', '#c9bfff'); return; }
-  if (c === '/activate') { if (!IS_ADMIN) { log('Les commandes admins sont réservées aux admins du jeu.', '#ff9a8b'); return; } S.cheats = true; log('Commandes admins ACTIVÉES.', '#7ee0a1'); }
-  else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes admins désactivées.', '#ffc933'); }
+  if (c === '/activate') { if (!IS_ADMIN) { log('Les commandes admin sont réservées aux admins du jeu.', '#ff9a8b'); return; } S.cheats = true; log('Commandes admin ACTIVÉES.', '#7ee0a1'); }
+  else if (c === '/desactivate' || c === '/deactivate') { S.cheats = false; log('Commandes admin désactivées.', '#ffc933'); }
   else if (c === '/vip') {
     // 1.85 : le VIP s'achète une fois 1 000 000 $ ; ensuite /vip l'active ou le désactive gratuitement
     if (!S.vipOwned) { if (S.gold < VIP_PRICE) { log(`Le VIP coûte ${fmt(VIP_PRICE)} $ (une seule fois). Tu as ${fmtG(S.gold)} $.`, '#ff9a8b'); toast(`VIP : ${fmt(VIP_PRICE)} $ requis`, '#ff9a8b'); return; }
@@ -10920,7 +10920,7 @@ function runCommand(raw) {
       L('/spawn sage · enchanteresse · druidesse · palefrenier · tailleur · capitaine · arene · priseur · sanctuaire · defis · chasseur · eleveur : PNJ avec leur fonction');
       L('/despawn (faire disparaître ce qui est apparu) · /kill@z (tuer tous les monstres et boss, chez tout le monde) · /kill@a (tuer tous les joueurs connectés de ta session)');
       L('/meteo neige+brouillard (combiner : pluie, orage, grele, sable, tornade, eruption…) · /meteo auto · /saison hiver|printemps|ete|automne|auto');
-      log('— Commandes admins —', '#ffc933');
+      log('— Commandes admin —', '#ffc933');
       L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (vol libre aussi sur mobile avec le bouton ✈ ; les admins volent déjà avec F) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
@@ -11360,10 +11360,10 @@ function mineOre(o) {
     dmgNum(o.pos, `+${n} ${ORES[o.ore].name}`, '#8fe3ff', 2);
   }
 }
-// 2.35 : commandes admins /invincible (vie infinie) et /manainfini — admins seulement, commandes admins activées
+// 2.35 : commandes admin /invincible (vie infinie) et /manainfini — admins seulement, commandes admin activées
 function invisOn() { return !!(S && S.invis && IS_ADMIN && S.cheats); } // 2.38 : /invisible — caché aux autres joueurs, aux monstres et sur les cartes
 function speedMult() { return S && S.speedX > 1 && IS_ADMIN && S.cheats ? S.speedX : 1; } // 2.37 : /vitesse — aller plus vite (×2 à ×10)
-function flyOn() { return !!(S && IS_ADMIN); } // les admins volent partout avec F, avec ou sans monture (avant : seulement avec /vol et les commandes admins)
+function flyOn() { return !!(S && IS_ADMIN); } // les admins volent partout avec F, avec ou sans monture (avant : seulement avec /vol et les commandes admin)
 function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn() || (IS_ADMIN && typeof WX !== 'undefined' && WX.tor && WX.tor.caught)); } // un admin pris dans une tornade peut s'envoler même sans monture
 const godOn = () => !!(S && S.god && IS_ADMIN && S.cheats), manaOn = () => !!(S && S.infMana && IS_ADMIN && S.cheats);
 function hurtPlayer(dmg, src) {
@@ -12249,16 +12249,16 @@ function renderPanel() {
     if (IS_ADMIN) h += `<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
     if (IS_ADMIN && !IS_ROOT) h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7d6"><b style="flex:1;min-width:180px">${IS_OWNER ? '👑 Tu es roi : tu as tous les pouvoirs de Gaspard.' : '🛡️ Tu es admin du jeu.'}</b><button class="btn alt" data-act="abdicate">Abandonner mes pouvoirs</button></div>`;
     if (IS_ADMIN) h += sec('Administration (admins seulement)', [['Infos d’un compte', '/user '], ['Nommer un admin', '/admin_user '], ['Bannir (durée : 30s, 30m, 2h, 3j, 2sem, def)', '/ban_user '], ['Bannir définitivement', '/bandef '], ['Débannir', '/unban_user '], ['Déconnecter', '/kick_user '], ['Se téléporter sur un joueur', '/tp_user '], ['Donner de l’argent (ex. Bob 5000)', '/argent_user '], ['Donner de la force (ex. Bob 500)', '/force_user ']].concat(IS_OWNER ? [['Retirer les droits admin', '/unadmin_user '], ['Supprimer un compte', '/clear_compte ']] : []).concat(IS_ROOT ? [['👑 Nommer un roi (tous tes pouvoirs)', '/king '], ['Retirer un roi', '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), 'Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche');
-    h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes admins : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
+    h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? `<b style="flex:1;min-width:180px">Commandes admin : ${S.cheats ? '<span style="color:#1f8a4c">activées</span>' : '<span style="color:#c22a3a">désactivées</span>'}</b>
       ${S.cheats ? c('Désactiver', '/desactivate', false, 'off') : c('Activer', '/activate', false, 'on')}` : '<b style="flex:1;min-width:180px">Commandes du joueur</b>'}
       ${c(!S.vipOwned ? `Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? 'VIP : activé' : 'VIP : désactivé', '/vip', false, S.vip ? 'on' : '')}</div>`;
-    if (t && IS_ADMIN) h += `<small>Activez les commandes admins pour utiliser les boutons grisés. Cliquez un bouton pour lancer sa commande.</small>`;
+    if (t && IS_ADMIN) h += `<small>Activez les commandes admin pour utiliser les boutons grisés. Cliquez un bouton pour lancer sa commande.</small>`;
     h += `<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += `<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
     if (IS_ADMIN) {
     h += sec('Vie, mana et vol', [c(S.invis ? '👻 Invisible : ACTIVÉ (toucher pour réapparaître)' : '👻 Devenir invisible', '/invisible', 1), c(S.speedX > 1 ? `⚡ Vitesse ×${String(S.speedX).replace('.', ',')} : ACTIVÉE (toucher pour revenir à la normale)` : '⚡ Aller 3 fois plus vite', S.speedX > 1 ? '/vitesse1' : '/vitesse3', 1), c('⚡ Vitesse ×5', '/vitesse5', 1), c('⚡ Vitesse ×10', '/vitesse10', 1), c(S.flyAll ? '🕊️ Vol libre : ACTIVÉ (toucher pour arrêter)' : '🕊️ Voler partout (F pour décoller)', '/vol', 1), c(S.god ? '🛡️ Invincible : ACTIVÉ (toucher pour arrêter)' : '🛡️ Devenir invincible (vie infinie)', '/invincible', 1), c(S.infMana ? '🔮 Mana infini : ACTIVÉ (toucher pour arrêter)' : '🔮 Mana infini', '/manainfini', 1)]);
     h += sec('Argent, force et niveau', [c('+100 $', '/argent100', 1), c('+1 000 $', '/argent1000', 1), c('+100 000 $', '/argent100000', 1), c('+100 de force', '/power100', 1), c('+1 000 de force', '/power1000', 1), c('−100 $', '/enleverargent100', 1), c('−1 000 $', '/enleverargent1000', 1), c('Tout l’argent', '/enleverargent999999999', 1), c('−100 de force', '/enleverpower100', 1), c('Toute la force', '/enleverpower999999999', 1), c('Niveau 10', '/niveau10', 1), c('Niveau 30', '/niveau30', 1), c('Niveau 50', '/niveau50', 1), c('Niveau 100', '/niveau100', 1), c('Soin complet', '/soin', 1)]);
-    { const dis = t ? 'disabled' : ''; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande des admins)</small></div>`; }
+    { const dis = t ? 'disabled' : ''; h += `<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande admin)</small></div>`; }
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
     const sec2 = (name, inner, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}${inner}</div>`;
     const byUni = (list, uniOf, make) => ['all'].concat(UNI_ORDER, ['quete', 'boss']).map(u => grp(UNI_LABEL[u], list.filter(x => uniOf(x) === u).map(make))).join('');
@@ -12505,7 +12505,7 @@ function renderPanel() {
     h += `<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres 4K plus larges, soleil qui tourne avec lumière dorée, eau qui reflète le ciel, herbe deux fois plus dense qui bouge au vent, ombres de contact sous les personnages, brume de profondeur. « Élevés » : ombres fines, herbe dense, vagues fluides. « Normaux » : plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', 'Ultra (réalisme)'], ['haute', 'Élevés'], ['normal', 'Normaux']].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += `<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? 'Le pseudo et le mot de passe sont gardés.' : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
-    if (online && account && IS_ADMIN && !IS_ROOT) h += `<div class="item" style="background:#fff7d6"><b>${IS_OWNER ? '👑 Tu es roi' : '🛡️ Tu es admin du jeu'}</b><small>${IS_OWNER ? 'Gaspard t’a donné tous ses pouvoirs : panneau d’administration complet, tableau des comptes, commandes admins.' : 'Tu as accès au tableau des comptes et aux commandes admins.'} Tu peux y renoncer à tout moment pour redevenir un joueur normal (seul Gaspard pourra te les redonner).</small><button class="btn red" data-act="abdicate" style="align-self:flex-start">Abandonner mes pouvoirs</button></div>`;
+    if (online && account && IS_ADMIN && !IS_ROOT) h += `<div class="item" style="background:#fff7d6"><b>${IS_OWNER ? '👑 Tu es roi' : '🛡️ Tu es admin du jeu'}</b><small>${IS_OWNER ? 'Gaspard t’a donné tous ses pouvoirs : panneau d’administration complet, tableau des comptes, commandes admin.' : 'Tu as accès au tableau des comptes et aux commandes admin.'} Tu peux y renoncer à tout moment pour redevenir un joueur normal (seul Gaspard pourra te les redonner).</small><button class="btn red" data-act="abdicate" style="align-self:flex-start">Abandonner mes pouvoirs</button></div>`;
     if (online && account) h += emailHtml();
     if (online && account) h += `<div class="item"><b>Changer de pseudo</b><small>Ton pseudo actuel : <b>${esc(account)}</b>. Ta partie, tes amis et tes objets te suivent. Tu te reconnecteras ensuite avec le nouveau pseudo.</small>
       <div class="field"><label for="psNew">Nouveau pseudo</label><input id="psNew" maxlength="16" autocomplete="off" autocapitalize="off" data-enter="#psGo" placeholder="3 à 16 lettres ou chiffres"></div>
