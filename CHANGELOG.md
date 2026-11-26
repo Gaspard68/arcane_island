@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.140.0](https://github.com/greggythefly/arcane_island/compare/v2.139.0...v2.140.0) (2026-11-26)
+
+### Nouveautés
+
+* tout est à jour — menu d'apparition avec les monstres dorés (/spawn dore, /spawn sanglier dore 3), aide, commandes et tutoriel qui présentent le carnet de chasse, les monstres dorés et les îles arènes ([eb76244](https://github.com/greggythefly/arcane_island/commit/eb7624441370a2e8affbaf8eda2caa80e3544b6b))
+
 ## [2.139.0](https://github.com/greggythefly/arcane_island/compare/v2.138.0...v2.139.0) (2026-11-26)
 
 ### Nouveautés
