@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.100.0](https://github.com/greggythefly/arcane_island/compare/v2.99.0...v2.100.0) (2026-11-26)
+
+### Nouveautés
+
+* sur mobile, bouton rond pour changer de vue au-dessus de Potion ([1f1022d](https://github.com/greggythefly/arcane_island/commit/1f1022d06acf00bdc3ac989683a49091b8fe1eaf))
+
 ## [2.99.0](https://github.com/greggythefly/arcane_island/compare/v2.98.0...v2.99.0) (2026-11-26)
 
 ### Nouveautés
