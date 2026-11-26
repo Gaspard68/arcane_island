@@ -4116,6 +4116,11 @@ function wxHurtEnemy(e, dmg) {
 const underTree = (x, z) => harvest.some(h => h.kind === 'bois' && !(h.respawn > 0) && h.obj && h.obj.visible !== false && !h.carried && Math.hypot(h.pos.x - x, h.pos.z - z) < h.r0 * 2.6 + 0.3);
 /* admins : faire apparaître ce qu'on veut, juste devant soi (monstres de n'importe quel monde, mini-boss, montures, tornade, éclair,
    météore, pluie de lave, éruption, arc-en-ciel). Les monstres ainsi créés ne reviennent pas après leur mort. Ce qui apparaît n'est visible que chez l'admin. */
+function adminDespawn() {
+  if (!IS_ADMIN) { toast('Réservé aux admins', '#ff9a8b'); return; }
+  const ev = {world: worldId, what: 'despawn', n: 1, x: 0, z: 0, seed: Math.floor(Math.random() * 1e9), at: srvNow()}; applySpawn(ev);
+  if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: 1, x: 0, z: 0, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); }).catch(() => {});
+}
 function spawnFront(d) { const f = forward(); let x = player.pos.x + f.x * (d || 6), z = player.pos.z + f.z * (d || 6); const e = edgeAt(x, z) - 2, dd = Math.hypot(x, z); if (!W.interior && dd > e) { x *= e / dd; z *= e / dd; } return [x, z]; }
 // l'admin choisit : ça apparaît chez lui tout de suite, et le serveur le transmet à tous les joueurs du même monde (au même endroit)
 function adminSpawn(what, n) {
@@ -4135,7 +4140,29 @@ function spawnLabel(what) { const [p0, k] = what.includes(':') ? what.split(':')
   if (p0 === 'm' || p0 === 'tame') return ENEMIES[k] ? ENEMIES[k].name : k; if (p0 === 'mb') return '👑 mini-boss ' + (WORLDS[k] ? WORLDS[k].name : k); if (p0 === 'ore') return 'filon de ' + (ORES[k] ? ORES[k].name : k);
   if (p0 === 'pnj') { const hs = VILLAGE_HOUSES.find(h => h.key === k); return hs ? hs.owner : 'villageois'; } const f = SPAWN_FX.find(q => q[0] === what); return f ? f[1] : what; }
 // fait apparaître pour de bon (chez l'admin, ou chez un autre joueur quand le serveur le transmet) ; renvoie false si impossible ici
+// on garde la trace de tout ce qui apparaît (objets, monstres, PNJ, arbres, filons…) pour pouvoir le faire disparaître avec /despawn
 function applySpawn(ev, by) {
+  if (ev.what === 'despawn') { const n = despawnAll(); toast(by ? `🧹 ${by} a fait disparaître ce qui était apparu` : `🧹 ${n} chose${n > 1 ? 's' : ''} disparue${n > 1 ? 's' : ''}`, '#c9bfff'); return true; }
+  if (/^kill_/.test(ev.what)) return applySpawn0(ev, by);
+  const L = a => a ? a.length : 0, b0 = {wg: worldGroup.children.length, en: L(enemies), hv: L(harvest), ore: L(oreNodes), col: L(colliders), it: L(interactables), lb: L(labels), vo: L(VOLCANOS)};
+  const ok = applySpawn0(ev, by);
+  if (ok) SPAWN.made.push({world: worldId, wg: worldGroup.children.slice(b0.wg), en: enemies.slice(b0.en), hv: harvest.slice(b0.hv), ore: oreNodes.slice(b0.ore), col: colliders.slice(b0.col), it: interactables.slice(b0.it), lb: labels.slice(b0.lb), vo: VOLCANOS.slice(b0.vo), tor: ev.what === 'tornade'});
+  return ok;
+}
+function despawnAll() {
+  const made = SPAWN.made.filter(m => m.world === worldId); SPAWN.made = SPAWN.made.filter(m => m.world !== worldId);
+  const cut = (arr, list) => { const set = new Set(list); for (let i = arr.length - 1; i >= 0; i--) if (set.has(arr[i])) arr.splice(i, 1); };
+  let n = 0;
+  for (const m of made) {
+    m.wg.forEach(o => { if (o.parent) o.parent.remove(o); }); m.lb.forEach(l => l.el.remove()); m.vo.forEach(V => { if (V.light && V.light.parent) V.light.parent.remove(V.light); });
+    cut(enemies, m.en); cut(harvest, m.hv); cut(oreNodes, m.ore); cut(colliders, m.col); cut(interactables, m.it); cut(labels, m.lb); cut(VOLCANOS, m.vo);
+    n += m.en.length + m.hv.length + m.ore.length + (m.en.length || m.hv.length || m.ore.length ? 0 : m.wg.length ? 1 : 0);
+    if (m.tor && WX.tor && WX.tor.w === -2) { if (WX.tor.caught) player.vy = 0; WX.tor.carried = []; if (WX.tor.g.parent) WX.tor.g.parent.remove(WX.tor.g); WX.tor = null; updateFlyBtn(); n++; }
+  }
+  (WX.bombs || []).forEach(q => { [q.m, q.smoke, q.pool].forEach(o => { if (o && o.parent) o.parent.remove(o); }); }); WX.bombs = []; WX.forceErupt = 0; WX.rbT = 0; WX.trees = null;
+  return n;
+}
+function applySpawn0(ev, by) {
   const what = ev.what, n = ev.n, env = wxEnv(), r = rng((ev.seed % 2147483000) + 1), say = m => { if (!by) toast(m, '#ff9a8b'); return false; };
   if (by) toast(`✨ ${by} a fait apparaître : ${n > 1 ? n + ' × ' : ''}${spawnLabel(what)}`, '#c9bfff');
   if (/^(m|tame|mb):/.test(what) || what === 'paisible') {
@@ -4173,7 +4200,7 @@ function applySpawn(ev, by) {
   return say('Rien à faire apparaître avec ce nom');
 }
 // réception : toutes les 3 s, ce que les admins ont fait apparaître dans le monde où l'on est
-const SPAWN = {last: null, mine: new Set(), seen: new Set()};
+const SPAWN = {last: null, mine: new Set(), seen: new Set(), made: []};
 async function spawnPoll() {
   try { const r = await api('GET', '/spawns' + (SPAWN.last == null ? '' : '?after=' + SPAWN.last)); if (!r.ok) return;
     const first = SPAWN.last == null; SPAWN.last = Math.max(SPAWN.last || 0, r.data.last || 0); if (first || !S || !W) return;
@@ -10030,6 +10057,8 @@ function runCommand(raw) {
   else if (c === '/maisontout') { if (ok()) { const o = houseOwned(); Object.entries(HOUSE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ec:${k}:${col}`] = 2)); Object.entries(INSIDE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ic:${k}:${col}`] = 2)); Object.keys(HOUSE_DECOS).forEach(k => o['d:' + k] = 2); ROOM_ORDER.forEach(r => Object.keys(ROOMS[r].furn).forEach(k => o[`f:${r}:${k}`] = 2)); persist(); log('Maison : toutes les couleurs, décorations et meubles sont débloqués.', '#7ee0a1'); if (panelOpen) renderPanel(); } return; }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
   else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
+  else if (c === '/despawn' || c === '/disparaitre' || c === '/nettoyer') { // admins : faire disparaître tout ce qui est apparu dans ce monde (pour tous)
+    if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; } adminDespawn(); return; }
   else if (c === '/kill@z' || c === '/kill@a') { // admins : tuer tous les monstres du monde (@z) ou tous les joueurs connectés (@a)
     if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; }
     const all = c === '/kill@a', ev = {world: all ? 'all' : worldId, what: all ? 'kill_players' : 'kill_monsters', n: 1, x: 0, z: 0, seed: Math.floor(Math.random() * 1e9), at: srvNow()};
@@ -10066,7 +10095,7 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     if (IS_ADMIN) {
       log('— Commandes test (admins) —', '#ffc933');
-      L('/spawn loup 5 (faire apparaître, pour tous) · /meteo neige+brouillard · /saison hiver · /kill@z (tuer tous les monstres et boss du monde, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
+      L('/spawn loup 5 (faire apparaître, pour tous) · /despawn (tout faire disparaître) · /meteo neige+brouillard · /saison hiver · /kill@z (tuer tous les monstres et boss du monde, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
       L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (voler partout, avec ou sans monture, on/off — F pour décoller) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
@@ -11230,7 +11259,7 @@ function renderPanel() {
     title.textContent = '✨ Faire apparaître (admins)';
     if (!IS_ADMIN) { h += '<small>Réservé aux admins.</small>'; } else {
       const nb = PANEL_SPAWN_N || 1, q = norm(PANEL_SPAWN_Q || ''), here = [...new Set([...(W.enemies || []), ...Object.keys(W.extra || {})])].filter(k => ENEMIES[k]);
-      h += `<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi. Les monstres créés ici ne reviennent pas après leur mort. Commande : /spawn loup 5</small></div>`;
+      h += `<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi, pour tous les joueurs du monde. Les monstres créés ici ne reviennent pas après leur mort. Commandes : /spawn loup 5 · /despawn</small><div class="row" style="margin-top:6px"><button class="btn red" data-act="despawn">🧹 Tout faire disparaître</button></div></div>`;
       h += `<div class="item"><b>Phénomènes</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_FX.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>Boss</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${Object.keys(ENEMIES).filter(k => ENEMIES[k].boss).map(k => `<button class="btn alt" data-act="spawn" data-k="m:${k}">👑 ${esc(ENEMIES[k].name)}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>PNJ du village</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${VILLAGE_HOUSES.filter(hs => hs.owner).map(hs => `<button class="btn alt" data-act="spawn" data-k="pnj:${hs.key}">🧑 ${esc(hs.owner)}</button>`).join('')}</div></div>`;
@@ -11694,6 +11723,7 @@ function panelAct(b) {
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'sndt') { soundTest(b.dataset.k); return; }
   else if (a === 'spawn') { adminSpawn(b.dataset.k, PANEL_SPAWN_N || 1); return; }
+  else if (a === 'despawn') { adminDespawn(); return; }
   else if (a === 'spawnn') { PANEL_SPAWN_N = +b.dataset.k || 1; renderPanel(); return; }
   else if (a === 'meteoadd') { const env = wxEnv() || 'air', cur = (wxSel(env) || '').split('+').filter(Boolean), k = b.dataset.k, nx = cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k); setWeather(nx.length ? nx.join('+') : 'auto'); return; }
   else if (a === 'meteo') { setWeather(b.dataset.k); renderPanel(); return; }
