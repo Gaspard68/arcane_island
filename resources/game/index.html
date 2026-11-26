@@ -106,7 +106,14 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 #panelBody{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
-.bcard{gap:4px!important;padding:8px!important}
+.bcard{gap:4px!important;padding:8px!important;cursor:pointer}
+.bcard:hover{transform:translateY(-2px)}
+.bbig{display:flex;flex-direction:column;gap:10px}
+.bbig .bview{position:relative;width:100%;max-width:520px;align-self:center;aspect-ratio:1;border-radius:16px;border:3px solid var(--ink);background:radial-gradient(circle at 50% 40%,#3a4688 0%,#1d2340 75%);overflow:hidden;touch-action:none;cursor:grab}
+.bbig .bview canvas{width:100%!important;height:100%!important;display:block}
+.bbig .bview .bhint{position:absolute;left:0;right:0;bottom:6px;text-align:center;color:#fff;font-size:12px;opacity:.75;pointer-events:none}
+.bbig h3{margin:0;font-size:24px}
+.bbig .bst{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 12px;font-size:15px}
 .bcard .bimg{position:relative;aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 40%,#3a4688 0%,#1d2340 75%);overflow:hidden;border:2px solid var(--ink)}
 .bcard .bimg img{width:100%;height:100%;object-fit:contain;display:block}
 .bcard .bimg .bnum{position:absolute;left:6px;top:4px;color:#fff;font-weight:800;font-size:12px;opacity:.85}
@@ -10566,7 +10573,7 @@ function runCommand(raw) {
   else if (c === '/dragon') { if (ok()) { log('Téléportation : Île du Dragon', '#7ee0a1'); travel('ile_dragon', 'dock', 'Téléportation', null, 'tp'); } }
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
-  else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; openPanel('bestiaire'); }
+  else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); }
   else if (c === '/aide' || c === '/help') {
     const out = [], L = t => out.push([t, '']); const log = (t, col) => out.push([t, col]); // tout va dans un panneau (le tchat ne garde que 8 lignes)
     L('/monstres — la carte d’identité de chaque monstre (aussi avec le bouton Monstres en haut de cette aide)');
@@ -12162,7 +12169,7 @@ function renderPanel() {
   }
   body.innerHTML = h;
   if (panelOpen === 'cmds' && cmdFilter) applyCmdFilter();
-  if (panelOpen === 'bestiaire') { bestiFilter(); bestiThumbs(); }
+  if (panelOpen === 'bestiaire') { if (BESTI.sel) bestiLive(); else { bestiFilter(); bestiThumbs(); } }
 }
 /* ===== Monstres (2.123) : la carte d'identité de chaque monstre, pour tout le monde (Aide → Monstres, ou /monstres) ===== */
 const BESTI = {uni: '', q: '', img: {}, fail: {}, r: null, busy: false};
@@ -12178,7 +12185,52 @@ function bestiList() {
   const order = Object.keys(UNIVERSES); const rank = i => i.unis.length ? Math.min(...i.unis.map(u => { const x = order.indexOf(u); return x < 0 ? 99 : x; })) : 999;
   return Object.keys(ENEMIES).map(bestiInfo).sort((a, b) => rank(a) - rank(b) || a.lo - b.lo || a.d.name.localeCompare(b.d.name));
 }
+function bestiBigHtml(k) {
+  const i = bestiInfo(k), d = i.d, m = MOUNTS[k], sp = SPECIALS[k], rng = (a, b) => a === b ? fmt(a) : `${fmt(a)} à ${fmt(b)}`;
+  const n = bestiList().findIndex(x => x.k === k) + 1, uni = i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' · ') || '—';
+  const where = i.ws.length ? i.ws.map(([, o]) => `${o.name} (niv ${o.lvl ? o.lvl[0] + '–' + o.lvl[1] : '?'})`).join(', ') : 'Introuvable dans les mondes (événement ou boss spécial)';
+  return `<div class="bbig"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="bestiback">← Tous les monstres</button><button class="btn" data-act="bestiwalk" aria-pressed="${!!BESTI.walk}">${BESTI.walk ? '🧍 Au repos' : '🚶 Le faire marcher'}</button></div>`
+    + `<div class="bview" id="bestiView"><span class="bhint">Glisse pour le faire tourner</span></div>`
+    + `<div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><h3>#${n} ${esc(d.name)}</h3><span>${i.boss ? '<b style="color:#c22a3a">Boss</b>' : i.mini ? '<b style="color:#c22a3a">Mini-boss</b>' : ''}${i.tame ? ' · <b>Monture</b>' : ''}</span></div>`
+    + `<small>${esc(uni)}<br>📍 ${esc(where)}</small>`
+    + `<div class="item"><div class="bst"><span>⭐ Niveau ${rng(i.lo, i.hi)}</span><span>❤️ ${rng(i.hp(i.lo), i.hp(i.hi))} PV</span><span>⚔️ ${rng(i.dmg(i.lo), i.dmg(i.hi))} dégâts</span><span>👟 Vitesse ${d.speed}</span><span>📏 Taille ${d.size}</span><span>↕️ ${d.h} m de haut</span></div></div>`
+    + (m ? `<div class="item"><b>🐴 Monture</b><small>Vitesse ×${m.speed}${m.fly ? ' · vole' : ''}${m.perk ? ' · ' + esc(m.perk) : ''}${sp ? `<br>✨ Attaque spéciale : <b>${esc(sp.name)}</b>` : ''}</small></div>` : '')
+    + `</div>`;
+}
+// le monstre en 3D, animé, qu'on fait tourner du doigt ou à la souris
+function bestiLive() {
+  const view = $('#bestiView'); if (!view) return; const k = BESTI.sel;
+  if (!BESTI.lr) { BESTI.lr = new THREE.WebGLRenderer({antialias: true, alpha: true}); BESTI.lr.outputEncoding = renderer.outputEncoding; BESTI.lr.toneMapping = renderer.toneMapping; BESTI.lr.toneMappingExposure = renderer.toneMappingExposure;
+    BESTI.ls = new THREE.Scene(); BESTI.ls.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.0)); const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(4, 8, 6); BESTI.ls.add(dl); const d2 = new THREE.DirectionalLight(0xbfd4ff, 0.45); d2.position.set(-5, 3, -4); BESTI.ls.add(d2); BESTI.lc = new THREE.PerspectiveCamera(30, 1, 0.05, 500); }
+  const r = BESTI.lr; view.appendChild(r.domElement); const sz = Math.max(200, Math.round(view.clientWidth)); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.setSize(sz, sz, false);
+  if (!BESTI.live || BESTI.live.k !== k) {
+    if (BESTI.live) { BESTI.ls.remove(BESTI.live.g); BESTI.live.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    const gfx0 = GFX; if (GFX === 'normal') GFX = 'haute'; let cr; try { cr = makeCreature(ENEMIES[k]); } finally { GFX = gfx0; }
+    const holder = new THREE.Group(); holder.add(cr.g); BESTI.ls.add(holder); cr.anim(0.5, false, false); cr.g.updateMatrixWorld(true);
+    const box = new THREE.Box3(); cr.g.traverse(o => { if (!o.isMesh || !o.geometry) return; for (let p2 = o; p2; p2 = p2.parent) if (!p2.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
+    if (box.isEmpty()) box.setFromObject(cr.g); const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    cr.g.position.set(-c.x, 0, -c.z); holder.position.y = -c.y;
+    BESTI.live = {k, g: holder, cr, rad: Math.max(s.y * 0.6, Math.max(s.x, s.z) * 0.55) || 1, yaw: 0.6, t0: performance.now()};
+  }
+  const L = BESTI.live, cam = BESTI.lc, dist = L.rad / Math.sin(15 * Math.PI / 180);
+  let drag = null; const cv = r.domElement;
+  cv.onpointerdown = e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); view.style.cursor = 'grabbing'; };
+  cv.onpointermove = e => { if (drag === null) return; L.yaw += (e.clientX - drag) * 0.012; drag = e.clientX; L.spin = 0; };
+  cv.onpointerup = cv.onpointercancel = () => { drag = null; view.style.cursor = ''; L.spin = performance.now(); };
+  if (BESTI.raf) cancelAnimationFrame(BESTI.raf);
+  let last = performance.now();
+  const loop = now => {
+    if (panelOpen !== 'bestiaire' || BESTI.sel !== L.k || !document.body.contains(cv)) { BESTI.raf = 0; return; }
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (drag === null && (!L.spin || now - L.spin > 2500)) L.yaw += dt * 0.5; // il tourne tout seul, sauf juste après qu'on l'a tourné
+    L.g.rotation.y = L.yaw; try { L.cr.anim((now - L.t0) / 1000, !!BESTI.walk, false); } catch (e) { void e; }
+    cam.position.set(0, dist * 0.32, dist); cam.far = dist * 4; cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+    r.render(BESTI.ls, cam); BESTI.raf = requestAnimationFrame(loop);
+  };
+  BESTI.raf = requestAnimationFrame(loop);
+}
 function bestiHtml() {
+  if (BESTI.sel && ENEMIES[BESTI.sel]) return bestiBigHtml(BESTI.sel);
   const list = bestiList(), unis = [...new Set(list.flatMap(i => i.unis))];
   const rng = (a, b) => a === b ? fmt(a) : `${fmt(a)} à ${fmt(b)}`;
   let h = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><small>${list.length} monstres. Chaque carte montre où le trouver, ses niveaux, sa vie et ses dégâts (du plus faible au plus fort), et ce qu’il donne comme monture.</small><button class="btn alt" data-act="bestiaide">← Aide</button></div>`;
@@ -12189,7 +12241,7 @@ function bestiHtml() {
     const d = i.d, m = MOUNTS[i.k], sp = SPECIALS[i.k], where = i.ws.length ? i.ws.map(([, o]) => o.name).join(', ') : 'Introuvable dans les mondes (événement ou boss spécial)';
     const tags = (i.boss ? '<span class="boss">Boss</span>' : i.mini ? '<span class="boss">Mini-boss</span>' : '') + (i.tame ? '<span>Monture</span>' : '');
     const s = norm([d.name, where, i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' ')].join(' '));
-    return `<div class="item bcard" data-s="${esc(s)}"><div class="bimg"><img data-k="${i.k}" alt="${esc(d.name)}" ${BESTI.img[i.k] ? `src="${BESTI.img[i.k]}"` : ''}><span class="bnum">#${n + 1}</span><div class="btag">${tags}</div></div>`
+    return `<div class="item bcard" data-act="bestisel" data-k="${i.k}" role="button" tabindex="0" aria-label="Voir ${esc(d.name)} en grand" data-s="${esc(s)}"><div class="bimg"><img data-k="${i.k}" alt="${esc(d.name)}" ${BESTI.img[i.k] ? `src="${BESTI.img[i.k]}"` : ''}><span class="bnum">#${n + 1}</span><div class="btag">${tags}</div></div>`
       + `<b>${esc(d.name)}</b><small>${esc(i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' · ') || '—')}<br>📍 ${esc(where)}</small>`
       + `<div class="bst"><span>⭐ Niveau ${rng(i.lo, i.hi)}</span><span>❤️ ${rng(i.hp(i.lo), i.hp(i.hi))} PV</span><span>⚔️ ${rng(i.dmg(i.lo), i.dmg(i.hi))} dégâts</span><span>👟 Vitesse ${d.speed}</span><span>📏 Taille ${d.size}</span><span>↕️ ${d.h} m de haut</span></div>`
       + (m ? `<small>🐴 <b>Monture</b> : vitesse ×${m.speed}${m.fly ? ' · vole' : ''}${m.perk ? ' · ' + esc(m.perk) : ''}${sp ? `<br>✨ Attaque spéciale : <b>${esc(sp.name)}</b>` : ''}</small>` : '')
@@ -12251,9 +12303,12 @@ $('#panelBody').addEventListener('click', e => {
 });
 function panelAct(b) {
   const a = b.dataset.act, id = b.dataset.id;
-  if (a === 'bestiaire') { BESTI.from = panelOpen; openPanel('bestiaire'); return; }
+  if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
+  if (a === 'bestisel') { BESTI.sel = b.dataset.k; BESTI.walk = false; BESTI.scroll = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = 0; return; }
+  if (a === 'bestiback') { BESTI.sel = null; renderPanel(); $('#panelBody').scrollTop = BESTI.scroll || 0; return; }
+  if (a === 'bestiwalk') { BESTI.walk = !BESTI.walk; const bw = b; bw.textContent = BESTI.walk ? '🧍 Au repos' : '🚶 Le faire marcher'; bw.setAttribute('aria-pressed', BESTI.walk); return; }
   if (a === 'buy') { const w = WEAPONS[id]; if (canPay(w.price, w.ore)) { pay(w.price, w.ore); giveWeapon(id); toast(`${w.name} : +1 exemplaire niv 1`); } }
   else if (a === 'ench') { const en = ENCHANTS[id], cw = curWeaponId(); if (!en) return; if (WEAPONS[cw] && WEAPONS[cw].type === 'book') { toast('Le grimoire ne peut pas être enchanté', '#ff9a8b'); return; } if (S.enchants[cw] === id) { toast('Ton arme a déjà cet enchantement', '#c9bfff'); return; } if (canPay(en.price, en.ore)) { /* 2.75 */ pay(en.price, en.ore); S.enchants[curWeaponId()] = id; toast(`${WEAPONS[curWeaponId()].name} : ${en.name} !`, '#c9bfff'); } }
   else if (a === 'msellask' || a === 'msellno') { sellMountAsk = a === 'msellask' ? S.selMount : null; }
@@ -14367,7 +14422,7 @@ function tutoStart() {
   const el = document.createElement('div'); el.id = 'tuto'; el.className = 'card pe'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
   el.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:19;width:min(420px,calc(100vw - 32px));padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:#fffdf4;border:4px solid #1d2340;border-radius:18px;box-shadow:0 5px 0 #1d2340,0 16px 34px rgba(10,12,30,.3)';
   document.body.appendChild(el); TUTO.el = el;
-  el.addEventListener('click', e => { if (e.target.closest('[data-tutomon]')) { BESTI.from = 'help'; openPanel('bestiaire'); return; } const b = e.target.closest('[data-tuto]'); if (!b) return; if (b.dataset.tuto === 'skip') tutoEnd(); else if (b.dataset.tuto === 'back') tutoGo(TUTO.i - 1); else tutoGo(TUTO.i + 1); });
+  el.addEventListener('click', e => { if (e.target.closest('[data-tutomon]')) { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); return; } const b = e.target.closest('[data-tuto]'); if (!b) return; if (b.dataset.tuto === 'skip') tutoEnd(); else if (b.dataset.tuto === 'back') tutoGo(TUTO.i - 1); else tutoGo(TUTO.i + 1); });
   tutoGo(0);
   TUTO.timer = setInterval(tutoTick, 150);
 }
