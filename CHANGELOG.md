@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.120.1](https://github.com/greggythefly/arcane_island/compare/v2.120.0...v2.120.1) (2026-11-26)
+
+### Corrections
+
+* retour des peaux des monstres d'avant (annule les peaux détaillées de la 2.120.0) ([6af0341](https://github.com/greggythefly/arcane_island/commit/6af03410b84d0ed99cc0c6bfe39c401640b55329))
+
 ## [2.120.0](https://github.com/greggythefly/arcane_island/compare/v2.119.0...v2.120.0) (2026-11-26)
 
 ### Nouveautés
