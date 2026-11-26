@@ -406,6 +406,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button class="btn violet" data-open="cmds">Commandes (C)</button>
       <button class="btn violet" id="bSpawn" style="display:none" title="Admins : faire apparaître des monstres, une tornade, un éclair…">✨ Apparaître</button>
       <button class="btn alt" data-open="account">Compte</button>
+      <button class="btn alt" data-open="defis">Défis du jour</button>
       <button class="btn alt" data-open="help">Aide</button>
       <button class="btn green" id="bMp">Multijoueur (P)</button>
       <button class="btn alt" id="bView">1re personne (V)</button>
@@ -3905,7 +3906,7 @@ function hitHarvest(h) {
   if (h.kind === 'bois') { sparks(p, 0xb07a3e, 6, 1.2); puff(h.pos.x, h.pos.z, 0xc9a26a); } else if (h.kind === 'cristalmine') { p.y = 1.6; sparks(p, h.color || 0xb48cff, 10, 1.2); } else { sparks(p, 0xb7b7c2, 8, 0.8); puff(h.pos.x, h.pos.z, 0xbfbfbf); }
   if (h.hp > 0) return;
   const n = h.kind === 'cristalmine' ? 1 + Math.floor(Math.random() * 2) + Math.floor(h.big / 1.5) : Math.round((2 + Math.floor(Math.random() * 3)) * h.big);
-  S.res[h.kind] = (S.res[h.kind] || 0) + n; dmgNum(h.pos, `+${n} ${resName(h.kind)}`, h.kind === 'bois' ? '#e0b070' : h.kind === 'cristalmine' ? '#d9b8ff' : '#dfe3ee', 2.4);
+  S.res[h.kind] = (S.res[h.kind] || 0) + n; if (h.kind === 'bois') dailyEv('wood', 1); dmgNum(h.pos, `+${n} ${resName(h.kind)}`, h.kind === 'bois' ? '#e0b070' : h.kind === 'cristalmine' ? '#d9b8ff' : '#dfe3ee', 2.4);
   if (h.special) { const n2 = 1 + Math.floor(Math.random() * 2); S.res[h.special] = (S.res[h.special] || 0) + n2; dmgNum(h.pos, `+${n2} ${WOODS[h.special].name}`, WOODS[h.special].color, 3.0); }
   h.obj.visible = false; h.col.r = 0; h.respawn = h.kind === 'cristalmine' ? 40 : 15; if (h.extra) h.extra.visible = false; refreshHud(true); mpBreak('h', harvest.indexOf(h), h.kind); // cassé aussi chez les autres joueurs // repousse en 15 s (avant 45 s) ; un cristal en 40 s
 }
@@ -6958,7 +6959,7 @@ function dirtBurst(at, n, color) {
 }
 function openTreasure(g, it, st) {
   const i = interactables.indexOf(it); if (i >= 0) interactables.splice(i, 1);
-  if (!it.tr || !it.tr.spawned) { S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; } st.open = true;
+  if (!it.tr || !it.tr.spawned) { S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; } st.open = true; dailyEv('treasure', 1);
   if (it.tr) { const k = TR.live.indexOf(it.tr); if (k >= 0) TR.live.splice(k, 1); }
   const roll = Math.random(), both = roll < 0.25, weapon = both || roll < 0.625, money = both || !weapon, got = [];
   if (weapon) { const pool = Object.keys(WEAPONS).filter(k => WEAPONS[k].type !== 'book' && !WEAPONS[k].treasure && !WEAPONS[k].forged), id = pool[Math.floor(Math.random() * pool.length)]; giveWeapon(id, 1, 1); got.push(`${WEAPONS[id].name} (niv 1)`); dmgNum(g.position, WEAPONS[id].name, '#c9bfff', 3.2); }
@@ -10730,6 +10731,7 @@ function runCommand(raw) {
   else if (c === '/dragon') { if (ok()) { log('Téléportation : Île du Dragon', '#7ee0a1'); travel('ile_dragon', 'dock', 'Téléportation', null, 'tp'); } }
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
+  else if (c === '/defis' || c === '/defi') { openPanel('defis'); }
   else if (c === '/dore') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } const e = nearestEnemy(60); if (!e || !goldOk(e)) { log('Aucun monstre proche à dorer', '#ff9a8b'); return; } goldStart(e, Math.floor(srvNow() / GOLD.ms)); }
   else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); }
   else if (c === '/aide' || c === '/help') {
@@ -10742,6 +10744,7 @@ function runCommand(raw) {
     L('/compte (et relier un email pour retrouver ton compte) · /reinitialiser (avec confirmation) · P : Multijoueur (amis, sessions, tchat, arène)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
+    L('🎯 /defis (menu → Défis du jour) : 3 défis par jour, les mêmes pour tous ; série de 7 jours = grand coffre (25 000 $, arme parfaite, 3 fois plus de monstres dorés pendant 1 h)');
     L('📖 Carnet de chasse (/monstres) : bats un monstre pour découvrir sa carte, ★ à 10, 50 et 200 victoires (+5 / +10 / +15 % de dégâts contre lui), univers complet = argent + titre affiché en multijoueur');
     L('✨ Monstres dorés : très rares (1 chance sur 300 toutes les 2 min par monstre), ils s’enfuient au bout de 2 min ; grosse récompense, carte dorée dans le carnet, et une monture dorée si tu leur fais un câlin');
     L('🏟️ Trois îles arènes en bateau (Arène, Arène de Marbre, Arène de Cristal) : chacune a ses propres combats entre joueurs ; leur sol ne change jamais');
@@ -11122,7 +11125,7 @@ function updateBossBar() {
   $('#bossTxt').textContent = b.dead ? '' : `${fmt(Math.max(0, b.hp))} / ${fmt(b.maxHp)}`;
 }
 function killEnemy(e) {
-  sfx('kill', 0.05); huntKill(e); if (e.gold != null) { goldReward(e); goldEnd(e, false); }
+  sfx('kill', 0.05); huntKill(e); dailyEv('kill', 1); if (e.def.miniboss) dailyEv('miniboss', 1); if (e.gold != null) { goldReward(e); goldEnd(e, false); }
   e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : e.def.miniboss ? 120 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.spawned) e.respawn = 1e9; // apparu grâce à un admin : ne revient pas
@@ -11177,7 +11180,7 @@ function mineOre(o) {
   if (o.hits >= need) {
     let n = mfx().ore || 1; const cw = WEAPONS[curWeaponId()];
     if (cw && cw.lucky && Math.random() < FORGE_LUCK) { n *= 2; dmgNum(o.pos, '★ Chance !', '#ffc933', 2.8); } // arme forgée parfaite : 25 % de chance de minerais en double
-    S.ores[o.ore] = (S.ores[o.ore] || 0) + n; o.hits = 0; o.respawn = 5; o.g.visible = false; mpBreak('o', oreNodes.indexOf(o), o.ore); // réapparaît en 5 s (avant 15 s)
+    S.ores[o.ore] = (S.ores[o.ore] || 0) + n; dailyEv('ore', n); o.hits = 0; o.respawn = 5; o.g.visible = false; mpBreak('o', oreNodes.indexOf(o), o.ore); // réapparaît en 5 s (avant 15 s)
     dmgNum(o.pos, `+${n} ${ORES[o.ore].name}`, '#8fe3ff', 2);
   }
 }
@@ -11270,6 +11273,7 @@ function tame(e) {
   const wasGold = e.gold != null, bi = addMount(e.kind, wasGold);
   if (bi >= 0 && e.released) forgetWild(e);
   if (bi >= 0 && wasGold) { goldFound(e.kind); goldEnd(e, false); }
+  if (bi >= 0) dailyEv('tame', 1);
   if (bi < 0) { toast(S.vip ? 'Toutes les boîtes sont pleines' : `Boîtes pleines — /vip débloque ${BOX_VIP} boîtes de plus`); return; }
   if (e.D) { S.gold = Math.round((S.gold - DRAGON_TAME_PRICE) * 100) / 100; drgCleanup(e); refreshHud(true); toast(`Dragon Ancien apprivoisé ! (−${fmt(DRAGON_TAME_PRICE)} $) Il réapparaîtra sur l’île dans 45 s`, '#ffc933'); }
   e.dead = true; e.deathT = 0.01; e.respawn = e.D ? 45 : 20; e.label.el.style.display = 'none'; e.g.visible = false;
@@ -12106,6 +12110,9 @@ function renderPanel() {
     title.textContent = 'Aide : toutes les commandes';
     h += `<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
     h += `<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('');
+  } else if (panelOpen === 'defis') {
+    title.textContent = '🎯 Défis du jour';
+    h += dailyHtml();
   } else if (panelOpen === 'bestiaire') {
     title.textContent = 'Monstres';
     h += bestiHtml();
@@ -12335,6 +12342,7 @@ function renderPanel() {
     <div class="item"><b>Relâcher et Sanctuaire</b><small>Dans l’écurie, choisissez une monture puis « Relâcher… ». Si tu loues le Sanctuaire des Montures (25 $ par heure de jeu, 1 h = 5 min réelles ; gardien près du portail de la Base ou /louer) ou si tu es VIP (gratuit et illimité), tu peux l’y envoyer : elle vit avec les autres et reste apprivoisée (touche E près d’elle pour la reprendre). À la fin de la location, tu reviens à la Base et tes montures t’attendent au Sanctuaire. Sinon, elle retourne dans son monde d’origine et redevient sauvage.</small></div>
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
+    <div class="item"><b>🎯 Défis du jour</b><small>Menu → Défis du jour (ou /defis). Trois défis par jour, les mêmes pour tous et adaptés à ton niveau (monstres, minerais, arbres, câlins, mini-jeux, trésors, mini-boss, carnet). Ils changent à minuit. Réussis-en au moins un chaque jour pour faire avancer ta série : le 7e jour, grand coffre avec 25 000 $, une arme parfaite et plus de monstres dorés pendant 1 heure.</small></div>
     <div class="item"><b>📖 Carnet de chasse</b><small>Aide → Voir les monstres (ou /monstres). Un monstre jamais vaincu est une silhouette « ??? » avec un indice sur son monde ; bats-le pour découvrir sa carte. Les monstres trouvés sont en haut. Étoiles à 10, 50 et 200 victoires : +5, +10, +15 % de dégâts contre lui. Découvre tous les monstres d’un univers pour gagner de l’argent et un titre que les autres voient en multijoueur.</small></div>
     <div class="item"><b>✨ Monstres dorés</b><small>Très rares : un monstre peut devenir doré et brillant (le même pour toute la session multijoueur). Il a deux fois plus de vie et s’enfuit au bout de 2 minutes. Bats-le pour beaucoup d’argent, des potions, des minerais et une carte dorée dans le carnet, ou fais-lui un câlin pour une monture dorée.</small></div>
     <div class="item"><b>Montures</b><small>Tous les monstres s’apprivoisent avec un câlin : approchez-vous, appuyez sur E (ou Action) et ne bougez plus pendant 1,6 s. Un coup reçu interrompt le câlin.</small></div>
@@ -12363,11 +12371,70 @@ function bestiMake(k) {
   if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
   return makeCreature(ENEMIES[k]);
 }
+/* ===== 2.141 : défis du jour — 3 défis (les mêmes pour tous, adaptés au niveau), changent à minuit (heure de Paris), série de 7 jours ===== */
+const REAL_DAY_MS = 86400000, dayNow = () => Math.floor((srvNow() + 3600000) / REAL_DAY_MS);
+const DAILY_DEFS = {
+  kill_world: {ev: 'kill', n: 25, txt: (n, w) => `Bats ${n} monstres ${w ? 'dans ' + WORLDS[w].name : ''}`, gold: L => 1500 + L * 40, pot: 2},
+  kill_any: {ev: 'kill', n: 50, txt: n => `Bats ${n} monstres`, gold: L => 2000 + L * 50, power: L => L * 5},
+  ore: {ev: 'ore', n: 20, txt: n => `Récolte ${n} minerais`, gold: L => 1200 + L * 30, power: L => L * 3},
+  wood: {ev: 'wood', n: 12, txt: n => `Coupe ${n} arbres`, gold: L => 1000 + L * 30, pot: 1},
+  tame: {ev: 'tame', n: 1, txt: () => 'Apprivoise 1 monture (câlin)', gold: L => 2500 + L * 50, mpot: 1},
+  mg: {ev: 'mg', n: 1, txt: () => 'Gagne 1 mini-jeu', gold: L => 2000 + L * 40, pot: 1},
+  treasure: {ev: 'treasure', n: 1, txt: () => 'Ouvre 1 coffre au trésor', gold: L => 2500 + L * 50},
+  miniboss: {ev: 'miniboss', n: 1, txt: () => 'Bats 1 mini-boss', gold: L => 4000 + L * 80, pot: 3},
+  discover: {ev: 'discover', n: 1, txt: () => 'Découvre 1 nouveau monstre dans ton carnet', gold: L => 2000 + L * 40, mpot: 1}
+};
+function dailyWorld() { const L = S.level || 1, ws = Object.entries(WORLDS).filter(([, w]) => w.enemies && w.enemies.length && w.lvl && !w.arena); const been = ([, w]) => w.enemies.some(k => huntN(k) > 0), fit = ws.filter(([, w]) => L >= w.lvl[0] && L <= w.lvl[1] + 5), fitBeen = fit.filter(been), low = ws.filter(([, w]) => (w.req || 0) <= L && been([0, w])); const pool = fitBeen.length ? fitBeen : low.length ? [low.sort((a2, b2) => b2[1].lvl[0] - a2[1].lvl[0])[0]] : fit.length ? fit : ws.filter(([, w]) => (w.req || 0) <= L); /* de préférence un monde de son niveau où l'on est déjà allé */ return pool.length ? pool[strHash('defimonde:' + dayNow()) % pool.length][0] : null; }
+function dailyEnsure() {
+  if (!S) return null; const day = dayNow(); S.daily = S.daily || {streak: 0, sDay: -9};
+  if (S.daily.day !== day) {
+    const r = rng(strHash('defis:' + day) % 2147483000 + 5), first = ['kill_world', 'kill_any'][Math.floor(r() * 2)], rest = Object.keys(DAILY_DEFS).filter(k => k !== 'kill_world' && k !== 'kill_any');
+    const picks = [first]; while (picks.length < 3) { const k = rest[Math.floor(r() * rest.length)]; if (!picks.includes(k)) picks.push(k); }
+    S.daily.day = day; S.daily.list = picks.map(id => ({id, w: id === 'kill_world' ? dailyWorld() : null, n: DAILY_DEFS[id].n, got: 0, done: false}));
+  }
+  if (S.daily.sDay < day - 1) S.daily.streak = 0; // un jour raté : la série repart à zéro
+  return S.daily;
+}
+function dailyTxt(c) { const d = DAILY_DEFS[c.id]; return d.txt(c.n, c.w && WORLDS[c.w] ? c.w : null); }
+function dailyRewardTxt(c) { const d = DAILY_DEFS[c.id], L = S.level || 1; return [`${fmt(d.gold(L))} $`, d.power ? `${fmt(d.power(L))} force` : '', d.pot ? `${d.pot} potion${d.pot > 1 ? 's' : ''}` : '', d.mpot ? `${d.mpot} potion de mana` : ''].filter(Boolean).join(' · '); }
+function dailyEv(ev, n) {
+  if (!S || !running) return; const D = dailyEnsure(); if (!D) return;
+  for (const c of D.list) {
+    if (c.done || DAILY_DEFS[c.id].ev !== ev || (c.w && c.w !== worldId)) continue;
+    const half = c.got < c.n / 2; c.got = Math.min(c.n, c.got + n);
+    if (c.got >= c.n) dailyDone(c); else if (half && c.got >= c.n / 2 && c.n >= 10) toast(`🎯 Défi du jour : ${dailyTxt(c)} — ${c.got} / ${c.n}`, '#c9bfff');
+  }
+}
+function dailyDone(c) {
+  const d = DAILY_DEFS[c.id], L = S.level || 1, D = S.daily, day = dayNow(); c.done = true;
+  S.gold += d.gold(L); if (d.power) S.power += d.power(L); if (d.pot) S.inv.potion = (S.inv.potion || 0) + d.pot; if (d.mpot) S.inv.mpotion = (S.inv.mpotion || 0) + d.mpot;
+  toast(`🎯 Défi réussi : ${dailyTxt(c)} ! ${dailyRewardTxt(c)}`, '#7ee0a1'); sfx('level');
+  if (D.sDay !== day) { // premier défi réussi du jour : la série avance
+    D.streak = D.sDay === day - 1 ? D.streak + 1 : 1; D.sDay = day; const k = ((D.streak - 1) % 7) + 1;
+    if (k === 7) { // grand coffre du 7e jour
+      S.gold += 25000; const types = Object.keys(FORGE_TYPES), t0 = types[Math.floor(Math.random() * types.length)], mats = Object.keys(FORGE_MATS), mat = CRYSTAL_ONLY[t0] ? 'cristalmine' : mats[Math.floor(Math.random() * mats.length)];
+      try { forgeMake(t0, mat, 100, ''); } catch (e) { void e; } S.goldBoost = srvNow() + 3600000;
+      toast('🎁 Série de 7 jours ! Grand coffre : 25 000 $, une arme parfaite et 3 fois plus de monstres dorés pendant 1 heure', '#ffd84a'); camShake = Math.max(camShake, 0.4);
+    } else { S.gold += 1000 * k; toast(`🔥 Série : ${D.streak} jour${D.streak > 1 ? 's' : ''} de suite ! +${fmt(1000 * k)} $`, '#ffc933'); }
+  }
+  refreshHud(true); persist(); if (panelOpen === 'defis') renderPanel();
+}
+function dailyHtml() {
+  const D = dailyEnsure(); if (!D) return '<small>Connecte-toi pour voir les défis du jour.</small>';
+  const left = REAL_DAY_MS - ((srvNow() + 3600000) % REAL_DAY_MS), hh = Math.floor(left / 3600000), mm = Math.floor(left / 60000) % 60, today = D.sDay === dayNow(), k = D.streak ? ((D.streak - 1) % 7) + 1 : 0;
+  let h = `<small>Trois défis, les mêmes pour tous les joueurs, adaptés à ton niveau. Nouveaux défis dans <b>${hh} h ${String(mm).padStart(2, '0')} min</b> (à minuit).</small>`;
+  h += D.list.map(c => { const pc = Math.round(100 * c.got / c.n); return `<div class="item" style="gap:6px${c.done ? ';background:#eafbe9;border-color:#2f9a5a' : ''}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${c.done ? '✅' : '🎯'} ${esc(dailyTxt(c))}</b><span>${c.done ? 'Fait' : `${fmt(c.got)} / ${fmt(c.n)}`}</span></div>`
+    + `<div style="height:10px;border-radius:6px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${c.done ? '#3fbf7a' : '#7b6cff'}"></i></div><small>${c.done ? 'Récompense reçue : ' : 'Récompense : '}${esc(dailyRewardTxt(c))}</small></div>`; }).join('');
+  h += `<div class="item" style="gap:8px"><b>🔥 Série : ${D.streak} jour${D.streak > 1 ? 's' : ''} de suite${today ? ' (aujourd’hui validé)' : ''}</b><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">`
+    + [1, 2, 3, 4, 5, 6, 7].map(j => { const got = j <= k && (today || j < k + 1), cur = !today && j === k + 1 || (today && j === k); return `<div style="text-align:center;padding:8px 2px;border-radius:10px;border:2px solid ${j === 7 ? '#e0a800' : '#1d2340'};background:${got ? '#c9f2d4' : j === 7 ? '#fff1c4' : '#fff'};font-weight:700;font-size:13px${cur ? ';outline:3px solid #7b6cff' : ''}">${got ? '✓' : j === 7 ? '🎁' : '·'}<br>J${j}</div>`; }).join('')
+    + `</div><small>Réussis au moins un défi chaque jour pour faire avancer ta série (+1 000 $ par jour de série). Jour 7 : <b>grand coffre</b> — 25 000 $, une arme parfaite au hasard et 3 fois plus de monstres dorés pendant 1 heure. Un jour raté, la série repart à zéro.</small>${S.goldBoost > srvNow() ? `<small style="color:#b8860b"><b>✨ Bonus doré actif encore ${Math.ceil((S.goldBoost - srvNow()) / 60000)} min</b></small>` : ''}</div>`;
+  return h;
+}
 /* ===== 2.139 : monstres dorés — rares (1 chance sur 300 toutes les 2 min par monstre), le même pour toute la session multijoueur,
    s'enfuient au bout de 2 min, deux fois plus de vie, grosse récompense, collection dorée dans le carnet, monture dorée ===== */
 const GOLD = {ms: 120000, chance: 300}, GOLD_C = new THREE.Color(0xffc933);
 const goldOk = e => !!e && !e.dead && !e.def.boss && !e.def.miniboss && !e.D && !e.released && !e.spawned && W && !W.arena;
-function goldRoll(e, slot) { const sid = typeof MP !== 'undefined' && MP.on && MP.session ? MP.session.id : 'solo'; return strHash(`dore:${sid}:${worldId}:${e.gIdx}:${slot}`) % GOLD.chance === 0; }
+function goldRoll(e, slot) { const sid = typeof MP !== 'undefined' && MP.on && MP.session ? MP.session.id : 'solo', h = strHash(`dore:${sid}:${worldId}:${e.gIdx}:${slot}`); return h % GOLD.chance === 0 || (S && S.goldBoost > srvNow() && h % 100 === 1); } // 2.141 : bonus du grand coffre = 3 fois plus de dorés
 // donne un aspect doré à un modèle (matériaux copiés : les autres monstres gardent leurs couleurs)
 function goldify(g) {
   const pairs = [];
@@ -12441,7 +12508,7 @@ const huntReward = u => 1000 * (huntUnis()[u] || []).length;
 function huntKill(e) {
   if (!S) return; const k = huntKey(e); if (!k || !ENEMIES[k]) return;
   S.hunt = S.hunt || {}; const first = !S.hunt[k], before = huntStars(k); S.hunt[k] = (S.hunt[k] || 0) + 1; const after = huntStars(k), name = ENEMIES[k].name;
-  if (first) toast(`📖 Nouveau monstre dans ton carnet de chasse : ${name}`, '#c9bfff');
+  if (first) { toast(`📖 Nouveau monstre dans ton carnet de chasse : ${name}`, '#c9bfff'); dailyEv('discover', 1); }
   else if (after > before) toast(`⭐ ${name} : ${after} étoile${after > 1 ? 's' : ''} — +${Math.round(huntBonus(k) * 100)} % de dégâts contre lui`, '#ffc933');
   if (first) huntCheckUnis();
 }
@@ -13106,7 +13173,7 @@ function startMinigame(id) {
     sfx(win ? 'win' : 'lose');
     mgClear(); setKey(e => { if (e.key === 'Enter') { e.preventDefault(); close(); } });
     const first = win && !S.minigames[id];
-    if (win) { S.mgWins = S.mgWins || {}; S.mgWins[id] = mgWins(id) + 1; checkQuest('grimoire'); refreshQuests(); persist(); }
+    if (win) { dailyEv('mg', 1); S.mgWins = S.mgWins || {}; S.mgWins[id] = mgWins(id) + 1; checkQuest('grimoire'); refreshQuests(); persist(); }
     if (first) { S.minigames[id] = true; S.gold += 250; checkQuest('grimoire'); refreshQuests(); persist(); }
     card.innerHTML = header(mgWorldOf(id)) + `<div class="mgresult ${win ? 'ok' : 'ko'}"><div style="font-size:44px;line-height:1">${win ? '★' : '✗'}</div><h2 style="margin:4px 0">${win ? 'Réussi !' : 'Raté…'}</h2><div>${detail}</div>${first ? `<div style="margin-top:6px"><b>+250 $</b> · Grimoire : ${mgQuestProg()} / ${Object.keys(MINIGAMES).length} mini-jeux réussis 2 fois</div>` : win ? `<div style="margin-top:6px">Réussi ${mgWins(id)} fois · Grimoire : ${mgQuestProg()} / ${Object.keys(MINIGAMES).length} mini-jeux réussis 2 fois</div>` : '<div style="margin-top:6px">Tu peux réessayer tout de suite.</div>'}</div>
       <div class="row" style="gap:8px"><button class="btn ${win ? 'alt' : 'green'}" id="mgAgain" style="flex:1">Rejouer</button><button class="btn ${win ? 'green' : 'alt'}" id="mgClose" style="flex:1">Fermer</button></div>`;
@@ -14690,7 +14757,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['hunt', 'huntDone', 'goldHunt', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['hunt', 'huntDone', 'goldHunt', 'daily', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
