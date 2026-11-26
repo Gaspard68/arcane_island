@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.98.0](https://github.com/greggythefly/arcane_island/compare/v2.97.0...v2.98.0) (2026-11-26)
+
+### Nouveautés
+
+* on monte bien plus haut dans la tornade ([45d1ece](https://github.com/greggythefly/arcane_island/commit/45d1ece003cbe0b36ac2353970e93b1edee6a8ce))
+
 ## [2.97.0](https://github.com/greggythefly/arcane_island/compare/v2.96.0...v2.97.0) (2026-11-26)
 
 ### Nouveautés
