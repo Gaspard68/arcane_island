@@ -5155,63 +5155,6 @@ function buildArenaMarbre(rand) {
   // grand cercle de combat au centre : bordure de marbre et emblème doré (posés sur le sol, sans le recouvrir)
   const ring = new THREE.Mesh(new THREE.TorusGeometry(22, 0.35, 6, 64), M(marble[0])); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; worldGroup.add(ring);
   const emb = new THREE.Mesh(new THREE.RingGeometry(3, 3.6, 40), M(gold, {basic: true})); emb.rotation.x = -Math.PI / 2; emb.position.y = 0.06; worldGroup.add(emb);
-  // ===== 2.134 : un colisée en ruines, sens dessus dessous =====
-  const clear = [{x: 0, z: R - 4, r: 8}], spot = (a2, b2) => freeSpot(rand, a2, b2, clear), stoneC = [0xe8e2d4, 0xd8d0be, 0xbfb6a2, 0xa89f8c, 0x8a8278];
-  const dummy = new THREE.Object3D(), inst = (geo, color, n, place) => { const im = new THREE.InstancedMesh(geo, M(color), n); im.castShadow = true; im.receiveShadow = true; for (let i = 0; i < n; i++) { place(dummy, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } worldGroup.add(im); return im; };
-  // gravats partout : des centaines de blocs de marbre éparpillés (en instances pour rester fluide)
-  stoneC.forEach((c, ci) => inst(new THREE.BoxGeometry(1, 1, 1), c, 140, d => { const q = spot(2, R - 3), s = 0.15 + rand() * (ci < 2 ? 0.9 : 0.5); d.position.set(q.x, s * 0.35, q.z); d.rotation.set(rand() * 3, rand() * 3, rand() * 3); d.scale.set(s * (0.6 + rand()), s * (0.4 + rand() * 0.6), s * (0.6 + rand())); }));
-  inst(new THREE.DodecahedronGeometry(1, 0), 0x9a9284, 120, d => { const q = spot(2, R - 3), s = 0.1 + rand() * 0.45; d.position.set(q.x, s * 0.5, q.z); d.rotation.set(rand() * 3, rand() * 3, rand() * 3); d.scale.setScalar(s); });
-  // tas de décombres
-  for (let i = 0; i < 18; i++) { const q = spot(8, R - 9); for (let k = 0; k < 9; k++) { const s = 0.5 + rand() * 1.3, b = add(B(s * 1.3, s * 0.7, s, stoneC[k % 5]), q.x + (rand() - 0.5) * 3, 0.2 + k * 0.18 + rand() * 0.3, q.z + (rand() - 0.5) * 3); b.rotation.set(rand() - 0.5, rand() * 3, rand() - 0.5); } colliders.push({x: q.x, z: q.z, r: 1.8}); }
-  // colonnes brisées : debout cassées, couchées, ou tombées en morceaux
-  for (let i = 0; i < 34; i++) { const q = spot(6, R - 9), kind = i % 3;
-    if (kind === 0) { const h = 1.5 + rand() * 4.5; add(CYL(0.55, 0.62, h, stoneC[i % 3], 10), q.x, h / 2, q.z).rotation.z = (rand() - 0.5) * 0.35; const top = add(CYL(0.55, 0.55, 0.4, stoneC[3], 10), q.x + 0.3, h + 0.1, q.z); top.rotation.set(rand() - 0.5, 0, rand() - 0.5); colliders.push({x: q.x, z: q.z, r: 0.8}); }
-    else if (kind === 1) { const h = 4 + rand() * 4, c = add(CYL(0.55, 0.6, h, stoneC[i % 3], 10), q.x, 0.55, q.z); c.rotation.set(0, rand() * 6, Math.PI / 2); }
-    else for (let k = 0; k < 4; k++) { const dr = add(CYL(0.55, 0.55, 0.9, stoneC[(i + k) % 4], 10), q.x + k * 0.95, 0.5, q.z + (rand() - 0.5) * 1.2); dr.rotation.set(Math.PI / 2 + (rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.5); } }
-  // arches effondrées en travers de la piste
-  for (let i = 0; i < 7; i++) { const q = spot(10, R - 12), gA = new THREE.Group(); [-1, 1].forEach(k => { const c = CYL(0.4, 0.45, 4, stoneC[1], 10); c.position.set(k * 1.3, 2, 0); gA.add(c); }); const top = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.35, 6, 12, Math.PI), M(stoneC[0])); top.position.y = 4; gA.add(top);
-    gA.position.set(q.x, 0.4, q.z); gA.rotation.set((rand() < 0.5 ? 1 : -1) * (1.2 + rand() * 0.35), rand() * 6, (rand() - 0.5) * 0.4); worldGroup.add(gA); }
-  // statues renversées, sans tête ou cassées en deux
-  for (let i = 0; i < 12; i++) { const q = spot(8, R - 10), st = makeHumanoid({skin: 0xd8d0be, shirt: 0xd8d0be, pants: 0xbfb6a2, hair: 0xbfb6a2}); st.g.userData.isHuman = false;
-    st.g.traverse(o => { if (o.isMesh) o.material = M(i % 4 ? 0xd8d0be : 0xffc933, {shininess: 50}); }); if (i % 3 === 0) st.head.visible = false; st.armR.rotation.x = -1 - rand(); st.armL.rotation.z = rand();
-    st.g.position.set(q.x, 0.45, q.z); st.g.rotation.set(Math.PI / 2 * (rand() < 0.5 ? 1 : -1), rand() * 6, 0); st.g.scale.setScalar(1.3 + rand() * 0.6); worldGroup.add(st.g);
-    if (i % 3 === 0) { const hd = add(B(0.9, 0.9, 0.9, 0xd8d0be), q.x + 2 + rand() * 2, 0.45, q.z + rand() * 2); hd.rotation.set(rand(), rand() * 3, rand()); }
-    add(B(1.8, 1, 1.8, stoneC[2]), q.x + (rand() - 0.5) * 6, 0.5, q.z + (rand() - 0.5) * 6).rotation.y = rand() * 3; }
-  // armes et boucliers abandonnés, lances plantées en tous sens
-  for (let i = 0; i < 70; i++) { const q = spot(3, R - 6), k = i % 4;
-    if (k === 0) { const sw = add(B(0.12, 1.5, 0.04, 0xc8ccd4), q.x, 0.06, q.z); sw.rotation.set(Math.PI / 2, rand() * 6, 0); }
-    else if (k === 1) { const sh = add(CYL(0.6, 0.6, 0.08, [0x9b1b2a, 0xffc933, 0x5a4e44, 0x3a5aa8][i % 4], 14), q.x, 0.1 + rand() * 0.3, q.z); sh.rotation.set((rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 1.4); }
-    else if (k === 2) { const L = 2.5 + rand() * 1.5, sp = add(CYL(0.04, 0.04, L, 0x6a4a2a, 5), q.x, L * 0.4, q.z); sp.rotation.set((rand() - 0.5) * 1.2, 0, (rand() - 0.5) * 1.2); const tip = add(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 5), M(0xc8ccd4)), 0, 0, 0); sp.add(tip); tip.position.set(0, L / 2 + 0.15, 0); }
-    else { const hm = add(SPH(0.32, [0xc8ccd4, 0xffc933, 0x8a7a5a][i % 3], {shininess: 60}, 10, 6), q.x, 0.2, q.z); hm.scale.y = 0.8; hm.rotation.set(rand() * 3, rand() * 3, rand() * 3); } }
-  // chars renversés (roues cassées), tonneaux et caisses éventrées
-  for (let i = 0; i < 6; i++) { const q = spot(10, R - 10), ch = new THREE.Group(); const box = B(2, 1, 1.4, 0x7a4a26); box.position.y = 0.5; ch.add(box); [-1, 1].forEach(k => { const w = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.1, 6, 12), M(0x4a3020)); w.position.set(0, 0.6, k * 0.8); ch.add(w); });
-    ch.position.set(q.x, 0.6, q.z); ch.rotation.set(rand() * 0.5, rand() * 6, Math.PI * (0.4 + rand() * 0.5)); worldGroup.add(ch); colliders.push({x: q.x, z: q.z, r: 1.3});
-    const lw = add(new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.1, 6, 12), M(0x4a3020)), q.x + 2.5, 0.1, q.z + 1); lw.rotation.x = Math.PI / 2; }
-  for (let i = 0; i < 28; i++) { const q = spot(4, R - 6); if (i % 2) { const br = add(CYL(0.45, 0.45, 1, 0x7a4a26, 10), q.x, 0.45, q.z); br.rotation.set(rand() < 0.6 ? Math.PI / 2 : 0, rand() * 6, 0); } else { const cr = add(B(0.9, 0.9, 0.9, 0x9a6a3a), q.x, 0.4, q.z); cr.rotation.set(rand() * 0.8, rand() * 6, rand() * 0.8); } }
-  // ossements, bannières déchirées tombées par terre, cordes et chaînes
-  inst(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 5), 0xf0ead8, 90, d => { const q = spot(3, R - 4); d.position.set(q.x, 0.06, q.z); d.rotation.set(Math.PI / 2, rand() * 6, 0); });
-  for (let i = 0; i < 8; i++) { const q = spot(3, R - 4); add(SPH(0.25, 0xf0ead8, null, 8, 6), q.x, 0.2, q.z); }
-  for (let i = 0; i < 14; i++) { const q = spot(4, R - 5), fl = new THREE.Mesh(new THREE.PlaneGeometry(1.6 + rand(), 2.6), M(i % 2 ? 0x9b1b2a : 0xffc933, {side: THREE.DoubleSide})); fl.position.set(q.x, 0.04 + i * 0.002, q.z); fl.rotation.set(-Math.PI / 2, 0, rand() * 6); fl.receiveShadow = true; worldGroup.add(fl); }
-  inst(new THREE.TorusGeometry(0.12, 0.035, 5, 8), 0x5a5a62, 160, d => { const q = spot(4, R - 6), c = Math.floor(rand() * 999); d.position.set(q.x, 0.05, q.z); d.rotation.set(Math.PI / 2 + (c % 2) * 0.5, rand() * 6, 0); });
-  // feux qui brûlent dans les décombres, braseros renversés et fumée noire
-  for (let i = 0; i < 14; i++) { const q = spot(5, R - 8); const fi = add(SPH(0.45, 0xff6a2a, {basic: true}), q.x, 0.4, q.z); const gl = glowSprite(0xff6a2a, 3.5); gl.position.set(q.x, 0.8, q.z); worldGroup.add(gl); fires.push([fi, gl, i + 20]);
-    if (i % 2) { const bz = add(CYL(0.7, 0.4, 0.4, 0x3a3438, 10), q.x + 1, 0.35, q.z); bz.rotation.z = 1.4; } }
-  const smoke = [];
-  for (let i = 0; i < 9; i++) { const q = spot(6, R - 10); for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshPhongMaterial({color: 0x3a3438, transparent: true, opacity: 0.4, flatShading: true, depthWrite: false})); worldGroup.add(sp); smoke.push([sp, q.x, q.z, k / 5 + rand() * 0.1]); } }
-  // gros blocs tombés des gradins et fissures sombres posées sur le sol
-  for (let i = 0; i < 16; i++) { const q = spot(18, Rg - 3), s = 1.2 + rand() * 1.6, bk = add(B(s * 1.6, s, s * 1.2, stoneC[i % 4]), q.x, s * 0.4, q.z); bk.rotation.set((rand() - 0.5) * 0.8, rand() * 6, (rand() - 0.5) * 0.8); colliders.push({x: q.x, z: q.z, r: s * 0.8}); }
-  for (let i = 0; i < 30; i++) { const q = spot(3, R - 6), len = 2 + rand() * 7, ck = add(B(0.12 + rand() * 0.15, 0.03, len, 0x2a2420), q.x, 0.03, q.z); ck.rotation.y = rand() * 6; ck.castShadow = false; }
-  // gradins éventrés : des trous et des marches effondrées
-  for (let i = 0; i < 20; i++) { const a2 = rand() * Math.PI * 2; if (gate(a2)) continue; const r2 = Rg + rand() * 4, s = 1 + rand() * 1.5, bl = add(B(s * 1.5, s, s, stoneC[i % 5]), Math.cos(a2) * r2, 3 + rand() * 3, Math.sin(a2) * r2); bl.rotation.set(rand(), rand() * 6, rand()); }
-  // morceaux de marbre qui flottent encore dans les airs (magie de l'arène) et poussière qui tourbillonne
-  const floats = [];
-  for (let i = 0; i < 18; i++) { const q = spot(6, R - 8), s = 0.5 + rand() * 1.4, f = add(B(s, s * 0.6, s * 0.9, stoneC[i % 4]), q.x, 4 + rand() * 10, q.z); floats.push([f, f.position.y, rand() * 6]); }
-  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({length: 600}, (_, i) => i % 3 === 1 ? rand() * 8 : (rand() - 0.5) * R * 1.6), 3)), new THREE.PointsMaterial({color: 0xd8c8a8, size: 0.25, transparent: true, opacity: 0.6, depthWrite: false})); worldGroup.add(dust);
-  animated.push(t => {
-    smoke.forEach(([sp, x, z, o]) => { const u = (t * 0.1 + o) % 1; sp.position.set(x + Math.sin(t * 0.4 + o * 9) * u * 2.5, u * 22, z); sp.scale.setScalar(0.8 + u * 3.5); sp.material.opacity = 0.45 * (1 - u); });
-    floats.forEach(([f, y0, ph]) => { f.position.y = y0 + Math.sin(t * 0.7 + ph) * 0.9; f.rotation.x = t * 0.25 + ph; f.rotation.y = t * 0.18; });
-    dust.rotation.y = t * 0.03; dust.position.y = Math.sin(t * 0.4) * 0.3;
-  });
   // loge d'honneur au nord
   add(B(8, 4, 3, marble[2]), 0, 2, -(Rg + 1)); add(B(8.6, 0.5, 3.6, gold), 0, 4.2, -(Rg + 1)); const throne = add(B(1.4, 2.2, 1, red), 0, 5.5, -(Rg + 1)); void throne;
   animated.push(t => {
@@ -5246,6 +5189,46 @@ function buildArenaCristal(rand) {
   // colonnes de lumière
   const beams = [];
   for (let i = 0; i < 6; i++) { const p = spot(24, R - 8), bm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 40, 10, 1, true), new THREE.MeshBasicMaterial({color: cols[i % 4], transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide})), p.x, 20, p.z); beams.push([bm, i]); }
+  // ===== 2.134 : une arène de cristal dévastée, sens dessus dessous =====
+  const dummy = new THREE.Object3D(), inst = (geo, mat, n, place) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = true; im.receiveShadow = true; for (let i = 0; i < n; i++) { place(dummy, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } worldGroup.add(im); return im; };
+  const spot2 = (a2, b2) => freeSpot(rand, a2, b2, [{x: 0, z: R - 4, r: 8}]), rockC = [0x2a2540, 0x3a3458, 0x4a4468, 0x1e1a30];
+  // éclats de cristal brisé partout (des centaines, en instances pour rester fluide)
+  cols.forEach(c => inst(new THREE.OctahedronGeometry(1, 0), cm(c), 110, d => { const q = spot2(2, R - 3), s = 0.1 + rand() * 0.45; d.position.set(q.x, s * 0.4, q.z); d.rotation.set(rand() * 3, rand() * 3, rand() * 3); d.scale.set(s * (0.4 + rand() * 0.6), s * (0.8 + rand() * 1.4), s * (0.4 + rand() * 0.6)); }));
+  // gravats de roche sombre
+  rockC.forEach(c => inst(new THREE.DodecahedronGeometry(1, 0), M(c), 90, d => { const q = spot2(2, R - 3), s = 0.15 + rand() * 0.6; d.position.set(q.x, s * 0.45, q.z); d.rotation.set(rand() * 3, rand() * 3, rand() * 3); d.scale.set(s, s * (0.5 + rand() * 0.5), s); }));
+  // grands cristaux cassés : debout fendus, couchés, ou en morceaux
+  for (let i = 0; i < 40; i++) { const q = spot2(5, R - 7), c = cols[i % 4], k = i % 3;
+    if (k === 0) { const h = 1.5 + rand() * 5, cr = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15 + rand() * 0.3, 0.6 + rand() * 0.6, h, 6), cm(c)), q.x, h / 2 - 0.2, q.z); cr.rotation.set((rand() - 0.5) * 0.9, rand() * 3, (rand() - 0.5) * 0.9); colliders.push({x: q.x, z: q.z, r: 0.8}); }
+    else if (k === 1) { const h = 4 + rand() * 6, cr = add(new THREE.Mesh(new THREE.ConeGeometry(0.6 + rand() * 0.7, h, 6), cm(c)), q.x, 0.6, q.z); cr.rotation.set(0, rand() * 6, Math.PI / 2 + (rand() - 0.5) * 0.3); }
+    else for (let m = 0; m < 4; m++) { const s = 0.4 + rand() * 0.8, pc = add(new THREE.Mesh(new THREE.OctahedronGeometry(s, 0), cm(c)), q.x + (rand() - 0.5) * 3, s * 0.5, q.z + (rand() - 0.5) * 3); pc.scale.y = 1.6; pc.rotation.set(rand() * 3, rand() * 3, rand() * 3); } }
+  // obélisques renversés et cassés en deux
+  for (let i = 0; i < 12; i++) { const q = spot2(8, R - 9), h = 3 + rand() * 4, ob = add(mesh(new THREE.CylinderGeometry(0.5, 0.9, h, 4), rockC[i % 4]), q.x, 0.7, q.z); ob.rotation.set((rand() - 0.5) * 0.4, rand() * 6, Math.PI / 2);
+    const tp = add(mesh(new THREE.CylinderGeometry(0.35, 0.5, 2, 4), rockC[(i + 1) % 4]), q.x + 2 + rand() * 2, 0.8, q.z + (rand() - 0.5) * 3); tp.rotation.set(rand(), rand() * 6, 1 + rand()); }
+  // anneaux magiques tombés, plantés de travers dans le sol
+  for (let i = 0; i < 8; i++) { const q = spot2(10, R - 10), r2 = 2 + rand() * 4, rg = add(new THREE.Mesh(new THREE.TorusGeometry(r2, 0.15, 6, 40), new THREE.MeshBasicMaterial({color: cols[i % 4], transparent: true, opacity: 0.7})), q.x, r2 * 0.4, q.z); rg.rotation.set(1 + rand() * 0.8, rand() * 6, (rand() - 0.5) * 0.6); }
+  // tas de décombres de cristal et de roche
+  for (let i = 0; i < 16; i++) { const q = spot2(8, R - 9); for (let k = 0; k < 10; k++) { const s = 0.4 + rand() * 1.1, bl = add(k % 2 ? new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), M(rockC[k % 4])) : new THREE.Mesh(new THREE.OctahedronGeometry(s, 0), cm(cols[(i + k) % 4])), q.x + (rand() - 0.5) * 3.2, 0.2 + k * 0.17, q.z + (rand() - 0.5) * 3.2); bl.rotation.set(rand() * 3, rand() * 3, rand() * 3); } colliders.push({x: q.x, z: q.z, r: 1.8}); }
+  // autels arcaniques renversés, géodes éventrées et pierres à runes éparpillées
+  for (let i = 0; i < 10; i++) { const q = spot2(8, R - 8), al = add(B(2, 1, 1.2, rockC[1]), q.x, 0.5, q.z); al.rotation.set(rand() * 0.6, rand() * 6, 0.9 + rand() * 0.6);
+    const ge = add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(rockC[2], {side: THREE.DoubleSide})), q.x + 2.2, 0.3, q.z + 1); ge.rotation.set(Math.PI + rand(), rand() * 6, rand());
+    for (let k = 0; k < 5; k++) { const pc = add(new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 5), cm(cols[(i + k) % 4])), q.x + 2.2 + (rand() - 0.5), 0.3, q.z + 1 + (rand() - 0.5)); pc.rotation.set(rand() * 3, 0, rand() * 3); } }
+  for (let i = 0; i < 40; i++) { const q = spot2(3, R - 5), st = add(B(0.5, 0.18, 0.4, rockC[i % 4]), q.x, 0.12, q.z); st.rotation.set((rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.6); const rn = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({color: cols[i % 4]})); rn.rotation.x = -Math.PI / 2; rn.position.y = 0.1; st.add(rn); }
+  // failles lumineuses posées sur le sol (le sol lui-même ne change pas)
+  const cracks = [];
+  for (let i = 0; i < 34; i++) { const q = spot2(3, R - 6), len = 2 + rand() * 9, ck = add(new THREE.Mesh(new THREE.BoxGeometry(0.15 + rand() * 0.25, 0.03, len), new THREE.MeshBasicMaterial({color: cols[i % 4], transparent: true, opacity: 0.8})), q.x, 0.04, q.z); ck.rotation.y = rand() * 6; ck.castShadow = false; cracks.push([ck, i]); }
+  // gros blocs de roche qui flottent en désordre et étincelles magiques
+  const rocksF = [];
+  for (let i = 0; i < 20; i++) { const q = spot2(6, R - 8), s = 0.6 + rand() * 1.8, f = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), M(rockC[i % 4])), q.x, 5 + rand() * 12, q.z); for (let k = 0; k < 3; k++) { const cc = new THREE.Mesh(new THREE.ConeGeometry(s * 0.25, s, 5), cm(cols[(i + k) % 4])); cc.position.set((rand() - 0.5) * s, s * 0.6, (rand() - 0.5) * s); cc.rotation.set(rand() - 0.5, 0, rand() - 0.5); f.add(cc); } rocksF.push([f, f.position.y, rand() * 6]); }
+  const sparks = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({length: 900}, (_, i) => i % 3 === 1 ? rand() * 10 : (rand() - 0.5) * R * 1.6), 3)), new THREE.PointsMaterial({color: 0xbfe8ff, size: 0.22, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending})); worldGroup.add(sparks);
+  // brume violette qui monte des failles
+  const mist = [];
+  for (let i = 0; i < 8; i++) { const q = spot2(6, R - 10); for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({color: cols[i % 4], transparent: true, opacity: 0.2, depthWrite: false})); worldGroup.add(sp); mist.push([sp, q.x, q.z, k / 5 + rand() * 0.1]); } }
+  animated.push(t => {
+    rocksF.forEach(([f, y0, ph]) => { f.position.y = y0 + Math.sin(t * 0.6 + ph) * 1.1; f.rotation.x = t * 0.2 + ph; f.rotation.z = t * 0.15; });
+    cracks.forEach(([ck, i]) => { ck.material.opacity = 0.45 + 0.4 * Math.sin(t * 2.2 + i); });
+    mist.forEach(([sp, x, z, o]) => { const u = (t * 0.08 + o) % 1; sp.position.set(x + Math.sin(t * 0.4 + o * 9) * u * 2, u * 14, z); sp.scale.setScalar(0.8 + u * 3); sp.material.opacity = 0.25 * (1 - u); });
+    sparks.rotation.y = t * 0.05; sparks.material.opacity = 0.55 + 0.3 * Math.sin(t * 3);
+  });
   animated.push(t => {
     shards.forEach(([sh, y0, ph]) => { sh.position.y = y0 + Math.sin(t * 0.9 + ph) * 0.7; sh.rotation.x = t * 0.6 + ph; sh.rotation.y = t * 0.4; });
     rings.forEach((rg, k) => { rg.rotation.x = Math.PI / 2 + Math.sin(t * 0.3 + k) * 0.15; rg.rotation.z = t * (0.15 + k * 0.08) * (k % 2 ? -1 : 1); });
