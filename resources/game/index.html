@@ -3681,7 +3681,15 @@ function setTimeMode(m) {
 }
 const clockLabel = () => { const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; };
 const NIGHT = {base: null, world: null, stars: null, moon: null, clockT: 0, lastN: -1};
-const NIGHT_SKY = new THREE.Color(0x0b1030), NIGHT_TOP = new THREE.Color(0x050818), NIGHT_HEMI = new THREE.Color(0x6a7ab0), MOON_LIGHT = new THREE.Color(0x8aa0ff);
+const ECLIPSE_RED = new THREE.Color(0xa8442a), NIGHT_SKY = new THREE.Color(0x0b1030), NIGHT_TOP = new THREE.Color(0x050818), NIGHT_HEMI = new THREE.Color(0x6a7ab0), MOON_LIGHT = new THREE.Color(0x8aa0ff);
+/* éclipse de lune : une nuit d'hiver sur deux (la même pour tous), entre 23 h et 2 h du jeu (15 min réelles) ;
+   l'ombre de la Terre glisse sur la Lune, qui devient rouge cuivré au milieu de l'éclipse, et la nuit s'assombrit un peu */
+function eclipseAmount() {
+  if (typeof WX === 'undefined' || !W || W.interior) return null; const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null;
+  const sea = WX.sea != null ? WX.sea : seasonTarget(); if (seasonW(sea, 3) < 0.5) return null;
+  const n = Math.floor(srvNow() / DAY_MS); if (rng(strHash('eclipse:' + n) % 2147483000 + 6)() >= 0.5) return null;
+  return {p: e / 3, n};
+}
 function nightTick(dt) {
   if (!W) return;
   const T = THEMES[W.theme] || {};
@@ -3712,14 +3720,21 @@ function nightTick(dt) {
     NIGHT.moon = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({color: 0xeef2ff, fog: false})); NIGHT.moon.add(m);
     const halo = glowSprite(0xbcd0ff, 46); halo.material.fog = false; NIGHT.moon.add(halo); scene.add(NIGHT.moon);
   }
+  // éclipse de lune
+  const ecl = n > 0.3 ? eclipseAmount() : null;
+  if (ecl && NIGHT.ecln !== ecl.n) { NIGHT.ecln = ecl.n; toast('🌑 Éclipse de lune ! Regarde la Lune devenir rouge…', '#ffb38a'); }
+  if (NIGHT.moon) { const mm = NIGHT.moon.children[0];
+    if (!NIGHT.eclSh) { NIGHT.eclSh = new THREE.Mesh(new THREE.SphereGeometry(9.7, 20, 14), new THREE.MeshBasicMaterial({color: 0x2a0806, transparent: true, opacity: 0.85, fog: false})); NIGHT.moon.add(NIGHT.eclSh); NIGHT.moonC = mm.material.color.clone(); }
+    const off = ecl ? -24 + ecl.p * 48 : 99, tot = ecl ? Math.max(0, 1 - Math.abs(off) / 16) : 0; NIGHT.eclSh.visible = !!ecl && Math.abs(off) < 20; NIGHT.eclSh.position.set(off, off * 0.25, 3);
+    mm.material.color.copy(NIGHT.moonC).lerp(ECLIPSE_RED, tot); NIGHT.moon.children[1].material.opacity = 0.5 * n * (1 - tot * 0.8); if (tot > 0) sun.intensity *= 1 - 0.45 * tot; NIGHT.ecl = tot; }
   if (NIGHT.stars) {
     NIGHT.stars.visible = n > 0.02; NIGHT.stars.material.opacity = n; NIGHT.stars.position.set(player.pos.x, 0, player.pos.z);
-    NIGHT.moon.visible = n > 0.05; NIGHT.moon.position.set(player.pos.x - 110, 150, player.pos.z - 210); NIGHT.moon.children[1].material.opacity = 0.5 * n;
+    NIGHT.moon.visible = n > 0.05; NIGHT.moon.position.set(player.pos.x - 110, 150, player.pos.z - 210); NIGHT.moon.children[1].material.opacity = 0.5 * n * (1 - (NIGHT.ecl || 0) * 0.8);
   }
   // horloge du jeu
   NIGHT.clockT -= dt; if (NIGHT.clockT <= 0) { NIGHT.clockT = 1; const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), isNight = h >= 18 || h < 6;
     const el = $('#clock'), forced = S && S.timeMode;
-    const wk2 = wxKind(), wi = (W && wxSeasonal() ? SEASONS[seasonIdx2()][1] : '') + (!wxCalm(wk2) ? wxIcon(wk2) : '') + ((WX.mfog || 0) > 0.3 ? '🌫️' : '') + ' '; if (el) el.textContent = wi + (forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); }
+    const wk2 = wxKind(), wi = (eclipseAmount() && nightAmount() > 0.3 ? '🌑' : '') + (W && wxSeasonal() ? SEASONS[seasonIdx2()][1] : '') + (!wxCalm(wk2) ? wxIcon(wk2) : '') + ((WX.mfog || 0) > 0.3 ? '🌫️' : '') + ' '; if (el) el.textContent = wi + (forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); }
 }
 /* météo réaliste, adaptée au milieu :
    - à la surface : soleil, nuages, pluie (gouttes poussées par le vent, ronds, flaques qui grandissent), orage (éclairs, tonnerre),
@@ -4003,10 +4018,10 @@ function wxTornadoTick(dts, env) {
   // le joueur est aspiré : il tourne autour, et tout près il est soulevé puis éjecté
   const dx = player.pos.x - T.x, dz = player.pos.z - T.z, d = Math.hypot(dx, dz);
   if (T.caught && (player.dying || S.hp <= 0)) T.caught = false;
-  if (T.caught) { // pris dans la tornade : on tourne dedans, en l'air, jusqu'à ce qu'elle disparaisse, et on perd 10 PV par seconde
+  if (T.caught) { // pris dans la tornade : on tourne dedans, en l'air, jusqu'à ce qu'elle disparaisse, et on perd 1 PV par seconde
     T.ca += dts * 4.5; const rr = 1.6 + Math.sin(time * 1.3) * 0.5; player.pos.x = T.x + Math.cos(T.ca) * rr; player.pos.z = T.z + Math.sin(T.ca) * rr;
     player.jy = g.position.y + 3 + Math.sin(time * 2.1) * 1.2; player.vy = 0; player.rot = T.ca + Math.PI;
-    T.hurtAcc += dts; while (T.hurtAcc >= 1) { T.hurtAcc -= 1; if (!godOn() && !(W && W.depart)) { S.hp -= 10; sfx('hurt', 0.12); player.hurtFlash = 0.25; player.combatT = 4; dmgNum(player.pos, '-10', '#ff4d5e', 2.6); if (S.hp <= 0) { S.hp = 0; T.caught = false; die(); } } }
+    T.hurtAcc += dts; while (T.hurtAcc >= 1) { T.hurtAcc -= 1; if (!godOn() && !(W && W.depart)) { S.hp -= 1; sfx('hurt', 0.12); player.hurtFlash = 0.25; player.combatT = 4; dmgNum(player.pos, '-1', '#ff4d5e', 2.6); if (S.hp <= 0) { S.hp = 0; T.caught = false; die(); } } }
   } else if (d < 11 && !player.soar && !busy()) { const f = (1 - d / 11) * k, nx = dx / (d || 1), nz = dz / (d || 1);
     player.pos.x += (-nz * 7 - nx * 2.2) * f * dts; player.pos.z += (nx * 7 - nz * 2.2) * f * dts;
     if (d < 2.6 && !player.dying) { T.caught = true; T.ca = Math.atan2(dz, dx); T.hurtAcc = 0; sfx('swish', 0.4); toast('🌪️ Tu es pris dans la tornade ! Attends qu’elle disparaisse…', '#ff9a8b'); } }
