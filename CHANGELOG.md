@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.109.0](https://github.com/greggythefly/arcane_island/compare/v2.108.0...v2.109.0) (2026-11-26)
+
+### Nouveautés
+
+* la lave brûle ([d613f41](https://github.com/greggythefly/arcane_island/commit/d613f416ed399dce160c601f2ca349930af6d00d))
+
 ## [2.108.0](https://github.com/greggythefly/arcane_island/compare/v2.107.0...v2.108.0) (2026-11-26)
 
 ### Nouveautés
