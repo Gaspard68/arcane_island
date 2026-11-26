@@ -4003,10 +4003,18 @@ function wxMakeTornado(env, P, w) {
   WX.tor = {g, segs, pts, dg, dp, deb, H, x, z, P, w, t0, life: P.life / 1000, age: el / 1000};
   if (el < 8000) toast(water ? '🌀 Un tourbillon se forme au fond de la mer !' : '🌪️ Une tornade approche ! Éloigne-toi…', '#ff9a8b'); sfx('windHowl', 0.5);
 }
+// fin de la tornade : ce qu'elle emportait retombe au sol, couché (les arbres restent couchés, on peut toujours les couper)
+function wxTorDrop(T) {
+  for (const cc of T.carried || []) { const h = cc.h, o = h.obj; if (!o.parent) continue; let x = o.position.x, z = o.position.z; const d = Math.hypot(x, z), e = edgeAt(x, z) - 3; if (d > e) { x *= e / d; z *= e / d; }
+    const y = groundAt(x, z); h.carried = false; h.fallen = true; h.col.x = x; h.col.z = z; h.col.r = (h.colR || 0.6) * 0.8; h.pos.set(x, 0, z);
+    if (h.kind === 'bois') { o.rotation.set(Math.PI / 2 - 0.05, Math.random() * Math.PI * 2, 0); o.position.set(x, y + 0.3, z); h.rz = 0; } else { o.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); o.position.set(x, y + 0.3, z); }
+    puff(x, z, 0xb8a888); }
+  T.carried = [];
+}
 function wxTornadoTick(dts, env) {
   const T = WX.tor, g = T.g; if (!g.parent || g.parent !== worldGroup) { WX.tor = null; return; }
   T.age = (srvNow() - T.t0) / 1000; const k = Math.min(1, T.age / 4, Math.max(0, (T.life - T.age) / 4)); g.scale.setScalar(Math.max(0.01, k));
-  if (T.age >= T.life) { worldGroup.remove(g); WX.tor = null; if (T.caught) { player.vy = 0; toast('La tornade s’est dissipée', '#9fdcff'); } return; } // le joueur relâché retombe au sol
+  if (T.age >= T.life) { wxTorDrop(T); worldGroup.remove(g); WX.tor = null; if (T.caught) { player.vy = 0; toast('La tornade s’est dissipée', '#9fdcff'); } return; } // le joueur relâché retombe au sol
   // déplacement : un chemin calculé à partir de l'heure du serveur (le même chez tous les joueurs), toujours sur l'île
   if (!T.pin) [T.x, T.z] = torPos(T.P, srvNow() - T.t0); g.position.set(T.x, hAt(T.x, T.z), T.z);
   // entonnoir qui tourne et ondule
@@ -4027,7 +4035,14 @@ function wxTornadoTick(dts, env) {
     if (d < 2.6 && !player.dying) { T.caught = true; T.ca = Math.atan2(dz, dx); T.hurtAcc = 0; sfx('swish', 0.4); toast('🌪️ Tu es pris dans la tornade ! Attends qu’elle disparaisse…', '#ff9a8b'); } }
   // monstres soulevés, arbres secoués
   for (const e of enemies) { if (e.dead || e.def.boss) continue; const ex = e.pos.x - T.x, ez = e.pos.z - T.z, ed = Math.hypot(ex, ez); if (ed < 7) { e.kb.set(-ez / (ed || 1) * 6, 0, ex / (ed || 1) * 6); if (ed < 3 && !(e.lift > 0)) e.lift = 0.6; } }
-  if (WX.trees) for (const t of WX.trees) { if (t.h.kind === 'bois' && !(t.h.shake > 0) && Math.hypot(t.h.pos.x - T.x, t.h.pos.z - T.z) < 6) t.h.shake = 0.3; }
+  // arbres et rochers : secoués quand elle approche, arrachés et emportés quand elle passe dessus (6 au plus)
+  T.carried = T.carried || [];
+  for (const h of harvest) { if ((h.kind !== 'bois' && h.kind !== 'pierre') || h.carried || !h.obj || !h.obj.parent || h.obj.visible === false || h.respawn > 0) continue;
+    const hd = Math.hypot(h.pos.x - T.x, h.pos.z - T.z);
+    if (hd < 3.2 && T.carried.length < 6) { h.carried = true; h.colR = h.col.r; h.col.r = 0; h.pos.set(1e4, 0, 1e4); T.carried.push({h, ang: Math.atan2(h.obj.position.z - T.z, h.obj.position.x - T.x), rad: 2.2 + Math.random() * 2.5, y: 0.5, sp: 1 + Math.random()}); if (h.kind === 'bois') h.obj.rotation.order = 'YXZ'; sfx('crack', 0.3); }
+    else if (h.kind === 'bois' && !(h.shake > 0) && !h.fallen && hd < 6) h.shake = 0.3; }
+  for (const cc of T.carried) { cc.ang += dts * (4.5 - cc.y * 0.08); cc.y = Math.min(T.H * 0.55, cc.y + dts * 2.5); const rr = cc.rad * (1 + cc.y * 0.06), o = cc.h.obj;
+    o.position.set(T.x + Math.cos(cc.ang) * rr, g.position.y + cc.y, T.z + Math.sin(cc.ang) * rr); o.rotation.x += dts * 2.2 * cc.sp; o.rotation.z += dts * 1.7 * cc.sp; }
   wxSnd('tornado', 2.4, dts);
 }
 /* aurores boréales : les nuits d'hiver, de grands rideaux verts et violets ondulent dans le ciel du nord (moins visibles si le ciel est couvert) */
@@ -4156,7 +4171,7 @@ function wxTick(dt) {
   if (!WX.trees) WX.trees = harvest.filter(h => h.obj && (h.kind === 'bois' || h.kind === 'pierre')).map(h => ({h, ph: Math.random() * 6.28, th: Math.random() * 0.5, mats: null, last: 0}));
   { const sw = 0.012 + c.wind * 0.04 + c.storm * 0.05 + c.cur * 0.05, so = env === 'air' ? A.snow : 0;
     for (const t of WX.trees) { const h = t.h, o = h.obj; if (!o.parent) continue;
-      if (h.kind === 'bois' && !(h.shake > 0)) { o.rotation.z = (h.rz || 0) + Math.sin(time * 1.6 + t.ph) * sw + Math.sin(time * 4.1 + t.ph * 3) * sw * 0.25 * c.storm; o.rotation.x = Math.sin(time * 1.1 + t.ph * 1.7) * sw * 0.6; }
+      if (h.kind === 'bois' && !(h.shake > 0) && !h.fallen && !h.carried) { o.rotation.z = (h.rz || 0) + Math.sin(time * 1.6 + t.ph) * sw + Math.sin(time * 4.1 + t.ph * 3) * sw * 0.25 * c.storm; o.rotation.x = Math.sin(time * 1.1 + t.ph * 1.7) * sw * 0.6; }
       const amt = Math.max(0, Math.min(1, (so - t.th) / 0.45));
       // saisons et neige : le feuillage change de couleur (chaque arbre à son rythme), jamais le tronc ; les rochers blanchissent sous la neige
       const deco = h.kind === 'bois' && wxSeasonal();
@@ -4194,7 +4209,7 @@ function wxTick(dt) {
     if (WX.aur) { WX.aur.g.visible = WX.aurA > 0.01; if (WX.aur.g.visible) { WX.aur.g.position.set(px, 0, pz); WX.aur.mats.forEach(m => { m.uniforms.t.value = time; m.uniforms.a.value = WX.aurA * 0.8; }); } } }
   // tornades pendant les tempêtes (orage à la surface, tempête sous-marine)
   if (env === 'air' || env === 'eau') { const now = srvNow(), w = Math.floor(now / TOR_WIN), P = torPlan(w), el = now - (w * TOR_WIN + P.s0);
-    if ((tp.tor || 0) > 0.3 && P.roll < tp.tor && el >= 0 && el < P.life && (!WX.tor || WX.tor.w !== w)) { if (WX.tor && WX.tor.g.parent) WX.tor.g.parent.remove(WX.tor.g); wxMakeTornado(env, P, w); } }
+    if ((tp.tor || 0) > 0.3 && P.roll < tp.tor && el >= 0 && el < P.life && (!WX.tor || WX.tor.w !== w)) { if (WX.tor && WX.tor.g.parent) { wxTorDrop(WX.tor); WX.tor.g.parent.remove(WX.tor.g); } wxMakeTornado(env, P, w); } }
   if (WX.tor) wxTornadoTick(dts, env);
   // grêle : les grêlons rebondissent sur le sol, crépitent, et blanchissent un peu le sol
   if (c.hail > 0.1) { const nb = c.hail * 40 * dts + Math.random();
@@ -5249,7 +5264,7 @@ function mpAtkFx(w, d, near) {
   if (near) sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing', 0.08);
   if (w.type === 'melee' || w.type === 'book') {
     if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range); else slashArc(style, w.range, w.arc, col);
-    if (style === 'chop' || style === 'overhead') { const f = forward(), px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); }
+    if (style === 'chop' || style === 'overhead') { const f = forward(), px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); shockPush(px, pz, 2.6, {me: true}); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); } // coup d'un autre joueur : il nous repousse
   } else {
     const f = forward(), start = player.pos.clone().add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(f, 0.9), nm = norm(w.name);
     let m;
@@ -5269,7 +5284,7 @@ function mpShot(m, start, dir, dist, rot) {
 }
 function mpSpecialFx(d) {
   const px = player.pos.x, pz = player.pos.z, c = d.c || 0xffffff, t = d.t;
-  if (t === 'shock' || t === 'heal') { if (d.rr) spRing(px, pz, d.rr, c, 0.45); if (t === 'heal') spRing(px, pz, 4, c, 0.6); }
+  if (t === 'shock' || t === 'heal') { if (d.rr) spRing(px, pz, d.rr, c, 0.45); if (t === 'shock' && d.rr) shockPush(px, pz, d.rr, {me: true, force: 16}); if (t === 'heal') spRing(px, pz, 4, c, 0.6); }
   else if (t === 'pull') spRing(px, pz, d.rr, c, 0.6, true);
   else if (t === 'breath') {
     const r = d.rr || 10, cone = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, r, 14, 1, true), new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false}));
@@ -6989,7 +7004,7 @@ function drgFire(from, dir, speed, spread, big) {
 }
 function drgExplode(x, z, r) {
   for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2; drgFire(new THREE.Vector3(x, 0.6, z), new THREE.Vector3(Math.cos(a), 0.6 + Math.random(), Math.sin(a)), 6 + Math.random() * 8, 2, true); }
-  spRing(x, z, r, 0xff6a1a, 0.5); camShake = Math.max(camShake, 0.35); drgSound('boom');
+  spRing(x, z, r, 0xff6a1a, 0.5); shockPush(x, z, r, {me: true, monsters: false, force: 15}); camShake = Math.max(camShake, 0.35); drgSound('boom');
   const L = new THREE.PointLight(0xff6a1a, 3, r * 4); L.position.set(x, 3, z); scene.add(L); fxs.push({mesh: L, mat: {}, life: 0.5, max: 0.5, upd: p => { L.intensity = 3 * (1 - p); }});
 }
 // colonne de flammes qui jaillit du sol (mur de flammes)
@@ -8749,6 +8764,13 @@ function spHit(e, d, fx, dir) {
   sparks(e.pos, 0xffe27a, 7, e.def.h * e.def.size * 0.45);
   if (e.hp <= 0) killEnemy(e); else updateEnemyLabel(e);
 }
+/* ondes de choc : elles repoussent les monstres et les joueurs pris dedans (jamais celui qui la lance) */
+function shockPush(x, z, r, opt) {
+  opt = opt || {}; const f = opt.force || 13;
+  if (opt.monsters !== false) for (const e of enemies) { if (e.dead || e.def.boss) continue; const dx = e.pos.x - x, dz = e.pos.z - z, d = Math.hypot(dx, dz); if (d < r + 0.6 * (e.def.size || 1)) { const k = f * Math.max(0, 1 - d / (r + 1)) + 4, nx = d > 0.01 ? dx / d : Math.random() - 0.5, nz = d > 0.01 ? dz / d : Math.random() - 0.5; e.kb.set(nx * k, 0, nz * k); } }
+  if (opt.me && !player.soar && !player.dying && !(typeof WX !== 'undefined' && WX.tor && WX.tor.caught)) { const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz);
+    if (d < r + 0.5) { const k = f * Math.max(0, 1 - d / (r + 1)) + 4, nx = d > 0.01 ? dx / d : Math.sin(player.rot), nz = d > 0.01 ? dz / d : Math.cos(player.rot); player.kbv = new THREE.Vector3(nx * k, 0, nz * k); } }
+}
 function spRing(x, z, r, color, life, shrink) {
   const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false}));
   const mine = Math.hypot(x - player.pos.x, z - player.pos.z) < 0.05, knee = 0.36 * (mine && P && P.g ? P.g.scale.y : 1); // onde de choc à hauteur des genoux (moitié de la jambe)
@@ -8780,7 +8802,7 @@ function mountSpecial() {
   const dirTo = e => new THREE.Vector3(e.pos.x - px, 0, e.pos.z - pz).normalize();
   const DR = player.riding && mountObj && mountObj.g.userData.dragon; if (DR) dragonSpecial(DR, sp); // 2.21 : le dragon s'anime
   if (sp.type === 'shock' || sp.type === 'heal') {
-    if (sp.r) { spRing(px, pz, sp.r, sp.color, 0.45); alive.forEach(e => { if (e.pos.distanceTo(player.pos) < sp.r + 0.6 * e.def.size) spHit(e, base, sp.fx, dirTo(e)); }); }
+    if (sp.r) { spRing(px, pz, sp.r, sp.color, 0.45); if (sp.type === 'shock') shockPush(px, pz, sp.r, {force: 16}); alive.forEach(e => { if (e.pos.distanceTo(player.pos) < sp.r + 0.6 * e.def.size) spHit(e, base, sp.fx, dirTo(e)); }); }
   } else if (sp.type === 'pull') {
     spRing(px, pz, sp.r, sp.color, 0.6, true);
     alive.forEach(e => { const d = e.pos.distanceTo(player.pos); if (d < sp.r + 0.6 * e.def.size) { spHit(e, base, sp.fx); if (!e.def.boss) e.kb.addScaledVector(dirTo(e), -Math.min(18, d * 2.2)); } });
@@ -9938,7 +9960,7 @@ function releaseAttack(id, w, style) {
     const tool = w.disc ? null : w.icon === 'pick' ? 'pierre' : w.icon === 'axe' ? 'bois' : null;
     if (tool) { let best = null, bd = 1e9; for (const h of harvest) { if (h.respawn > 0 || (h.kind !== tool && !(tool === 'pierre' && h.kind === 'cristalmine'))) continue; const dx = h.pos.x - player.pos.x, dz = h.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d > w.range + h.r0 + 0.8) continue; let da = Math.atan2(dx, dz) - player.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 1.2 && d > 1.5) continue; if (d < bd) { bd = d; best = h; } } if (best) hitHarvest(best); }
     else if (!harvestTip) { for (const h of harvest) if (h.respawn <= 0 && h.pos.distanceTo(player.pos) < w.range + h.r0 + 0.5) { harvestTip = true; toast('Astuce : une pioche casse les rochers (pierre) et les cristaux de la mine, une hache coupe les arbres (bois)'); break; } }
-    if (style === 'chop' || style === 'overhead') { const px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); camShake = Math.max(camShake, style === 'chop' ? 0.35 : 0.2); }
+    if (style === 'chop' || style === 'overhead') { const px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); shockPush(px, pz, 2.6); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); camShake = Math.max(camShake, style === 'chop' ? 0.35 : 0.2); }
     if (hits) { hitStop = Math.max(hitStop, style === 'chop' ? 0.075 : 0.045); camShake = Math.max(camShake, 0.12 + hits * 0.03); }
   } else {
     const y0 = 1.45 + (player.riding ? 1 : 0), start = player.pos.clone().add(new THREE.Vector3(0, y0, 0)).addScaledVector(f, 0.9);
@@ -10145,7 +10167,7 @@ function bombTick(p, dt) {
   if (!touch) for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - p.mesh.position.x, e.pos.z - p.mesh.position.z) < 0.7 * e.def.size + 0.3 && p.mesh.position.y < 1.6 + e.def.size) { touch = true; break; }
   if (!touch) return;
   p.life = 0; const c = p.mesh.position, R0 = p.w.radius || 3.5, col = p.w.glow ? p.w.color : 0xff8a3d;
-  spRing(c.x, c.z, R0, col, 0.45); spRing(c.x, c.z, R0 * 0.55, 0xfff2b0, 0.3);
+  spRing(c.x, c.z, R0, col, 0.45); spRing(c.x, c.z, R0 * 0.55, 0xfff2b0, 0.3); shockPush(c.x, c.z, R0, {me: true, force: 16}); // l'explosion repousse tout le monde
   for (let k = 0; k < 10; k++) puff(c.x + (Math.random() - 0.5) * R0, c.z + (Math.random() - 0.5) * R0, k % 2 ? 0x6a6a72 : 0x9a8a80);
   const fl = glowSprite(col, R0 * 1.4); fl.position.set(c.x, 0.8, c.z); scene.add(fl); fxs.push({mesh: fl, mat: fl.material, life: 0.35, max: 0.35, upd: q => { fl.material.opacity = 1 - q; fl.scale.setScalar(R0 * (1.2 + q)); }});
   sfx('heavy'); camShake = Math.max(camShake, 0.25); hitStop = Math.max(hitStop, 0.05);
@@ -12242,6 +12264,7 @@ function update(dt) {
   if (jumpHeld && !player.soar) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : 3.2); /* 1.84 : on peut marcher sur la plage */
+  if (player.kbv) { player.pos.addScaledVector(player.kbv, dt); player.kbv.multiplyScalar(Math.pow(0.02, dt)); if (player.kbv.lengthSq() < 0.05) player.kbv = null; } // repoussé par une onde de choc
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
   if (!IS_TOUCH && mouse.active && !busy && !fpv && !(player.emote && player.emote.lift)) { // assis ou allongé : on garde l'orientation du siège
