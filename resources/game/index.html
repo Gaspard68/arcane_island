@@ -3480,9 +3480,39 @@ function tree(x, z, s, kind, rand) {
   g.position.set(x, 0, z); g.rotation.y = rand() * 6; worldGroup.add(g); harv(g, x, z, 'bois', 0.6 * s);
 }
 function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s, 0), color); r.position.set(x, s * 0.4, z); r.rotation.set(Math.random(), Math.random(), 0); worldGroup.add(r); harv(r, x, z, 'pierre', s * 0.9); harvest[harvest.length - 1].col.top = s * 1.25; return r; } // top : on peut sauter dessus
+/* îles aux formes variées : le bord de l'île est à edgeR(angle) = R + un surplus (presqu'îles, baies, formes allongées).
+   Le surplus ne descend jamais sous 0 : tout ce qui tenait sur l'île ronde reste sur la terre ferme.
+   Graine fixe par monde (même forme à chaque visite). Restent rondes : Base, Île de départ, Commerce, îles de boss, Sanctuaire. */
+const SHAPE_N = 360; let SHAPE = null;
+const shapeRound = w => !w || !!(w.interior || w.baseIsle || w.depart || w.market || w.boss || w.sanct);
+function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function makeShape(id, w) {
+  if (shapeRound(w)) return null;
+  const r = rng(strHash('forme:' + id) % 2147483000 + 7), harm = [], TAU = Math.PI * 2;
+  harm.push([2, 0.35 + r() * 1.1, r() * TAU]); // allongement
+  for (let k = 1; k <= 6; k++) if (k !== 2) harm.push([k, (0.1 + r() * 0.8) / Math.pow(k, 0.8), r() * TAU]); // presqu'îles et baies
+  for (let k = 8; k <= 17; k += 1 + Math.floor(r() * 3)) harm.push([k, 0.03 + r() * 0.06, r() * TAU]); // côte irrégulière
+  const raw = new Array(SHAPE_N); let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < SHAPE_N; i++) { const a = i / SHAPE_N * TAU; let v = 0; for (const [k, amp, ph] of harm) v += amp * Math.cos(k * a + ph); raw[i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const A = Math.min(34, (0.5 + r() * 0.45) * w.R), pw = 1.2 + r() * 0.7, dock = !!(w.hub || w.arena), ext = new Float32Array(SHAPE_N); let max = 0;
+  for (let i = 0; i < SHAPE_N; i++) {
+    let e = A * Math.pow(Math.min(1, Math.max(0, (raw[i] - lo) / (hi - lo || 1))), pw);
+    if (dock) { const a = i / SHAPE_N * TAU, da = Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))), u = Math.min(1, Math.max(0, (da - 0.3) / 0.6)); e *= u * u * (3 - 2 * u); } // crique plate devant le ponton (au sud, +z)
+    ext[i] = e; max = Math.max(max, e);
+  }
+  return {ext, max};
+}
+function shapeExt(a) { if (!SHAPE) return 0; const t = ((a / (Math.PI * 2)) % 1 + 1) % 1 * SHAPE_N, i = Math.floor(t) % SHAPE_N, f = t - Math.floor(t); return SHAPE.ext[i] * (1 - f) + SHAPE.ext[(i + 1) % SHAPE_N] * f; }
+const edgeR = a => R + shapeExt(a), edgeAt = (x, z) => R + shapeExt(Math.atan2(z, x)), seaR = (a, off) => edgeR(a) + off, shapeMax = () => R + (SHAPE ? SHAPE.max : 0);
+// déforme une géométrie ronde centrée (sol, plage, écume, socle) pour suivre la côte : le surplus s'ajoute au bord
+function shapeGeo(geo) {
+  if (!SHAPE) return geo; const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z); if (d < 1e-6) continue; const k = (d + shapeExt(Math.atan2(z, x)) * Math.min(1, d / R)) / d; p.setX(i, x * k); p.setZ(i, z * k); }
+  p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); return geo;
+}
 function freeSpot(rand, minR, maxR, avoid) {
   for (let i = 0; i < 40; i++) {
-    const a = rand() * Math.PI * 2, d = minR + rand() * (maxR - minR), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const a = rand() * Math.PI * 2, d0 = minR + rand() * (maxR - minR), d = SHAPE ? d0 * edgeR(a) / R : d0, x = Math.cos(a) * d, z = Math.sin(a) * d; // sur une île déformée, on remplit aussi les presqu'îles
     if (avoid && avoid.some(p => Math.hypot(p.x - x, p.z - z) < p.r)) continue;
     if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.4)) continue;
     return {x, z};
@@ -5116,12 +5146,12 @@ function addSkyClouds(T, rand) {
     c.g.position.x += wx * c.v * 0.016; c.g.position.z += wz * c.v * 0.016;
     if (c.g.position.x > span) c.g.position.x -= span * 2; else if (c.g.position.x < -span) c.g.position.x += span * 2;
     if (c.g.position.z > span) c.g.position.z -= span * 2; else if (c.g.position.z < -span) c.g.position.z += span * 2;
-    c.sh.position.x = c.g.position.x + 6; c.sh.position.z = c.g.position.z + 4; c.sh.rotation.z = -c.g.rotation.y; c.sh.visible = Math.hypot(c.sh.position.x, c.sh.position.z) < R + 4;
+    c.sh.position.x = c.g.position.x + 6; c.sh.position.z = c.g.position.z + 4; c.sh.rotation.z = -c.g.rotation.y; c.sh.visible = Math.hypot(c.sh.position.x, c.sh.position.z) < edgeAt(c.sh.position.x, c.sh.position.z) + 4;
   } });
 }
 function buildWorldInner(id) {
   clearWorld(); if (typeof NIGHT !== 'undefined') NIGHT.base = null;
-  worldId = id; W = WORLDS[id]; R = W.R; const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
+  worldId = id; W = WORLDS[id]; R = W.R; SHAPE = makeShape(id, W); const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
   if (W.interior) { buildInterior(); return; }
   addSkyClouds(T, rand);
   scene.background = new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.sky, T.water ? 12 : 70, T.space ? 260 : T.water ? 66 : 170);
@@ -5149,7 +5179,7 @@ function buildWorldInner(id) {
   sea.rotation.x = -Math.PI / 2; sea.position.y = waves ? -1.25 : -0.9; sea.receiveShadow = !T.space; worldGroup.add(sea);
   if (waves) {
     // vagues low-poly animées autour de l'île
-    const seg = HQ() ? 70 : 40, size = R * 2 + 90;
+    const seg = HQ() ? 70 : 40, size = shapeMax() * 2 + 90;
     const wgeo = new THREE.PlaneGeometry(size, size, seg, seg); wgeo.rotateX(-Math.PI / 2);
     const wmat = T.lava ? new THREE.MeshPhongMaterial({color: T.sea, emissive: 0xff3a0a, emissiveIntensity: 0.55, flatShading: true, shininess: 20})
                         : new THREE.MeshPhongMaterial({color: T.sea, flatShading: true, shininess: 90, specular: 0xbfe6ff, transparent: true, opacity: 0.92});
@@ -5157,26 +5187,26 @@ function buildWorldInner(id) {
     const wmesh = new THREE.Mesh(wgeo, wmat); wmesh.position.y = -0.9; wmesh.receiveShadow = true; worldGroup.add(wmesh);
     const wp = wgeo.attributes.position, base = Float32Array.from(wp.array);
     // écume autour de la plage
-    const foam = new THREE.Mesh(new THREE.RingGeometry(R + 6.6, R + 8.6, 64), new THREE.MeshBasicMaterial({color: T.lava ? 0xffd27a : 0xffffff, transparent: true, opacity: 0.55, depthWrite: false}));
-    foam.rotation.x = -Math.PI / 2; foam.position.y = -0.62; worldGroup.add(foam);
+    const foam = new THREE.Mesh(shapeGeo(new THREE.RingGeometry(R + 6.6, R + 8.6, SHAPE ? 240 : 64).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({color: T.lava ? 0xffd27a : 0xffffff, transparent: true, opacity: 0.55, depthWrite: false}));
+    foam.position.y = -0.62; worldGroup.add(foam);
     let fr = 0;
     animated.push(t => {
       if ((fr++ & 1) && !HQ()) return;
       for (let i = 0; i < wp.count; i++) { const x = base[i * 3], z = base[i * 3 + 2]; wp.array[i * 3 + 1] = Math.sin(x * 0.18 + t * 1.4) * 0.22 + Math.cos(z * 0.21 + t * 1.1) * 0.2 + Math.sin((x + z) * 0.09 + t * 0.7) * 0.15; }
       wp.needsUpdate = true; wgeo.computeVertexNormals();
-      foam.material.opacity = 0.35 + Math.sin(t * 1.6) * 0.2; const k = 1 + Math.sin(t * 1.6) * 0.012; foam.scale.set(k, k, 1);
+      foam.material.opacity = 0.35 + Math.sin(t * 1.6) * 0.2; const k = 1 + Math.sin(t * 1.6) * 0.012; foam.scale.set(k, 1, k);
     });
   } else animated.push(t => { sea.position.y = -0.9 + Math.sin(t * 0.8) * 0.08; });
   // île
-  const beach = mesh(new THREE.CylinderGeometry(R + 4, R + 7, 3, 44), T.sand); beach.position.y = -1.65; worldGroup.add(beach);
-  const ground = mesh(new THREE.CylinderGeometry(R, R + 3, 3, 44), T.ground); ground.position.y = -1.5; worldGroup.add(ground);
-  if (T.space) { const under = mesh(new THREE.ConeGeometry(R + 6, 26, 10), T.sand); under.rotation.x = Math.PI; under.position.y = -16; worldGroup.add(under); }
+  const beach = mesh(shapeGeo(new THREE.CylinderGeometry(R + 4, R + 7, 3, SHAPE ? 240 : 44)), T.sand); beach.position.y = -1.65; worldGroup.add(beach);
+  const ground = mesh(shapeGeo(new THREE.CylinderGeometry(R, R + 3, 3, SHAPE ? 240 : 44)), T.ground); ground.position.y = -1.5; worldGroup.add(ground);
+  if (T.space) { const under = mesh(shapeGeo(new THREE.ConeGeometry(R + 6, 26, SHAPE ? 72 : 10).rotateX(Math.PI)), T.sand); under.position.y = -16; worldGroup.add(under); }
   if (T.sky2) {
     beach.material = M(0xffffff); sea.position.y = -22; sea.material = new THREE.MeshBasicMaterial({color: T.sea}); animated.pop();
-    const under = mesh(new THREE.ConeGeometry(R + 5, 24, 12), 0x9b8466); under.rotation.x = Math.PI; under.position.y = -15; worldGroup.add(under);
+    const under = mesh(shapeGeo(new THREE.ConeGeometry(R + 5, 24, SHAPE ? 72 : 12).rotateX(Math.PI)), 0x9b8466); under.position.y = -15; worldGroup.add(under);
     // nuages autour et sous l'île
     for (let i = 0; i < 26; i++) {
-      const a = rand() * Math.PI * 2, d = R + 6 + rand() * 40, cl = new THREE.Group(), y = -6 + rand() * 10;
+      const a = rand() * Math.PI * 2, d = shapeMax() + 6 + rand() * 40, cl = new THREE.Group(), y = -6 + rand() * 10;
       for (let k = 0; k < 4; k++) { const p = SPH(2 + rand() * 2.5, 0xffffff, undefined, 8, 6); p.position.set((k - 1.5) * 2.4, rand() * 1.2, rand() * 1.5); p.scale.y = 0.65; p.castShadow = false; cl.add(p); }
       cl.position.set(Math.cos(a) * d, y, Math.sin(a) * d); worldGroup.add(cl);
       const sp = (0.02 + rand() * 0.04) * (i % 2 ? 1 : -1), a0 = a;
@@ -5184,7 +5214,7 @@ function buildWorldInner(id) {
     }
     // petites îles flottantes
     for (let i = 0; i < 5; i++) {
-      const a = rand() * Math.PI * 2, d = R + 18 + rand() * 25, fi = new THREE.Group();
+      const a = rand() * Math.PI * 2, d = seaR(a, 18 + rand() * 25), fi = new THREE.Group();
       const top = CYL(3, 3.4, 1, T.ground, 10); fi.add(top); const bot = mesh(new THREE.ConeGeometry(3.3, 5, 8), 0x9b8466); bot.rotation.x = Math.PI; bot.position.y = -3; fi.add(bot);
       const tr = mesh(new THREE.IcosahedronGeometry(1.2, 0), 0x6cc65a); tr.position.y = 1.6; fi.add(tr);
       fi.position.set(Math.cos(a) * d, 4 + rand() * 8, Math.sin(a) * d); worldGroup.add(fi);
@@ -5238,7 +5268,7 @@ function buildWorldInner(id) {
     for (let i = 0; i < 28; i++) { const p = freeSpot(rand, 9, R - 2, avoid); const s = 0.6 + rand() * 1.4; const cr = mesh(new THREE.OctahedronGeometry(s, 0), i % 3 ? 0xff7ad9 : 0x5ff0ff, {basic: true, opacity: 0.85}); cr.scale.y = 2; cr.position.set(p.x, s * 1.6, p.z); worldGroup.add(cr); colliders.push({x: p.x, z: p.z, r: s * 0.8}); }
   } else if (deco === 'asteroides') {
     for (let i = 0; i < 18; i++) { const p = freeSpot(rand, 9, R - 2, avoid); rock(p.x, p.z, 0.8 + rand() * 1.4, 0x6b6f80); }
-    for (let i = 0; i < 24; i++) { const a = rand() * Math.PI * 2, d = R + 10 + rand() * 50; const r = mesh(new THREE.DodecahedronGeometry(1 + rand() * 4, 0), 0x5b5f73); r.position.set(Math.cos(a) * d, 2 + rand() * 20, Math.sin(a) * d); worldGroup.add(r); const sp = 0.2 + rand() * 0.5; animated.push(t => { r.rotation.x = t * sp; r.rotation.y = t * sp * 0.7; }); }
+    for (let i = 0; i < 24; i++) { const a = rand() * Math.PI * 2, d = seaR(a, 10 + rand() * 50); const r = mesh(new THREE.DodecahedronGeometry(1 + rand() * 4, 0), 0x5b5f73); r.position.set(Math.cos(a) * d, 2 + rand() * 20, Math.sin(a) * d); worldGroup.add(r); const sp = 0.2 + rand() * 0.5; animated.push(t => { r.rotation.x = t * sp; r.rotation.y = t * sp * 0.7; }); }
   } else if (deco === 'oasis' || deco === 'canyon') {
     const palm = (x, z, sc) => { const g = new THREE.Group(); let px = 0; for (let k = 0; k < 5; k++) { const sg = CYL(0.22 * sc, 0.28 * sc, 0.8 * sc, 0x9b7653, 6); px += 0.08 * sc; sg.position.set(px, (0.4 + k * 0.75) * sc, 0); sg.rotation.z = -0.1; g.add(sg); } for (let k = 0; k < 6; k++) { const lf = B(2.2 * sc, 0.08, 0.5 * sc, k % 2 ? 0x4caf50 : 0x3f9a45); const a = k / 6 * Math.PI * 2; lf.position.set(px + Math.cos(a) * 0.9 * sc, 4 * sc - 0.3, Math.sin(a) * 0.9 * sc); lf.rotation.set(0, -a, -0.35); g.add(lf); } g.position.set(x, 0, z); worldGroup.add(g); harv(g, x, z, 'bois', 0.5); };
     if (deco === 'oasis') {
@@ -5258,7 +5288,7 @@ function buildWorldInner(id) {
     for (let i = 0; i < 30; i++) { const p = freeSpot(rand, 4, R - 2, []); const f = B(0.18, 0.18, 0.18, [0xffffff, 0xffe27a, 0xa99bff, 0xff9ac0][i % 4]); f.position.set(p.x, 0.1, p.z); f.castShadow = false; worldGroup.add(f); }
     // arc-en-ciel
     const cols = [0xff4d5e, 0xff9a3d, 0xffe27a, 0x7ee0a1, 0x5fb7d9, 0xa99bff];
-    cols.forEach((c2, i) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(26 - i * 0.7, 0.35, 4, 40, Math.PI), new THREE.MeshBasicMaterial({color: c2, transparent: true, opacity: 0.55})); arc.position.set(0, -4, -R - 20); worldGroup.add(arc); });
+    cols.forEach((c2, i) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(26 - i * 0.7, 0.35, 4, 40, Math.PI), new THREE.MeshBasicMaterial({color: c2, transparent: true, opacity: 0.55})); arc.position.set(0, -4, -edgeR(-Math.PI / 2) - 20); worldGroup.add(arc); });
   } else if (deco === 'pyramides') {
     [[-20, -16, 9], [16, -22, 7], [24, 10, 5.5], [-26, 14, 6]].forEach(([x, z, sz]) => { const py = mesh(new THREE.ConeGeometry(sz, sz * 1.1, 4), 0xe0bf6a); py.position.set(x, sz * 0.55, z); py.rotation.y = Math.PI / 4; worldGroup.add(py); const tip = mesh(new THREE.ConeGeometry(sz * 0.18, sz * 0.2, 4), 0xffd700); tip.position.set(x, sz * 1.05, z); tip.rotation.y = Math.PI / 4; worldGroup.add(tip); colliders.push({x, z, r: sz * 0.8}); });
     for (let i = 0; i < 8; i++) { const p = freeSpot(rand, 12, R - 3, avoid); const ob = B(0.8, 5, 0.8, 0xd9b45f); ob.position.set(p.x, 2.5, p.z); worldGroup.add(ob); const top = mesh(new THREE.ConeGeometry(0.58, 0.8, 4), 0xffd700); top.position.set(p.x, 5.4, p.z); top.rotation.y = Math.PI / 4; worldGroup.add(top); colliders.push({x: p.x, z: p.z, r: 0.6}); }
@@ -5533,7 +5563,7 @@ function decoFamily(T, rand, avoid) {
     const ipine = (x, z, sc) => { const g = new THREE.Group(); const tr = CYL(0.25 * sc, 0.32 * sc, 1.4 * sc, 0x6b4a2e, 6); tr.position.y = 0.7 * sc; g.add(tr); for (let k = 0; k < 3; k++) { const c2 = mesh(new THREE.ConeGeometry((1.5 - k * 0.35) * sc, 1.4 * sc, 7), 0x2f6f5a); c2.position.y = (1.7 + k * 0.85) * sc; g.add(c2); const cap = mesh(new THREE.ConeGeometry((1.2 - k * 0.3) * sc, 0.6 * sc, 7), 0xffffff); cap.position.y = (2.15 + k * 0.85) * sc; g.add(cap); } g.position.set(x, 0, z); worldGroup.add(g); harv(g, x, z, 'bois', 0.6 * sc); };
     const crystal = (x, z, s2, col) => { const cr = mesh(new THREE.OctahedronGeometry(s2, 0), col || 0xbfe8ff, {basic: true, opacity: 0.85}); cr.scale.y = 2.2; add(cr, x, s2 * 1.8, z); colliders.push({x, z, r: s2 * 0.8}); return cr; };
     // icebergs dans la mer
-    if (v !== 'grotte') for (let i = 0; i < 10; i++) { const a = rand() * Math.PI * 2, d = R + 10 + rand() * 30; const ib = mesh(new THREE.ConeGeometry(2 + rand() * 3, 4 + rand() * 4, 6), 0xf4f9ff); add(ib, Math.cos(a) * d, 0.5, Math.sin(a) * d); }
+    if (v !== 'grotte') for (let i = 0; i < 10; i++) { const a = rand() * Math.PI * 2, d = seaR(a, 10 + rand() * 30); const ib = mesh(new THREE.ConeGeometry(2 + rand() * 3, 4 + rand() * 4, 6), 0xf4f9ff); add(ib, Math.cos(a) * d, 0.5, Math.sin(a) * d); }
     if (v === 'hub') {
       for (let i = 0; i < 4; i++) { const p = spot(17, R - 4); const ig = mesh(new THREE.SphereGeometry(2.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff); add(ig, p.x, 0, p.z); const door = mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.4, 8, 1, false, 0, Math.PI), 0x9fc8e0); door.rotation.z = Math.PI / 2; add(door, p.x, 0.5, p.z + 2); colliders.push({x: p.x, z: p.z, r: 2.2}); }
       for (let i = 0; i < 12; i++) { const p = spot(15, R - 2); ipine(p.x, p.z, 0.8 + rand() * 0.4); }
@@ -5546,7 +5576,7 @@ function decoFamily(T, rand, avoid) {
     } else if (v === 'grotte') {
       for (let i = 0; i < 30; i++) { const p = spot(9, R - 2), h2 = 1.5 + rand() * 4; const sm = mesh(new THREE.ConeGeometry(0.5 + rand() * 0.6, h2, 6), 0x5a6b8a); add(sm, p.x, h2 / 2, p.z); colliders.push({x: p.x, z: p.z, r: 0.6}); }
       for (let i = 0; i < 24; i++) { const p = spot(9, R - 2); const cr = crystal(p.x, p.z, 0.4 + rand() * 0.8, i % 3 ? 0x9fe8ff : 0xc9bfff); const ph = rand() * 6; animated.push(t => { cr.material.opacity = 0.65 + Math.sin(t * 2 + ph) * 0.2; }); }
-      for (let i = 0; i < 12; i++) { const a = rand() * Math.PI * 2, d = R + 2 + rand() * 6, h2 = 8 + rand() * 14; const wall = mesh(new THREE.ConeGeometry(3 + rand() * 3, h2, 6), 0x3a4a6a); add(wall, Math.cos(a) * d, h2 / 2 - 2, Math.sin(a) * d); }
+      for (let i = 0; i < 12; i++) { const a = rand() * Math.PI * 2, d = seaR(a, 2 + rand() * 6), h2 = 8 + rand() * 14; const wall = mesh(new THREE.ConeGeometry(3 + rand() * 3, h2, 6), 0x3a4a6a); add(wall, Math.cos(a) * d, h2 / 2 - 2, Math.sin(a) * d); }
       addParticles(rand, 120, 0x9fe8ff, 0.22, 'rise');
     } else {
       for (let i = 0; i < 14; i++) { const p = spot(9, R - 2), h2 = 3 + rand() * 6; const sp2 = mesh(new THREE.ConeGeometry(0.8 + rand(), h2, 5), 0xdfeef8); add(sp2, p.x, h2 / 2, p.z); colliders.push({x: p.x, z: p.z, r: 0.9}); }
@@ -5602,7 +5632,7 @@ function decoFamily2(T, rand, avoid) {
   const hutP = (x, z, col) => { const g = new THREE.Group(); const w = B(3, 2.2, 3, col || 0xd9b98a); w.position.y = 1.1; g.add(w); const roof = mesh(new THREE.ConeGeometry(2.6, 1.6, 4), 0x8b5a2b); roof.position.y = 3; roof.rotation.y = Math.PI / 4; g.add(roof); const door = B(0.9, 1.4, 0.1, 0x5b4636); door.position.set(0, 0.7, 1.55); g.add(door); g.position.set(x, 0, z); g.lookAt(0, 0, 0); worldGroup.add(g); colliders.push({x, z, r: 2}); };
   if (T.fam === 'pirate') {
     if (v === 'hub') { for (let i = 0; i < 5; i++) { const p = spot(17, R - 4); hutP(p.x, p.z, [0xd9b98a, 0xc9864a, 0xe8d0a8][i % 3]); } for (let i = 0; i < 10; i++) { const p = spot(15, R - 2); palm(p.x, p.z, 0.9 + rand() * 0.4); } for (let i = 0; i < 10; i++) { const p = spot(15, R - 2); barrel(p.x, p.z); } const fl = new THREE.Group(); const pole = CYL(0.12, 0.12, 8, 0x3a2a1a, 6); pole.position.y = 4; fl.add(pole); const flag = B(0.05, 1.6, 2.4, 0x1d1d28); flag.position.set(0, 7.2, 1.2); fl.add(flag); const sk = B(0.07, 0.5, 0.5, 0xffffff); sk.position.set(0, 7.3, 1.2); fl.add(sk); fl.position.set(-12, 0, -6); worldGroup.add(fl); animated.push(t => { flag.rotation.y = Math.sin(t * 3) * 0.2; }); }
-    else if (v === 'crique') { for (let i = 0; i < 18; i++) { const p = spot(9, R - 2); palm(p.x, p.z, 0.8 + rand() * 0.5); } for (let i = 0; i < 12; i++) { const p = spot(9, R - 2); i % 2 ? barrel(p.x, p.z) : crate(p.x, p.z, 0.8 + rand() * 0.5); } for (let i = 0; i < 4; i++) { const a = rand() * Math.PI * 2; const rb = B(1.4, 0.5, 3.2, 0x8b5a2b); add(rb, Math.cos(a) * (R + 3), -0.2, Math.sin(a) * (R + 3)).rotation.y = a; } }
+    else if (v === 'crique') { for (let i = 0; i < 18; i++) { const p = spot(9, R - 2); palm(p.x, p.z, 0.8 + rand() * 0.5); } for (let i = 0; i < 12; i++) { const p = spot(9, R - 2); i % 2 ? barrel(p.x, p.z) : crate(p.x, p.z, 0.8 + rand() * 0.5); } for (let i = 0; i < 4; i++) { const a = rand() * Math.PI * 2; const rb = B(1.4, 0.5, 3.2, 0x8b5a2b); add(rb, Math.cos(a) * seaR(a, 3), -0.2, Math.sin(a) * seaR(a, 3)).rotation.y = a; } }
     else if (v === 'epave') { for (let i = 0; i < 5; i++) { const p = spot(12, R - 6); hull(p.x, p.z, 0.8 + rand() * 0.5, rand() * 6); } for (let i = 0; i < 14; i++) { const p = spot(9, R - 2); rock(p.x, p.z, 0.6 + rand() * 1.1, 0x4a5a5a); } for (let i = 0; i < 8; i++) { const p = spot(9, R - 2); barrel(p.x, p.z); } addParticles(rand, 140, 0x7fe0d6, 0.28, 'rise'); }
     else { for (let i = 0; i < 14; i++) { const p = spot(9, R - 2); palm(p.x, p.z, 0.8 + rand() * 0.5); } for (let i = 0; i < 8; i++) { const p = spot(10, R - 3); chest(p.x, p.z); } for (let i = 0; i < 6; i++) { const p = spot(10, R - 3); const x1 = B(2.4, 0.06, 0.35, 0xc0392b, {basic: true}); x1.rotation.y = Math.PI / 4; add(x1, p.x, 0.05, p.z); const x2 = x1.clone(); x2.rotation.y = -Math.PI / 4; add(x2, p.x, 0.05, p.z); } for (let i = 0; i < 6; i++) { const p = spot(10, R - 3); const sk = SPH(1.2, 0xe8e0d0, undefined, 8, 6); add(sk, p.x, 1, p.z); [-1, 1].forEach(k => { const ey = SPH(0.3, 0x1d1d28); add(ey, p.x + k * 0.45, 1.2, p.z + 1.0); }); colliders.push({x: p.x, z: p.z, r: 1.2}); } addParticles(rand, 60, 0xffc933, 0.2, 'rise'); }
   } else if (T.fam === 'fee') {
@@ -5649,7 +5679,7 @@ function decoFamily2(T, rand, avoid) {
     } else if (v === 'pixel') {
       for (let i = 0; i < 18; i++) { const p = spot(9, R - 2), h2 = 2 + Math.floor(rand() * 3), tg = new THREE.Group(); const at = (m, x, y, z) => { m.position.set(x, y, z); tg.add(m); }; for (let k = 0; k < h2; k++) at(B(0.7, 0.7, 0.7, 0x8b5a2b), 0, 0.35 + k * 0.7, 0); const leafC = [0x3fbf4a, 0x2f9a3a][i % 2]; for (let x2 = -1; x2 <= 1; x2++) for (let z2 = -1; z2 <= 1; z2++) at(B(0.7, 0.7, 0.7, leafC), x2 * 0.7, h2 * 0.7 + 0.35, z2 * 0.7); at(B(0.7, 0.7, 0.7, leafC), 0, h2 * 0.7 + 1.05, 0); at(B(0.3, 0.3, 0.05, 0x39ff88, {basic: true}), 0, 0.6, 0.37); tg.position.set(p.x, 0, p.z); worldGroup.add(tg); harv(tg, p.x, p.z, 'bois', 0.5); }
       for (let i = 0; i < 12; i++) { const p = spot(9, R - 2); const coin = CYL(0.45, 0.45, 0.12, 0xffc933, 8, {basic: true}); coin.rotation.x = Math.PI / 2; add(coin, p.x, 1.4, p.z); const ph = rand() * 6; animated.push(t => { coin.rotation.z = t * 3 + ph; coin.position.y = 1.4 + Math.sin(t * 3 + ph) * 0.2; }); }
-      for (let i = 0; i < 8; i++) { const a = rand() * 6.28, d = R + 8 + rand() * 30, cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const cb = B(2, 1.2, 2, 0xffffff); cb.position.set((k - 1.5) * 1.8, (k % 2) * 0.6, 0); cl.add(cb); } cl.position.set(Math.cos(a) * d, 12 + rand() * 6, Math.sin(a) * d); worldGroup.add(cl); }
+      for (let i = 0; i < 8; i++) { const a = rand() * 6.28, d = seaR(a, 8 + rand() * 30), cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const cb = B(2, 1.2, 2, 0xffffff); cb.position.set((k - 1.5) * 1.8, (k % 2) * 0.6, 0); cl.add(cb); } cl.position.set(Math.cos(a) * d, 12 + rand() * 6, Math.sin(a) * d); worldGroup.add(cl); }
       for (let i = 0; i < 6; i++) { const p = spot(10, R - 2); const bl = B(1, 1, 1, 0xffc933); add(bl, p.x, 2.6, p.z); const q2 = B(0.3, 0.5, 0.05, 0x8b5a2b); add(q2, p.x, 2.6, p.z + 0.53); }
     } else if (v === 'cloud') {
       for (let i = 0; i < 10; i++) { const p = spot(10, R - 3), h2 = 2.5 + rand() * 2; glowBox(p.x, p.z, 1.3, h2, 1.1, 0x2a2f45, 0x5fb7d9); for (let k = 0; k < 5; k++) led(p.x + 0.66, 0.4 + k * h2 / 5.5, p.z, [0x39ff88, 0x5ff0ff][k % 2]); }
@@ -5788,7 +5818,7 @@ function decoFamily2(T, rand, avoid) {
       for (let i = 0; i < 8; i++) { const p = spot(12, R - 2); amphora(p.x, p.z); }
       addParticles(rand, 140, 0xffe27a, 0.24, 'rise');
     } else {
-      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; cloud(Math.cos(a) * (R + 4), -0.5 + rand(), Math.sin(a) * (R + 4), 2.5 + rand() * 1.5); }
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; cloud(Math.cos(a) * seaR(a, 4), -0.5 + rand(), Math.sin(a) * seaR(a, 4), 2.5 + rand() * 1.5); }
       for (let i = 0; i < 10; i++) { const p = spot(12, R - 4); cloud(p.x, 9 + rand() * 6, p.z, 1.2 + rand()); }
       const tz = -R * 0.55, throne = B(5, 1.2, 4, 0xd9a441); add(throne, 0, 0.6, tz); add(B(5, 6, 0.8, 0xd9a441), 0, 3.6, tz - 1.6); add(B(4, 2.2, 0.9, 0xffe27a, {basic: true}), 0, 5.4, tz - 1.4); colliders.push({x: 0, z: tz, r: 3});
       for (let i = 0; i < 8; i++) { const a = Math.PI * 1.15 + i / 7 * Math.PI * 0.7; column(Math.cos(a) * 14 + 0, Math.sin(a) * 14 + tz + 8, 6); }
@@ -5833,8 +5863,8 @@ function decoFamily2(T, rand, avoid) {
       for (let i = 0; i < 6; i++) { const p = spot(12, R - 6); sakuraT(p.x, p.z, 1); }
       addParticles(rand, 120, 0xffb3d1, 0.24, 'fall');
     } else {
-      const fuji = mesh(new THREE.ConeGeometry(34, 40, 24), 0x6a7aa8); fuji.position.set(-R * 0.2, 14, -R - 30); worldGroup.add(fuji);
-      const cap = mesh(new THREE.ConeGeometry(13, 15.4, 24), 0xffffff); cap.position.set(-R * 0.2, 41.7, -R - 30); worldGroup.add(cap);
+      const fuji = mesh(new THREE.ConeGeometry(34, 40, 24), 0x6a7aa8); fuji.position.set(-R * 0.2, 14, -edgeR(-Math.PI / 2) - 30); worldGroup.add(fuji);
+      const cap = mesh(new THREE.ConeGeometry(13, 15.4, 24), 0xffffff); cap.position.set(-R * 0.2, 41.7, -edgeR(-Math.PI / 2) - 30); worldGroup.add(cap);
       for (let i = 0; i < 18; i++) { const p = spot(10, R - 2); tree(p.x, p.z, 0.9 + rand() * 0.5, 'pine', rand); }
       for (let i = 0; i < 14; i++) { const p = spot(10, R - 2); rock(p.x, p.z, 0.7 + rand() * 1.2, 0xdfe6f0); }
       for (let i = 0; i < 2; i++) { const p = spot(16, R - 5); torii(p.x, p.z, 1.1); }
@@ -9389,7 +9419,7 @@ function discTick(dt) {
   // rebond sur le bord de l'île et sur les obstacles (pas sur un filon déjà cassé)
   if (!bounced) {
     const pd = Math.hypot(pos.x, pos.z);
-    if (pd > R - 0.5) { const n = new THREE.Vector3(pos.x / pd, 0, pos.z / pd); D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); pos.x = n.x * (R - 0.6); pos.z = n.z * (R - 0.6); bounced = true; D.last = null; }
+    const eD = W.interior ? R : edgeAt(pos.x, pos.z); if (pd > eD - 0.5) { const n = new THREE.Vector3(pos.x / pd, 0, pos.z / pd); D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); pos.x = n.x * (eD - 0.6); pos.z = n.z * (eD - 0.6); bounced = true; D.last = null; }
     else for (const c of colliders) { if (!c.r || oreNodes.some(o => Math.abs(o.pos.x - c.x) < 0.01 && Math.abs(o.pos.z - c.z) < 0.01)) continue; const dx = pos.x - c.x, dz = pos.z - c.z, dd = Math.hypot(dx, dz); if (dd < c.r + 0.3 && dd > 0.001) { const n = new THREE.Vector3(dx / dd, 0, dz / dd); if (D.dir.dot(n) < 0) { D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); bounced = true; D.last = null; } break; } }
   }
   if (bounced) { D.bounces++; sparks(pos.clone(), 0xffffff, 6, 0); sfx('hit', 0.05); if (D.bounces >= DISC.bounces) D.back = true; }
@@ -11395,10 +11425,10 @@ function refreshHud(force) {
 const mini = $('#mini').getContext('2d');
 /* carte : la mini-carte en haut à droite, et la grande carte (clic sur la mini-carte) qui montre tout ce qu'il y a sur l'île */
 function drawMap(c, s, big) {
-  const k = (s / 2 - 6) / (R + 6), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
+  const k = (s / 2 - 6) / (shapeMax() + 6), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
   c.clearRect(0, 0, s, s);
   c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
-  c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, R * k, 0, 7); c.fill();
+  c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE && !W.interior) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
   const P2 = (x, z) => [s / 2 + x * k, s / 2 + z * k];
   const box = (x, z, w, d, rot, fill, round) => { const [cx, cy] = P2(x, z); c.save(); c.translate(cx, cy); c.rotate(-(rot || 0)); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2 * u; c.beginPath(); if (round) c.arc(0, 0, Math.max(2 * u, w * k / 2), 0, 7); else c.rect(-Math.max(3 * u, w * k) / 2, -Math.max(3 * u, d * k) / 2, Math.max(3 * u, w * k), Math.max(3 * u, d * k)); c.fill(); c.stroke(); c.restore(); };
   const dot = (x, z, r, fill, line) => { const [px2, py2] = P2(x, z); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = (line == null ? 1 : line) * u; c.beginPath(); c.arc(px2, py2, r * u, 0, 7); c.fill(); if (line !== 0) c.stroke(); };
@@ -11462,7 +11492,7 @@ window.addEventListener('resize', resize); resize();
 
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
-function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > R ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
+function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
@@ -11535,7 +11565,7 @@ function update(dt) {
     else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; player.glide = false; } }
   if (jumpHeld && !player.soar) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
-  const pd = Math.hypot(player.pos.x, player.pos.z), lim = W.interior ? R - 0.8 : R + 3.2; /* 1.84 : on peut marcher sur la plage */
+  const pd = Math.hypot(player.pos.x, player.pos.z), lim = W.interior ? R - 0.8 : edgeAt(player.pos.x, player.pos.z) + 3.2; /* 1.84 : on peut marcher sur la plage */
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
   if (!IS_TOUCH && mouse.active && !busy && !fpv && !(player.emote && player.emote.lift)) { // assis ou allongé : on garde l'orientation du siège
@@ -11607,7 +11637,7 @@ function update(dt) {
     let sp = e.def.speed * (e.slow > 0 ? 0.4 : 1) * (e.root > 0 ? 0 : 1);
     e.pos.x += (vx * sp + e.kb.x) * dt; e.pos.z += (vz * sp + e.kb.z) * dt;
     e.kb.multiplyScalar(Math.pow(0.02, dt));
-    const ed = Math.hypot(e.pos.x, e.pos.z); if (ed > R - 1.5) { e.pos.x *= (R - 1.5) / ed; e.pos.z *= (R - 1.5) / ed; }
+    const ed = Math.hypot(e.pos.x, e.pos.z), eL = edgeAt(e.pos.x, e.pos.z) - 1.5; if (ed > eL) { e.pos.x *= eL / ed; e.pos.z *= eL / ed; }
     if (e.lift > 0) { e.lift -= dt; e.pos.y = Math.sin((0.6 - e.lift) / 0.6 * Math.PI) * 2.5; } else e.pos.y = 0;
     e.anim(e.t, mv);
     if (e.flash > 0) { e.flash -= dt; const s = e.def.size * (1 + e.flash * 0.8); e.g.scale.set(s, e.def.size * (1 - e.flash * 0.5), s); if (e.mats) { const k = Math.max(0, e.flash) * 5; e.mats.forEach(m => m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.15, m.userData.baseE.b + k * 0.15)); e.flashOn = true; } }
