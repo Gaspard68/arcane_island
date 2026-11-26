@@ -10699,7 +10699,7 @@ function runCommand(raw) {
       else if (g.kind === 'mount') { for (let i = 0; i < g.n; i++) { if (addMount(g.id, g.gold) < 0) { log('Boîtes pleines !', '#ff9a8b'); break; } } log(`Monture reçue : ${g.name} (dans l’écurie)`, '#7ee0a1'); }
       else if (g.kind === 'egg') { for (let i = 0; i < Math.min(9, g.n); i++) { const before = (S.eggs || []).length; eggGive(g.uni || W.uni, g.gold); const eg = S.eggs[S.eggs.length - 1]; if (S.eggs.length > before && eg) eg.steps = eg.need; } log(`Œuf${g.n > 1 ? 's' : ''}${g.gold ? ' doré(s)' : ''} prêt(s) à éclore : Menu → Compagnons`, '#7ee0a1'); }
       else if (g.kind === 'pet') { S.pets = S.pets || []; const us = g.uni === 'tout' ? Object.keys(PET_UNI) : Array.from({length: g.n}, () => g.uni || W.uni || 'origine');
-        us.forEach(u => { const pt = {uid: S.uid++, u: PET_UNI[u] ? u : 'origine', gold: g.gold ? 1 : 0, lvl: clamp(g.petLvl || 1, 1, 50), xp: 0}; pt.name = petSpecies(pt).name + (pt.gold ? ' doré' : ''); S.pets.push(pt); if (S.petOn == null) S.petOn = pt.uid; });
+        us.forEach(u => { const pt = {uid: S.uid++, u: PET_UNI[u] ? u : 'origine', gold: g.gold ? 1 : 0, lvl: clamp(g.petLvl || 1, 1, 50), xp: 0}; pt.name = petSpecies(pt).name + (pt.gold ? ' doré' : ''); S.pets.push(pt); const L0 = petOnList(); if (L0.length < PET_MAX) L0.push(pt.uid); });
         petRebuild(); log(`${us.length} compagnon(s)${g.gold ? ' doré(s)' : ''} niv ${clamp(g.petLvl || 1, 1, 50)} reçu(s) : Menu → Compagnons`, '#7ee0a1'); }
       else if (g.kind === 'fish') { const ks = g.id ? [g.id] : null; for (let i = 0; i < g.n; i++) { const fk = ks ? ks[0] : fishPick(); fishCatch(fk, false, g.gold); } log(`${g.n} poisson(s) reçu(s) : Menu → Poissons`, '#7ee0a1'); }
       else if (g.kind === 'fishall') { Object.keys(FISH_DB).forEach(fk => fishCatch(fk, false, g.gold)); log('Un poisson de chaque espèce reçu (collection complète)', '#7ee0a1'); }
@@ -10820,6 +10820,10 @@ function runCommand(raw) {
   else if (c === '/defis' || c === '/defi') { openPanel('defis'); }
   else if (c === '/poissons' || c === '/peche') { openPanel('poissons'); }
   else if (c === '/compagnons' || c === '/compagnon' || c === '/familiers') { openPanel('pets'); }
+  else if ((m = c.match(/^\/(niveaucompagnon|compagnonniv|petniveau)(\d+)?$/)) || (m = c.match(/^\/(pluscompagnon|compagnonplus)(\d+)?$/))) { if (ok()) {
+      const L = petsCur(), raw = +(m[2] || parts[1] || 0), add = /plus/.test(m[1]); if (!L.length) { log('Aucun compagnon avec toi : Menu → Compagnons', '#ff9a8b'); return; } if (!(raw > 0)) { log('Usage : /niveaucompagnon 25 (fixe le niveau) · /pluscompagnon 5 (ajoute des niveaux)', '#ff9a8b'); return; }
+      L.forEach(pt => { pt.lvl = clamp(add ? pt.lvl + raw : raw, 1, 50); pt.xp = 0; }); petRebuild(); persist(); if (panelOpen === 'pets') renderPanel();
+      log(`${L.map(pt => pt.name).join(', ')} : niveau ${L.map(pt => pt.lvl).join(', ')}${L.some(pt => pt.lvl >= 25) ? ' (évolué)' : ''}`, '#7ee0a1'); } }
   else if (c === '/oeuf') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } eggGive(W.uni, /dore/.test(norm(rest))); const eg = S.eggs[S.eggs.length - 1]; if (eg) eg.steps = eg.need; }
   else if (c === '/dore') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } const e = nearestEnemy(60); if (!e || !goldOk(e)) { log('Aucun monstre proche à dorer', '#ff9a8b'); return; } goldStart(e, Math.floor(srvNow() / GOLD.ms)); }
   else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); }
@@ -10833,7 +10837,7 @@ function runCommand(raw) {
     L('/compte (et relier un email pour retrouver ton compte) · /reinitialiser (avec confirmation) · P : Multijoueur (amis, sessions, tchat, arène)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
-    L('🐾 Compagnons (/compagnons, menu → Compagnons) : des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis ; ils éclosent en marchant ; le compagnon te suit, attaque, ramasse +10 % d’argent, gagne des niveaux et évolue au niveau 25');
+    L('🐾 Compagnons (/compagnons, menu → Compagnons) : des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis ; ils éclosent en marchant ; le compagnon te suit (jusqu’à 3 en même temps), attaque, ramasse +10 % d’argent, gagne des niveaux et évolue au niveau 25');
     L('🎣 Pêche (/poissons, menu → Poissons) : canne à pêche à la forge, vise l’eau et attaque, puis appuie quand le trait est dans le vert ; 48 poissons à collectionner, à vendre ou à cuisiner (bonus 5 min)');
     L('🎯 /defis (menu → Défis du jour) : 3 défis par jour, les mêmes pour tous ; série de 7 jours = grand coffre (25 000 $, arme parfaite, 3 fois plus de monstres dorés pendant 1 h)');
     L('📖 Carnet de chasse (/monstres) : bats un monstre pour découvrir sa carte, ★ à 10, 50 et 200 victoires (+5 / +10 / +15 % de dégâts contre lui), univers complet = argent + titre affiché en multijoueur');
@@ -10853,6 +10857,7 @@ function runCommand(raw) {
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
+      L('/niveaucompagnon 25 (fixe le niveau des compagnons avec toi, 1 à 50) · /pluscompagnon 5 (leur ajoute des niveaux)');
       L('/give <nom d’un compagnon> (ex. /give braisou, /give louveteau dore niv 25) · /give <nom d’un poisson> (ex. /give truite arc-en-ciel, /give carpe koi dore)');
       L('/give oeuf · /give oeuf dore · /give compagnon (dore) (niv 25) · /give compagnon tout · /give 10 poissons · /give poissons tout · /give monture doree sanglier · /give carnet (etoiles) · /give cartes dorees tout · /give grand coffre · /give serie 6');
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
@@ -12167,7 +12172,7 @@ function renderPanel() {
     const sec2 = (name, inner, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}${inner}</div>`;
     const byUni = (list, uniOf, make) => ['all'].concat(UNI_ORDER, ['quete', 'boss']).map(u => grp(UNI_LABEL[u], list.filter(x => uniOf(x) === u).map(make))).join('');
     h += sec('Tout d’un coup', [c('Toutes les armes, minerais et potions', '/give tout', 1), c(`Toutes les armes niv ${gl}`, '/give armes niv ' + gl, 1), c('Toutes les montures', '/give monture tout', 1), c('50 de chaque minerai', '/give 50 minerais', 1), c('20 potions', '/give 20 potion', 1), c('Terminer la maison', '/maisonfinie', 1), c('Finir tous les mini-jeux (2 fois)', '/minijeux', 1)]);
-    h += sec('Nouveautés (œufs, compagnons, pêche, carnet, défis)', [c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
+    h += sec('Nouveautés (œufs, compagnons, pêche, carnet, défis)', [c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Compagnons équipés niv 25', '/niveaucompagnon 25', 1), c('Compagnons équipés niv 50', '/niveaucompagnon 50', 1), c('+5 niveaux aux compagnons', '/pluscompagnon 5', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
     h += sec2('Compagnons (un par un)', `<div class="cmdgrid">${Object.entries(PET_UNI).map(([u, [, nm]]) => c(`${nm} · ${UNIVERSES[u] ? UNIVERSES[u].name.replace(/^Univers /, '') : u}`, '/give ' + norm(nm), 1)).join('')}</div>`, 'Ajoute « dore » et « niv 25 » pour un compagnon doré et évolué : /give braisou dore niv 25.');
     h += sec2('Poissons (un par un)', byUni(Object.keys(FISH_DB), fk => FISH_DB[fk].uni || 'all', fk => c(`${FISH_DB[fk].name} · ${FISH_RAR[FISH_DB[fk].rar][0]}`, '/give ' + norm(FISH_DB[fk].name), 1)), 'Ajoute « dore » pour un poisson doré : /give carpe koi dore.');
     h += sec2('Téléportation', byUni(Object.keys(WORLDS).filter(id => !WORLDS[id].interior), id => WORLDS[id].boss ? 'boss' : WORLDS[id].uni, id => { const w = WORLDS[id]; return c(w.name + (w.hub ? ' (île principale)' : w.lvl ? ` · Nv ${w.lvl[0]}` : ''), '/tp ' + id, 1); }), 'Liste aussi dans le chat avec /mondes.');
@@ -12492,10 +12497,14 @@ const PET_UNI = {origine: ['loup', 'Louveteau'], abyssal: ['pieuvre', 'Bébé pi
 const PET_FLY = s => ['bird', 'jelly', 'ghost', 'dragon', 'ray'].includes(s);
 const PET = {obj: null, uid: null, cd: 1.5, healT: 10, lastX: null, lastZ: null};
 const petSpecies = pt => { const u = PET_UNI[pt.u] ? pt.u : 'origine', [k, name] = PET_UNI[u]; return {k: ENEMIES[k] ? k : 'slime', name}; };
-const petCur = () => (S && S.pets && S.petOn != null) ? S.pets.find(x => x.uid === S.petOn) || null : null;
+const PET_MAX = 3; // 2.149 : jusqu'à 3 compagnons en même temps
+function petOnList() { if (!S) return []; if (!Array.isArray(S.petsOn)) S.petsOn = S.petOn != null ? [S.petOn] : []; delete S.petOn; S.petsOn = S.petsOn.filter(u => (S.pets || []).some(x => x.uid === u)).slice(0, PET_MAX); return S.petsOn; }
+const petsCur = () => petOnList().map(u => S.pets.find(x => x.uid === u)).filter(Boolean);
+const petCur = () => petsCur()[0] || null;
+function petEquip(uid) { const L = petOnList(); if (L.includes(uid)) { L.splice(L.indexOf(uid), 1); return 'off'; } if (L.length >= PET_MAX) return 'full'; L.push(uid); return 'on'; }
 const petNeed = lvl => 50 + lvl * 40;
 const petEvo = pt => pt.lvl >= 25;
-const petStateKey = () => { const pt = petCur(); return pt ? `${pt.u}${petEvo(pt) ? '+' : ''}${pt.gold ? '*' : ''}` : undefined; };
+const petStateKey = () => { const L = petsCur(); return L.length ? L.map(pt => `${pt.u}${petEvo(pt) ? '+' : ''}${pt.gold ? '*' : ''}`).join(',') : undefined; };
 function eggGive(uni, gold) {
   if (!S) return; S.eggs = S.eggs || []; if (S.eggs.length >= 9) { toast('Tu as déjà 9 œufs : fais-en éclore avant d’en trouver d’autres', '#ff9a8b'); return; }
   const u = PET_UNI[uni] ? uni : 'origine'; S.eggs.push({u, gold: gold ? 1 : 0, steps: 0, need: gold ? 300 : 150});
@@ -12503,54 +12512,64 @@ function eggGive(uni, gold) {
 }
 function eggHatch(i) {
   const eg = S.eggs && S.eggs[i]; if (!eg || eg.steps < eg.need) return; S.eggs.splice(i, 1); S.pets = S.pets || [];
-  const pt = {uid: S.uid++, u: eg.u, gold: eg.gold, lvl: 1, xp: 0}; pt.name = petSpecies(pt).name + (pt.gold ? ' doré' : ''); S.pets.push(pt); if (S.petOn == null) S.petOn = pt.uid;
-  toast(`🐣 Ton œuf a éclos : ${pt.name} ! ${S.petOn === pt.uid ? 'Il te suit maintenant.' : 'Choisis-le dans Compagnons.'}`, '#7ee0a1'); sfx('tame'); petRebuild(); persist(); if (panelOpen === 'pets') renderPanel();
+  const pt = {uid: S.uid++, u: eg.u, gold: eg.gold, lvl: 1, xp: 0}; pt.name = petSpecies(pt).name + (pt.gold ? ' doré' : ''); S.pets.push(pt); const L0 = petOnList(); if (L0.length < PET_MAX) L0.push(pt.uid);
+  toast(`🐣 Ton œuf a éclos : ${pt.name} ! ${L0.includes(pt.uid) ? 'Il te suit maintenant.' : 'Choisis-le dans Compagnons (3 au maximum avec toi).'}`, '#7ee0a1'); sfx('tame'); petRebuild(); persist(); if (panelOpen === 'pets') renderPanel();
 }
 function petMake(pt, evo, gold) {
   const sp = petSpecies(pt), def = ENEMIES[sp.k], cr = makeCreature(def), k = (evo ? 0.62 : 0.4) / Math.max(0.6, def.size || 1);
   cr.g.scale.multiplyScalar(k); if (gold) goldify(cr.g); const holder = new THREE.Group(); holder.add(cr.g); return {g: holder, inner: cr.g, anim: cr.anim, fly: PET_FLY(def.shape)};
 }
 function petRebuild() {
-  if (PET.obj) { if (PET.obj.g.parent) PET.obj.g.parent.remove(PET.obj.g); PET.obj = null; } PET.uid = null;
-  const pt = petCur(); if (!pt) return; PET.obj = petMake(pt, petEvo(pt), pt.gold); PET.uid = pt.uid; PET.evo = petEvo(pt);
-  scene.add(PET.obj.g); PET.obj.g.position.set(player.pos.x - 1.5, 0, player.pos.z - 1.5);
+  (PET.objs || []).forEach(o => { if (o.g.parent) o.g.parent.remove(o.g); }); PET.objs = []; PET.sig = '';
+  const L = petsCur(); PET.sig = L.map(pt => pt.uid + ':' + petEvo(pt)).join(',');
+  L.forEach((pt, i) => { const o = petMake(pt, petEvo(pt), pt.gold); o.uid = pt.uid; o.cd = 1 + i * 0.4; o.slot = i; scene.add(o.g); o.g.position.set(player.pos.x - 1.5 - i, 0, player.pos.z - 1.5); PET.objs.push(o); });
 }
 function remotePet(R, key) {
-  if (R.pet) { R.root.remove(R.pet.g); R.pet = null; } R.ptKey = key || null; if (!key) return;
-  const m = /^([a-z]+)(\+?)(\*?)$/.exec(key); if (!m || !PET_UNI[m[1]]) return;
-  const o = petMake({u: m[1]}, !!m[2], !!m[3]); o.g.position.set(1.4, 0, -1.1); R.root.add(o.g); R.pet = o;
+  (R.pets || []).forEach(o => R.root.remove(o.g)); R.pets = []; R.pet = null; R.ptKey = key || null; if (!key) return;
+  key.split(',').slice(0, PET_MAX).forEach((k1, i) => { const m = /^([a-z]+)(\+?)(\*?)$/.exec(k1); if (!m || !PET_UNI[m[1]]) return;
+    const o = petMake({u: m[1]}, !!m[2], !!m[3]), sl = [[1.4, -1.1], [-1.4, -1.1], [0, -1.9]][i]; o.g.position.set(sl[0], 0, sl[1]); R.root.add(o.g); R.pets.push(o); });
+  R.pet = R.pets[0] || null;
 }
+const PET_SLOTS = [2.4, -2.4, Math.PI]; // à droite derrière, à gauche derrière, juste derrière
 function petTick(dt, moving) {
   if (!S || !running) return;
   // œufs : ils éclosent en marchant
   if (PET.lastX != null && S.eggs && S.eggs.length) { const d = Math.hypot(player.pos.x - PET.lastX, player.pos.z - PET.lastZ); if (d > 0 && d < 5) S.eggs.forEach(eg => { const was = eg.steps < eg.need; eg.steps = Math.min(eg.need, eg.steps + d); if (was && eg.steps >= eg.need) toast(`🥚 Un œuf${eg.gold ? ' doré' : ''} est prêt à éclore ! Menu → Compagnons`, '#7ee0a1'); }); }
   PET.lastX = player.pos.x; PET.lastZ = player.pos.z;
-  const pt = petCur(); if (!pt) { if (PET.obj) petRebuild(); return; }
-  if (!PET.obj || PET.uid !== pt.uid || PET.evo !== petEvo(pt) || PET.obj.g.parent !== scene) petRebuild();
-  const o = PET.obj; if (!o) return; const g = o.g, side = player.rot + 2.4, tx = player.pos.x + Math.sin(side) * 1.8, tz = player.pos.z + Math.cos(side) * 1.8;
-  const dx = tx - g.position.x, dz = tz - g.position.z, dist = Math.hypot(dx, dz);
-  if (dist > 25) g.position.set(tx, 0, tz); else if (dist > 0.3) { const k = Math.min(1, dt * (dist > 4 ? 6 : 3.5)); g.position.x += dx * k; g.position.z += dz * k; g.rotation.y = Math.atan2(dx, dz); }
-  const gy = typeof groundAt === 'function' ? groundAt(g.position.x, g.position.z) : 0; g.position.y = Math.max(gy, (player.jy || 0) * 0.6) + (o.fly ? 1.3 + Math.sin(time * 2.4) * 0.25 : 0);
-  try { o.anim(time, dist > 0.4, o.fly); } catch (e) { void e; }
-  // il attaque les monstres près de toi
-  PET.cd -= dt; if (PET.cd <= 0) { PET.cd = petEvo(pt) ? 1.1 : 1.5; let tgt = null, bd = 8; for (const e of enemies) { if (e.dead || e.tame || e.released) continue; const d2 = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d2 < bd && (e.aggro || player.combatT > 0)) { bd = d2; tgt = e; } }
-    if (tgt) { const dmg = Math.round((4 + pt.lvl * 2) * (petEvo(pt) ? 1.5 : 1) * (pt.gold ? 1.3 : 1)); tgt.hp -= dmg; tgt.flash = 0.12; tgt.flashOn = true; tgt.aggro = true; dmgNum(tgt.pos, `🐾 ${dmg}`, '#c9bfff', 2); sparks(new THREE.Vector3(tgt.pos.x, tgt.pos.y + 1, tgt.pos.z), pt.gold ? 0xffd84a : 0xc9bfff, 6, 1); if (tgt.nmEl) updateEnemyLabel(tgt); if (tgt.hp <= 0) killEnemy(tgt); } }
-  // niveau 10 : il te soigne un peu
-  if (pt.lvl >= 10) { PET.healT -= dt; if (PET.healT <= 0) { PET.healT = 10; if (S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.02); refreshHud(); } } }
+  const L = petsCur(), sig = L.map(pt => pt.uid + ':' + petEvo(pt)).join(',');
+  if (sig !== PET.sig || (PET.objs || []).some(o => o.g.parent !== scene)) petRebuild();
+  if (!L.length) return;
+  let heal = false;
+  (PET.objs || []).forEach(o => {
+    const pt = L.find(x => x.uid === o.uid); if (!pt) return; const g = o.g, side = player.rot + PET_SLOTS[o.slot % 3], r = o.slot === 2 ? 2.2 : 1.8, tx = player.pos.x + Math.sin(side) * r, tz = player.pos.z + Math.cos(side) * r;
+    const dx = tx - g.position.x, dz = tz - g.position.z, dist = Math.hypot(dx, dz);
+    if (dist > 25) g.position.set(tx, 0, tz); else if (dist > 0.3) { const k = Math.min(1, dt * (dist > 4 ? 6 : 3.5)); g.position.x += dx * k; g.position.z += dz * k; g.rotation.y = Math.atan2(dx, dz); }
+    const gy = typeof groundAt === 'function' ? groundAt(g.position.x, g.position.z) : 0; g.position.y = Math.max(gy, (player.jy || 0) * 0.6) + (o.fly ? 1.3 + Math.sin(time * 2.4 + o.slot) * 0.25 : 0);
+    try { o.anim(time, dist > 0.4, o.fly); } catch (e) { void e; }
+    // il attaque les monstres près de toi
+    o.cd -= dt; if (o.cd <= 0) { o.cd = petEvo(pt) ? 1.1 : 1.5; let tgt = null, bd = 8; for (const e of enemies) { if (e.dead || e.tame || e.released) continue; const d2 = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d2 < bd && (e.aggro || player.combatT > 0)) { bd = d2; tgt = e; } }
+      if (tgt) { const dmg = Math.round((4 + pt.lvl * 2) * (petEvo(pt) ? 1.5 : 1) * (pt.gold ? 1.3 : 1)); tgt.hp -= dmg; tgt.flash = 0.12; tgt.flashOn = true; tgt.aggro = true; dmgNum(tgt.pos, `🐾 ${dmg}`, '#c9bfff', 2); sparks(new THREE.Vector3(tgt.pos.x, tgt.pos.y + 1, tgt.pos.z), pt.gold ? 0xffd84a : 0xc9bfff, 6, 1); if (tgt.nmEl) updateEnemyLabel(tgt); if (tgt.hp <= 0) killEnemy(tgt); } }
+    if (pt.lvl >= 10) heal = true;
+  });
+  // niveau 10 : il te soigne un peu (un seul soin, même avec plusieurs compagnons)
+  if (heal) { PET.healT -= dt; if (PET.healT <= 0) { PET.healT = 10; if (S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.02); refreshHud(); } } }
+}
+function petLevelUp(pt, quiet) {
+  while (pt.lvl < 50 && pt.xp >= petNeed(pt.lvl)) { pt.xp -= petNeed(pt.lvl); pt.lvl++; if (!quiet) { toast(`🐾 ${pt.name} passe au niveau ${pt.lvl} !${pt.lvl === 10 ? ' Il te soigne maintenant un peu.' : pt.lvl === 20 ? ' Il trouve parfois des potions.' : pt.lvl === 25 ? ' Il évolue : plus grand et plus fort !' : ''}`, '#c9bfff'); if (pt.lvl === 25) sfx('level'); } }
 }
 function petKill(e) {
-  const pt = petCur(); if (!pt || e.tame) return; pt.xp += Math.max(1, Math.round((e.level || 1) * 2));
-  while (pt.lvl < 50 && pt.xp >= petNeed(pt.lvl)) { pt.xp -= petNeed(pt.lvl); pt.lvl++; toast(`🐾 ${pt.name} passe au niveau ${pt.lvl} !${pt.lvl === 10 ? ' Il te soigne maintenant un peu.' : pt.lvl === 20 ? ' Il trouve parfois des potions.' : pt.lvl === 25 ? ' Il évolue : plus grand et plus fort !' : ''}`, '#c9bfff'); if (pt.lvl === 25) sfx('level'); }
-  if (pt.lvl >= 20 && Math.random() < 0.05) { S.inv.potion = (S.inv.potion || 0) + 1; toast(`🐾 ${pt.name} a trouvé une potion !`, '#7ee0a1'); }
+  if (e.tame) return; const L = petsCur(); if (!L.length) return;
+  L.forEach(pt => { pt.xp += Math.max(1, Math.round((e.level || 1) * 2)); petLevelUp(pt); });
+  if (L.some(pt => pt.lvl >= 20) && Math.random() < 0.05) { const f = L.find(pt => pt.lvl >= 20); S.inv.potion = (S.inv.potion || 0) + 1; toast(`🐾 ${f.name} a trouvé une potion !`, '#7ee0a1'); }
 }
 function petHtml() {
   if (!S) return ''; const pets = S.pets || [], eggs = S.eggs || [];
   let h = `<small>On trouve des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis du jour. Un œuf éclot en marchant. Ton compagnon te suit, attaque les monstres près de toi, te fait gagner 10 % d’argent en plus et gagne des niveaux quand tu bats des monstres.</small>`;
   h += `<div class="item"><b>🥚 Tes œufs (${eggs.length} / 9)</b>` + (eggs.length ? `<div class="bgrid">` + eggs.map((eg, i) => { const ready = eg.steps >= eg.need, pc = Math.round(eg.steps / eg.need * 100); return `<div class="item" style="gap:4px;padding:8px${eg.gold ? ';background:#fff1c4;border-color:#e0a800' : ''}"><b>${eg.gold ? '✨ Œuf doré' : '🥚 Œuf'} · ${esc(UNIVERSES[eg.u] ? UNIVERSES[eg.u].name.replace(/^Univers /, '') : eg.u)}</b><div style="height:8px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${ready ? '#3fbf7a' : '#7b6cff'}"></i></div>${ready ? `<button class="btn green" data-act="egghatch" data-k="${i}">Faire éclore</button>` : `<small>Marche encore ${Math.ceil(eg.need - eg.steps)} pas</small>`}</div>`; }).join('') + '</div>' : '<small>Pas d’œuf pour l’instant : ouvre des coffres au trésor !</small>') + '</div>';
-  h += `<div class="item"><b>🐾 Tes compagnons (${pets.length})</b>` + (pets.length ? `<div class="bgrid">` + pets.map(pt => { const on = S.petOn === pt.uid, evo = petEvo(pt), pc = pt.lvl >= 50 ? 100 : Math.round(pt.xp / petNeed(pt.lvl) * 100);
+  h += `<div class="item"><b>🐾 Tes compagnons (${pets.length}) · ${petOnList().length} / ${PET_MAX} avec toi</b><small>Tu peux emmener jusqu’à ${PET_MAX} compagnons en même temps : ils attaquent tous et gagnent tous de l’expérience.</small>` + (pets.length ? `<div class="bgrid">` + pets.map(pt => { const on = petOnList().includes(pt.uid), evo = petEvo(pt), pc = pt.lvl >= 50 ? 100 : Math.round(pt.xp / petNeed(pt.lvl) * 100);
     return `<div class="item" style="gap:4px;padding:8px${on ? ';border-width:3px;border-color:#7b6cff' : ''}${pt.gold ? ';background:#fff1c4' : ''}"><b>${pt.gold ? '✨ ' : '🐾 '}${esc(pt.name)}</b><small>${esc(petSpecies(pt).name)}${evo ? ' · évolué' : ''} · niveau ${pt.lvl}</small><div style="height:8px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#7b6cff"></i></div>`
       + `<small>Attaque ${Math.round((4 + pt.lvl * 2) * (evo ? 1.5 : 1) * (pt.gold ? 1.3 : 1))} · +10 % d’argent${pt.lvl >= 10 ? ' · soin' : ' · 🔒 niv 10 : soin'}${pt.lvl >= 20 ? ' · potions' : ' · 🔒 niv 20 : potions'}${evo ? '' : ' · 🔒 niv 25 : évolution'}</small>`
-      + `<button class="btn ${on ? 'green' : 'alt'}" data-act="petpick" data-k="${pt.uid}">${on ? '✓ Il te suit (le ranger)' : 'Le choisir'}</button><div class="row" style="gap:4px"><input id="petName${pt.uid}" value="${esc(pt.name)}" maxlength="20" style="flex:1;min-width:0;height:32px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="petname" data-k="${pt.uid}">Renommer</button></div></div>`; }).join('') + '</div>' : '<small>Fais éclore un œuf pour avoir ton premier compagnon.</small>') + '</div>';
+      + `<button class="btn ${on ? 'green' : 'alt'}" data-act="petpick" data-k="${pt.uid}">${on ? '✓ Il te suit (le ranger)' : `L’emmener (${petOnList().length} / ${PET_MAX})`}</button><div class="row" style="gap:4px"><input id="petName${pt.uid}" value="${esc(pt.name)}" maxlength="20" style="flex:1;min-width:0;height:32px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="petname" data-k="${pt.uid}">Renommer</button></div></div>`; }).join('') + '</div>' : '<small>Fais éclore un œuf pour avoir ton premier compagnon.</small>') + '</div>';
   return h;
 }
 /* ===== 2.143 : la pêche — canne (forge), lancer au bord de l'eau, ferrer au bon moment, 48 poissons, collection, vente, cuisine ===== */
@@ -12941,7 +12960,7 @@ function panelAct(b) {
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
-  if (a === 'petpick') { S.petOn = S.petOn === +b.dataset.k ? null : +b.dataset.k; petRebuild(); persist(); renderPanel(); return; }
+  if (a === 'petpick') { const r = petEquip(+b.dataset.k); if (r === 'full') toast(`Tu as déjà ${PET_MAX} compagnons avec toi : range-en un d’abord`, '#ff9a8b'); petRebuild(); persist(); renderPanel(); return; }
   if (a === 'petname') { const inp = document.getElementById('petName' + b.dataset.k), pt = (S.pets || []).find(x => x.uid === +b.dataset.k); if (pt && inp) { pt.name = inp.value.trim().slice(0, 20) || petSpecies(pt).name; persist(); renderPanel(); toast('Nom changé : ' + pt.name, '#c9bfff'); } return; }
   if (a === 'egghatch') { eggHatch(+b.dataset.k); return; }
   if (a === 'merchbuy') { merchBuy(b.dataset.k, +b.dataset.n || 1); return; }
