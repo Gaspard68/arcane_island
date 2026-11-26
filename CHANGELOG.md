@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.139.0](https://github.com/greggythefly/arcane_island/compare/v2.138.0...v2.139.0) (2026-11-26)
+
+### Nouveautés
+
+* monstres dorés (rares, s'enfuient au bout de 2 min, grosse récompense, carte dorée dans le carnet, monture dorée) ; les monstres trouvés apparaissent en haut du carnet ([7573932](https://github.com/greggythefly/arcane_island/commit/757393273b3dea3bf5eb3739f4458f9a09d9a503))
+
 ## [2.138.0](https://github.com/greggythefly/arcane_island/compare/v2.137.0...v2.138.0) (2026-11-26)
 
 ### Nouveautés
