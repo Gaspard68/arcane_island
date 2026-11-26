@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.158.0](https://github.com/greggythefly/arcane_island/compare/v2.157.2...v2.158.0) (2026-11-26)
+
+### Nouveautés
+
+* bruitages réalistes avec de vrais enregistrements (pas selon le sol, coups, bois, minerais, pièces, coffres, boutons…), sons Kenney CC0 ([6d88e6d](https://github.com/greggythefly/arcane_island/commit/6d88e6dee4d87de2ec9ad35ae8429e5e6e27e2a9))
+
 ## [2.157.2](https://github.com/greggythefly/arcane_island/compare/v2.157.1...v2.157.2) (2026-11-26)
 
 ### Corrections
