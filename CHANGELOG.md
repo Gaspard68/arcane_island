@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.113.1](https://github.com/greggythefly/arcane_island/compare/v2.113.0...v2.113.1) (2026-11-26)
+
+### Corrections
+
+* on se dirige normalement sous l'eau sur ordinateur ([8839b9b](https://github.com/greggythefly/arcane_island/commit/8839b9bafb1cf10ef4f347f51ef9dbee0a2b8047))
+
 ## [2.113.0](https://github.com/greggythefly/arcane_island/compare/v2.112.0...v2.113.0) (2026-11-26)
 
 ### Nouveautés
