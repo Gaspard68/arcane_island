@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.155.0](https://github.com/greggythefly/arcane_island/compare/v2.154.0...v2.155.0) (2026-11-26)
+
+### Nouveautés
+
+* tous les monstres s'apprivoisent (boss, mini-boss, gardiens de la tour, animaux de la mer) à condition d'en avoir déjà vaincu un ([27f17b8](https://github.com/greggythefly/arcane_island/commit/27f17b85ebb5dc18f4adb00049d47a50561c5e8b))
+
 ## [2.154.0](https://github.com/greggythefly/arcane_island/compare/v2.153.0...v2.154.0) (2026-11-26)
 
 ### Nouveautés
