@@ -40,7 +40,8 @@ class MultiplayerController extends Controller
 
     public const EMPTY_AFTER_MS = 300_000;    // session sans personne depuis 5 min = supprimée
 
-    private const ARENA = 'arene';
+    /** Îles arènes : chacune a ses propres combats. */
+    public const ARENAS = ['arene', 'arene_marbre', 'arene_cristal'];
 
     private const COMMERCE = 'commerce';
 
@@ -617,9 +618,22 @@ class MultiplayerController extends Controller
 
     /* ------------------------------------------------------------ arène */
 
-    private function currentRound(int $sessionId): ?object
+    private static function isArena(?string $world): bool
     {
-        return DB::table('arena_rounds')->where('session_id', $sessionId)->whereIn('status', ['waiting', 'fighting'])->orderByDesc('id')->first();
+        return in_array($world, self::ARENAS, true);
+    }
+
+    private function currentRound(int $sessionId, string $world): ?object
+    {
+        return DB::table('arena_rounds')->where('session_id', $sessionId)->where('world', $world)->whereIn('status', ['waiting', 'fighting'])->orderByDesc('id')->first();
+    }
+
+    /** Le combat (en attente ou en cours) où ce joueur est inscrit, quelle que soit l'arène. */
+    private function myRound(int $sessionId, int $userId): ?object
+    {
+        return DB::table('arena_rounds')->where('session_id', $sessionId)->whereIn('status', ['waiting', 'fighting'])
+            ->whereIn('id', DB::table('arena_entries')->where('user_id', $userId)->whereNull('result')->select('round_id'))
+            ->orderByDesc('id')->first();
     }
 
     private function presenceOf(int $userId): ?object
@@ -653,8 +667,7 @@ class MultiplayerController extends Controller
     private function arenaTick(User $me, object $s): array
     {
         $now = self::nowMs();
-        $round = $this->currentRound($s->id);
-        if ($round) {
+        foreach (DB::table('arena_rounds')->where('session_id', $s->id)->whereIn('status', ['waiting', 'fighting'])->get() as $round) {
             $before = $round->status;
             DB::transaction(function () use (&$round, $now) {
                 $round = DB::table('arena_rounds')->lockForUpdate()->find($round->id);
@@ -662,7 +675,7 @@ class MultiplayerController extends Controller
                 foreach ($entries as $e) {
                     $p = $this->presenceOf($e->user_id);
                     $gone = ! $p || $p->seen_at < $now - self::ARENA_DROP_MS;
-                    $away = $p && ! $gone && $p->world !== self::ARENA;
+                    $away = $p && ! $gone && $p->world !== $round->world;
                     if ($round->status === 'fighting' && $e->alive && $gone) {
                         if ($now < (int) $round->starts_at) {
                             // déconnecté pendant le compte à rebours : combat annulé, chacun garde ses objets
@@ -687,15 +700,14 @@ class MultiplayerController extends Controller
                     DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'fighting', 'starts_at' => $now + self::COUNTDOWN_MS, 'updated_at' => now()]);
                 }
             });
-            $round = DB::table('arena_rounds')->find($round->id);
-            if ($round->status !== $before) {
+            if (DB::table('arena_rounds')->where('id', $round->id)->value('status') !== $before) {
                 Realtime::pokeSession((int) $s->id, 'arena');
             }
-            if (! in_array($round->status, ['waiting', 'fighting'], true)) {
-                $round = null;
-            }
         }
-        $show = $round ?: DB::table('arena_rounds')->where('session_id', $s->id)->where('updated_at', '>', now()->subSeconds(15))->orderByDesc('id')->first();
+        // on montre le combat de l'arène où l'on est (ou celui où l'on est inscrit)
+        $here = $this->presenceOf($me->id);
+        $world = $here && self::isArena($here->world) ? $here->world : ($this->myRound($s->id, $me->id)->world ?? self::ARENAS[0]);
+        $show = $this->currentRound($s->id, $world) ?: DB::table('arena_rounds')->where('session_id', $s->id)->where('world', $world)->where('updated_at', '>', now()->subSeconds(15))->orderByDesc('id')->first();
         $out = ['round' => null, 'payout' => DB::table('arena_entries')->where('user_id', $me->id)->whereIn('result', ['refund', 'win'])->where('claimed', false)->exists()];
         if ($show) {
             $entries = DB::table('arena_entries')->where('round_id', $show->id)->get();
@@ -740,7 +752,7 @@ class MultiplayerController extends Controller
         $me = $request->user();
         $s = $this->sessionOf($me);
         $p = $this->presenceOf($me->id);
-        if (! $p || $p->world !== self::ARENA || (int) $p->session_id !== (int) $s->id) {
+        if (! $p || ! self::isArena($p->world) || (int) $p->session_id !== (int) $s->id) {
             return response()->json(['message' => 'Il faut être sur l’île Arène.'], 422);
         }
         $stake = $data['stake'];
@@ -752,18 +764,20 @@ class MultiplayerController extends Controller
             return response()->json(['message' => 'Mise quelque chose pour entrer (argent, force ou un objet).'], 422);
         }
 
-        return DB::transaction(function () use ($me, $s, $stake) {
+        $world = $p->world;
+
+        return DB::transaction(function () use ($me, $s, $stake, $world) {
             DB::table('mp_sessions')->where('id', $s->id)->lockForUpdate()->first(); // 2.75 : une seule manche créée à la fois
-            $round = $this->currentRound($s->id);
+            if ($this->myRound($s->id, $me->id)) {
+                return response()->json(['message' => 'Tu es déjà inscrit à ce combat.'], 409);
+            }
+            $round = $this->currentRound($s->id, $world);
             if ($round && $round->status === 'fighting') {
                 return response()->json(['message' => 'Un combat est en cours : attends la fin pour entrer.'], 409);
             }
             if (! $round) {
-                $id = DB::table('arena_rounds')->insertGetId(['session_id' => $s->id, 'status' => 'waiting', 'created_at' => now(), 'updated_at' => now()]);
+                $id = DB::table('arena_rounds')->insertGetId(['session_id' => $s->id, 'world' => $world, 'status' => 'waiting', 'created_at' => now(), 'updated_at' => now()]);
                 $round = DB::table('arena_rounds')->find($id);
-            }
-            if (DB::table('arena_entries')->where('round_id', $round->id)->where('user_id', $me->id)->whereNull('result')->exists()) {
-                return response()->json(['message' => 'Tu es déjà inscrit à ce combat.'], 409);
             }
             DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'created_at' => now(), 'updated_at' => now()]);
             Realtime::pokeSession((int) $s->id, 'arena');
@@ -777,7 +791,7 @@ class MultiplayerController extends Controller
         $data = $request->validate(['to' => ['required', 'integer'], 'dmg' => ['required', 'integer', 'min:1', 'max:1000000000']]);
         $me = $request->user();
         $s = $this->sessionOf($me);
-        $round = $this->currentRound($s->id);
+        $round = $this->myRound($s->id, $me->id);
         if (! $round || $round->status !== 'fighting' || self::nowMs() < $round->starts_at) {
             return response()->json(['message' => 'Pas de combat en cours'], 409);
         }
@@ -795,7 +809,7 @@ class MultiplayerController extends Controller
         $me = $request->user();
         $s = $this->sessionOf($me);
         DB::transaction(function () use ($me, $s) {
-            $round = $this->currentRound($s->id);
+            $round = $this->myRound($s->id, $me->id);
             if (! $round || $round->status !== 'fighting') {
                 return;
             }
@@ -814,7 +828,7 @@ class MultiplayerController extends Controller
             return;
         }
         DB::transaction(function () use ($me, $s) {
-            $round = $this->currentRound($s->id);
+            $round = $this->myRound($s->id, $me->id);
             if (! $round) {
                 return;
             }

@@ -258,6 +258,46 @@ class MultiplayerTest extends TestCase
         $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 0)->assertJsonPath('items', []);
     }
 
+    /** 2.133 : chaque île arène a ses propres combats ; on ne peut être inscrit qu'à un combat à la fois */
+    public function test_arenes_separees(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $c = $this->player('Chloe');
+        $code = $this->as($a)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
+        $this->as($c)->postJson('/api/mp/join', ['code' => $code]);
+
+        $this->sync($a, 'arene_marbre');
+        $this->sync($b, 'arene_cristal');
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 10, 'power' => 0]])->assertCreated();
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 10, 'power' => 0]])->assertStatus(409); // déjà inscrit
+        $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 20, 'power' => 0]])->assertCreated();
+        // deux arènes différentes : deux combats en attente, pas un combat à deux
+        $this->assertSame(2, DB::table('arena_rounds')->where('status', 'waiting')->count());
+        $this->sync($a, 'arene_marbre')->assertJsonPath('arena.round.status', 'waiting')->assertJsonPath('arena.round.pot.gold', 10);
+        $this->sync($b, 'arene_cristal')->assertJsonPath('arena.round.pot.gold', 20);
+        // ailleurs, on voit le combat où l'on est inscrit ; sinon celui de l'arène d'origine
+        $this->sync($c, 'plaines')->assertJsonPath('arena.round', null);
+        $this->sync($c, 'arene_marbre');
+        $this->as($c)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 5, 'power' => 0]])->assertCreated();
+        $r = $this->sync($c, 'arene_marbre')->json('arena.round');
+        $this->assertSame('fighting', $r['status']);
+        $this->assertSame(15, $r['pot']['gold']);
+        $this->sync($b, 'arene_cristal')->assertJsonPath('arena.round.status', 'waiting');
+        DB::table('arena_rounds')->update(['starts_at' => 0]);
+        $cId = DB::table('users')->where('pseudo', 'Chloe')->value('id');
+        $bId = DB::table('users')->where('pseudo', 'Bob')->value('id');
+        $this->as($a)->postJson('/api/mp/arena/hit', ['to' => $bId, 'dmg' => 5])->assertStatus(409); // Bob est dans l'autre arène
+        $this->as($a)->postJson('/api/mp/arena/hit', ['to' => $cId, 'dmg' => 5])->assertOk();
+        $this->sync($a, 'plaines'); // Alice part : abandon, Chloé gagne
+        $this->sync($c, 'arene_marbre')->assertJsonPath('arena.round.status', 'done')->assertJsonPath('arena.round.winner', 'Chloe');
+        $this->sync($a, 'plaines')->assertJsonPath('arena.round', null);
+        // Bob part de son arène avant le début : mise rendue
+        $this->sync($b, 'plaines');
+        $this->assertSame('refund', DB::table('arena_entries')->where('user_id', $bId)->value('result'));
+    }
+
     /** 2.75 : une mise déjà rendue ne doit jamais être payée une 2e fois au gagnant (30 manches au hasard) */
     public function test_arene_mise_rendue_jamais_repayee_30_fois(): void
     {
