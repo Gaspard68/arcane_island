@@ -7,7 +7,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/** 2.51 : classements affichés sur les panneaux de l'Île de départ (force, argent, niveau) — sans les rois ni Gaspard. */
+/** 2.51 : classements affichés sur les panneaux de l'Île de départ (force, argent, niveau) — sans les rois ni Gaspard,
+ *  ni les joueurs cachés (board_hidden_at) tant que leur partie n'a pas été réinitialisée. */
 class LeaderboardController extends Controller
 {
     public const TOP = 6;
@@ -16,7 +17,7 @@ class LeaderboardController extends Controller
     {
         $data = Cache::remember('leaderboard.v1', 30, function () {
             $hidden = User::query()->where('is_king', true)->orWhere('pseudo', config('services.game.owner'))
-                ->orWhere(fn ($q) => $q->whereNotNull('banned_until')->where('banned_until', '>', now()))->pluck('id')->all();
+                ->orWhere(fn ($q) => $q->whereNotNull('banned_until')->where('banned_until', '>', now()))->orWhereNotNull('board_hidden_at')->pluck('id')->all();
             $rows = [];
             DB::table('game_saves')->join('users', 'users.id', '=', 'game_saves.user_id')
                 ->whereNotIn('users.id', $hidden ?: [0])->select('users.pseudo', 'game_saves.data')

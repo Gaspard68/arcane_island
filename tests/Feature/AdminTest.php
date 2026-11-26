@@ -657,4 +657,30 @@ class AdminTest extends TestCase
         $this->assertTrue(DB::table('guests')->where('id', $recent)->exists()); // 61 jours : gardé
         $this->assertSame(3, DB::table('guests')->count());
     }
+
+    /** 2.150 : un joueur caché du classement y revient quand sa partie est réinitialisée (par lui ou par un admin) */
+    public function test_joueur_cache_du_classement_jusqu_a_reinitialisation(): void
+    {
+        $g = $this->player('Gaspard');
+        $m = $this->player('Maelys');
+        $this->as($m)->putJson('/api/save', ['save' => ['level' => 30], 'saved_at' => 5])->assertOk();
+        DB::table('users')->where('pseudo', 'Maelys')->update(['board_hidden_at' => 1000]);
+        Cache::forget('leaderboard.v1');
+        $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()->assertJsonMissing(['pseudo' => 'Maelys']);
+
+        // une ancienne remise à zéro (avant d'être caché) ne compte pas
+        $this->as($m)->putJson('/api/save', ['save' => ['level' => 30, '_resetSelf' => 500], 'saved_at' => 6])->assertOk();
+        $this->assertSame(1000, (int) DB::table('users')->where('pseudo', 'Maelys')->value('board_hidden_at'));
+        // il réinitialise lui-même sa partie : il revient au classement
+        $this->as($m)->putJson('/api/save', ['save' => ['level' => 1, '_resetSelf' => 2000], 'saved_at' => 7])->assertOk();
+        $this->assertNull(DB::table('users')->where('pseudo', 'Maelys')->value('board_hidden_at'));
+        $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()->assertJsonPath('level.0.pseudo', 'Maelys');
+
+        // caché de nouveau, puis réinitialisé par un admin : il revient aussi
+        DB::table('users')->where('pseudo', 'Maelys')->update(['board_hidden_at' => 3000]);
+        Cache::forget('leaderboard.v1');
+        $this->flushHeaders()->getJson('/api/leaderboard')->assertOk()->assertJsonMissing(['pseudo' => 'Maelys']);
+        $this->as($g)->postJson('/api/admin/user/Maelys/reset')->assertOk();
+        $this->assertNull(DB::table('users')->where('pseudo', 'Maelys')->value('board_hidden_at'));
+    }
 }

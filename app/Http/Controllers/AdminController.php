@@ -7,6 +7,7 @@ use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -328,6 +329,8 @@ class AdminController extends Controller
         }
         $t = (int) floor(microtime(true) * 1000);
         $u->gameSave()->updateOrCreate([], ['data' => json_encode(['_reset' => $t]), 'saved_at' => $t]); // 2.75 : numéro de remise à zéro
+        $u->forceFill(['board_hidden_at' => null])->save(); // 2.150 : partie réinitialisée : il peut de nouveau apparaître au classement
+        Cache::forget('leaderboard.v1');
         DB::table('admin_gifts')->where('user_id', $u->id)->whereNull('claimed_at')->delete();
         $id = DB::table('mp_events')->insertGetId(['session_id' => app(MultiplayerController::class)->sessionOf($u)->id, 'to_user_id' => $u->id, 'from_user_id' => $me->id, 'type' => 'remote', 'payload' => json_encode(['k' => 'reset', 'id' => $t]), 'created_at' => now(), 'updated_at' => now()]);
         Realtime::player($u->id, 'event', ['id' => $id, 'type' => 'remote', 'from' => $me->id, 'payload' => ['k' => 'reset', 'id' => $t]]);

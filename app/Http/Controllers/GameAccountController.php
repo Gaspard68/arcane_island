@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\EmailCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -144,6 +145,11 @@ class GameAccountController extends Controller
         }
 
         $user->gameSave()->updateOrCreate([], ['data' => $raw, 'saved_at' => $data['saved_at']]);
+        // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
+        if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
+            $user->forceFill(['board_hidden_at' => null])->save();
+            Cache::forget('leaderboard.v1');
+        }
 
         return response()->json(['ok' => true, 'saved_at' => $data['saved_at']]);
     }
