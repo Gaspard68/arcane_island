@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.87.0](https://github.com/greggythefly/arcane_island/compare/v2.86.0...v2.87.0) (2026-11-26)
+
+### Nouveautés
+
+* tornades pendant les tempêtes, arc-en-ciel posé sur le sol ([d34480a](https://github.com/greggythefly/arcane_island/commit/d34480a09125ef16a34142457e5de3da27cf0799))
+
 ## [2.86.0](https://github.com/greggythefly/arcane_island/compare/v2.85.1...v2.86.0) (2026-11-26)
 
 ### Nouveautés
