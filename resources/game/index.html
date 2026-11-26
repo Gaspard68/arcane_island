@@ -4854,7 +4854,7 @@ function wxTick(dt) {
     if (mv > 3) { st.x = px; st.z = pz; }
     else if (mv > (player.riding ? 1.1 : 0.8) && gnd) { st.x = px; st.z = pz; const k = groundKick(px, pz);
       if (k) { wxKick(px, inMineLake(px, pz) ? 0 : by, pz, k.c, k.water ? 9 : player.riding ? 6 : 3, k.up, k.sp, k.g);
-        if (k.water && inMineLake(px, pz)) { sfx('splash', 0.3); wxRipple(px, 0.12, pz); } } } }
+        if (k.water && inMineLake(px, pz)) { sfx('wade', 0.3); wxRipple(px, 0.12, pz); } } } }
   // monstres qui marchent près du joueur : un peu de poussière
   for (const e of enemies) { if (e.dead || Math.abs(e.pos.x - px) > 26 || Math.abs(e.pos.z - pz) > 26) continue; const s = e._ks || (e._ks = {x: e.pos.x, z: e.pos.z}), mv = Math.hypot(e.pos.x - s.x, e.pos.z - s.z);
     if (mv > 2.2) { s.x = e.pos.x; s.z = e.pos.z; if (mv < 6 && e.pos.y - hAt(e.pos.x, e.pos.z) < 0.1) { const k = groundKick(e.pos.x, e.pos.z); if (k) wxKick(e.pos.x, e.pos.y, e.pos.z, k.c, 2, k.up * 0.8, k.sp, k.g); } } }
@@ -4939,7 +4939,7 @@ function wxTick(dt) {
   if (moved > 1.6) { st.x = px; st.z = pz; if (onGround && env === 'air' && A.snow > 0.3) { sfx('crunch', 0.15); wxPrint(px, by + A.snow * 0.32 + 0.02, pz); } else if (onGround && env === 'air' && A.leaves > 0.35) sfx('leaves', 0.15); }
   if (WX.prints) for (const f of WX.prints) { if (!f.m.visible) continue; f.age += dts; f.m.material.opacity = Math.max(0, 0.5 * (1 - f.age / 30)) * Math.min(1, A.snow * 2); if (f.age > 30 || A.snow < 0.05) f.m.visible = false; }
   const inP = !!(WX.puddles && onGround && WX.puddles.some(p => p.m.visible && Math.hypot(px - p.x, pz - p.z) < p.m.scale.x * 1.05));
-  if (inP && (!WX.inPud || moved > 1.2)) { sfx('splash', 0.25); sparks(new THREE.Vector3(px, by, pz), 0xbfd8ee, 6, 0.2); if (moved > 1.2) { st.x = px; st.z = pz; } }
+  if (inP && (!WX.inPud || moved > 1.2)) { sfx('stepWater', 0.25); sparks(new THREE.Vector3(px, by, pz), 0xbfd8ee, 6, 0.2); if (moved > 1.2) { st.x = px; st.z = pz; } }
   WX.inPud = inP;
   // nuages plus sombres quand le ciel se couvre, sol mouillé qui brille, neige qui blanchit un peu le sol
   if (WX.cloudMat && WX.cloudBase) WX.cloudMat.color.copy(WX.cloudBase).lerp(WX_DARK, c.cov * 0.75);
@@ -14063,6 +14063,7 @@ function uwTick(dt, under) {
   if (UW.world !== worldId) { UW.world = worldId; UW.on = false; UW.bed = null; UW.schools = null; UW.leap = null; UW.cre = null; UW.rays = null; }
   leapTick(dt);
   const sea = worldGroup.children.find(o => o.userData.isSea), wav = worldGroup.children.find(o => o.userData.isWaves);
+  if (!!under !== !!UW.on) sfx(under ? 'bubbles' : 'splash', 0.5); /* 2.160 : on plonge sous l'eau, on remonte à la surface */
   if (under && !UW.on) { UW.on = true; UW.fog = scene.fog ? {c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far} : null; if (sea) sea.visible = false; if (wav) { UW.wo = wav.material.opacity; wav.material.opacity = 0.3; } if (!UW.bed || UW.bed.parent !== worldGroup) uwMakeSeabed(); UW.bed.visible = true; sfx('splash', 0.3); }
   if (!under && UW.on) { UW.on = false; if (sea) sea.visible = true; if (wav) wav.material.opacity = UW.wo; if (UW.fog && scene.fog) { scene.fog.color.copy(UW.fog.c); scene.fog.near = UW.fog.n; scene.fog.far = UW.fog.f; } if (UW.bed) UW.bed.visible = false; NIGHT.lastW = null; }
   if (UW.on) { uwFishTick(dt); uwCreatureTick(dt); if (scene.fog) { scene.fog.color.set(0x1d6a96); scene.fog.near = 3; scene.fog.far = 48; } if (UW.weeds) UW.weeds.forEach(([w, ph]) => { w.rotation.z = Math.sin(time * 1.2 + ph) * 0.15; w.rotation.x = Math.cos(time * 0.9 + ph) * 0.1; });
@@ -14126,7 +14127,7 @@ function update(dt) {
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
   if (player.soar && (!canFlyNow() || (W.interior && W.interior !== 'mine'))) soarSet(false);
-  const swimming = !player.soar && inSea(player.pos.x, player.pos.z) && (player.jy || 0) < SWIM_Y + 0.4; player.swim = swimming;
+  const swimming = !player.soar && inSea(player.pos.x, player.pos.z) && (player.jy || 0) < SWIM_Y + 0.4; if (swimming !== !!player.swim && running && !voyage) sfx(swimming ? 'wade' : 'waterOut', 0.4); /* 2.160 : on entre dans l'eau, on en sort */ player.swim = swimming;
   const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * speedMult() * (cookOn('vite') ? 1.2 : 1) * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1) * (swimming ? 0.55 * swimThrust() : 1); // on nage plus lentement, par à-coups comme à la brasse
   if (moving) {
     player.pos.x += mx * spd * dt; player.pos.z += mz * spd * dt;
@@ -14151,7 +14152,7 @@ function update(dt) {
   else if (!player.vy && !player.glide && jy0 > groundAt(player.pos.x, player.pos.z) && jy0 - groundAt(player.pos.x, player.pos.z) < 0.45) player.jy = groundAt(player.pos.x, player.pos.z); /* on descend une pente sans décoller */
   else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
-    else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { if (inSea(player.pos.x, player.pos.z)) { sfx('splash', 0.1); wxKick(player.pos.x, SWIM_Y + 0.6, player.pos.z, 0xdff2ff, 12, 4, 1.6, 10); wxRipple(player.pos.x, -0.72, player.pos.z); } else { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } } // plouf dans l'eau
+    else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { if (inSea(player.pos.x, player.pos.z)) { sfx(player.vy < -12 ? 'bigSplash' : 'splash', 0.1); wxKick(player.pos.x, SWIM_Y + 0.6, player.pos.z, 0xdff2ff, 12, 4, 1.6, 10); wxRipple(player.pos.x, -0.72, player.pos.z); } else { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } } // plouf dans l'eau
       if (player.vy < -13 && !player.glide && !inSea(player.pos.x, player.pos.z) && !player.dying && S.hp > 0 && !godOn() && !(W && W.depart) && !mgOpen) { S.hp -= 2; sfx('hurt', 0.12); player.hurtFlash = 0.2; dmgNum(player.pos, '-2', '#ff4d5e', 2.4); camShake = Math.max(camShake, 0.2); if (S.hp <= 0) { S.hp = 0; die(); } } // dégâts de chute (tombé de plus de 3 de haut ; un saut normal ne fait rien)
       player.jy = gH; player.vy = 0; player.glide = false; } }
   if (jumpHeld && !player.soar && !player.swim) tryJump();
@@ -14204,7 +14205,9 @@ function update(dt) {
       P.legL.rotation.x = Math.sin(sp * 1.4) * 0.3; P.legR.rotation.x = -Math.sin(sp * 1.4) * 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = Math.sin(time * 2) * 0.06; P.g.position.z = 0; }
     if (P.head) P.head.rotation.x = -P.g.rotation.x * (under ? 0.45 : 0.85); // la tête regarde devant (hors de l'eau en surface)
     if (!under && moving && Math.random() < dt * 8) wxKick(player.pos.x, SWIM_Y + 0.5, player.pos.z, 0xdff2ff, 2, 1.8, 0.8, 9);
-    if (!under && (player.swimSnd = (player.swimSnd || 0) - dt) <= 0 && moving) { player.swimSnd = 0.9; sfx('splash', 0.3); wxRipple(player.pos.x, -0.72, player.pos.z); } }
+    if (!under && (player.swimSnd = (player.swimSnd || 0) - dt) <= 0 && moving) { player.swimSnd = 0.85 + Math.random() * 0.15; sfx('swimStroke', 0.3); wxRipple(player.pos.x, -0.72, player.pos.z); }
+    if (under && (player.uwSnd = (player.uwSnd || 0) - dt) <= 0 && moving) { player.uwSnd = 1.1 + Math.random() * 0.2; sfx('uwStroke', 0.4); } /* 2.160 : sous l'eau : le bruit étouffé des mouvements */
+    if (under && (player.uwBr = (player.uwBr || 3) - dt) <= 0) { player.uwBr = 3.5 + Math.random() * 3; sfx('uwBreath', 1); } }
   else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
   player.atkT += dt / (player.atkDur || 0.28);
   if (player.pending) { player.pending.t -= dt; if (player.pending.t <= 0) { const fn = player.pending.fn; player.pending = null; fn(); } }
@@ -15115,10 +15118,8 @@ const SFX = {
   rain: () => noise(2.2, {type: 'lowpass', freq: 2600, q: 0.4, vol: 0.05, attack: 0.5}),
   leaves: () => { noise(0.2, {freq: 3400 + Math.random() * 900, q: 0.6, vol: 0.07}); noise(0.14, {freq: 1700, q: 0.8, vol: 0.05, at: 0.05}); },
   crunch: () => { noise(0.13, {freq: 2400 + Math.random() * 800, q: 0.9, vol: 0.1}); noise(0.09, {type: 'lowpass', freq: 700, q: 0.6, vol: 0.06, at: 0.02}); },
-  splash: () => { noise(0.28, {freq: 1900, slide: 500, q: 0.7, vol: 0.17}); tone(520, 0.12, {slide: 1500, vol: 0.04, at: 0.03}); tone(900, 0.08, {slide: 2200, vol: 0.025, at: 0.11}); },
   windHowl: () => noise(3.4, {freq: 280 + Math.random() * 120, slide: 700 + Math.random() * 400, q: 5, vol: 0.06, attack: 1.3}),
   foghorn: () => { tone(98, 2.8, {type: 'sawtooth', vol: 0.05, filter: 380, attack: 0.5, rev: 0.6}); tone(73, 2.8, {type: 'sawtooth', vol: 0.03, filter: 300, attack: 0.5}); },
-  bubbles: () => { for (let i = 0; i < 5; i++) tone(260 + Math.random() * 520, 0.09, {slide: 900 + Math.random() * 700, vol: 0.035, at: i * 0.08 + Math.random() * 0.05}); },
   current: () => noise(3.2, {type: 'lowpass', freq: 360, slide: 520, q: 0.5, vol: 0.09, attack: 1.1}),
   seaRumble: () => { noise(2.6, {type: 'lowpass', freq: 170, slide: 60, q: 0.6, vol: 0.22, attack: 0.35, rev: 0.4}); tone(36, 2.2, {vol: 0.12, attack: 0.3}); },
   meteor: () => noise(1.3, {freq: 3200, slide: 380, q: 1.4, vol: 0.12, attack: 0.25}),
@@ -15151,8 +15152,6 @@ const SFX = {
   sonar: () => { tone(1400, 1.0, {vol: 0.14, rev: 0.9}); tone(1400, 0.8, {vol: 0.06, at: 0.5, rev: 0.9}); },
   propeller: () => { for (let i = 0; i < 12; i++) noise(0.05, {freq: 220, q: 2, vol: 0.13, at: i * 0.085}); },
   rocket: () => { noise(2.2, {type: 'lowpass', freq: 180, slide: 1600, vol: 0.42, attack: 0.3}); tone(55, 2, {type: 'sawtooth', vol: 0.12, filter: 200, attack: 0.3}); },
-  splash: () => noise(0.5, {type: 'lowpass', freq: 2600, slide: 300, vol: 0.3}),
-  bubbles: () => { for (let i = 0; i < 6; i++) tone(400 + Math.random() * 600, 0.06, {at: i * 0.07, slide: 900 + Math.random() * 500, vol: 0.06}); },
   swish: () => noise(0.28, {freq: vr(1900), slide: 5000, q: 1.1, vol: 0.16, attack: 0.03}),
   dock: () => { noise(0.28, {type: 'lowpass', freq: 420, vol: 0.26}); tone(90, 0.3, {vol: 0.18}); },
   click: () => tone(1250, 0.03, {type: 'square', vol: 0.045, filter: 3200}),
@@ -15164,10 +15163,25 @@ const SFX = {
   mgstart: () => [392, 523, 659].forEach((f, i) => tone(f, 0.15, {type: 'square', at: i * 0.08, vol: 0.1, filter: 3000})),
   mount: () => { tone(vr(480), 0.4, {type: 'sawtooth', slide: 300, vol: 0.07, filter: 1400}); noise(0.35, {type: 'lowpass', freq: 500, vol: 0.1, at: 0.08}); tone(140, 0.25, {slide: 90, vol: 0.1, at: 0.12}); },
   step: () => { noise(0.06, {type: 'lowpass', freq: vr(560, 0.2), vol: 0.06}); noise(0.03, {freq: vr(2400, 0.2), q: 2, vol: 0.015, at: 0.01}); },
-  stepWater: () => noise(0.09, {freq: 1300, vol: 0.06}),
+  /* 2.160 : l'eau, avec un modèle physique : une bulle qui se forme sonne comme une note pure dont la hauteur monte vite en s'éteignant
+     (plus la bulle est petite, plus c'est aigu) ; on mélange des bulles au hasard avec un « chhh » d'eau filtré */
+  stepWater: () => { wNoise(0.16, 1500, 0.11, 0.004); wNoise(0.1, 4200, 0.035, 0.002, 'highpass'); wBubbles(3 + Math.floor(Math.random() * 3), 700, 1900, 0.1, 0.035); },
+  wade: () => { wNoise(0.32, 900, 0.12, 0.03, 'lowpass', 1600); wNoise(0.22, 2600, 0.04, 0.02); wBubbles(5, 500, 1500, 0.25, 0.03); },
+  swimStroke: () => { const v = 0.9 + Math.random() * 0.2; wNoise(0.5, 700, 0.13 * v, 0.07, 'bandpass', 1700); wNoise(0.4, 380, 0.1 * v, 0.05, 'lowpass', 900); wNoise(0.18, 3800, 0.03 * v, 0.06, 'highpass'); wBubbles(6, 450, 1600, 0.35, 0.03, 0.12); wDrips(3, 0.3, 0.7); },
+  splash: () => { wNoise(0.4, 1100, 0.16, 0.006, 'bandpass', 600); wNoise(0.25, 3600, 0.05, 0.004, 'highpass'); wBubbles(8, 500, 2200, 0.3, 0.04); wDrips(4, 0.15, 0.6); },
+  bigSplash: () => { wNoise(0.5, 260, 0.34, 0.01, 'lowpass', 90); wNoise(1.1, 1300, 0.22, 0.01, 'bandpass', 400); wNoise(0.6, 4200, 0.06, 0.01, 'highpass'); wBubbles(16, 300, 1800, 0.6, 0.045); wDrips(10, 0.35, 1.4); },
+  bubbles: () => wBubbles(7, 220, 900, 0.5, 0.05, 0, 1400),
+  uwStroke: () => { wNoise(0.7, 260, 0.14, 0.12, 'lowpass', 520); wBubbles(4, 180, 600, 0.6, 0.04, 0.1, 900); },
+  uwBreath: () => { for (let i = 0; i < 14; i++) wBubble(160 + Math.random() * 520, 0.1 + i * 0.07 + Math.random() * 0.05, 0.03 + Math.random() * 0.03, 0.06 + Math.random() * 0.06, 1100); },
+  waterOut: () => { wNoise(0.35, 2200, 0.06, 0.02, 'bandpass', 900); wDrips(8, 0.05, 1.2); },
   item: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, {type: 'triangle', at: i * 0.055, vol: 0.1, rev: 0.45})); },
   chest: () => { tone(vr(190), 0.3, {type: 'sawtooth', slide: 330, vol: 0.05, filter: 800}); noise(0.25, {freq: 600, slide: 1200, q: 3, vol: 0.05}); [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.25, {at: 0.22 + i * 0.06, vol: 0.05, rev: 0.5})); }
 };
+/* briques des bruits d'eau */
+function wBubble(f, at, vol, dur, lp) { tone(f, dur, {slide: f * (1.5 + Math.random() * 0.8), vol, at, attack: 0.003, filter: lp || 0}); }
+function wBubbles(n, f0, f1, spread, vol, at, lp) { for (let i = 0; i < n; i++) { const f = f0 * Math.pow(f1 / f0, Math.random()); wBubble(f, (at || 0) + Math.random() * spread, vol * (0.5 + Math.random() * 0.7), 0.04 + 60 / f * 0.5, lp); } }
+function wNoise(dur, f, vol, attack, type, slide) { noise(dur, {type: type || 'bandpass', freq: f * (0.9 + Math.random() * 0.2), slide: slide || undefined, q: type === 'bandpass' || !type ? 0.8 : 0.7, vol, attack: attack || 0.005}); }
+function wDrips(n, at, spread) { for (let i = 0; i < n; i++) wBubble(1400 + Math.random() * 2600, at + Math.random() * spread, 0.012 + Math.random() * 0.02, 0.05); }
 const sfxLast = {};
 function sfx(name, gap) {
   if (!actx || AU.mute || AU.sfx <= 0 || !SFX[name]) return;
