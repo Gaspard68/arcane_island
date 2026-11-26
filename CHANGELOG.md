@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.137.0](https://github.com/greggythefly/arcane_island/compare/v2.136.1...v2.137.0) (2026-11-26)
+
+### Nouveautés
+
+* carnet de chasse — bats un monstre pour découvrir sa carte, gagne des étoiles en le battant souvent (+5, +10, +15 % de dégâts contre lui), complète un univers pour de l'argent et un titre affiché en multijoueur ([977c876](https://github.com/greggythefly/arcane_island/commit/977c876057fedb57ec6605e7bf2ad0532ad95e68))
+
 ## [2.136.1](https://github.com/greggythefly/arcane_island/compare/v2.136.0...v2.136.1) (2026-11-26)
 
 ### Corrections
