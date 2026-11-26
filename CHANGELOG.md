@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.144.0](https://github.com/greggythefly/arcane_island/compare/v2.143.1...v2.144.0) (2026-11-26)
+
+### Nouveautés
+
+* PNJ marchands à faire apparaître (marchand ambulant, forgeron ambulant, poissonnier) pour acheter et vendre n'importe où ([dcfbddf](https://github.com/greggythefly/arcane_island/commit/dcfbddfb120c30aeeb638c3fc45ff4dfdde73958))
+
 ## [2.143.1](https://github.com/greggythefly/arcane_island/compare/v2.143.0...v2.143.1) (2026-11-26)
 
 ### Corrections
