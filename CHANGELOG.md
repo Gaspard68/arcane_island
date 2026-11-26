@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.112.0](https://github.com/greggythefly/arcane_island/compare/v2.111.0...v2.112.0) (2026-11-26)
+
+### Nouveautés
+
+* plonger sous l'eau, vraie animation de nage ([28de779](https://github.com/greggythefly/arcane_island/commit/28de7794c740f07bb61083f597168897bce3c5a0))
+
 ## [2.111.0](https://github.com/greggythefly/arcane_island/compare/v2.110.0...v2.111.0) (2026-11-26)
 
 ### Nouveautés
