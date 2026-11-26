@@ -3484,7 +3484,7 @@ function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s,
    Le surplus ne descend jamais sous 0 : tout ce qui tenait sur l'île ronde reste sur la terre ferme.
    Graine fixe par monde (même forme à chaque visite). Restent rondes : Base, Île de départ, Commerce, îles de boss, Sanctuaire. */
 const SHAPE_N = 360; let SHAPE = null;
-const shapeRound = w => !w || !!(w.interior || w.baseIsle || w.depart || w.market || w.boss || w.sanct);
+const shapeRound = w => !w || (w.interior ? w.interior !== 'mine' : !!(w.baseIsle || w.depart || w.market || w.boss || w.sanct));
 function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function makeShape(id, w) {
   if (shapeRound(w)) return null;
@@ -3494,7 +3494,7 @@ function makeShape(id, w) {
   for (let k = 8; k <= 17; k += 1 + Math.floor(r() * 3)) harm.push([k, 0.03 + r() * 0.06, r() * TAU]); // côte irrégulière
   const raw = new Array(SHAPE_N); let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < SHAPE_N; i++) { const a = i / SHAPE_N * TAU; let v = 0; for (const [k, amp, ph] of harm) v += amp * Math.cos(k * a + ph); raw[i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  const A = Math.min(34, (0.5 + r() * 0.45) * w.R), pw = 1.2 + r() * 0.7, dock = !!(w.hub || w.arena), ext = new Float32Array(SHAPE_N); let max = 0;
+  const A = w.interior ? 0.45 * w.R : Math.min(34, (0.5 + r() * 0.45) * w.R), pw = 1.2 + r() * 0.7, dock = !!(w.hub || w.arena || w.interior), /* la sortie de la mine est au sud comme un ponton */ ext = new Float32Array(SHAPE_N); let max = 0;
   for (let i = 0; i < SHAPE_N; i++) {
     let e = A * Math.pow(Math.min(1, Math.max(0, (raw[i] - lo) / (hi - lo || 1))), pw);
     if (dock) { const a = i / SHAPE_N * TAU, da = Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))), u = Math.min(1, Math.max(0, (da - 0.3) / 0.6)); e *= u * u * (3 - 2 * u); } // crique plate devant le ponton (au sud, +z)
@@ -3509,6 +3509,50 @@ function shapeGeo(geo) {
   if (!SHAPE) return geo; const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z); if (d < 1e-6) continue; const k = (d + shapeExt(Math.atan2(z, x)) * Math.min(1, d / R)) / d; p.setX(i, x * k); p.setZ(i, z * k); }
   p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); return geo;
+}
+/* relief : bosses et creux sur les îles déformées. Grille de hauteurs calculée à la fin de la construction du monde ;
+   tout ce qui est posé sur l'île est ensuite remonté à la hauteur du sol. Le sol reste plat sous les bâtiments, au centre et devant le ponton,
+   et redescend en pente douce vers la plage. La hauteur ne descend jamais sous la plage : les creux sont des cuvettes entre les bosses. */
+let HMAP = null, RELIEF = null;
+function hAt(x, z) {
+  if (!HMAP) return 0; const {n, m, h} = HMAP, fx = x + m, fz = z + m;
+  if (fx < 0 || fz < 0 || fx >= n - 1 || fz >= n - 1) return 0;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
+  return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
+}
+function applyRelief(id) {
+  HMAP = null; if (!SHAPE || W.interior || !RELIEF) return;
+  const r = rng(strHash('relief:' + id) % 2147483000 + 11), TAU = Math.PI * 2, waves = []; let S = 0;
+  for (let i = 0; i < 7; i++) { const a = r() * TAU, f = 0.06 + r() * 0.16, amp = (0.6 + r() * 0.8) / (1 + i * 0.3); waves.push([Math.cos(a) * f, Math.sin(a) * f, r() * TAU, amp]); S += amp; }
+  const hi = 2.2 + r() * 1.8, base = 1.1;
+  // zones laissées plates : centre (portail ou village), ponton, bâtiments et gros obstacles, grands objets plats (places, mares, rails)
+  const pads = [{x: 0, z: W.hub ? 0 : -3, r: W.hub ? 17 : 9}];
+  if (W.hub || W.arena) pads.push({x: 0, z: R - 2, r: 9});
+  if (W.arena) pads.push({x: 0, z: 0, r: 30});
+  colliders.forEach(c => { if (c.r >= 1.6) pads.push({x: c.x, z: c.z, r: c.r + 1.5}); });
+  const nodes = [], box = new THREE.Box3(), sz = new THREE.Vector3(), ct = new THREE.Vector3();
+  const visit = o => { if (o.userData.noRelief) return; if (o.isGroup && !o.isMesh && Math.hypot(o.position.x, o.position.z) < 0.01 && Math.abs(o.position.y) < 0.01 && o.children.length) { o.children.forEach(visit); return; } nodes.push(o); };
+  worldGroup.children.forEach(visit); worldGroup.updateMatrixWorld(true);
+  nodes.forEach(o => { if (o.isLight || o.isSprite || o.isPoints || o.isInstancedMesh) return; box.setFromObject(o); if (box.isEmpty()) return; box.getSize(sz); box.getCenter(ct);
+    const wide = Math.max(sz.x, sz.z); if (box.min.y > 1.5 || wide < 2.4 || Math.hypot(ct.x, ct.z) > edgeAt(ct.x, ct.z)) return;
+    if (sz.y < 0.6 || wide > 5) pads.push({x: ct.x, z: ct.z, r: wide / 2 + 1}); });
+  const m = Math.ceil(shapeMax() + 2), n = 2 * m + 1, h = new Float32Array(n * n), sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = i - m, z = j - m, d = Math.hypot(x, z), e = edgeAt(x, z); if (d >= e) continue;
+    let b = 0; for (const w of waves) b += w[3] * Math.sin(w[0] * x + w[1] * z + w[2]); b = Math.max(-1, Math.min(1, b / (S * 0.55)));
+    let pad = 1; for (const p of pads) { const dd = Math.hypot(x - p.x, z - p.z) - p.r; if (dd < 5) { pad = Math.min(pad, sm(dd / 5)); if (!pad) break; } }
+    h[j * n + i] = sm((e - d) / 7) * Math.max(0, base + (b > 0 ? b * hi : b * base) * pad);
+  }
+  HMAP = {n, m, h};
+  // sol en relief
+  const gp = RELIEF.geometry.attributes.position; for (let i = 0; i < gp.count; i++) gp.setY(i, hAt(gp.getX(i), gp.getZ(i)) + 0.03); gp.needsUpdate = true; RELIEF.geometry.computeVertexNormals(); RELIEF.geometry.computeBoundingSphere();
+  // tout ce qui est posé sur l'île suit le sol
+  const tmpM = new THREE.Matrix4();
+  nodes.forEach(o => {
+    if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, tmpM); tmpM.elements[13] += hAt(tmpM.elements[12], tmpM.elements[14]); o.setMatrixAt(i, tmpM); } o.instanceMatrix.needsUpdate = true; return; }
+    o.position.y += hAt(o.position.x, o.position.z);
+  });
+  colliders.forEach(c => { if (c.top != null) c.top += hAt(c.x, c.z); });
 }
 function freeSpot(rand, minR, maxR, avoid) {
   for (let i = 0; i < 40; i++) {
@@ -5146,12 +5190,12 @@ function addSkyClouds(T, rand) {
     c.g.position.x += wx * c.v * 0.016; c.g.position.z += wz * c.v * 0.016;
     if (c.g.position.x > span) c.g.position.x -= span * 2; else if (c.g.position.x < -span) c.g.position.x += span * 2;
     if (c.g.position.z > span) c.g.position.z -= span * 2; else if (c.g.position.z < -span) c.g.position.z += span * 2;
-    c.sh.position.x = c.g.position.x + 6; c.sh.position.z = c.g.position.z + 4; c.sh.rotation.z = -c.g.rotation.y; c.sh.visible = Math.hypot(c.sh.position.x, c.sh.position.z) < edgeAt(c.sh.position.x, c.sh.position.z) + 4;
+    c.sh.position.x = c.g.position.x + 6; c.sh.position.z = c.g.position.z + 4; c.sh.position.y = hAt(c.sh.position.x, c.sh.position.z) + 0.06; c.sh.rotation.z = -c.g.rotation.y; c.sh.visible = Math.hypot(c.sh.position.x, c.sh.position.z) < edgeAt(c.sh.position.x, c.sh.position.z) + 4;
   } });
 }
 function buildWorldInner(id) {
   clearWorld(); if (typeof NIGHT !== 'undefined') NIGHT.base = null;
-  worldId = id; W = WORLDS[id]; R = W.R; SHAPE = makeShape(id, W); const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
+  worldId = id; W = WORLDS[id]; R = W.R; SHAPE = makeShape(id, W); HMAP = null; RELIEF = null; const T = THEMES[W.theme], rand = rng(id.length * 9301 + id.charCodeAt(0) * 49297);
   if (W.interior) { buildInterior(); return; }
   addSkyClouds(T, rand);
   scene.background = new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.sky, T.water ? 12 : 70, T.space ? 260 : T.water ? 66 : 170);
@@ -5176,7 +5220,7 @@ function buildWorldInner(id) {
   // mer / lave / vide
   const waves = !T.space && !T.water && !T.sky2;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), T.lava || T.space || T.water ? new THREE.MeshBasicMaterial({color: T.sea}) : new THREE.MeshPhongMaterial({color: new THREE.Color(T.sea).multiplyScalar(0.85), shininess: 60, specular: 0x99ccff}));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = waves ? -1.25 : -0.9; sea.receiveShadow = !T.space; worldGroup.add(sea);
+  sea.rotation.x = -Math.PI / 2; sea.position.y = waves ? -1.25 : -0.9; sea.receiveShadow = !T.space; sea.userData.noRelief = true; worldGroup.add(sea);
   if (waves) {
     // vagues low-poly animées autour de l'île
     const seg = HQ() ? 70 : 40, size = shapeMax() * 2 + 90;
@@ -5184,11 +5228,11 @@ function buildWorldInner(id) {
     const wmat = T.lava ? new THREE.MeshPhongMaterial({color: T.sea, emissive: 0xff3a0a, emissiveIntensity: 0.55, flatShading: true, shininess: 20})
                         : new THREE.MeshPhongMaterial({color: T.sea, flatShading: true, shininess: 90, specular: 0xbfe6ff, transparent: true, opacity: 0.92});
     if (ULTRA() && !T.lava) { wmat.shininess = 140; wmat.onBeforeCompile = sh => { sh.uniforms.uSky = {value: new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.25)}; sh.fragmentShader = 'uniform vec3 uSky;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nfloat fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, clamp(fr * 0.8, 0.0, 0.8));'); }; }
-    const wmesh = new THREE.Mesh(wgeo, wmat); wmesh.position.y = -0.9; wmesh.receiveShadow = true; worldGroup.add(wmesh);
+    const wmesh = new THREE.Mesh(wgeo, wmat); wmesh.position.y = -0.9; wmesh.receiveShadow = true; wmesh.userData.noRelief = true; worldGroup.add(wmesh);
     const wp = wgeo.attributes.position, base = Float32Array.from(wp.array);
     // écume autour de la plage
     const foam = new THREE.Mesh(shapeGeo(new THREE.RingGeometry(R + 6.6, R + 8.6, SHAPE ? 240 : 64).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({color: T.lava ? 0xffd27a : 0xffffff, transparent: true, opacity: 0.55, depthWrite: false}));
-    foam.position.y = -0.62; worldGroup.add(foam);
+    foam.position.y = -0.62; foam.userData.noRelief = true; worldGroup.add(foam);
     let fr = 0;
     animated.push(t => {
       if ((fr++ & 1) && !HQ()) return;
@@ -5198,12 +5242,13 @@ function buildWorldInner(id) {
     });
   } else animated.push(t => { sea.position.y = -0.9 + Math.sin(t * 0.8) * 0.08; });
   // île
-  const beach = mesh(shapeGeo(new THREE.CylinderGeometry(R + 4, R + 7, 3, SHAPE ? 240 : 44)), T.sand); beach.position.y = -1.65; worldGroup.add(beach);
-  const ground = mesh(shapeGeo(new THREE.CylinderGeometry(R, R + 3, 3, SHAPE ? 240 : 44)), T.ground); ground.position.y = -1.5; worldGroup.add(ground);
-  if (T.space) { const under = mesh(shapeGeo(new THREE.ConeGeometry(R + 6, 26, SHAPE ? 72 : 10).rotateX(Math.PI)), T.sand); under.position.y = -16; worldGroup.add(under); }
+  const beach = mesh(shapeGeo(new THREE.CylinderGeometry(R + 4, R + 7, 3, SHAPE ? 240 : 44)), T.sand); beach.position.y = -1.65; beach.userData.noRelief = true; worldGroup.add(beach);
+  const ground = mesh(shapeGeo(new THREE.CylinderGeometry(R, R + 3, 3, SHAPE ? 240 : 44, 1, !!SHAPE)), T.ground); ground.position.y = -1.5; ground.userData.noRelief = true; worldGroup.add(ground);
+  if (SHAPE) { RELIEF = mesh(shapeGeo(new THREE.RingGeometry(0.01, R, 240, 34).rotateX(-Math.PI / 2)), T.ground); RELIEF.position.y = 0; RELIEF.castShadow = false; RELIEF.receiveShadow = true; RELIEF.userData.noRelief = true; worldGroup.add(RELIEF); } // sol en relief (bosses et creux)
+  if (T.space) { const under = mesh(shapeGeo(new THREE.ConeGeometry(R + 6, 26, SHAPE ? 72 : 10).rotateX(Math.PI)), T.sand); under.position.y = -16; under.userData.noRelief = true; worldGroup.add(under); }
   if (T.sky2) {
     beach.material = M(0xffffff); sea.position.y = -22; sea.material = new THREE.MeshBasicMaterial({color: T.sea}); animated.pop();
-    const under = mesh(shapeGeo(new THREE.ConeGeometry(R + 5, 24, SHAPE ? 72 : 12).rotateX(Math.PI)), 0x9b8466); under.position.y = -15; worldGroup.add(under);
+    const under = mesh(shapeGeo(new THREE.ConeGeometry(R + 5, 24, SHAPE ? 72 : 12).rotateX(Math.PI)), 0x9b8466); under.position.y = -15; under.userData.noRelief = true; worldGroup.add(under);
     // nuages autour et sous l'île
     for (let i = 0; i < 26; i++) {
       const a = rand() * Math.PI * 2, d = shapeMax() + 6 + rand() * 40, cl = new THREE.Group(), y = -6 + rand() * 10;
@@ -5394,6 +5439,7 @@ function buildWorldInner(id) {
   else if (W.market) buildMarket(rand);
   else buildZone(rand, avoid);
   spawnTreasure();
+  applyRelief(id);
 }
 /* trésors cachés : un par monde et par île, à un endroit différent à chaque visite.
    Récompense : une arme niveau 1, ou de l'argent (10 à 150 $), ou les deux (25 % de chance),
@@ -7477,13 +7523,13 @@ function buildMineInterior() {
   const lite = IS_TOUCH || !HQ(), few = (n, k) => lite ? Math.round(n * k) : n, mark = () => worldGroup.children.length;
   interiorLight(0x0d0b10, lite ? 0.8 : 0.5); scene.fog = new THREE.Fog(0x0d0b10, 45, 160);
   // sol de la caverne et parois rocheuses tout autour
-  const floor = add(CYL(R + 3, R + 3, 0.4, 0x4a4440, 56), 0, -0.2, 0); floor.receiveShadow = true; floor.castShadow = false;
+  const floor = add(CYL(R + 3, R + 3, 0.4, 0x4a4440, 56), 0, -0.2, 0); if (SHAPE) { floor.geometry.dispose(); floor.geometry = shapeGeo(new THREE.CylinderGeometry(R + 3, R + 3, 0.4, 240)); } // 2.77 : caverne aux formes irrégulières floor.receiveShadow = true; floor.castShadow = false;
   const st0 = mark();
   for (let i = 0; i < few(160, 0.4); i++) { const a = rand() * 6.28, d = rand() * (R - 2), p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; }
-  for (let i = 0; i < 225; i++) { const a = i / 225 * Math.PI * 2 + rand() * 0.02, s = 3 + rand() * 4, d = R + 1.5 + rand() * 2;
+  const nW = SHAPE ? 300 : 225; for (let i = 0; i < nW; i++) { const a = i / nW * Math.PI * 2 + rand() * 0.02, s = 3 + rand() * 4, d = seaR(a, 1.5 + rand() * 2);
     if (Math.abs(a - Math.PI / 2) < 0.05) continue; // ouverture de la sortie
     // au sud (côté caméra) les parois restent basses pour ne pas cacher le joueur
-    const south = Math.sin(a) > -0.15, w = add(mesh(new THREE.DodecahedronGeometry(south ? 1.6 + rand() : s, 0), [0x3a3438, 0x4a4048, 0x2e2a2e][i % 3]), Math.cos(a) * (south ? R + 1.8 : d), south ? 0.3 : s * 0.9 + rand() * 3, Math.sin(a) * (south ? R + 1.8 : d)); w.scale.y = south ? 0.7 : 1.6 + rand(); w.rotation.set(south ? 0 : rand(), rand() * 6, south ? 0 : rand()); }
+    const south = Math.sin(a) > -0.15, w = add(mesh(new THREE.DodecahedronGeometry(south ? 1.6 + rand() : s, 0), [0x3a3438, 0x4a4048, 0x2e2a2e][i % 3]), Math.cos(a) * (south ? seaR(a, 1.8) : d), south ? 0.3 : s * 0.9 + rand() * 3, Math.sin(a) * (south ? seaR(a, 1.8) : d)); w.scale.y = south ? 0.7 : 1.6 + rand(); w.rotation.set(south ? 0 : rand(), rand() * 6, south ? 0 : rand()); }
   markStatic(st0);
   // sortie : cadre en bois et lumière du jour
   const ez = R - 0.6; [-1.6, 1.6].forEach(x => add(B(0.4, 4, 0.4, 0x6b4a2e), x, 2, ez)); add(B(3.8, 0.45, 0.5, 0x6b4a2e), 0, 4, ez);
@@ -9419,7 +9465,7 @@ function discTick(dt) {
   // rebond sur le bord de l'île et sur les obstacles (pas sur un filon déjà cassé)
   if (!bounced) {
     const pd = Math.hypot(pos.x, pos.z);
-    const eD = W.interior ? R : edgeAt(pos.x, pos.z); if (pd > eD - 0.5) { const n = new THREE.Vector3(pos.x / pd, 0, pos.z / pd); D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); pos.x = n.x * (eD - 0.6); pos.z = n.z * (eD - 0.6); bounced = true; D.last = null; }
+    const eD = edgeAt(pos.x, pos.z); if (pd > eD - 0.5) { const n = new THREE.Vector3(pos.x / pd, 0, pos.z / pd); D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); pos.x = n.x * (eD - 0.6); pos.z = n.z * (eD - 0.6); bounced = true; D.last = null; }
     else for (const c of colliders) { if (!c.r || oreNodes.some(o => Math.abs(o.pos.x - c.x) < 0.01 && Math.abs(o.pos.z - c.z) < 0.01)) continue; const dx = pos.x - c.x, dz = pos.z - c.z, dd = Math.hypot(dx, dz); if (dd < c.r + 0.3 && dd > 0.001) { const n = new THREE.Vector3(dx / dd, 0, dz / dd); if (D.dir.dot(n) < 0) { D.dir.addScaledVector(n, -2 * D.dir.dot(n)).normalize(); bounced = true; D.last = null; } break; } }
   }
   if (bounced) { D.bounces++; sparks(pos.clone(), 0xffffff, 6, 0); sfx('hit', 0.05); if (D.bounces >= DISC.bounces) D.back = true; }
@@ -11428,7 +11474,7 @@ function drawMap(c, s, big) {
   const k = (s / 2 - 6) / (shapeMax() + 6), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
   c.clearRect(0, 0, s, s);
   c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
-  c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE && !W.interior) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
+  c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
   const P2 = (x, z) => [s / 2 + x * k, s / 2 + z * k];
   const box = (x, z, w, d, rot, fill, round) => { const [cx, cy] = P2(x, z); c.save(); c.translate(cx, cy); c.rotate(-(rot || 0)); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2 * u; c.beginPath(); if (round) c.arc(0, 0, Math.max(2 * u, w * k / 2), 0, 7); else c.rect(-Math.max(3 * u, w * k) / 2, -Math.max(3 * u, d * k) / 2, Math.max(3 * u, w * k), Math.max(3 * u, d * k)); c.fill(); c.stroke(); c.restore(); };
   const dot = (x, z, r, fill, line) => { const [px2, py2] = P2(x, z); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = (line == null ? 1 : line) * u; c.beginPath(); c.arc(px2, py2, r * u, 0, 7); c.fill(); if (line !== 0) c.stroke(); };
@@ -11492,7 +11538,7 @@ window.addEventListener('resize', resize); resize();
 
 // saut et escalade : hauteur du sol sous le joueur (rochers et obstacles bas qui ont un « top »)
 const JUMP_V = 11, GRAVITY = 26, MOUNT_STEP = 1.7; let jumpHeld = false; // touche de saut maintenue : on resaute dès qu'on touche le sol
-function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : 0; /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
+function groundAt(x, z) { let h = W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : hAt(x, z); /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
@@ -11560,12 +11606,13 @@ function update(dt) {
   for (const c of colliders) { if ((player.soar && jy0 > 2.5) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
   // saut : gravité, atterrissage sur le sol ou sur un rocher
   if (player.soar) { player.vy = 0; player.jy = jy0 + (SOAR_Y - jy0) * Math.min(1, dt * 1.8); }
+  else if (!player.vy && !player.glide && jy0 > groundAt(player.pos.x, player.pos.z) && jy0 - groundAt(player.pos.x, player.pos.z) < 0.45) player.jy = groundAt(player.pos.x, player.pos.z); /* on descend une pente sans décoller */
   else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
     else if (player.jy <= gH) { if (player.vy < -6 || player.glide) { sfx('step', 0.1); puff(player.pos.x, player.pos.z, 0xcfc2a8); } player.jy = gH; player.vy = 0; player.glide = false; } }
   if (jumpHeld && !player.soar) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
-  const pd = Math.hypot(player.pos.x, player.pos.z), lim = W.interior ? R - 0.8 : edgeAt(player.pos.x, player.pos.z) + 3.2; /* 1.84 : on peut marcher sur la plage */
+  const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : 3.2); /* 1.84 : on peut marcher sur la plage */
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
   if (!IS_TOUCH && mouse.active && !busy && !fpv && !(player.emote && player.emote.lift)) { // assis ou allongé : on garde l'orientation du siège
@@ -11638,7 +11685,7 @@ function update(dt) {
     e.pos.x += (vx * sp + e.kb.x) * dt; e.pos.z += (vz * sp + e.kb.z) * dt;
     e.kb.multiplyScalar(Math.pow(0.02, dt));
     const ed = Math.hypot(e.pos.x, e.pos.z), eL = edgeAt(e.pos.x, e.pos.z) - 1.5; if (ed > eL) { e.pos.x *= eL / ed; e.pos.z *= eL / ed; }
-    if (e.lift > 0) { e.lift -= dt; e.pos.y = Math.sin((0.6 - e.lift) / 0.6 * Math.PI) * 2.5; } else e.pos.y = 0;
+    if (e.lift > 0) { e.lift -= dt; e.pos.y = hAt(e.pos.x, e.pos.z) + Math.sin((0.6 - e.lift) / 0.6 * Math.PI) * 2.5; } else e.pos.y = hAt(e.pos.x, e.pos.z);
     e.anim(e.t, mv);
     if (e.flash > 0) { e.flash -= dt; const s = e.def.size * (1 + e.flash * 0.8); e.g.scale.set(s, e.def.size * (1 - e.flash * 0.5), s); if (e.mats) { const k = Math.max(0, e.flash) * 5; e.mats.forEach(m => m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.15, m.userData.baseE.b + k * 0.15)); e.flashOn = true; } }
     else { e.g.scale.setScalar(e.def.size); if (e.flashOn) { e.mats.forEach(m => m.emissive.copy(m.userData.baseE)); e.flashOn = false; } }
