@@ -83,6 +83,14 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 #toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
 .toast{padding:6px 14px;font-weight:700;animation:tin .25s ease-out}
 @keyframes tin{from{transform:translateY(-10px);opacity:0}}
+#lvlFx{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;text-align:center;animation:lvlBox 3s ease-out forwards}
+#lvlFx .lv1{font:900 clamp(30px,7vw,58px)/1 system-ui,sans-serif;color:#ffe27a;-webkit-text-stroke:3px #1d2340;paint-order:stroke;text-shadow:0 0 24px rgba(255,210,80,.9);animation:lvlPop .6s cubic-bezier(.2,1.6,.4,1)}
+#lvlFx .lv2{font:800 clamp(14px,3vw,20px)/1.2 system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px #1d2340;paint-order:stroke;margin-top:6px;opacity:0;animation:lvlSub .5s .35s ease-out forwards}
+#lvlFx .rays{position:absolute;left:50%;top:50%;width:min(70vw,420px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:-1;border-radius:50%;background:repeating-conic-gradient(rgba(255,226,122,.55) 0 7deg,transparent 7deg 22deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:lvlRays 3s linear forwards}
+@keyframes lvlBox{0%{opacity:0}6%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
+@keyframes lvlPop{0%{transform:scale(.2)}100%{transform:scale(1)}}
+@keyframes lvlSub{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes lvlRays{from{transform:translate(-50%,-50%) rotate(0) scale(.4)}20%{transform:translate(-50%,-50%) rotate(25deg) scale(1)}to{transform:translate(-50%,-50%) rotate(110deg) scale(1.1)}}
 .lbl{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;text-align:center;font-weight:700;font-size:12px;white-space:nowrap;color:#fff;text-shadow:0 1px 0 #1d2340,0 -1px 0 #1d2340,1px 0 0 #1d2340,-1px 0 0 #1d2340}
 .lbl .hp{width:56px;height:7px;margin:2px auto 0;border:1.5px solid var(--ink);border-radius:4px;background:#5b1d25;overflow:hidden}
 .lbl .hp i{display:block;height:100%;background:var(--hp)}
@@ -5693,7 +5701,7 @@ async function mpTick() {
   const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
-  { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; if (MPMON.q.length) mpFx({k: 'mhit', h: MPMON.q.splice(0, 40)}); }
+  { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; }
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
   try {
     const t0 = Date.now(), r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
@@ -5877,21 +5885,28 @@ function mpEventIn(e) {
 /* ---- les autres joueurs dans le monde ---- */
 function mpRemoveRemote(R) { if (R.root.parent) R.root.parent.remove(R.root); R.root.traverse(o => { if (o.isMesh && o.userData.mpOwn) o.material.dispose(); }); if (R.label) { R.label.el.remove(); const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); } }
 function mpClearRemotes() { MP.remotes.forEach(mpRemoveRemote); MP.remotes.clear(); }
-/* monstres partagés en multijoueur : dans un même monde, un seul joueur (le « meneur », celui qui a le plus petit numéro) fait bouger
-   les monstres et les animaux ; les autres voient les mêmes, au même endroit, avec la même vie, et les mêmes morts.
-   Les coups des autres joueurs sont envoyés au meneur ; les monstres peuvent attaquer n'importe quel joueur. Les boss restent chez chacun. */
+/* 2.152 : chaque joueur a SES monstres (les autres joueurs ne les voient pas et ne les touchent pas).
+   Exception : un roi qui observe un joueur (mode spectateur) voit exactement les monstres de ce joueur, au même endroit,
+   avec la même vie et les mêmes morts — le joueur observé les envoie seulement pendant qu'on le regarde. */
 const MPMON = {host: true, hostId: null, q: []};
+function mpMonList() { // la liste envoyée par le joueur que j'observe
+  if (!SPEC_ON || !SPEC.on) return null;
+  if (SPEC.guest) return SPEC.live && SPEC.live.w === worldId && Array.isArray(SPEC.live.mon) ? SPEC.live.mon : null;
+  const p = (MP.players || []).find(x => +x.id === SPEC.id); return p && p.world === mpWorldKey() && Array.isArray(p.mon) ? p.mon : null;
+}
 function mpMonRole() {
-  if (!MP.on || MP.me == null || voyage) { MPMON.host = true; MPMON.hostId = null; return; }
-  const key = mpWorldKey(), ids = (MP.players || []).filter(p => p.world === key).map(p => p.id).concat([MP.me]);
-  MPMON.hostId = Math.min(...ids); MPMON.host = MPMON.hostId === MP.me;
-  if (!MPMON.host) { const hp = (MP.players || []).find(p => p.id === MPMON.hostId); if (hp && Array.isArray(hp.mon)) { const now = performance.now(); hp.mon.forEach(m => { const e = enemies[m[0]]; if (e && e.kind === m[1]) { e.net = {x: m[2], z: m[3], hp: m[4], dead: m[5], tgt: m[6], at: now}; if (m[7] > 0 && m[7] !== e.level) mpMonLevel(e, m[7]); } }); } }
+  MPMON.q.length = 0;
+  if (!SPEC_ON || !SPEC.on || voyage) { MPMON.host = true; MPMON.hostId = null; return; }
+  MPMON.host = false; MPMON.hostId = SPEC.id;
+  const L = mpMonList(); if (!L) return; const now = performance.now();
+  L.forEach(m => { const e = enemies[m[0]]; if (e && e.kind === m[1]) { e.net = {x: m[2], z: m[3], hp: m[4], dead: m[5], tgt: m[6], at: now}; if (m[7] > 0 && m[7] !== e.level) mpMonLevel(e, m[7]); } });
 }
 // le même niveau (et donc la même vie et les mêmes dégâts) que chez le meneur
 function mpMonLevel(e, lvl) { const k = e.maxHp ? e.hp / e.maxHp : 1, L = lvl - 1; e.level = lvl; if (!(e.def.fixedHp && W && W.boss === e.kind)) e.maxHp = Math.round(e.def.hp * (1 + L * 0.35)); e.hp = Math.round(e.maxHp * k); e.dmg = Math.round(e.def.dmg * (1 + L * 0.25)); e.lastHp = e.hp; updateEnemyLabel(e); }
-function mpMonSnapshot() { // envoyé par le meneur avec sa synchro (seulement s'il y a d'autres joueurs dans son monde)
-  if (!MPMON.host || !MP.remotes || !MP.remotes.size) return null;
-  return enemies.map((e, i) => e.def.boss || e.released ? null : [i, e.kind, +e.pos.x.toFixed(1), +e.pos.z.toFixed(1), Math.max(0, Math.round(100 * e.hp / e.maxHp)), e.dead ? 1 : 0, e.tgt || 0, e.level]).filter(Boolean);
+function mpMonSnapshot(force) { // envoyé seulement pendant qu'un roi me regarde (les 50 monstres les plus proches)
+  if (SPEC_ON || !(force || remoteWatched())) return null;
+  const px = player.pos.x, pz = player.pos.z;
+  return enemies.map((e, i) => e.def.boss || e.released ? null : [i, e.kind, +e.pos.x.toFixed(1), +e.pos.z.toFixed(1), Math.max(0, Math.round(100 * e.hp / e.maxHp)), e.dead ? 1 : 0, e.tgt ? 1 : 0, e.level]).filter(m => m && Math.hypot(m[2] - px, m[3] - pz) < 90).sort((a, b) => Math.hypot(a[2] - px, a[3] - pz) - Math.hypot(b[2] - px, b[3] - pz)).slice(0, 50);
 }
 /* ce qu'un joueur casse (arbre, rocher, cristal, filon) disparaît aussi chez les autres joueurs du même monde, et repousse en même temps */
 function mpBreak(t, i, kind) { if (MP.on && i >= 0) mpFx({k: 'brk', t, n: i, kk: kind}); }
@@ -5929,13 +5944,12 @@ function enemySilentDeath(e, respawn) { e.dead = true; e.hp = 0; e.deathT = 0.9;
 // chez un joueur qui n'est pas le meneur : le monstre suit ce que le meneur envoie
 function mpMonFollow(e, ei, dt) {
   const n = e.net, reach = 1.3 + 0.6 * e.def.size;
-  if (e.lastHp != null && e.hp < e.lastHp) MPMON.q.push([ei, e.kind, Math.round(e.lastHp - e.hp)]); // mes coups : envoyés au meneur
   const hostHp = Math.round(e.maxHp * n.hp / 100); if (hostHp < e.hp || hostHp > e.hp + e.maxHp * 0.3) { e.hp = hostHp; updateEnemyLabel(e); }
   e.lastHp = e.hp;
   const ox = e.pos.x, oz = e.pos.z, k = Math.min(1, dt * 6); e.pos.x += (n.x - e.pos.x) * k + e.kb.x * dt; e.pos.z += (n.z - e.pos.z) * k + e.kb.z * dt; e.kb.multiplyScalar(Math.pow(0.02, dt));
   const mvx = e.pos.x - ox, mvz = e.pos.z - oz, mv = Math.hypot(mvx, mvz) > 0.01; if (mv) e.g.rotation.y = Math.atan2(mvx, mvz);
-  if (n.tgt === MP.me && S.hp > 0) { const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz); e.g.rotation.y = Math.atan2(dx, dz);
-    if (d < reach + 0.6 && e.cd <= 0) { e.cd = 1.2; if (e.blind > 0 && Math.random() < 0.5) dmgNum(player.pos, 'raté', '#e0b060', 2.4); else hurtPlayer(e.dmg, e); e.lunge = 0.2; } }
+  if (n.tgt && S.hp > 0) { const dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz); e.g.rotation.y = Math.atan2(dx, dz);
+    if (d < reach + 0.6 && e.cd <= 0) { e.cd = 1.2; e.lunge = 0.2; } } /* spectateur : le monstre attaque le joueur observé (les dégâts sont comptés chez lui) */
   return mv;
 }
 function mpSyncRemotes() {
@@ -6129,8 +6143,7 @@ function mpFxIn(id, d) {
     const delay = (ATK_DUR[R.st] || 0.3) * (ATK_HIT[R.st] || 0.4) * 1000;
     setTimeout(() => { if (MP.remotes.get(id) !== R) return; const nr = Math.hypot(R.x - player.pos.x, R.z - player.pos.z) < 30; mpAsRemote(R, d, () => mpAtkFx(w, d, nr)); }, delay);
   } else if (d.k === 'brk') { mpBreakIn(d);
-  } else if (d.k === 'mhit') { // coups d'un autre joueur sur les monstres : le meneur les applique (ils ne lui rapportent rien)
-    if (MPMON.host && Array.isArray(d.h)) d.h.forEach(([i, k, dmg]) => { const e = enemies[i]; if (!e || e.kind !== k || e.dead) return; e.hp -= Math.max(0, +dmg || 0); e.flash = 0.15; e.aggro = true; if (e.hp <= 0) enemySilentDeath(e, e.spawned ? 1e9 : 12); else updateEnemyLabel(e); });
+  } else if (d.k === 'mhit') { /* 2.152 : chacun a ses monstres, les coups des autres joueurs ne les touchent plus */
   } else if (d.k === 'sp') {
     R.trot = d.r; R.rot = d.r; R.st = 'staff'; R.atkT = 0;
     if (near) sfx('special', 0.1);
@@ -10487,6 +10500,7 @@ function specGuestLive(lv) {
   else ms.forEach(m => { if (m.i > SPEC.msgId) { SPEC.msgId = m.i; if (m.kind === 'toast') toast(m.text, m.color || undefined); else log(m.text, m.color || undefined); } });
   if (st.w && WORLDS[st.w] && st.w !== worldId && !voyage && !SPEC.trav) { SPEC.trav = true; travel(st.w, 'center', 'Vers ' + SPEC.pseudo, () => { player.pos.set(st.x, 0, st.z); }, 'portal'); setTimeout(() => { SPEC.trav = false; specGuestLook(); }, 3000); }
   else if (first) player.pos.set(st.x, 0, st.z);
+  mpMonRole(); /* 2.152 : ses monstres */
 }
 // chaque image : on glisse vers sa position, on reprend sa vue, ses fenêtres, sa vie et son mana
 function specGuestFrame(dt) {
@@ -10517,6 +10531,7 @@ function specStart(pseudo, id) {
 function specStop(silent) {
   if (!SPEC.on) return; SPEC.on = false; SPEC_ON = false; if (SPEC.timer) clearInterval(SPEC.timer); SPEC.timer = null; if (SPEC.loadTimer) clearInterval(SPEC.loadTimer); SPEC.loadTimer = null; if (SPEC.watchTimer) clearInterval(SPEC.watchTimer); SPEC.watchTimer = null; SPEC.mvLast = null; clearTimeout(SPEC.rf1); clearTimeout(SPEC.rf2);
   const wasGuest = SPEC.guest; SPEC.guest = null; SPEC.live = null; specWait('');
+  enemies.forEach(e => { e.net = null; if (e.specHid) { e.specHid = false; if (!e.dead) { e.g.visible = true; if (e.label) e.label.el.style.display = ''; } } }); MPMON.host = true; /* 2.152 : on retrouve nos monstres */
   if (wasGuest) api('POST', `/admin/guests/${wasGuest}/watch`, {stop: true}).catch(() => {});
   if (SPEC.mine) { S = SPEC.mine; SPEC.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (SPEC.minePseudo) $('#pname').textContent = SPEC.minePseudo; }
   { if (wasGuest && player.riding) setRiding(false); const r0 = running; running = false; try { outfitKey = null; armorShown = null; applyOutfit(wornFor(W)); applyArmor(); equip(); } finally { running = r0; } try { applyProfileAvatar(); } catch (e) {} } // 2.74 : on reprend NOTRE apparence (tenue, couleurs, armure, arme), pour un compte comme pour un invité
@@ -10811,7 +10826,6 @@ function runCommand(raw) {
     if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; }
     const all = c === '/kill@a', ev = {world: all ? 'all' : worldId, what: all ? 'kill_players' : 'kill_monsters', n: 1, x: 0, z: 0, seed: Math.floor(Math.random() * 1e9), at: srvNow()};
     if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: 1, x: 0, z: 0, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); else log('Pas envoyé aux autres joueurs : ' + apiError(r.data), '#ff9a8b'); }).catch(() => {});
-    if (!all && !MPMON.host && MP.on) MPMON.q.push(...enemies.map((e, i) => e.dead || e.def.boss || e.released ? null : [i, e.kind, Math.ceil(e.hp) + 1]).filter(Boolean)); // le meneur les tue aussi
     applySpawn(ev); return; }
   else if (c === '/spawn' || c === '/apparaitre') { if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; } const w = norm(rest).split(' ').filter(Boolean); if (!w.length) { openPanel('spawn'); return; } const nn = +w[w.length - 1] > 0 ? Math.round(+w.pop()) : 1, gold = w.length > 1 && /^dores?$/.test(w[w.length - 1]) ? !!w.pop() : false, q2 = w.join(' '), fx = SPAWN_FX.concat(SPAWN_SEA, SPAWN_MERCH, SPAWN_NPCF.map(f => [f[0], f[1]])).find(([k, nm]) => k === q2 || k === 'pnjm:' + q2 || k === 'pnjf:' + q2 || norm(nm).includes(q2)), mk = Object.keys(ENEMIES).find(k => k === q2 || norm(ENEMIES[k].name) === q2) || Object.keys(ENEMIES).find(k => norm(ENEMIES[k].name).includes(q2)), pn = VILLAGE_HOUSES.find(hs => hs.npc && norm(hs.owner).includes(q2)), orq = Object.keys(ORES).find(k => k === q2 || norm(ORES[k].name).includes(q2)), k2 = fx ? fx[0] : mk ? 'm:' + mk : pn ? 'pnj:' + pn.key : orq ? 'ore:' + orq : null; if (!k2) { log('Rien à faire apparaître avec ce nom : ' + q2, '#ff9a8b'); return; } adminSpawn(gold && k2.startsWith('m:') ? 'g' + k2 : k2, nn); return; }
   else if (c === '/saison' || c === '/saisons') { const k = norm(rest).split(' ')[0]; if (!k) { openPanel('meteo'); return; } if (k === 'auto' || k === 'automatique') { setSeason(null); } else { const f = SEASONS.find(x => norm(x[0]) === k || norm(x[2]) === k || norm(x[0]).startsWith(k)); if (!f) { log('Saisons : printemps, ete, automne, hiver, auto', '#ff9a8b'); return; } setSeason(f[0]); } if (panelOpen === 'cmds' || panelOpen === 'meteo') renderPanel(); return; }
@@ -13991,7 +14005,7 @@ function update(dt) {
     for (const e of enemies) if (!e.dead && !D.hit.has(e) && e.pos.distanceTo(player.pos) < 2 + 0.6 * e.def.size) { D.hit.add(e); spHit(e, D.dmg, D.fx, D.dir); }
     if (D.t <= 0) player.dash = null;
   }
-  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); saiyanTick(dt);
+  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); lvlFxTick(dt); saiyanTick(dt);
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
@@ -14076,7 +14090,9 @@ function update(dt) {
   // monstres
   for (let ei = 0; ei < enemies.length; ei++) { const e = enemies[ei];
     e.t += dt;
-    const nc = !MPMON.host && e.net && performance.now() - e.net.at < 4000 && !e.def.boss && !e.released; // suivi du meneur
+    const nc = !MPMON.host && e.net && performance.now() - e.net.at < 4000 && !e.def.boss && !e.released; // suivi du joueur observé
+    if (SPEC_ON && !nc && !e.def.boss && !e.released) { if (!e.specHid) { e.specHid = true; e.g.visible = false; if (e.label) e.label.el.style.display = 'none'; } continue; } /* 2.152 : un monstre qu'il n'a pas : caché */
+    if (e.specHid) { e.specHid = false; if (!e.dead) { e.g.visible = true; if (e.label) e.label.el.style.display = ''; } }
     if (nc && e.net.dead && !e.dead) enemySilentDeath(e, 1e9);
     if (nc && !e.net.dead && e.dead && !(e.deathT > 0)) { e.pos.set(e.net.x, 0, e.net.z); e.home.copy(e.pos); resetEnemy(e); e.g.visible = true; e.g.rotation.z = 0; e.g.scale.setScalar(e.def.size); e.label.el.style.display = ''; updateEnemyLabel(e); e.lastHp = e.hp; }
     if (e.dead) {
@@ -14093,10 +14109,9 @@ function update(dt) {
     if (e.burn > 0) { e.burn -= dt; if (Math.floor(e.t * 2) !== Math.floor((e.t - dt) * 2)) { const b = Math.max(1, Math.round(e.maxHp * (e.def.boss ? 0.003 : 0.03))); e.hp -= b; dmgNum(e.pos, b, '#ff8a3d', e.def.h * e.def.size * 0.5); if (e.hp <= 0) { killEnemy(e); continue; } updateEnemyLabel(e); } }
     e.slow -= dt; e.root -= dt; e.cd -= dt; e.blind = (e.blind || 0) - dt;
     let mvN = false; if (nc) mvN = mpMonFollow(e, ei, dt); else e.lastHp = null;
-    // le meneur : chaque monstre vise le joueur le plus proche (lui ou un autre joueur du même monde)
+    /* 2.152 : chaque monstre ne vise que son propre joueur */
     let tx = player.pos.x, tz = player.pos.z, tid = MP.me || 0;
-    if (!nc && MPMON.host && MP.on && MP.remotes && MP.remotes.size && !e.def.boss) { let bd = Math.hypot(tx - e.pos.x, tz - e.pos.z); MP.remotes.forEach((R2, id) => { const dd = Math.hypot(R2.x - e.pos.x, R2.z - e.pos.z); if (dd < bd && !(R2.p && R2.p.hp <= 0)) { bd = dd; tx = R2.x; tz = R2.z; tid = id; } }); }
-    e.tgt = e.aggro ? tid : 0;
+    e.tgt = e.aggro ? (tid || 1) : 0;
     const dx = tx - e.pos.x, dz = tz - e.pos.z, d = nc ? 99 : Math.hypot(dx, dz);
     if (d < (e.def.boss ? 18 : 9) && !e.tame && !invisOn() && !SPEC.on) e.aggro = true;
     if (d > (e.def.boss ? 40 : 22) || invisOn() || SPEC.on) e.aggro = false;
@@ -14684,6 +14699,7 @@ function guestLive() {
   if (!ONLINE || account || GEDIT || !running || !S) { guestLiveStop(); return; }
   if (GL.busy) return; GL.busy = true;
   const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || '', msgs: GL.msgs};
+  { const mon = mpMonSnapshot(true); if (mon && mon.length) st.mon = mon; }
   const body = {key: guestId(), st}, t = S._t || 0;
   if (t !== GL.t && Date.now() - GL.saveAt > 1500) body.save = S; // 2.71 : sa partie remonte au roi dès qu'elle change
   fetch('/api/guest/live', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify(body)})
@@ -15101,6 +15117,38 @@ function musicTick() {
   if (k - MUS.step > 64 || MUS.step * spb > now + 1) k = Math.ceil((now + 0.02) / spb); /* horloge corrigée : on se recale */
   for (; k * spb < now + 0.25; k++) scheduleStep(st, k, ac + (k * spb - now));
   MUS.step = k;
+}
+/* 2.152 : petite animation de 3 secondes quand on monte de niveau (quelle que soit la façon : combat, quête, commande…) :
+   un grand « NIVEAU 42 ! » avec des rayons dorés, et autour du personnage un anneau de lumière, une colonne dorée et des étincelles qui montent. */
+const LVFX = {S: null, lvl: 0, t: -1, g: null, ring: null, beam: null, sp: []};
+function lvlFxTick(dt) {
+  if (!S) return;
+  if (LVFX.S !== S) { LVFX.S = S; LVFX.lvl = S.level; } /* autre partie (connexion, spectateur) : pas d'animation */
+  else if (S.level > LVFX.lvl) { const from = LVFX.lvl; LVFX.lvl = S.level; if (running && !SPEC_ON) lvlFxStart(from, S.level); }
+  else if (S.level < LVFX.lvl) LVFX.lvl = S.level;
+  if (LVFX.t < 0 || !LVFX.g) return;
+  LVFX.t += dt; const t = LVFX.t, g = LVFX.g;
+  g.position.copy(playerGroup.position);
+  const r = Math.min(1, t / 0.7); LVFX.ring.scale.setScalar(0.4 + r * 3.2); LVFX.ring.material.opacity = 0.9 * (1 - r);
+  LVFX.ring2.scale.setScalar(0.6 + ((t * 1.4) % 1) * 1.6); LVFX.ring2.material.opacity = t < 2.4 ? 0.6 * (1 - ((t * 1.4) % 1)) : 0;
+  const b = t < 0.3 ? t / 0.3 : t > 2.2 ? Math.max(0, 1 - (t - 2.2) / 0.8) : 1; LVFX.beam.material.opacity = 0.42 * b; LVFX.beam.scale.set(0.6 + b * 0.5, 1, 0.6 + b * 0.5); LVFX.beam.rotation.y += dt * 2;
+  LVFX.sp.forEach(p => { const a = p.a + t * p.w, h = ((p.y0 + t * p.v) % 4.2); p.m.position.set(Math.cos(a) * p.r, h, Math.sin(a) * p.r); p.m.material.opacity = (t < 2.5 ? 1 : Math.max(0, 1 - (t - 2.5) / 0.5)) * Math.min(1, (4.2 - h) / 1.2); p.m.rotation.y += dt * 4; });
+  if (t >= 3) lvlFxClear();
+}
+function lvlFxClear() { if (LVFX.g) { scene.remove(LVFX.g); LVFX.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } LVFX.g = null; LVFX.sp = []; LVFX.t = -1; }
+function lvlFxStart(from, to) {
+  lvlFxClear();
+  const g = new THREE.Group(), add = (geo, col, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide})); g.add(m); return m; };
+  LVFX.ring = add(new THREE.RingGeometry(0.75, 1, 48), 0xffe27a, 0.9); LVFX.ring.rotation.x = -Math.PI / 2; LVFX.ring.position.y = 0.08;
+  LVFX.ring2 = add(new THREE.RingGeometry(0.85, 1, 40), 0xfff3b0, 0.6); LVFX.ring2.rotation.x = -Math.PI / 2; LVFX.ring2.position.y = 0.1;
+  LVFX.beam = add(new THREE.CylinderGeometry(0.9, 1.1, 7, 24, 1, true), 0xffd34d, 0); LVFX.beam.position.y = 3.5;
+  LVFX.sp = []; const sg = new THREE.OctahedronGeometry(0.09);
+  for (let i = 0; i < 26; i++) { const m = add(sg.clone(), [0xffe27a, 0xffffff, 0x9ff0ff][i % 3], 1); LVFX.sp.push({m, a: Math.random() * 7, w: 1.5 + Math.random() * 2, r: 0.5 + Math.random() * 0.9, y0: Math.random() * 4, v: 1.4 + Math.random() * 1.6}); }
+  g.renderOrder = 5; scene.add(g); LVFX.g = g; LVFX.t = 0;
+  const old = document.getElementById('lvlFx'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'lvlFx'; const n = to - from;
+  el.innerHTML = `<div class="rays"></div><div class="lv1">NIVEAU ${fmt(to)} !</div><div class="lv2">${n > 1 ? `+${fmt(n)} niveaux · ` : ''}vie et mana au maximum</div>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3050); /* le son « niveau » est joué par audioWatch */
 }
 /* ---------- suivi de ce que fait le joueur (argent, niveau, vie, montures) ---------- */
 const auWatch = {gold: null, level: null, hp: null, mounts: null, stepT: 0};
