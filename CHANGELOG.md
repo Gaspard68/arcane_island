@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.134.0](https://github.com/greggythefly/arcane_island/compare/v2.133.0...v2.134.0) (2026-11-26)
+
+### Nouveautés
+
+* l'Arène de Marbre devient un colisée en ruines très en désordre (gravats, colonnes et statues renversées, arches effondrées, armes, chars, feux, fumée, blocs qui flottent) ([920d2ba](https://github.com/greggythefly/arcane_island/commit/920d2ba4a62a90f502ce9f37ce6c8af8d914ec8a))
+
 ## [2.133.0](https://github.com/greggythefly/arcane_island/compare/v2.132.0...v2.133.0) (2026-11-26)
 
 ### Nouveautés
