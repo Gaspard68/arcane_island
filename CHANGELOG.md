@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.146.0](https://github.com/greggythefly/arcane_island/compare/v2.145.0...v2.146.0) (2026-11-26)
+
+### Nouveautés
+
+* le menu d'apparition propose les PNJ du jeu avec leur fonction (Vieux Sage, Enchanteresse, quêtes, écurie, tenues, capitaine, arène, marché, Sanctuaire, défis, carnet, compagnons) ([a88350a](https://github.com/greggythefly/arcane_island/commit/a88350a73e2e100ffce37abb75ea3fb6d511dbf6))
+
 ## [2.145.0](https://github.com/greggythefly/arcane_island/compare/v2.144.0...v2.145.0) (2026-11-26)
 
 ### Nouveautés
