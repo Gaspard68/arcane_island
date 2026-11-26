@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.162.0](https://github.com/greggythefly/arcane_island/compare/v2.161.2...v2.162.0) (2026-11-26)
+
+### Nouveautés
+
+* le boss géant revient toutes les 2 heures, toujours aux mêmes heures (0 h, 2 h, 4 h… heure de Paris), et donne 10 000 $ à chaque joueur qui l'a combattu ([0c36482](https://github.com/greggythefly/arcane_island/commit/0c36482b94a7a38d91cecb112a31d5166e8987a5))
+
 ## [2.161.2](https://github.com/greggythefly/arcane_island/compare/v2.161.1...v2.161.2) (2026-11-26)
 
 ### Corrections
