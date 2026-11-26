@@ -4467,7 +4467,7 @@ function wxTornadoTick(dts, env) {
     if (d < 2.6 && !player.dying) { T.caught = true; T.cy = 1; T.ca = Math.atan2(dz, dx); T.hurtAcc = 0; sfx('swish', 0.4); updateFlyBtn(); toast(canFlyNow() ? '🌪️ Tu es pris dans la tornade ! Envole-toi (F ou ✈) pour t’échapper' : '🌪️ Tu es pris dans la tornade ! Attends qu’elle disparaisse… (ou monte un dragon pour t’envoler)', '#ff9a8b'); } }
   // monstres soulevés, arbres secoués
   T.mAcc = (T.mAcc || 0) + dts; const mTick = T.mAcc >= 1; if (mTick) T.mAcc -= 1;
-  for (const e of enemies) { if (e.dead || e.def.boss) continue; const ex = e.pos.x - T.x, ez = e.pos.z - T.z, ed = Math.hypot(ex, ez); if (ed < 3 && mTick) wxHurtEnemy(e, 1); if (ed < 7) { e.kb.set(-ez / (ed || 1) * 6, 0, ex / (ed || 1) * 6); if (ed < 3 && !(e.lift > 0)) e.lift = 0.6; } }
+  for (const e of enemies) { if (e.dead || e.def.boss) continue; const ex = e.pos.x - T.x, ez = e.pos.z - T.z, ed = Math.hypot(ex, ez); if (ed < 3 && mTick) wxHurtEnemy(e, 1); if (ed < 7) { e.kb.set(-ez / (ed || 1) * 6, 0, ex / (ed || 1) * 6); if (ed < 3 && !(e.lift > 0)) { e.liftMax = e.lift = 2.6 + Math.random() * 0.8; e.liftH = 11 + Math.random() * 7; } /* 2.142 : emportés très haut dans l'entonnoir, puis ils retombent */ } }
   // arbres et rochers : secoués quand elle approche, arrachés et emportés quand elle passe dessus (6 au plus)
   T.carried = T.carried || [];
   for (const h of harvest) { if ((h.kind !== 'bois' && h.kind !== 'pierre') || h.carried || !h.obj || !h.obj.parent || h.obj.visible === false || h.respawn > 0) continue;
@@ -13794,7 +13794,7 @@ function update(dt) {
     let sp = e.def.speed * (e.slow > 0 ? 0.4 : 1) * (e.root > 0 ? 0 : 1);
     if (!nc) { e.pos.x += (vx * sp + e.kb.x) * dt; e.pos.z += (vz * sp + e.kb.z) * dt; e.kb.multiplyScalar(Math.pow(0.02, dt)); }
     const ed = Math.hypot(e.pos.x, e.pos.z), eL = edgeAt(e.pos.x, e.pos.z) - 1.5; if (ed > eL) { e.pos.x *= eL / ed; e.pos.z *= eL / ed; }
-    if (e.lift > 0) { e.lift -= dt; e.pos.y = hAt(e.pos.x, e.pos.z) + Math.sin((0.6 - e.lift) / 0.6 * Math.PI) * 2.5; } else e.pos.y = hAt(e.pos.x, e.pos.z);
+    if (e.lift > 0) { e.lift -= dt; const lm = e.liftMax || 0.6, u = Math.min(1, (lm - e.lift) / lm); e.pos.y = hAt(e.pos.x, e.pos.z) + Math.sin(u * Math.PI) * (e.liftH || 2.5); if (e.liftH) e.g.rotation.y += dt * 9 * Math.sin(u * Math.PI); /* il tourne dans la tornade */ if (e.lift <= 0) e.liftMax = e.liftH = 0; } else e.pos.y = hAt(e.pos.x, e.pos.z);
     e.anim(e.t, mv);
     if (e.flash > 0) { e.flash -= dt; const s = e.def.size * (1 + e.flash * 0.8); e.g.scale.set(s, e.def.size * (1 - e.flash * 0.5), s); if (e.mats) { const k = Math.max(0, e.flash) * 5; e.mats.forEach(m => m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.15, m.userData.baseE.b + k * 0.15)); e.flashOn = true; } }
     else { e.g.scale.setScalar(e.def.size); if (e.flashOn) { e.mats.forEach(m => m.emissive.copy(m.userData.baseE)); e.flashOn = false; } }
