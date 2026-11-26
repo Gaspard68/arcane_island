@@ -4198,6 +4198,11 @@ function wxTick(dt) {
   // grêle : les grêlons rebondissent sur le sol, crépitent, et blanchissent un peu le sol
   if (c.hail > 0.1) { const nb = c.hail * 40 * dts + Math.random();
     for (let i = 0; i < nb; i++) { const x = px + (Math.random() - 0.5) * 28, z = pz + (Math.random() - 0.5) * 22; if (Math.hypot(x, z) < edgeAt(x, z) + 3) wxKick(x, groundAt(x, z) + 0.05, z, 0xeef6ff, 1, 2.6, 0.7, 14); }
+    // la grêle fait mal : 1 PV par seconde, sauf à l'abri sous un arbre (ou dans une maison, où il n'y a pas de météo)
+    if (c.hail > 0.3 && S && S.hp > 0 && !player.dying && !voyage && !panelOpen && !mgOpen && !godOn() && !(W && W.depart)) {
+      const abri = harvest.some(h => h.kind === 'bois' && !(h.respawn > 0) && h.obj && h.obj.visible !== false && Math.hypot(h.pos.x - px, h.pos.z - pz) < h.r0 * 2.6 + 0.3);
+      if (abri) WX.hailAcc = 0; else { WX.hailAcc = (WX.hailAcc || 0) + dts; if (!WX.hailTip) { WX.hailTip = true; toast('🧊 La grêle fait mal ! Abrite-toi sous un arbre ou dans une maison', '#ff9a8b'); }
+        while (WX.hailAcc >= 1) { WX.hailAcc -= 1; S.hp -= 1; sfx('hurt', 0.3); player.hurtFlash = 0.15; dmgNum(player.pos, '-1', '#9fd8ff', 2.4); if (S.hp <= 0) { S.hp = 0; die(); break; } } } }
     wxSnd('hail', 0.55, dts); if (env === 'air') A.snow = Math.min(Math.max(A.snow, 0.35), A.snow + dts * c.hail / 200); }
   // bruitages d'ambiance
   if (c.snow > 0.4) wxSnd('windHowl', 4.5, dts);
