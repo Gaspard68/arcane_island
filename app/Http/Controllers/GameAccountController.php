@@ -151,6 +151,7 @@ class GameAccountController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();
+        WeatherController::clearFor($request->user()); // la météo choisie par cet admin s'arrête
 
         return response()->json(['ok' => true]);
     }
