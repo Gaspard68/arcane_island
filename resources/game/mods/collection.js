@@ -563,4 +563,8 @@
     ['🃏 +100 cartes', '/cartes100', true], ['🎄 Forcer Noël', '/fete noel', true], ['🎃 Forcer Halloween', '/fete halloween', true], ['🚫 Aucune fête', '/fete aucune', true], ['📅 Fête selon la date', '/fete auto', true], ['🍬 +50 jetons de fête', '/jetons50', true], ['📜 Refaire le quiz', '/quizreset', true], ['🐾 Gagner le combat', '/pbgagne', true]
   );
   TUTO_EXTRA.push({t: '🃏 Collections et défis', d: 'Achète des paquets de cartes (/album), donne des objets rares au Musée de Havrebrume (/musee), réponds au Quiz du Sage (/quiz) et fais combattre ton compagnon (/combatcompagnon). Tes grands exploits deviennent des trophées dans ton salon !'});
+
+  /* 2.167 : les admins peuvent offrir des cartes à collectionner et des jetons de fête (panneau Donner) */
+  GIFT_KINDS.card = {label: '🃏 Carte à collectionner', max: 20, list: () => cards().map(x => [x.k, (ENEMIES[x.k] ? ENEMIES[x.k].name : x.k)]), name: k => '🃏 ' + (ENEMIES[k] ? ENEMIES[k].name : k), give: (k, n) => { const c = C(); c.cards[k] = (c.cards[k] || 0) + n; }};
+  GIFT_KINDS.token = {label: '🎟️ Jetons de fête', max: 100, list: () => Object.entries(FETES).map(([k, f]) => [k, f.tokIco + ' ' + f.tok + ' (' + f.name + ')']), name: k => FETES[k] ? FETES[k].tokIco + ' ' + FETES[k].name : k, give: (k, n) => { if (!FETES[k]) return; const c = C(); c.tok = c.tok || {}; c.tok[k] = (c.tok[k] || 0) + n; }};
 })();

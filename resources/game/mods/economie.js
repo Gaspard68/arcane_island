@@ -308,4 +308,7 @@
   CMD_EXTRA.push(['Banque', '/banque', false], ['Restaurant', '/restaurant', false], ['Élevage de montures', '/elevage', false], ['Gemmes', '/gemmes', false], ['Métier de mineur', '/mineur', false], ['Teintures', '/teintures', false]);
   CMD_EXTRA.push(['Banque : +1 jour d’intérêts', '/banquejour', true], ['Restaurant : clients + légumes', '/restook', true], ['Élevage fini tout de suite', '/elevageok', true], ['+3 de chaque gemme', '/gemmestout', true], ['Mineur niveau 50', '/mineur50', true], ['Toutes les teintures', '/teinturestout', true]);
   TUTO_EXTRA.push({t: '💰 Fais fructifier ton argent', d: 'Dépose ton argent à la banque (/banque), cuisine au restaurant de l’Île du Commerce (/restaurant) et monte ton métier de mineur (/mineur) pour gagner plus !'});
+
+  /* 2.167 : les admins peuvent offrir des gemmes (panneau Donner) */
+  GIFT_KINDS.gem = {label: '💎 Gemme', max: 50, list: () => Object.entries(GEMS).map(([k, g]) => [k, g.ico + ' ' + g.name]), name: k => GEMS[k] ? GEMS[k].name : k, give: (k, n) => { if (!GEMS[k]) return; const G = gm(); G.stock[k] = (G.stock[k] || 0) + n; }};
 })();
