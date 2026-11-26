@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.142.0](https://github.com/greggythefly/arcane_island/compare/v2.141.0...v2.142.0) (2026-11-26)
+
+### Nouveautés
+
+* les monstres pris dans une tornade sont emportés beaucoup plus haut (11 à 18 m) en tournant, puis retombent ([7d23e45](https://github.com/greggythefly/arcane_island/commit/7d23e45891a821abe4a093f5a242fd10cee96e27))
+
 ## [2.141.0](https://github.com/greggythefly/arcane_island/compare/v2.140.0...v2.141.0) (2026-11-26)
 
 ### Nouveautés
