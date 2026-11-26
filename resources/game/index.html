@@ -3726,18 +3726,18 @@ function nightTick(dt) {
    En automatique, le temps change toutes les 6 minutes selon le climat du monde, le même pour tous les joueurs.
    Boutons : clic sur l'horloge (panneau Météo), panneau Commandes ou /meteo. Pas de météo dans les intérieurs. */
 const WX_ENV = {
-  air: {key: 'weather', list: [['auto', '🔄', 'Automatique'], ['soleil', '☀️', 'Soleil'], ['nuages', '☁️', 'Nuageux'], ['pluie', '🌧️', 'Pluie'], ['orage', '⛈️', 'Orage'], ['neige', '🌨️', 'Neige'], ['brouillard', '🌫️', 'Brouillard']]},
+  air: {key: 'weather', list: [['auto', '🔄', 'Automatique'], ['soleil', '☀️', 'Soleil'], ['nuages', '☁️', 'Nuageux'], ['pluie', '🌧️', 'Pluie'], ['orage', '⛈️', 'Orage'], ['tornade', '🌪️', 'Tornade'], ['neige', '🌨️', 'Neige'], ['brouillard', '🌫️', 'Brouillard']]},
   eau: {key: 'weatherEau', list: [['auto', '🔄', 'Automatique'], ['calme', '🐠', 'Eau calme'], ['courant', '🌊', 'Courant'], ['trouble', '🟤', 'Eau trouble'], ['tempete_mer', '🌀', 'Tempête sous-marine'], ['neige_marine', '❄️', 'Neige marine']]},
   espace: {key: 'weatherEspace', list: [['auto', '🔄', 'Automatique'], ['calme_espace', '✨', 'Calme'], ['meteores', '☄️', 'Pluie de météores'], ['tempete_solaire', '🌞', 'Tempête solaire'], ['poussiere', '🌫️', 'Poussière cosmique'], ['etoiles_filantes', '🌠', 'Étoiles filantes']]}
 };
 // intensités : cov couverture, rain pluie, snow neige, fog brouillard, storm éclairs, wind vent, ms neige marine, bub bulles, cur courant,
 // murk eau trouble, rumb grondements, met météores (impacts), shoot étoiles filantes, sol tempête solaire, dust poussière, silt vase qui se dépose
 const WX_COMBOS = {air: ['neige+brouillard', 'soleil+pluie', 'orage+brouillard', 'soleil+neige', 'pluie+neige'], eau: ['courant+trouble', 'neige_marine+courant', 'tempete_mer+trouble'], espace: ['meteores+poussiere', 'tempete_solaire+etoiles_filantes', 'meteores+tempete_solaire']};
-const WX_F = ['cov', 'rain', 'snow', 'fog', 'storm', 'wind', 'ms', 'bub', 'cur', 'murk', 'rumb', 'met', 'shoot', 'sol', 'dust', 'silt'];
+const WX_F = ['cov', 'rain', 'snow', 'fog', 'storm', 'wind', 'ms', 'bub', 'cur', 'murk', 'rumb', 'met', 'shoot', 'sol', 'dust', 'silt', 'tor']; // tor : tornades
 const WX_P = {
-  soleil: {wind: 0.2}, nuages: {cov: 0.6, fog: 0.1, wind: 0.4}, pluie: {cov: 0.85, rain: 1, fog: 0.25, wind: 0.6}, orage: {cov: 1, rain: 1.6, fog: 0.35, storm: 1, wind: 1},
+  soleil: {wind: 0.2}, nuages: {cov: 0.6, fog: 0.1, wind: 0.4}, pluie: {cov: 0.85, rain: 1, fog: 0.25, wind: 0.6}, orage: {cov: 1, rain: 1.6, fog: 0.35, storm: 1, wind: 1, tor: 0.35}, tornade: {cov: 1, rain: 1.2, fog: 0.3, storm: 1, wind: 1.5, tor: 1},
   neige: {cov: 0.7, snow: 1, fog: 0.3, wind: 0.35}, brouillard: {cov: 0.45, fog: 1, wind: 0.1},
-  calme: {ms: 0.25, bub: 0.3, cur: 0.1}, courant: {ms: 0.5, bub: 0.6, cur: 1}, trouble: {murk: 1, ms: 0.8, cur: 0.3, silt: 1}, tempete_mer: {cov: 0.55, murk: 0.5, cur: 1.8, ms: 0.6, bub: 1, rumb: 1}, neige_marine: {ms: 1.6, cur: 0.15, silt: 0.5},
+  calme: {ms: 0.25, bub: 0.3, cur: 0.1}, courant: {ms: 0.5, bub: 0.6, cur: 1}, trouble: {murk: 1, ms: 0.8, cur: 0.3, silt: 1}, tempete_mer: {cov: 0.55, murk: 0.5, cur: 1.8, ms: 0.6, bub: 1, rumb: 1, tor: 0.4}, neige_marine: {ms: 1.6, cur: 0.15, silt: 0.5},
   calme_espace: {}, meteores: {met: 1, shoot: 0.3}, tempete_solaire: {sol: 1, shoot: 0.2}, poussiere: {dust: 1}, etoiles_filantes: {shoot: 1}
 };
 const WX_ZERO = () => Object.fromEntries(WX_F.map(k => [k, 0]));
@@ -3945,10 +3945,52 @@ function setSeason(k) {
 // pas de saisons dans les déserts, les volcans, sous l'eau, dans l'espace ni dans les intérieurs
 function wxSeasonal() { if (wxEnv() !== 'air') return false; if (WX.seaW === worldId) return WX.seaOK; const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''); WX.seaW = worldId; return (WX.seaOK = !(/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k) || T.lava || /volcan|lave|enfer|cendre/.test(k))); }
 const seasonIdx2 = () => Math.floor(((seasonTarget() % 4) + 4) % 4);
+/* tornades pendant les tempêtes : un entonnoir de vent qui tourne et se balade sur l'île, soulève la poussière et les débris,
+   aspire le joueur (il tourne autour et peut être soulevé), fait voler les monstres et secoue les arbres. Sous l'eau : un tourbillon de sable. */
+function wxMakeTornado(env) {
+  const px = player.pos.x, pz = player.pos.z; let x = 0, z = 0;
+  for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, d = 22 + Math.random() * 18; x = px + Math.cos(a) * d; z = pz + Math.sin(a) * d; if (Math.hypot(x, z) < edgeAt(x, z) - 4) break; }
+  const g = new THREE.Group(), segs = [], water = env === 'eau', col = water ? 0x9fc8c0 : 0x8a8f98, H = 30, N = 12;
+  for (let i = 0; i < N; i++) { const y0 = i / N * H, r0 = 0.9 + Math.pow(i / N, 1.6) * 9, r1 = 0.9 + Math.pow((i + 1) / N, 1.6) * 9;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H / N + 0.2, 14, 1, true), new THREE.MeshLambertMaterial({color: col, transparent: true, opacity: 0.5 - i * 0.015, side: THREE.DoubleSide, depthWrite: false, flatShading: true}));
+    m.position.y = y0 + H / N / 2; g.add(m); segs.push(m); }
+  const DN = HQ() ? 220 : 110, dp = new Float32Array(DN * 3), dc = new Float32Array(DN * 3), dg = new THREE.BufferGeometry(), deb = [], cc = new THREE.Color();
+  const cols = water ? [0xd9c9a0, 0xb8e0d8, 0xffffff] : [0x7a5a3a, 0x5a8a3a, 0x9a9aa6, 0xc8a46a];
+  for (let i = 0; i < DN; i++) { cc.set(cols[i % cols.length]); dc[i * 3] = cc.r; dc[i * 3 + 1] = cc.g; dc[i * 3 + 2] = cc.b; deb.push({a: Math.random() * 6.28, h: Math.random() * H * 0.8, s: 2 + Math.random() * 3}); }
+  dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.BufferAttribute(dc, 3));
+  const pts = new THREE.Points(dg, new THREE.PointsMaterial({size: 0.35, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false})); pts.frustumCulled = false; g.add(pts);
+  g.position.set(x, hAt(x, z), z); g.scale.setScalar(0.01); g.userData.noRelief = true; worldGroup.add(g);
+  WX.tor = {g, segs, pts, dg, dp, deb, H, x, z, va: Math.random() * Math.PI * 2, life: 45 + Math.random() * 25, age: 0};
+  toast(water ? '🌀 Un tourbillon se forme au fond de la mer !' : '🌪️ Une tornade approche ! Éloigne-toi…', '#ff9a8b'); sfx('windHowl', 0.5);
+}
+function wxTornadoTick(dts, env) {
+  const T = WX.tor, g = T.g; if (!g.parent || g.parent !== worldGroup) { WX.tor = null; return; }
+  T.age += dts; const k = Math.min(1, T.age / 4, Math.max(0, (T.life - T.age) / 4)); g.scale.setScalar(Math.max(0.01, k));
+  if (T.age >= T.life) { worldGroup.remove(g); WX.tor = null; return; }
+  // déplacement : marche au hasard, reste sur l'île
+  T.va += (Math.random() - 0.5) * dts * 1.2; let vx = Math.cos(T.va) * 3.2, vz = Math.sin(T.va) * 3.2;
+  const d0 = Math.hypot(T.x, T.z), e0 = edgeAt(T.x, T.z); if (d0 > e0 - 8) { T.va = Math.atan2(-T.z, -T.x) + (Math.random() - 0.5); vx = -T.x / d0 * 3.2; vz = -T.z / d0 * 3.2; }
+  T.x += vx * dts; T.z += vz * dts; g.position.set(T.x, hAt(T.x, T.z), T.z);
+  // entonnoir qui tourne et ondule
+  T.segs.forEach((m, i) => { m.rotation.y += dts * (6 - i * 0.3); m.position.x = Math.sin(time * 1.3 + i * 0.35) * i * 0.25; m.position.z = Math.cos(time * 1.1 + i * 0.3) * i * 0.2; });
+  T.deb.forEach((q, i) => { q.a += dts * (5 + 3 / (1 + q.h * 0.1)); q.h += dts * q.s; if (q.h > T.H * 0.85) q.h = 0; const r = 1.2 + Math.pow(q.h / T.H, 1.6) * 9 + Math.sin(i) * 0.6; T.dp[i * 3] = Math.cos(q.a) * r; T.dp[i * 3 + 1] = q.h; T.dp[i * 3 + 2] = Math.sin(q.a) * r; });
+  T.dg.attributes.position.needsUpdate = true;
+  if (Math.random() < dts * 25) { const a = Math.random() * 6.28; wxKick(T.x + Math.cos(a) * 2, g.position.y, T.z + Math.sin(a) * 2, env === 'eau' ? 0xd9c9a0 : 0x9a8a6a, 3, 3, 3, 2); } // poussière au pied
+  if (k < 0.3) return;
+  // le joueur est aspiré : il tourne autour, et tout près il est soulevé puis éjecté
+  const dx = player.pos.x - T.x, dz = player.pos.z - T.z, d = Math.hypot(dx, dz);
+  if (d < 11 && !player.soar && !busy()) { const f = (1 - d / 11) * k, nx = dx / (d || 1), nz = dz / (d || 1);
+    player.pos.x += (-nz * 7 - nx * 2.2) * f * dts; player.pos.z += (nx * 7 - nz * 2.2) * f * dts;
+    if (d < 2.6 && (player.vy || 0) === 0) { player.vy = 13; player.pos.x += nx * 1.5; player.pos.z += nz * 1.5; sfx('swish', 0.4); } }
+  // monstres soulevés, arbres secoués
+  for (const e of enemies) { if (e.dead || e.def.boss) continue; const ex = e.pos.x - T.x, ez = e.pos.z - T.z, ed = Math.hypot(ex, ez); if (ed < 7) { e.kb.set(-ez / (ed || 1) * 6, 0, ex / (ed || 1) * 6); if (ed < 3 && !(e.lift > 0)) e.lift = 0.6; } }
+  if (WX.trees) for (const t of WX.trees) { if (t.h.kind === 'bois' && !(t.h.shake > 0) && Math.hypot(t.h.pos.x - T.x, t.h.pos.z - T.z) < 6) t.h.shake = 0.3; }
+  wxSnd('tornado', 2.4, dts);
+}
 function wxSnd(name, every, k) { WX.sndT[name] = (WX.sndT[name] || 0) - k; if (WX.sndT[name] <= 0) { WX.sndT[name] = every * (0.7 + Math.random() * 0.6); sfx(name, 0.5); } }
 function wxTick(dt) {
   const env = wxEnv(), kind = wxKind(), tp = kind ? wxParams(kind) : {}, snap = WX.world !== worldId, c = WX.c;
-  if (snap) { WX.world = worldId; WX.windA = Math.random() * Math.PI * 2; WX.flash = 0; WX.layer = null; WX.leafL = null; WX.puddles = null; WX.trees = null; WX.kst = null; WX.grass = undefined; WX.rbT = 0; WX.rbA = 0; WX.wasRain = false; if (WX.prints) WX.prints.forEach(f => { f.m.visible = false; }); WX.craters = []; { const now0 = performance.now() / 1000, mem = WX.mem || (WX.mem = {}); if (WX.prevW) mem[WX.prevW] = Object.assign({t: now0}, WX.acc); const old = mem[worldId], el = old ? now0 - old.t : 0; for (const k in WX.acc) WX.acc[k] = old ? Math.max(0, old[k] - el / (k === 'snow' ? 60 : 120)) : 0; WX.prevW = worldId; } WX.mets.forEach(m => { scene.remove(m.l); scene.remove(m.head); }); WX.mets = []; }
+  if (snap) { WX.world = worldId; WX.windA = Math.random() * Math.PI * 2; WX.flash = 0; WX.layer = null; WX.leafL = null; WX.puddles = null; WX.trees = null; WX.kst = null; WX.grass = undefined; WX.rbT = 0; WX.rbA = 0; WX.wasRain = false; if (WX.prints) WX.prints.forEach(f => { f.m.visible = false; }); WX.craters = []; { const now0 = performance.now() / 1000, mem = WX.mem || (WX.mem = {}); if (WX.prevW) mem[WX.prevW] = Object.assign({t: now0}, WX.acc); const old = mem[worldId], el = old ? now0 - old.t : 0; for (const k in WX.acc) WX.acc[k] = old ? Math.max(0, old[k] - el / (k === 'snow' ? 60 : 120)) : 0; WX.prevW = worldId; } WX.mets.forEach(m => { scene.remove(m.l); scene.remove(m.head); }); WX.mets = []; WX.tor = null; WX.torT = 6; }
   for (const k of WX_F) { const t = tp[k] || 0; c[k] = snap ? t : c[k] + (t - c[k]) * Math.min(1, dt * 0.35); }
   { const tg = seasonTarget(); if (snap || WX.sea == null) WX.sea = tg; else { let d = ((tg - WX.sea) % 4 + 6) % 4 - 2; WX.sea = (WX.sea + Math.sign(d) * Math.min(Math.abs(d), Math.min(dt, 0.1) * 0.05) + 4) % 4; } } // un changement de saison prend ~20 s
   const px = player.pos.x, pz = player.pos.z, wind = c.wind * 6, wx = Math.cos(WX.windA) * wind, wz = Math.sin(WX.windA) * wind, by = (player.jy || 0), dts = Math.min(dt, 0.1);
@@ -4027,8 +4069,15 @@ function wxTick(dt) {
     if (env === 'air') { if (c.rain > 0.5) WX.wasRain = true; if (WX.wasRain && c.rain < 0.15) { WX.wasRain = false; WX.rbT = 60; } if (c.rain > 0.3 && c.cov < 0.3) WX.rbT = Math.max(WX.rbT || 0, 2); }
     WX.rbT = Math.max(0, (WX.rbT || 0) - rdt);
     { const want = env === 'air' && WX.rbT > 0 && (typeof nightAmount !== 'function' || nightAmount() < 0.5) ? 0.32 * Math.min(1, WX.rbT / 8) : 0; WX.rbA = (WX.rbA || 0) + (want - (WX.rbA || 0)) * Math.min(1, dts * 0.6);
-      if (WX.rbA > 0.005 && !WX.rainbow) { const g = new THREE.Group(); [0xff3b3b, 0xff9a2a, 0xffe14a, 0x5fdc5a, 0x3aa8ff, 0x4a5aff, 0xa45aff].forEach((col, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(56 - i * 1.5, 0.78, 4, 72, Math.PI), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false})); m.renderOrder = 998; g.add(m); }); scene.add(g); WX.rainbow = g; }
-      if (WX.rainbow) { WX.rainbow.visible = WX.rbA > 0.005; if (WX.rainbow.visible) { WX.rainbow.position.copy(camera.localToWorld(new THREE.Vector3(0, -32, -80))); WX.rainbow.quaternion.copy(camera.quaternion); WX.rainbow.children.forEach(m => { m.material.opacity = WX.rbA; }); } } }
+      // arc-en-ciel posé sur l'île : ses deux bouts touchent le sol, il se place devant la caméra et se penche vers elle (vu de haut comme de près)
+      if (WX.rbA > 0.005 && !WX.rainbow) { const g = new THREE.Group(); [0xff3b3b, 0xff9a2a, 0xffe14a, 0x5fdc5a, 0x3aa8ff, 0x4a5aff, 0xa45aff].forEach((col, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1 - i * 0.026, 0.0135, 4, 72, Math.PI), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide})); m.renderOrder = 5; g.add(m); }); scene.add(g); WX.rainbow = g; }
+      if (WX.rainbow) { WX.rainbow.visible = WX.rbA > 0.005; if (WX.rainbow.visible) {
+        const f = camera.getWorldDirection(new THREE.Vector3()), hz = new THREE.Vector3(f.x, 0, f.z); if (hz.lengthSq() < 1e-4) hz.set(0, 0, -1); hz.normalize();
+        const D = fpv ? 55 : 9, cx = player.pos.x + hz.x * D, cz = player.pos.z + hz.z * D, X = new THREE.Vector3(-hz.z, 0, hz.x), cd = Math.hypot(cx - camera.position.x, cz - camera.position.z, camera.position.y - hAt(cx, cz)), Rr = Math.min(fpv ? 42 : 16, cd * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 0.82); // les deux bouts restent à l'écran, même sur téléphone
+        const y0 = Math.min(groundAt(cx + X.x * Rr, cz + X.z * Rr), groundAt(cx - X.x * Rr, cz - X.z * Rr), groundAt(cx, cz)) - 0.3; // les deux bouts s'enfoncent un peu dans le sol
+        const N = f.clone().negate(), Y = new THREE.Vector3().crossVectors(N, X).normalize(); if (Y.y < 0.2) Y.set(0, 1, 0); const Z = new THREE.Vector3().crossVectors(X, Y).normalize();
+        WX.rainbow.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); WX.rainbow.position.set(cx, y0, cz); WX.rainbow.scale.setScalar(Rr);
+        WX.rainbow.children.forEach(m => { m.material.opacity = WX.rbA * 1.6; }); } } }
     if (env === 'air' && A.wet > 0.002 && (!WX.puddles || (WX.puddles[0] && !WX.puddles[0].m.parent))) wxMakePuddles();
     if (WX.puddles) for (const p of WX.puddles) { const k = p.s * Math.min(1, A.wet * 1.3); p.m.visible = k > 0.05; p.m.scale.setScalar(Math.max(0.001, k)); }
   }
@@ -4078,6 +4127,9 @@ function wxTick(dt) {
   { const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''), trees = WX.trees.filter(t => t.h.kind === 'bois').length;
     const dry = env === 'air' && /desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k), hot = env === 'air' && (T.lava || /volcan|lave|enfer|cendre/.test(k));
     WX.amb = {sable: dry ? 0.25 + c.wind * 0.9 : 0, feuilles: env === 'air' && trees > 6 && c.snow < 0.3 ? 0.12 + c.wind * 0.5 + seasonW(WX.sea || 0, 2) * 0.7 : 0, braises: hot ? 0.6 : 0, petales: wxSeasonal() && trees > 3 ? seasonW(WX.sea || 0, 0) * 0.45 : 0, lucioles: wxSeasonal() && c.rain < 0.2 && c.snow < 0.2 ? seasonW(WX.sea || 0, 1) * Math.max(0, nightAmount() - 0.3) : 0, mine: W.interior === 'mine' ? 0.6 : 0}; }
+  // tornades pendant les tempêtes (orage à la surface, tempête sous-marine)
+  if ((env === 'air' || env === 'eau') && c.tor > 0.3 && !WX.tor) { WX.torT = (WX.torT == null ? 8 : WX.torT) - dts; if (WX.torT <= 0) { WX.torT = 45 + Math.random() * 60; if (Math.random() < c.tor) wxMakeTornado(env); } }
+  if (WX.tor) wxTornadoTick(dts, env);
   // bruitages d'ambiance
   if (c.snow > 0.4) wxSnd('windHowl', 4.5, dts);
   if (c.fog > 0.7 && env === 'air') wxSnd('foghorn', 26, dts);
@@ -12888,6 +12940,7 @@ function noise(dur, o) {
 /* ---------- bruitages ---------- */
 const SFX = {
   thunder: () => { noise(2.6, {type: 'lowpass', freq: 520, slide: 70, q: 0.7, vol: 0.55, attack: 0.03, rev: 0.6}); tone(46, 1.8, {slide: 30, vol: 0.18, attack: 0.05}); noise(0.5, {freq: 1400, slide: 300, q: 0.6, vol: 0.18, at: 0.02}); },
+  tornado: () => { noise(2.8, {type: 'lowpass', freq: 380, slide: 520, q: 0.8, vol: 0.16, attack: 0.6}); noise(2.4, {freq: 900, slide: 1400, q: 3, vol: 0.05, attack: 0.8}); },
   rain: () => noise(2.2, {type: 'lowpass', freq: 2600, q: 0.4, vol: 0.05, attack: 0.5}),
   leaves: () => { noise(0.2, {freq: 3400 + Math.random() * 900, q: 0.6, vol: 0.07}); noise(0.14, {freq: 1700, q: 0.8, vol: 0.05, at: 0.05}); },
   crunch: () => { noise(0.13, {freq: 2400 + Math.random() * 800, q: 0.9, vol: 0.1}); noise(0.09, {type: 'lowpass', freq: 700, q: 0.6, vol: 0.06, at: 0.02}); },
