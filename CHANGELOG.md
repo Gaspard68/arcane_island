@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.123.1](https://github.com/greggythefly/arcane_island/compare/v2.123.0...v2.123.1) (2026-11-26)
+
+### Corrections
+
+* bouton Monstres aussi dans l'onglet Aide du menu ([fbfcbab](https://github.com/greggythefly/arcane_island/commit/fbfcbabe0236fde8b0e6ea5359e29edd483e4154))
+
 ## [2.123.0](https://github.com/greggythefly/arcane_island/compare/v2.122.0...v2.123.0) (2026-11-26)
 
 ### Nouveautés
