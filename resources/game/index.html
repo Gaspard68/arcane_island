@@ -4139,7 +4139,8 @@ function applySpawn(ev, by) {
   const what = ev.what, n = ev.n, env = wxEnv(), r = rng((ev.seed % 2147483000) + 1), say = m => { if (!by) toast(m, '#ff9a8b'); return false; };
   if (by) toast(`✨ ${by} a fait apparaître : ${n > 1 ? n + ' × ' : ''}${spawnLabel(what)}`, '#c9bfff');
   if (/^(m|tame|mb):/.test(what) || what === 'paisible') {
-    const pre = what.split(':')[0], tame = what === 'paisible' || pre === 'tame', kind = what === 'paisible' ? W.tame : pre === 'mb' ? (WORLDS[what.slice(3)] && WORLDS[what.slice(3)].enemies ? miniBossKey(what.slice(3)) : null) : what.slice(what.indexOf(':') + 1);
+    const anyTame = () => { const ks = Object.keys(MOUNTS).filter(k2 => ENEMIES[k2] && !ENEMIES[k2].boss); return ks[ev.seed % ks.length]; };
+    const pre = what.split(':')[0], tame = what === 'paisible' || pre === 'tame', kind = what === 'paisible' ? (W.tame || anyTame()) : pre === 'mb' ? (WORLDS[what.slice(3)] && WORLDS[what.slice(3)].enemies ? miniBossKey(what.slice(3)) : null) : what.slice(what.indexOf(':') + 1);
     if (!kind || !ENEMIES[kind]) return say('Impossible de faire apparaître ça ici');
     for (let i = 0; i < n; i++) { const e = spawnMonster(kind, tame, r), a = i * 2.4, d = i ? 1.5 + (i % 5) * 0.4 : 0; e.pos.set(ev.x + Math.cos(a) * d, 0, ev.z + Math.sin(a) * d); e.pos.y = hAt(e.pos.x, e.pos.z); e.home.copy(e.pos); e.wander.copy(e.pos); e.spawned = true; puff(e.pos.x, e.pos.z, 0xc9bfff); }
     if (!by) toast(`✨ ${n} × ${ENEMIES[kind].name} (visible par tous)`, '#c9bfff'); return true; }
@@ -4151,17 +4152,20 @@ function applySpawn(ev, by) {
   if (what === 'rocher') { for (let i = 0; i < n; i++) { const [x, z] = at(i); rock(x, z, 0.7 + r() * 0.8, 0x9aa0ad); lift(); } WX.trees = null; return true; }
   if (/^ore:/.test(what)) { const ore = what.slice(4); if (!ORES[ore]) return say('Minerai inconnu'); for (let i = 0; i < n; i++) { const [x, z] = at(i); makeOreNode(x, z, ore); lift(); } return true; }
   if (what === 'coffre') { if (!treasureReady(worldId)) return say('Le trésor de ce monde a déjà été trouvé (il revient dans 15 min)'); const c0 = worldGroup.children.length; spawnTreasure(); const g2 = worldGroup.children[c0]; if (g2) g2.position.set(ev.x, hAt(ev.x, ev.z), ev.z); return true; }
-  if (what === 'miniboss') { if (!W.enemies) return say('Pas de mini-boss dans ce monde'); spawnMiniBoss(); const e = enemies[enemies.length - 1]; e.pos.set(ev.x, hAt(ev.x, ev.z), ev.z); e.home.copy(e.pos); e.spawned = true; return true; }
-  if (what === 'tornade') { if (env !== 'air' && env !== 'eau') return say('Pas de tornade ici');
+  if (what === 'miniboss') { const ws = Object.keys(WORLDS).filter(id => WORLDS[id].enemies), wid = W.enemies ? worldId : ws[ev.seed % ws.length]; return applySpawn(Object.assign({}, ev, {what: 'mb:' + wid}), by); } // partout : le mini-boss de ce monde, sinon celui d'un autre
+  if (what === 'tornade') {
     const a0 = Math.atan2(ev.z, ev.x), f0 = Math.hypot(ev.x, ev.z) / (SHAPE ? edgeR(a0) : R);
     if (WX.tor && WX.tor.g.parent) { wxTorDrop(WX.tor); WX.tor.g.parent.remove(WX.tor.g); }
-    wxMakeTornado(env, {roll: 0, s0: 0, life: 60000, a0, f0, dir: ev.seed % 2 ? -1 : 1, p: 0, t0: ev.at}, -2); return true; }
+    wxMakeTornado(env || 'air', {roll: 0, s0: 0, life: 60000, a0, f0, dir: ev.seed % 2 ? -1 : 1, p: 0, t0: ev.at}, -2); return true; }
   if (what === 'eclair') { for (let i = 0; i < n; i++) setTimeout(wxBolt, i * 400); return true; }
   if (what === 'meteore') { for (let i = 0; i < n; i++) setTimeout(() => wxMeteor(true), i * 500); return true; }
   if (what === 'lave') { const bombs = WX.bombs || (WX.bombs = []); for (let i = 0; i < n * 6; i++) { const a = r() * Math.PI * 2, rr = r() * 9, x = ev.x + Math.cos(a) * rr, z = ev.z + Math.sin(a) * rr;
       const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + r() * 0.35, 0), new THREE.MeshBasicMaterial({color: 0xff6a1a})); b.add(glowSprite(0xff8a3d, 2.2)); b.position.set(x, groundAt(x, z) + 25 + r() * 15, z); worldGroup.add(b); bombs.push({m: b, v: new THREE.Vector3(0, -4, 0), t: 0.3}); }
     sfx('meteor', 0.3); return true; }
-  if (what === 'eruption') { if (!VOLCANOS.length) return say('Pas de volcan dans ce monde'); WX.forceErupt = ev.at + 30000; return true; }
+  if (what === 'eruption') { // pas de volcan ici ? il en sort un de terre, devant soi
+    if (!VOLCANOS.length) { const y0 = hAt(ev.x, ev.z), vol = mesh(new THREE.CylinderGeometry(2.4, 8, 9, 10), 0x4a3a36); vol.position.set(ev.x, y0 + 4.5, ev.z); vol.userData.noRelief = true; worldGroup.add(vol);
+      const cr = new THREE.Mesh(new THREE.CircleGeometry(2.1, 12).rotateX(-Math.PI / 2), M(0xff5a1f, {basic: true})); cr.position.set(ev.x, y0 + 9.05, ev.z); worldGroup.add(cr); colliders.push({x: ev.x, z: ev.z, r: 7}); VOLCANOS.push({o: vol, top: 4.5}); camShake = Math.max(camShake, 0.5); sfx('seaRumble', 0.3); }
+    WX.forceErupt = ev.at + 30000; return true; }
   if (what === 'arc') { WX.rbT = 35; WX.rbDouble = ev.seed % 100 < 45; WX.rbA = Math.max(WX.rbA || 0, 0.05); if (!by) toast('🌈 Arc-en-ciel (au nord, à l’horizon)', '#c9bfff'); return true; }
   // /kill@z : tous les monstres du monde meurent (sans rien rapporter) ; /kill@a : tous les joueurs connectés meurent (envoyé à tout le monde)
   if (what === 'kill_monsters') { let k = 0; for (const e of enemies) { if (e.dead) continue; if (e.D) drgCleanup(e); enemySilentDeath(e, e.spawned ? 1e9 : e.def.boss ? 45 : 12); k++; } toast(by ? `💀 ${by} a tué tous les monstres` : `💀 ${k} monstre${k > 1 ? 's' : ''} tué${k > 1 ? 's' : ''}`, '#ff9a8b'); return true; }
@@ -4336,7 +4340,7 @@ function wxTick(dt) {
   // tornades pendant les tempêtes (orage à la surface, tempête sous-marine)
   if (env === 'air' || env === 'eau') { const now = srvNow(), w = Math.floor(now / TOR_WIN), P = torPlan(w), el = now - (w * TOR_WIN + P.s0);
     if ((tp.tor || 0) > 0.3 && P.roll < tp.tor && el >= 0 && el < P.life && (!WX.tor || WX.tor.w !== w)) { if (WX.tor && WX.tor.g.parent) { wxTorDrop(WX.tor); WX.tor.g.parent.remove(WX.tor.g); } wxMakeTornado(env, P, w); } }
-  if (WX.tor) wxTornadoTick(dts, env);
+  if (WX.tor) wxTornadoTick(dts, env || 'air'); // y compris dans les maisons, la mine et l'espace si un admin l'y a fait apparaître
   // grêle : les grêlons rebondissent sur le sol, crépitent, et blanchissent un peu le sol
   if (c.hail > 0.1) { const nb = c.hail * 40 * dts + Math.random();
     for (let i = 0; i < nb; i++) { const x = px + (Math.random() - 0.5) * 28, z = pz + (Math.random() - 0.5) * 22; if (Math.hypot(x, z) < edgeAt(x, z) + 3) wxKick(x, groundAt(x, z) + 0.05, z, 0xeef6ff, 1, 2.6, 0.7, 14); }
@@ -4355,7 +4359,7 @@ function wxTick(dt) {
     while (WX.sandAcc >= 1) { WX.sandAcc -= 1; for (const e of enemies) wxHurtEnemy(e, 1);
       if (S && S.hp > 0 && !player.dying && !voyage && !panelOpen && !mgOpen && !godOn() && !(W && W.depart)) { if (!WX.sandTip) { WX.sandTip = true; toast('🏜️ Le sable fouette : 1 dégât par seconde, le vent te pousse !', '#ffb38a'); } S.hp -= 1; sfx('hurt', 0.3); player.hurtFlash = 0.15; dmgNum(player.pos, '-1', '#e6cf9a', 2.4); if (S.hp <= 0) { S.hp = 0; die(); } } } }
   // éruptions (mondes à volcan seulement)
-  if (env === 'air') volcTick(dts, (tp.erupt || 0) > 0.5 || (WX.forceErupt || 0) > srvNow()); else WX.eruptA = 0;
+  volcTick(dts, (env === 'air' && (tp.erupt || 0) > 0.5) || (WX.forceErupt || 0) > srvNow()); // partout : un admin peut faire apparaître un volcan n'importe où
   // bruitages d'ambiance
   if (c.snow > 0.4 || c.sand > 0.4) wxSnd('windHowl', c.sand > 0.4 ? 2.6 : 4.5, dts);
   if (c.sand > 0.4) wxSnd('sandHiss', 2.2, dts);
