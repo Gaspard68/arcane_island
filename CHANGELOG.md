@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.110.0](https://github.com/greggythefly/arcane_island/compare/v2.109.0...v2.110.0) (2026-11-26)
+
+### Nouveautés
+
+* les admins volent avec F et montent jusqu'aux nuages ([512b392](https://github.com/greggythefly/arcane_island/commit/512b3926bb252c691d0273b39da5aa6f6a95c66f))
+
 ## [2.109.0](https://github.com/greggythefly/arcane_island/compare/v2.108.0...v2.109.0) (2026-11-26)
 
 ### Nouveautés
