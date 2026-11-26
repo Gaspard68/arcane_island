@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.150.0](https://github.com/greggythefly/arcane_island/compare/v2.149.1...v2.150.0) (2026-11-26)
+
+### Nouveautés
+
+* le tutoriel explique toutes les nouveautés (monstres dorés, défis du jour, pêche, compagnons, acheter et vendre, arènes et multijoueur) avec des boutons pour les ouvrir ([a9b6441](https://github.com/greggythefly/arcane_island/commit/a9b6441779d565bf4263908de8e850d622aac7f6))
+
 ## [2.149.1](https://github.com/greggythefly/arcane_island/compare/v2.149.0...v2.149.1) (2026-11-26)
 
 ### Corrections
