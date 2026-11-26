@@ -1,0 +1,88 @@
+# DevSecOps : secrets, dépendances vulnérables, analyse du code et de la configuration.
+# Lancé par la CI (ci.yml), chaque lundi, et à la main.
+name: Sécurité
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  TRIVY_IMAGE: aquasec/trivy:0.76.2
+  SEMGREP_IMAGE: semgrep/semgrep:1.187.0
+
+jobs:
+  secrets:
+    name: Secrets et mots de passe (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tout l'historique : un secret effacé reste dans Git
+          persist-credentials: false
+      - name: Installer gitleaks (version et empreinte vérifiées)
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks && rm gitleaks.tgz
+      - name: Chercher des secrets dans tout l'historique
+        run: ./gitleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
+
+  dependencies:
+    name: Dépendances vulnérables (composer / npm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: composer audit (PHP, y compris paquets abandonnés)
+        run: composer audit --locked --abandoned=fail
+      - name: npm audit (ce qui part en production, dès « moderate »)
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: npm audit (outils de développement, dès « high »)
+        run: npm audit --audit-level=high
+
+  trivy:
+    name: Vulnérabilités, secrets et configuration (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy (système de fichiers)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$TRIVY_IMAGE" fs \
+            --scanners vuln,secret,misconfig \
+            --severity HIGH,CRITICAL --ignore-unfixed \
+            --skip-dirs vendor,node_modules \
+            --exit-code 1 --no-progress .
+
+  sast:
+    name: Analyse du code (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Semgrep (PHP, JavaScript, secrets, GitHub Actions)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+            --metrics=off --error \
+            --config p/php --config p/javascript --config p/secrets --config p/github-actions \
+            --severity ERROR --severity WARNING \
+            --exclude vendor --exclude node_modules --exclude tests \
+            app routes config database bootstrap resources scripts public .github

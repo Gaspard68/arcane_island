@@ -1,0 +1,148 @@
+# CI/CD d'Arcane Island :
+#   tests (100 % de couverture) + style + sécurité  →  release GitHub (semantic-release)  →  mise en ligne vérifiée
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  php:
+    name: Tests PHP ${{ matrix.php }}${{ matrix.coverage && ' + couverture 100 %' || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: "8.4"
+            coverage: true
+          - php: "8.5"
+            coverage: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
+          extensions: pdo_sqlite, sqlite3
+          tools: composer
+      - name: Dépendances
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Configuration de test
+        run: cp .env.example .env && php artisan key:generate
+      - name: Tests avec couverture (100 % exigé)
+        if: matrix.coverage
+        run: php artisan test --coverage --min=100
+      - name: Tests
+        if: ${{ !matrix.coverage }}
+        run: php artisan test
+
+  style:
+    name: Style du code PHP (Pint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: vendor/bin/pint --test
+
+  js:
+    name: Jeu et scripts JavaScript (100 %)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Syntaxe du jeu (resources/game/index.html)
+        run: npm run check:game
+      - name: Tests des scripts de release (couverture 100 % exigée)
+        run: npm run test:js
+      - name: Build des assets (Vite)
+        run: npm run build
+
+  security:
+    name: Sécurité
+    uses: ./.github/workflows/security.yml
+
+  release:
+    name: Release GitHub (semantic-release)
+    needs: [php, style, js, security]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # tag, release et commit « chore(release) »
+      issues: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.version.outputs.released }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "BEFORE=$(git describe --tags --abbrev=0 2>/dev/null || echo aucune)" >> "$GITHUB_ENV"
+          npx semantic-release
+      - name: Nouvelle version ?
+        id: version
+        run: |
+          after=$(git describe --tags --abbrev=0 2>/dev/null || echo aucune)
+          echo "version=${after#v}" >> "$GITHUB_OUTPUT"
+          if [ "$after" != "$BEFORE" ]; then echo "released=true"; else echo "released=false"; fi >> "$GITHUB_OUTPUT"
+          echo "Avant : $BEFORE — après : $after"
+
+  deploy:
+    name: Mise en ligne (Forge) et vérification
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://arcaneisland.tfs.im
+    env:
+      FORGE_DEPLOY_WEBHOOK: ${{ secrets.FORGE_DEPLOY_WEBHOOK }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - name: Déclencher le déploiement Forge
+        if: env.FORGE_DEPLOY_WEBHOOK != ''
+        run: curl -fsS -X POST "$FORGE_DEPLOY_WEBHOOK" -o /dev/null
+      - name: Le site affiche la nouvelle version
+        run: |
+          for i in $(seq 1 40); do
+            name=$(curl -fsS https://arcaneisland.tfs.im/version | sed -n 's/.*"name":"\([^"]*\)".*/\1/p' || true)
+            echo "essai $i : en ligne = ${name:-?}, attendu = $VERSION"
+            [ "$name" = "$VERSION" ] && exit 0
+            sleep 15
+          done
+          echo "::error::Le site n'affiche pas la version $VERSION après 10 minutes"; exit 1

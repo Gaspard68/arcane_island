@@ -60,3 +60,50 @@ Mise en place sur Forge :
 4. Redéployer. Dans le jeu, le panneau Multijoueur affiche « Connexion : ⚡ temps réel (WebSocket) » quand tout marche.
 
 En local : `php artisan reverb:start` (port 8080) à côté de `php artisan serve`.
+
+## Numéros de version (semantic-release)
+
+Les versions sont faites automatiquement par **semantic-release**, à chaque push sur `main` dont la CI passe :
+une **release GitHub** est créée (tag `vX.Y.Z`), le numéro est écrit dans le jeu (`GAME_VERSION` et une ligne dans `VERSIONS`)
+et dans `CHANGELOG.md`, par un commit `chore(release): X.Y.Z [skip ci]`.
+
+Le numéro dépend du message de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) :
+
+| Message de commit | Exemple | Version |
+| --- | --- | --- |
+| `fix: …` | `fix: l'arène ne plante plus` | 2.75.0 → 2.75.**1** |
+| `feat: …` | `feat: nouvelle île de glace` | 2.75.0 → 2.**76**.0 |
+| `feat!: …` ou `BREAKING CHANGE:` | `feat!: nouvelles sauvegardes` | 2.75.0 → **3**.0.0 |
+| `chore:`, `ci:`, `test:`, `docs:`, `refactor:`, `style:` | `ci: cache npm` | pas de nouvelle version |
+
+Le texte après `feat:` / `fix:` / `perf:` est affiché dans l'historique des versions du jeu : l'écrire en français, pour les joueurs.
+Après une release, faire `git pull` avant de modifier le jeu (le commit de release change `resources/game/index.html`).
+
+Ne plus modifier `GAME_VERSION` ni `VERSIONS` à la main.
+
+## CI/CD et sécurité (GitHub Actions)
+
+`.github/workflows/ci.yml`, à chaque push et pull request :
+
+1. **Tests PHP** (8.4 et 8.5) avec **100 % de couverture** exigée sur `app/` (`php artisan test --coverage --min=100`, pcov).
+2. **Style PHP** : `vendor/bin/pint --test`.
+3. **JavaScript** : syntaxe du jeu (`npm run check:game`), tests des scripts de release à 100 % (`npm run test:js`), build Vite.
+4. **Sécurité** (`.github/workflows/security.yml`, aussi chaque lundi) :
+   - secrets et mots de passe dans tout l'historique Git : **gitleaks** (exceptions vérifiées dans `.gitleaks.toml`) ;
+   - dépendances vulnérables : **composer audit**, **npm audit** ;
+   - vulnérabilités, secrets et mauvaises configurations : **Trivy** ;
+   - analyse du code (SAST) PHP / JavaScript / GitHub Actions : **Semgrep**.
+5. Sur `main` uniquement, si tout est vert : **release GitHub** (semantic-release), puis **mise en ligne** :
+   appel du webhook de déploiement Forge (secret `FORGE_DEPLOY_WEBHOOK`, facultatif) et vérification que
+   https://arcaneisland.tfs.im/version affiche la nouvelle version.
+
+**Dependabot** (`.github/dependabot.yml`) propose chaque semaine les mises à jour composer, npm et GitHub Actions.
+
+Pour lancer les mêmes vérifications en local :
+
+```bash
+php artisan test --coverage --min=100   # il faut pcov ou xdebug
+vendor/bin/pint --test
+npm ci && npm run check:game && npm run test:js
+composer audit && npm audit --audit-level=high
+```
