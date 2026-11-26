@@ -4163,6 +4163,9 @@ function applySpawn(ev, by) {
     sfx('meteor', 0.3); return true; }
   if (what === 'eruption') { if (!VOLCANOS.length) return say('Pas de volcan dans ce monde'); WX.forceErupt = ev.at + 30000; return true; }
   if (what === 'arc') { WX.rbT = 35; WX.rbDouble = ev.seed % 100 < 45; WX.rbA = Math.max(WX.rbA || 0, 0.05); if (!by) toast('🌈 Arc-en-ciel (au nord, à l’horizon)', '#c9bfff'); return true; }
+  // /kill@z : tous les monstres du monde meurent (sans rien rapporter) ; /kill@a : tous les joueurs connectés meurent (envoyé à tout le monde)
+  if (what === 'kill_monsters') { let k = 0; for (const e of enemies) { if (e.dead) continue; if (e.D) drgCleanup(e); enemySilentDeath(e, e.spawned ? 1e9 : e.def.boss ? 45 : 12); k++; } toast(by ? `💀 ${by} a tué tous les monstres` : `💀 ${k} monstre${k > 1 ? 's' : ''} tué${k > 1 ? 's' : ''}`, '#ff9a8b'); return true; }
+  if (what === 'kill_players') { toast(by ? `💀 ${by} a tué tous les joueurs (/kill@a)` : '💀 Tous les joueurs sont tués', '#ff9a8b'); if (S && S.hp > 0 && !player.dying && !voyage) { S.hp = 0; die(); } return true; }
   return say('Rien à faire apparaître avec ce nom');
 }
 // réception : toutes les 3 s, ce que les admins ont fait apparaître dans le monde où l'on est
@@ -4170,7 +4173,7 @@ const SPAWN = {last: null, mine: new Set(), seen: new Set()};
 async function spawnPoll() {
   try { const r = await api('GET', '/spawns' + (SPAWN.last == null ? '' : '?after=' + SPAWN.last)); if (!r.ok) return;
     const first = SPAWN.last == null; SPAWN.last = Math.max(SPAWN.last || 0, r.data.last || 0); if (first || !S || !W) return;
-    for (const ev of r.data.spawns || []) { if (SPAWN.mine.has(ev.id) || SPAWN.seen.has(ev.id) || ev.world !== worldId) continue; SPAWN.seen.add(ev.id); applySpawn(ev, ev.pseudo || 'Un admin'); }
+    for (const ev of r.data.spawns || []) { if (SPAWN.mine.has(ev.id) || SPAWN.seen.has(ev.id) || (ev.world !== worldId && ev.world !== 'all')) continue; SPAWN.seen.add(ev.id); applySpawn(ev, ev.pseudo || 'Un admin'); }
   } catch (e) {}
 }
 setTimeout(() => { spawnPoll(); setInterval(spawnPoll, 3000); }, 2000);
@@ -10016,6 +10019,12 @@ function runCommand(raw) {
   else if (c === '/maisontout') { if (ok()) { const o = houseOwned(); Object.entries(HOUSE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ec:${k}:${col}`] = 2)); Object.entries(INSIDE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ic:${k}:${col}`] = 2)); Object.keys(HOUSE_DECOS).forEach(k => o['d:' + k] = 2); ROOM_ORDER.forEach(r => Object.keys(ROOMS[r].furn).forEach(k => o[`f:${r}:${k}`] = 2)); persist(); log('Maison : toutes les couleurs, décorations et meubles sont débloqués.', '#7ee0a1'); if (panelOpen) renderPanel(); } return; }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
   else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
+  else if (c === '/kill@z' || c === '/kill@a') { // admins : tuer tous les monstres du monde (@z) ou tous les joueurs connectés (@a)
+    if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; }
+    const all = c === '/kill@a', ev = {world: all ? 'all' : worldId, what: all ? 'kill_players' : 'kill_monsters', n: 1, x: 0, z: 0, seed: Math.floor(Math.random() * 1e9), at: srvNow()};
+    if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: 1, x: 0, z: 0, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); else log('Pas envoyé aux autres joueurs : ' + apiError(r.data), '#ff9a8b'); }).catch(() => {});
+    if (!all && !MPMON.host && MP.on) MPMON.q.push(...enemies.map((e, i) => e.dead || e.def.boss || e.released ? null : [i, e.kind, Math.ceil(e.hp) + 1]).filter(Boolean)); // le meneur les tue aussi
+    applySpawn(ev); return; }
   else if (c === '/spawn' || c === '/apparaitre') { if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; } const w = norm(rest).split(' ').filter(Boolean); if (!w.length) { openPanel('spawn'); return; } const nn = +w[w.length - 1] > 0 ? Math.round(+w.pop()) : 1, q2 = w.join(' '), fx = SPAWN_FX.find(([k, nm]) => k === q2 || norm(nm).includes(q2)), mk = Object.keys(ENEMIES).find(k => k === q2 || norm(ENEMIES[k].name) === q2) || Object.keys(ENEMIES).find(k => norm(ENEMIES[k].name).includes(q2)), pn = VILLAGE_HOUSES.find(hs => hs.npc && norm(hs.owner).includes(q2)), orq = Object.keys(ORES).find(k => k === q2 || norm(ORES[k].name).includes(q2)), k2 = fx ? fx[0] : mk ? 'm:' + mk : pn ? 'pnj:' + pn.key : orq ? 'ore:' + orq : null; if (!k2) { log('Rien à faire apparaître avec ce nom : ' + q2, '#ff9a8b'); return; } adminSpawn(k2, nn); return; }
   else if (c === '/saison' || c === '/saisons') { const k = norm(rest).split(' ')[0]; if (!k) { openPanel('meteo'); return; } if (k === 'auto' || k === 'automatique') { setSeason(null); } else { const f = SEASONS.find(x => norm(x[0]) === k || norm(x[2]) === k || norm(x[0]).startsWith(k)); if (!f) { log('Saisons : printemps, ete, automne, hiver, auto', '#ff9a8b'); return; } setSeason(f[0]); } if (panelOpen === 'cmds' || panelOpen === 'meteo') renderPanel(); return; }
   else if (c === '/meteo' || c === '/météo') { // /meteo neige · /meteo neige+brouillard · /meteo soleil pluie · /meteo auto
@@ -10046,6 +10055,7 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     if (IS_ADMIN) {
       log('— Commandes test (admins) —', '#ffc933');
+      L('/spawn loup 5 (faire apparaître, pour tous) · /meteo neige+brouillard · /saison hiver · /kill@z (tuer tous les monstres et boss du monde, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
       L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (voler partout, avec ou sans monture, on/off — F pour décoller) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
