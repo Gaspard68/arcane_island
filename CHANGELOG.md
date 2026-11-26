@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.96.0](https://github.com/greggythefly/arcane_island/compare/v2.95.0...v2.96.0) (2026-11-26)
+
+### Nouveautés
+
+* les ondes de choc repoussent, les tornades emportent arbres et rochers ([92d27b0](https://github.com/greggythefly/arcane_island/commit/92d27b0bc2e7c5656523f65f40a2444c7aa46a76))
+
 ## [2.95.0](https://github.com/greggythefly/arcane_island/compare/v2.94.0...v2.95.0) (2026-11-26)
 
 ### Nouveautés
