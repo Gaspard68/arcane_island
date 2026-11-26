@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.124.0](https://github.com/greggythefly/arcane_island/compare/v2.123.1...v2.124.0) (2026-11-26)
+
+### Nouveautés
+
+* le tutoriel présente la page Monstres (avec un bouton pour voir la carte de chaque monstre) ([bce1e61](https://github.com/greggythefly/arcane_island/commit/bce1e6157f8ed0af6b658b9458096687b32edcd5))
+
 ## [2.123.1](https://github.com/greggythefly/arcane_island/compare/v2.123.0...v2.123.1) (2026-11-26)
 
 ### Corrections
