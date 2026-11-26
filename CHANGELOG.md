@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.132.0](https://github.com/greggythefly/arcane_island/compare/v2.131.1...v2.132.0) (2026-11-26)
+
+### Nouveautés
+
+* graphismes élevés par défaut aussi sur téléphone (on peut toujours repasser en normaux dans le profil) ([e39eeea](https://github.com/greggythefly/arcane_island/commit/e39eeea6cc0a264769df2fa62ac314963613be48))
+
 ## [2.131.1](https://github.com/greggythefly/arcane_island/compare/v2.131.0...v2.131.1) (2026-11-26)
 
 ### Corrections
