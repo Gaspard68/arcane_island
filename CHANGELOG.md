@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.116.0](https://github.com/greggythefly/arcane_island/compare/v2.115.0...v2.116.0) (2026-11-26)
+
+### Nouveautés
+
+* animaux marins à faire apparaître, commandes et aide à jour ([8295e54](https://github.com/greggythefly/arcane_island/commit/8295e54761df53e58d0252eb7871159cf7b5bbb8))
+
 ## [2.115.0](https://github.com/greggythefly/arcane_island/compare/v2.114.0...v2.115.0) (2026-11-26)
 
 ### Nouveautés
