@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.154.0](https://github.com/greggythefly/arcane_island/compare/v2.153.0...v2.154.0) (2026-11-26)
+
+### Nouveautés
+
+* sur l'Île du Commerce, la Tour des épreuves (étages, vagues, gardiens, classement), le Mur des trophées avec 14 succès (titres et cadres de profil) et un potager (graines, récoltes, cuisine) ([91dd98a](https://github.com/greggythefly/arcane_island/commit/91dd98a3a58bc899717f2cb79d6ad678e1d77b36))
+
 ## [2.153.0](https://github.com/greggythefly/arcane_island/compare/v2.152.0...v2.153.0) (2026-11-26)
 
 ### Nouveautés
