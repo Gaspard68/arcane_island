@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.123.0](https://github.com/greggythefly/arcane_island/compare/v2.122.0...v2.123.0) (2026-11-26)
+
+### Nouveautés
+
+* page Monstres dans l'aide (et /monstres) avec la carte d'identité de chaque monstre : photo, où le trouver, niveaux, vie, dégâts, vitesse, taille et monture ([9b53d80](https://github.com/greggythefly/arcane_island/commit/9b53d8029e62a6e02a7a091ebd09c13f2aba5bd3))
+
 ## [2.122.0](https://github.com/greggythefly/arcane_island/compare/v2.121.0...v2.122.0) (2026-11-26)
 
 ### Nouveautés
