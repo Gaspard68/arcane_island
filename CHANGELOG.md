@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.77.0](https://github.com/greggythefly/arcane_island/compare/v2.76.0...v2.77.0) (2026-11-26)
+
+### Nouveautés
+
+* bosses et creux sur les îles, mine aux formes irrégulières ([160dd78](https://github.com/greggythefly/arcane_island/commit/160dd78c61741c14f1eaf14da46d0fa2e1f6d33a))
+
 ## [2.76.0](https://github.com/greggythefly/arcane_island/compare/v2.75.2...v2.76.0) (2026-11-26)
 
 ### Nouveautés
