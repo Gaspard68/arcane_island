@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.111.0](https://github.com/greggythefly/arcane_island/compare/v2.110.0...v2.111.0) (2026-11-26)
+
+### Nouveautés
+
+* on peut nager dans la mer ([14a7deb](https://github.com/greggythefly/arcane_island/commit/14a7deb57e8f42cf108b58f6de0da062bba5609e))
+
 ## [2.110.0](https://github.com/greggythefly/arcane_island/compare/v2.109.0...v2.110.0) (2026-11-26)
 
 ### Nouveautés
