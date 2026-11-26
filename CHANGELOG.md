@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.75.2](https://github.com/greggythefly/arcane_island/compare/v2.75.1...v2.75.2) (2026-11-26)
+
+### Corrections
+
+* le bouton « + Ajouter » des fenêtres Donner et Retirer du tableau des admins remarche ([88128b4](https://github.com/greggythefly/arcane_island/commit/88128b49e90e87ca438a6b7591132291d64ccc64))
+
 ## [2.75.1](https://github.com/greggythefly/arcane_island/compare/v2.75.0...v2.75.1) (2026-11-26)
 
 ### Corrections
