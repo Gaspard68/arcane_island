@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.126.0](https://github.com/greggythefly/arcane_island/compare/v2.125.0...v2.126.0) (2026-11-26)
+
+### Nouveautés
+
+* même monde pour toute la session multijoueur, et météo des admins limitée à leur session ([4401490](https://github.com/greggythefly/arcane_island/commit/44014907c26110bd0236ae2d5841919e5df0038c))
+
+### Corrections
+
+* les photos des cartes de monstres montrent toujours le modèle 3D détaillé, même en graphismes normaux (téléphones) ([2911dfc](https://github.com/greggythefly/arcane_island/commit/2911dfcb94c97877c0c1fcd62784940e50f310f4))
+
 ## [2.125.0](https://github.com/greggythefly/arcane_island/compare/v2.124.0...v2.125.0) (2026-11-26)
 
 ### Nouveautés
