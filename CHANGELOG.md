@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.84.0](https://github.com/greggythefly/arcane_island/compare/v2.83.0...v2.84.0) (2026-11-26)
+
+### Nouveautés
+
+* les quatre saisons, et les rochers blanchissent sous la neige ([dd3ff16](https://github.com/greggythefly/arcane_island/commit/dd3ff16cd1c45cfd53eb5aa60a65757ab28084e6))
+
 ## [2.83.0](https://github.com/greggythefly/arcane_island/compare/v2.82.0...v2.83.0) (2026-11-26)
 
 ### Nouveautés
