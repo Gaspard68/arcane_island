@@ -4141,15 +4141,15 @@ function homeLvl(kind) {
 function spawnMonster(kind, tame, r) { const keep = W.lvl; W.lvl = homeLvl(kind); try { spawnEnemy(kind, tame, r); } finally { if (keep === undefined) delete W.lvl; else W.lvl = keep; } const e = enemies[enemies.length - 1]; if (kind === 'dragon_ancien') makeDragon(e); return e; }
 function spawnLabel(what) { const [p0, k] = what.includes(':') ? what.split(':') : ['', what];
   if (p0 === 'm' || p0 === 'tame') return ENEMIES[k] ? ENEMIES[k].name : k; if (p0 === 'mb') return '👑 mini-boss ' + (WORLDS[k] ? WORLDS[k].name : k); if (p0 === 'ore') return 'filon de ' + (ORES[k] ? ORES[k].name : k);
-  if (p0 === 'pnj') { const hs = VILLAGE_HOUSES.find(h => h.key === k); return hs ? hs.owner : 'villageois'; } const f = SPAWN_FX.find(q => q[0] === what); return f ? f[1] : what; }
+  if (p0 === 'pnj') { const hs = VILLAGE_HOUSES.find(h => h.key === k); return hs ? hs.owner : 'villageois'; } const f = SPAWN_FX.concat(SPAWN_SEA).find(q => q[0] === what); return f ? f[1] : what; }
 // fait apparaître pour de bon (chez l'admin, ou chez un autre joueur quand le serveur le transmet) ; renvoie false si impossible ici
 // on garde la trace de tout ce qui apparaît (objets, monstres, PNJ, arbres, filons…) pour pouvoir le faire disparaître avec /despawn
 function applySpawn(ev, by) {
   if (ev.what === 'despawn') { const n = despawnAll(); toast(by ? `🧹 ${by} a fait disparaître ce qui était apparu` : `🧹 ${n} chose${n > 1 ? 's' : ''} disparue${n > 1 ? 's' : ''}`, '#c9bfff'); return true; }
   if (/^kill_/.test(ev.what)) return applySpawn0(ev, by);
   const L = a => a ? a.length : 0, b0 = {wg: worldGroup.children.length, en: L(enemies), hv: L(harvest), ore: L(oreNodes), col: L(colliders), it: L(interactables), lb: L(labels), vo: L(VOLCANOS)};
-  const ok = applySpawn0(ev, by);
-  if (ok) SPAWN.made.push({world: worldId, wg: worldGroup.children.slice(b0.wg), en: enemies.slice(b0.en), hv: harvest.slice(b0.hv), ore: oreNodes.slice(b0.ore), col: colliders.slice(b0.col), it: interactables.slice(b0.it), lb: labels.slice(b0.lb), vo: VOLCANOS.slice(b0.vo), tor: ev.what === 'tornade'});
+  const s0 = SPAWN.seaMade.length, ok = applySpawn0(ev, by);
+  if (ok) SPAWN.made.push({world: worldId, sea: SPAWN.seaMade.slice(s0), wg: worldGroup.children.slice(b0.wg), en: enemies.slice(b0.en), hv: harvest.slice(b0.hv), ore: oreNodes.slice(b0.ore), col: colliders.slice(b0.col), it: interactables.slice(b0.it), lb: labels.slice(b0.lb), vo: VOLCANOS.slice(b0.vo), tor: ev.what === 'tornade'});
   return ok;
 }
 function despawnAll() {
@@ -4160,6 +4160,7 @@ function despawnAll() {
     m.wg.forEach(o => { if (o.parent) o.parent.remove(o); }); m.lb.forEach(l => l.el.remove()); m.vo.forEach(V => { if (V.light && V.light.parent) V.light.parent.remove(V.light); });
     cut(enemies, m.en); cut(harvest, m.hv); cut(oreNodes, m.ore); cut(colliders, m.col); cut(interactables, m.it); cut(labels, m.lb); cut(VOLCANOS, m.vo);
     n += m.en.length + m.hv.length + m.ore.length + (m.en.length || m.hv.length || m.ore.length ? 0 : m.wg.length ? 1 : 0);
+    (m.sea || []).forEach(q => { if (q.g.parent) q.g.parent.remove(q.g); if (UW.cre) cut(UW.cre, [q]); if (UW.schools) cut(UW.schools, [q]); n++; }); // animaux marins apparus
     if (m.tor && WX.tor && WX.tor.w === -2) { if (WX.tor.caught) player.vy = 0; WX.tor.carried = []; if (WX.tor.g.parent) WX.tor.g.parent.remove(WX.tor.g); WX.tor = null; updateFlyBtn(); n++; }
   }
   (WX.bombs || []).forEach(q => { [q.m, q.smoke, q.pool].forEach(o => { if (o && o.parent) o.parent.remove(o); }); }); WX.bombs = []; WX.forceErupt = 0; WX.rbT = 0; WX.trees = null;
@@ -4176,6 +4177,10 @@ function applySpawn0(ev, by) {
     if (!by) toast(`✨ ${n} × ${ENEMIES[kind].name} (visible par tous)`, '#c9bfff'); return true; }
   // PNJ du village (ils parlent comme chez eux), arbres, rochers, filons, coffre au trésor
   const at = i => { const a = i * 2.4, d = i ? 2.2 + (i % 5) * 0.6 : 0; return [ev.x + Math.cos(a) * d, ev.z + Math.sin(a) * d]; }, lift = () => { const o = worldGroup.children[worldGroup.children.length - 1]; if (o) o.position.y += hAt(o.position.x, o.position.z); };
+  if (/^mer:/.test(what)) { if (!canSwim()) return say('Il faut une vraie mer pour ça (pas de lave, pas d’espace)'); const kind = what.slice(4), [cx, cz] = [ev.x, ev.z];
+    let x = cx, z = cz; const d0 = Math.hypot(x, z), e0 = edgeAt(x, z) + 9; if (d0 < e0) { const k = e0 / (d0 || 1); x = (d0 ? x : 1) * k; z *= k; } // toujours dans la mer
+    for (let i = 0; i < n; i++) { const a2 = i * 2.4, dd = i ? 2 + i * 0.6 : 0; const made = seaSpawnAt(kind, x + Math.cos(a2) * dd, z + Math.sin(a2) * dd, r); SPAWN.seaMade.push(made.school ? made.school : made); }
+    if (!by) toast('🌊 Dans la mer : plonge (Option ou ▼) pour le voir', '#9fdcff'); return true; }
   if (/^pnj:/.test(what)) { const hs = VILLAGE_HOUSES.find(h => h.key === what.slice(4)); if (!hs) return say('PNJ inconnu');
     for (let i = 0; i < n; i++) { const [x, z] = at(i), nm = hs.owner.replace(/^(l’|le |la )/, '').replace(/^./, c2 => c2.toUpperCase()); const lines = hs.lines && hs.lines.length ? hs.lines : ['Bonjour !']; let k = 0; makeNPC(x, z, hs.npc || {skin: 0xf5c99b, shirt: hs.roof || 0x7b6cff, pants: 0x2e3561, hair: 0x5a3a22}, nm, () => { toast(`${nm} : « ${lines[k % lines.length]} »`, '#fff7d6'); k++; }, `Parler à ${nm}`); lift(); } return true; }
   if (what === 'arbre' || what === 'sapin') { for (let i = 0; i < n; i++) { const [x, z] = at(i); tree(x, z, 0.8 + r() * 0.6, what === 'sapin' ? 'pine' : 'round', r); lift(); } WX.trees = null; return true; }
@@ -4203,7 +4208,7 @@ function applySpawn0(ev, by) {
   return say('Rien à faire apparaître avec ce nom');
 }
 // réception : toutes les 3 s, ce que les admins ont fait apparaître dans le monde où l'on est
-const SPAWN = {last: null, mine: new Set(), seen: new Set(), made: []};
+const SPAWN = {last: null, mine: new Set(), seen: new Set(), made: [], seaMade: []};
 async function spawnPoll() {
   try { const r = await api('GET', '/spawns' + (SPAWN.last == null ? '' : '?after=' + SPAWN.last)); if (!r.ok) return;
     const first = SPAWN.last == null; SPAWN.last = Math.max(SPAWN.last || 0, r.data.last || 0); if (first || !S || !W) return;
@@ -4211,6 +4216,7 @@ async function spawnPoll() {
   } catch (e) {}
 }
 setTimeout(() => { spawnPoll(); setInterval(spawnPoll, 3000); }, 2000);
+const SPAWN_SEA = [['mer:shark', '🦈 Requin'], ['mer:jelly', '🪼 Méduse'], ['mer:ray', '🐟 Raie'], ['mer:turtle', '🐢 Tortue'], ['mer:crab', '🦀 Crabe'], ['mer:fish', '🐠 Banc de poissons']];
 const SPAWN_FX = [['tornade', '🌪️ Tornade'], ['eclair', '⚡ Éclair'], ['meteore', '☄️ Météore'], ['lave', '🌋 Pluie de lave'], ['eruption', '🌋 Éruption du volcan'], ['arc', '🌈 Arc-en-ciel'], ['miniboss', '👑 Mini-boss'], ['paisible', '🐾 Animal paisible'], ['arbre', '🌳 Arbre'], ['sapin', '🌲 Sapin'], ['rocher', '🪨 Rocher'], ['coffre', '🎁 Coffre au trésor']];
 function wxSnd(name, every, k) { WX.sndT[name] = (WX.sndT[name] || 0) - k; if (WX.sndT[name] <= 0) { WX.sndT[name] = every * (0.7 + Math.random() * 0.6); sfx(name, 0.5); } }
 function wxTick(dt) {
@@ -9408,6 +9414,7 @@ $('#menuBtns').addEventListener('click', e => { if (e.target.closest('button')) 
 /* =========================================================
    CHAT & COMMANDES
    ========================================================= */
+let HELP_LINES = [];
 function log(text, color) {
   if (!REMOTE_EXEC) mirrorOut('log', text, color);
   const d = document.createElement('div'); d.textContent = text; if (color) d.style.color = color;
@@ -10100,7 +10107,7 @@ function runCommand(raw) {
     if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: 1, x: 0, z: 0, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); else log('Pas envoyé aux autres joueurs : ' + apiError(r.data), '#ff9a8b'); }).catch(() => {});
     if (!all && !MPMON.host && MP.on) MPMON.q.push(...enemies.map((e, i) => e.dead || e.def.boss || e.released ? null : [i, e.kind, Math.ceil(e.hp) + 1]).filter(Boolean)); // le meneur les tue aussi
     applySpawn(ev); return; }
-  else if (c === '/spawn' || c === '/apparaitre') { if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; } const w = norm(rest).split(' ').filter(Boolean); if (!w.length) { openPanel('spawn'); return; } const nn = +w[w.length - 1] > 0 ? Math.round(+w.pop()) : 1, q2 = w.join(' '), fx = SPAWN_FX.find(([k, nm]) => k === q2 || norm(nm).includes(q2)), mk = Object.keys(ENEMIES).find(k => k === q2 || norm(ENEMIES[k].name) === q2) || Object.keys(ENEMIES).find(k => norm(ENEMIES[k].name).includes(q2)), pn = VILLAGE_HOUSES.find(hs => hs.npc && norm(hs.owner).includes(q2)), orq = Object.keys(ORES).find(k => k === q2 || norm(ORES[k].name).includes(q2)), k2 = fx ? fx[0] : mk ? 'm:' + mk : pn ? 'pnj:' + pn.key : orq ? 'ore:' + orq : null; if (!k2) { log('Rien à faire apparaître avec ce nom : ' + q2, '#ff9a8b'); return; } adminSpawn(k2, nn); return; }
+  else if (c === '/spawn' || c === '/apparaitre') { if (!IS_ADMIN) { log('Commande réservée aux admins.', '#ff9a8b'); return; } const w = norm(rest).split(' ').filter(Boolean); if (!w.length) { openPanel('spawn'); return; } const nn = +w[w.length - 1] > 0 ? Math.round(+w.pop()) : 1, q2 = w.join(' '), fx = SPAWN_FX.concat(SPAWN_SEA).find(([k, nm]) => k === q2 || norm(nm).includes(q2)), mk = Object.keys(ENEMIES).find(k => k === q2 || norm(ENEMIES[k].name) === q2) || Object.keys(ENEMIES).find(k => norm(ENEMIES[k].name).includes(q2)), pn = VILLAGE_HOUSES.find(hs => hs.npc && norm(hs.owner).includes(q2)), orq = Object.keys(ORES).find(k => k === q2 || norm(ORES[k].name).includes(q2)), k2 = fx ? fx[0] : mk ? 'm:' + mk : pn ? 'pnj:' + pn.key : orq ? 'ore:' + orq : null; if (!k2) { log('Rien à faire apparaître avec ce nom : ' + q2, '#ff9a8b'); return; } adminSpawn(k2, nn); return; }
   else if (c === '/saison' || c === '/saisons') { const k = norm(rest).split(' ')[0]; if (!k) { openPanel('meteo'); return; } if (k === 'auto' || k === 'automatique') { setSeason(null); } else { const f = SEASONS.find(x => norm(x[0]) === k || norm(x[2]) === k || norm(x[0]).startsWith(k)); if (!f) { log('Saisons : printemps, ete, automne, hiver, auto', '#ff9a8b'); return; } setSeason(f[0]); } if (panelOpen === 'cmds' || panelOpen === 'meteo') renderPanel(); return; }
   else if (c === '/meteo' || c === '/météo') { // /meteo neige · /meteo neige+brouillard · /meteo soleil pluie · /meteo auto
     const words = norm(rest).split(/[\s+,&]+/).filter(w => w && w !== 'et' && w !== 'avec'); if (!words.length) { openPanel('meteo'); return; }
@@ -10121,17 +10128,23 @@ function runCommand(raw) {
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
   else if (c === '/aide' || c === '/help') {
-    const L = t => log(t, '#c9bfff');
+    const out = [], L = t => out.push([t, '']); const log = (t, col) => out.push([t, col]); // tout va dans un panneau (le tchat ne garde que 8 lignes)
     L('/commandes (C) — panneau avec toutes les commandes · /vip (s’achète une fois 1 000 000 $, puis on l’active ou le désactive)');
     L('/base · /coffre (ranger tes armes à la Base) · /vendre (armes, potions, ressources) · /acheterniveau · /acheterlot · /profil · /tenues · /son (M : couper le son) · /jour · /nuit · /heure (resynchroniser)');
     L('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos · /combiner · /maison');
     L('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux · /mondes');
     L('/compte · /reinitialiser (avec confirmation)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
+    L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · les requins mordent !');
+    L('/meteo (voir la météo, la même pour tous) · saisons automatiques (3 jours du jeu par saison)');
     if (IS_ADMIN) {
+      log('— Admins —', '#ffc933');
+      L('Vol : F pour voler partout · Maj monter (jusqu’aux nuages) · Option descendre');
+      L('/spawn (menu) · /spawn loup 5 · /spawn tornade · /spawn requin · /spawn meduse · /spawn raie · /spawn tortue · /spawn crabe · /spawn poissons · /spawn boss, pnj, arbre, coffre… (visible par tous, partout)');
+      L('/despawn (faire disparaître ce qui est apparu) · /kill@z (tuer tous les monstres et boss, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
+      L('/meteo neige+brouillard (combiner : pluie, orage, grele, sable, tornade, eruption…) · /meteo auto · /saison hiver|printemps|ete|automne|auto');
       log('— Commandes test (admins) —', '#ffc933');
-      L('/spawn loup 5 (faire apparaître, pour tous) · /despawn (tout faire disparaître) · /meteo neige+brouillard · /saison hiver · /kill@z (tuer tous les monstres et boss du monde, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
-      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (voler partout, avec ou sans monture, on/off — F pour décoller) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
+      L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (vol libre aussi sur mobile avec le bouton ✈ ; les admins volent déjà avec F) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
@@ -10140,6 +10153,7 @@ function runCommand(raw) {
       log('— Administration —', '#ffc933');
       L('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
     }
+    HELP_LINES = out; openPanel('aide');
   }
   else log('Commande inconnue : ' + parts[0], '#ff9a8b');
   refreshHud(true); persist();
@@ -11297,6 +11311,7 @@ function renderPanel() {
       const nb = PANEL_SPAWN_N || 1, q = norm(PANEL_SPAWN_Q || ''), here = [...new Set([...(W.enemies || []), ...Object.keys(W.extra || {})])].filter(k => ENEMIES[k]);
       h += `<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi, pour tous les joueurs du monde. Les monstres créés ici ne reviennent pas après leur mort. Commandes : /spawn loup 5 · /despawn</small><div class="row" style="margin-top:6px"><button class="btn red" data-act="despawn">🧹 Tout faire disparaître</button></div></div>`;
       h += `<div class="item"><b>Phénomènes</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_FX.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div></div>`;
+      h += `<div class="item"><b>Mer (sous l’eau)</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_SEA.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div><small>Ils apparaissent dans la mer devant toi : plonge pour les voir. Les requins attaquent !</small></div>`;
       h += `<div class="item"><b>Boss</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${Object.keys(ENEMIES).filter(k => ENEMIES[k].boss).map(k => `<button class="btn alt" data-act="spawn" data-k="m:${k}">👑 ${esc(ENEMIES[k].name)}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>PNJ du village</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${VILLAGE_HOUSES.filter(hs => hs.owner).map(hs => `<button class="btn alt" data-act="spawn" data-k="pnj:${hs.key}">🧑 ${esc(hs.owner)}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>Filons de minerai</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${Object.keys(ORES).map(k => `<button class="btn alt" data-act="spawn" data-k="ore:${k}">⛏️ ${esc(ORES[k].name)}</button>`).join('')}</div></div>`;
@@ -11456,6 +11471,11 @@ function renderPanel() {
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
+    if (IS_ADMIN) h += sec('Apparitions (admins, pour tous)', [c('✨ Ouvrir le menu d’apparition', '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c('🌪️ Tornade', '/spawn tornade', 0), c('🦈 Requin dans la mer', '/spawn requin', 0), c('🐠 Banc de poissons', '/spawn poissons', 0), c('🧹 Tout faire disparaître', '/despawn', 0, 'off'), c('💀 Tuer tous les monstres', '/kill@z', 0, 'off'), c('☠️ Tuer tous les joueurs', '/kill@a', 0, 'off')],
+      'Tout ce qui apparaît est visible par tous les joueurs du monde, partout (même sur les îles). Les animaux marins apparaissent dans la mer : plonge pour les voir. /despawn enlève ce qui est apparu.');
+    if (IS_ADMIN) h += sec('Vol, nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)],
+      'Admins : <b>F</b> pour voler partout (Maj monte jusqu’aux nuages, Option descend). Tout le monde : on nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
+    else h += sec('Nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)], 'On nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
     if (IS_ADMIN && online) {
     h += sec('Saisons', [c('🔄 Automatique', '/saison auto', 0, !(WX.global && WX.global.season) ? 'on' : '')].concat(SEASONS.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/saison ' + k, 0, WX.global && WX.global.season === k ? 'on' : ''))), `Saison : ${SEASONS[seasonIdx2()][1]} ${SEASONS[seasonIdx2()][2]}${WX.global && WX.global.season ? ' (choisie)' : ' (automatique : 3 jours du jeu = 6 h réelles par saison)'}.`);
     { const env = wxEnv(), sel = wxSel(env || 'air') || 'auto'; h += sec('Météo', WX_ENV[env || 'air'].list.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/meteo ' + k, 0, sel === k ? 'on' : '')).concat(WX_COMBOS[env || 'air'].map(k => c(`${wxIcon(k)} ${wxName(k)}`, '/meteo ' + k, 0, sel === k ? 'on' : ''))), `Météo actuelle : ${env ? `${wxIcon(wxKind())} ${wxName(wxKind())}` : 'aucune ici'}${sel !== 'auto' ? ' (choisie)' : ' (automatique, la même pour tous les joueurs)'}. Les boutons changent sous l’eau et dans l’espace. Combine avec /meteo neige+brouillard. Tu peux aussi toucher l’horloge.`); }
@@ -11463,6 +11483,9 @@ function renderPanel() {
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
     h += sec('Autres', [c('Liste des commandes dans le chat', '/aide', 0), c('Liste des mondes dans le chat', '/mondes', 0), c('Ouvrir ce panneau', '/commandes', 0)]);
+  } else if (panelOpen === 'aide') {
+    title.textContent = 'Aide : toutes les commandes';
+    h += `<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('');
   } else if (panelOpen === 'accounts') {
     title.textContent = 'Comptes (admins)';
     h += admPanel();
@@ -12506,37 +12529,46 @@ function uwMakeSeabed() {
   const rays = new THREE.Group(); for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.4 + r() * 1.5, -SEABED + 2, 8, 1, true), new THREE.MeshBasicMaterial({color: 0xcfeeff, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide})); m.position.set((r() - 0.5) * 34, SEABED / 2, (r() - 0.5) * 26); m.rotation.z = 0.25; m.userData.ph = r() * 6; rays.add(m); } g.add(rays); UW.rays = rays;
   g.userData.noRelief = true; g.visible = false; worldGroup.add(g); UW.bed = g; UW.weeds = weeds; uwMakeFish(r); uwMakeCreatures(r, lite);
 }
-/* animaux du fond : méduses qui pulsent, requins qui patrouillent, raies qui planent au ras du sable, tortue, crabes (tous inoffensifs) */
-function uwMakeCreatures(r, lite) {
-  const L = (geo, col, o) => new THREE.Mesh(geo, new THREE.MeshLambertMaterial(Object.assign({color: col, flatShading: true}, o || {}))), cre = [];
-  const ring = (g, o) => { UW.bed.add(g); cre.push(Object.assign({g, a: r() * Math.PI * 2, ph: r() * 6}, o)); };
-  // méduses
-  for (let i = 0; i < (lite ? 6 : 12); i++) { const g = new THREE.Group(), col = [0xff9ad9, 0x9fd8ff, 0xc9a8ff, 0xfff2a0][i % 4];
+/* animaux du fond : méduses qui pulsent, requins qui patrouillent (et attaquent les plongeurs), raies qui planent au ras du sable, tortues, crabes */
+function seaCreature(kind, r) {
+  const L = (geo, col, o) => new THREE.Mesh(geo, new THREE.MeshLambertMaterial(Object.assign({color: col, flatShading: true}, o || {}))), g = new THREE.Group(), i = Math.floor(r() * 4);
+  if (kind === 'jelly') { const col = [0xff9ad9, 0x9fd8ff, 0xc9a8ff, 0xfff2a0][i];
     const dome = L(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), col, {transparent: true, opacity: 0.7, emissive: col, emissiveIntensity: 0.25, flatShading: false, side: THREE.DoubleSide}); g.add(dome);
     const tent = []; for (let k = 0; k < 6; k++) { const t = L(new THREE.CylinderGeometry(0.03, 0.015, 1.3, 4), col, {transparent: true, opacity: 0.6}); t.geometry.translate(0, -0.65, 0); const a2 = k / 6 * Math.PI * 2; t.position.set(Math.cos(a2) * 0.35, 0, Math.sin(a2) * 0.35); g.add(t); tent.push(t); }
-    g.scale.setScalar(0.7 + r() * 0.9); ring(g, {kind: 'jelly', d: 8 + r() * (SWIM_FAR - 12), y0: SEABED + 3 + r() * 8, sp: (r() - 0.5) * 0.02, dome, tent}); }
-  // requins
-  for (let i = 0; i < (lite ? 1 : 3); i++) { const g = new THREE.Group(), grey = 0x7d8794, body = L(new THREE.SphereGeometry(0.6, 10, 8), grey, {flatShading: false}); body.scale.set(0.75, 0.8, 3.2); g.add(body);
+    g.scale.setScalar(0.7 + r() * 0.9); return {g, kind, d: 8 + r() * (SWIM_FAR - 12), y0: SEABED + 3 + r() * 8, sp: (r() - 0.5) * 0.02, dome, tent}; }
+  if (kind === 'shark') { const grey = 0x7d8794, body = L(new THREE.SphereGeometry(0.6, 10, 8), grey, {flatShading: false}); body.scale.set(0.75, 0.8, 3.2); g.add(body);
     const belly = L(new THREE.SphereGeometry(0.55, 8, 6), 0xe8edf2, {flatShading: false}); belly.scale.set(0.7, 0.5, 2.9); belly.position.y = -0.2; g.add(belly);
     const nose = L(new THREE.ConeGeometry(0.4, 1.0, 8), grey, {flatShading: false}); nose.rotation.x = Math.PI / 2; nose.position.z = 2.1; nose.scale.set(0.9, 1, 0.8); g.add(nose);
     const fin = L(new THREE.ConeGeometry(0.42, 0.95, 4), grey); fin.position.set(0, 0.75, 0.1); fin.scale.set(0.25, 1, 1.3); fin.rotation.x = -0.35; g.add(fin);
     const tail = new THREE.Group(); tail.position.z = -1.9; const t1 = L(new THREE.ConeGeometry(0.4, 1.3, 4), grey); t1.scale.set(0.2, 1, 1); t1.position.set(0, 0.45, -0.3); t1.rotation.x = -0.9; tail.add(t1); const t2 = L(new THREE.ConeGeometry(0.3, 0.8, 4), grey); t2.scale.set(0.2, 1, 1); t2.position.set(0, -0.3, -0.25); t2.rotation.x = -2.2; tail.add(t2); g.add(tail);
     [-1, 1].forEach(s2 => { const p = L(new THREE.ConeGeometry(0.3, 0.9, 4), grey); p.scale.set(1, 1, 0.2); p.position.set(s2 * 0.6, -0.2, 0.6); p.rotation.z = s2 * 1.9; g.add(p); });
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), new THREE.MeshBasicMaterial({color: 0x10131c})); eye.position.set(0.36, 0.1, 1.5); g.add(eye); const e2 = eye.clone(); e2.position.x = -0.36; g.add(e2);
-    g.scale.setScalar(1 + r() * 0.5); ring(g, {kind: 'shark', d: 12 + r() * (SWIM_FAR - 18), y0: SEABED + 3.5 + r() * 5, sp: (0.05 + r() * 0.04) * (i % 2 ? -1 : 1), tail}); }
-  // raies
-  for (let i = 0; i < (lite ? 2 : 4); i++) { const g = new THREE.Group(), col = [0x4a5568, 0x6b7a8f, 0x3d4a5c][i % 3], body = L(new THREE.SphereGeometry(0.7, 8, 6), col, {flatShading: false}); body.scale.set(0.9, 0.2, 1.2); g.add(body);
+    g.scale.setScalar(1 + r() * 0.5); return {g, kind, d: 12 + r() * (SWIM_FAR - 18), y0: SEABED + 3.5 + r() * 5, sp: (0.05 + r() * 0.04) * (r() < 0.5 ? -1 : 1), tail}; }
+  if (kind === 'ray') { const col = [0x4a5568, 0x6b7a8f, 0x3d4a5c, 0x4a5568][i], body = L(new THREE.SphereGeometry(0.7, 8, 6), col, {flatShading: false}); body.scale.set(0.9, 0.2, 1.2); g.add(body);
     const wings = [-1, 1].map(s2 => { const pv = new THREE.Group(); pv.position.x = s2 * 0.45; const w = L(new THREE.ConeGeometry(0.85, 1.7, 3), col); w.scale.set(1, 1, 0.08); w.rotation.set(Math.PI / 2, 0, -s2 * Math.PI / 2); w.position.x = s2 * 0.8; pv.add(w); g.add(pv); return [pv, s2]; });
     const tl = L(new THREE.CylinderGeometry(0.04, 0.01, 2.2, 4), col); tl.rotation.x = Math.PI / 2; tl.position.z = -1.8; g.add(tl);
-    g.scale.setScalar(0.9 + r() * 0.8); ring(g, {kind: 'ray', d: 10 + r() * (SWIM_FAR - 14), y0: 1.4 + r() * 1.6, sp: (0.035 + r() * 0.03) * (i % 2 ? -1 : 1), wings}); }
-  // tortue
-  for (let i = 0; i < 2; i++) { const g = new THREE.Group(), shell = L(new THREE.SphereGeometry(0.7, 8, 6), 0x4a8a4a); shell.scale.set(1, 0.45, 1.25); g.add(shell); const hd = L(new THREE.SphereGeometry(0.24, 6, 5), 0x8fbf6a); hd.position.set(0, 0, 1.0); g.add(hd);
+    g.scale.setScalar(0.9 + r() * 0.8); return {g, kind, d: 10 + r() * (SWIM_FAR - 14), y0: 1.4 + r() * 1.6, sp: (0.035 + r() * 0.03) * (r() < 0.5 ? -1 : 1), wings}; }
+  if (kind === 'turtle') { const shell = L(new THREE.SphereGeometry(0.7, 8, 6), 0x4a8a4a); shell.scale.set(1, 0.45, 1.25); g.add(shell); const hd = L(new THREE.SphereGeometry(0.24, 6, 5), 0x8fbf6a); hd.position.set(0, 0, 1.0); g.add(hd);
     const fl = [[-1, 0.5], [1, 0.5], [-1, -0.6], [1, -0.6]].map(([s2, z2]) => { const f = L(new THREE.BoxGeometry(0.8, 0.07, 0.34), 0x8fbf6a); f.geometry.translate(s2 * 0.4, 0, 0); f.position.set(s2 * 0.55, -0.05, z2); g.add(f); return [f, s2]; });
-    ring(g, {kind: 'turtle', d: 9 + r() * (SWIM_FAR - 14), y0: SEABED + 4 + r() * 6, sp: (0.03 + r() * 0.02) * (i ? -1 : 1), fl}); }
-  // crabes sur le sable
-  for (let i = 0; i < (lite ? 4 : 8); i++) { const g = new THREE.Group(), b = L(new THREE.BoxGeometry(0.5, 0.2, 0.34), 0xd9475b); b.position.y = 0.2; g.add(b); [-1, 1].forEach(s2 => { const cl = L(new THREE.BoxGeometry(0.16, 0.14, 0.16), 0xff6b6b); cl.position.set(s2 * 0.34, 0.26, 0.2); g.add(cl); for (let k = 0; k < 3; k++) { const lg = L(new THREE.BoxGeometry(0.22, 0.05, 0.05), 0xb53a4a); lg.position.set(s2 * 0.34, 0.1, -0.12 + k * 0.1); g.add(lg); } });
-    const a = r() * Math.PI * 2, d = edgeR(a) + 14 + r() * (SWIM_FAR - 16); UW.bed.add(g); cre.push({g, kind: 'crab', x0: Math.cos(a) * d, z0: Math.sin(a) * d, ph: r() * 6, dir: r() * 6}); }
+    return {g, kind, d: 9 + r() * (SWIM_FAR - 14), y0: SEABED + 4 + r() * 6, sp: (0.03 + r() * 0.02) * (r() < 0.5 ? -1 : 1), fl}; }
+  // crabe
+  const b = L(new THREE.BoxGeometry(0.5, 0.2, 0.34), 0xd9475b); b.position.y = 0.2; g.add(b); [-1, 1].forEach(s2 => { const cl = L(new THREE.BoxGeometry(0.16, 0.14, 0.16), 0xff6b6b); cl.position.set(s2 * 0.34, 0.26, 0.2); g.add(cl); for (let k = 0; k < 3; k++) { const lg = L(new THREE.BoxGeometry(0.22, 0.05, 0.05), 0xb53a4a); lg.position.set(s2 * 0.34, 0.1, -0.12 + k * 0.1); g.add(lg); } });
+  const a = r() * Math.PI * 2, d = edgeR(a) + 14 + r() * (SWIM_FAR - 16); return {g, kind: 'crab', x0: Math.cos(a) * d, z0: Math.sin(a) * d, dir: r() * 6};
+}
+function uwMakeCreatures(r, lite) {
+  const cre = [], add = (kind, n) => { for (let i = 0; i < n; i++) { const q = seaCreature(kind, r); q.a = r() * Math.PI * 2; q.ph = r() * 6; UW.bed.add(q.g); cre.push(q); } };
+  add('jelly', lite ? 6 : 12); add('shark', lite ? 1 : 3); add('ray', lite ? 2 : 4); add('turtle', 2); add('crab', lite ? 4 : 8);
   UW.cre = cre;
+}
+// faire apparaître un animal marin (ou un banc de poissons) à un endroit précis de la mer
+function seaSpawnAt(kind, x, z, r) {
+  if (!UW.bed || UW.bed.parent !== worldGroup) uwMakeSeabed();
+  if (kind === 'fish') { const g = new THREE.Group(), col = FISH_COLS[Math.floor(r() * FISH_COLS.length)], fish = []; for (let i = 0; i < 7; i++) { const f = makeFish(col, 0.7 + r() * 0.6); f.position.set((r() - 0.5) * 3, (r() - 0.5) * 1.5, (r() - 0.5) * 3); g.add(f); fish.push(f); }
+    const a = Math.atan2(z, x); UW.bed.add(g); const S2 = {g, fish, a, d: Math.max(6, Math.hypot(x, z) - edgeR(a)), y: Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)), sp: 0.06 * (r() < 0.5 ? -1 : 1), ph: r() * 6}; (UW.schools = UW.schools || []).push(S2); return {g, school: S2}; }
+  const q = seaCreature(kind, r), a = Math.atan2(z, x); q.a = a; q.ph = r() * 6;
+  if (kind === 'crab') { q.x0 = x; q.z0 = z; } else { q.d = Math.max(6, Math.hypot(x, z) - edgeR(a)); if (kind !== 'ray') q.y0 = Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)); }
+  if (kind === 'shark') { q.init = true; q.g.position.set(x, q.y0, z); }
+  UW.bed.add(q.g); (UW.cre = UW.cre || []).push(q); return q;
 }
 function uwCreatureTick(dt) {
   for (const q of UW.cre || []) { const g = q.g, t = time + q.ph;
