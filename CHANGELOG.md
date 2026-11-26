@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.108.0](https://github.com/greggythefly/arcane_island/compare/v2.107.0...v2.108.0) (2026-11-26)
+
+### Nouveautés
+
+* commande /despawn pour faire disparaître ce qui est apparu ([6669970](https://github.com/greggythefly/arcane_island/commit/66699703e9ba5688b2f5e9bae1d8e9d0d17dc4ef))
+
 ## [2.107.0](https://github.com/greggythefly/arcane_island/compare/v2.106.0...v2.107.0) (2026-11-26)
 
 ### Nouveautés
