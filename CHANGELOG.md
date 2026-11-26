@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.160.0](https://github.com/greggythefly/arcane_island/compare/v2.159.0...v2.160.0) (2026-11-26)
+
+### Nouveautés
+
+* bruits d'eau réalistes (bulles physiques) : marcher dans l'eau et les flaques, nager, plonger, nager sous l'eau, respirer des bulles, sortir de l'eau ([89a9db4](https://github.com/greggythefly/arcane_island/commit/89a9db4a75d0edd6cc8a0ffef956b7a0c020bbf8))
+
 ## [2.159.0](https://github.com/greggythefly/arcane_island/compare/v2.158.0...v2.159.0) (2026-11-26)
 
 ### Nouveautés
