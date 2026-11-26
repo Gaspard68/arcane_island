@@ -3892,7 +3892,7 @@ function groundKick(x, z) {
   const d = Math.hypot(x, z); if (d > edgeAt(x, z)) return {c: T.sand || 0xe8d6a0, up: 1.8, sp: 1.2, g: 8};
   return {c: new THREE.Color(T.ground || 0x7ccf5a).lerp(new THREE.Color(0x8a6a48), 0.25), up: 1.6, sp: 1, g: 9};
 }
-const WX_CAP_GEO = new THREE.IcosahedronGeometry(1, 1), WX_CAP_MAT = new THREE.MeshLambertMaterial({color: 0xf6faff});
+const WX_SNOWCOL = new THREE.Color(0xf4f8ff);
 function wxRipple(x, y, z) { if (!WX.rips.length) wxMakeRain(); const r2 = WX.rips.find(o => o.t >= 1); if (r2) { r2.t = 0; r2.m.visible = true; r2.m.position.set(x, y, z); } }
 // empreintes de pas dans la neige (elles s'effacent en 30 secondes ou quand la neige fond)
 function wxPrint(x, y, z) {
@@ -3986,16 +3986,20 @@ function wxTick(dt) {
   for (const e of enemies) { if (e.dead || Math.abs(e.pos.x - px) > 26 || Math.abs(e.pos.z - pz) > 26) continue; const s = e._ks || (e._ks = {x: e.pos.x, z: e.pos.z}), mv = Math.hypot(e.pos.x - s.x, e.pos.z - s.z);
     if (mv > 2.2) { s.x = e.pos.x; s.z = e.pos.z; if (mv < 6 && e.pos.y - hAt(e.pos.x, e.pos.z) < 0.1) { const k = groundKick(e.pos.x, e.pos.z); if (k) wxKick(e.pos.x, e.pos.y, e.pos.z, k.c, 2, k.up * 0.8, k.sp, k.g); } } }
   // arbres et rochers : la neige se pose dessus petit à petit (pas sur tous en même temps), les arbres plient au vent et au courant
-  if (!WX.trees) WX.trees = harvest.filter(h => h.obj && (h.kind === 'bois' || h.kind === 'pierre')).map(h => ({h, ph: Math.random() * 6.28, th: Math.random() * 0.5, cap: null}));
+  if (!WX.trees) WX.trees = harvest.filter(h => h.obj && (h.kind === 'bois' || h.kind === 'pierre')).map(h => ({h, ph: Math.random() * 6.28, th: Math.random() * 0.5, mats: null, last: 0}));
   { const sw = 0.012 + c.wind * 0.04 + c.storm * 0.05 + c.cur * 0.05, so = env === 'air' ? A.snow : 0;
     for (const t of WX.trees) { const h = t.h, o = h.obj; if (!o.parent) continue;
       if (h.kind === 'bois' && !(h.shake > 0)) { o.rotation.z = (h.rz || 0) + Math.sin(time * 1.6 + t.ph) * sw + Math.sin(time * 4.1 + t.ph * 3) * sw * 0.25 * c.storm; o.rotation.x = Math.sin(time * 1.1 + t.ph * 1.7) * sw * 0.6; }
       const amt = Math.max(0, Math.min(1, (so - t.th) / 0.45));
-      if (amt > 0.01 && !t.cap) { const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), r = Math.max(0.25, Math.max(sz.x, sz.z) * (h.kind === 'bois' ? 0.4 : 0.42));
-        const cap = new THREE.Mesh(WX_CAP_GEO, WX_CAP_MAT); cap.castShadow = false; cap.userData.r = r;
-        if (h.kind === 'bois') { cap.position.set(0, b.max.y - o.position.y - sz.y * 0.16, 0); o.add(cap); } else { cap.position.set((b.min.x + b.max.x) / 2, b.max.y - sz.y * 0.12, (b.min.z + b.max.z) / 2); cap.userData.noRelief = true; worldGroup.add(cap); }
-        t.cap = cap; }
-      if (t.cap) { const r = t.cap.userData.r; t.cap.visible = amt > 0.01 && o.visible !== false && !(h.respawn > 0); t.cap.scale.set(r * (0.75 + amt * 0.3), Math.max(0.01, r * 0.38 * amt), r * (0.75 + amt * 0.3)); } } }
+      // la neige blanchit petit à petit tout ce qui est vert (feuillage), jamais le tronc ; les rochers blanchissent un peu
+      if (amt > 0.001 || (t.mats && t.last > 0)) {
+        if (!t.mats) { t.mats = []; o.traverse(m => { if (!m.isMesh || !m.material || Array.isArray(m.material) || !m.material.color) return; const hs = {}; m.material.color.getHSL(hs);
+          if (h.kind === 'bois' && hs.h > 0.015 && hs.h < 0.15 && hs.s > 0.2 && hs.l < 0.5) return; // tronc et branches (brun)
+          const mat = m.material.clone(); m.material = mat; t.mats.push({mat, base: mat.color.clone()}); }); t.last = -1; }
+        const k = h.kind === 'bois' ? amt * 0.93 : amt * 0.55;
+        if (Math.abs(k - t.last) > 0.004) { t.last = k; for (const q of t.mats) q.mat.color.copy(q.base).lerp(WX_SNOWCOL, k); }
+      }
+    } }
   // particules d'ambiance selon le monde : sable qui vole, feuilles qui tombent, braises, poussière de la mine
   { const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''), trees = WX.trees.filter(t => t.h.kind === 'bois').length;
     const dry = env === 'air' && /desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k), hot = env === 'air' && (T.lava || /volcan|lave|enfer|cendre/.test(k));
