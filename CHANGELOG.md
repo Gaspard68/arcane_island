@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.157.0](https://github.com/greggythefly/arcane_island/compare/v2.156.0...v2.157.0) (2026-11-26)
+
+### Nouveautés
+
+* boss géant de session toutes les heures (vie commune en multijoueur), expéditions des montures et courses de montures à l'Hippodrome des Vents ; tuto, aide, succès et commandes à jour ([ebb31ae](https://github.com/greggythefly/arcane_island/commit/ebb31ae48c927103e752cc25703621971a84fc69))
+
 ## [2.156.0](https://github.com/greggythefly/arcane_island/compare/v2.155.0...v2.156.0) (2026-11-26)
 
 ### Nouveautés
