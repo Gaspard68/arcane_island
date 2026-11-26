@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.161.1](https://github.com/greggythefly/arcane_island/compare/v2.161.0...v2.161.1) (2026-11-26)
+
+### Corrections
+
+* plus de bruit de pas (ni dans la neige) quand on nage ou qu'on est sous l'eau ; tuto, aide, commandes et panneau Son à jour ([1dc9321](https://github.com/greggythefly/arcane_island/commit/1dc93211e49bc5ddf7775a4225bd732962b9f57e))
+
 ## [2.161.0](https://github.com/greggythefly/arcane_island/compare/v2.160.0...v2.161.0) (2026-11-26)
 
 ### Nouveautés
