@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.114.0](https://github.com/greggythefly/arcane_island/compare/v2.113.1...v2.114.0) (2026-11-26)
+
+### Nouveautés
+
+* vrai fond marin avec méduses, requins et raies ; on ne passe plus sous l'île ([5201c68](https://github.com/greggythefly/arcane_island/commit/5201c68f38127833d66c9496ebbab83b22ef2a4f))
+
 ## [2.113.1](https://github.com/greggythefly/arcane_island/compare/v2.113.0...v2.113.1) (2026-11-26)
 
 ### Corrections
