@@ -5,6 +5,17 @@
 ### Nouveautés
 
 * aurores boréales en hiver, tornade sur la mini-carte, portails sans voyage par-dessus ([ab4f277](https://github.com/greggythefly/arcane_island/commit/ab4f27731cc65f775d5a62c1d39fe19fa12e46fc))
+* étoiles filantes les nuits d'été, arc-en-ciel de 35 secondes ([e4c3738](https://github.com/greggythefly/arcane_island/commit/e4c3738c4f8def1f5a8524029682710e63c08621))
+
+### Technique
+
+* **release:** 2.89.0 [skip ci] ([245ad30](https://github.com/greggythefly/arcane_island/commit/245ad30973cb1af81161a5c869dc7bd6deafc245))
+
+## [2.89.0](https://github.com/greggythefly/arcane_island/compare/v2.88.1...v2.89.0) (2026-11-26)
+
+### Nouveautés
+
+* aurores boréales en hiver, tornade sur la mini-carte, portails sans voyage par-dessus ([ab4f277](https://github.com/greggythefly/arcane_island/commit/ab4f27731cc65f775d5a62c1d39fe19fa12e46fc))
 
 ## [2.88.1](https://github.com/greggythefly/arcane_island/compare/v2.88.0...v2.88.1) (2026-11-26)
 
