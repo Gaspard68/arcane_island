@@ -59,7 +59,7 @@ class EmailCodes
             'expires_at' => now()->addMinutes(self::MINUTES), 'created_at' => now(), 'updated_at' => now(),
         ]);
         try {
-            Mail::to($email)->send(new GameCode($user->pseudo, $code, $purpose));
+            Mail::to($email)->send(new GameCode($user->pseudo, $code, $purpose, $email));
         } catch (Throwable $e) {
             Log::warning('Email non envoyé : '.$e->getMessage());
             DB::table('email_codes')->where('user_id', $user->id)->where('purpose', $purpose)->delete();

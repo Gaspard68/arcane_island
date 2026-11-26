@@ -9,7 +9,7 @@ use Illuminate\Mail\Mailables\Envelope;
 /** Email avec un code à 6 chiffres (confirmer son adresse, ou changer son mot de passe oublié). */
 class GameCode extends Mailable
 {
-    public function __construct(public string $pseudo, public string $code, public string $purpose) {}
+    public function __construct(public string $pseudo, public string $code, public string $purpose, public string $email = '') {}
 
     public function envelope(): Envelope
     {
@@ -20,6 +20,6 @@ class GameCode extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'mail.code', text: 'mail.code-text');
+        return new Content(view: 'mail.code', text: 'mail.code-text', with: ['digits' => str_split($this->code)]);
     }
 }

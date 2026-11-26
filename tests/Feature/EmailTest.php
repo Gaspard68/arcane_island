@@ -71,7 +71,7 @@ class EmailTest extends TestCase
         $this->as($t)->getJson('/api/me')->assertJsonPath('email', null)->assertJsonPath('email_pending', null);
 
         $this->as($t)->postJson('/api/account/email', ['email' => '  Alice@Exemple.FR '])->assertOk()->assertJsonPath('pending', 'alice@exemple.fr');
-        Mail::assertSent(GameCode::class, fn (GameCode $m) => $m->hasTo('alice@exemple.fr') && $m->pseudo === 'Alice' && preg_match('/^\d{6}$/', $m->code));
+        Mail::assertSent(GameCode::class, fn (GameCode $m) => $m->hasTo('alice@exemple.fr') && $m->email === 'alice@exemple.fr' && $m->pseudo === 'Alice' && preg_match('/^\d{6}$/', $m->code));
         // pas encore relié : il attend son code
         $this->as($t)->getJson('/api/me')->assertJsonPath('email', null)->assertJsonPath('email_pending', 'alice@exemple.fr');
         $this->assertDatabaseMissing('email_codes', ['code_hash' => $this->codeFor('alice@exemple.fr')]); // jamais gardé en clair
@@ -294,5 +294,17 @@ class EmailTest extends TestCase
             $this->assertStringContainsString($purpose === 'reset' ? 'mot de passe' : 'confirmer ton email', $m->envelope()->subject);
         }
         $this->assertSame(0, DB::table('email_codes')->count());
+    }
+
+    public function test_l_email_de_confirmation_montre_l_adresse_et_ou_taper_le_code(): void
+    {
+        $m = new GameCode('Alice', '042137', 'verify', 'alice@exemple.fr');
+        $m->assertSeeInHtml('alice@exemple.fr')->assertSeeInHtml('Valider le code')->assertSeeInHtml('Ne donne ce code à personne')
+            ->assertSeeInText('alice@exemple.fr')->assertSeeInText('Valider le code');
+        foreach (str_split('042137') as $d) {
+            $m->assertSeeInHtml('>'.$d.'</div>', false);
+        }
+        (new GameCode('Alice', '042137', 'reset', 'alice@exemple.fr'))->assertSeeInHtml('Mot de passe oublié ?')->assertDontSeeInHtml('alice@exemple.fr')
+            ->assertSeeInText('Changer le mot de passe et jouer');
     }
 }
