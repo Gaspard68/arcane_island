@@ -5253,6 +5253,32 @@ function mpBreakIn(d) {
   if (d.t === 'h') { const h = harvest[d.n]; if (!h || h.kind !== d.kk || h.respawn > 0 || !h.obj.visible) return; h.obj.visible = false; h.col.r = 0; h.respawn = h.kind === 'cristalmine' ? 40 : 15; if (h.extra) h.extra.visible = false; sfx('crack', 0.2); puff(h.pos.x, h.pos.z, h.kind === 'bois' ? 0xc9a26a : 0xbfbfbf); }
   else if (d.t === 'o') { const o = oreNodes[d.n]; if (!o || o.ore !== d.kk || o.respawn > 0) return; o.hits = 0; o.respawn = 5; o.g.visible = false; puff(o.pos.x, o.pos.z, 0xbfbfbf); }
 }
+/* la lave brûle : 5 dégâts par seconde quand on marche dessus (flaques et rivières de lave des volcans, flaques laissées par les bombes de lave).
+   Les surfaces de lave sont reconnues toutes seules : plates, orange vif. On ne brûle pas en volant ou en sautant au-dessus. */
+const LAVA = {list: null, wg: null, t: 0, acc: 0, chk: 0, on: false}, lavaRay = new THREE.Raycaster(), lavaHsl = {}, LAVA_DOWN = new THREE.Vector3(0, -1, 0);
+function lavaList() {
+  if (LAVA.list && LAVA.wg === worldGroup && performance.now() - LAVA.t < 5000) return LAVA.list;
+  LAVA.wg = worldGroup; LAVA.t = performance.now(); LAVA.list = []; const sz = new THREE.Vector3(), sc = new THREE.Vector3();
+  worldGroup.updateMatrixWorld(true);
+  worldGroup.traverse(o => { if (!o.isMesh || !o.visible || o.userData.noRelief || !o.material || Array.isArray(o.material) || !o.material.isMeshBasicMaterial || !o.material.color || !o.geometry) return;
+    o.material.color.getHSL(lavaHsl); if (!(lavaHsl.h > 0.01 && lavaHsl.h < 0.09 && lavaHsl.s > 0.8 && lavaHsl.l > 0.35 && lavaHsl.l < 0.7)) return;
+    const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getSize(sz); o.getWorldScale(sc);
+    const dims = [sz.x * sc.x, sz.y * sc.y, sz.z * sc.z].sort((a, b) => a - b); if (dims[0] < 0.35 && dims[2] > 1) LAVA.list.push(o); }); // plat et assez grand pour marcher dessus
+  return LAVA.list;
+}
+function onLava() {
+  const px = player.pos.x, pz = player.pos.z, gy = groundAt(px, pz); if (player.soar || (player.jy || 0) - gy > 0.6 || (W && W.interior && W.interior !== 'mine')) return false;
+  for (const q of (typeof WX !== 'undefined' && WX.bombs) || []) if (q.pool && (q.age || 0) < 15 && q.pool.parent && Math.hypot(q.pool.position.x - px, q.pool.position.z - pz) < 1.2) return true; // lave encore chaude
+  lavaRay.set(new THREE.Vector3(px, (player.jy || 0) + 3, pz), LAVA_DOWN); lavaRay.far = 7;
+  return lavaRay.intersectObjects(lavaList(), false).some(h => h.point.y > gy - 0.35); // seulement la lave au niveau du sol (pas la mer de lave, sous l'île)
+}
+function lavaTick(dt) {
+  if (!S || !W || S.hp <= 0 || player.dying || voyage) { LAVA.acc = 0; return; }
+  LAVA.chk -= dt; if (LAVA.chk <= 0) { LAVA.chk = 0.2; const was = LAVA.on; LAVA.on = onLava(); if (LAVA.on && !was) { LAVA.acc = 0.99; if (!LAVA.tip) { LAVA.tip = true; toast('🔥 La lave brûle : 5 dégâts par seconde ! Sors-en vite', '#ff9a6b'); } } }
+  if (!LAVA.on || godOn() || W.depart || mgOpen) return;
+  LAVA.acc += dt; if (Math.random() < dt * 8) wxKick(player.pos.x, player.jy || 0, player.pos.z, Math.random() < 0.5 ? 0xff8a3d : 0x3a302e, 2, 2.5, 0.6, -1.2); // braises et fumée
+  while (LAVA.acc >= 1) { LAVA.acc -= 1; S.hp -= 5; sfx('hurt', 0.12); player.hurtFlash = 0.3; player.combatT = 4; dmgNum(player.pos, '-5 🔥', '#ff8a3d', 2.4); if (S.hp <= 0) { S.hp = 0; die(); break; } }
+}
 function enemySilentDeath(e, respawn) { e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = respawn; if (e.label) e.label.el.style.display = 'none'; }
 // chez un joueur qui n'est pas le meneur : le monstre suit ce que le meneur envoie
 function mpMonFollow(e, ei, dt) {
@@ -12506,6 +12532,7 @@ function update(dt) {
   if (jumpHeld && !player.soar) tryJump();
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : 3.2); /* 1.84 : on peut marcher sur la plage */
+  lavaTick(dt); // la lave brûle
   if (player.kbv) { player.pos.addScaledVector(player.kbv, dt); player.kbv.multiplyScalar(Math.pow(0.02, dt)); if (player.kbv.lengthSq() < 0.05) player.kbv = null; } // repoussé par une onde de choc
   if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   // visée souris
