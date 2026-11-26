@@ -4069,7 +4069,8 @@ const ECLIPSE_RED = new THREE.Color(0xa8442a), NIGHT_SKY = new THREE.Color(0x0b1
 /* éclipse de lune : une nuit d'hiver sur deux (la même pour tous), entre 23 h et 2 h du jeu (15 min réelles) ;
    l'ombre de la Terre glisse sur la Lune, qui devient rouge cuivré au milieu de l'éclipse, et la nuit s'assombrit un peu */
 function eclipseAmount() {
-  if (typeof WX === 'undefined' || !W || W.interior) return null; const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null;
+  if (typeof WX === 'undefined' || !W || W.interior) return null;
+  if (WX.c && WX.c.ecl > 0.5) return {p: (srvNow() % 180000) / 180000, n: 'meteo'}; // « éclipse » choisie : la Lune passe dans l'ombre toutes les 3 min (la nuit) const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null;
   const sea = WX.sea != null ? WX.sea : seasonTarget(); if (seasonW(sea, 3) < 0.5) return null;
   const n = Math.floor(srvNow() / DAY_MS); if (rng(strHash('eclipse:' + n) % 2147483000 + 6)() >= 0.5) return null;
   return {p: e / 3, n};
@@ -4131,7 +4132,9 @@ function nightTick(dt) {
    En automatique, le temps change toutes les 6 minutes selon le climat du monde, le même pour tous les joueurs.
    Boutons : clic sur l'horloge (panneau Météo), panneau Commandes ou /meteo. Pas de météo dans les intérieurs. */
 const WX_ENV = {
-  air: {key: 'weather', list: [['auto', '🔄', 'Automatique'], ['soleil', '☀️', 'Soleil'], ['nuages', '☁️', 'Nuageux'], ['pluie', '🌧️', 'Pluie'], ['orage', '⛈️', 'Orage'], ['tornade', '🌪️', 'Tornade'], ['grele', '🧊', 'Grêle'], ['tempete_sable', '🏜️', 'Tempête de sable'], ['eruption', '🌋', 'Éruption volcanique'], ['neige', '🌨️', 'Neige'], ['brouillard', '🌫️', 'Brouillard']]},
+  air: {key: 'weather', list: [['auto', '🔄', 'Automatique'], ['soleil', '☀️', 'Soleil'], ['nuages', '☁️', 'Nuageux'], ['pluie', '🌧️', 'Pluie'], ['orage', '⛈️', 'Orage'], ['tornade', '🌪️', 'Tornade'], ['grele', '🧊', 'Grêle'], ['tempete_sable', '🏜️', 'Tempête de sable'], ['eruption', '🌋', 'Éruption volcanique'], ['neige', '🌨️', 'Neige'], ['brouillard', '🌫️', 'Brouillard'],
+    ['vent', '🍃', 'Grand vent'], ['arc_en_ciel', '🌈', 'Arc-en-ciel'], ['aurore', '🌌', 'Aurores boréales'], ['etoiles_filantes', '🌠', 'Étoiles filantes'], ['meteores', '☄️', 'Pluie de météores'], ['eclipse', '🌑', 'Éclipse de lune (la nuit)'],
+    ['lucioles', '✨', 'Lucioles'], ['feuilles_mortes', '🍂', 'Feuilles mortes'], ['petales', '🌸', 'Pétales de fleurs'], ['braises', '🔥', 'Braises'], ['cendres', '🌋', 'Pluie de cendres']]},
   eau: {key: 'weatherEau', list: [['auto', '🔄', 'Automatique'], ['calme', '🐠', 'Eau calme'], ['courant', '🌊', 'Courant'], ['trouble', '🟤', 'Eau trouble'], ['tempete_mer', '🌀', 'Tempête sous-marine'], ['neige_marine', '❄️', 'Neige marine']]},
   espace: {key: 'weatherEspace', list: [['auto', '🔄', 'Automatique'], ['calme_espace', '✨', 'Calme'], ['meteores', '☄️', 'Pluie de météores'], ['tempete_solaire', '🌞', 'Tempête solaire'], ['poussiere', '🌫️', 'Poussière cosmique'], ['etoiles_filantes', '🌠', 'Étoiles filantes']]}
 };
@@ -4142,7 +4145,8 @@ const WX_PRESETS = {
   air: [['neige+brouillard', 'Blizzard brumeux'], ['soleil+pluie', 'Averse au soleil'], ['soleil+neige', 'Neige au soleil'], ['pluie+neige', 'Neige fondue'], ['orage+brouillard', 'Orage dans la brume'],
     ['orage+grele', 'Gros orage de grêle'], ['orage+tornade+grele', 'Supercellule'], ['neige+tornade', 'Tornade de neige'], ['tornade+tempete_sable', 'Tornade de sable'],
     ['tempete_sable+brouillard', 'Brume du désert'], ['brouillard+eruption', 'Volcan dans la brume'], ['orage+eruption', 'Orage volcanique'], ['tempete_sable+eruption', 'Désert de feu'],
-    ['meteores+eruption', 'Pluie de feu'], ['neige+etoiles_filantes', 'Nuit de neige étoilée'], ['orage+tornade+grele+eruption+tempete_sable', 'Apocalypse']],
+    ['meteores+eruption', 'Pluie de feu'], ['neige+etoiles_filantes', 'Nuit de neige étoilée'], ['aurore+etoiles_filantes+lucioles', 'Nuit magique'], ['soleil+petales+arc_en_ciel', 'Printemps en fleurs'],
+    ['vent+feuilles_mortes+brouillard', 'Automne venteux'], ['neige+aurore', 'Hiver polaire'], ['soleil+pluie+arc_en_ciel', 'Après l’averse'], ['eclipse+meteores+cendres', 'Nuit de fin du monde'], ['cendres+braises+eruption', 'Terre de feu'], ['orage+tornade+grele+eruption+tempete_sable', 'Apocalypse']],
   eau: [['courant+trouble', 'Courant boueux'], ['neige_marine+courant', 'Neige qui file'], ['tempete_mer+trouble', 'Tempête des abysses'], ['neige_marine+trouble', 'Eau d’hiver'],
     ['tempete_mer+tornade', 'Maelström'], ['trouble+eruption', 'Volcan sous-marin'], ['calme+etoiles_filantes', 'Lagon enchanté']],
   espace: [['meteores+poussiere', 'Nuage de météores'], ['tempete_solaire+etoiles_filantes', 'Aurore cosmique'], ['meteores+tempete_solaire', 'Bombardement solaire'],
@@ -4150,10 +4154,11 @@ const WX_PRESETS = {
 };
 const WX_COMBOS = Object.fromEntries(Object.entries(WX_PRESETS).map(([e, l]) => [e, l.map(x => x[0])]));
 const wxPresetName = k => { for (const e in WX_PRESETS) { const f = WX_PRESETS[e].find(x => x[0] === k); if (f) return f[1]; } return null; };
-const WX_F = ['cov', 'rain', 'snow', 'fog', 'storm', 'wind', 'ms', 'bub', 'cur', 'murk', 'rumb', 'met', 'shoot', 'sol', 'dust', 'silt', 'tor', 'hail', 'sand', 'erupt']; // tor : tornades, hail : grêle, sand : tempête de sable
+const WX_F = ['cov', 'rain', 'snow', 'fog', 'storm', 'wind', 'ms', 'bub', 'cur', 'murk', 'rumb', 'met', 'shoot', 'sol', 'dust', 'silt', 'tor', 'hail', 'sand', 'erupt', 'aur', 'rb', 'ff', 'lv', 'pt', 'emb', 'ash', 'ecl']; // aur aurores, rb arc-en-ciel, ff lucioles, lv feuilles mortes, pt pétales, emb braises, ash cendres, ecl éclipse // tor : tornades, hail : grêle, sand : tempête de sable
 const WX_P = {
   soleil: {wind: 0.2}, nuages: {cov: 0.6, fog: 0.1, wind: 0.4}, pluie: {cov: 0.85, rain: 1, fog: 0.25, wind: 0.6}, orage: {cov: 1, rain: 1.6, fog: 0.35, storm: 1, wind: 1, tor: 0.35}, tornade: {cov: 1, rain: 1.2, fog: 0.3, storm: 1, wind: 1.5, tor: 1}, grele: {cov: 0.9, rain: 0.5, hail: 1, storm: 0.4, wind: 0.8}, tempete_sable: {cov: 0.45, fog: 0.75, wind: 1.7, sand: 1}, eruption: {cov: 0.4, fog: 0.2, erupt: 1},
   neige: {cov: 0.7, snow: 1, fog: 0.3, wind: 0.35}, brouillard: {cov: 0.45, fog: 1, wind: 0.1},
+  vent: {wind: 1.8, lv: 0.35, cov: 0.3}, arc_en_ciel: {rb: 1}, aurore: {aur: 1}, eclipse: {ecl: 1}, lucioles: {ff: 1}, feuilles_mortes: {lv: 1, wind: 0.5}, petales: {pt: 1, wind: 0.3}, braises: {emb: 1}, cendres: {ash: 1, cov: 0.55, fog: 0.3},
   calme: {ms: 0.25, bub: 0.3, cur: 0.1}, courant: {ms: 0.5, bub: 0.6, cur: 1}, trouble: {murk: 1, ms: 0.8, cur: 0.3, silt: 1}, tempete_mer: {cov: 0.55, murk: 0.5, cur: 1.8, ms: 0.6, bub: 1, rumb: 1, tor: 0.4}, neige_marine: {ms: 1.6, cur: 0.15, silt: 0.5},
   calme_espace: {}, meteores: {met: 1, shoot: 0.3}, tempete_solaire: {sol: 1, shoot: 0.2}, poussiere: {dust: 1}, etoiles_filantes: {shoot: 1}
 };
@@ -4667,7 +4672,7 @@ function wxTick(dt) {
     for (const o of WX.rips) { if (o.t >= 1) continue; o.t = Math.min(1, o.t + dts * 1.8); const k = 1 + o.t * 6; o.m.scale.set(k, 1, k); o.m.material.opacity = 0.4 * (1 - o.t); if (o.t >= 1) o.m.visible = false; } }
   // particules : neige, neige marine (descend lentement), bulles (montent), poussière cosmique (flotte)
   const am = WX.amb || {}, fields = [['snow', c.snow, 1, 0xffffff, 0.34, 0.92], ['ms', c.ms / 1.6, 1, 0xe6f2ea, 0.16, 0.7], ['bub', c.bub, 0.5, 0xcff4ff, 0.22, 0.6], ['dust', c.dust, 1, 0xcbb8ff, 0.2, 0.55],
-    ['sable', am.sable || 0, 0.6, 0xe0c48a, 0.14, 0.75], ['feuilles', am.feuilles || 0, 0.12, [0x5cbf5a, 0x8fcf4a, 0xe0a33a, 0xc8642a], 0.3, 0.95], ['braises', am.braises || 0, 0.25, [0xff8a3d, 0xffc84a, 0xff5a1f], 0.2, 0.9], ['mine', am.mine || 0, 0.3, 0xd8c8a8, 0.12, 0.5], ['petales', am.petales || 0, 0.15, [0xffc0d8, 0xffffff, 0xffd6e8, 0xff9ac0], 0.24, 0.95], ['lucioles', am.lucioles || 0, 0.06, [0xd8ff6a, 0xfff27a], 0.3, 1], ['grele', c.hail, 0.45, 0xeef6ff, 0.26, 0.95], ['cendres', (WX.eruptA || 0) * 0.8, 0.5, [0x4a4040, 0x6a5a58, 0x2a2424], 0.22, 0.85], ['tempete', c.sand, 1, [0xa8844a, 0x8f6c3a, 0xc29a5a, 0x7a5a30], 0.42, 0.85]];
+    ['sable', am.sable || 0, 0.6, 0xe0c48a, 0.14, 0.75], ['feuilles', am.feuilles || 0, 0.12, [0x5cbf5a, 0x8fcf4a, 0xe0a33a, 0xc8642a], 0.3, 0.95], ['braises', am.braises || 0, 0.25, [0xff8a3d, 0xffc84a, 0xff5a1f], 0.2, 0.9], ['mine', am.mine || 0, 0.3, 0xd8c8a8, 0.12, 0.5], ['petales', am.petales || 0, 0.15, [0xffc0d8, 0xffffff, 0xffd6e8, 0xff9ac0], 0.24, 0.95], ['lucioles', am.lucioles || 0, 0.06, [0xd8ff6a, 0xfff27a], 0.3, 1], ['grele', c.hail, 0.45, 0xeef6ff, 0.26, 0.95], ['cendres', Math.max((WX.eruptA || 0) * 0.8, c.ash), 0.5, [0x4a4040, 0x6a5a58, 0x2a2424], 0.22, 0.85], ['tempete', c.sand, 1, [0xa8844a, 0x8f6c3a, 0xc29a5a, 0x7a5a30], 0.42, 0.85]];
   for (const [name, amt, frac, col, size, op] of fields) {
     if (amt > 0.02 && !WX.fields[name]) wxField(name, Math.round((ULTRA() ? 3000 : HQ() ? 1800 : 800) * frac), size, col, op);
     const F = WX.fields[name]; if (!F) continue; F.p.visible = amt > 0.02; if (!F.p.visible) continue;
@@ -4730,8 +4735,9 @@ function wxTick(dt) {
     if (RELIEF && env === 'air' && RELIEF.material && RELIEF.material.color) { const s0 = wxSeasonal() ? WX.sea || 0 : 1.5; RELIEF.material.color.setRGB(1, 1, 1).lerp(SEASON_GND_SPR, seasonW(s0, 0)).lerp(SEASON_GND_AUT, seasonW(s0, 2)).lerp(SEASON_GND_WIN, seasonW(s0, 3)); }
     // arc-en-ciel : après une averse (une minute), ou pendant une averse au soleil
     if (env === 'air') { if (c.rain > 0.5) WX.wasRain = true; if (WX.wasRain && c.rain < 0.15) { WX.wasRain = false; WX.rbT = 35; WX.rbDouble = wxDouble(); } /* l'arc-en-ciel reste 35 secondes après l'averse */ if (c.rain > 0.3 && c.cov < 0.3) { if (!(WX.rbT > 0)) WX.rbDouble = wxDouble(); WX.rbT = Math.max(WX.rbT || 0, 2); } } // arc-en-ciel double 45 % du temps
+    if (c.rb > 0.5) { if (!(WX.rbT > 0)) WX.rbDouble = wxDouble(); WX.rbT = Math.max(WX.rbT || 0, 9); } // « arc-en-ciel » choisi : il reste
     WX.rbT = Math.max(0, (WX.rbT || 0) - rdt);
-    { const want = env === 'air' && WX.rbT > 0 ? (nightAmount() > 0.5 ? 0.22 : 0.32) * Math.min(1, WX.rbT / 8) : 0; // la nuit : arc-en-ciel lunaire, pâle WX.rbA = (WX.rbA || 0) + (want - (WX.rbA || 0)) * Math.min(1, dts * 0.6);
+    { const want = (env === 'air' || c.rb > 0.5) && WX.rbT > 0 ? (nightAmount() > 0.5 ? 0.22 : 0.32) * Math.min(1, WX.rbT / 8) : 0; /* la nuit : arc-en-ciel lunaire, pâle */ WX.rbA = (WX.rbA || 0) + (want - (WX.rbA || 0)) * Math.min(1, dts * 0.6);
       // arc-en-ciel : un grand arc posé à l'horizon, au-dessus de la mer ; il ne bouge pas, il apparaît et disparaît doucement
       if (WX.rbA > 0.005 && (!WX.rainbow || WX.rainbow.parent !== worldGroup)) { const g = new THREE.Group(); [0xff3b3b, 0xff9a2a, 0xffe14a, 0x5fdc5a, 0x3aa8ff, 0x4a5aff, 0xa45aff].forEach((col, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1 - i * 0.022, 0.011, 4, 96, Math.PI), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide})); m.renderOrder = 3; m.userData.c0 = new THREE.Color(col); g.add(m); });
         [0xa45aff, 0x4a5aff, 0x3aa8ff, 0x5fdc5a, 0xffe14a, 0xff9a2a, 0xff3b3b].forEach((col, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.2 + i * 0.024, 0.013, 4, 96, Math.PI), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide})); m.renderOrder = 3; m.userData.outer = true; m.userData.c0 = new THREE.Color(col); g.add(m); }); // second arc (couleurs inversées, plus pâle)
@@ -4786,9 +4792,11 @@ function wxTick(dt) {
   // particules d'ambiance selon le monde : sable qui vole, feuilles qui tombent, braises, poussière de la mine
   { const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''), trees = WX.trees.filter(t => t.h.kind === 'bois').length;
     const dry = env === 'air' && /desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k), hot = env === 'air' && (T.lava || /volcan|lave|enfer|cendre/.test(k));
-    WX.amb = {sable: dry ? Math.min(1, 0.25 + c.wind * 0.5 + c.sand) : c.sand, feuilles: env === 'air' && trees > 6 && c.snow < 0.3 ? 0.12 + c.wind * 0.5 + seasonW(WX.sea || 0, 2) * 0.7 : 0, braises: hot ? 0.6 : 0, petales: wxSeasonal() && trees > 3 ? seasonW(WX.sea || 0, 0) * 0.45 : 0, lucioles: wxSeasonal() && c.rain < 0.2 && c.snow < 0.2 ? seasonW(WX.sea || 0, 1) * Math.max(0, nightAmount() - 0.3) : 0, mine: W.interior === 'mine' ? 0.6 : 0}; }
+    WX.amb = {sable: dry ? Math.min(1, 0.25 + c.wind * 0.5 + c.sand) : c.sand, feuilles: env === 'air' && trees > 6 && c.snow < 0.3 ? 0.12 + c.wind * 0.5 + seasonW(WX.sea || 0, 2) * 0.7 : 0, braises: hot ? 0.6 : 0, petales: wxSeasonal() && trees > 3 ? seasonW(WX.sea || 0, 0) * 0.45 : 0, lucioles: wxSeasonal() && c.rain < 0.2 && c.snow < 0.2 ? seasonW(WX.sea || 0, 1) * Math.max(0, nightAmount() - 0.3) : 0, mine: W.interior === 'mine' ? 0.6 : 0};
+    // météos choisies : lucioles, feuilles mortes, pétales, braises (partout, même sans arbres)
+    WX.amb.lucioles = Math.max(WX.amb.lucioles, c.ff); WX.amb.feuilles = Math.max(WX.amb.feuilles, c.lv); WX.amb.petales = Math.max(WX.amb.petales, c.pt * 0.8); WX.amb.braises = Math.max(WX.amb.braises, c.emb * 0.8); }
   // aurores boréales les nuits d'hiver
-  { const want = env === 'air' && wxSeasonal() ? seasonW(WX.sea || 0, 3) * Math.max(0, nightAmount() * 1.4 - 0.4) * (1 - c.cov * 0.85) : 0; WX.aurA = (WX.aurA || 0) + (want - (WX.aurA || 0)) * Math.min(1, dts * 0.3);
+  { const want = Math.max(env === 'air' && wxSeasonal() ? seasonW(WX.sea || 0, 3) * Math.max(0, nightAmount() * 1.4 - 0.4) * (1 - c.cov * 0.85) : 0, c.aur * (0.45 + 0.55 * nightAmount())); /* « aurores boréales » choisies : tout le temps (plus belles la nuit) */ WX.aurA = (WX.aurA || 0) + (want - (WX.aurA || 0)) * Math.min(1, dts * 0.3);
     if (WX.aurA > 0.01 && !WX.aur) wxMakeAurora();
     if (WX.aur) { WX.aur.g.visible = WX.aurA > 0.01; if (WX.aur.g.visible) { WX.aur.g.position.set(px, 0, pz); WX.aur.mats.forEach(m => { m.uniforms.t.value = time; m.uniforms.a.value = WX.aurA * 0.8; }); } } }
   // tornades pendant les tempêtes (orage à la surface, tempête sous-marine)
