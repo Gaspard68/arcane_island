@@ -122,6 +122,9 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 .bcard .bimg .btag span.boss{background:#ff6b6b;color:#fff}
 .bcard>b{font-size:16px}
 .bcard.locked .bimg img{filter:brightness(0) opacity(.55)}
+.bcard.goldc{border-color:#e0a800!important;background:linear-gradient(180deg,#fffaf0 0%,#fff1c4 100%)!important}
+.bcard.goldc .bimg{background:radial-gradient(circle at 50% 40%,#8a6a10 0%,#3a2a08 75%)}
+.bcard.goldc .bimg img{filter:sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.15)}
 .bcard.locked .bimg .bq{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:800;opacity:.85}
 .bcard.locked>b{color:#8a86a8}
 .bcard .bst{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:13px}
@@ -5613,7 +5616,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; if (MPMON.q.length) mpFx({k: 'mhit', h: MPMON.q.splice(0, 40)}); }
@@ -5767,7 +5770,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined};
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -6119,11 +6122,11 @@ function mpBubble(pseudo, text) { MP.remotes.forEach(R => { if (R.p && R.p.pseud
 // 1.91 : monture des autres joueurs (même modèle et même hauteur de selle que pour soi)
 function remoteMount(R, type) {
   if (R.mount) { R.root.remove(R.mount.g); R.mount = null; }
-  R.mtype = type || null;
+  R.mtype = type || null; R.mgold = !!(R.p && R.p.mg);
   if (!type || !MOUNTS[type] || !ENEMIES[type]) return;
   let g, anim;
   if (type === 'dragon_ancien') { const Dm = buildDragonModel(); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); }
-  else { const cr = makeCreature(ENEMIES[type]); cr.g.scale.multiplyScalar(1.05); g = cr.g; anim = cr.anim; }
+  else { const cr = makeCreature(ENEMIES[type]); cr.g.scale.multiplyScalar(1.05); g = cr.g; anim = cr.anim; if (R.mgold) goldify(g); }
   R.root.add(g);
   const seat = (HQ() && (g.userData.seat || SEAT_HD[ENEMIES[type].shape]) || MOUNTS[type].seat) * ENEMIES[type].size;
   R.mount = {g, anim, def: MOUNTS[type], type, seat};
@@ -6135,7 +6138,7 @@ function mpFrame(dt) {
     if (!R.p) return;
     R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
     let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
-    if ((R.p.mt || null) !== (R.mtype || null)) remoteMount(R, R.p.mt || null);
+    if ((R.p.mt || null) !== (R.mtype || null) || !!R.p.mg !== !!R.mgold) remoteMount(R, R.p.mt || null);
     const rfly = !!(R.mount && R.mount.def.fly);
     R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
     R.root.position.set(R.x, R.jy + (rfly ? 1.2 + Math.sin(time * 2) * 0.25 : 0), R.z); R.root.rotation.y = R.rot;
@@ -9454,7 +9457,7 @@ function takeBackMount(uid) {
 function spawnEnemy(kind, tame, rand) {
   const def = ENEMIES[kind], cr = makeCreature(def), p = freeSpot(rand || Math.random, 11, R - 3, [{x: 0, z: 0, r: 11}]);
   cr.g.position.set(p.x, 0, p.z); worldGroup.add(cr.g);
-  const e = {kind, def, tame, g: cr.g, anim: cr.anim, mats: cr.mats, pos: cr.g.position, home: new THREE.Vector3(p.x, 0, p.z), level: 1, hp: 1, maxHp: 1, dmg: 1, cd: 0, dead: false, respawn: 0, wander: new THREE.Vector3(p.x, 0, p.z), wanderT: 0, slow: 0, root: 0, burn: 0, flash: 0, kb: new THREE.Vector3(), lift: 0, aggro: false, t: Math.random() * 10};
+  const e = {gIdx: enemies.length, kind, def, tame, g: cr.g, anim: cr.anim, mats: cr.mats, pos: cr.g.position, home: new THREE.Vector3(p.x, 0, p.z), level: 1, hp: 1, maxHp: 1, dmg: 1, cd: 0, dead: false, respawn: 0, wander: new THREE.Vector3(p.x, 0, p.z), wanderT: 0, slow: 0, root: 0, burn: 0, flash: 0, kb: new THREE.Vector3(), lift: 0, aggro: false, t: Math.random() * 10};
   resetEnemy(e);
   if (ULTRA()) blobShadow(cr.g, 0.9);
   e.label = addLabel(cr.g, def.h * 0.9, '', tame ? 'tame' : '');
@@ -9471,7 +9474,8 @@ function resetEnemy(e) {
   e.dead = false; e.g.visible = true; e.g.scale.setScalar(e.def.size); e.g.rotation.z = 0; e.g.rotation.x = 0; e.burn = e.slow = e.root = 0; e.aggro = false;
 }
 function updateEnemyLabel(e) {
-  e.nmEl.textContent = `${e.def.name} · Nv ${e.level}${e.tame ? ' · paisible' : ''}${e.released ? ' · relâché' : ''}`;
+  e.nmEl.textContent = `${e.gold != null ? '✨ ' + e.def.name + ' doré' : e.def.name} · Nv ${e.level}${e.tame ? ' · paisible' : ''}${e.released ? ' · relâché' : ''}`;
+  e.nmEl.style.color = e.gold != null ? '#ffd84a' : '';
   e.hpEl.style.width = (100 * e.hp / e.maxHp) + '%';
 }
 
@@ -9553,8 +9557,8 @@ function setRiding(on) {
       const Dm = buildDragonModel(), g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g);
       g.userData.dragon = Dm; mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type};
     } else {
-    const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g);
-    mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type};
+    const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g); if (m.gold) goldify(cr.g);
+    mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type, gold: !!m.gold};
     }
     player.riding = true;
   }
@@ -9688,10 +9692,10 @@ function chestTakeMount(uid) {
   const m = S.chestMounts.splice(i, 1)[0]; S.boxes[bi].push(m); if (!S.selMount) S.selMount = m.uid;
   toast(`${MOUNTS[m.type].name} revient dans la boîte ${bi + 1}`, '#7ee0a1'); persist();
 }
-function addMount(type) {
+function addMount(type, gold) {
   for (let bi = 0; bi < boxCount(); bi++) {
     if (S.boxes[bi].length < 6) {
-      const m = {uid: S.uid++, type}; S.boxes[bi].push(m);
+      const m = {uid: S.uid++, type}; if (gold) m.gold = 1; S.boxes[bi].push(m);
       if (!S.selMount) S.selMount = m.uid;
       return bi;
     }
@@ -10719,6 +10723,7 @@ function runCommand(raw) {
   else if (c === '/dragon') { if (ok()) { log('Téléportation : Île du Dragon', '#7ee0a1'); travel('ile_dragon', 'dock', 'Téléportation', null, 'tp'); } }
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
+  else if (c === '/dore') { if (!IS_ADMIN) { log('Commande réservée aux admins', '#ff9a8b'); return; } const e = nearestEnemy(60); if (!e || !goldOk(e)) { log('Aucun monstre proche à dorer', '#ff9a8b'); return; } goldStart(e, Math.floor(srvNow() / GOLD.ms)); }
   else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; BESTI.sel = null; openPanel('bestiaire'); }
   else if (c === '/aide' || c === '/help') {
     const out = [], L = t => out.push([t, '']); const log = (t, col) => out.push([t, col]); // tout va dans un panneau (le tchat ne garde que 8 lignes)
@@ -10743,7 +10748,7 @@ function runCommand(raw) {
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
-      L('/tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
+      L('/dore (le monstre le plus proche devient doré) · /tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
       log('— Administration —', '#ffc933');
       L('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant' + (IS_OWNER ? ' · /unadmin_user · /clear_compte Pseudo (supprime un compte)' : '') + (IS_ROOT ? ' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo' : ' · /abandon (redevenir un joueur normal)'));
     }
@@ -11107,7 +11112,7 @@ function updateBossBar() {
   $('#bossTxt').textContent = b.dead ? '' : `${fmt(Math.max(0, b.hp))} / ${fmt(b.maxHp)}`;
 }
 function killEnemy(e) {
-  sfx('kill', 0.05); huntKill(e);
+  sfx('kill', 0.05); huntKill(e); if (e.gold != null) { goldReward(e); goldEnd(e, false); }
   e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : e.def.miniboss ? 120 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
   if (e.spawned) e.respawn = 1e9; // apparu grâce à un admin : ne revient pas
@@ -11252,13 +11257,14 @@ function updateHug(dt, moving) {
 function tame(e) {
   if (e.dead) return;
   if (e.D && S.gold < DRAGON_TAME_PRICE) { toast(`Il faut ${fmt(DRAGON_TAME_PRICE)} $ pour apprivoiser le Dragon Ancien`, '#ff9a8b'); return; }
-  const bi = addMount(e.kind);
+  const wasGold = e.gold != null, bi = addMount(e.kind, wasGold);
   if (bi >= 0 && e.released) forgetWild(e);
+  if (bi >= 0 && wasGold) { goldFound(e.kind); goldEnd(e, false); }
   if (bi < 0) { toast(S.vip ? 'Toutes les boîtes sont pleines' : `Boîtes pleines — /vip débloque ${BOX_VIP} boîtes de plus`); return; }
   if (e.D) { S.gold = Math.round((S.gold - DRAGON_TAME_PRICE) * 100) / 100; drgCleanup(e); refreshHud(true); toast(`Dragon Ancien apprivoisé ! (−${fmt(DRAGON_TAME_PRICE)} $) Il réapparaîtra sur l’île dans 45 s`, '#ffc933'); }
   e.dead = true; e.deathT = 0.01; e.respawn = e.D ? 45 : 20; e.label.el.style.display = 'none'; e.g.visible = false;
   dmgNum(e.pos, '♥♥♥', '#ff6b8a', e.D ? 18 : 2.5);
-  toast(`Nouvelle monture : ${MOUNTS[e.kind].name} ! (boîte ${bi + 1})`, '#ffc933');
+  toast(`Nouvelle monture${wasGold ? ' dorée ✨' : ''} : ${MOUNTS[e.kind].name} ! (boîte ${bi + 1})`, '#ffc933');
   persist();
 }
 /* =========================================================
@@ -12344,6 +12350,52 @@ function bestiMake(k) {
   if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
   return makeCreature(ENEMIES[k]);
 }
+/* ===== 2.139 : monstres dorés — rares (1 chance sur 300 toutes les 2 min par monstre), le même pour toute la session multijoueur,
+   s'enfuient au bout de 2 min, deux fois plus de vie, grosse récompense, collection dorée dans le carnet, monture dorée ===== */
+const GOLD = {ms: 120000, chance: 300}, GOLD_C = new THREE.Color(0xffc933);
+const goldOk = e => !!e && !e.dead && !e.def.boss && !e.def.miniboss && !e.D && !e.released && !e.spawned && W && !W.arena;
+function goldRoll(e, slot) { const sid = typeof MP !== 'undefined' && MP.on && MP.session ? MP.session.id : 'solo'; return strHash(`dore:${sid}:${worldId}:${e.gIdx}:${slot}`) % GOLD.chance === 0; }
+// donne un aspect doré à un modèle (matériaux copiés : les autres monstres gardent leurs couleurs)
+function goldify(g) {
+  const pairs = [];
+  g.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.isMeshBasicMaterial) return; const orig = o.material, c = orig.clone();
+    if (c.color) c.color.lerp(GOLD_C, 0.88); if (c.emissive) c.emissive.setHex(0x7a5600); if ('metalness' in c) { c.metalness = Math.max(c.metalness, 0.55); c.roughness = Math.min(c.roughness, 0.35); }
+    c.userData = Object.assign({}, orig.userData, {baseE: c.emissive ? c.emissive.clone() : new THREE.Color(0)}); o.material = c; pairs.push([o, orig, c]); });
+  const sp = glowSprite(0xffd84a, 3.2); sp.position.y = 1.2; g.add(sp);
+  const bits = []; for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({color: 0xfff0a0})); g.add(b); bits.push(b); }
+  const fx = t => { bits.forEach((b, i) => { const a = t * 1.6 + i * Math.PI / 3; b.position.set(Math.cos(a) * 0.9, 0.6 + ((t * 0.8 + i / 6) % 1) * 1.6, Math.sin(a) * 0.9); b.rotation.y = t * 3; }); sp.material.opacity = 0.55 + 0.25 * Math.sin(t * 5); };
+  animated.push(t => { if (sp.parent) fx(t); });
+  return {pairs, sp, bits};
+}
+function goldStart(e, slot) {
+  e.gold = slot; const gf = goldify(e.g); e.goldFx = gf; e.matsBefore = e.mats; e.mats = gf.pairs.map(p2 => p2[2]).filter(m => m.emissive);
+  e.maxHp *= 2; e.hp = e.maxHp; updateEnemyLabel(e); sfx('level', 0.3);
+  toast(`✨ Un ${e.def.name} doré est apparu dans ${W.name} ! Bats-le avant qu’il s’enfuie (2 min)`, '#ffd84a');
+}
+function goldEnd(e, fled) {
+  if (e.gold == null) return; const gf = e.goldFx;
+  if (gf) { gf.pairs.forEach(([o, orig]) => { o.material = orig; }); [gf.sp, ...gf.bits].forEach(b => b.parent && b.parent.remove(b)); }
+  if (e.matsBefore) e.mats = e.matsBefore; e.goldFx = e.matsBefore = null; e.gold = null;
+  e.maxHp = Math.max(1, Math.round(e.maxHp / 2)); e.hp = Math.min(e.hp, e.maxHp); if (e.nmEl) updateEnemyLabel(e);
+  if (fled && !e.dead) toast(`Le ${e.def.name} doré s’est enfui…`, '#c9bfff');
+}
+function goldFound(k) { S.goldHunt = S.goldHunt || {}; const first = !S.goldHunt[k]; S.goldHunt[k] = (S.goldHunt[k] || 0) + 1; if (first) toast(`✨ Carte dorée ajoutée au carnet : ${ENEMIES[k].name} doré`, '#ffd84a'); }
+function goldReward(e) {
+  const k = huntKey(e), g = 8000 + e.level * 400, ore = W.ore && ORES[W.ore] ? W.ore : null;
+  S.gold += g; S.inv.potion = (S.inv.potion || 0) + 5; S.inv.mpotion = (S.inv.mpotion || 0) + 2; if (ore) S.ores[ore] = (S.ores[ore] || 0) + 10;
+  gainXp(e.level * 100 * (S.vip ? 2 : 1)); camShake = Math.max(camShake, 0.3); sfx('level');
+  toast(`✨ ${e.def.name} doré vaincu ! +${fmt(g)} $ · 5 potions · 2 potions de mana${ore ? ` · 10 ${ORES[ore].name}` : ''}`, '#ffd84a');
+  if (ENEMIES[k]) goldFound(k); persist();
+}
+function goldCheck() {
+  if (!running || !S || !W || W.arena || voyage) return; const slot = Math.floor(srvNow() / GOLD.ms);
+  for (const e of enemies) {
+    if (e.gold != null && e.gold !== slot) goldEnd(e, true); // 2 minutes passées : il s'enfuit (redevient normal)
+    if (e.gold != null || !goldOk(e) || e.goldTried === slot) continue;
+    e.goldTried = slot; if (goldRoll(e, slot)) goldStart(e, slot);
+  }
+}
+setInterval(goldCheck, 1000);
 /* ===== 2.137 : carnet de chasse — on découvre les monstres en les battant, étoiles (bonus de dégâts) et récompense par univers ===== */
 const HUNT_STARS = [[10, 0.05], [50, 0.10], [200, 0.15]];
 const huntKey = e => (e && e.def && e.def.baseKind) || (e && e.kind);
@@ -12390,7 +12442,8 @@ function huntCheckUnis() {
 }
 function huntHeadHtml(list) {
   const found = list.filter(i => huntN(i.k) > 0).length, U = huntUnis(), done = Object.keys((S && S.huntDone) || {}).filter(u => U[u]);
-  let h = `<div class="item" style="gap:6px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>📖 Carnet de chasse</b><span>${found} monstre${found > 1 ? 's' : ''} découvert${found > 1 ? 's' : ''} sur ${list.length}</span></div>`;
+  const golds = Object.keys((S && S.goldHunt) || {}).filter(k => ENEMIES[k]).length;
+  let h = `<div class="item" style="gap:6px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>📖 Carnet de chasse</b><span>${found} monstre${found > 1 ? 's' : ''} découvert${found > 1 ? 's' : ''} sur ${list.length} · ✨ ${golds} doré${golds > 1 ? 's' : ''}</span></div>`;
   const u = BESTI.uni, inU = u ? (U[u] || []) : list.map(i => i.k), got = inU.filter(k => huntN(k) > 0).length, pc = inU.length ? Math.round(got / inU.length * 100) : 0;
   h += `<div style="height:10px;border-radius:6px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${u && S && S.huntDone && S.huntDone[u] ? '#3fbf7a' : '#7b6cff'}"></i></div>`;
   h += u ? `<small>${esc(huntUniName(u))} : ${got} / ${inU.length} découverts. ${S && S.huntDone && S.huntDone[u] ? `✅ Complet : titre « ${esc(huntTitle(u))} » gagné.` : `🎁 Univers complet : <b>${fmt(huntReward(u))} $</b> et le titre « ${esc(huntTitle(u))} ».`}</small>`
@@ -12451,7 +12504,9 @@ function bestiHtml() {
   h += huntHeadHtml(list);
   h += `<input id="bestiQ" type="search" placeholder="Chercher un monstre ou un monde…" value="${esc(BESTI.q)}" autocomplete="off">`;
   h += `<div class="bunis"><button class="btn" data-act="bestiuni" data-u="" aria-pressed="${!BESTI.uni}">Tous</button>` + unis.map(u => `<button class="btn" data-act="bestiuni" data-u="${u}" aria-pressed="${BESTI.uni === u}">${esc(UNIVERSES[u] ? UNIVERSES[u].name.replace(/^Univers /, '') : u)}</button>`).join('') + `</div>`;
-  h += '<div class="bgrid">' + list.map((i, n) => {
+  // 2.139 : les monstres trouvés d'abord (dans l'ordre du carnet), puis ceux pas encore découverts
+  const order = list.map((i, n) => [i, n]).sort((a, b) => ((huntN(b[0].k) > 0) - (huntN(a[0].k) > 0)) || a[1] - b[1]);
+  h += '<div class="bgrid">' + order.map(([i, n]) => {
     if (BESTI.uni && !i.unis.includes(BESTI.uni)) return '';
     const d = i.d, m = MOUNTS[i.k], sp = SPECIALS[i.k], where = i.ws.length ? i.ws.map(([, o]) => o.name).join(', ') : 'Introuvable dans les mondes (événement ou boss spécial)';
     const tags = (i.boss ? '<span class="boss">Boss</span>' : i.mini ? '<span class="boss">Mini-boss</span>' : '') + (i.tame ? '<span>Monture</span>' : '');
@@ -12463,7 +12518,8 @@ function bestiHtml() {
       + `<b>${esc(d.name)}</b><small>⚔️ ${fmt(huntN(i.k))} vaincu${huntN(i.k) > 1 ? 's' : ''} · <span style="color:#d9a400;font-size:14px">${huntStarsTxt(i.k)}</span>${huntBonus(i.k) ? ` · <span style="color:#2f9a5a">+${Math.round(huntBonus(i.k) * 100)} % dégâts</span>` : ''}</small><small>${esc(i.unis.map(u => UNIVERSES[u] ? UNIVERSES[u].name : u).join(' · ') || '—')}<br>📍 ${esc(where)}</small>`
       + `<div class="bst"><span>⭐ Niveau ${rng(i.lo, i.hi)}</span><span>❤️ ${rng(i.hp(i.lo), i.hp(i.hi))} PV</span><span>⚔️ ${rng(i.dmg(i.lo), i.dmg(i.hi))} dégâts</span><span>👟 Vitesse ${d.speed}</span><span>📏 Taille ${d.size}</span><span>↕️ ${d.h} m de haut</span></div>`
       + (m ? `<small>🐴 <b>Monture</b> : vitesse ×${m.speed}${m.fly ? ' · vole' : ''}${m.perk ? ' · ' + esc(m.perk) : ''}${sp ? `<br>✨ Attaque spéciale : <b>${esc(sp.name)}</b>` : ''}</small>` : '')
-      + `</div>`;
+      + `</div>`
+      + (S && S.goldHunt && S.goldHunt[i.k] ? `<div class="item bcard goldc" data-act="bestisel" data-k="${i.k}" role="button" tabindex="0" aria-label="Voir ${esc(d.name)} en grand" data-s="${esc(s)} dore"><div class="bimg"><img data-k="${i.k}" alt="${esc(d.name)} doré" ${BESTI.img[i.k] ? `src="${BESTI.img[i.k]}"` : ''}><span class="bnum">#${n + 1}</span><div class="btag"><span>✨ Doré</span></div></div><b>${esc(d.name)} doré</b><small>Trouvé ${fmt(S.goldHunt[i.k])} fois</small></div>` : '');
   }).join('') + '</div><small id="bestiNone" style="display:none">Aucun monstre ne correspond.</small>';
   return h;
 }
@@ -14619,7 +14675,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['hunt', 'huntDone', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['hunt', 'huntDone', 'goldHunt', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
