@@ -235,6 +235,7 @@ body.touch #mobile{display:block}
 #bSp{right:4px;bottom:244px;width:62px;height:62px;background:#ff8a3d;display:none}
 #bViewM{right:4px;bottom:176px;width:58px;height:58px;background:#c9e6ff;line-height:1.15} /* mobile : changer de vue, rond, au-dessus de Potion */
 body.touch #bView{display:none}
+#bUp,#bDown{right:236px;width:54px;height:54px;background:#dff4ff;font-size:20px!important;display:none}#bUp{bottom:150px}#bDown{bottom:86px} /* mobile : monter / descendre en vol */
 #bSsj{right:70px;bottom:178px;width:62px;height:62px;background:#ffe27a;display:none}
 #bJump{right:174px;bottom:8px;width:58px;height:58px;background:#9fdcff}
 #bMineTp{right:140px;bottom:180px;width:58px;height:58px;background:#c9bfff;display:none} /* 2.16 : plus derrière le bouton Voler */
@@ -405,6 +406,8 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button id="bMount" aria-label="Monture">Monture</button>
       <button id="bPot" aria-label="Potion">Potion</button>
       <button id="bViewM" aria-label="Changer de vue">👁<br>Vue</button>
+      <button id="bUp" aria-label="Monter">▲</button>
+      <button id="bDown" aria-label="Descendre">▼</button>
       <button id="bFly" aria-label="Voler">Voler</button>
       <button id="bSp" aria-label="Attaque spéciale de la monture">Spécial</button>
       <button id="bSsj" aria-label="Transformation">T</button>
@@ -8969,6 +8972,7 @@ function updateFlyBtn() {
   const can = canFlyNow();
   $('#pcFly').style.display = can && !IS_TOUCH ? '' : 'none';
   $('#bFly').style.display = can ? 'block' : 'none';
+  { const sh = player.soar ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; }
   const sp = curSpecial();
   $('#pcSp').style.display = sp && !IS_TOUCH ? '' : 'none';
   $('#bSp').style.display = sp ? 'block' : 'none';
@@ -9307,7 +9311,8 @@ window.addEventListener('keydown', e => {
   if (k === 'enter' || k === '/') { openChat(k === '/' ? '/' : ''); e.preventDefault(); return; }
   if (panelOpen || mgOpen) return;
   keys[k] = true;
-  if (k === ' ' || k === 'shift') { e.preventDefault(); jumpHeld = true; tryJump(); } // Espace = sauter ; maintenu : saute en boucle
+  if (k === ' ' || k === 'shift') { e.preventDefault(); jumpHeld = true; tryJump(); } // Espace = sauter ; maintenu : saute en boucle (en vol : Maj fait monter)
+  if (k === 'alt') e.preventDefault(); // Option / Alt : descendre en vol
   if (k === 'x') atkHeld = true; // X (ou clic) = attaquer
   if (k === 'e') interact();
   if (k === 'm') { AU.mute = !AU.mute; audioSave(); toast(AU.mute ? 'Son coupé (M)' : 'Son activé (M)', '#c9bfff'); }
@@ -9376,6 +9381,8 @@ holdBtn($('#bAct'), () => interact());
 holdBtn($('#bMount'), () => mountInput());
 holdBtn($('#bPot'), () => usePotion());
 holdBtn($('#bViewM'), () => toggleView());
+holdBtn($('#bUp'), () => { FLY_UP = true; }, () => { FLY_UP = false; });
+holdBtn($('#bDown'), () => { FLY_DOWN = true; }, () => { FLY_DOWN = false; });
 holdBtn($('#bFly'), () => tryFly());
 holdBtn($('#bSp'), () => mountSpecial());
 holdBtn($('#bMineTp'), () => openPanel('minetp'));
@@ -10551,7 +10558,7 @@ function mineOre(o) {
 // 2.35 : commandes test /invincible (vie infinie) et /manainfini — admins seulement, commandes test activées
 function invisOn() { return !!(S && S.invis && IS_ADMIN && S.cheats); } // 2.38 : /invisible — caché aux autres joueurs, aux monstres et sur les cartes
 function speedMult() { return S && S.speedX > 1 && IS_ADMIN && S.cheats ? S.speedX : 1; } // 2.37 : /vitesse — aller plus vite (×2 à ×10)
-function flyOn() { return !!(S && S.flyAll && IS_ADMIN && S.cheats); } // 2.36 : /vol — voler partout, avec ou sans monture
+function flyOn() { return !!(S && IS_ADMIN); } // les admins volent partout avec F, avec ou sans monture (avant : seulement avec /vol et les commandes test)
 function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn() || (IS_ADMIN && typeof WX !== 'undefined' && WX.tor && WX.tor.caught)); } // un admin pris dans une tornade peut s'envoler même sans monture
 const godOn = () => !!(S && S.god && IS_ADMIN && S.cheats), manaOn = () => !!(S && S.infMana && IS_ADMIN && S.cheats);
 function hurtPlayer(dmg, src) {
@@ -11161,14 +11168,15 @@ function travel(target, spawn, msg, after, mode) {
   setTimeout(() => { arrive(); setTimeout(() => fade.classList.remove('on'), 1100); }, 450);
 }
 /* survol de l'île à dos de monture volante : on monte en altitude et on passe au-dessus de tout (2.02) */
-const SOAR_Y = 9;
+const SOAR_Y = 9, SOAR_MAX = 64; let FLY_UP = false, FLY_DOWN = false; // en vol : Maj pour monter (jusqu'aux nuages), Option (Alt) pour descendre ; ▲ ▼ sur mobile
 function soarSet(on) {
   on = !!on && canFlyNow() && W && (!W.interior || W.interior === 'mine'); // 2.19 : la Grande mine se survole aussi
   if (on === !!player.soar) return;
-  player.soar = on;
+  player.soar = on; if (on) player.soarY = Math.max(SOAR_Y, (player.jy || 0) + 2);
   if (on) { player.glide = false; sfx('swish'); toast(player.riding && mountObj && mountObj.def.fly ? `${mountObj.def.name} s’élève — attaque pour cracher des boules de feu sur les monstres en bas (G : souffle depuis le ciel)` : 'Tu t’envoles ! (F ou /vol pour redescendre)', '#c9bfff'); }
   else { player.glide = true; toast('Descente…', '#c9bfff'); }
   updateFlyBtn(); if (panelOpen === 'fly') renderPanel();
+  if (on) toast(IS_TOUCH ? 'En vol : ▲ pour monter jusqu’aux nuages, ▼ pour descendre' : 'En vol : Maj pour monter jusqu’aux nuages, Option (Alt) pour descendre, F pour atterrir', '#c9bfff');
 }
 function tryFly() {
   if (SPEC.on) { remoteKey('fly'); return; }
@@ -12522,7 +12530,9 @@ function update(dt) {
   const jy0 = player.jy || 0;
   for (const c of colliders) { if ((player.soar && jy0 > 2.5) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
   // saut : gravité, atterrissage sur le sol ou sur un rocher
-  if (player.soar) { player.vy = 0; player.jy = jy0 + (SOAR_Y - jy0) * Math.min(1, dt * 1.8); }
+  if (player.soar) { player.vy = 0; const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, gmin = groundAt(player.pos.x, player.pos.z) + 1.2;
+    if (player.soarY == null) player.soarY = SOAR_Y; if (up) player.soarY = Math.min(SOAR_MAX, player.soarY + 16 * dt); if (dn) player.soarY = Math.max(gmin, player.soarY - 16 * dt);
+    player.jy = jy0 + (Math.max(gmin, player.soarY) - jy0) * Math.min(1, dt * (up || dn ? 6 : 1.8)); }
   else if (!player.vy && !player.glide && jy0 > groundAt(player.pos.x, player.pos.z) && jy0 - groundAt(player.pos.x, player.pos.z) < 0.45) player.jy = groundAt(player.pos.x, player.pos.z); /* on descend une pente sans décoller */
   else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * dt; if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
