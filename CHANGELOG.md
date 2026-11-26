@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.115.0](https://github.com/greggythefly/arcane_island/compare/v2.114.0...v2.115.0) (2026-11-26)
+
+### Nouveautés
+
+* les requins attaquent les plongeurs ([7acaad7](https://github.com/greggythefly/arcane_island/commit/7acaad7069d05175b7e9740c3311acba8c3eef9f))
+
 ## [2.114.0](https://github.com/greggythefly/arcane_island/compare/v2.113.1...v2.114.0) (2026-11-26)
 
 ### Nouveautés
