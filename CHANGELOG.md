@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.85.1](https://github.com/greggythefly/arcane_island/compare/v2.85.0...v2.85.1) (2026-11-26)
+
+### Corrections
+
+* l'onde de choc à hauteur des genoux, plus d'orages en été ([ee92ef1](https://github.com/greggythefly/arcane_island/commit/ee92ef14fcd01487f0840b7ef8511a4943d89ab5))
+
 ## [2.85.0](https://github.com/greggythefly/arcane_island/compare/v2.84.1...v2.85.0) (2026-11-26)
 
 ### Nouveautés
