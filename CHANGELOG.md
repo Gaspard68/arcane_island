@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.131.0](https://github.com/greggythefly/arcane_island/compare/v2.130.0...v2.131.0) (2026-11-26)
+
+### Nouveautés
+
+* nouvelles météos à choisir et combiner : aurores boréales, arc-en-ciel, étoiles filantes, pluie de météores, éclipse de lune, lucioles, feuilles mortes, pétales, braises, pluie de cendres et grand vent (+ 7 combinaisons toutes prêtes, dont « Nuit magique ») ([05080fe](https://github.com/greggythefly/arcane_island/commit/05080fe8b4a338af9b09349c61643e48fbf86873))
+
 ## [2.130.0](https://github.com/greggythefly/arcane_island/compare/v2.129.0...v2.130.0) (2026-11-26)
 
 ### Nouveautés
