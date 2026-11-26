@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.81.0](https://github.com/greggythefly/arcane_island/compare/v2.80.0...v2.81.0) (2026-11-26)
+
+### Nouveautés
+
+* neige sur les arbres et la plage, particules partout, lac où l'on patauge, météos combinées ([b626291](https://github.com/greggythefly/arcane_island/commit/b6262919fb593eb0a2839c89b9c0d005883462f8))
+
 ## [2.80.0](https://github.com/greggythefly/arcane_island/compare/v2.79.0...v2.80.0) (2026-11-26)
 
 ### Nouveautés
