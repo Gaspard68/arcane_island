@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.93.0](https://github.com/greggythefly/arcane_island/compare/v2.92.0...v2.93.0) (2026-11-26)
+
+### Nouveautés
+
+* arcs-en-ciel lunaires la nuit ([62e24c5](https://github.com/greggythefly/arcane_island/commit/62e24c5e5a7a5752380243282a0775600b866fe4))
+
 ## [2.92.0](https://github.com/greggythefly/arcane_island/compare/v2.91.0...v2.92.0) (2026-11-26)
 
 ### Nouveautés
