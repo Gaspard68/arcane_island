@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.92.0](https://github.com/greggythefly/arcane_island/compare/v2.91.0...v2.92.0) (2026-11-26)
+
+### Nouveautés
+
+* seuls les admins changent la météo, pour tout le monde ; grêle pendant les orages d'été ([f72f156](https://github.com/greggythefly/arcane_island/commit/f72f156354ad52318d730c02373324809af0ab77))
+
 ## [2.91.0](https://github.com/greggythefly/arcane_island/compare/v2.90.0...v2.91.0) (2026-11-26)
 
 ### Nouveautés
