@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.88.1](https://github.com/greggythefly/arcane_island/compare/v2.88.0...v2.88.1) (2026-11-26)
+
+### Corrections
+
+* l'arc-en-ciel est un objet fixe à l'horizon ([17b3fb1](https://github.com/greggythefly/arcane_island/commit/17b3fb10bae52beb2206fa06f8801d1e509a4eb2))
+
 ## [2.88.0](https://github.com/greggythefly/arcane_island/compare/v2.87.0...v2.88.0) (2026-11-26)
 
 ### Nouveautés
