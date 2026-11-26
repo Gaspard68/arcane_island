@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.117.0](https://github.com/greggythefly/arcane_island/compare/v2.116.0...v2.117.0) (2026-11-26)
+
+### Nouveautés
+
+* baleines et dauphins dans la mer ([63e008b](https://github.com/greggythefly/arcane_island/commit/63e008b8984deb189d3a5270e092e28c41ec64b3))
+
 ## [2.116.0](https://github.com/greggythefly/arcane_island/compare/v2.115.0...v2.116.0) (2026-11-26)
 
 ### Nouveautés
