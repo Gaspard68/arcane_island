@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.166.0](https://github.com/greggythefly/arcane_island/compare/v2.165.0...v2.166.0) (2026-11-26)
+
+### Nouveautés
+
+* 35 nouveautés (talents, classes, roulade, parade, élites, donjon, primes, grottes, météorites, téléportation, épaves, temple, flèche de quête, labyrinthe, courrier, hôtel des ventes, concours, duels, banque, restaurant, élevage, gemmes, mineur, teintures, cartes, trophées, musée, fêtes, combats de compagnons, quiz, régate, concours de pêche, mode photo, bac à sable) en modules, en français et en anglais ([fa11a59](https://github.com/greggythefly/arcane_island/commit/fa11a5955898c892735a085629b2620ec6da8542))
+* le Vieux Sage présente les nouvelles activités (menu Activités, classes, talents, roulade, parade, courrier, enchères, collections) ([2fd0aff](https://github.com/greggythefly/arcane_island/commit/2fd0aff54ab0fc69eddbb0ee6200cb7466bdb569))
+
+### Corrections
+
+* boutons Roulade et Parade qui ne cachent plus le bouton Vue sur téléphone, « Duel amical » traduit, banquier renommé ([26a2812](https://github.com/greggythefly/arcane_island/commit/26a28124c81f6d270a7206a5a53a1102989b7005))
+
 ## [2.165.0](https://github.com/greggythefly/arcane_island/compare/v2.164.0...v2.165.0) (2026-11-26)
 
 ### Nouveautés
