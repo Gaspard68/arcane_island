@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.131.1](https://github.com/greggythefly/arcane_island/compare/v2.131.0...v2.131.1) (2026-11-26)
+
+### Corrections
+
+* chaque photo de carte de monstre montre exactement le modèle du jeu (selon le réglage graphique), dont le Dragon Ancien ; les mini-boss n'apparaissent plus en double ([4754475](https://github.com/greggythefly/arcane_island/commit/475447558279471264fccbd3af4129f731fbaa24))
+
 ## [2.131.0](https://github.com/greggythefly/arcane_island/compare/v2.130.0...v2.131.0) (2026-11-26)
 
 ### Nouveautés
