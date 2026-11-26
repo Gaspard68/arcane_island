@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.91.0](https://github.com/greggythefly/arcane_island/compare/v2.90.0...v2.91.0) (2026-11-26)
+
+### Nouveautés
+
+* la même météo pour tout le monde, brouillard du matin en automne ([5cc2bfe](https://github.com/greggythefly/arcane_island/commit/5cc2bfe644c2aa4b4f9771f99dae70fdf231510b))
+
 ## [2.90.0](https://github.com/greggythefly/arcane_island/compare/v2.89.0...v2.90.0) (2026-11-26)
 
 ### Nouveautés
