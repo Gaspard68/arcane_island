@@ -12347,7 +12347,24 @@ function bestiMake(k) {
 /* ===== 2.137 : carnet de chasse — on découvre les monstres en les battant, étoiles (bonus de dégâts) et récompense par univers ===== */
 const HUNT_STARS = [[10, 0.05], [50, 0.10], [200, 0.15]];
 const huntKey = e => (e && e.def && e.def.baseKind) || (e && e.kind);
-const huntN = k => (S && S.hunt && S.hunt[k]) || 0;
+const huntN = k => { if (S && !S.huntInit) huntMigrate(); return (S && S.hunt && S.hunt[k]) || 0; };
+/* 2.138 : les joueurs qui jouaient avant le carnet le retrouvent rempli avec ce que leur sauvegarde garde déjà :
+   victoires des quêtes de chasse, mini-boss, Roi Titan, Dragon Ancien, et les monstres des mondes où ils sont déjà allés
+   (trésor trouvé, animal relâché, mini-boss battu, mini-jeu gagné). Fait une seule fois. */
+function huntMigrate() {
+  if (!S || S.huntInit) return; S.huntInit = 1; S.hunt = S.hunt || {};
+  const add = (k, n) => { if (ENEMIES[k] && n > 0) S.hunt[k] = Math.max(S.hunt[k] || 0, n); };
+  for (const [qid, q] of Object.entries(typeof QUESTS !== 'undefined' ? QUESTS : {})) if (q.target) add(q.target, S.done && S.done[qid] ? q.count : (S.quests && S.quests[qid]) || 0);
+  const strongest = w => { const kinds = [...(w.enemies || []), ...Object.keys(w.extra || {})].filter(k => ENEMIES[k]); return kinds.length ? kinds.reduce((a, b) => (ENEMIES[b].hp > ENEMIES[a].hp ? b : a)) : null; };
+  for (const [wid, n] of Object.entries(S.miniKills || {})) { const w = WORLDS[wid], k = w && strongest(w); if (k) add(k, n); }
+  if (S.bossKills && WORLDS.ile_boss) add(WORLDS.ile_boss.boss, S.bossKills);
+  if (S.dragonKills) add('dragon_ancien', S.dragonKills);
+  const visited = new Set([...Object.keys(S.treasures || {}), ...Object.keys(S.wild || {}), ...Object.keys(S.miniKills || {})]);
+  const mgDone = new Set([...Object.keys(S.minigames || {}), ...Object.keys(S.mgWins || {})]);
+  for (const [wid, w] of Object.entries(WORLDS)) if (w.mg && mgDone.has(w.mg)) visited.add(wid);
+  for (const wid of visited) { const w = WORLDS[wid]; if (!w) continue; [...(w.enemies || []), ...Object.keys(w.extra || {})].forEach(k => add(k, 1)); }
+  setTimeout(() => { if (S && S.hunt) { huntCheckUnis(); persist(); } }, 0);
+}
 const huntStars = k => HUNT_STARS.filter(([n]) => huntN(k) >= n).length;
 const huntBonus = k => { const s = huntStars(k); return s ? HUNT_STARS[s - 1][1] : 0; };
 const huntStarsTxt = k => '★'.repeat(huntStars(k)) + '☆'.repeat(3 - huntStars(k));
