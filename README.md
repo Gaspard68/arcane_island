@@ -67,7 +67,7 @@ Les versions sont faites automatiquement par **semantic-release**, à chaque pus
 une **release GitHub** est créée (tag `vX.Y.Z`), le numéro est écrit dans le jeu (`GAME_VERSION` et une ligne dans `VERSIONS`)
 et dans `CHANGELOG.md`, par un commit `chore(release): X.Y.Z [skip ci]`.
 
-Le numéro dépend du message de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) :
+Le numéro dépend du message de commit (et une PR fusionnée donne toujours au moins un correctif) ([Conventional Commits](https://www.conventionalcommits.org/fr/)) :
 
 | Message de commit | Exemple | Version |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Ne plus modifier `GAME_VERSION` ni `VERSIONS` à la main.
    appel du webhook de déploiement Forge (secret `FORGE_DEPLOY_WEBHOOK`, facultatif) et vérification que
    https://arcaneisland.tfs.im/version affiche la nouvelle version.
 
-**Dependabot** (`.github/dependabot.yml`) propose chaque semaine les mises à jour composer, npm et GitHub Actions.
+Pas de pull requests (un seul développeur) : tout est poussé directement sur `main`. Les dépendances vulnérables sont signalées par le scan de sécurité (CI et chaque lundi), puis mises à jour directement sur `main`. Si une PR est quand même fusionnée, elle crée toujours une release (au moins un correctif), même sans `feat:` ni `fix:`.
 
 Pour lancer les mêmes vérifications en local :
 

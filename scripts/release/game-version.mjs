@@ -10,7 +10,7 @@ const KEEP = ['feat', 'fix', 'perf'];
 const HEADER = /^(\w+)(\([^)]*\))?!?:\s*(.+)$/;
 
 /** Les phrases à mettre dans l'historique du jeu, à partir des commits de la release. */
-export function describe(commits) {
+export function describe(commits, env = {}) {
   const lines = [];
   for (const c of [...(commits || [])].reverse()) { // semantic-release les donne du plus récent au plus ancien
     const m = HEADER.exec(String(c.subject || c.message || '').split('\n')[0].trim());
@@ -19,7 +19,13 @@ export function describe(commits) {
     const nice = text.charAt(0).toUpperCase() + text.slice(1);
     if (!lines.includes(nice)) lines.push(nice);
   }
-  return lines.length ? lines.join(' ; ') : 'Corrections et améliorations';
+  if (lines.length) return lines.join(' ; ');
+  // PR fusionnée sans feat / fix (ex. mise à jour de dépendances) : on donne son titre
+  const pr = /^\d+$/.test(String(env.MERGED_PR || '')) ? env.MERGED_PR : null;
+  if (!pr) return 'Corrections et améliorations';
+  const t = HEADER.exec(String(env.MERGED_PR_TITLE || '').trim());
+  const title = t ? t[3].trim() : String(env.MERGED_PR_TITLE || '').trim();
+  return `Améliorations techniques (PR #${pr}${title ? ' : ' + title : ''})`;
 }
 
 /** Texte sûr entre apostrophes droites dans du JavaScript. */
@@ -48,7 +54,7 @@ export function applyVersion(html, version, text) {
 export async function prepare(pluginConfig, context) {
   const file = resolve(context.cwd || process.cwd(), (pluginConfig && pluginConfig.file) || GAME_FILE);
   const version = context.nextRelease.version;
-  const html = applyVersion(readFileSync(file, 'utf8'), version, describe(context.commits));
+  const html = applyVersion(readFileSync(file, 'utf8'), version, describe(context.commits, context.env || process.env));
   writeFileSync(file, html);
   if (context.logger) context.logger.log('Version %s écrite dans %s', version, file);
 }
