@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.153.0](https://github.com/greggythefly/arcane_island/compare/v2.152.0...v2.153.0) (2026-11-26)
+
+### Nouveautés
+
+* le tutoriel explique comment faire monter les compagnons de niveau ; tuto, aide et commandes à jour (monstres propres à chacun, musique commune, animation de niveau) ([fb59df1](https://github.com/greggythefly/arcane_island/commit/fb59df15f2e53e1035c8528e5cf06152debf76c5))
+
 ## [2.152.0](https://github.com/greggythefly/arcane_island/compare/v2.151.0...v2.152.0) (2026-11-26)
 
 ### Nouveautés
