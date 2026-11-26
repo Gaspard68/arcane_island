@@ -1,5 +1,12 @@
 # Historique des versions d'Arcane Island
 
+## [2.119.0](https://github.com/greggythefly/arcane_island/compare/v2.118.1...v2.119.0) (2026-11-26)
+
+### Nouveautés
+
+* commandes et aide à jour avec toutes les apparitions ([420d314](https://github.com/greggythefly/arcane_island/commit/420d3147f9897c1ee242b32f1accf407e07ae6b1))
+* pieuvres dans la mer ([972e048](https://github.com/greggythefly/arcane_island/commit/972e048e4249562668add065c2c52f34a99456ee))
+
 ## [2.118.1](https://github.com/greggythefly/arcane_island/compare/v2.118.0...v2.118.1) (2026-11-26)
 
 ### Corrections
