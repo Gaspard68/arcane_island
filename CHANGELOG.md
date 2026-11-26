@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.128.0](https://github.com/greggythefly/arcane_island/compare/v2.127.0...v2.128.0) (2026-11-26)
+
+### Nouveautés
+
+* cliquer sur une carte de monstre l'ouvre en grand, avec le monstre en 3D animé qu'on fait tourner et marcher ([981d5a3](https://github.com/greggythefly/arcane_island/commit/981d5a3220cabfdf64223d1c02ec85d2b55e704e))
+
 ## [2.127.0](https://github.com/greggythefly/arcane_island/compare/v2.126.0...v2.127.0) (2026-11-26)
 
 ### Nouveautés
