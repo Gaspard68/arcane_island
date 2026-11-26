@@ -3748,7 +3748,7 @@ function wxEnv() { if (!W || W.interior) return null; const T = THEMES[W.theme] 
 const wxOk = () => !!wxEnv();
 // météo automatique de saison, comme les vraies saisons (sauf déserts, volcans, glaces éternelles et jungles tropicales) :
 // printemps = averses et soleil (arcs-en-ciel), été = grand soleil et orages, automne = pluie, brouillard et feuilles mortes, hiver = neige
-const SEASON_WX = [{soleil: 3, nuages: 2, pluie: 2.5, 'soleil+pluie': 1.5, brouillard: 0.5}, {soleil: 6, nuages: 1.5, orage: 1.2, 'soleil+pluie': 0.3}, {pluie: 4, nuages: 3, brouillard: 2, soleil: 1.5, orage: 0.5}, {neige: 6, nuages: 2, 'neige+brouillard': 1.5, soleil: 1.5}];
+const SEASON_WX = [{soleil: 3, nuages: 2, pluie: 2.5, 'soleil+pluie': 1.5, brouillard: 0.5}, {soleil: 4, nuages: 1.2, orage: 3, 'soleil+pluie': 0.5}, {pluie: 4, nuages: 3, brouillard: 2, soleil: 1.5, orage: 0.5}, {neige: 6, nuages: 2, 'neige+brouillard': 1.5, soleil: 1.5}];
 function wxClimate(env) {
   const cl = wxClimate0(env); if (env !== 'air' || !wxSeasonal()) return cl;
   const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || '');
@@ -8610,7 +8610,8 @@ function spHit(e, d, fx, dir) {
 }
 function spRing(x, z, r, color, life, shrink) {
   const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false}));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.3, z); scene.add(m);
+  const mine = Math.hypot(x - player.pos.x, z - player.pos.z) < 0.05, knee = 0.36 * (mine && P && P.g ? P.g.scale.y : 1); // onde de choc à hauteur des genoux (moitié de la jambe)
+  m.rotation.x = -Math.PI / 2; m.position.set(x, (mine ? (player.jy || 0) + (player.riding ? 1 : 0) : groundAt(x, z)) + knee, z); scene.add(m);
   fxs.push({mesh: m, mat: m.material, life, max: life, upd: p => { const k = shrink ? r * (1 - p) + 0.3 : r * (0.2 + p * 0.8); m.scale.set(k, k, 1); m.material.opacity = 0.8 * (1 - p); }});
 }
 function spBeam(x, z, color) {
@@ -9824,7 +9825,7 @@ const ADD = THREE.AdditiveBlending;
 const METRE = 2.5; // un personnage mesure 1 m = 2,5 unités du jeu
 var DISC = {perBounce: 0.10, orbitTime: 6, orbitEvery: 0.5, orbitPlus: 15, lastOrbit: false, out: null, R: 5 * METRE, bounces: 5, idle: 5, speed: 26, back: 30};
 function discSpinFx(range, color) {
-  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = 1.0 + (player.riding ? 1 : 0); scene.add(g);
+  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = (player.jy || 0) + 0.36 * (P && P.g ? P.g.scale.y : 1) + (player.riding ? 1 : 0); scene.add(g); // onde du disque : aux genoux aussi
   const ring = new THREE.Mesh(new THREE.RingGeometry(range * 0.55, range, 64), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
   const edge = new THREE.Mesh(new THREE.RingGeometry(range * 0.94, range, 64), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
   [ring, edge].forEach(m => { m.rotation.x = -Math.PI / 2; g.add(m); });
@@ -9936,7 +9937,7 @@ function discTick(dt) {
   if (bounced) { D.bounces++; sparks(pos.clone(), 0xffffff, 6, 0); sfx('hit', 0.05); if (D.bounces >= DISC.bounces) D.back = true; }
 }
 function slashArc(style, range, arc, color) {
-  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = (style === 'overhead' ? 0.2 : 1.05) + (player.riding ? 1 : 0); g.rotation.y = player.rot; scene.add(g);
+  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = (player.jy || 0) + (style === 'overhead' ? 0.2 : 1.05) + (player.riding ? 1 : 0); g.rotation.y = player.rot; scene.add(g);
   const vertical = style === 'overhead' || style === 'chop';
   const a0 = vertical ? -0.35 * Math.PI : Math.PI / 2 - arc / 2 - 0.25, len = vertical ? Math.PI * 0.95 : arc + 0.5;
   const outer = new THREE.Mesh(new THREE.RingGeometry(range * 0.5, range * 1.02, 36, 1, a0, len), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
@@ -9947,7 +9948,7 @@ function slashArc(style, range, arc, color) {
   fxs.push({mesh: g, mat: outer.material, life: 0.26, max: 0.26, upd: p => { const e = 1 - Math.pow(1 - p, 3); holder.children.forEach(c => c.rotation.z = (vertical ? 1 : dir) * (sweep * 0.5 - e * sweep)); outer.material.opacity = 0.55 * (1 - p); core.material.opacity = 0.95 * (1 - p * p); const k = 0.92 + e * 0.12; holder.scale.set(k, k, k); }});
 }
 function thrustFx(range, color) {
-  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = 1.2 + (player.riding ? 1 : 0); g.rotation.y = player.rot; scene.add(g);
+  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = (player.jy || 0) + 1.2 + (player.riding ? 1 : 0); g.rotation.y = player.rot; scene.add(g);
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, range, 12, 1, true), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, blending: ADD}));
   cone.rotation.x = Math.PI / 2; cone.position.z = range / 2 + 0.3; g.add(cone);
   const streaks = []; for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, range * 0.7), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.8, blending: ADD, depthWrite: false})); st.position.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.4, range * 0.5); g.add(st); streaks.push(st); }
