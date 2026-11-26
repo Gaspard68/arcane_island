@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.147.2](https://github.com/greggythefly/arcane_island/compare/v2.147.1...v2.147.2) (2026-11-26)
+
+### Corrections
+
+* le brouillard (neige + brouillard la nuit) ne cache plus le joueur ni ce qui l'entoure ([792357f](https://github.com/greggythefly/arcane_island/commit/792357f4b3cfc57799faa1a722e6e95fa491bdf8))
+
 ## [2.147.1](https://github.com/greggythefly/arcane_island/compare/v2.147.0...v2.147.1) (2026-11-26)
 
 ### Corrections
