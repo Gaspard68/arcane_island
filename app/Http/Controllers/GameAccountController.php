@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -208,7 +209,7 @@ class GameAccountController extends Controller
         $user->pseudo = $new;
         $user->name = $new;
         $user->save();
-        \Illuminate\Support\Facades\DB::table('mp_presence')->where('user_id', $user->id)->update(['pseudo' => $new]);
+        DB::table('mp_presence')->where('user_id', $user->id)->update(['pseudo' => $new]);
 
         return response()->json(['ok' => true, 'pseudo' => $new, 'old' => $old]);
     }
@@ -244,7 +245,7 @@ class GameAccountController extends Controller
         if (! Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => 'Mot de passe incorrect.'], 422);
         }
-        \App\Http\Controllers\MarketController::closeStandOf($user->id);
+        MarketController::closeStandOf($user->id);
         $user->tokens()->delete();
         $user->delete();
 

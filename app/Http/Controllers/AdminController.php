@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -203,7 +204,7 @@ class AdminController extends Controller
         }
         $g = DB::table('guests')->where('id', $n)->first() ?? abort(404, 'Invité introuvable.');
         DB::table('guest_gifts')->insert(['guest_id' => $g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'take' => $take, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
-        $online = $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150));
+        $online = $g->last_seen_at && Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150));
 
         return response()->json(['ok' => true, 'pseudo' => 'Invité #'.$g->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'take' => $take, 'online' => $online]);
     }
@@ -220,7 +221,7 @@ class AdminController extends Controller
             return response()->json(['message' => 'Sa partie n’a pas encore été envoyée : il doit relancer le jeu (version 2.64 ou plus).'], 404);
         }
 
-        return response()->json(['n' => $g->id, 'save' => json_decode($g->save, true), 'save_at' => $g->save_at ? \Illuminate\Support\Carbon::parse($g->save_at)->toIso8601String() : null]);
+        return response()->json(['n' => $g->id, 'save' => json_decode($g->save, true), 'save_at' => $g->save_at ? Carbon::parse($g->save_at)->toIso8601String() : null]);
     }
 
     /** 2.64 : renvoyer la partie modifiée à l'invité (son jeu la reprend au prochain signal) */
@@ -273,8 +274,8 @@ class AdminController extends Controller
         // 2.70 : de quoi expliquer à l'admin où ça bloque
         return response()->json([
             'live' => $g->live ? ['st' => json_decode($g->live, true), 't' => (int) $g->live_t] : null, 'now' => $now,
-            'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150)),
-            'ping_ago' => $g->last_seen_at ? max(0, now()->getTimestamp() - \Illuminate\Support\Carbon::parse($g->last_seen_at)->getTimestamp()) : null,
+            'online' => $g->last_seen_at && Carbon::parse($g->last_seen_at)->greaterThan(now()->subSeconds(150)),
+            'ping_ago' => $g->last_seen_at ? max(0, now()->getTimestamp() - Carbon::parse($g->last_seen_at)->getTimestamp()) : null,
             'live_ago' => $g->live_t ? max(0, $now - (int) $g->live_t) : null,
             'version' => $g->version,
             'watched' => $g->watch_until && strtotime($g->watch_until) > time(),
@@ -414,9 +415,9 @@ class AdminController extends Controller
         $rows = DB::table('guests')->select('id', 'level', 'gold', 'power', 'world', 'device', 'playtime', 'created_at', 'last_seen_at', 'version')->selectRaw('save is not null as has_save')->orderByDesc('last_seen_at')->limit(500)->get()->map(fn ($g) => [
             'n' => $g->id, 'level' => (int) $g->level, 'gold' => (float) $g->gold, 'power' => (int) $g->power,
             'world' => $g->world, 'device' => $g->device, 'playtime' => (int) $g->playtime,
-            'created_at' => $g->created_at ? \Illuminate\Support\Carbon::parse($g->created_at)->toIso8601String() : null,
-            'last_seen' => $g->last_seen_at ? \Illuminate\Support\Carbon::parse($g->last_seen_at)->toIso8601String() : null,
-            'online' => $g->last_seen_at && \Illuminate\Support\Carbon::parse($g->last_seen_at)->greaterThan($online),
+            'created_at' => $g->created_at ? Carbon::parse($g->created_at)->toIso8601String() : null,
+            'last_seen' => $g->last_seen_at ? Carbon::parse($g->last_seen_at)->toIso8601String() : null,
+            'online' => $g->last_seen_at && Carbon::parse($g->last_seen_at)->greaterThan($online),
             'has_save' => (bool) $g->has_save,
             'version' => $g->version,
         ]);

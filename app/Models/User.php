@@ -53,6 +53,7 @@ class User extends Authenticatable
         if ($this->is_admin || $this->is_king) {
             return true;
         }
+
         // pseudo exact (majuscules comprises) : un compte « gaspard » n'est pas admin à la place de « Gaspard »
         return in_array($this->pseudo, config('services.game.admins', []), true);
     }

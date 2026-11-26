@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RejectBanned;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum', 'not.banned']])
     ->withMiddleware(function (Middleware $middleware): void {
         // joueur banni : refusé partout, même avec une connexion encore ouverte
-        $middleware->alias(['not.banned' => \App\Http\Middleware\RejectBanned::class]);
+        $middleware->alias(['not.banned' => RejectBanned::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

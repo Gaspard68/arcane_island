@@ -11,7 +11,5 @@ return new class extends Migration
         DB::table('mp_sessions')->where('public_at', '>', now())->where('public_at', '<', now()->addDay())->update(['public_at' => now()]);
     }
 
-    public function down(): void
-    {
-    }
+    public function down(): void {}
 };

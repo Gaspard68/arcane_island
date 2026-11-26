@@ -7,6 +7,7 @@ use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -156,7 +157,7 @@ class MultiplayerController extends Controller
     public function sessions(Request $request): JsonResponse
     {
         $me = $request->user();
-        if (\Illuminate\Support\Facades\Cache::add('mp.prune', 1, 60)) { // 2.75 : le ménage au plus une fois par minute (pas à chaque ouverture de la liste)
+        if (Cache::add('mp.prune', 1, 60)) { // 2.75 : le ménage au plus une fois par minute (pas à chaque ouverture de la liste)
             $this->pruneEmptySessions();
         }
         $mine = $this->sessionOf($me);
@@ -221,6 +222,7 @@ class MultiplayerController extends Controller
                 return response()->json(['message' => 'Cette session n’est pas publique : demande son code.'], 404);
             }
         }
+
         return $this->joinSession($me, $s);
     }
 
@@ -278,7 +280,7 @@ class MultiplayerController extends Controller
     /** Pseudo simplifié pour comparer : minuscules, sans accents, espaces, tirets ni soulignés. */
     private function pseudoKey(string $p): string
     {
-        return preg_replace('/[^a-z0-9]/', '', strtolower(\Illuminate\Support\Str::ascii(trim($p))));
+        return preg_replace('/[^a-z0-9]/', '', strtolower(Str::ascii(trim($p))));
     }
 
     public function friendRequest(Request $request): JsonResponse
@@ -590,7 +592,7 @@ class MultiplayerController extends Controller
             $w = $alive->first();
             DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'done', 'winner_id' => $w->user_id, 'updated_at' => now()]);
             // 2.75 : seulement les inscrits encore en jeu (une mise déjà rendue reste rendue)
-            DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->update(['result' => DB::raw("CASE WHEN user_id = ".(int) $w->user_id." THEN 'win' ELSE 'lose' END")]);
+            DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->update(['result' => DB::raw('CASE WHEN user_id = '.(int) $w->user_id." THEN 'win' ELSE 'lose' END")]);
         } else {
             $this->cancelRound($round);
         }
