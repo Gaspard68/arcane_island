@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.118.0](https://github.com/greggythefly/arcane_island/compare/v2.117.0...v2.118.0) (2026-11-26)
+
+### Nouveautés
+
+* nouvel email pour le code de vérification ([92d6aea](https://github.com/greggythefly/arcane_island/commit/92d6aea3cf0af44fda7e243a6c57307c6ebe65d1))
+
 ## [2.117.0](https://github.com/greggythefly/arcane_island/compare/v2.116.0...v2.117.0) (2026-11-26)
 
 ### Nouveautés
