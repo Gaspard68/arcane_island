@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.78.0](https://github.com/greggythefly/arcane_island/compare/v2.77.0...v2.78.0) (2026-11-26)
+
+### Nouveautés
+
+* relier un email à son compte (à l'inscription ou dans Compte) et « Mot de passe oublié ? » avec un code reçu par email ([bf66216](https://github.com/greggythefly/arcane_island/commit/bf66216d1d807bf7e0fc10e84f73ece804049ff4))
+
 ## [2.77.0](https://github.com/greggythefly/arcane_island/compare/v2.76.0...v2.77.0) (2026-11-26)
 
 ### Nouveautés
