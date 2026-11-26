@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.125.0](https://github.com/greggythefly/arcane_island/compare/v2.124.0...v2.125.0) (2026-11-26)
+
+### Nouveautés
+
+* le Griffon royal a un modèle de dragon ; les photos des cartes de monstres montrent les vrais modèles 3D (animaux, dragons) et s'affichent aussi après une recherche ([d9d5a0c](https://github.com/greggythefly/arcane_island/commit/d9d5a0c7b1ee3d1477b12b1801bc025d2fbd9134))
+
 ## [2.124.0](https://github.com/greggythefly/arcane_island/compare/v2.123.1...v2.124.0) (2026-11-26)
 
 ### Nouveautés
