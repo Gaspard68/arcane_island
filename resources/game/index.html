@@ -4997,7 +4997,7 @@ THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, 
 WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1, sub: 'Île géante au décor chaotique'};
 // 2.133 : deux autres îles arènes, chacune avec ses propres combats ; le sol des arènes ne change jamais (ni neige, ni sable, ni feuilles)
 THEMES.arene_marbre = {ground: 0xb9a284, sand: 0xd8c8a8, sea: 0x3aa8e6, sky: 0xbfe2ff, fog: [60, 190]};
-WORLDS.arene_marbre = {name: 'Arène de Marbre', uni: 'origine', arena: true, theme: 'arene_marbre', R: 62, req: 1, hill: {h: 9, r0: 26, r: 46}, /* 2.136 : le centre est sur une grande colline */ sub: 'Colisée antique : gradins, statues dorées et braseros'};
+WORLDS.arene_marbre = {name: 'Arène de Marbre', uni: 'origine', arena: true, theme: 'arene_marbre', R: 62, req: 1, hill: {h: 9, r0: 12, r: 26}, /* 2.136 : le centre est sur une grande colline */ sub: 'Colisée antique : gradins, statues dorées et braseros'};
 THEMES.arene_cristal = {ground: 0x3c3858, sand: 0x5a5478, sea: 0x2a3a7a, sky: 0x4a3a8a, fog: [45, 160]};
 WORLDS.arene_cristal = {name: 'Arène de Cristal', uni: 'origine', arena: true, theme: 'arene_cristal', R: 62, req: 1, sub: 'Cristaux géants lumineux, runes et éclats qui flottent'};
 // 2.49 : Île de départ — pour l'instant seulement 3 pancartes (la suite viendra)
@@ -5154,7 +5154,7 @@ function buildArenaMarbre(rand) {
     add(CYL(0.15, 0.3, 1.4, 0x3a3438, 8), x, 0.7, z); add(CYL(0.7, 0.4, 0.4, 0x5a4e44, 10), x, 1.5, z); colliders.push({x, z, r: 0.6});
     const fi = add(SPH(0.5, 0xff8a3d, {basic: true}), x, 1.95, z); const gl = glowSprite(0xff7a2a, 4); gl.position.set(x, 2.2, z); worldGroup.add(gl); fires.push([fi, gl, i]); }
   // grand cercle de combat au centre : bordure de marbre et emblème doré (posés sur le sol, sans le recouvrir)
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(22, 0.35, 6, 64), M(marble[0])); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; worldGroup.add(ring);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(W.hill ? W.hill.r0 - 1.5 : 22, 0.35, 6, 64), M(marble[0])); // sur le sommet de la colline ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; worldGroup.add(ring);
   const emb = new THREE.Mesh(new THREE.RingGeometry(3, 3.6, 40), M(gold, {basic: true})); emb.rotation.x = -Math.PI / 2; emb.position.y = 0.06; worldGroup.add(emb);
   // loge d'honneur au nord
   add(B(8, 4, 3, marble[2]), 0, 2, -(Rg + 1)); add(B(8.6, 0.5, 3.6, gold), 0, 4.2, -(Rg + 1)); const throne = add(B(1.4, 2.2, 1, red), 0, 5.5, -(Rg + 1)); void throne;
