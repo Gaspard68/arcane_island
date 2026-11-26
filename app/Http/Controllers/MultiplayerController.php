@@ -474,6 +474,7 @@ class MultiplayerController extends Controller
             'world' => ['required', 'string', 'max:60'],
             'state' => ['nullable', 'array'],
             'chat_since' => ['nullable', 'integer', 'min:0'],
+            'boss_hit' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         $me = $request->user();
         $s = $this->sessionOf($me);
@@ -502,6 +503,7 @@ class MultiplayerController extends Controller
             DB::table('mp_presence')->where('seen_at', '<', $now - 3_600_000)->delete();
             DB::table('mp_messages')->where('created_at', '<', now()->subDay())->delete();
             DB::table('mp_events')->where('created_at', '<', now()->subHour())->delete();
+            DB::table('session_bosses')->where('slot', '<', intdiv($now, self::BOSS_EVERY_MS) - 24)->delete();
             $this->pruneEmptySessions();
         }
 
@@ -532,7 +534,71 @@ class MultiplayerController extends Controller
             'gift' => DB::table('admin_gifts')->where('user_id', $me->id)->whereNull('claimed_at')->exists(), // argent envoyé par un admin
             'weather' => WeatherController::forSession((int) $s->id), // météo choisie par un admin de la session (sinon la météo commune)
             'treasures' => $this->treasuresOf((int) $s->id),
+            'boss' => $this->bossTick($me, (int) $s->id, $now, (float) ($data['boss_hit'] ?? 0)),
         ]);
+    }
+
+    /* ------------------------------------------------------------ boss géant de session (2.157) */
+
+    public const BOSS_EVERY_MS = 3_600_000; // un boss par heure
+
+    public const BOSS_WINDOW_MS = 600_000;  // il reste 10 minutes
+
+    public const BOSS_HIT_MAX = 3.0;        // au plus 3 % de sa vie par synchro et par joueur
+
+    /**
+     * Le boss de l'heure de la session : il apparaît au début de chaque heure, tous les joueurs de la session tapent
+     * sur le même (vie commune en %). Chacun envoie ce qu'il lui a enlevé avec sa synchro.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function bossTick(User $me, int $sessionId, int $now, float $hit): ?array
+    {
+        $slot = intdiv($now, self::BOSS_EVERY_MS);
+        $active = $now % self::BOSS_EVERY_MS < self::BOSS_WINDOW_MS;
+        $boss = DB::table('session_bosses')->where('session_id', $sessionId)->where('slot', $slot)->first();
+        if (! $boss) {
+            if (! $active) {
+                return null;
+            }
+            DB::table('session_bosses')->insertOrIgnore(['session_id' => $sessionId, 'slot' => $slot, 'hp' => 100, 'status' => 'on', 'created_at' => now(), 'updated_at' => now()]);
+            $boss = DB::table('session_bosses')->where('session_id', $sessionId)->where('slot', $slot)->first();
+        }
+        if ($boss->status === 'on' && ! $active) {
+            DB::table('session_bosses')->where('id', $boss->id)->update(['status' => 'gone', 'updated_at' => now()]);
+            $boss->status = 'gone';
+        }
+        $hit = min(self::BOSS_HIT_MAX, $hit);
+        if ($hit > 0 && $boss->status === 'on') {
+            $boss = DB::transaction(function () use ($boss, $hit, $me) {
+                $b = DB::table('session_bosses')->where('id', $boss->id)->lockForUpdate()->first();
+                if ($b->status !== 'on') {
+                    return $b;
+                }
+                $done = min($hit, (float) $b->hp);
+                $hp = max(0.0, (float) $b->hp - $done);
+                DB::table('session_bosses')->where('id', $b->id)->update(['hp' => $hp, 'status' => $hp <= 0 ? 'won' : 'on', 'updated_at' => now()]);
+                $row = DB::table('session_boss_hits')->where('boss_id', $b->id)->where('user_id', $me->id)->first();
+                if ($row) {
+                    DB::table('session_boss_hits')->where('id', $row->id)->update(['pct' => (float) $row->pct + $done, 'updated_at' => now()]);
+                } else {
+                    DB::table('session_boss_hits')->insert(['boss_id' => $b->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'pct' => $done, 'created_at' => now(), 'updated_at' => now()]);
+                }
+
+                return DB::table('session_bosses')->where('id', $b->id)->first();
+            });
+        }
+        $hits = DB::table('session_boss_hits')->where('boss_id', $boss->id)->orderByDesc('pct')->get();
+        $rank = $hits->search(fn ($h) => (int) $h->user_id === (int) $me->id);
+
+        return [
+            'slot' => $slot, 'hp' => round((float) $boss->hp, 3), 'status' => $boss->status,
+            'ends' => $slot * self::BOSS_EVERY_MS + self::BOSS_WINDOW_MS,
+            'top' => $hits->take(5)->map(fn ($h) => ['pseudo' => $h->pseudo, 'pct' => round((float) $h->pct, 2)])->values()->all(),
+            'mine' => $rank === false ? 0 : round((float) $hits[$rank]->pct, 3),
+            'rank' => $rank === false ? null : $rank + 1,
+            'fighters' => $hits->count(),
+        ];
     }
 
     /* ------------------------------------------------------------ trésors cachés (les mêmes pour toute la session) */

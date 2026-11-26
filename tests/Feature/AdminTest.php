@@ -520,8 +520,9 @@ class AdminTest extends TestCase
         $roi = $this->player('Roi');
         $alice = $this->player('Alice');
         $bob = $this->player('Bob');
-        foreach ([[$g, 999, 9e9, 999999, 99], [$roi, 500, 5e8, 50000, 80], [$alice, 40, 1200.5, 300, 12], [$bob, 55, 80, 900, null]] as [$tok, $lvl, $gold, $pow, $tour]) {
-            $this->as($tok)->putJson('/api/save', ['save' => ['level' => $lvl, 'gold' => $gold, 'power' => $pow] + ($tour ? ['tower' => ['best' => $tour]] : []), 'saved_at' => 10])->assertOk();
+        $races = [null, ['sol' => ['best' => 1000, 'mount' => 'X']], ['sol' => ['best' => 65000, 'mount' => 'Loup sylvestre'], 'ciel' => ['best' => 90000]], ['sol' => ['best' => 52000, 'mount' => 'Dragon de braise']]];
+        foreach ([[$g, 999, 9e9, 999999, 99], [$roi, 500, 5e8, 50000, 80], [$alice, 40, 1200.5, 300, 12], [$bob, 55, 80, 900, null]] as $i => [$tok, $lvl, $gold, $pow, $tour]) {
+            $this->as($tok)->putJson('/api/save', ['save' => ['level' => $lvl, 'gold' => $gold, 'power' => $pow] + ($tour ? ['tower' => ['best' => $tour]] : []) + ($races[$i] ? ['race' => $races[$i]] : []), 'saved_at' => 10])->assertOk();
         }
         $this->as($g)->postJson('/api/admin/user/Roi/king', ['king' => true])->assertOk();
         Cache::forget('leaderboard.v1');
@@ -529,7 +530,9 @@ class AdminTest extends TestCase
             ->assertJsonPath('level.0.pseudo', 'Bob')->assertJsonPath('level.0.value', 55)
             ->assertJsonPath('gold.0.pseudo', 'Alice')->assertJsonPath('power.0.pseudo', 'Bob')
             ->assertJsonCount(2, 'level')->assertJsonMissing(['pseudo' => 'Roi'])->assertJsonMissing(['pseudo' => 'Gaspard'])
-            ->assertJsonCount(1, 'tower')->assertJsonPath('tower.0.pseudo', 'Alice')->assertJsonPath('tower.0.value', 12);
+            ->assertJsonCount(1, 'tower')->assertJsonPath('tower.0.pseudo', 'Alice')->assertJsonPath('tower.0.value', 12)
+            ->assertJsonCount(2, 'race_sol')->assertJsonPath('race_sol.0.pseudo', 'Bob')->assertJsonPath('race_sol.0.value', 52000)->assertJsonPath('race_sol.0.mount', 'Dragon de braise')
+            ->assertJsonPath('race_sol.1.pseudo', 'Alice')->assertJsonCount(1, 'race_ciel')->assertJsonPath('race_ciel.0.mount', '');
     }
 
     public function test_un_roi_prend_la_main_sur_un_joueur(): void

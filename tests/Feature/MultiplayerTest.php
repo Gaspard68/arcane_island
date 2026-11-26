@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\MultiplayerController;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -679,5 +680,57 @@ class MultiplayerTest extends TestCase
         }
         $this->assertDatabaseMissing('mp_presence', ['user_id' => $bobId]);
         $this->assertSame(200, MultiplayerController::$cleanupOdds);
+    }
+
+    public function test_boss_geant_de_session(): void
+    {
+        $this->travelTo(Carbon::createFromTimestampMs(1_800_000_000_000 - (1_800_000_000_000 % 3_600_000) + 3_000_000)); // 50 min après l'heure : pas de boss
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $s = $this->as($a)->postJson('/api/mp/hello')->json('session');
+        $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss', null);
+
+        $this->travel(15)->minutes(); // 5 min après l'heure suivante : le boss est là
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.hp', 100)->assertJsonPath('boss.status', 'on')->assertJsonPath('boss.mine', 0)->assertJsonPath('boss.rank', null);
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 101])->assertStatus(422);
+        // au plus 3 % par synchro
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 50])->assertOk()->assertJsonPath('boss.hp', 97)->assertJsonPath('boss.mine', 3)->assertJsonPath('boss.rank', 1);
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 2])->assertJsonPath('boss.hp', 95)->assertJsonPath('boss.mine', 5);
+        $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 1.5])->assertJsonPath('boss.hp', 93.5)->assertJsonPath('boss.rank', 2)
+            ->assertJsonPath('boss.top.0.pseudo', 'Alice')->assertJsonPath('boss.top.1.pseudo', 'Bob')->assertJsonPath('boss.fighters', 2);
+        DB::table('session_bosses')->update(['hp' => 1]);
+        $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 3])->assertJsonPath('boss.hp', 0)->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 2.5);
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 3])->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 5); // déjà vaincu : plus de coups
+
+        // un coup qui arrive alors que le boss vient d'être vaincu par quelqu'un d'autre ne compte pas
+        $this->travel(1)->hours();
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
+        DB::table('session_bosses')->where('status', 'on')->update(['status' => 'won']);
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 1])->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 0);
+
+        // l'heure suivante, personne ne le bat en 10 minutes : il repart
+        $this->travel(1)->hours();
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
+        $this->travel(11)->minutes();
+        $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 2])->assertJsonPath('boss.status', 'gone')->assertJsonPath('boss.hp', 100);
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'gone');
+    }
+
+    public function test_un_coup_arrive_apres_la_victoire(): void
+    {
+        $this->travelTo(Carbon::createFromTimestampMs(1_800_000_000_000 - (1_800_000_000_000 % 3_600_000) + 60_000));
+        $a = $this->player('Alice');
+        $this->as($a)->postJson('/api/mp/hello')->assertOk();
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
+        // le boss est vaincu entre la lecture et le verrou (un autre joueur l'a fini juste avant)
+        $done = false;
+        DB::listen(function ($q) use (&$done) {
+            if (! $done && str_contains($q->sql, 'from "session_bosses" where "session_id" = ?')) {
+                $done = true;
+                DB::table('session_bosses')->update(['status' => 'won']);
+            }
+        });
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 1])->assertJsonPath('boss.mine', 0);
     }
 }

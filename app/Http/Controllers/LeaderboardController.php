@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/** 2.51 : classements affichés sur les panneaux de l'Île de départ (force, argent, niveau, et record de la Tour des épreuves) — sans les rois ni Gaspard,
+/** 2.51 : classements affichés sur les panneaux de l'Île de départ (force, argent, niveau, record de la Tour des épreuves et records des courses) — sans les rois ni Gaspard,
  *  ni les joueurs cachés (board_hidden_at) tant que leur partie n'a pas été réinitialisée. */
 class LeaderboardController extends Controller
 {
@@ -28,7 +28,8 @@ class LeaderboardController extends Controller
                             continue;
                         }
                         $rows[] = ['pseudo' => $r->pseudo, 'power' => (float) ($s['power'] ?? 0), 'gold' => (float) ($s['gold'] ?? 0), 'level' => (int) ($s['level'] ?? 1),
-                            'tower' => is_array($s['tower'] ?? null) ? (int) ($s['tower']['best'] ?? 0) : 0];
+                            'tower' => is_array($s['tower'] ?? null) ? (int) ($s['tower']['best'] ?? 0) : 0,
+                            'race' => is_array($s['race'] ?? null) ? $s['race'] : []];
                     }
                 });
             $top = fn (string $k) => collect($rows)->sortByDesc($k)->take(self::TOP)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => $r[$k]])->values()->all();
@@ -36,7 +37,11 @@ class LeaderboardController extends Controller
             // 2.154 : record de la Tour des épreuves (seulement les joueurs qui ont réussi au moins un étage)
             $tower = collect($rows)->where('tower', '>', 0)->sortByDesc('tower')->take(self::TOP)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => $r['tower']])->values()->all();
 
-            return ['power' => $top('power'), 'gold' => $top('gold'), 'level' => $top('level'), 'tower' => $tower];
+            // 2.157 : records des courses de montures (le temps le plus court gagne), avec la monture utilisée
+            $race = fn (string $k) => collect($rows)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => (int) ($r['race'][$k]['best'] ?? 0), 'mount' => (string) ($r['race'][$k]['mount'] ?? '')])
+                ->where('value', '>', 0)->sortBy('value')->take(self::TOP)->values()->all();
+
+            return ['power' => $top('power'), 'gold' => $top('gold'), 'level' => $top('level'), 'tower' => $tower, 'race_sol' => $race('sol'), 'race_ciel' => $race('ciel')];
         });
 
         return response()->json($data)->header('Cache-Control', 'no-store');

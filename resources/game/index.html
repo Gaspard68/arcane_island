@@ -4961,7 +4961,7 @@ const boatStyle = () => { if (!S) return Object.assign({deco: {}, name: ''}, BOA
 function boatOwned() { if (S.boatOwned && !Array.isArray(S.boatOwned)) return S.boatOwned; const o = S.boatOwned = {}, st = boatStyle(); Object.keys(BOAT_COLORS).forEach(k => o[`bc:${k}:${st[k]}`] = 1); Object.keys(st.deco).forEach(k => { if (st.deco[k]) o['bd:' + k] = 1; }); return o; }
 const boatOwns = key => !!boatOwned()[key];
 function boatBuy(key, what) { if (boatOwns(key)) return true; if (S.gold < HOUSE_EDIT_PRICE) { toast(`Il faut ${HOUSE_EDIT_PRICE} $ pour acheter ${what} (tu as ${fmtG(S.gold)} $)`, '#ff9a8b'); return false; } S.gold = Math.round((S.gold - HOUSE_EDIT_PRICE) * 100) / 100; sfx('coin', 0.05); boatOwned()[key] = 2; toast(`Acheté : ${what} (−${HOUSE_EDIT_PRICE} $) — tu peux maintenant l’utiliser quand tu veux`, '#ffc933'); refreshHud(true); return true; }
-function restyleBoat(fn) { fn(boatStyle()); persist(); if (W && !voyage && (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart)) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; } if (panelOpen === 'boatdeco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } }
+function restyleBoat(fn) { fn(boatStyle()); persist(); if (W && !voyage && (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart || W.race)) { const pos = player.pos.clone(), rot = player.rot; buildWorld(worldId); player.pos.copy(pos); player.rot = rot; } if (panelOpen === 'boatdeco') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; } }
 function makeVehicleMesh(kind) {
   const space = kind === 'space', g = new THREE.Group();
   if (kind === 'air') {
@@ -5122,6 +5122,7 @@ const GUIDE_PAGES = () => [
   {ico: '⛵', t: 'Voyager entre les îles', d: [`Le <b>capitaine</b> du port t’emmène vers les îles de ${Object.keys(UNIVERSES).length} univers : océan, désert, espace, Olympe, Far West, Pays des Jouets…`, 'Chaque île a ses mondes, ses monstres, ses minerais et sa <b>tenue spéciale</b> : achète-la au Tailleur, sinon l’île te fait perdre de la vie.', 'Commence par <b>Havrebrume</b>, l’île principale, et ses Plaines Dorées.']},
   {ico: '📜', t: 'Quêtes, trésors et secrets', d: ['Les personnages des quêtes te donnent des <b>armes légendaires</b> si tu bats certains monstres (touche J pour suivre tes quêtes).', 'Cherche les <b>trésors cachés</b> et les <b>mini-jeux secrets</b> (étoile dorée sur la carte). Et dans le dernier monde de chaque île rôde un <b>mini-boss</b>…']},
   {ico: '🏠', t: 'Ta Base et ta maison', d: ['Ta <b>Base</b> est ton île à toi : un coffre pour tes armes, une forge, et une <b>maison</b> à construire étape par étape.', 'Dors dans ton lit pour retrouver toute ta vie et ton mana.']},
+  {ico: '🎯', t: 'Défis, tour, courses et succès', d: ['Chaque jour, des <b>défis</b> t’attendent ; chaque heure, un <b>boss géant</b> attaque les îles principales.', 'Sur l’<b>Île du Commerce</b> : la <b>Tour des épreuves</b>, le <b>potager</b> et le <b>Mur des trophées</b> avec tes succès.', 'Envoie tes montures en <b>expédition</b> depuis l’écurie, et fais la course à l’<b>Hippodrome des Vents</b> (bateau).']},
   {ico: '👥', t: 'Jouer ensemble', d: ['Avec un <b>compte</b>, ta partie est sauvegardée en ligne et tu joues en <b>multijoueur</b> (touche P) : rejoins une session publique ou invite tes amis.', 'Échange et vends sur l’<b>Île du Commerce</b> (dès le niveau 10), et défie les autres joueurs à l’<b>Arène</b> en misant.']},
   {ico: '💡', t: 'Derniers conseils', d: ['<b>Aide</b> (dans le menu) et <b>Commandes</b> (touche C) répondent à toutes tes questions. Personnalise ton personnage dans <b>Profil et tenues</b>.', 'Et maintenant, va au port : l’aventure t’attend ! Bonne chance, aventurier.']}
 ];
@@ -5155,6 +5156,11 @@ function buildDepart() {
   makeDock('boat');
 }
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene', 'arene_marbre', 'arene_cristal');
+/* 2.157 : l'Hippodrome des Vents, pour les courses de montures */
+WORLDS.hippodrome = {name: 'Hippodrome des Vents', uni: 'origine', race: true, theme: 'hippodrome', R: 64, req: 1, sub: 'Courses de montures : circuit au sol et circuit du ciel'};
+THEMES.hippodrome = {ground: 0x7ccf5a, sand: 0xe8d6a0, sea: 0x3aa8e6, sky: 0xbfe6ff};
+BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'hippodrome');
+WEAPONS.masse_colosse = {name: 'Masse du Colosse', type: 'melee', icon: 'sword', dmg: 820, range: 4.3, arc: 2.2, cd: 0.5, color: 0x8fd0ff, glow: true, quest: true};
 BOAT_DESTS.unshift('ile_depart'); // 2.49 : tout en haut de la liste du bateau
 // 1.72 : île géante du Dragon Ancien (niveau 150)
 ENEMIES.dragon_ancien = {name: 'Dragon Ancien', shape: 'dragon', color: 0x6e1c13, accent: 0xff6a1a, size: 8, hp: 3200, dmg: 20, speed: 4.2, h: 22, boss: true};
@@ -5708,7 +5714,9 @@ async function mpTick() {
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; }
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
   try {
-    const t0 = Date.now(), r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
+    const bh = sbTakeHit(), body = {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince}; if (bh > 0) body.boss_hit = bh;
+    const t0 = Date.now(), r = await api('POST', '/mp/sync', body);
+    if (!r.ok && bh > 0) SBOSS.q += bh;
     if (r.ok && r.data && r.data.now) musClockSample(r.data.now, t0, Date.now());
     if (r.ok) mpOnSync(r.data); else if (r.status === 403 && r.data && r.data.banned) { mpStop(); kickedOut(r.data.message); } else if (r.status === 401) { mpStop(); kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); }
   } catch (e) {}
@@ -5745,6 +5753,7 @@ function mpOnSync(d) {
   MP.me = d.me; MP.session = d.session; MP.players = d.players || [];
   if ('weather' in d) wxGlobalSet(d.weather); // météo de la session (null : la météo commune)
   if (d.treasures) trSync(d.treasures); // trésors déjà trouvés par les joueurs de la session
+  if ('boss' in d) SBOSS.data = d.boss; /* 2.157 : boss géant de la session */
   mpMonRole(); // qui fait bouger les monstres de ce monde, et leurs positions
   if ((d.friend_requests || 0) !== (MP.frReq || 0)) {
     MP.frReq = d.friend_requests || 0; mpLoadFriends(); // la liste à jour affiche le message et le compteur
@@ -6792,7 +6801,7 @@ function buildWorldInner(id) {
       if (HQ()) addParticles(null, 70, 0xfff6c9, 0.16, 'rise');
     } }
   const avoid = [{x: 0, z: 0, r: W.hub ? 15 : 9}];
-  if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) avoid.push({x: 0, z: R - 4, r: 6});
+  if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart || W.race) avoid.push({x: 0, z: R - 4, r: 6});
   if (W.baseIsle) avoid.push({x: 0, z: -2, r: 14}, {x: -5, z: -9.5, r: 3});
   if (W.sanct) avoid.push({x: 0, z: 0, r: 7});
   if (W.boss) avoid.push({x: 0, z: 0, r: R - 8});
@@ -6951,6 +6960,7 @@ function buildWorldInner(id) {
   else if (W.arena) buildArena(rand);
   else if (W.market) buildMarket(rand);
   else if (W.tower) buildTower(rand);
+  else if (W.race) buildRace(rand);
   else buildZone(rand, avoid);
   spawnTreasure();
   applyRelief(id);
@@ -6982,7 +6992,7 @@ function trRemove(L, fx) {
 }
 function spawnTreasure(opt) {
   const key = (opt && opt.key) || trKey();
-  if (!S || !W || W.arena || W.market || W.tower || (!opt && (W.interior || W.depart || voyage)) || !treasureReady(key)) return null;
+  if (!S || !W || W.arena || W.market || W.tower || W.race || (!opt && (W.interior || W.depart || voyage)) || !treasureReady(key)) return null;
   const shared = trShared(), n = shared ? trInfo(key).n : 0, rnd = shared ? rng(strHash(MP.session.id + ':tresor:' + key + ':' + n) % 2147483000 + 7) : Math.random;
   const T = THEMES[W.theme] || {}, p = opt && opt.x != null ? {x: opt.x, z: opt.z} : freeSpot(rnd, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
   const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); // 0 pendant la construction du monde (le relief est ajouté après)
@@ -10857,6 +10867,11 @@ function runCommand(raw) {
   else if (c === '/poissons' || c === '/peche') { openPanel('poissons'); }
   else if (c === '/compagnons' || c === '/compagnon' || c === '/familiers') { openPanel('pets'); }
   else if (c === '/tour' || c === '/tourdesepreuves') { openPanel('tour'); }
+  else if (c === '/expeditions' || c === '/expedition' || c === '/expéditions') { EXP.pick = null; openPanel('exped'); }
+  else if (c === '/course' || c === '/courses' || c === '/hippodrome') { openPanel('course'); }
+  else if (c === '/boss' || c === '/bossgeant') { const b = sbState(), now = srvNow(); if (b && b.status === 'on') toast(`💀 Le boss géant est là : ${Math.ceil(b.hp)} % de vie, encore ${Math.ceil((b.ends - now) / 60000)} min (îles principales)`, '#ff9a8b'); else toast(`💀 Prochain boss géant dans ${Math.ceil((SB_EVERY - now % SB_EVERY) / 60000)} min, sur les îles principales`, '#c9bfff'); }
+  else if (c === '/expeditionfinie' || c === '/expeditionsfinies') { if (ok()) { const L = expList(); L.forEach(x => { x.t0 = srvNow() - x.dur * 60000; }); persist(); log(`🗺️ ${L.length} expédition${L.length > 1 ? 's' : ''} terminée${L.length > 1 ? 's' : ''}`, '#7ee0a1'); if (panelOpen === 'exped') renderPanel(); } }
+  else if (c === '/bossici') { if (ok()) { if (sbShared()) { log('En multijoueur, le boss géant arrive au début de chaque heure (/boss)', '#ff9a8b'); } else { const now = srvNow(); SBOSS.loc = {slot: Math.floor(now / SB_EVERY), hp: 100, status: 'on', ends: now + SB_WIN, mine: 0, rank: 1, fighters: 1, top: []}; SBOSS.warned = -1; log('💀 Boss géant appelé (seul) : va sur une île principale', '#7ee0a1'); } } }
   else if (c === '/succes' || c === '/trophees' || c === '/succès') { openPanel('succes'); }
   else if (c === '/jardin' || c === '/potager') { GARDEN.only = null; openPanel('jardin'); }
   else if ((m = c.match(/^\/tour(\d+)$/))) { if (ok()) { const f = Math.max(1, Math.min(9999, +m[1])), T = towerSave(); T.cp = Math.max(T.cp, f); towerStart(f); } }
@@ -10884,8 +10899,11 @@ function runCommand(raw) {
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
     L('🐾 Compagnons (/compagnons, menu → Compagnons) : des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis ; ils éclosent en marchant ; le compagnon te suit (jusqu’à 3 en même temps), attaque, ramasse +10 % d’argent et évolue au niveau 25');
     L('🐗 Apprivoiser : tous les monstres s’apprivoisent avec un câlin (E), même les boss et les animaux de la mer, à condition d’en avoir vaincu un au moins une fois (sinon 🔒), animaux paisibles compris');
+    L('💀 Boss géant (/boss) : au début de chaque heure, pendant 10 min, sur les îles principales ; en multijoueur toute la session tape sur le même boss (vie commune), récompense selon ta part');
+    L('🗺️ Expéditions (/expeditions, Écurie) : envoie jusqu’à 4 montures dans leur monde de 30 min à 4 h, elles reviennent avec argent, minerais, potions et parfois un œuf');
+    L('🏁 Courses (/course, bateau → Hippodrome des Vents) : 12 anneaux à passer le plus vite possible sur ta monture, au sol ou dans le ciel ; records et classement');
     L('🏰 Tour des épreuves (/tour, Île du Commerce) : 3 vagues de monstres par étage avant la fin du chrono, un gardien tous les 10 étages, reprise tous les 5 étages, classement des meilleurs grimpeurs');
-    L('🏆 Succès (/succes, Profil ou Mur des trophées de l’Île du Commerce) : 14 succès en bronze, argent et or ; argent, titres et cadres de profil');
+    L('🏆 Succès (/succes, Profil ou Mur des trophées de l’Île du Commerce) : 17 succès en bronze, argent et or ; argent, titres et cadres de profil');
     L('🌱 Potager (/jardin, Île du Commerce) : achète une graine, plante-la, elle pousse en temps réel ; vends ou cuisine tes récoltes');
     L('📈 Niveaux des compagnons : seuls ceux emmenés avec toi progressent ; chaque monstre battu leur donne 2 × son niveau en expérience (niveau 50 max) — va dans des mondes de ton niveau');
     L('🎣 Pêche (/poissons, menu → Poissons) : canne à pêche à la forge, vise l’eau et attaque, puis appuie quand le trait est dans le vert ; 48 poissons à collectionner, à vendre ou à cuisiner (bonus 5 min)');
@@ -10908,6 +10926,7 @@ function runCommand(raw) {
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
       L('/niveaucompagnon 25 (fixe le niveau des compagnons avec toi, 1 à 50) · /pluscompagnon 5 (leur ajoute des niveaux)');
+      L('/expeditionfinie (termine les expéditions) · /bossici (appelle le boss géant, hors multijoueur)');
       L('/tour20 (aller directement à l’étage 20 de la tour) · /tourrecord30 (fixe ton record) · /pousse (potager prêt à récolter) · /recoltes (+10 de chaque récolte) · /succestout · /succeszero');
       L('/give <nom d’un compagnon> (ex. /give braisou, /give louveteau dore niv 25) · /give <nom d’un poisson> (ex. /give truite arc-en-ciel, /give carpe koi dore)');
       L('/give oeuf · /give oeuf dore · /give compagnon (dore) (niv 25) · /give compagnon tout · /give 10 poissons · /give poissons tout · /give monture doree sanglier · /give carnet (etoiles) · /give cartes dorees tout · /give grand coffre · /give serie 6');
@@ -11280,6 +11299,7 @@ function updateBossBar() {
   $('#bossTxt').textContent = b.dead ? '' : `${fmt(Math.max(0, b.hp))} / ${fmt(b.maxHp)}`;
 }
 function killEnemy(e) {
+  if (e.sboss) { if (SBOSS.lastHp != null) SBOSS.q += Math.max(0, SBOSS.lastHp) / SBOSS.ref * 100 + 0.05; e.hp = 1; SBOSS.lastHp = 1; return; } /* 2.157 : le boss géant ne meurt que quand le serveur le dit (vie commune) */
   sfx('kill', 0.05); huntKill(e); petKill(e); dailyEv('kill', 1); if (e.def.miniboss) dailyEv('miniboss', 1); if (e.gold != null) { goldReward(e); goldEnd(e, false); }
   e.dead = true; e.hp = 0; e.deathT = 0.9; e.deathSide = Math.random() < 0.5 ? -1 : 1; e.respawn = e.def.boss ? 45 : e.def.miniboss ? 120 : 12; e.label.el.style.display = 'none';
   if (e.released) { forgetWild(e); e.respawn = 1e9; }
@@ -11413,7 +11433,7 @@ function findInteract() {
 }
 function interact() { if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
 const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
-const tameOk = e => !!e && huntN(huntKey(e)) > 0; /* 2.156 : même les animaux paisibles */
+const tameOk = e => !!e && !e.sboss && huntN(huntKey(e)) > 0; /* 2.156 : même les animaux paisibles */
 const SEA_TAME = {shark: 'requin', jelly: 'meduseabyssale', ray: 'raiemanta', turtle: 'tortue', crab: 'crabe', octopus: 'pieuvre'};
 const seaTameKind = q => { const k = q.fish ? 'poissonclown' : SEA_TAME[q.kind]; return k && ENEMIES[k] && MOUNTS[k] ? k : null; };
 function startSeaHug(q, kind) { if (player.hug) return; if (huntN(kind) <= 0) return; player.hug = {q, kind, t: 0, heart: 0}; q.hold = true; }
@@ -12136,6 +12156,7 @@ function renderPanel() {
     h += `<div class="row" style="flex-wrap:wrap"><button class="btn violet" data-act="gosanct" ${!sanctActive() || W.sanct ? 'disabled' : ''}>${W.sanct ? 'Tu y es' : 'Aller au Sanctuaire'}</button></div>`;
   } else if (panelOpen === 'stable') {
     title.textContent = 'Écurie — boîtes de montures';
+    { const L = expList(), back = L.filter(x => expLeft(x) <= 0).length; h += `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="cmd" data-cmd="/expeditions">🗺️ Expéditions (${L.length} / ${EXP_MAX}${back ? ` · ${back} de retour !` : ''})</button><button class="btn alt" data-act="cmd" data-cmd="/course">🏁 Courses de montures</button></div>`; }
     h += `<small>Apprivoiser : approchez n’importe quel monstre et faites-lui un câlin (touche E ou bouton Action), sans bouger pendant 1,6 s. Chaque monstre devient une monture avec son pouvoir. Choisissez une monture puis appuyez sur R pour monter.</small>`;
     h += `<small><b>${boxCount()} boîtes sur ${BOX_ALL} disponibles</b> (${boxCount() * 6} places, ${allMounts().length} montures). ${S.vip ? 'VIP : toutes les boîtes sont ouvertes.' : `Sans VIP, seule la moitié des boîtes est ouverte : /vip débloque les ${BOX_VIP} autres.`}</small>`;
     for (let bi = 0; bi < BOX_ALL; bi++) {
@@ -12194,7 +12215,7 @@ function renderPanel() {
       h += `<div class="item"><b>${label}</b><div class="row" style="flex-wrap:wrap;gap:6px">${cols.map(c2 => { const own = boatOwns(`bc:${k}:${c2}`); return `<button class="pfpic" style="position:relative;width:34px;background:#${c2.toString(16).padStart(6, '0')}" data-act="bstyle" data-k="${k}" data-c="${c2}" aria-label="${label} : couleur${own ? '' : ` (à acheter ${HOUSE_EDIT_PRICE} $)`}" aria-pressed="${BS[k] === c2}">${lockMark(own)}</button>`; }).join('')}</div></div>`;
     });
     h += `<div class="item"><b>Décorations</b><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(BOAT_DECOS).map(([k, n]) => `<button class="btn ${BS.deco[k] ? 'green' : 'alt'}" style="padding:5px 10px;font-size:13px" data-act="bdeco" data-k="${k}" aria-pressed="${!!BS.deco[k]}">${BS.deco[k] ? '✓ ' : ''}${n}${boatOwns('bd:' + k) ? '' : ` · ${HOUSE_EDIT_PRICE} $`}</button>`).join('')}</div></div>`;
-    if (!(W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart)) h += '<small>Va au port d’une île pour voir ton bateau.</small>';
+    if (!(W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart || W.race)) h += '<small>Va au port d’une île pour voir ton bateau.</small>';
   } else if (panelOpen === 'boat') {
     title.textContent = 'Bateau — îles';
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#eaf6ff"><b style="flex:1;min-width:180px">⛵ ${boatStyle().name ? '« ' + esc(boatStyle().name) + ' »' : 'Ton bateau'}</b><button class="btn" data-act="boatdeco">Personnaliser le bateau</button></div>`;
@@ -12242,7 +12263,7 @@ function renderPanel() {
     const sec2 = (name, inner, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}${inner}</div>`;
     const byUni = (list, uniOf, make) => ['all'].concat(UNI_ORDER, ['quete', 'boss']).map(u => grp(UNI_LABEL[u], list.filter(x => uniOf(x) === u).map(make))).join('');
     h += sec('Tout d’un coup', [c('Toutes les armes, minerais et potions', '/give tout', 1), c(`Toutes les armes niv ${gl}`, '/give armes niv ' + gl, 1), c('Toutes les montures', '/give monture tout', 1), c('50 de chaque minerai', '/give 50 minerais', 1), c('20 potions', '/give 20 potion', 1), c('Terminer la maison', '/maisonfinie', 1), c('Finir tous les mini-jeux (2 fois)', '/minijeux', 1)]);
-    h += sec('Nouveautés (tour, succès, potager, œufs, compagnons, pêche, carnet, défis)', [c('🏰 Tour des épreuves', '/tour', 0), c('🏆 Succès', '/succes', 0), c('🌱 Potager', '/jardin', 0), c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Compagnons équipés niv 25', '/niveaucompagnon 25', 1), c('Compagnons équipés niv 50', '/niveaucompagnon 50', 1), c('+1 niveau aux compagnons', '/pluscompagnon 1', 1), c('+5 niveaux aux compagnons', '/pluscompagnon 5', 1), c('+1 niveau (voir l’animation)', '/plusniveau1', 1), c('Tour : étage 10 (gardien)', '/tour10', 1), c('Tour : étage 25', '/tour25', 1), c('Record de la tour : 50', '/tourrecord50', 1), c('Potager prêt à récolter', '/pousse', 1), c('+10 de chaque récolte', '/recoltes', 1), c('Tous les succès en or', '/succestout', 1), c('Succès remis à zéro', '/succeszero', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
+    h += sec('Nouveautés (tour, succès, potager, œufs, compagnons, pêche, carnet, défis)', [c('💀 Boss géant', '/boss', 0), c('🗺️ Expéditions', '/expeditions', 0), c('🏁 Courses', '/course', 0), c('Expéditions terminées', '/expeditionfinie', 1), c('Appeler le boss géant (seul)', '/bossici', 1), c('🏰 Tour des épreuves', '/tour', 0), c('🏆 Succès', '/succes', 0), c('🌱 Potager', '/jardin', 0), c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Compagnons équipés niv 25', '/niveaucompagnon 25', 1), c('Compagnons équipés niv 50', '/niveaucompagnon 50', 1), c('+1 niveau aux compagnons', '/pluscompagnon 1', 1), c('+5 niveaux aux compagnons', '/pluscompagnon 5', 1), c('+1 niveau (voir l’animation)', '/plusniveau1', 1), c('Tour : étage 10 (gardien)', '/tour10', 1), c('Tour : étage 25', '/tour25', 1), c('Record de la tour : 50', '/tourrecord50', 1), c('Potager prêt à récolter', '/pousse', 1), c('+10 de chaque récolte', '/recoltes', 1), c('Tous les succès en or', '/succestout', 1), c('Succès remis à zéro', '/succeszero', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
     h += sec2('Compagnons (un par un)', `<div class="cmdgrid">${Object.entries(PET_UNI).map(([u, [, nm]]) => c(`${nm} · ${UNIVERSES[u] ? UNIVERSES[u].name.replace(/^Univers /, '') : u}`, '/give ' + norm(nm), 1)).join('')}</div>`, 'Ajoute « dore » et « niv 25 » pour un compagnon doré et évolué : /give braisou dore niv 25.');
     h += sec2('Poissons (un par un)', byUni(Object.keys(FISH_DB), fk => FISH_DB[fk].uni || 'all', fk => c(`${FISH_DB[fk].name} · ${FISH_RAR[FISH_DB[fk].rar][0]}`, '/give ' + norm(FISH_DB[fk].name), 1)), 'Ajoute « dore » pour un poisson doré : /give carpe koi dore.');
     h += sec2('Téléportation', byUni(Object.keys(WORLDS).filter(id => !WORLDS[id].interior), id => WORLDS[id].boss ? 'boss' : WORLDS[id].uni, id => { const w = WORLDS[id]; return c(w.name + (w.hub ? ' (île principale)' : w.lvl ? ` · Nv ${w.lvl[0]}` : ''), '/tp ' + id, 1); }), 'Liste aussi dans le chat avec /mondes.');
@@ -12290,6 +12311,12 @@ function renderPanel() {
     title.textContent = 'Aide : toutes les commandes';
     h += `<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
     h += `<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('');
+  } else if (panelOpen === 'exped') {
+    title.textContent = '🗺️ Expéditions des montures';
+    h += expHtml();
+  } else if (panelOpen === 'course') {
+    title.textContent = '🏁 Courses de montures';
+    h += raceHtml();
   } else if (panelOpen === 'tour') {
     title.textContent = '🏰 Tour des épreuves';
     h += towerHtml();
@@ -12543,8 +12570,11 @@ function renderPanel() {
     <div class="item"><b>Graphismes</b><small>Bouton Compte : Ultra (réalisme : ombres 4K, soleil qui tourne, eau qui reflète le ciel, herbe dans le vent), Élevés ou Normaux (mobile).</small></div>
     <div class="item"><b>Attaques spéciales</b><small>Chaque monture a sa propre attaque spéciale : onde de choc, ruée, souffle, projectiles, foudre, attraction ou soin. Sur une monture, appuyez sur G (bouton orange « Spécial » sur mobile). Le détail est dans l’écurie.</small></div>
     <div class="item"><b>🐾 Compagnons</b><small>Menu → Compagnons (ou /compagnons). On trouve des œufs dans les coffres au trésor (souvent), sur les monstres dorés et au jour 7 des défis du jour. Un œuf éclot en marchant. Jusqu’à 3 compagnons te suivent partout (bouton « L’emmener » ; les autres joueurs les voient), attaquent les monstres près de toi et te font gagner 10 % d’argent en plus. Pour les faire monter de niveau, emmène-les et bats des monstres : chaque monstre battu (par toi ou par eux) leur donne 2 × son niveau en expérience, donc les mondes de ton niveau les font progresser bien plus vite (niveau 50 max ; les compagnons rangés ne gagnent rien) : niveau 10, il te soigne un peu ; niveau 20, il trouve parfois une potion ; niveau 25, il évolue (plus grand, plus fort). Les œufs dorés, très rares, donnent un compagnon doré.</small></div>
+    <div class="item"><b>💀 Boss géant de session</b><small>Au début de chaque heure, pendant 10 minutes, un boss géant attaque les îles principales (/boss dit quand). En multijoueur, toute ta session tape sur le même boss : sa vie est commune. Si vous le battez à temps, chacun gagne selon la part de vie qu’il lui a enlevée (bonus pour les 3 premiers) : argent, expérience, potions, parfois un œuf et, rarement, la Masse du Colosse. Sinon, il repart. Seul (sans multijoueur), tu l’affrontes tout seul. Il ne s’apprivoise pas.</small></div>
+    <div class="item"><b>🗺️ Expéditions des montures</b><small>Écurie → Expéditions (ou /expeditions). Envoie jusqu’à 4 montures dans leur monde d’origine pour 30 min, 1 h, 2 h ou 4 h (en vrai, même hors du jeu). Elles reviennent avec de l’argent, des minerais de leur monde, des potions et parfois un œuf ; une monture dorée rapporte le double. Pendant l’expédition, elle n’est plus dans ta boîte.</small></div>
+    <div class="item"><b>🏁 Courses de montures</b><small>Bateau → Hippodrome des Vents (ou /course). Parle au Starter, monte sur ta monture et passe dans les 12 anneaux dans l’ordre, le plus vite possible : circuit au sol (anneaux dorés) ou circuit du ciel (anneaux violets, monture qui vole). Première course et nouveaux records : de l’argent ; top 3 du classement : un gros bonus.</small></div>
     <div class="item"><b>🏰 Tour des épreuves</b><small>Île du Commerce (ou /tour). Chaque étage : 3 vagues de monstres à battre en 90 secondes ; tous les 10 étages, un gardien remplace la 3e vague (120 s). Les monstres sont de plus en plus forts. Chaque étage réussi rapporte de l’argent et de l’expérience ; tous les 5 étages, des potions et le droit de reprendre plus haut ; tous les 10 étages, un œuf. Si tu tombes ou si le temps est écoulé, tu sors en gardant tout (sans perdre d’argent). Les meilleurs records sont dans le classement.</small></div>
-    <div class="item"><b>🏆 Succès et trophées</b><small>Profil → Succès, le Mur des trophées (Île du Commerce) ou /succes. 14 succès (monstres, carnet, pêche, montures, compagnons, niveau, trésors, minerais, mini-jeux, tour, potager, série de défis, arènes, fortune), chacun en bronze (+1 000 $), argent (+5 000 $) et or (+25 000 $ et un titre). Ce que tu avais déjà fait compte. Cadres de profil : 5 bronze, 5 argent ou 3 or.</small></div>
+    <div class="item"><b>🏆 Succès et trophées</b><small>Profil → Succès, le Mur des trophées (Île du Commerce) ou /succes. 17 succès (monstres, carnet, pêche, montures, compagnons, niveau, trésors, minerais, mini-jeux, tour, potager, série de défis, arènes, boss géants, expéditions, courses, fortune), chacun en bronze (+1 000 $), argent (+5 000 $) et or (+25 000 $ et un titre). Ce que tu avais déjà fait compte. Cadres de profil : 5 bronze, 5 argent ou 3 or.</small></div>
     <div class="item"><b>🌱 Potager</b><small>Île du Commerce (ou /jardin). 6 carrés de terre : achète une graine (carotte, fraise, herbe magique, citrouille, fleur de lune), plante-la et reviens plus tard : ça pousse en temps réel, même hors du jeu. Une récolte donne 2 ou 3 légumes à vendre à la Jardinière ou à cuisiner (soin, vitesse, mana, dégâts, minerais en double).</small></div>
     <div class="item"><b>👥 En multijoueur</b><small>Dans une session, tout le monde voit le même monde (trésors, arbres, ce qui est cassé), la même météo et entend la même musique au même moment. Les monstres, eux, sont à chacun : tu ne vois pas ceux des autres et personne ne te vole tes combats.</small></div>
     <div class="item"><b>⭐ Monter de niveau</b><small>Bats des monstres pour remplir ta barre d’expérience. À chaque niveau, une animation dorée l’annonce et ta vie et ton mana reviennent au maximum.</small></div>
@@ -13047,6 +13077,11 @@ function panelAct(b) {
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
+  if (a === 'exppick') { EXP.pick = +b.dataset.uid; renderPanel(); return; }
+  if (a === 'expsend') { expSend(+b.dataset.uid, +b.dataset.d); EXP.pick = null; return; }
+  if (a === 'expclaim') { expClaim(+b.dataset.i); return; }
+  if (a === 'racego') { raceStart(b.dataset.k); return; }
+  if (a === 'racestop') { raceStop('Course abandonnée'); renderPanel(); return; }
   if (a === 'towergo') { towerStart(+b.dataset.f || 1); return; }
   if (a === 'towerquit') { towerEnd('sortie'); closePanel(); travel('commerce', 'center', 'Retour à l’Île du Commerce'); return; }
   if (a === 'achtitle') { S.title = b.dataset.t || ''; persist(); renderPanel(); toast(S.title ? `Ton titre : ${S.title}` : 'Plus de titre affiché', '#c9bfff'); return; }
@@ -13725,7 +13760,7 @@ function renderHotbar() {
   updWname();
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else if (b.dataset.mpot) useManaPotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
-function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? (W.sub || 'Île arène') + ' · combats entre joueurs' : W.tower ? 'Bats 3 vagues par étage avant la fin du chrono' : W.market ? 'Marché entre joueurs · tour des épreuves · potager · trophées' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? `${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? 'En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer' : W.arena ? (W.sub || 'Île arène') + ' · combats entre joueurs' : W.race ? 'Courses de montures · parle au Starter pour le départ' : W.tower ? 'Bats 3 vagues par étage avant la fin du chrono' : W.market ? 'Marché entre joueurs · tour des épreuves · potager · trophées' : W.interior === 'mine' ? 'Sous la Base · minerais de tous les univers et pierre · sortie au sud' : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? 'Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud' : 'Chez toi · le chevalet sert à décorer · porte vers les autres pièces') : W.interior ? 'Hameau de la Base · sortie au sud (E)' : W.baseIsle ? 'Ta base · coffre d’armes · portail du Sanctuaire' : W.sanct ? 'Les montures relâchées vivent ici ensemble' : W.boss ? `Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? ` · Nv ${W.lvl[0]}–${W.lvl[1]}` : ' · île principale'); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = '<h4>Quêtes spéciales</h4>', shown = 0;
   const open = Object.keys(QUESTS).filter(id => !S.done[id]);
@@ -14072,7 +14107,7 @@ function update(dt) {
     for (const e of enemies) if (!e.dead && !D.hit.has(e) && e.pos.distanceTo(player.pos) < 2 + 0.6 * e.def.size) { D.hit.add(e); spHit(e, D.dmg, D.fx, D.dir); }
     if (D.t <= 0) player.dash = null;
   }
-  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); lvlFxTick(dt); towerTick(dt); saiyanTick(dt);
+  if (godOn() && S.hp < maxHp()) S.hp = maxHp(); if (manaOn() && S.mana < maxMana()) S.mana = maxMana(); outfitFx(dt); envTick(dt); sanctTick(dt); audioWatch(dt, moving); lvlFxTick(dt); towerTick(dt); sbossTick(dt); raceTick(); saiyanTick(dt);
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
@@ -14097,7 +14132,7 @@ function update(dt) {
     else player.diveY = null;
     uwTick(dt, inS && (player.jy || 0) < -2.2);
     if (inS !== !!player.inSeaB) { player.inSeaB = inS; const sh = inS || player.soar ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; if (inS && !UW.tip) { UW.tip = true; toast(IS_TOUCH ? 'Dans l’eau : ▼ pour plonger, ▲ pour remonter' : 'Dans l’eau : Option (Alt) pour plonger, Maj pour remonter', '#9fdcff'); } } }
-  const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
+  const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart || W.race) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
   lavaTick(dt); // la lave brûle
   if (player.kbv) { player.pos.addScaledVector(player.kbv, dt); player.kbv.multiplyScalar(Math.pow(0.02, dt)); if (player.kbv.lengthSq() < 0.05) player.kbv = null; } // repoussé par une onde de choc
@@ -15123,6 +15158,8 @@ function musicFor() {
   if (W.boss) return 'boss';
   if (W.arena) return 'shadow';
   if (W.tower) return TOWER.on ? 'boss' : 'sanct';
+  if (W.race) return RACE.on ? 'pirate' : 'voyage';
+  if (W.hub && SBOSS.e && !SBOSS.e.dead) return 'boss';
   if (W.market) return 'village';
   if (W.sanct) return 'sanct';
   if (W.baseIsle || W.interior) return 'village';
@@ -15340,6 +15377,9 @@ const ACH = [
   {id: 'jardin', name: 'Jardinier', what: 'récoltes au potager', t: [10, 100, 500], title: 'Main Verte', get: () => (S.garden && S.garden.harvests) || 0},
   {id: 'serie', name: 'Régulier', what: 'jours de suite (défis du jour)', t: [3, 7, 30], title: 'Infatigable', get: () => Math.max(achStat('bestStreak'), (S.daily && S.daily.streak) || 0)},
   {id: 'arene', name: 'Champion', what: 'combats d’arène gagnés', t: [1, 5, 25], title: 'Champion de l’Arène', get: () => achStat('arena')},
+  {id: 'sboss', name: 'Tueur de géants', what: 'boss géants vaincus', t: [1, 10, 50], title: 'Tueur de Géants', get: () => achStat('sboss')},
+  {id: 'exped', name: 'Explorateur', what: 'expéditions terminées', t: [5, 50, 250], title: 'Grand Explorateur', get: () => achStat('exped')},
+  {id: 'course', name: 'Pilote', what: 'courses terminées', t: [1, 20, 100], title: 'As de la Course', get: () => achStat('races')},
   {id: 'riche', name: 'Fortune', what: '$ en poche', t: [100000, 10000000, 1000000000], title: 'Magnat', get: () => Math.floor(S.gold || 0)}
 ];
 function achVal(a) { try { return a.get() || 0; } catch (e) { return 0; } }
@@ -15456,6 +15496,202 @@ function buildGarden(add) {
   gardenVisSync(true);
 }
 
+/* =========================================================
+   2.157 : BOSS GÉANT DE SESSION, EXPÉDITIONS DES MONTURES, COURSES DE MONTURES
+   ========================================================= */
+/* ---------- Boss géant : toutes les heures (10 min), sur les îles principales ; en multijoueur, sa vie est commune à toute la session ---------- */
+const SB_EVERY = 3600000, SB_WIN = 600000, SB_HIT_MAX = 3;
+const SB_KINDS = ['colosse', 'titanfoudre', 'kraken', 'hydre', 'cyclope', 'minotaure', 'titanacier', 'colosserune'];
+const SBOSS = {data: null, e: null, q: 0, loc: null, ref: 1, slot: -1, warned: -1, lastHp: null, t: 0, sentAt: 0};
+const sbShared = () => !!(MP.on && MP.session);
+const sbKind = slot => { const k = SB_KINDS[slot % SB_KINDS.length]; return ENEMIES[k] ? k : 'colosse'; };
+function sbState() {
+  if (sbShared()) return SBOSS.data;
+  const now = srvNow(), slot = Math.floor(now / SB_EVERY), on = now % SB_EVERY < SB_WIN;
+  let L = SBOSS.loc; if (!L || (L.slot !== slot && now >= L.ends)) { if (!on) return L && L.slot === slot ? L : null; L = SBOSS.loc = {slot, hp: 100, status: 'on', ends: slot * SB_EVERY + SB_WIN, mine: 0, rank: 1, fighters: 1, top: []}; }
+  if (L.status === 'on' && now >= L.ends) L.status = 'gone';
+  if (L.status === 'on' && SBOSS.q > 0) { const d = Math.min(SBOSS.q, L.hp); L.hp -= d; L.mine += d; SBOSS.q = 0; if (L.hp <= 0.0001) { L.hp = 0; L.status = 'won'; } }
+  L.top = [{pseudo: account || 'Toi', pct: Math.round(L.mine * 100) / 100}]; return L;
+}
+function sbRemove() { const e = SBOSS.e; SBOSS.e = null; SBOSS.lastHp = null; if (!e) return; if (!e.dead) enemySilentDeath(e, 1e9); e.g.visible = false; if (e.label) e.label.el.style.display = 'none'; }
+function sbSpawn(b) {
+  const kind = sbKind(b.slot), base = ENEMIES[kind], e = spawnMonster(kind); if (!e) return null;
+  const r = rng(b.slot * 7919 + 13), p = freeSpot(r, 12, Math.max(14, R - 8), [{x: 0, z: R - 4, r: 10}]); e.pos.set(p.x, 0, p.z); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
+  e.def = Object.assign({}, base, {name: '💀 ' + base.name + ' géant', size: Math.min(6, base.size * 2.3)}); e.g.scale.setScalar(e.def.size);
+  e.spawned = true; e.sboss = true; e.aggro = true;
+  const lv = (S.level || 1) + 5, L = lv - 1; e.level = lv; SBOSS.ref = Math.round(base.hp * (1 + L * 0.35) * 45); e.maxHp = SBOSS.ref; e.hp = SBOSS.ref * b.hp / 100; e.dmg = Math.round(base.dmg * (1 + L * 0.25) * 1.5);
+  updateEnemyLabel(e); camShake = Math.max(camShake, 0.6); sfx('heavy', 0.3); puff(e.pos.x, e.pos.z, 0x8a7aff); SBOSS.lastHp = e.hp; return e;
+}
+function sbReward(b) {
+  S.sbDone = S.sbDone || {}; if (S.sbDone[b.slot] || !(b.mine >= 0.5)) return; S.sbDone[b.slot] = 1;
+  const base = 3000 + (S.level || 1) * 250, rk = b.rank || 9, bonus = rk === 1 ? 1.5 : rk === 2 ? 1.3 : rk === 3 ? 1.15 : 1, gold = Math.round(base * (1 + Math.min(4, b.mine / 25)) * bonus);
+  S.gold += gold; gainXp(Math.round(xpNeed() * 0.5)); S.inv.potion = (S.inv.potion || 0) + 3; S.inv.mpotion = (S.inv.mpotion || 0) + 2; renderHotbar();
+  let extra = ''; if (Math.random() < 0.1) { giveWeapon('masse_colosse'); extra += ' · ⚒️ Masse du Colosse !'; } if (Math.random() < 0.2) { const us = Object.keys(PET_UNI); eggGive(us[Math.floor(Math.random() * us.length)]); extra += ' · un œuf'; }
+  S.stats = S.stats || {}; S.stats.sboss = (S.stats.sboss || 0) + 1;
+  toast(`💀 Boss géant vaincu ! Tu lui as enlevé ${Math.round(b.mine * 10) / 10} % de sa vie${b.fighters > 1 ? ` (${rk}e sur ${b.fighters})` : ''} : +${fmt(gold)} $ · 3 potions · 2 potions de mana${extra}`, '#ffc933');
+  sfx('chest', 0.4); camShake = Math.max(camShake, 0.5); persist(); achCheck();
+}
+function sbossTick(dt) {
+  if (!S || !running || SPEC_ON) return;
+  const e = SBOSS.e;
+  if (e && SBOSS.lastHp != null && e.hp < SBOSS.lastHp) SBOSS.q += (SBOSS.lastHp - e.hp) / SBOSS.ref * 100;
+  if (e) SBOSS.lastHp = e.hp;
+  SBOSS.t -= dt; if (SBOSS.t > 0) return; SBOSS.t = 0.25;
+  const b = sbState();
+  if (b && b.status === 'on' && b.slot !== SBOSS.warned) { SBOSS.warned = b.slot; toast(`💀 Un ${ENEMIES[sbKind(b.slot)].name} géant attaque les îles principales ! ${sbShared() ? 'Toute ta session' : 'Tu'} peu${sbShared() ? 't' : 'x'} le combattre pendant 10 minutes`, '#ff9a8b'); sfx('heavy', 0.3); }
+  const here = !!(W && W.hub && !voyage);
+  if (!b || b.status !== 'on' || !here) {
+    if (SBOSS.e) { if (b && b.status === 'won' && here) { const e2 = SBOSS.e; sparks(new THREE.Vector3(e2.pos.x, 3, e2.pos.z), 0xffc933, 30, 3); } else if (b && b.status === 'gone' && here) toast('💨 Le boss géant est reparti…', '#c9bfff'); sbRemove(); }
+    if (b && b.status === 'won') sbReward(b);
+  } else {
+    if (!SBOSS.e || SBOSS.e.dead || !enemies.includes(SBOSS.e) || SBOSS.slot !== b.slot) { sbRemove(); SBOSS.slot = b.slot; SBOSS.e = sbSpawn(b); }
+    const E = SBOSS.e; if (E) { const want = SBOSS.ref * Math.max(0, b.hp - SBOSS.q) / 100; if (want < E.hp - 1 || want > E.hp + SBOSS.ref * 0.05) { E.hp = Math.max(1, want); SBOSS.lastHp = E.hp; updateEnemyLabel(E); } }
+  }
+  sbHud(b, here);
+}
+/* ce que j'enlève au boss part avec la synchro multijoueur (au plus 3 % à la fois) */
+function sbTakeHit() { if (!sbShared() || SBOSS.q <= 0) return 0; const h = Math.min(SB_HIT_MAX, SBOSS.q); SBOSS.q -= h; return Math.round(h * 1000) / 1000; }
+function sbHud(b, here) {
+  let el = document.getElementById('sbHud');
+  if (!b || b.status !== 'on' || !here) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'sbHud'; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;width:min(460px,calc(100vw - 32px));background:#1d2340e6;color:#fff;border:3px solid #ff6b6b;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif'; document.body.appendChild(el); }
+  const left = Math.max(0, Math.ceil((b.ends - srvNow()) / 1000)), hp = Math.max(0, b.hp - (sbShared() ? SBOSS.q : 0));
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>💀 ${esc(ENEMIES[sbKind(b.slot)].name)} géant</b><span>⏱️ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span></div>`
+    + `<div style="height:12px;border-radius:7px;background:#3a2030;overflow:hidden;margin:4px 0"><i style="display:block;height:100%;width:${hp}%;background:#ff4d4d"></i></div>`
+    + `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span>${Math.ceil(hp)} % de vie · ${b.fighters || 1} combattant${(b.fighters || 1) > 1 ? 's' : ''}</span><span>Toi : ${Math.round((b.mine || 0) * 10) / 10} %${(b.top || []).length > 1 ? ` · 1er : ${esc(b.top[0].pseudo)}` : ''}</span></div>`;
+}
+
+/* ---------- Expéditions : on envoie jusqu'à 4 montures dans leur monde ; elles reviennent avec un butin, même hors du jeu ---------- */
+const EXP_MAX = 4, EXP_DUR = [30, 60, 120, 240];
+const expList = () => { if (!S) return []; if (!Array.isArray(S.exped)) S.exped = Object.values(S.exped || {}); return S.exped; };
+const expLeft = x => Math.max(0, x.t0 + x.dur * 60000 - srvNow());
+function expLoot(m, dur) {
+  const home = WORLDS[mountHome(m.type)] || {}, lv = (home.lvl || [10, 10])[1], h = dur / 60, k = m.gold ? 2 : 1;
+  return {gold: Math.round((400 + lv * 80) * h * k), ore: home.ore && ORES[home.ore] ? home.ore : null, n: Math.round((3 + lv / 20) * h * k), pot: Math.floor(h), egg: Math.min(0.9, 0.06 * h * k), uni: home.uni || 'origine'};
+}
+function expSend(uid, dur) {
+  const L = expList(); if (L.length >= EXP_MAX) { toast(`Déjà ${EXP_MAX} montures en expédition`, '#ff9a8b'); return; }
+  let bi = -1, mi = -1; S.boxes.forEach((b, i) => { const j = b.findIndex(m => m.uid === uid); if (j >= 0) { bi = i; mi = j; } }); if (bi < 0 || !EXP_DUR.includes(dur)) return;
+  const m = S.boxes[bi].splice(mi, 1)[0]; if (S.selMount === uid) { if (player.riding) setRiding(false); S.selMount = null; }
+  L.push({m, dur, t0: srvNow(), home: mountHome(m.type)}); sfx('mount', 0.2);
+  toast(`🗺️ ${MOUNTS[m.type].name} part en expédition (${WORLDS[mountHome(m.type)] ? WORLDS[mountHome(m.type)].name : 'son monde'}) : retour dans ${dur >= 60 ? dur / 60 + ' h' : dur + ' min'}`, '#7ee0a1'); persist(); renderPanel();
+}
+function expClaim(i) {
+  const L = expList(), x = L[i]; if (!x || expLeft(x) > 0) return;
+  let bi = -1; for (let b = 0; b < boxCount(); b++) if (S.boxes[b].length < 6) { bi = b; break; }
+  if (bi < 0) { toast(S.vip ? 'Toutes les boîtes sont pleines : fais de la place pour récupérer ta monture' : `Boîtes pleines — /vip débloque ${BOX_VIP} boîtes de plus`, '#ff9a8b'); return; }
+  const o = expLoot(x.m, x.dur); L.splice(i, 1); S.boxes[bi].push(x.m); if (!S.selMount) S.selMount = x.m.uid;
+  S.gold += o.gold; let t = `+${fmt(o.gold)} $`;
+  if (o.ore) { S.ores[o.ore] = (S.ores[o.ore] || 0) + o.n; t += ` · ${o.n} ${ORES[o.ore].name}`; }
+  if (o.pot) { S.inv.potion = (S.inv.potion || 0) + o.pot; t += ` · ${o.pot} potion${o.pot > 1 ? 's' : ''}`; renderHotbar(); }
+  if (Math.random() < o.egg) { eggGive(o.uni, x.m.gold && Math.random() < 0.2); t += ' · un œuf !'; }
+  S.stats = S.stats || {}; S.stats.exped = (S.stats.exped || 0) + 1;
+  toast(`🗺️ ${MOUNTS[x.m.type].name} est revenu${x.m.gold ? ' (doré ✨)' : ''} : ${t}`, '#ffc933'); sfx('chest', 0.3); persist(); renderPanel();
+}
+function expHtml() {
+  const L = expList(), mounts = allMounts().filter(o => o.m && !o.sanct), pick = EXP.pick && findMount(EXP.pick) ? EXP.pick : null;
+  let h = `<small>Envoie tes montures en <b>expédition</b> dans leur monde d’origine (jusqu’à ${EXP_MAX} à la fois). Elles partent en vrai, même quand tu ne joues pas, et reviennent avec de l’argent, des minerais de leur monde, des potions et parfois un <b>œuf</b>. Plus le monde est difficile et plus l’expédition est longue, plus le butin est gros ; une monture <b>dorée</b> rapporte le double. Pendant l’expédition, la monture n’est plus dans ta boîte.</small>`;
+  h += `<div class="bgrid">` + Array.from({length: EXP_MAX}, (_, i) => { const x = L[i];
+    if (!x) return `<div class="item" style="padding:8px;gap:4px"><b>Place ${i + 1} · libre</b><small>Choisis une monture ci-dessous.</small></div>`;
+    const left = expLeft(x), pc = Math.round((1 - left / (x.dur * 60000)) * 100), w = WORLDS[x.home];
+    return `<div class="item" style="padding:8px;gap:4px${left <= 0 ? ';background:#eafbe9;border-color:#3f8a5a' : ''}"><b>${x.m.gold ? '✨ ' : ''}${esc(MOUNTS[x.m.type].name)}</b><small>${w ? esc(w.name) : ''} · ${left <= 0 ? 'de retour !' : 'retour dans ' + fmtLeft(left)}</small><div style="height:8px;border-radius:5px;background:#e6e1f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#3f8a5a"></i></div>${left <= 0 ? `<button class="btn green" style="padding:4px 10px" data-act="expclaim" data-i="${i}">Récupérer le butin</button>` : ''}</div>`; }).join('') + `</div>`;
+  if (L.length < EXP_MAX) {
+    h += `<div class="item"><b>Envoyer une monture</b>${mounts.length ? `<div class="row" style="flex-wrap:wrap;gap:4px;max-height:180px;overflow:auto">${mounts.map(o => `<button class="btn ${pick === o.m.uid ? '' : 'alt'}" style="padding:3px 8px;font-size:12px" data-act="exppick" data-uid="${o.m.uid}">${o.m.gold ? '✨ ' : ''}${esc(MOUNTS[o.m.type].name)}</button>`).join('')}</div>` : '<small>Aucune monture dans tes boîtes.</small>'}`;
+    if (pick) { const m = findMount(pick), w = WORLDS[mountHome(m.type)];
+      h += `<small>${esc(MOUNTS[m.type].name)} partira vers <b>${w ? esc(w.name) : 'son monde'}</b>. Combien de temps ?</small><div class="row" style="flex-wrap:wrap;gap:6px">${EXP_DUR.map(d => { const o = expLoot(m, d); return `<button class="btn green" style="padding:4px 10px;font-size:12px" data-act="expsend" data-uid="${pick}" data-d="${d}">${d >= 60 ? d / 60 + ' h' : d + ' min'} · ~${fmt(o.gold)} $${o.ore ? ` + ${o.n} ${esc(ORES[o.ore].name)}` : ''}</button>`; }).join('')}</div>`; }
+    h += `</div>`;
+  }
+  return h;
+}
+const EXP = {pick: null};
+
+/* ---------- Courses de montures : l'Hippodrome des Vents (bateau), un circuit au sol et un circuit dans le ciel ---------- */
+const RACE_N = 12, RACE = {on: null, i: 0, t0: 0, go: 0, rings: {sol: [], ciel: []}, board: null, boardAt: 0, mount: ''};
+const RACES = {sol: {name: 'Circuit au sol', ico: '🏁', fly: false, reward: 1500}, ciel: {name: 'Circuit du ciel', ico: '☁️', fly: true, reward: 3000}};
+function racePath(k) {
+  const pts = [];
+  for (let i = 0; i < RACE_N; i++) { const a = -Math.PI / 2 + (i + 1) / RACE_N * Math.PI * 2;
+    if (k === 'sol') { const r = 40 + Math.sin(i * 1.7) * 9; pts.push({x: Math.cos(a) * r, z: Math.sin(a) * r * 0.8, y: 2.2}); }
+    else { const r = 34 + Math.cos(i * 1.3) * 14; pts.push({x: Math.cos(a) * r, z: Math.sin(a) * r, y: 14 + Math.sin(i * 1.1) * 7 + i * 0.8}); } }
+  return pts;
+}
+function buildRace(rand) {
+  const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
+  RACE.rings = {sol: [], ciel: []};
+  const track = add(new THREE.Mesh(new THREE.RingGeometry(30, 50, 64), new THREE.MeshLambertMaterial({color: 0xc9a26a})), 0, 0.04, 0); track.rotation.x = -Math.PI / 2; track.scale.set(1, 0.8, 1); track.userData.noRelief = false;
+  for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; add(B(0.25, 0.9, 0.25, i % 2 ? 0xffffff : 0xc0392b), Math.cos(a) * 52, 0.45, Math.sin(a) * 52 * 0.8); add(B(0.25, 0.9, 0.25, i % 2 ? 0xffffff : 0xc0392b), Math.cos(a) * 28, 0.45, Math.sin(a) * 28 * 0.8); }
+  /* tribune et drapeaux */
+  for (let k = 0; k < 4; k++) add(B(14, 1 + k * 0.8, 2, [0x8b5a2b, 0x9a6a3a][k % 2]), -2, (1 + k * 0.8) / 2, -8 - k * 2);
+  for (let i = 0; i < 10; i++) { const p = add(CYL(0.08, 0.08, 4, 0x5a3a22, 5), -9 + i * 2, 2, -15); void p; add(B(1.2, 0.7, 0.05, [0xc0392b, 0x2f5fa8, 0xffc933, 0x3f8a5a][i % 4]), -8.4 + i * 2, 3.6, -15); }
+  colliders.push({x: -2, z: -11, r: 7.5});
+  /* les anneaux */
+  ['sol', 'ciel'].forEach(k => racePath(k).forEach((p, i) => {
+    const col = k === 'sol' ? 0xffc933 : 0xb48cff, ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.22, 8, 28), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.45}));
+    const nx = racePath(k)[(i + 1) % RACE_N]; ring.position.set(p.x, p.y, p.z); ring.rotation.y = Math.atan2(nx.x - p.x, nx.z - p.z); worldGroup.add(ring);
+    const gl = glowSprite(col, 2.5); gl.position.set(p.x, p.y, p.z); gl.visible = false; worldGroup.add(gl);
+    if (k === 'sol') { add(CYL(0.12, 0.12, p.y - 2.4, 0x8a8478, 5), p.x, (p.y - 2.4) / 2, p.z); }
+    RACE.rings[k].push({p, ring, gl}); }));
+  animated.push(t => ['sol', 'ciel'].forEach(k => RACE.rings[k].forEach((R2, i) => { const cur = RACE.on === k && RACE.i === i; R2.ring.material.opacity = cur ? 0.95 : RACE.on === k && i < RACE.i ? 0.12 : 0.45; R2.ring.scale.setScalar(cur ? 1.15 + Math.sin(t * 6) * 0.08 : 1); R2.gl.visible = cur; })));
+  makeNPC(5, R - 14, {skin: 0xf5c99b, shirt: 0xffffff, pants: 0x1d2340, hair: 0x5a3a22, hat: 0xc0392b}, 'Starter des courses', () => openPanel('course'), 'Choisir une course');
+  const startG = add(new THREE.Group(), 0, 0, -32 * 0.8 - 4); addLabel(startG, 4, 'Départ', 'portal');
+  makeDock('boat');
+}
+function raceStart(k) {
+  const C = RACES[k]; if (!C) return; closePanel();
+  if (!W || !W.race) { travel('hippodrome', 'center', 'Hippodrome des Vents', () => setTimeout(() => raceStart(k), 900)); return; }
+  if (!S.selMount || !findMount(S.selMount)) { toast('Choisis d’abord une monture dans l’écurie (B)', '#ff9a8b'); return; }
+  if (!player.riding) setRiding(true); if (!player.riding) return;
+  if (C.fly && !(mountObj && mountObj.def.fly)) { toast('Le circuit du ciel demande une monture qui vole', '#ff9a8b'); return; }
+  const p0 = racePath(k)[RACE_N - 1]; player.pos.set(p0.x, 0, p0.z - 3); player.rot = Math.atan2(racePath(k)[0].x - p0.x, racePath(k)[0].z - (p0.z - 3));
+  RACE.on = k; RACE.i = 0; RACE.go = performance.now() + 3000; RACE.t0 = 0; RACE.mount = MOUNTS[mountObj.type] ? MOUNTS[mountObj.type].name : '';
+  toast(`${C.ico} ${C.name} : 3… 2… 1… ${C.fly ? '(envole-toi et passe dans les anneaux violets)' : '(passe dans les anneaux dorés)'}`, '#c9bfff'); sfx('item', 0.3);
+}
+function raceStop(msg) { if (!RACE.on) return; RACE.on = null; raceHud(); if (msg) toast(msg, '#ff9a8b'); }
+function raceTick() {
+  if (!RACE.on) return;
+  if (!W || !W.race) { raceStop(); return; }
+  if (!player.riding) { raceStop('Course annulée : tu es descendu de ta monture'); return; }
+  const now = performance.now();
+  if (now < RACE.go) { raceHud(); return; }
+  if (!RACE.t0) { RACE.t0 = now; toast('🏁 Partez !', '#7ee0a1'); sfx('level', 0.25); }
+  const el = now - RACE.t0; if (el > 300000) { raceStop('Course annulée : plus de 5 minutes'); return; }
+  const R2 = RACE.rings[RACE.on][RACE.i]; if (!R2) return; const p = R2.p, py = (player.jy || 0) + 1.2;
+  if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 3.4 && Math.abs(py - p.y) < 3.4) {
+    RACE.i++; sfx('coin', 0.2); sparks(new THREE.Vector3(p.x, p.y, p.z), RACE.on === 'sol' ? 0xffc933 : 0xb48cff, 10, 1);
+    if (RACE.i >= RACE_N) { raceFinish(el); return; } }
+  raceHud();
+}
+const fmtMs = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${Math.floor(ms / 100) % 10}`;
+function raceFinish(ms) {
+  const k = RACE.on, C = RACES[k]; RACE.on = null; raceHud();
+  S.race = S.race || {}; const old = S.race[k] && S.race[k].best, rec = !old || ms < old, first = !old;
+  let gold = first ? C.reward : 0; if (rec) { S.race[k] = {best: Math.round(ms), mount: RACE.mount}; if (!first) gold += Math.round(C.reward / 2); }
+  S.stats = S.stats || {}; S.stats.races = (S.stats.races || 0) + 1; S.gold += gold;
+  toast(`🏁 Arrivée en ${fmtMs(ms)} !${rec ? (first ? ' Premier record' : ' Nouveau record') : ` (record : ${fmtMs(old)})`}${gold ? ` · +${fmt(gold)} $` : ''}`, '#ffc933'); sfx('chest', 0.3); persist(); achCheck();
+  if (rec) { RACE.boardAt = 0; setTimeout(async () => { await raceBoard(true); const B2 = RACE.board && RACE.board[k] || [], me = account && B2.findIndex(r => r.pseudo === account); if (me >= 0 && me < 3) { const b = [10000, 6000, 3000][me]; S.race.top = S.race.top || {}; if (!S.race.top[k] || S.race.top[k] > me + 1) { S.race.top[k] = me + 1; S.gold += b; toast(`🏆 ${me + 1}${me ? 'e' : 'er'} du classement du ${C.name} : +${fmt(b)} $`, '#ffc933'); persist(); } } }, 8000); }
+}
+function raceHud() {
+  let el = document.getElementById('raceHud');
+  if (!RACE.on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'raceHud'; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;background:#1d2340e6;color:#fff;border:3px solid #ffc933;border-radius:14px;padding:5px 14px;font:800 15px system-ui,sans-serif;white-space:nowrap'; document.body.appendChild(el); }
+  const now = performance.now(), C = RACES[RACE.on];
+  el.innerHTML = now < RACE.go ? `${C.ico} ${C.name} · départ dans ${Math.ceil((RACE.go - now) / 1000)}…` : `${C.ico} Anneau ${Math.min(RACE_N, RACE.i + 1)} / ${RACE_N} · ⏱️ ${fmtMs(now - RACE.t0)}`;
+}
+async function raceBoard(force) {
+  if (!force && RACE.boardAt && Date.now() - RACE.boardAt < 30000) return; RACE.boardAt = Date.now();
+  try { const r = await fetch('/api/leaderboard', {headers: {Accept: 'application/json'}}); if (r.ok) { const d = await r.json(); RACE.board = {sol: d.race_sol || [], ciel: d.race_ciel || []}; if (panelOpen === 'course') renderPanel(); } } catch (e) {}
+}
+function raceHtml() {
+  raceBoard(); S.race = S.race || {}; const sm = findMount(S.selMount), M = sm && MOUNTS[sm.type];
+  let h = `<small>Monte sur ta monture et passe dans les <b>12 anneaux</b> dans l’ordre, le plus vite possible (l’anneau à passer brille). Chaque monture a sa vitesse : essaie-les ! Première course réussie et chaque nouveau record rapportent de l’argent ; entrer dans le top 3 du classement aussi.</small>`;
+  h += `<div class="item"><b>Ta monture : ${M ? `${sm.gold ? '✨ ' : ''}${esc(M.name)} (vitesse ×${M.speed}${M.fly ? ', vole' : ''})` : 'aucune'}</b><small>Change-la dans l’écurie (B).</small></div>`;
+  for (const [k, C] of Object.entries(RACES)) { const me = S.race[k], B2 = RACE.board ? RACE.board[k] : null;
+    h += `<div class="item"><b>${C.ico} ${C.name}${C.fly ? ' (monture qui vole)' : ''}</b><small>Ton record : ${me ? `${fmtMs(me.best)} avec ${esc(me.mount || '?')}` : 'aucun'}</small><button class="btn green" style="align-self:flex-start" data-act="racego" data-k="${k}">Départ !</button>`
+      + (B2 == null ? '<small>Classement : chargement…</small>' : !B2.length ? '<small>Personne n’a encore de record ici.</small>' : B2.map((r, i) => `<div class="row" style="justify-content:space-between"><span>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${esc(r.pseudo)}${r.mount ? ` <small>(${esc(r.mount)})</small>` : ''}</span><b>${fmtMs(r.value)}</b></div>`).join('')) + `</div>`; }
+  if (RACE.on) h += `<button class="btn red" data-act="racestop">Abandonner la course</button>`;
+  return h;
+}
+
 /* 2.152 : petite animation de 3 secondes quand on monte de niveau (quelle que soit la façon : combat, quête, commande…) :
    un grand « NIVEAU 42 ! » avec des rayons dorés, et autour du personnage un anneau de lumière, une colonne dorée et des étincelles qui montent. */
 const LVFX = {S: null, lvl: 0, t: -1, g: null, ring: null, beam: null, sp: []};
@@ -15504,7 +15740,7 @@ function audioWatch(dt, moving) {
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
 const VIP_PRICE = 1000000;
-const SAVE_MAPS = ['tower', 'ach', 'stats', 'garden', 'hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
+const SAVE_MAPS = ['race', 'sbDone', 'tower', 'ach', 'stats', 'garden', 'hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
   ['wstock', 'chest'].forEach(k => Object.keys(o[k] || {}).forEach(id => { const v = o[k][id]; if (Array.isArray(v)) { const m = {}; v.forEach((n, l) => { if (n) m[l] = n; }); Object.keys(v).forEach(l => { if (isNaN(+l)) m[l] = v[l]; }); o[k][id] = m; } }));
@@ -15535,6 +15771,7 @@ function tutoSteps() {
     {t: '🐾 Les compagnons', d: `Les <b>coffres au trésor</b>, les monstres dorés et les défis donnent des <b>œufs</b>. Un œuf <b>éclot en marchant</b>. Ton compagnon te suit, <b>attaque</b> les monstres près de toi, te fait gagner 10 % d’argent en plus et gagne des niveaux : il te soigne (niv 10), trouve des potions (niv 20) et <b>évolue</b> (niv 25). Tu peux en emmener <b>3</b> à la fois. Menu → <b>Compagnons</b>.${tutoBtn('pets', '🐾 Voir les compagnons')}`},
     {t: '📈 Faire monter tes compagnons', d: `Seuls les compagnons <b>avec toi</b> progressent : dans Menu → <b>Compagnons</b>, touche <b>L’emmener</b> (jusqu’à 3). Ensuite, <b>chaque monstre battu</b> (par toi ou par eux) leur donne de l’<b>expérience</b> : 2 points × le niveau du monstre. Va donc dans des <b>mondes de ton niveau</b> : un monstre niv 40 rapporte 80 points, un monstre niv 5 seulement 10. La <b>barre violette</b> sous chaque compagnon montre où il en est ; chaque niveau demande un peu plus d’expérience, jusqu’au <b>niveau 50</b>. Plus il monte, plus il frappe fort (4 + 2 × son niveau). <b>Niv 10</b> : il te soigne · <b>niv 20</b> : il trouve des potions · <b>niv 25</b> : il <b>évolue</b> (plus grand, ×1,5 de dégâts). Les compagnons rangés ne gagnent rien.${tutoBtn('pets', '🐾 Mes compagnons')}`},
     {t: '🏝️ L’Île du Commerce', d: `Dès le niveau 10, le bateau t’emmène sur l’<b>Île du Commerce</b> : des <b>stands</b> pour acheter et vendre entre joueurs, et trois nouveautés. La <b>Tour des épreuves</b> : à chaque étage, bats 3 vagues de monstres avant la fin du chrono (un <b>gardien</b> tous les 10 étages) et grimpe le plus haut possible dans le classement. Le <b>Mur des trophées</b> : tes <b>succès</b> (bronze, argent, or) qui donnent de l’argent, des <b>titres</b> et des <b>cadres</b> de profil. Le <b>potager</b> : plante des graines, elles poussent même quand tu ne joues pas, puis vends ou cuisine tes récoltes.${tutoBtn('succes', '🏆 Voir mes succès')}`},
+    {t: '💀 Boss, expéditions et courses', d: `Au début de <b>chaque heure</b>, un <b>boss géant</b> attaque les îles principales pendant 10 minutes : en multijoueur, toute ta session tape sur le même et chacun est récompensé selon sa part. Dans l’<b>Écurie</b>, envoie tes montures en <b>expédition</b> : elles reviennent plus tard avec un butin. Et au bateau, l’<b>Hippodrome des Vents</b> t’attend pour des <b>courses</b> de montures chronométrées, au sol ou dans le ciel.${tutoBtn('exped', '🗺️ Voir les expéditions')}`},
     {t: '🛒 Acheter et vendre', d: 'La <b>Forge</b> (sur chaque île principale) vend les armes et les outils de son univers et rachète tes armes, potions, ressources et minerais. Au <b>coffre de la Base</b>, tu ranges tes armes et tu peux aussi vendre. Parfois, un admin fait apparaître des <b>marchands</b> (marchand ambulant, forgeron, poissonnier) qui achètent et vendent partout. L’<b>Île du Commerce</b> (bateau) sert à échanger avec les autres joueurs.'},
     {t: '🗺️ La carte', d: 'La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.', hl: ['#mini']},
     {t: '⛵ Les autres îles', d: `Au <b>port</b>, le capitaine t’emmène sur d’autres îles, chacune avec ses mondes, ses monstres et ses trésors. ${account ? 'Avec <b>Multijoueur (P)</b>, joue avec tes amis.' : 'Crée un <b>compte</b> (bouton Compte) pour garder ta partie en ligne et jouer en multijoueur avec tes amis.'}`, hl: account ? [T ? '#bMenu' : '#bMp'] : []},
