@@ -18,7 +18,7 @@ Route::post('/guest/live', [GuestController::class, 'live'])->middleware('thrott
 // Classements des panneaux de l'Île de départ (2.51) : publics, sans compte
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware('throttle:board');
 
-// Météo choisie par un admin pour tout le monde (lue par tous les joueurs, invités compris)
+// Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
 Route::get('/spawns', [SpawnController::class, 'index'])->middleware('throttle:spawns'); // ce que les admins font apparaître
 
@@ -44,9 +44,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::put('/save', [GameAccountController::class, 'save'])->middleware('throttle:save');
     Route::get('/save/stamp', [GameAccountController::class, 'stamp'])->middleware('throttle:save'); // 2.75
     Route::post('/logout', [GameAccountController::class, 'logout']);
-    Route::post('/weather', [WeatherController::class, 'set'])->middleware('throttle:admin'); // admins : changer la météo de tous
+    Route::post('/weather', [WeatherController::class, 'set'])->middleware('throttle:admin'); // admins : changer la météo de sa session
     Route::post('/weather/ping', [WeatherController::class, 'ping'])->middleware('throttle:weather'); // l'admin est toujours là
-    Route::post('/spawns', [SpawnController::class, 'store'])->middleware('throttle:admin'); // admins : faire apparaître pour tous
+    Route::post('/spawns', [SpawnController::class, 'store'])->middleware('throttle:admin'); // admins : faire apparaître dans sa session
     Route::delete('/account', [GameAccountController::class, 'destroy'])->middleware('throttle:account');
     Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
@@ -104,6 +104,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
             Route::post('/join', [MultiplayerController::class, 'join']);
             Route::post('/session/visibility', [MultiplayerController::class, 'visibility']); // publique / privée
             Route::post('/chat', [MultiplayerController::class, 'chat']);
+            Route::post('/treasure', [MultiplayerController::class, 'treasure']); // déterrer le trésor d'un monde (le même pour toute la session)
             Route::post('/invite', [MultiplayerController::class, 'invite']);
             Route::post('/arena/enter', [MultiplayerController::class, 'arenaEnter']);
             Route::post('/arena/dead', [MultiplayerController::class, 'arenaDead']);

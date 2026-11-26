@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ce qu'un admin fait apparaître (monstres, tornade, éclair…) est envoyé à tous les joueurs :
- * chacun le voit apparaître dans le même monde, au même endroit. Les apparitions de plus d'une minute ne sont plus envoyées.
+ * Ce qu'un admin fait apparaître (monstres, tornade, éclair…) est envoyé aux joueurs de sa session multijoueur :
+ * chacun le voit apparaître dans le même monde, au même endroit. Les autres sessions ne sont pas touchées. Les apparitions de plus d'une minute ne sont plus envoyées.
  */
 class SpawnController extends Controller
 {
@@ -28,7 +29,10 @@ class SpawnController extends Controller
         ]);
         $now = MultiplayerController::nowMs();
         DB::table('world_spawns')->where('at', '<', $now - 10 * self::FRESH_MS)->delete(); // ménage : plus de 10 minutes
-        $id = DB::table('world_spawns')->insertGetId($data + ['at' => $now, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+        $sid = (int) app(MultiplayerController::class)->sessionOf($me)->id;
+        $id = DB::table('world_spawns')->insertGetId($data + ['session_id' => $sid, 'at' => $now, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+
+        Realtime::pokeSession($sid, 'spawn');
 
         return response()->json(['id' => $id, 'at' => $now], 201);
     }
@@ -41,7 +45,8 @@ class SpawnController extends Controller
         if ($after < 0) {
             return response()->json(['last' => $last, 'spawns' => []])->header('Cache-Control', 'no-store');
         }
-        $spawns = DB::table('world_spawns')->where('id', '>', $after)->where('at', '>=', MultiplayerController::nowMs() - self::FRESH_MS)
+        $sid = (int) $request->user('sanctum')?->mp_session_id; // seulement ce qui apparaît dans sa session (rien pour un invité)
+        $spawns = DB::table('world_spawns')->where('session_id', $sid)->where('id', '>', $after)->where('at', '>=', MultiplayerController::nowMs() - self::FRESH_MS)
             ->orderBy('id')->limit(50)->get(['id', 'world', 'what', 'n', 'x', 'z', 'seed', 'at', 'pseudo']);
 
         return response()->json(['last' => $last, 'spawns' => $spawns])->header('Cache-Control', 'no-store');

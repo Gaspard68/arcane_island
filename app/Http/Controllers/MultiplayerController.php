@@ -460,6 +460,7 @@ class MultiplayerController extends Controller
         DB::table('mp_trades')->where('status', 'open')->where(fn ($q) => $q->where('a_id', $me->id)->orWhere('b_id', $me->id))->update(['status' => 'cancelled', 'updated_at' => now()]);
         $this->arenaLeave($me);
         DB::table('mp_presence')->where('user_id', $me->id)->delete();
+        WeatherController::clearFor($me); // la météo qu'il avait choisie (admin) reste dans l'ancienne session : elle s'arrête
 
         return $returned;
     }
@@ -528,7 +529,49 @@ class MultiplayerController extends Controller
             'arena' => $this->arenaTick($me, $s),
             'friend_requests' => DB::table('friendships')->where('friend_id', $me->id)->where('status', 'pending')->count(),
             'gift' => DB::table('admin_gifts')->where('user_id', $me->id)->whereNull('claimed_at')->exists(), // argent envoyé par un admin
+            'weather' => WeatherController::forSession((int) $s->id), // météo choisie par un admin de la session (sinon la météo commune)
+            'treasures' => $this->treasuresOf((int) $s->id),
         ]);
+    }
+
+    /* ------------------------------------------------------------ trésors cachés (les mêmes pour toute la session) */
+
+    public const TREASURE_MS = 900_000; // un trésor trouvé revient 15 min plus tard, caché ailleurs
+
+    /** @return array<string, array{n: int, until: int, by: string|null}> les trésors déjà trouvés de la session, par monde */
+    private function treasuresOf(int $sessionId): array
+    {
+        return DB::table('mp_treasures')->where('session_id', $sessionId)->get()
+            ->mapWithKeys(fn ($t) => [$t->world => ['n' => (int) $t->n, 'until' => (int) $t->until, 'by' => $t->pseudo]])->all();
+    }
+
+    /** Un joueur déterre le trésor d'un monde : le premier l'a, il disparaît pour toute la session. */
+    public function treasure(Request $request): JsonResponse
+    {
+        $data = $request->validate(['world' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_]+(#[0-9]+)?$/'], 'n' => ['required', 'integer', 'min:0']]);
+        $me = $request->user();
+        $s = $this->sessionOf($me);
+        $now = self::nowMs();
+        $won = DB::transaction(function () use ($s, $data, $me, $now) {
+            $t = DB::table('mp_treasures')->where('session_id', $s->id)->where('world', $data['world'])->lockForUpdate()->first();
+            if ($t && ((int) $t->until > $now || (int) $t->n !== (int) $data['n'])) {
+                return false; // déjà trouvé par quelqu'un (ou ce n'est plus ce trésor-là)
+            }
+            DB::table('mp_treasures')->updateOrInsert(['session_id' => $s->id, 'world' => $data['world']], [
+                'n' => (int) $data['n'] + 1, 'until' => $now + self::TREASURE_MS, 'pseudo' => $me->pseudo, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            return true;
+        });
+        $all = $this->treasuresOf((int) $s->id);
+        if (! $won) {
+            $by = $all[$data['world']]['by'] ?? null;
+
+            return response()->json(['message' => $by ? $by.' a trouvé ce trésor avant toi !' : 'Ce trésor a déjà été trouvé.', 'treasures' => $all], 409);
+        }
+        Realtime::session((int) $s->id, 'treasure', ['world' => $data['world'], 'by' => $me->pseudo] + $all[$data['world']]);
+
+        return response()->json(['ok' => true, 'treasures' => $all]);
     }
 
     public function chat(Request $request): JsonResponse

@@ -3907,7 +3907,7 @@ function tree(x, z, s, kind, rand) {
   }
   g.position.set(x, 0, z); g.rotation.y = rand() * 6; worldGroup.add(g); harv(g, x, z, 'bois', 0.6 * s);
 }
-function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s, 0), color); r.position.set(x, s * 0.4, z); r.rotation.set(Math.random(), Math.random(), 0); worldGroup.add(r); harv(r, x, z, 'pierre', s * 0.9); harvest[harvest.length - 1].col.top = s * 1.25; return r; } // top : on peut sauter dessus
+function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s, 0), color); r.position.set(x, s * 0.4, z); { const rr = rng(strHash('rocher:' + x.toFixed(2) + ':' + z.toFixed(2)) % 2147483000 + 3); r.rotation.set(rr(), rr(), 0); } /* même rotation chez tous les joueurs */ worldGroup.add(r); harv(r, x, z, 'pierre', s * 0.9); harvest[harvest.length - 1].col.top = s * 1.25; return r; } // top : on peut sauter dessus
 /* îles aux formes variées : le bord de l'île est à edgeR(angle) = R + un surplus (presqu'îles, baies, formes allongées).
    Le surplus ne descend jamais sous 0 : tout ce qui tenait sur l'île ronde reste sur la terre ferme.
    Graine fixe par monde (même forme à chaque visite). Restent rondes : Base, Île de départ, Commerce, îles de boss, Sanctuaire. */
@@ -4026,15 +4026,24 @@ function makeStars(color) {
 const DAY_MS = 24 * 5 * 60 * 1000;
 const clockHour = () => ((srvNow() % DAY_MS) / DAY_MS * 24 + 6) % 24; // 06:00 → 18:00 jour, 18:00 → 06:00 nuit
 function nightAmount() {
-  if (S && S.timeMode === 'day') return 0;   // jour forcé (panneau Commandes)
-  if (S && S.timeMode === 'night') return 1; // nuit forcée
+  const tm = timeForced();
+  if (tm === 'day') return 0;   // jour forcé (par un admin de la session, ou par le joueur pour lui seul)
+  if (tm === 'night') return 1; // nuit forcée
   const h = clockHour(); // transitions d'une heure de jeu au crépuscule et à l'aube
   if (h >= 6.5 && h < 17.5) return 0;
   if (h >= 18.5 || h < 5.5) return 1;
   if (h >= 17.5 && h < 18.5) return h - 17.5;
   return 1 - (h - 5.5);
 }
+// heure forcée : celle qu'un admin a choisie pour la session passe avant celle que le joueur a choisie pour lui seul
+const timeForced = () => (typeof WX !== 'undefined' && WX.global && (WX.global.time === 'day' || WX.global.time === 'night') ? WX.global.time : null) || (S && S.timeMode) || null;
 function setTimeMode(m) {
+  if (IS_ADMIN && online) { // admin : le jour ou la nuit pour toute sa session (les autres sessions gardent l'heure commune)
+    if (S.timeMode) { S.timeMode = null; persist(); }
+    NIGHT.lastN = -1;
+    wxAdminSet('time', m, () => m === 'day' ? 'Il fait jour pour toute ta session' : m === 'night' ? 'Il fait nuit pour toute ta session' : `Heure commune pour ta session : ${clockLabel()}`);
+    return;
+  }
   S.timeMode = m; NIGHT.clockT = 0; NIGHT.lastN = -1; persist();
   toast(m === 'day' ? 'Il fait jour (jusqu’à la resynchronisation)' : m === 'night' ? 'Il fait nuit (jusqu’à la resynchronisation)' : `Heure resynchronisée avec le monde réel : ${clockLabel()}`, '#c9bfff');
   if (m === 'night' && !HQ()) toast('La nuit ne s’affiche qu’en graphismes Élevés ou Ultra', '#ffc933'); // 2.75
@@ -4094,7 +4103,7 @@ function nightTick(dt) {
   }
   // horloge du jeu
   NIGHT.clockT -= dt; if (NIGHT.clockT <= 0) { NIGHT.clockT = 1; const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), isNight = h >= 18 || h < 6;
-    const el = $('#clock'), forced = S && S.timeMode;
+    const el = $('#clock'), forced = timeForced();
     const wk2 = wxKind(), wi = (eclipseAmount() && nightAmount() > 0.3 ? '🌑' : '') + (W && wxSeasonal() ? SEASONS[seasonIdx2()][1] : '') + (!wxCalm(wk2) ? wxIcon(wk2) : '') + ((WX.mfog || 0) > 0.3 ? '🌫️' : '') + ' '; if (el) el.textContent = wi + (forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); }
 }
 /* météo réaliste, adaptée au milieu :
@@ -4157,29 +4166,31 @@ function wxParams(kind) {
   if (parts.includes('soleil') && parts.length > 1) { o.cov = Math.min(o.cov || 0, 0.15); o.fog = Math.min(o.fog || 0, parts.includes('brouillard') ? 0.7 : 0.15); } // averse ou neige au soleil : le ciel reste clair
   return o;
 }
-/* météo choisie par un admin, la même pour tous (gardée sur le serveur) ; sans elle, la météo automatique s'applique.
-   Elle s'arrête quand l'admin remet « Automatique », se déconnecte ou ferme le jeu. Les autres joueurs ne peuvent plus la changer. */
+/* météo choisie par un admin pour sa session multijoueur (gardée sur le serveur, avec la saison et le jour ou la nuit) ;
+   sans elle, la météo automatique s'applique : calculée à partir de l'heure du serveur, elle est la même dans toutes les sessions.
+   Elle s'arrête quand l'admin remet « Automatique », change de session, se déconnecte ou ferme le jeu. */
 WX.global = null; let PANEL_SPAWN_N = 1, PANEL_SPAWN_Q = '';
 const wxSel = env => { const m = WX.global && env && WX.global[env]; return wxValid(env, m) ? m : null; };
 function wxGlobalSet(w) {
   const old = JSON.stringify(WX.global || null), nw = w && typeof w === 'object' ? w : null; WX.global = nw; NIGHT.clockT = 0;
-  if (old !== JSON.stringify(nw) && S && nw && nw.by && nw.by !== account) { const k = wxKind(); toast(`🌦️ ${nw.by} a changé la météo pour tout le monde${k ? ` : ${wxIcon(k)} ${wxName(k)}` : ''}`, '#9fdcff'); }
+  if (old !== JSON.stringify(nw) && S && nw && nw.by && nw.by !== account) { const k = wxKind(); toast(`🌦️ ${nw.by} a changé la météo de la session${k ? ` : ${wxIcon(k)} ${wxName(k)}` : ''}`, '#9fdcff'); }
   if (old !== 'null' && !nw && S) toast('🌦️ La météo automatique revient', '#9fdcff');
+  if (old !== JSON.stringify(nw)) { NIGHT.lastN = -1; if (panelOpen === 'meteo' || panelOpen === 'cmds') renderPanel(); }
 }
 async function wxPoll() { try { const r = await api('GET', '/weather'); if (r.ok) wxGlobalSet(r.data.weather); } catch (e) {} }
 setTimeout(() => { wxPoll(); setInterval(wxPoll, 15000); setInterval(() => { if (IS_ADMIN && online && WX.global && WX.global.by === account) api('POST', '/weather/ping').catch(() => {}); }, 20000); }, 1500);
 async function wxAdminSet(env, kind, label) {
-  if (!IS_ADMIN || !online) { toast('Seuls les admins peuvent changer la météo (pour tout le monde)', '#ff9a8b'); return; }
+  if (!IS_ADMIN || !online) { toast('Seuls les admins peuvent changer la météo (pour leur session)', '#ff9a8b'); return; }
   const r = await api('POST', '/weather', {env, kind: kind || null});
   if (!r.ok) { toast((r.data && r.data.message) || 'La météo n’a pas pu être changée', '#ff9a8b'); return; }
-  WX.global = r.data.weather || null; NIGHT.clockT = 0; toast(label(), '#9fdcff'); if (panelOpen === 'meteo' || panelOpen === 'cmds') renderPanel();
+  WX.global = r.data.weather || null; NIGHT.clockT = 0; NIGHT.lastN = -1; toast(label(), '#9fdcff'); if (panelOpen === 'meteo' || panelOpen === 'cmds') renderPanel();
 }
 function wxKind() { const env = wxEnv(); if (!env) return null; return wxSel(env) || wxAuto(env); }
 const wxFind = k => { for (const e in WX_ENV) { const f = WX_ENV[e].list.find(w => w[0] === k); if (f) return f; } return ['soleil', '☀️', 'Soleil']; };
 const wxIcon = k => String(k).split('+').map(p => wxFind(p)[1]).join(''), wxName = k => String(k).split('+').map(p => wxFind(p)[2]).join(' + '), wxCalm = k => !k || k === 'soleil' || k === 'calme' || k === 'calme_espace';
 function setWeather(k) {
   const env = wxEnv() || 'air', kind = wxValid(env, k) ? k : null;
-  wxAdminSet(env, kind, () => { const now = wxKind(); return !wxOk() ? 'Météo enregistrée : elle s’appliquera dehors, pour tout le monde' : kind ? `Météo pour tout le monde : ${wxIcon(now)} ${wxName(now)}` : `Météo automatique pour tout le monde : ${wxIcon(now)} ${wxName(now)} en ce moment`; });
+  wxAdminSet(env, kind, () => { const now = wxKind(); return !wxOk() ? 'Météo enregistrée : elle s’appliquera dehors, pour toute ta session' : kind ? `Météo pour ta session : ${wxIcon(now)} ${wxName(now)}` : `Météo automatique (la même dans toutes les sessions) : ${wxIcon(now)} ${wxName(now)} en ce moment`; });
 }
 // texture de taches (bruit doux) : la couche de neige, de vase ou de poussière s'étend tache par tache
 const WX_NOISE = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256); const r = rng(777);
@@ -4241,14 +4252,30 @@ function wxMakeRain() {
   for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.14, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xdfeaf5, transparent: true, opacity: 0, depthWrite: false})); m.visible = false; scene.add(m); WX.rips.push({m, t: 1}); }
 }
 // éclair : tombe au loin, ou (une fois sur deux) sur un arbre proche qui prend feu puis reste brûlé un moment
-function wxBolt() {
+/* éclairs, météores et étoiles filantes au même moment et au même endroit chez tous les joueurs (dans toutes les sessions
+   qui ont la même météo) : le temps du serveur est découpé en tranches de 250 ms, et chaque tranche tire au sort, avec une graine
+   faite du monde et du numéro de la tranche, s'il y a un éclair et où il tombe. */
+const WX_SLOT = 250;
+function wxSched(name, perSec, fn) {
+  const sl = Math.floor(srvNow() / WX_SLOT), k = 'sch_' + name, last = WX[k]; WX[k] = sl;
+  if (last == null || sl <= last || sl - last > 8 || !(perSec > 0)) return; // au démarrage, ou après une longue pause : on repart de maintenant
+  for (let s2 = last + 1; s2 <= sl; s2++) { const r = rng(strHash(worldId + ':' + name + ':' + s2) % 2147483000 + 13); r(); if (r() < perSec * WX_SLOT / 1000) fn(r); }
+}
+function wxBolt(r) {
   if (WX.bolt) { scene.remove(WX.bolt); WX.bolt.geometry.dispose(); WX.bolt = null; }
-  const px = player.pos.x, pz = player.pos.z, near = (WX.trees || []).filter(t => t.h.kind === 'bois' && t.h.obj.parent && t.h.obj.visible !== false && !(t.h.respawn > 0) && !(t.fire > 0) && Math.hypot(t.h.pos.x - px, t.h.pos.z - pz) > 6 && Math.hypot(t.h.pos.x - px, t.h.pos.z - pz) < 45);
-  let tree = near.length && Math.random() < 0.5 ? near[Math.floor(Math.random() * near.length)] : null, x0, z0, y0;
+  const rnd = r || Math.random, px = player.pos.x, pz = player.pos.z; let tree = null, x0, z0, y0;
+  if (r) { // tirage commun : un arbre de l'île (tous les joueurs ont les mêmes, dans le même ordre) une fois sur deux, sinon un endroit de l'île
+    const all = harvest.filter(h => h.kind === 'bois' && h.obj), pick = all.length && rnd() < 0.5 ? all[Math.floor(rnd() * all.length)] : null;
+    if (pick) { x0 = pick.pos.x; z0 = pick.pos.z; y0 = hAt(x0, z0); const t = pick.obj.parent && pick.obj.visible !== false && !(pick.respawn > 0) && (WX.trees || []).find(o => o.h === pick); if (t && !(t.fire > 0)) tree = t; }
+    else { const a = rnd() * Math.PI * 2, d0 = Math.sqrt(rnd()) * ((SHAPE ? edgeR(a) : R) + 25); x0 = Math.cos(a) * d0; z0 = Math.sin(a) * d0; y0 = hAt(x0, z0); }
+  } else {
+    const near = (WX.trees || []).filter(t => t.h.kind === 'bois' && t.h.obj.parent && t.h.obj.visible !== false && !(t.h.respawn > 0) && !(t.fire > 0) && Math.hypot(t.h.pos.x - px, t.h.pos.z - pz) > 6 && Math.hypot(t.h.pos.x - px, t.h.pos.z - pz) < 45);
+    tree = near.length && rnd() < 0.5 ? near[Math.floor(rnd() * near.length)] : null;
+    if (!tree) { const a = rnd() * Math.PI * 2, d0 = 30 + rnd() * 50; x0 = px + Math.cos(a) * d0; z0 = pz + Math.sin(a) * d0; y0 = hAt(x0, z0); }
+  }
   if (tree) { const b = new THREE.Box3().setFromObject(tree.h.obj); x0 = tree.h.pos.x; z0 = tree.h.pos.z; y0 = b.max.y; }
-  else { const a = Math.random() * Math.PI * 2, d0 = 30 + Math.random() * 50; x0 = px + Math.cos(a) * d0; z0 = pz + Math.sin(a) * d0; y0 = hAt(x0, z0); }
-  const dist = Math.hypot(x0 - px, z0 - pz), pts = []; let x = x0 + (Math.random() - 0.5) * 10, z = z0 + (Math.random() - 0.5) * 10;
-  for (let y = 70; y > y0 + 2; y -= 5 + Math.random() * 4) { pts.push(new THREE.Vector3(x, y, z)); x += (x0 - x) * 0.25 + (Math.random() - 0.5) * 5; z += (z0 - z) * 0.25 + (Math.random() - 0.5) * 5; }
+  const dist = Math.hypot(x0 - px, z0 - pz), pts = []; let x = x0 + (rnd() - 0.5) * 10, z = z0 + (rnd() - 0.5) * 10;
+  for (let y = 70; y > y0 + 2; y -= 5 + rnd() * 4) { pts.push(new THREE.Vector3(x, y, z)); x += (x0 - x) * 0.25 + (rnd() - 0.5) * 5; z += (z0 - z) * 0.25 + (rnd() - 0.5) * 5; }
   pts.push(new THREE.Vector3(x0, y0, z0));
   WX.bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xf4f6ff, fog: false})); scene.add(WX.bolt); WX.boltL = 0.22;
   WX.flash = 1; setTimeout(() => sfx('thunder', 0.5), 120 + dist * 18);
@@ -4256,16 +4283,16 @@ function wxBolt() {
     const fl = glowSprite(0xff8a2a, 3.2); fl.position.set(x0, y0 - 0.6, z0); worldGroup.add(fl); tree.flame = fl; }
 }
 // météore : traînée lumineuse ; s'il est « gros », il s'écrase sur l'île (éclat, cratère fumant, boum)
-function wxMeteor(impact) {
-  const px = player.pos.x, pz = player.pos.z, a = Math.random() * Math.PI * 2;
+function wxMeteor(impact, r) {
+  const rnd = r || Math.random, px = r ? 0 : player.pos.x, pz = r ? 0 : player.pos.z, a = rnd() * Math.PI * 2; // tirage commun (r) : par rapport au centre de l'île
   let tx, tz, from;
-  if (impact) { for (let i = 0; i < 20; i++) { const b = Math.random() * Math.PI * 2, d = 12 + Math.random() * 30; tx = px + Math.cos(b) * d; tz = pz + Math.sin(b) * d; if (Math.hypot(tx, tz) < edgeAt(tx, tz) - 2) break; }
+  if (impact) { for (let i = 0; i < 20; i++) { const b = rnd() * Math.PI * 2, d = r ? Math.sqrt(rnd()) * R : 12 + rnd() * 30; tx = px + Math.cos(b) * d; tz = pz + Math.sin(b) * d; if (Math.hypot(tx, tz) < edgeAt(tx, tz) - 2) break; }
     from = new THREE.Vector3(tx + Math.cos(a) * 60, 70, tz + Math.sin(a) * 60); }
-  else { tx = px + (Math.random() - 0.5) * 160; tz = pz - 60 - Math.random() * 80; from = new THREE.Vector3(tx + Math.cos(a) * 90, 110 + Math.random() * 40, tz + Math.sin(a) * 30); }
-  const to = impact ? new THREE.Vector3(tx, hAt(tx, tz), tz) : new THREE.Vector3(tx - Math.cos(a) * 90, 80 + Math.random() * 20, tz - Math.sin(a) * 30);
+  else { tx = px + (rnd() - 0.5) * 160; tz = pz - 60 - rnd() * 80; from = new THREE.Vector3(tx + Math.cos(a) * 90, 110 + rnd() * 40, tz + Math.sin(a) * 30); }
+  const to = impact ? new THREE.Vector3(tx, hAt(tx, tz), tz) : new THREE.Vector3(tx - Math.cos(a) * 90, 80 + rnd() * 20, tz - Math.sin(a) * 30);
   const g = new THREE.BufferGeometry().setFromPoints([from.clone(), from.clone()]), l = new THREE.Line(g, new THREE.LineBasicMaterial({color: impact ? 0xffb36b : 0xeaf2ff, transparent: true, opacity: 1, fog: false}));
   const head = glowSprite(impact ? 0xff9a4a : 0xffffff, impact ? 3 : 1.6); head.material.fog = false; scene.add(l); scene.add(head);
-  WX.mets.push({l, g, head, from, to, t: 0, dur: impact ? 1.6 : 0.9 + Math.random() * 0.6, impact});
+  WX.mets.push({l, g, head, from, to, t: 0, dur: impact ? 1.6 : 0.9 + rnd() * 0.6, impact});
   if (impact) sfx('meteor', 0.3);
 }
 function wxCrater(x, z) {
@@ -4339,7 +4366,7 @@ const seasonW = (s, k) => Math.max(0, 1 - seasonCirc(s, k + 0.5)); // poids de l
 const seasonIdx = () => Math.floor((((WX.sea != null ? WX.sea : seasonTarget()) % 4) + 4) % 4);
 function setSeason(k) {
   const kind = SEASONS.some(x => x[0] === k) ? k : null;
-  wxAdminSet('season', kind, () => { const f = SEASONS[seasonIdx2()]; return kind ? `Saison pour tout le monde : ${f[1]} ${f[2]} (les arbres changent petit à petit)` : `Saisons automatiques : ${f[1]} ${f[2]} en ce moment`; });
+  wxAdminSet('season', kind, () => { const f = SEASONS[seasonIdx2()]; return kind ? `Saison pour ta session : ${f[1]} ${f[2]} (les arbres changent petit à petit)` : `Saisons automatiques : ${f[1]} ${f[2]} en ce moment`; });
 }
 // pas de saisons dans les déserts, les volcans, sous l'eau, dans l'espace ni dans les intérieurs
 function wxSeasonal() { if (wxEnv() !== 'air') return false; if (WX.seaW === worldId) return WX.seaOK; const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || ''); WX.seaW = worldId; return (WX.seaOK = !(/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k) || T.lava || /volcan|lave|enfer|cendre/.test(k))); }
@@ -4438,25 +4465,25 @@ function volcTick(dts, force) {
   if (on && !WX.eruptOn) { WX.eruptOn = true; toast('🌋 Le volcan entre en éruption ! Attention aux bombes de lave', '#ff9a6b'); sfx('seaRumble', 0.5); camShake = Math.max(camShake, 0.6); }
   if (!on) WX.eruptOn = false;
   const bombs = WX.bombs || (WX.bombs = []);
-  for (const V of VOLCANOS) { if (!V.o.parent) continue; const top = V.o.position.clone(); top.y += V.top;
+  VOLCANOS.forEach((V, vi) => { if (!V.o.parent) return; const top = V.o.position.clone(); top.y += V.top;
     if (!V.light) { V.light = new THREE.PointLight(0xff5a1a, 0, 60); V.light.position.copy(top).y += 2; worldGroup.add(V.light); }
     V.light.intensity = WX.eruptA * (2.5 + Math.random() * 1.5);
-    if (!on) continue;
+    if (!on) { WX['sch_bombe' + vi] = null; return; }
     // fumée qui monte
     if (Math.random() < dts * 6) { const sm = glowSprite(0x3a302e, 5 + Math.random() * 3); sm.material.blending = THREE.NormalBlending; sm.material.opacity = 0.8; sm.position.copy(top).add(new THREE.Vector3((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2)); worldGroup.add(sm); bombs.push({smoke: sm, t: 0, life: 6}); }
-    // bombes de lave
-    if (Math.random() < dts * 5) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + Math.random() * 0.35, 0), new THREE.MeshBasicMaterial({color: 0xff6a1a})); const gl = glowSprite(0xff8a3d, 2.2); b.add(gl); b.position.copy(top); worldGroup.add(b);
-      const a = Math.random() * Math.PI * 2, hs = 4 + Math.random() * 10; bombs.push({m: b, v: new THREE.Vector3(Math.cos(a) * hs, 17 + Math.random() * 10, Math.sin(a) * hs), t: 0}); }
+    // bombes de lave : tirées au même moment et dans la même direction chez tous les joueurs (tirage commun)
+    wxSched('bombe' + vi, 4, r => { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + r() * 0.35, 0), new THREE.MeshBasicMaterial({color: 0xff6a1a})); const gl = glowSprite(0xff8a3d, 2.2); b.add(gl); b.position.copy(top); worldGroup.add(b);
+      const a = r() * Math.PI * 2, hs = 4 + r() * 10; bombs.push({m: b, v: new THREE.Vector3(Math.cos(a) * hs, 17 + r() * 10, Math.sin(a) * hs), t: 0, pr: 0.9 + r() * 0.6}); });
     // la terre tremble près du volcan
     if (Math.hypot(player.pos.x - top.x, player.pos.z - top.z) < 70) camShake = Math.max(camShake, 0.12 * WX.eruptA);
-  }
+  });
   for (let i = bombs.length - 1; i >= 0; i--) { const q = bombs[i]; if (q.pool) continue; q.t += dts;
     if (q.smoke) { const u = q.t / q.life; q.smoke.position.y += dts * 4; q.smoke.position.x += dts * 1.5; q.smoke.scale.setScalar(5 + u * 14); q.smoke.material.opacity = 0.8 * (1 - u); if (u >= 1) { if (q.smoke.parent) q.smoke.parent.remove(q.smoke); bombs.splice(i, 1); } continue; }
     q.v.y -= 26 * dts; q.m.position.addScaledVector(q.v, dts); q.m.rotation.x += dts * 5;
     const gy = groundAt(q.m.position.x, q.m.position.z); if (q.m.position.y > gy || q.t < 0.3) continue;
     const x = q.m.position.x, z = q.m.position.z; if (q.m.parent) q.m.parent.remove(q.m); bombs.splice(i, 1);
     sparks(new THREE.Vector3(x, gy, z), 0xff8a3d, 8, 0.2); puff(x, z, 0x3a302e); sfx('impact', 0.25);
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.9 + Math.random() * 0.6, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xff6a1a, transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -3})); pool.position.set(x, gy + 0.05, z); worldGroup.add(pool); bombs.push({pool, t: 0});
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(q.pr || 1.2, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xff6a1a, transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -3})); pool.position.set(x, gy + 0.05, z); worldGroup.add(pool); bombs.push({pool, t: 0});
     for (const e of enemies) if (Math.hypot(e.pos.x - x, e.pos.z - z) < 2.4) { wxHurtEnemy(e, 5); shockPush(x, z, 2.4, {force: 10}); }
     if (Math.hypot(player.pos.x - x, player.pos.z - z) < 2.4 && (player.jy || 0) - gy < 2) { hurtPlayer(5); shockPush(x, z, 2.4, {me: true, monsters: false, force: 10}); }
   }
@@ -4540,7 +4567,7 @@ function applySpawn0(ev, by) {
   if (what === 'arbre' || what === 'sapin') { for (let i = 0; i < n; i++) { const [x, z] = at(i); tree(x, z, 0.8 + r() * 0.6, what === 'sapin' ? 'pine' : 'round', r); lift(); } WX.trees = null; return true; }
   if (what === 'rocher') { for (let i = 0; i < n; i++) { const [x, z] = at(i); rock(x, z, 0.7 + r() * 0.8, 0x9aa0ad); lift(); } WX.trees = null; return true; }
   if (/^ore:/.test(what)) { const ore = what.slice(4); if (!ORES[ore]) return say('Minerai inconnu'); for (let i = 0; i < n; i++) { const [x, z] = at(i); makeOreNode(x, z, ore); lift(); } return true; }
-  if (what === 'coffre') { if (!treasureReady(worldId)) return say('Le trésor de ce monde a déjà été trouvé (il revient dans 15 min)'); const c0 = worldGroup.children.length; spawnTreasure(); const g2 = worldGroup.children[c0]; if (g2) g2.position.set(ev.x, hAt(ev.x, ev.z), ev.z); return true; }
+  if (what === 'coffre') { if (!spawnTreasure({key: trKey() + '#' + (ev.seed % 1e9), x: ev.x, z: ev.z})) return say('Ce coffre a déjà été trouvé'); return true; } // un coffre en plus, le même pour toute la session
   if (what === 'miniboss') { const ws = Object.keys(WORLDS).filter(id => WORLDS[id].enemies), wid = W.enemies ? worldId : ws[ev.seed % ws.length]; return applySpawn(Object.assign({}, ev, {what: 'mb:' + wid}), by); } // partout : le mini-boss de ce monde, sinon celui d'un autre
   if (what === 'tornade') {
     const a0 = Math.atan2(ev.z, ev.x), f0 = Math.hypot(ev.x, ev.z) / (SHAPE ? edgeR(a0) : R);
@@ -4628,13 +4655,13 @@ function wxTick(dt) {
     F.g.attributes.position.needsUpdate = true; F.g.setDrawRange(0, n);
   }
   // orage : éclairs puis tonnerre
-  if (c.storm > 0.5) { WX.boltT -= dts; if (WX.boltT <= 0) { WX.boltT = 4 + Math.random() * 9; wxBolt(); } }
+  wxSched('eclair', (tp.storm || 0) > 0.5 ? 1 / 8.5 : 0, wxBolt); // un éclair toutes les 8,5 s en moyenne pendant l'orage
   if (WX.bolt) { WX.boltL -= dts; WX.bolt.visible = WX.boltL > 0.12 || WX.boltL % 0.06 > 0.03; if (WX.boltL <= 0) { scene.remove(WX.bolt); WX.bolt.geometry.dispose(); WX.bolt = null; } }
   WX.flash = Math.max(0, WX.flash - dts * 3.5);
   // météores et étoiles filantes
-  if (c.met > 0.5) { WX.metT -= dts; if (WX.metT <= 0) { WX.metT = 2.5 + Math.random() * 5; wxMeteor(true); } }
+  wxSched('meteore', (tp.met || 0) > 0.5 ? 0.2 : 0, r => wxMeteor(true, r));
   const shoot = Math.max(c.shoot, env === 'air' && wxSeasonal() ? seasonW(WX.sea || 0, 1) * Math.max(0, nightAmount() * 1.4 - 0.4) * (1 - c.cov) * 0.6 : 0); // étoiles filantes les nuits d'été
-  if (shoot > 0.1) { WX.shootT -= dts * shoot; if (WX.shootT <= 0) { WX.shootT = 0.6 + Math.random() * 1.6; wxMeteor(false); } }
+  wxSched('filante', shoot > 0.1 ? shoot / 1.4 : 0, r => wxMeteor(false, r));
   for (let i = WX.mets.length - 1; i >= 0; i--) { const m = WX.mets[i]; m.t += dts / m.dur; const u = Math.min(1, m.t), hp = m.from.clone().lerp(m.to, u), tail = m.from.clone().lerp(m.to, Math.max(0, u - 0.18));
     const p = m.g.attributes.position; p.setXYZ(0, tail.x, tail.y, tail.z); p.setXYZ(1, hp.x, hp.y, hp.z); p.needsUpdate = true; m.head.position.copy(hp); m.l.material.opacity = m.impact ? 1 : Math.sin(u * Math.PI);
     if (u >= 1) { scene.remove(m.l); scene.remove(m.head); m.g.dispose(); WX.mets.splice(i, 1); if (m.impact) wxCrater(m.to.x, m.to.z); } }
@@ -4992,7 +5019,7 @@ function buildDepart() {
   // 2.57 : le Vieux Sage, qui explique le jeu (livret de 10 pages)
   makeNPC(-5, 9, {skin: 0xf5c99b, shirt: 0x5a3a9a, pants: 0x3b2a66, hair: 0xe8e8e8}, 'Le Vieux Sage', () => { GUIDE.page = 0; openPanel('guide'); }, 'Parler au Vieux Sage (il t’explique le jeu)');
   // 2.51 : des animaux de base, paisibles : ils se promènent et n'attaquent jamais (on peut les apprivoiser)
-  ['sanglier', 'sanglier', 'loup', 'loup', 'fennec', 'chameau', 'chat'].forEach(k => { if (ENEMIES[k]) spawnEnemy(k, true, Math.random); });
+  { const r = rng(strHash('depart:animaux') % 2147483000 + 3); ['sanglier', 'sanglier', 'loup', 'loup', 'fennec', 'chameau', 'chat'].forEach(k => { if (ENEMIES[k]) spawnEnemy(k, true, r); }); } // mêmes places pour tous
   makeDock('boat');
 }
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene');
@@ -5454,6 +5481,8 @@ function giftApply(d) {
 function mpOnSync(d) {
   if (d && d.gift) giftClaim();
   MP.me = d.me; MP.session = d.session; MP.players = d.players || [];
+  if ('weather' in d) wxGlobalSet(d.weather); // météo de la session (null : la météo commune)
+  if (d.treasures) trSync(d.treasures); // trésors déjà trouvés par les joueurs de la session
   mpMonRole(); // qui fait bouger les monstres de ce monde, et leurs positions
   if ((d.friend_requests || 0) !== (MP.frReq || 0)) {
     MP.frReq = d.friend_requests || 0; mpLoadFriends(); // la liste à jour affiche le message et le compteur
@@ -5549,6 +5578,8 @@ function rtPoke(d) {
   if ((w === 'market' || w === 'sold') && W && W.market) mkRefresh(true);
   if (w === 'gift') giftClaim();
   if (w === 'role') roleRefresh();
+  if (w === 'weather') wxPoll(); // un admin a changé la météo de la session
+  if (w === 'spawn') spawnPoll(); // un admin a fait apparaître quelque chose dans la session
 }
 async function roleRefresh() {
   try {
@@ -5604,11 +5635,13 @@ function mpMonRole() {
   if (!MP.on || MP.me == null || voyage) { MPMON.host = true; MPMON.hostId = null; return; }
   const key = mpWorldKey(), ids = (MP.players || []).filter(p => p.world === key).map(p => p.id).concat([MP.me]);
   MPMON.hostId = Math.min(...ids); MPMON.host = MPMON.hostId === MP.me;
-  if (!MPMON.host) { const hp = (MP.players || []).find(p => p.id === MPMON.hostId); if (hp && Array.isArray(hp.mon)) { const now = performance.now(); hp.mon.forEach(m => { const e = enemies[m[0]]; if (e && e.kind === m[1]) e.net = {x: m[2], z: m[3], hp: m[4], dead: m[5], tgt: m[6], at: now}; }); } }
+  if (!MPMON.host) { const hp = (MP.players || []).find(p => p.id === MPMON.hostId); if (hp && Array.isArray(hp.mon)) { const now = performance.now(); hp.mon.forEach(m => { const e = enemies[m[0]]; if (e && e.kind === m[1]) { e.net = {x: m[2], z: m[3], hp: m[4], dead: m[5], tgt: m[6], at: now}; if (m[7] > 0 && m[7] !== e.level) mpMonLevel(e, m[7]); } }); } }
 }
+// le même niveau (et donc la même vie et les mêmes dégâts) que chez le meneur
+function mpMonLevel(e, lvl) { const k = e.maxHp ? e.hp / e.maxHp : 1, L = lvl - 1; e.level = lvl; if (!(e.def.fixedHp && W && W.boss === e.kind)) e.maxHp = Math.round(e.def.hp * (1 + L * 0.35)); e.hp = Math.round(e.maxHp * k); e.dmg = Math.round(e.def.dmg * (1 + L * 0.25)); e.lastHp = e.hp; updateEnemyLabel(e); }
 function mpMonSnapshot() { // envoyé par le meneur avec sa synchro (seulement s'il y a d'autres joueurs dans son monde)
   if (!MPMON.host || !MP.remotes || !MP.remotes.size) return null;
-  return enemies.map((e, i) => e.def.boss || e.released ? null : [i, e.kind, +e.pos.x.toFixed(1), +e.pos.z.toFixed(1), Math.max(0, Math.round(100 * e.hp / e.maxHp)), e.dead ? 1 : 0, e.tgt || 0]).filter(Boolean);
+  return enemies.map((e, i) => e.def.boss || e.released ? null : [i, e.kind, +e.pos.x.toFixed(1), +e.pos.z.toFixed(1), Math.max(0, Math.round(100 * e.hp / e.maxHp)), e.dead ? 1 : 0, e.tgt || 0, e.level]).filter(Boolean);
 }
 /* ce qu'un joueur casse (arbre, rocher, cristal, filon) disparaît aussi chez les autres joueurs du même monde, et repousse en même temps */
 function mpBreak(t, i, kind) { if (MP.on && i >= 0) mpFx({k: 'brk', t, n: i, kk: kind}); }
@@ -6270,6 +6303,7 @@ function mpAfterSwitch(d) {
   (d.market_returned || []).forEach(l => mkGive(l.kind, l.key, l.level, l.qty));
   if ((d.market_returned || []).length) toast('Ton stand est fermé : objets invendus rendus', '#c9bfff');
   mpClearRemotes(); persist(); syncNow(true); mpLoadFriends();
+  wxPoll(); MP.forceHttp = true; // la météo et les trésors de la nouvelle session
   MP.codeDraft = ''; MP.players = [];
   log(`Tu es dans la session « ${d.session.name} » (${d.session.online} en ligne). Ta partie reste la même. Pour retrouver un joueur : Multijoueur → « Aller le voir ».`, '#7ee0a1');
   toast(`Tu as rejoint « ${d.session.name} » : ouvre Multijoueur et clique « Aller le voir » pour retrouver ton ami`, '#7ee0a1');
@@ -6483,9 +6517,10 @@ function buildWorldInner(id) {
       gmat.onBeforeCompile = sh => { sh.uniforms.uTime = grassTime; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);\n#else\nvec4 ip = vec4(0.0);\n#endif\nfloat sw = sin(uTime * 2.2 + ip.x * 0.35 + ip.z * 0.27) * 0.5 + sin(uTime * 3.7 + ip.x * 0.8) * 0.2;\ntransformed.x += sw * 0.2 * position.y;\ntransformed.z += sw * 0.08 * position.y;'); };
       const im = new THREE.InstancedMesh(blade, gmat, n);
       const dm = new THREE.Object3D(), tint = new THREE.Color();
-      for (let i = 0; i < n; i++) { const a = rand() * Math.PI * 2, d = W.hub ? 14.8 + rand() * (R - 16.3) : W.baseIsle ? 10.6 + rand() * (R - 12.1) : Math.sqrt(rand()) * (R - 1.5); dm.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); dm.rotation.set((rand() - 0.5) * 0.4, rand() * 6, (rand() - 0.5) * 0.4); const sc = 0.6 + rand() * 0.9; dm.scale.set(sc, sc * (0.8 + rand() * 0.6), sc); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); tint.copy(gc).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.3) * 0.12); im.setColorAt(i, tint); }
+      const gr = rng(strHash('herbe:' + id) % 2147483000 + 5); // tirage à part : le nombre de brins dépend des graphismes, pas le reste du monde
+      for (let i = 0; i < n; i++) { const a = gr() * Math.PI * 2, d = W.hub ? 14.8 + gr() * (R - 16.3) : W.baseIsle ? 10.6 + gr() * (R - 12.1) : Math.sqrt(gr()) * (R - 1.5); dm.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); dm.rotation.set((gr() - 0.5) * 0.4, gr() * 6, (gr() - 0.5) * 0.4); const sc = 0.6 + gr() * 0.9; dm.scale.set(sc, sc * (0.8 + gr() * 0.6), sc); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); tint.copy(gc).offsetHSL((gr() - 0.5) * 0.03, 0, (gr() - 0.3) * 0.12); im.setColorAt(i, tint); }
       im.instanceColor.needsUpdate = true; im.receiveShadow = true; worldGroup.add(im);
-      if (HQ()) addParticles(rand, 70, 0xfff6c9, 0.16, 'rise');
+      if (HQ()) addParticles(null, 70, 0xfff6c9, 0.16, 'rise');
     } }
   const avoid = [{x: 0, z: 0, r: W.hub ? 15 : 9}];
   if (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart) avoid.push({x: 0, z: R - 4, r: 6});
@@ -6650,15 +6685,37 @@ function buildWorldInner(id) {
   spawnTreasure();
   applyRelief(id);
 }
-/* trésors cachés : un par monde et par île, à un endroit différent à chaque visite.
-   Récompense : une arme niveau 1, ou de l'argent (10 à 150 $), ou les deux (25 % de chance),
-   et 2,5 % de chance d'y trouver en plus le Disque (on ne l'obtient que là, ou avec /give). Il réapparaît 15 min après. */
+/* trésors cachés : un par monde et par île. Récompense : une arme niveau 1, ou de l'argent (10 à 150 $), ou les deux (25 % de chance),
+   et 2,5 % de chance d'y trouver en plus le Disque (on ne l'obtient que là, ou avec /give). Il réapparaît 15 min après, ailleurs.
+   En multijoueur, le trésor est le même pour toute la session : même endroit (graine de la session), et quand un joueur le déterre,
+   il disparaît chez les autres (le serveur dit qui l'a eu en premier). Sans session : à un endroit différent à chaque visite, pour soi seul. */
 const TREASURE_RESPAWN_MS = 15 * 60 * 1000;
-const treasureReady = id => !(S.treasures && S.treasures[id] > Date.now());
-function spawnTreasure() {
-  if (!S || W.arena || W.market || !treasureReady(worldId)) return;
-  const T = THEMES[W.theme] || {}, p = freeSpot(Math.random, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
-  const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
+const TR = {map: {}, sid: null, live: []}; // map : trésors trouvés de la session (clé = monde, ou monde#graine pour un coffre d'admin) ; live : ceux affichés
+const trShared = () => !!(MP.on && MP.session && TR.sid === MP.session.id);
+const trInfo = key => TR.map[key] || {n: 0, until: 0};
+const trKey = () => isBasePlace(worldId) ? worldId + '_' + (MP.visit ? MP.visit.host : MP.me) : worldId; // chaque Base a son trésor
+const treasureReady = id => trShared() ? !(trInfo(id).until > srvNow()) : !(S.treasures && S.treasures[id] > Date.now());
+// la session a changé, ou un joueur a trouvé un trésor : on met à jour celui du monde où l'on est
+function trSync(map) {
+  if (!MP.session) return;
+  TR.map = map && typeof map === 'object' && !Array.isArray(map) ? map : {}; TR.sid = MP.session.id;
+  if (!S || !W || voyage) return;
+  for (const L of TR.live.slice()) { if (L.it.dig || L.wg !== worldGroup) continue; const inf = trInfo(L.key);
+    if (inf.until > srvNow() || (!L.spawned && (inf.n !== L.n || !L.shared))) trRemove(L, inf.until > srvNow() && L.shared); }
+  if (!TR.live.some(L => L.wg === worldGroup && !L.spawned) && treasureReady(trKey())) spawnTreasure();
+}
+function trRemove(L, fx) {
+  const i = TR.live.indexOf(L); if (i >= 0) TR.live.splice(i, 1);
+  const j = interactables.indexOf(L.it); if (j >= 0) interactables.splice(j, 1);
+  if (L.g.parent) L.g.parent.remove(L.g);
+  if (fx && L.wg === worldGroup) { puff(L.g.position.x, L.g.position.z, 0xb08a5a); const by = trInfo(L.key).by; if (by && Math.hypot(L.g.position.x - player.pos.x, L.g.position.z - player.pos.z) < 30) toast(`💰 ${by} a trouvé le trésor caché de ce monde`, '#ffc933'); }
+}
+function spawnTreasure(opt) {
+  const key = (opt && opt.key) || trKey();
+  if (!S || !W || W.arena || W.market || (!opt && (W.interior || W.depart || voyage)) || !treasureReady(key)) return null;
+  const shared = trShared(), n = shared ? trInfo(key).n : 0, rnd = shared ? rng(strHash(MP.session.id + ':tresor:' + key + ':' + n) % 2147483000 + 7) : Math.random;
+  const T = THEMES[W.theme] || {}, p = opt && opt.x != null ? {x: opt.x, z: opt.z} : freeSpot(rnd, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
+  const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); // 0 pendant la construction du monde (le relief est ajouté après)
   const mound = mesh(new THREE.SphereGeometry(1.0, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Color(T.ground || 0x7ccf5a).multiplyScalar(0.72).getHex()); mound.scale.set(1.25, 0.32, 1.0); g.add(mound);
   const box = new THREE.Group(); box.position.set(0.1, 0.18, 0.05); box.rotation.set(0.28, 0.5, 0.12); g.add(box);
   const body = B(0.9, 0.5, 0.6, 0x8b5a2b); box.add(body);
@@ -6677,10 +6734,14 @@ function spawnTreasure() {
   const it = {pos: g.position, r: 2.6, get label() { return hasShovel() ? 'Creuser : trésor caché !' : S.weapons.includes('pelle') ? 'Trésor caché : prends ta pelle en main' : 'Trésor caché : il faut une pelle'; },
     action: () => { if (it.dig) return; if (hasShovel()) digTreasure(g, it, st); else toast(S.weapons.includes('pelle') ? 'Prends ta pelle en main (touches 1 à 5) pour creuser' : 'Il faut une pelle pour creuser (60 $ dans toutes les forges)', '#ff9a8b'); }};
   interactables.push(it);
+  const L = {key, n, g, it, wg: worldGroup, spawned: !!(opt && opt.key), shared}; it.tr = L; TR.live = TR.live.filter(o => o.wg === worldGroup).concat([L]);
+  return L;
 }
 // animation de fouille : 3 coups de pelle, la terre vole, un trou se creuse, éclat doré, puis le coffre sort de terre
 function digTreasure(g, it, st) {
   it.dig = true; const i0 = interactables.indexOf(it); if (i0 >= 0) interactables.splice(i0, 1);
+  // en session : on demande tout de suite au serveur ; si un autre joueur l'a déterré avant, on ne trouve rien
+  const L = it.tr; it.claim = L && L.shared && trShared() ? api('POST', '/mp/treasure', {world: L.key, n: L.n}).then(r => { if (r.data && r.data.treasures) TR.map = r.data.treasures; return r; }).catch(() => ({ok: false, data: {message: 'Pas de connexion : le trésor n’a pas pu être déterré'}})) : Promise.resolve({ok: true});
   const wg = worldGroup, gp = g.position, alive = () => g.parent === wg && running;
   player.rot = Math.atan2(gp.x - player.pos.x, gp.z - player.pos.z);
   const dirt = 0x6b4a2e, hole = CYL(0.75, 0.6, 0.06, 0x1d130b, 16, {basic: true}); hole.position.y = 0.02; hole.scale.setScalar(0.05); hole.castShadow = false; g.add(hole);
@@ -6699,7 +6760,8 @@ function digTreasure(g, it, st) {
       if (k === strokes - 1) { sparks(new THREE.Vector3(gp.x, 0.4, gp.z), 0xffe27a, 22, 1.4); const sh = glowSprite(0xffe27a, 0.5); sh.position.set(gp.x, 0.5, gp.z); scene.add(sh); fxs.push({mesh: sh, mat: sh.material, life: 0.6, max: 0.6, upd: p => { sh.scale.setScalar(0.5 + p * 4); sh.material.opacity = 1 - p; }}); sfx('item', 0.05); }
     }, ATK_DUR.chop * ATK_HIT.chop * 1000);
   }, k * gap);
-  setTimeout(() => { if (alive()) openTreasure(g, it, st); }, strokes * gap + 250);
+  setTimeout(() => { it.claim.then(r => { if (!alive()) return; if (r.ok) { openTreasure(g, it, st); return; }
+    toast((r.data && r.data.message) || 'Ce trésor a déjà été trouvé', '#ff9a8b'); if (L) trRemove(L, false); else wg.remove(g); }); }, strokes * gap + 250);
   // la terre se tasse quand le coffre est parti
   setTimeout(() => { if (g.parent === wg) mound.forEach(m => m.scale.multiplyScalar(0.6)); }, strokes * gap + 1600);
 }
@@ -6714,7 +6776,8 @@ function dirtBurst(at, n, color) {
 }
 function openTreasure(g, it, st) {
   const i = interactables.indexOf(it); if (i >= 0) interactables.splice(i, 1);
-  S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; st.open = true;
+  if (!it.tr || !it.tr.spawned) { S.treasures = S.treasures || {}; S.treasures[worldId] = Date.now() + TREASURE_RESPAWN_MS; } st.open = true;
+  if (it.tr) { const k = TR.live.indexOf(it.tr); if (k >= 0) TR.live.splice(k, 1); }
   const roll = Math.random(), both = roll < 0.25, weapon = both || roll < 0.625, money = both || !weapon, got = [];
   if (weapon) { const pool = Object.keys(WEAPONS).filter(k => WEAPONS[k].type !== 'book' && !WEAPONS[k].treasure && !WEAPONS[k].forged), id = pool[Math.floor(Math.random() * pool.length)]; giveWeapon(id, 1, 1); got.push(`${WEAPONS[id].name} (niv 1)`); dmgNum(g.position, WEAPONS[id].name, '#c9bfff', 3.2); }
   // 2,5 % de chance (2.13 : divisé par 2) : le Disque, qu'on ne trouve que dans les trésors
@@ -6751,7 +6814,8 @@ Object.assign(HUB_STYLE, { // 2.33
   western: {plaza: 0xc9a26a, inner: 0xffc933, glow: true, dock: 'boat', names: ['Maréchal-ferrant', 'Chaman des plaines', 'Shérif — quêtes', 'Ranch des montures']},
   jouets: {plaza: 0xffe6a8, inner: 0xff6b8a, glow: true, dock: 'air', names: ['Fabricant de jouets', 'Fée des rêves', 'Marionnettiste — quêtes', 'Manège des montures']}
 });
-function addParticles(rand, n, color, size, mode, spread) {
+function addParticles(rand0, n, color, size, mode, spread) {
+  const rand = rng(strHash('particules:' + worldId + ':' + color + ':' + (mode || '')) % 2147483000 + 3); // tirage à part (le nombre dépend des graphismes) : le monde reste le même pour tous
   const pos = new Float32Array(n * 3), sp = [], H = mode === 'fall' ? 24 : 8, S2 = spread || R * 2.4;
   for (let i = 0; i < n; i++) { pos[i * 3] = (rand() - 0.5) * S2; pos[i * 3 + 1] = rand() * H; pos[i * 3 + 2] = (rand() - 0.5) * S2; sp.push(0.5 + rand()); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -7096,7 +7160,7 @@ function decoFamily2(T, rand, avoid) {
       { const p = spot(18, R - 6); pond(p.x, p.z, 3.2); }
       addParticles(rand, 160, 0xffb3d1, 0.25, 'fall');
     } else if (v === 'bambous') {
-      for (let i = 0; i < (HQ() ? 30 : 22); i++) { const p = spot(10, R - 2); bamboo(p.x, p.z, HQ() ? 4 : 3); }
+      for (let i = 0; i < 26; i++) { const p = spot(10, R - 2); bamboo(p.x, p.z, 3 + (i % 2)); } /* le même nombre pour tous les joueurs, quels que soient les graphismes */
       for (let i = 0; i < 6; i++) { const p = spot(12, R - 3); toro(p.x, p.z); }
       for (let i = 0; i < 2; i++) { const p = spot(14, R - 4); torii(p.x, p.z, 1.1); }
       addParticles(rand, 90, 0xb8f0a0, 0.22, 'rise');
@@ -7994,7 +8058,7 @@ function buildDragonIsland(rand) {
     const L = new THREE.PointLight(0xff5a1a, 3, 70); L.position.set(0, 36, -R - 6); worldGroup.add(L);
     animated.push(t => { if (Math.random() < 0.25) { const sm = glowSprite(0x4a3a36, 6); sm.material.blending = THREE.NormalBlending; sm.position.set((Math.random() - 0.5) * 6, 34, -R - 6 + (Math.random() - 0.5) * 6); scene.add(sm); fxs.push({mesh: sm, mat: sm.material, life: 6, max: 6, upd: p => { sm.position.y += 0.05; sm.position.x += 0.02; sm.scale.setScalar(6 + p * 18); sm.material.opacity = 0.5 * (1 - p); }}); } }); }
   // braises qui montent dans l'air
-  { const embers = []; for (let i = 0; i < (HQ() ? 70 : 30); i++) { const sp = glowSprite(0xff8a3d, 0.25 + Math.random() * 0.3); sp.position.set((rand() - 0.5) * R * 1.6, rand() * 14, (rand() - 0.5) * R * 1.6); worldGroup.add(sp); embers.push({sp, v: 0.6 + Math.random() * 1.4, ph: Math.random() * 6}); }
+  { const embers = [], er = rng(strHash('braises:' + worldId) % 2147483000 + 3); for (let i = 0; i < (HQ() ? 70 : 30); i++) { const sp = glowSprite(0xff8a3d, 0.25 + Math.random() * 0.3); sp.position.set((er() - 0.5) * R * 1.6, er() * 14, (er() - 0.5) * R * 1.6); worldGroup.add(sp); embers.push({sp, v: 0.6 + Math.random() * 1.4, ph: Math.random() * 6}); }
     animated.push(t => embers.forEach(E => { E.sp.position.y += E.v * 0.016; E.sp.position.x += Math.sin(t + E.ph) * 0.01; if (E.sp.position.y > 16) E.sp.position.y = 0; E.sp.material.opacity = 0.5 + Math.sin(t * 4 + E.ph) * 0.4; })); }
   // lumière rouge d'ambiance
   { const L = new THREE.HemisphereLight(0xff8a5a, 0x2a0a06, 0.45); worldGroup.add(L); }
@@ -8062,8 +8126,8 @@ function buildZone(rand, avoid) {
   if (W.extra) Object.entries(W.extra).forEach(([k, n]) => { for (let i = 0; i < n; i++) list.push(k); });
   list.forEach(k => spawnEnemy(k, false, rand));
   spawnEnemy(W.tame, true, rand); spawnEnemy(W.tame, true, rand);
-  spawnReleased(rand);
   if (isLastWorld(worldId)) spawnMiniBoss(rand);
+  spawnReleased(rng(strHash('relaches:' + worldId) % 2147483000 + 9)); // à la fin : les monstres relâchés ne sont que chez celui qui les a relâchés
 }
 /* ===== mini-boss (2.13) : dans le dernier monde de chaque île, une version géante du monstre le plus fort ===== */
 function isLastWorld(id) {
@@ -8727,13 +8791,15 @@ function mergeStatic(lite) {
 }
 function buildMineInterior() {
   const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; }, rand = rng(424242);
-  // 2.18 : mine allégée sur mobile (moins de lumières et de détails) ; le décor fixe est regroupé en quelques objets
+  // 2.18 : mine allégée sur mobile (moins de lumières et de détails) ; le décor fixe est regroupé en quelques objets.
+  // Les cristaux, stalagmites, filons et rochers sont les mêmes partout (multijoueur : tout le monde voit la même mine).
   const lite = IS_TOUCH || !HQ(), few = (n, k) => lite ? Math.round(n * k) : n, mark = () => worldGroup.children.length;
   interiorLight(0x0d0b10, lite ? 0.8 : 0.5); scene.fog = new THREE.Fog(0x0d0b10, 45, 160);
   // sol de la caverne et parois rocheuses tout autour
   const floor = add(CYL(R + 3, R + 3, 0.4, 0x4a4440, 56), 0, -0.2, 0); if (SHAPE) { floor.geometry.dispose(); floor.geometry = shapeGeo(new THREE.CylinderGeometry(R + 3, R + 3, 0.4, 240)); floor.position.y = -7; floor.userData.noRelief = true; RELIEF = mesh(shapeGeo(new THREE.RingGeometry(0.01, R + 3, 360, 80).rotateX(-Math.PI / 2)), 0x4a4440); RELIEF.castShadow = false; RELIEF.userData.noRelief = true; worldGroup.add(RELIEF); } // caverne aux formes irrégulières, avec bosses, creux, pentes et cavités floor.receiveShadow = true; floor.castShadow = false;
   const st0 = mark();
-  for (let i = 0; i < few(160, 0.4); i++) { const a = rand() * 6.28, d = rand() * (R - 2); if (RELIEF) { rand(); rand(); continue; } /* le sol en relief a ses propres taches de couleur */ const p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; }
+  { const rand = rng(424243); // décor seulement (moins de taches sur mobile) : tirage à part, le reste de la mine est le même pour tous
+  for (let i = 0; i < few(160, 0.4); i++) { const a = rand() * 6.28, d = rand() * (R - 2); if (RELIEF) { rand(); rand(); continue; } /* le sol en relief a ses propres taches de couleur */ const p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; } }
   const nW = SHAPE ? 300 : 225; for (let i = 0; i < nW; i++) { const a = i / nW * Math.PI * 2 + rand() * 0.02, s = 3 + rand() * 4, d = seaR(a, 1.5 + rand() * 2);
     if (Math.abs(a - Math.PI / 2) < 0.05) continue; // ouverture de la sortie
     // au sud (côté caméra) les parois restent basses pour ne pas cacher le joueur
@@ -8778,7 +8844,7 @@ function buildMineInterior() {
     harv(cr, x, z, 'cristalmine', s * 0.7); const hc = harvest[harvest.length - 1]; hc.hp = hc.max = 3 + Math.round(s * 2); hc.color = col; hc.extra = glow;
   };
   const CRY = [0x8fe3ff, 0xff7ad9, 0xb48cff, 0xfff27a];
-  for (let i = 0; i < few(90, 0.6); i++) { const a = rand() * 6.28, d = 2 + rand() * 14, s = 0.5 + rand() * 1.6; crystal(cx + Math.cos(a) * d, cz + Math.sin(a) * d, s, CRY[i % 4], i); } // 1.86 : grotte plus fournie (40 → 90)
+  for (let i = 0; i < 90; i++) { const a = rand() * 6.28, d = 2 + rand() * 14, s = 0.5 + rand() * 1.6; crystal(cx + Math.cos(a) * d, cz + Math.sin(a) * d, s, CRY[i % 4], i); } // 1.86 : grotte plus fournie (40 → 90)
   { const pl = new THREE.PointLight(0xb48cff, 1.4, 34); pl.position.set(cx, 3, cz); worldGroup.add(pl); }
   addLabel(add(new THREE.Group(), cx, 0, cz + 12), 3.5, 'Grotte de cristal', 'portal'); clear.push({x: cx, z: cz, r: 13});
   // lac souterrain (ouest)
@@ -8804,16 +8870,16 @@ function buildMineInterior() {
   makeNPC(-3.5, R - 10, {skin: 0xe8b48a, shirt: 0x6b4a2e, pants: 0x3a3a52, hair: 0xd8d8d8}, 'Barnabé le vieux mineur', (() => { let n = 0; const L = ['Bienvenue dans la grande mine ! Elle est bien plus grande qu’elle n’en a l’air de dehors.', 'Les filons brillent de toutes les couleurs : il y a des minerais de tous les univers ici.', 'Une pioche casse les rochers gris pour la pierre. Les filons, eux, se cassent avec n’importe quelle arme.', 'Va voir la grotte de cristal au nord-est, et le lac souterrain à l’ouest. Et ne tombe pas dans le puits !', 'Tout repousse vite ici : reviens quand tu veux.']; return () => { toast(`Barnabé : « ${L[n++ % L.length]} »`, '#fff7d6'); }; })(), 'Parler à Barnabé le vieux mineur');
   // stalagmites
   const st3 = mark();
-  for (let i = 0; i < few(220, 0.55); i++) { const p = freeSpot(rand, 5, R - 2, clear), h = 1 + rand() * 3.5; add(mesh(new THREE.ConeGeometry(0.35 + h * 0.18, h, 6), [0x5a524a, 0x6b625a, 0x4a4440][i % 3]), p.x, h / 2, p.z).rotation.y = rand() * 6; colliders.push({x: p.x, z: p.z, r: 0.4 + h * 0.1}); }
+  for (let i = 0; i < 220; i++) { const p = freeSpot(rand, 5, R - 2, clear), h = 1 + rand() * 3.5; add(mesh(new THREE.ConeGeometry(0.35 + h * 0.18, h, 6), [0x5a524a, 0x6b625a, 0x4a4440][i % 3]), p.x, h / 2, p.z).rotation.y = rand() * 6; colliders.push({x: p.x, z: p.z, r: 0.4 + h * 0.1}); }
   markStatic(st3);
   // filons de minerai de tous les univers et rochers de pierre
   const oreKeys = Object.keys(ORES);
-  for (let i = 0; i < few(180, 0.65); i++) { const p = freeSpot(rand, 6, R - 3, clear); makeOreNode(p.x, p.z, oreKeys[i % oreKeys.length]); }
+  for (let i = 0; i < 180; i++) { const p = freeSpot(rand, 6, R - 3, clear); makeOreNode(p.x, p.z, oreKeys[i % oreKeys.length]); }
   // 1.86 : petits amas de cristaux un peu partout dans la mine (12 amas de 6 à 9 cristaux, chacun éclairé)
   for (let k = 0; k < 12; k++) { const c0 = freeSpot(rand, 20, R - 10, clear), col = CRY[k % 4], n = 6 + Math.floor(rand() * 4);
     for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = rand() * 3.2; crystal(c0.x + Math.cos(a) * d, c0.z + Math.sin(a) * d, 0.4 + rand() * 1.0, col, i); }
     if (!lite) { const pl = new THREE.PointLight(col, 0.8, 16); pl.position.set(c0.x, 2.5, c0.z); worldGroup.add(pl); } clear.push({x: c0.x, z: c0.z, r: 5}); }
-  for (let i = 0; i < few(160, 0.6); i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
+  for (let i = 0; i < 160; i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
   applyRelief('mine_base', clear);
   mergeStatic(lite);
 }
@@ -10496,7 +10562,7 @@ function runCommand(raw) {
       log('— Admins —', '#ffc933');
       L('Vol : F pour voler partout · Maj monter (jusqu’aux nuages) · Option descendre');
       L('/spawn (menu) · /spawn loup 5 · /spawn tornade · /spawn requin · /spawn meduse · /spawn raie · /spawn tortue · /spawn crabe · /spawn baleine · /spawn dauphin · /spawn pieuvre · /spawn poissons · /spawn eclair · /spawn meteore · /spawn lave · /spawn eruption · /spawn arc · /spawn miniboss · /spawn paisible · /spawn arbre · /spawn sapin · /spawn rocher · /spawn coffre · /spawn + nom d’un monstre, boss, PNJ ou minerai (visible par tous, partout)');
-      L('/despawn (faire disparaître ce qui est apparu) · /kill@z (tuer tous les monstres et boss, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
+      L('/despawn (faire disparaître ce qui est apparu) · /kill@z (tuer tous les monstres et boss, chez tout le monde) · /kill@a (tuer tous les joueurs connectés de ta session)');
       L('/meteo neige+brouillard (combiner : pluie, orage, grele, sable, tornade, eruption…) · /meteo auto · /saison hiver|printemps|ete|automne|auto');
       log('— Commandes test (admins) —', '#ffc933');
       L('/invincible (vie infinie, on/off) · /manainfini (mana infini, on/off) · /vol (vol libre aussi sur mobile avec le bouton ✈ ; les admins volent déjà avec F) · /vitesse 3 (aller plus vite, ×1 à ×10) · /invisible (caché aux joueurs, aux monstres et sur les cartes, on/off)');
@@ -11681,14 +11747,14 @@ function renderPanel() {
   } else if (panelOpen === 'meteo') {
     title.textContent = 'Météo';
     const env = wxEnv(), E = WX_ENV[env || 'air'], cur = wxKind(), sel = wxSel(env || 'air') || 'auto', G2 = WX.global, adm = IS_ADMIN && online, cur2 = SEASONS[seasonIdx2()], fs = G2 && G2.season;
-    h += `<div class="item"><b>${env ? `En ce moment : ${wxIcon(cur)} ${wxName(cur)}` : 'Pas de météo dans les intérieurs'}</b><small>${G2 ? `Météo choisie par ${esc(G2.by || 'un admin')} pour tout le monde. Elle s’arrête quand il remet « Automatique » ou quitte le jeu.` : 'Météo automatique, la même pour tous les joueurs : elle change toutes les 6 minutes selon le climat du monde et la saison.'} La neige, les flaques, la vase et la poussière s’installent petit à petit.</small></div>`;
+    h += `<div class="item"><b>${env ? `En ce moment : ${wxIcon(cur)} ${wxName(cur)}` : 'Pas de météo dans les intérieurs'}</b><small>${G2 ? `Météo choisie par ${esc(G2.by || 'un admin')} pour cette session. Elle s’arrête quand il remet « Automatique », change de session ou quitte le jeu.` : 'Météo automatique, la même pour tous les joueurs de toutes les sessions : elle change toutes les 6 minutes selon le climat du monde et la saison.'} La neige, les flaques, la vase et la poussière s’installent petit à petit.</small></div>`;
     h += `<div class="item"><b>Saison : ${cur2[1]} ${cur2[2]}${fs ? ' (choisie par un admin)' : ''}</b><small>Chaque saison dure 3 jours du jeu (6 heures réelles). Fleurs au printemps, orages et grêle en été, feuilles mortes et brouillard du matin en automne, neige et aurores en hiver.</small></div>`;
     if (adm) {
-      h += `<div class="item"><b>Admin : changer la météo pour tout le monde${env ? '' : ' (dehors)'}</b><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">${E.list.map(([k, ic, nm]) => `<button class="btn ${sel === k ? 'green' : 'alt'}" data-act="meteo" data-k="${k}" aria-pressed="${sel === k}">${ic} ${nm}</button>`).join('')}</div>
+      h += `<div class="item"><b>Admin : changer la météo de ta session${env ? '' : ' (dehors)'}</b><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">${E.list.map(([k, ic, nm]) => `<button class="btn ${sel === k ? 'green' : 'alt'}" data-act="meteo" data-k="${k}" aria-pressed="${sel === k}">${ic} ${nm}</button>`).join('')}</div>
         <small>Combiner toutes les météos (touche pour ajouter ou retirer, même celles d’un autre milieu) :</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[...new Map(Object.values(WX_ENV).flatMap(E2 => E2.list).filter(w => w[0] !== 'auto').map(w => [w[0], w])).values()].map(([k, ic, nm]) => { const on = sel.split('+').includes(k); return `<button class="btn ${on ? 'green' : 'alt'}" data-act="meteoadd" data-k="${k}" aria-pressed="${on}">${on ? '✓ ' : '+ '}${ic} ${nm}</button>`; }).join('')}</div>
         <small>Combinaisons toutes prêtes (ou /meteo ${WX_COMBOS[env || 'air'][0]}) :</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${WX_COMBOS[env || 'air'].map(k => `<button class="btn ${sel === k ? 'green' : 'alt'}" data-act="meteo" data-k="${k}" aria-pressed="${sel === k}">${wxIcon(k)} ${wxName(k)}</button>`).join('')}</div>
         <small>Saison (ou /saison automne) :</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn ${!fs ? 'green' : 'alt'}" data-act="saison" data-k="auto" aria-pressed="${!fs}">🔄 Automatique</button>${SEASONS.map(([k, ic, nm]) => `<button class="btn ${fs === k ? 'green' : 'alt'}" data-act="saison" data-k="${k}" aria-pressed="${fs === k}">${ic} ${nm}</button>`).join('')}</div></div>`;
-    } else h += `<small>Seuls les admins peuvent changer la météo et la saison, pour tout le monde.</small>`;
+    } else h += `<small>Seuls les admins peuvent changer la météo et la saison, pour leur session.</small>`;
   } else if (panelOpen === 'sanctrent') {
     title.textContent = 'Louer le Sanctuaire';
     const left = sanctLeft();
@@ -11836,7 +11902,7 @@ function renderPanel() {
     h += sec('Saisons', [c('🔄 Automatique', '/saison auto', 0, !(WX.global && WX.global.season) ? 'on' : '')].concat(SEASONS.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/saison ' + k, 0, WX.global && WX.global.season === k ? 'on' : ''))), `Saison : ${SEASONS[seasonIdx2()][1]} ${SEASONS[seasonIdx2()][2]}${WX.global && WX.global.season ? ' (choisie)' : ' (automatique : 3 jours du jeu = 6 h réelles par saison)'}.`);
     { const env = wxEnv(), sel = wxSel(env || 'air') || 'auto'; h += sec('Météo', WX_ENV[env || 'air'].list.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/meteo ' + k, 0, sel === k ? 'on' : '')).concat(WX_COMBOS[env || 'air'].map(k => c(`${wxIcon(k)} ${wxName(k)}`, '/meteo ' + k, 0, sel === k ? 'on' : ''))), `Météo actuelle : ${env ? `${wxIcon(wxKind())} ${wxName(wxKind())}` : 'aucune ici'}${sel !== 'auto' ? ' (choisie)' : ' (automatique, la même pour tous les joueurs)'}. Les boutons changent sous l’eau et dans l’espace. Combine avec /meteo neige+brouillard. Tu peux aussi toucher l’horloge.`); }
     } else h += sec('Météo', [c('Voir la météo', '/meteo', 0)], 'La météo est la même pour tous ; seuls les admins peuvent la changer.');
-    h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
+    h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, timeForced() === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, timeForced() === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !timeForced() ? 'on' : '')], `Heure du jeu : ${timeForced() === 'day' ? 'jour forcé' : timeForced() === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
     h += sec('Autres', [c('Liste des commandes dans le chat', '/aide', 0), c('Liste des mondes dans le chat', '/mondes', 0), c('Monstres : la carte de chaque monstre', '/monstres', 0), c('Ouvrir ce panneau', '/commandes', 0)]);
   } else if (panelOpen === 'aide') {
