@@ -24,7 +24,8 @@ export function transform(code) {
   for (const x of found) {
     if (!isFrench(x.key)) continue;
     const before = code.slice(0, x.start), b = before.replace(/\s+$/, '');
-    if (/\/\*fr\*\/\s*$/.test(before)) continue; // /*fr*/'texte' : un mot de commande, à ne pas traduire
+    if (/\/\*fr\*\/\s*$/.test(before)) continue;
+    if (/\[\s*'\d+\.\d+(\.\d+)?',\s*$/.test(before)) continue; // l'historique des versions (écrit par la release) : traduit à l'affichage // /*fr*/'texte' : un mot de commande, à ne pas traduire
     let key;
     if (x.kind === 'str') {
       if (/__t\(\s*$/.test(before)) { keys.add(cookStr(code.slice(x.start, x.end))); continue; } // déjà entouré
@@ -93,6 +94,7 @@ export function build() {
   }
   parts.push(html.slice(last)); html = parts.join('');
   htmlKeys(html).forEach(k => all.add(k)); phpKeys().forEach(k => all.add(k));
+  for (const m of html.matchAll(/\['\d+\.\d+(?:\.\d+)?', ('(?:[^'\\]|\\.)*')\]/g)) all.add(cookStr(m[1])); // l'historique des versions
   mkdirSync(join(ROOT, 'lang'), { recursive: true }); mkdirSync(join(ROOT, 'public/lang'), { recursive: true });
   const enFile = join(ROOT, 'lang/en.json'), en = existsSync(enFile) ? JSON.parse(readFileSync(enFile, 'utf8')) : {};
   const keys = [...all].sort(), missing = keys.filter(k => en[k] == null);
