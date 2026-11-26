@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.161.2](https://github.com/greggythefly/arcane_island/compare/v2.161.1...v2.161.2) (2026-11-26)
+
+### Corrections
+
+* le boss géant de l'heure peut être battu : sa vie et ses coups se calculent d'après un monstre normal de ton niveau (il était beaucoup trop fort) ([66e48bf](https://github.com/greggythefly/arcane_island/commit/66e48bfa69d14251ac6a63e956c53cc4b8a77e98))
+
 ## [2.161.1](https://github.com/greggythefly/arcane_island/compare/v2.161.0...v2.161.1) (2026-11-26)
 
 ### Corrections
