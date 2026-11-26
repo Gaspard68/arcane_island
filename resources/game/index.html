@@ -10106,13 +10106,25 @@ function resolveGive(q) {
   const r = resolveGive0(q); if (r) r.lvl = r.lvl || 1; return r;
 }
 function resolveGive0(q) {
-  let n = 1, s = q.trim(), lvl = 1;
+  let n = 1, s = q.trim(), lvl = 1, rawLvl = 1;
   const lm = s.match(/\s+(?:niv(?:eau)?|lvl|level|n)\s*\.?\s*(\d+)$/i);
-  if (lm) { lvl = clamp(+lm[1], 1, W_MAX); s = s.slice(0, lm.index).trim(); }
+  if (lm) { rawLvl = +lm[1]; lvl = clamp(+lm[1], 1, W_MAX); s = s.slice(0, lm.index).trim(); }
   const m = s.match(/^(\d+)\s+(.*)$/) || s.match(/^(.*?)\s*[x×]\s*(\d+)$/);
   if (m) { if (/^\d+$/.test(m[1])) { n = +m[1]; s = m[2]; } else { s = m[1]; n = +m[2]; } }
   const k = norm(s); if (!k) return null;
   const exact = (id, name) => norm(id) === k || norm(name) === k;
+  // 2.147 : nouveautés — œufs, compagnons, poissons, monture dorée, carnet, cartes dorées, grand coffre, série des défis
+  { const ws = k.split(' '), gold = ws.some(x => /^dore(e|s|es)?$/.test(x)), rest2 = ws.filter((x, i) => i && !/^dore(e|s|es)?$/.test(x)).join(' ');
+    const uniOf = q => { if (!q) return null; for (const [u, [sk, nm]] of Object.entries(PET_UNI)) if (norm(u) === q || norm(nm) === q || norm(sk) === q || (UNIVERSES[u] && norm(UNIVERSES[u].name).includes(q))) return u; return null; };
+    if (/^oeufs?$/.test(ws[0])) return {kind: 'egg', uni: uniOf(rest2), gold, n, name: 'œuf'};
+    if (/^(compagnons?|familiers?|pets?)$/.test(ws[0])) return {kind: 'pet', uni: rest2 === 'tout' || rest2 === 'tous' ? 'tout' : uniOf(rest2), gold, n, petLvl: rawLvl, name: 'compagnon'};
+    if (/^poissons?$/.test(ws[0])) { if (rest2 === 'tout' || rest2 === 'tous') return {kind: 'fishall', gold, n}; const fk = Object.keys(FISH_DB).find(fk2 => norm(FISH_DB[fk2].name) === rest2) || Object.keys(FISH_DB).find(fk2 => rest2 && norm(FISH_DB[fk2].name).includes(rest2)); return {kind: 'fish', id: fk || null, gold, n, name: 'poisson'}; }
+    if (/^(monture|mount)s?$/.test(ws[0]) && gold) { const r2 = rest2; const id2 = Object.keys(MOUNTS).find(id3 => norm(id3) === r2 || norm(MOUNTS[id3].name) === r2) || Object.keys(MOUNTS).find(id3 => r2 && norm(MOUNTS[id3].name).includes(r2)); if (id2) return {kind: 'mount', id: id2, name: MOUNTS[id2].name + ' dorée', n, gold: true}; }
+    if (ws[0] === 'carnet') return {kind: 'carnet', stars: /etoile/.test(k), n};
+    if (/^cartes?$/.test(ws[0]) && gold) { const r2 = rest2.replace(/^dorees? ?/, ''); if (r2 === 'tout' || r2 === 'toutes') return {kind: 'goldcards'}; const ek = Object.keys(ENEMIES).find(e2 => norm(e2) === r2 || norm(ENEMIES[e2].name) === r2); if (ek) return {kind: 'goldcard', id: ek, n}; }
+    if (k === 'grand coffre' || k === 'grandcoffre' || k === 'coffre defis') return {kind: 'bigchest', n};
+    if (/^serie/.test(k)) return {kind: 'streak', n: +(k.match(/\d+/) || [6])[0]};
+  }
   if (k === 'bois' || k === 'pierre') return {kind: 'res', id: k, name: k, n};
   if (k === 'cristal' || k === 'cristaux' || k === 'cristalmine') return {kind: 'res', id: 'cristalmine', name: 'cristal', n};
   for (const [id, wd] of Object.entries(WOODS)) if (norm(id) === k || norm(wd.name) === k || norm(id.replace('_', ' ')) === k) return {kind: 'res', id, name: wd.name, n};
@@ -10678,7 +10690,18 @@ function runCommand(raw) {
       else if (g.kind === 'res') { S.res[g.id] = (S.res[g.id] || 0) + g.n; log(`Reçu : ${g.n} ${g.name}`, '#7ee0a1'); }
       else if (g.kind === 'allores') { Object.keys(ORES).forEach(k2 => S.ores[k2] = (S.ores[k2] || 0) + g.n); log(`Reçu : ${g.n} de chaque minerai`, '#7ee0a1'); }
       else if (g.kind === 'allweapons') { Object.keys(WEAPONS).filter(id => !WEAPONS[id].forged).forEach(id => giveWeapon(id, g.n, g.lvl)); equip(); log(`Reçu : toutes les armes au niveau ${g.lvl}`, '#7ee0a1'); }
-      else if (g.kind === 'mount') { for (let i = 0; i < g.n; i++) { if (addMount(g.id) < 0) { log('Boîtes pleines !', '#ff9a8b'); break; } } log(`Monture reçue : ${g.name} (dans l’écurie)`, '#7ee0a1'); }
+      else if (g.kind === 'mount') { for (let i = 0; i < g.n; i++) { if (addMount(g.id, g.gold) < 0) { log('Boîtes pleines !', '#ff9a8b'); break; } } log(`Monture reçue : ${g.name} (dans l’écurie)`, '#7ee0a1'); }
+      else if (g.kind === 'egg') { for (let i = 0; i < Math.min(9, g.n); i++) { const before = (S.eggs || []).length; eggGive(g.uni || W.uni, g.gold); const eg = S.eggs[S.eggs.length - 1]; if (S.eggs.length > before && eg) eg.steps = eg.need; } log(`Œuf${g.n > 1 ? 's' : ''}${g.gold ? ' doré(s)' : ''} prêt(s) à éclore : Menu → Compagnons`, '#7ee0a1'); }
+      else if (g.kind === 'pet') { S.pets = S.pets || []; const us = g.uni === 'tout' ? Object.keys(PET_UNI) : Array.from({length: g.n}, () => g.uni || W.uni || 'origine');
+        us.forEach(u => { const pt = {uid: S.uid++, u: PET_UNI[u] ? u : 'origine', gold: g.gold ? 1 : 0, lvl: clamp(g.petLvl || 1, 1, 50), xp: 0}; pt.name = petSpecies(pt).name + (pt.gold ? ' doré' : ''); S.pets.push(pt); if (S.petOn == null) S.petOn = pt.uid; });
+        petRebuild(); log(`${us.length} compagnon(s)${g.gold ? ' doré(s)' : ''} niv ${clamp(g.petLvl || 1, 1, 50)} reçu(s) : Menu → Compagnons`, '#7ee0a1'); }
+      else if (g.kind === 'fish') { const ks = g.id ? [g.id] : null; for (let i = 0; i < g.n; i++) { const fk = ks ? ks[0] : fishPick(); fishCatch(fk, false, g.gold); } log(`${g.n} poisson(s) reçu(s) : Menu → Poissons`, '#7ee0a1'); }
+      else if (g.kind === 'fishall') { Object.keys(FISH_DB).forEach(fk => fishCatch(fk, false, g.gold)); log('Un poisson de chaque espèce reçu (collection complète)', '#7ee0a1'); }
+      else if (g.kind === 'carnet') { S.hunt = S.hunt || {}; bestiList().forEach(i => { S.hunt[i.k] = Math.max(S.hunt[i.k] || 0, g.stars ? 200 : 1); }); huntCheckUnis(); log(g.stars ? 'Carnet complet avec 3 étoiles partout' : 'Carnet de chasse complet (tous les monstres découverts)', '#7ee0a1'); }
+      else if (g.kind === 'goldcard') { for (let i = 0; i < g.n; i++) goldFound(g.id); log(`Carte dorée : ${ENEMIES[g.id].name}`, '#7ee0a1'); }
+      else if (g.kind === 'goldcards') { bestiList().forEach(i => goldFound(i.k)); log('Toutes les cartes dorées du carnet', '#7ee0a1'); }
+      else if (g.kind === 'bigchest') { const D = dailyEnsure(); D.streak = 6; D.sDay = dayNow() - 1; const c0 = D.list.find(x => !x.done) || D.list[0]; c0.done = false; dailyDone(c0); log('Grand coffre du 7e jour reçu', '#7ee0a1'); }
+      else if (g.kind === 'streak') { const D = dailyEnsure(); D.streak = clamp(g.n, 0, 999); D.sDay = dayNow() - 1; log(`Série des défis : ${D.streak} jour(s) (le prochain défi réussi la fait avancer)`, '#7ee0a1'); }
       else if (g.kind === 'ore') { S.ores[g.id] = (S.ores[g.id] || 0) + g.n; log(`Reçu : ${g.n} × ${g.name}`, '#7ee0a1'); }
       else if (g.kind === 'item') { S.inv[g.id] = (S.inv[g.id] || 0) + g.n; log(`Reçu : ${g.n} × ${g.name}`, '#7ee0a1'); }
       else if (g.kind === 'gold') { S.gold += g.n; log(`+${g.n} $`, '#ffc933'); }
@@ -10824,6 +10847,7 @@ function runCommand(raw) {
       L('/activate · /desactivate · /argent100 · /power100 · /niveau30 · /plusniveau15 (tout nombre) · /enleverargent100 · /enleverpower100');
       L('/maisonfinie · /maisontout · /minijeux · /toutestenues · /armeniv5');
       L('/armure plastron cristal parfaite · /armurecomplete ambre parfaite · /forger epee cristal parfaite');
+      L('/give oeuf · /give oeuf dore · /give compagnon (dore) (niv 25) · /give compagnon tout · /give 10 poissons · /give poissons tout · /give monture doree sanglier · /give carnet (etoiles) · /give cartes dorees tout · /give grand coffre · /give serie 6');
       L('/give epee niv 5 · /give 3 hache niv 2 · /give armes niv 10 · /give monture pegase · /give monture tout · /give 50 minerais · /give tout · /give 50 cristal');
       L('/oeuf (un œuf prêt à éclore) · /oeuf dore');
       L('/dore (le monstre le plus proche devient doré) · /tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)');
@@ -12136,6 +12160,7 @@ function renderPanel() {
     const sec2 = (name, inner, note) => `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}${inner}</div>`;
     const byUni = (list, uniOf, make) => ['all'].concat(UNI_ORDER, ['quete', 'boss']).map(u => grp(UNI_LABEL[u], list.filter(x => uniOf(x) === u).map(make))).join('');
     h += sec('Tout d’un coup', [c('Toutes les armes, minerais et potions', '/give tout', 1), c(`Toutes les armes niv ${gl}`, '/give armes niv ' + gl, 1), c('Toutes les montures', '/give monture tout', 1), c('50 de chaque minerai', '/give 50 minerais', 1), c('20 potions', '/give 20 potion', 1), c('Terminer la maison', '/maisonfinie', 1), c('Finir tous les mini-jeux (2 fois)', '/minijeux', 1)]);
+    h += sec('Nouveautés (œufs, compagnons, pêche, carnet, défis)', [c('Œuf prêt à éclore', '/give oeuf', 1), c('Œuf doré', '/give oeuf dore', 1), c('Compagnon', '/give compagnon', 1), c('Compagnon doré niv 25 (évolué)', '/give compagnon dore niv 25', 1), c('Un compagnon de chaque univers', '/give compagnon tout', 1), c('10 poissons', '/give 10 poissons', 1), c('Tous les poissons', '/give poissons tout', 1), c('Poisson doré', '/give poisson dore', 1), c('Canne à pêche', '/give canne', 1), c('Monture dorée (sanglier)', '/give monture doree sanglier', 1), c('Carnet complet', '/give carnet', 1), c('Carnet 3 étoiles partout', '/give carnet etoiles', 1), c('Toutes les cartes dorées', '/give cartes dorees tout', 1), c('Grand coffre des défis', '/give grand coffre', 1), c('Série de 6 jours', '/give serie 6', 1)], 'Tout se retrouve dans Menu → Compagnons, Poissons, Défis du jour, et dans le carnet de chasse.');
     h += sec2('Téléportation', byUni(Object.keys(WORLDS).filter(id => !WORLDS[id].interior), id => WORLDS[id].boss ? 'boss' : WORLDS[id].uni, id => { const w = WORLDS[id]; return c(w.name + (w.hub ? ' (île principale)' : w.lvl ? ` · Nv ${w.lvl[0]}` : ''), '/tp ' + id, 1); }), 'Liste aussi dans le chat avec /mondes.');
     h += sec2('Armes', `<div class="row" style="flex-wrap:wrap;gap:6px"><span style="font-weight:700">Niveau :</span>${Array.from({length: W_MAX}, (_, i) => `<button class="btn ${gl === i + 1 ? '' : 'alt'}" style="min-width:44px;padding:6px 8px" data-act="glvl" data-l="${i + 1}" aria-pressed="${gl === i + 1}">${i + 1}</button>`).join('')}</div>
       <div class="cmdgrid" style="margin-top:6px">${c(`Arme en main niv ${gl}`, '/armeniv' + gl, 1)}${c('Combiner toutes les armes', '/combiner', 0)}${c('2 exemplaires de l’arme en main', '/give 2 ' + curWeaponId(), 1)}</div>`
