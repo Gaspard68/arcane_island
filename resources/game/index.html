@@ -10883,6 +10883,7 @@ function runCommand(raw) {
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
     L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
     L('🐾 Compagnons (/compagnons, menu → Compagnons) : des œufs dans les coffres au trésor, sur les monstres dorés et au jour 7 des défis ; ils éclosent en marchant ; le compagnon te suit (jusqu’à 3 en même temps), attaque, ramasse +10 % d’argent et évolue au niveau 25');
+    L('🐗 Apprivoiser : tous les monstres s’apprivoisent avec un câlin (E), même les boss et les animaux de la mer, à condition d’en avoir vaincu un au moins une fois (sinon 🔒) ; les animaux paisibles, tout de suite');
     L('🏰 Tour des épreuves (/tour, Île du Commerce) : 3 vagues de monstres par étage avant la fin du chrono, un gardien tous les 10 étages, reprise tous les 5 étages, classement des meilleurs grimpeurs');
     L('🏆 Succès (/succes, Profil ou Mur des trophées de l’Île du Commerce) : 14 succès en bronze, argent et or ; argent, titres et cadres de profil');
     L('🌱 Potager (/jardin, Île du Commerce) : achète une graine, plante-la, elle pousse en temps réel ; vends ou cuisine tes récoltes');
@@ -11398,23 +11399,41 @@ function findInteract() {
   let best = null, bd = 1e9;
   for (const it of interactables) { const d = it.pos.distanceTo(player.pos); if (d < it.r && d < bd) { bd = d; best = it; } }
   for (const e of enemies) {
-    if (e.dead || !MOUNTS[e.kind] || e.tower) continue; // le Dragon Ancien ne s'apprivoise pas (ni les monstres de la tour)
-    const d = e.pos.distanceTo(player.pos), reach = 2.6 + 0.8 * e.def.size;
-    if (d < reach && d - 1 < bd) { bd = d - 1; best = {label: `Faire un câlin à ${e.def.name} (apprivoiser${e.D ? ` · ${fmt(DRAGON_TAME_PRICE)} $` : ''})`, action: () => startHug(e)}; }
+    if (e.dead || !MOUNTS[e.kind]) continue;
+    /* 2.155 : tout s'apprivoise (monstres, boss, gardiens de la tour…), mais seulement un monstre déjà vaincu au moins une fois ; les animaux paisibles, toujours */
+    const d = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z), reach = 2.6 + 0.8 * e.def.size;
+    if (d < reach && d - 1 < bd) { bd = d - 1; best = tameOk(e) ? {label: `Faire un câlin à ${e.def.name} (apprivoiser${e.D ? ` · ${fmt(DRAGON_TAME_PRICE)} $` : ''})`, action: () => startHug(e)} : {label: `🔒 ${e.def.name} : bats-en un d’abord pour pouvoir l’apprivoiser`, action: () => toast(`🔒 Bats au moins une fois un ${e.def.name} : ensuite, tu pourras l’apprivoiser avec un câlin`, '#ff9a8b')}; }
   }
-  if (player.hug) best = {label: `Câlin à ${player.hug.e.def.name}… ${Math.round(100 * player.hug.t / hugTime(player.hug.e))} %`, action: () => {}};
+  /* 2.155 : sous l'eau, les animaux de la mer s'apprivoisent aussi (s'ils correspondent à un monstre déjà vaincu) */
+  if (UW.on && (UW.cre || UW.schools)) { const pp = new THREE.Vector3(player.pos.x, (player.jy || 0) + 0.8, player.pos.z), wp = new THREE.Vector3();
+    for (const q of (UW.cre || []).concat(UW.schools || [])) { const kind = seaTameKind(q); if (!kind || !q.g.visible || !q.g.parent) continue; q.g.getWorldPosition(wp); const d = wp.distanceTo(pp), reach = q.kind === 'whale' ? 7 : 3.4;
+      if (d < reach && d - 1 < bd) { bd = d - 1; const nm = ENEMIES[kind].name; best = huntN(kind) > 0 ? {label: `Faire un câlin à ${nm} (apprivoiser)`, action: () => startSeaHug(q, kind)} : {label: `🔒 ${nm} : bats-en un d’abord pour pouvoir l’apprivoiser`, action: () => toast(`🔒 Bats au moins une fois un ${nm} : ensuite, tu pourras l’apprivoiser sous l’eau`, '#ff9a8b')}; } } }
+  if (player.hug) best = {label: `Câlin à ${player.hug.q ? ENEMIES[player.hug.kind].name : player.hug.e.def.name}… ${Math.round(100 * player.hug.t / (player.hug.q ? HUG_TIME : hugTime(player.hug.e)))} %`, action: () => {}};
   return best;
 }
 function interact() { if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
 const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
+const tameOk = e => !!e && (e.tame || huntN(huntKey(e)) > 0);
+const SEA_TAME = {shark: 'requin', jelly: 'meduseabyssale', ray: 'raiemanta', turtle: 'tortue', crab: 'crabe', octopus: 'pieuvre'};
+const seaTameKind = q => { const k = q.fish ? 'poissonclown' : SEA_TAME[q.kind]; return k && ENEMIES[k] && MOUNTS[k] ? k : null; };
+function startSeaHug(q, kind) { if (player.hug) return; if (huntN(kind) <= 0) return; player.hug = {q, kind, t: 0, heart: 0}; q.hold = true; }
 function startHug(e) {
   if (e.dead || player.hug) return;
+  if (!tameOk(e)) { toast(`🔒 Bats au moins une fois un ${e.def.name} : ensuite, tu pourras l’apprivoiser`, '#ff9a8b'); return; }
   if (e.D && S.gold < DRAGON_TAME_PRICE) { toast(`Apprivoiser le Dragon Ancien coûte ${fmt(DRAGON_TAME_PRICE)} $ (tu as ${fmtG(S.gold)} $)`, '#ff9a8b'); return; }
   player.hug = {e, t: 0, heart: 0};
   e.aggro = false; e.root = 0.4;
 }
 function updateHug(dt, moving) {
   const h = player.hug; if (!h) return;
+  if (h.q) { const q = h.q, wp = new THREE.Vector3(); q.g.getWorldPosition(wp);
+    const far = wp.distanceTo(new THREE.Vector3(player.pos.x, (player.jy || 0) + 0.8, player.pos.z)) > (q.kind === 'whale' ? 9 : 5);
+    if (moving || far || !UW.on || !q.g.visible) { player.hug = null; q.hold = false; toast('Câlin interrompu'); return; }
+    h.t += dt; h.heart -= dt; if (h.heart <= 0) { h.heart = 0.3; dmgNum(wp, '♥', ['#ff6b8a', '#ff9ac0', '#ffd1e0'][Math.floor(Math.random() * 3)], 1); }
+    if (h.t >= HUG_TIME) { player.hug = null; q.hold = false; const bi = addMount(h.kind, false);
+      if (bi < 0) { toast(S.vip ? 'Toutes les boîtes sont pleines' : `Boîtes pleines — /vip débloque ${BOX_VIP} boîtes de plus`); return; }
+      q.g.visible = false; q.gone = time + 90; dailyEv('tame', 1); dmgNum(wp, '♥♥♥', '#ff6b8a', 1.5); toast(`Nouvelle monture : ${MOUNTS[h.kind].name} ! (boîte ${bi + 1})`, '#ffc933'); persist(); }
+    return; }
   const e = h.e;
   if (e.dead || moving || e.pos.distanceTo(player.pos) > 3.6 + e.def.size) { player.hug = null; if (!e.dead) toast('Câlin interrompu'); return; }
   h.t += dt; h.heart -= dt; e.root = 0.4; e.aggro = false; e.cd = 1;
@@ -11432,7 +11451,7 @@ function tame(e) {
   if (bi >= 0) dailyEv('tame', 1);
   if (bi < 0) { toast(S.vip ? 'Toutes les boîtes sont pleines' : `Boîtes pleines — /vip débloque ${BOX_VIP} boîtes de plus`); return; }
   if (e.D) { S.gold = Math.round((S.gold - DRAGON_TAME_PRICE) * 100) / 100; drgCleanup(e); refreshHud(true); toast(`Dragon Ancien apprivoisé ! (−${fmt(DRAGON_TAME_PRICE)} $) Il réapparaîtra sur l’île dans 45 s`, '#ffc933'); }
-  e.dead = true; e.deathT = 0.01; e.respawn = e.D ? 45 : 20; e.label.el.style.display = 'none'; e.g.visible = false;
+  e.dead = true; e.deathT = 0.01; e.respawn = e.spawned ? 1e9 : e.D || e.def.boss ? 45 : e.def.miniboss ? 120 : 20; e.label.el.style.display = 'none'; e.g.visible = false;
   dmgNum(e.pos, '♥♥♥', '#ff6b8a', e.D ? 18 : 2.5);
   toast(`Nouvelle monture${wasGold ? ' dorée ✨' : ''} : ${MOUNTS[e.kind].name} ! (boîte ${bi + 1})`, '#ffc933');
   persist();
@@ -12533,7 +12552,7 @@ function renderPanel() {
     <div class="item"><b>🎯 Défis du jour</b><small>Menu → Défis du jour (ou /defis). Trois défis par jour, les mêmes pour tous et adaptés à ton niveau (monstres, minerais, arbres, câlins, mini-jeux, trésors, mini-boss, carnet). Ils changent à minuit. Réussis-en au moins un chaque jour pour faire avancer ta série : le 7e jour, grand coffre avec 25 000 $, une arme parfaite et plus de monstres dorés pendant 1 heure.</small></div>
     <div class="item"><b>📖 Carnet de chasse</b><small>Aide → Voir les monstres (ou /monstres). Un monstre jamais vaincu est une silhouette « ??? » avec un indice sur son monde ; bats-le pour découvrir sa carte. Les monstres trouvés sont en haut. Étoiles à 10, 50 et 200 victoires : +5, +10, +15 % de dégâts contre lui. Découvre tous les monstres d’un univers pour gagner de l’argent et un titre que les autres voient en multijoueur.</small></div>
     <div class="item"><b>✨ Monstres dorés</b><small>Très rares : un monstre peut devenir doré et brillant (au même moment pour toute la session multijoueur). Il a deux fois plus de vie et s’enfuit au bout de 2 minutes. Bats-le pour beaucoup d’argent, des potions, des minerais et une carte dorée dans le carnet, ou fais-lui un câlin pour une monture dorée.</small></div>
-    <div class="item"><b>Montures</b><small>Tous les monstres s’apprivoisent avec un câlin : approchez-vous, appuyez sur E (ou Action) et ne bougez plus pendant 1,6 s. Un coup reçu interrompt le câlin.</small></div>
+    <div class="item"><b>Montures</b><small>Tous les monstres s’apprivoisent avec un câlin (même les boss, les mini-boss, les gardiens de la tour et, sous l’eau, les requins, méduses, raies, tortues, crabes, pieuvres et bancs de poissons) : approchez-vous, appuyez sur E (ou Action) et ne bougez plus pendant 1,6 s. Un coup reçu interrompt le câlin. Il faut d’abord avoir <b>vaincu ce monstre au moins une fois</b> (il est alors dans ton carnet de chasse) ; sinon un cadenas 🔒 s’affiche. Les animaux « paisibles » s’apprivoisent tout de suite.</small></div>
     <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => `${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés, atteint le niveau 200 et a vaincu 10 fois le Roi Titan. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
   }
   body.innerHTML = h;
@@ -13914,6 +13933,8 @@ function seaSpawnAt(kind, x, z, r) {
 }
 function uwCreatureTick(dt) {
   for (const q of UW.cre || []) { const g = q.g, t = time + q.ph;
+    if (q.gone) { if (time < q.gone) continue; q.gone = 0; g.visible = true; } /* 2.155 : apprivoisé, un autre revient plus tard */
+    if (q.hold) continue;
     if (q.kind === 'crab') { const u = Math.sin(t * 0.6) * 2.2, x = q.x0 + Math.cos(q.dir) * u, z = q.z0 + Math.sin(q.dir) * u; g.position.set(x, bedY(x, z), z); g.rotation.y = -q.dir + Math.PI / 2; continue; } // il marche de côté
     q.a += q.sp * dt; const e = edgeR(q.a) + q.d, x = Math.cos(q.a) * e, z = Math.sin(q.a) * e, face = -q.a + (q.sp > 0 ? 0 : Math.PI);
     if (q.kind === 'jelly') { const p = Math.sin(t * 2.2); g.position.set(x + Math.sin(t * 0.3) * 1.5, q.y0 + Math.sin(t * 0.45) * 2.2, z + Math.cos(t * 0.27) * 1.5); q.dome.scale.set(1 - p * 0.14, 1 + p * 0.22, 1 - p * 0.14); q.tent.forEach((tt, i) => { tt.rotation.x = Math.sin(t * 2.2 + i) * 0.25; tt.rotation.z = Math.cos(t * 1.8 + i) * 0.25; }); }
@@ -13956,7 +13977,7 @@ function uwMakeFish(r) {
     g.userData.noRelief = true; UW.bed.add(g); UW.schools.push({g, fish, a: r() * Math.PI * 2, d: 8 + r() * (SWIM_FAR - 12), y: SEABED + 3 + r() * 8, sp: (0.04 + r() * 0.06) * (r() < 0.5 ? -1 : 1), ph: r() * 6}); }
 }
 function uwFishTick(dt) {
-  for (const S2 of UW.schools || []) { S2.a += S2.sp * dt; const e = edgeR(S2.a) + S2.d, x = Math.cos(S2.a) * e, z = Math.sin(S2.a) * e;
+  for (const S2 of UW.schools || []) { if (S2.gone) { if (time < S2.gone) continue; S2.gone = 0; S2.g.visible = true; } if (S2.hold) continue; S2.a += S2.sp * dt; const e = edgeR(S2.a) + S2.d, x = Math.cos(S2.a) * e, z = Math.sin(S2.a) * e;
     S2.g.position.set(x, S2.y + Math.sin(time * 0.7 + S2.ph) * 0.8, z); S2.g.rotation.y = -S2.a + (S2.sp > 0 ? 0 : Math.PI);
     S2.fish.forEach((f, i) => { f.userData.tail.rotation.y = Math.sin(time * 12 + i) * 0.5; f.rotation.y = Math.sin(time * 1.3 + i) * 0.15; }); }
 }
@@ -15503,7 +15524,7 @@ function tutoSteps() {
     W && W.depart ? {t: '⛵ Le port', d: 'Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs, et le <b>Vieux Sage</b> t’explique tout le jeu. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.'}
       : {t: '🌀 Les portails', d: 'Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Quand tu montes de <b>niveau</b>, une animation dorée te l’annonce (ta vie et ton mana reviennent au maximum), et chaque nouveau niveau ouvre d’autres mondes.'},
     {t: '🧙 Les personnages', d: `${W && W.depart ? 'Sur Havrebrume, approche-toi' : 'Approche-toi'} des personnages de la place et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
-    {t: '🐗 Apprivoiser une monture', d: `Les animaux marqués « <b>paisible</b> » ne t’attaquent pas. Approche-toi et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur faire un câlin et les apprivoiser. Ensuite ${T ? 'le bouton <b>Monture</b>' : 'la touche <b>R</b>'} te fait monter dessus. Certaines montures volent !`, hl: T ? ['#bMount'] : ['#pcMount']},
+    {t: '🐗 Apprivoiser une monture', d: `Les animaux marqués « <b>paisible</b> » ne t’attaquent pas. Approche-toi et ${T ? 'touche <b>Action</b>' : 'appuie sur <b>E</b>'} pour leur faire un câlin et les apprivoiser. Ensuite ${T ? 'le bouton <b>Monture</b>' : 'la touche <b>R</b>'} te fait monter dessus. Certaines montures volent ! <b>Tous les autres monstres</b> (même les boss et les animaux de la mer) s’apprivoisent aussi, mais seulement après en avoir <b>vaincu un</b> au moins une fois.`, hl: T ? ['#bMount'] : ['#pcMount']},
     {t: '📋 Le menu', d: T ? 'Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Défis du jour</b>, tes <b>Poissons</b>, tes <b>Compagnons</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.' : 'En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Défis du jour</b>, <b>Poissons</b>, <b>Compagnons</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.', hl: T ? ['#bMenu'] : ['#menuBtns']},
     {t: '🐾 Les monstres', d: `Dans l’<b>Aide</b> ${T ? '(bouton <b>☰ Menu</b>)' : '(en haut à droite)'}, le bouton <b>Voir les monstres</b> ouvre ton <b>carnet de chasse</b> : bats un monstre pour découvrir sa carte (où le trouver, son niveau, sa vie, ses dégâts, sa monture), gagne des <b>étoiles</b> en le battant souvent (+ de dégâts contre lui) et complète chaque univers pour une récompense et un titre. Ouvre l’œil : un monstre peut devenir <b>doré</b> ✨ (très rare, grosse récompense). Aussi avec <b>/monstres</b>.<div style="margin-top:8px"><button class="btn" data-tutomon="1">🐾 Voir les monstres</button></div>`, hl: T ? ['#bMenu'] : ['[data-open="help"]']},
     {t: '✨ Les monstres dorés', d: 'Très rarement, un monstre devient <b>doré</b> et brillant (au même moment pour toute ta session multijoueur). Il a deux fois plus de vie et <b>s’enfuit au bout de 2 minutes</b> : bats-le pour beaucoup d’argent, des potions, des minerais, un <b>œuf</b> et une <b>carte dorée</b> dans ton carnet. Fais-lui un câlin à la place pour une <b>monture dorée</b>.'},
