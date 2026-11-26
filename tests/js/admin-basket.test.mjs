@@ -14,6 +14,7 @@ function load() {
   const env = { toasts: [], renders: 0, inputs: {} };
   const make = new Function('env', `
     const ADM = {}, toast = (t) => env.toasts.push(t), renderPanel = () => { env.renders++; };
+    const __t = (s) => s, __tt = (st, ...v) => st.reduce((o, p, i) => o + v[i - 1] + p); // le jeu en français : textes tels quels
     const $ = (sel) => env.inputs[sel] || null;
     const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
     ${fn('bkAmount')}
