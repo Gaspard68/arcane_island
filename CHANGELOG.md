@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.149.1](https://github.com/greggythefly/arcane_island/compare/v2.149.0...v2.149.1) (2026-11-26)
+
+### Corrections
+
+* le joueur Maelys n'apparaît plus dans les classements de l'Île de départ jusqu'à ce que sa partie soit réinitialisée ou son compte supprimé ([0eb8284](https://github.com/greggythefly/arcane_island/commit/0eb8284df8a9669221ab69339468bdd7f6d30d68))
+
 ## [2.149.0](https://github.com/greggythefly/arcane_island/compare/v2.148.0...v2.149.0) (2026-11-26)
 
 ### Nouveautés
