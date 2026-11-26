@@ -380,7 +380,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <button class="btn red" id="logout">Quitter</button>
     </div>
     <canvas id="mini" class="pe" width="150" height="150" role="button" tabindex="0" title="Clique pour voir la grande carte. Mini-carte : toi (flèche blanche), joueurs en bleu, monstres en rouge, PNJ en vert, maisons en orange, structures en gris, portails en violet" aria-label="Mini-carte"></canvas>
-    <div id="clock" class="card" title="Heure du jeu : 12 h de jour, 12 h de nuit (1 h de jeu = 5 min)">☀️ 06:00</div>
+    <div id="clock" class="card" role="button" tabindex="0" style="cursor:pointer" title="Heure et météo du jeu : touche pour changer la météo (1 h de jeu = 5 min)">☀️ 06:00</div>
     <div id="quests" class="card"></div>
   </div>
   <div id="bossBar" class="card" style="display:none"><div id="bossName">—</div><div class="bar" style="height:18px"><i id="bossHp" style="background:var(--hp)"></i><span id="bossTxt"></span></div></div>
@@ -3582,15 +3582,17 @@ function hAt(x, z) {
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
   return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
 }
-function applyRelief(id) {
-  HMAP = null; if (!SHAPE || W.interior || !RELIEF) return;
+function applyRelief(id, extraPads) {
+  HMAP = null; if (!SHAPE || !RELIEF) return;
+  const mine = W.interior === 'mine', T = THEMES[W.theme] || {};
   const r = rng(strHash('relief:' + id) % 2147483000 + 11), TAU = Math.PI * 2, waves = []; let S = 0;
-  for (let i = 0; i < 7; i++) { const a = r() * TAU, f = 0.06 + r() * 0.16, amp = (0.6 + r() * 0.8) / (1 + i * 0.3); waves.push([Math.cos(a) * f, Math.sin(a) * f, r() * TAU, amp]); S += amp; }
-  const hi = 2.2 + r() * 1.8, base = 1.1;
+  for (let i = 0; i < 7; i++) { const a = r() * TAU, f = (mine ? 0.05 : 0.06) + r() * 0.16, amp = (0.6 + r() * 0.8) / (1 + i * 0.3); waves.push([Math.cos(a) * f, Math.sin(a) * f, r() * TAU, amp]); S += amp; }
+  const hi = mine ? 2.4 + r() * 1.2 : 2.2 + r() * 1.8, base = mine ? 0 : 1.1, low = mine ? 1.5 : base;
   // zones laissées plates : centre (portail ou village), ponton, bâtiments et gros obstacles, grands objets plats (places, mares, rails)
-  const pads = [{x: 0, z: W.hub ? 0 : -3, r: W.hub ? 17 : 9}];
+  const pads = mine ? [] : [{x: 0, z: W.hub ? 0 : -3, r: W.hub ? 17 : 9}];
   if (W.hub || W.arena) pads.push({x: 0, z: R - 2, r: 9});
   if (W.arena) pads.push({x: 0, z: 0, r: 30});
+  if (extraPads) pads.push(...extraPads);
   colliders.forEach(c => { if (c.r >= 1.6) pads.push({x: c.x, z: c.z, r: c.r + 1.5}); });
   const nodes = [], box = new THREE.Box3(), sz = new THREE.Vector3(), ct = new THREE.Vector3();
   const visit = o => { if (o.userData.noRelief) return; if (o.isGroup && !o.isMesh && Math.hypot(o.position.x, o.position.z) < 0.01 && Math.abs(o.position.y) < 0.01 && o.children.length) { o.children.forEach(visit); return; } nodes.push(o); };
@@ -3598,23 +3600,42 @@ function applyRelief(id) {
   nodes.forEach(o => { if (o.isLight || o.isSprite || o.isPoints || o.isInstancedMesh) return; box.setFromObject(o); if (box.isEmpty()) return; box.getSize(sz); box.getCenter(ct);
     const wide = Math.max(sz.x, sz.z); if (box.min.y > 1.5 || wide < 2.4 || Math.hypot(ct.x, ct.z) > edgeAt(ct.x, ct.z)) return;
     if (sz.y < 0.6 || wide > 5) pads.push({x: ct.x, z: ct.z, r: wide / 2 + 1}); });
-  const m = Math.ceil(shapeMax() + 2), n = 2 * m + 1, h = new Float32Array(n * n), sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  // cavités de la grotte : des trous profonds aux bords en pente, loin des chemins et des salles
+  const pits = [];
+  if (mine) for (let k = 0, tries = 0; k < 9 && tries < 200; tries++) { const a = r() * TAU, d = 25 + r() * (R - 40), x = Math.cos(a) * d * edgeR(a) / R, z = Math.sin(a) * d * edgeR(a) / R, pr = 4 + r() * 5;
+    if (pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + pr + 6) || pits.some(p => Math.hypot(p.x - x, p.z - z) < p.r + pr + 8)) continue; pits.push({x, z, r: pr, dep: 2.5 + r() * 2}); k++; }
+  const m = Math.ceil(shapeMax() + (mine ? 4 : 2)), n = 2 * m + 1, h = new Float32Array(n * n), sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i - m, z = j - m, d = Math.hypot(x, z), e = edgeAt(x, z); if (d >= e) continue;
     let b = 0; for (const w of waves) b += w[3] * Math.sin(w[0] * x + w[1] * z + w[2]); b = Math.max(-1, Math.min(1, b / (S * 0.55)));
-    let pad = 1; for (const p of pads) { const dd = Math.hypot(x - p.x, z - p.z) - p.r; if (dd < 5) { pad = Math.min(pad, sm(dd / 5)); if (!pad) break; } }
-    h[j * n + i] = sm((e - d) / 7) * Math.max(0, base + (b > 0 ? b * hi : b * base) * pad);
+    let pad = 1; for (const p of pads) { if (Math.abs(x - p.x) > p.r + 5 || Math.abs(z - p.z) > p.r + 5) continue; const dd = Math.hypot(x - p.x, z - p.z) - p.r; if (dd < 5) { pad = Math.min(pad, sm(dd / 5)); if (!pad) break; } }
+    let v = base + (b > 0 ? b * hi : b * low) * pad;
+    for (const p of pits) { const dd = Math.hypot(x - p.x, z - p.z); if (dd < p.r) { const u = 1 - (dd / p.r) * (dd / p.r); v -= p.dep * u * u * (3 - 2 * u) * pad; } }
+    h[j * n + i] = sm((e - d) / 7) * (mine ? v : Math.max(0, v));
   }
-  HMAP = {n, m, h};
-  // sol en relief
-  const gp = RELIEF.geometry.attributes.position; for (let i = 0; i < gp.count; i++) gp.setY(i, hAt(gp.getX(i), gp.getZ(i)) + 0.03); gp.needsUpdate = true; RELIEF.geometry.computeVertexNormals(); RELIEF.geometry.computeBoundingSphere();
+  HMAP = {n, m, h, pits};
+  // sol en relief, coloré selon la hauteur et la pente (sommets plus clairs, creux et pentes plus sombres, sable près de la plage)
+  const g = RELIEF.geometry, gp = g.attributes.position;
+  for (let i = 0; i < gp.count; i++) gp.setY(i, hAt(gp.getX(i), gp.getZ(i)) + 0.03);
+  gp.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+  const nr = g.attributes.normal, col = new Float32Array(gp.count * 3), c0 = new THREE.Color(mine ? 0x4a4440 : T.ground), sand = new THREE.Color(T.sand || 0xe8d6a0), c = new THREE.Color(), dark = new THREE.Color(mine ? 0x151215 : 0x2a3a22);
+  for (let i = 0; i < gp.count; i++) {
+    const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i), ny = nr.getY(i), e = edgeAt(x, z), d = Math.hypot(x, z);
+    const k = 0.9 + Math.max(-0.3, Math.min(0.35, (y - base) / (hi + 1) * 0.35)) + Math.sin(x * 0.37 + z * 0.21) * Math.sin(z * 0.29 - x * 0.13) * 0.06;
+    c.copy(c0).multiplyScalar(k); c.lerp(dark, Math.min(0.45, (1 - ny) * 1.6));
+    if (mine && y < -0.6) c.lerp(dark, Math.min(0.75, -y * 0.2));
+    if (!mine && e - d < 2.5) c.lerp(sand, (1 - (e - d) / 2.5) * 0.7);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  RELIEF.material = new THREE.MeshPhongMaterial({color: 0xffffff, vertexColors: true, flatShading: true, shininess: mine ? 2 : 5});
   // tout ce qui est posé sur l'île suit le sol
   const tmpM = new THREE.Matrix4();
   nodes.forEach(o => {
     if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, tmpM); tmpM.elements[13] += hAt(tmpM.elements[12], tmpM.elements[14]); o.setMatrixAt(i, tmpM); } o.instanceMatrix.needsUpdate = true; return; }
     o.position.y += hAt(o.position.x, o.position.z);
   });
-  colliders.forEach(c => { if (c.top != null) c.top += hAt(c.x, c.z); });
+  colliders.forEach(c2 => { if (c2.top != null) c2.top += hAt(c2.x, c2.z); });
 }
 function freeSpot(rand, minR, maxR, avoid) {
   for (let i = 0; i < 40; i++) {
@@ -3661,18 +3682,21 @@ function nightTick(dt) {
   const T = THEMES[W.theme] || {};
   // valeurs de lumière du monde, relevées une fois après sa construction
   if (NIGHT.world !== worldId || !NIGHT.base) {
-    NIGHT.world = worldId;
+    NIGHT.world = worldId; NIGHT.lastW = null; // nouveau monde : on réapplique la météo
     NIGHT.base = {bg: scene.background && scene.background.isColor ? scene.background.clone() : null, fog: scene.fog ? scene.fog.color.clone() : null,
-      hemiI: hemi.intensity, hemiC: hemi.color.clone(), sunI: sun.intensity, top: skyMat.uniforms.top.value.clone(), bottom: skyMat.uniforms.bottom.value.clone(), glow: skyMat.uniforms.glowAmt.value};
+      hemiI: hemi.intensity, hemiC: hemi.color.clone(), sunI: sun.intensity, fogN: scene.fog ? scene.fog.near : 0, fogF: scene.fog ? scene.fog.far : 0, top: skyMat.uniforms.top.value.clone(), bottom: skyMat.uniforms.bottom.value.clone(), glow: skyMat.uniforms.glowAmt.value};
   }
   const B0 = NIGHT.base, ok = HQ() && !W.interior && !T.space && !T.water, n = ok ? nightAmount() : 0;
-  if (n !== NIGHT.lastN || n > 0) {
-    if (B0.bg) scene.background.copy(B0.bg).lerp(NIGHT_SKY, n * 0.88);
-    if (B0.fog && scene.fog) scene.fog.color.copy(B0.fog).lerp(NIGHT_SKY, n * 0.88);
-    hemi.intensity = B0.hemiI * (1 - 0.55 * n); hemi.color.copy(B0.hemiC).lerp(NIGHT_HEMI, n);
-    sun.intensity = B0.sunI * (1 - 0.62 * n); if (!ULTRA()) sun.color.copy(sunBase); if (n > 0) sun.color.lerp(MOON_LIGHT, n);
-    skyMat.uniforms.top.value.copy(B0.top).lerp(NIGHT_TOP, n * 0.92); skyMat.uniforms.bottom.value.copy(B0.bottom).lerp(NIGHT_SKY, n * 0.85); skyMat.uniforms.glowAmt.value = B0.glow * (1 - n);
-    NIGHT.lastN = n;
+  wxTick(dt); const c = WX.c, fl = WX.flash, wk = c.map(v => v.toFixed(3)).join() + fl.toFixed(2); // météo : ciel couvert, brouillard, éclairs
+  if (n !== NIGHT.lastN || n > 0 || wk !== NIGHT.lastW) {
+    const gr = Math.min(1, c[0] * 0.5 + c[3] * 0.45);
+    if (B0.bg) scene.background.copy(B0.bg).lerp(WX_GREY, gr).lerp(NIGHT_SKY, n * 0.88).lerp(MOON_LIGHT, fl * 0.35);
+    if (B0.fog && scene.fog) { scene.fog.color.copy(B0.fog).lerp(WX_GREY, Math.min(1, gr + c[3] * 0.1)).lerp(NIGHT_SKY, n * 0.88);
+      const far = (B0.fogF + (34 - B0.fogF) * c[3]) * (1 - 0.25 * Math.min(1, c[1]) - 0.15 * c[2]); scene.fog.near = B0.fogN + (2 - B0.fogN) * c[3]; scene.fog.far = Math.max(scene.fog.near + 12, far); }
+    hemi.intensity = B0.hemiI * (1 - 0.55 * n) * (1 - 0.28 * c[0]) + fl * 0.9; hemi.color.copy(B0.hemiC).lerp(NIGHT_HEMI, n);
+    sun.intensity = B0.sunI * (1 - 0.62 * n) * (1 - 0.7 * c[0]); if (!ULTRA()) sun.color.copy(sunBase); if (n > 0) sun.color.lerp(MOON_LIGHT, n);
+    skyMat.uniforms.top.value.copy(B0.top).lerp(WX_DARK, c[0] * 0.6).lerp(NIGHT_TOP, n * 0.92); skyMat.uniforms.bottom.value.copy(B0.bottom).lerp(WX_GREY, gr).lerp(NIGHT_SKY, n * 0.85); skyMat.uniforms.glowAmt.value = B0.glow * (1 - n) * (1 - c[0]);
+    NIGHT.lastN = n; NIGHT.lastW = wk;
   }
   // étoiles et lune
   if (n > 0 && !NIGHT.stars) {
@@ -3687,8 +3711,92 @@ function nightTick(dt) {
   // horloge du jeu
   NIGHT.clockT -= dt; if (NIGHT.clockT <= 0) { NIGHT.clockT = 1; const h = clockHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), isNight = h >= 18 || h < 6;
     const el = $('#clock'), forced = S && S.timeMode;
-    if (el) el.textContent = forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+    const wk2 = wxKind(), wi = wk2 && wk2 !== 'soleil' ? wxIcon(wk2) + ' ' : ''; if (el) el.textContent = wi + (forced === 'day' ? '☀️ Jour (forcé)' : forced === 'night' ? '🌙 Nuit (forcée)' : `${isNight ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); }
 }
+/* météo réaliste : pluie (gouttes poussées par le vent, ronds sur le sol et la mer, sol mouillé qui brille), orage (éclairs et tonnerre),
+   neige, brouillard et ciel couvert. En automatique, le temps change toutes les 6 minutes selon le climat du monde, le même pour tous les joueurs.
+   Boutons : clic sur l'horloge (panneau Météo) ou panneau Commandes. Pas de météo dans les intérieurs, sous l'eau ni dans l'espace. */
+const WX_LIST = [['auto', '🔄', 'Automatique'], ['soleil', '☀️', 'Soleil'], ['nuages', '☁️', 'Nuageux'], ['pluie', '🌧️', 'Pluie'], ['orage', '⛈️', 'Orage'], ['neige', '🌨️', 'Neige'], ['brouillard', '🌫️', 'Brouillard']];
+const WX_P = {soleil: [0, 0, 0, 0, 0, 0.2], nuages: [0.6, 0, 0, 0.1, 0, 0.4], pluie: [0.85, 1, 0, 0.25, 0, 0.6], orage: [1, 1.6, 0, 0.35, 1, 1], neige: [0.7, 0, 1, 0.3, 0, 0.35], brouillard: [0.45, 0, 0, 1, 0, 0.1]}; // couverture, pluie, neige, brouillard, orage, vent
+const WX = {c: [0, 0, 0, 0, 0, 0], world: null, rain: null, snow: null, rips: [], flash: 0, boltT: 5, bolt: null, boltL: 0, rainT: 0, windA: 0.6, cloudMat: null, cloudBase: null};
+const WX_GREY = new THREE.Color(0x8a929c), WX_DARK = new THREE.Color(0x5e646c);
+function wxClimate() {
+  const T = THEMES[W.theme] || {}, k = String(W.theme) + ' ' + String(T.v || '') + ' ' + String(T.fam || '') + ' ' + String(T.deco || '');
+  if (/glace|neige|blizzard|toundra|givre|banquise|hiver/.test(k)) return {soleil: 2, nuages: 2, neige: 5, brouillard: 1};
+  if (/desert|canyon|pyramide|tempete|oasis|western|dune|sable/.test(k)) return {soleil: 7, nuages: 2, orage: 0.5};
+  if (T.lava || /volcan|lave|enfer|cendre/.test(k)) return {soleil: 3, nuages: 3, brouillard: 2};
+  if (T.sky2 || /celeste|nuage|aurore|olympe/.test(k)) return {soleil: 4, nuages: 3, brouillard: 2, neige: 0.5};
+  if (/jungle|dino|pirate|marais|marecage|crique|tropi/.test(k)) return {soleil: 3, nuages: 2, pluie: 3, orage: 2, brouillard: 1};
+  return {soleil: 4, nuages: 3, pluie: 2, orage: 1, brouillard: 1};
+}
+function wxOk() { if (!W || W.interior) return false; const T = THEMES[W.theme] || {}; return !T.space && !T.water; }
+function wxAuto() { const cl = wxClimate(), r = rng(strHash(worldId + ':' + Math.floor(Date.now() / 360000)) % 2147483000 + 5); r(); let sum = 0; for (const k in cl) sum += cl[k]; let t = r() * sum; for (const k in cl) { t -= cl[k]; if (t <= 0) return k; } return 'soleil'; }
+function wxKind() { if (!wxOk()) return null; const m = S && S.weather; return m && WX_P[m] ? m : wxAuto(); }
+const wxIcon = k => (WX_LIST.find(w => w[0] === k) || WX_LIST[1])[1], wxName = k => (WX_LIST.find(w => w[0] === k) || WX_LIST[1])[2];
+function setWeather(k) {
+  if (!S) return; S.weather = k && k !== 'auto' && WX_P[k] ? k : null; persist(); NIGHT.clockT = 0;
+  const now = wxKind(); toast(!wxOk() ? 'Pas de météo ici (intérieur, sous l’eau ou dans l’espace)' : S.weather ? `Météo : ${wxIcon(now)} ${wxName(now)}` : `Météo automatique : ${wxIcon(now)} ${wxName(now)} en ce moment`, '#9fdcff');
+}
+function wxMakeRain() {
+  const N = ULTRA() ? 2600 : HQ() ? 1600 : 700, pos = new Float32Array(N * 6), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0xd2deea, transparent: true, opacity: 0.62, depthWrite: false})); l.frustumCulled = false; l.visible = false; scene.add(l);
+  const d = []; for (let i = 0; i < N; i++) d.push({x: (Math.random() - 0.5) * 56, y: Math.random() * 26 - 1, z: (Math.random() - 0.5) * 56, v: 20 + Math.random() * 8});
+  WX.rain = {l, g, pos, d, N};
+  for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.14, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xdfeaf5, transparent: true, opacity: 0, depthWrite: false})); m.visible = false; scene.add(m); WX.rips.push({m, t: 1}); }
+}
+function wxMakeSnow() {
+  const N = ULTRA() ? 3000 : HQ() ? 1800 : 800, pos = new Float32Array(N * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({color: 0xffffff, size: 0.34, transparent: true, opacity: 0.92, depthWrite: false})); p.frustumCulled = false; p.visible = false; scene.add(p);
+  const d = []; for (let i = 0; i < N; i++) d.push({x: (Math.random() - 0.5) * 56, y: Math.random() * 24 - 1, z: (Math.random() - 0.5) * 56, v: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28});
+  WX.snow = {p, g, pos, d, N};
+}
+function wxBolt() {
+  if (WX.bolt) { scene.remove(WX.bolt); WX.bolt.geometry.dispose(); WX.bolt = null; }
+  const a = Math.random() * Math.PI * 2, dist = 30 + Math.random() * 50, x0 = player.pos.x + Math.cos(a) * dist, z0 = player.pos.z + Math.sin(a) * dist, pts = [];
+  let x = x0 + (Math.random() - 0.5) * 10, z = z0 + (Math.random() - 0.5) * 10;
+  for (let y = 70; y > 0; y -= 5 + Math.random() * 4) { pts.push(new THREE.Vector3(x, y, z)); x += (Math.random() - 0.5) * 6; z += (Math.random() - 0.5) * 6; }
+  pts.push(new THREE.Vector3(x0, hAt(x0, z0), z0));
+  WX.bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xf4f6ff, fog: false})); scene.add(WX.bolt); WX.boltL = 0.22;
+  WX.flash = 1; setTimeout(() => sfx('thunder', 0.5), 250 + dist * 18);
+}
+function wxTick(dt) {
+  const kind = wxKind(), tg = kind ? WX_P[kind] : [0, 0, 0, 0, 0, 0], snap = WX.world !== worldId;
+  if (snap) { WX.world = worldId; WX.windA = Math.random() * Math.PI * 2; if (!kind) WX.flash = 0; }
+  for (let i = 0; i < 6; i++) WX.c[i] = snap ? tg[i] : WX.c[i] + (tg[i] - WX.c[i]) * Math.min(1, dt * 0.35);
+  const c = WX.c, px = player.pos.x, pz = player.pos.z, wind = c[5] * 6, wx = Math.cos(WX.windA) * wind, wz = Math.sin(WX.windA) * wind, by = (player.jy || 0);
+  // pluie
+  if (c[1] > 0.02 && !WX.rain) wxMakeRain();
+  if (WX.rain) { const R1 = WX.rain, on = c[1] > 0.02; R1.l.visible = on;
+    if (on) { const n = Math.floor(R1.N * Math.min(1, c[1] / 1.6)), P = R1.pos;
+      for (let i = 0; i < n; i++) { const q = R1.d[i]; q.y -= q.v * dt; q.x += wx * dt; q.z += wz * dt;
+        if (q.y < by - 2) { q.y += 26; q.x = (Math.random() - 0.5) * 56; q.z = (Math.random() - 0.5) * 56; }
+        if (q.x > 28) q.x -= 56; else if (q.x < -28) q.x += 56; if (q.z > 28) q.z -= 56; else if (q.z < -28) q.z += 56;
+        const X = px + q.x, Y = q.y, Z = pz + q.z, k = i * 6; P[k] = X; P[k + 1] = Y; P[k + 2] = Z; P[k + 3] = X - wx * 0.07; P[k + 4] = Y + q.v * 0.07; P[k + 5] = Z - wz * 0.07; }
+      R1.g.attributes.position.needsUpdate = true; R1.g.setDrawRange(0, n * 2);
+      // petits ronds là où tombent les gouttes
+      const spawn = Math.min(6, c[1] * 60 * dt + Math.random());
+      for (let s = 0; s < spawn; s++) { const r2 = WX.rips.find(o => o.t >= 1); if (!r2) break; const x = px + (Math.random() - 0.5) * 30, z = pz + (Math.random() - 0.5) * 24, dd = Math.hypot(x, z), e = edgeAt(x, z);
+        if (dd > e && dd < e + 6) continue; r2.t = 0; r2.m.visible = true; r2.m.position.set(x, dd > e ? -0.78 : groundAt(x, z) + 0.05, z); }
+      WX.rainT -= dt; if (WX.rainT <= 0) { WX.rainT = 1.5; sfx('rain', 1); } }
+    for (const o of WX.rips) { if (o.t >= 1) continue; o.t = Math.min(1, o.t + dt * 1.8); const k = 1 + o.t * 6; o.m.scale.set(k, 1, k); o.m.material.opacity = 0.4 * (1 - o.t); if (o.t >= 1) o.m.visible = false; } }
+  // neige
+  if (c[2] > 0.02 && !WX.snow) wxMakeSnow();
+  if (WX.snow) { const S1 = WX.snow, on = c[2] > 0.02; S1.p.visible = on;
+    if (on) { const n = Math.floor(S1.N * Math.min(1, c[2])), P = S1.pos, t = time;
+      for (let i = 0; i < n; i++) { const q = S1.d[i]; q.y -= q.v * dt; q.x += (wx * 0.35 + Math.sin(t * 0.9 + q.ph) * 0.5) * dt; q.z += (wz * 0.35 + Math.cos(t * 0.7 + q.ph) * 0.5) * dt;
+        if (q.y < by - 1.5) { q.y += 24; q.x = (Math.random() - 0.5) * 56; q.z = (Math.random() - 0.5) * 56; }
+        if (q.x > 28) q.x -= 56; else if (q.x < -28) q.x += 56; if (q.z > 28) q.z -= 56; else if (q.z < -28) q.z += 56;
+        P[i * 3] = px + q.x; P[i * 3 + 1] = q.y; P[i * 3 + 2] = pz + q.z; }
+      S1.g.attributes.position.needsUpdate = true; S1.g.setDrawRange(0, n); } }
+  // orage : éclairs puis tonnerre
+  if (c[4] > 0.5) { WX.boltT -= dt; if (WX.boltT <= 0) { WX.boltT = 4 + Math.random() * 9; wxBolt(); } }
+  if (WX.bolt) { WX.boltL -= dt; WX.bolt.visible = WX.boltL > 0.12 || WX.boltL % 0.06 > 0.03; if (WX.boltL <= 0) { scene.remove(WX.bolt); WX.bolt.geometry.dispose(); WX.bolt = null; } }
+  WX.flash = Math.max(0, WX.flash - dt * 3.5);
+  // nuages plus sombres quand le ciel se couvre, sol mouillé qui brille sous la pluie
+  if (WX.cloudMat && WX.cloudBase) WX.cloudMat.color.copy(WX.cloudBase).lerp(WX_DARK, c[0] * 0.75);
+  if (RELIEF && RELIEF.material && RELIEF.material.isMeshPhongMaterial && !W.interior) { const wet = Math.min(1, c[1]); RELIEF.material.shininess = 5 + wet * 55; RELIEF.material.specular.setScalar(0.07 + wet * 0.3); RELIEF.material.emissive.setScalar(c[2] * 0.32); } // la neige blanchit le sol
+}
+{ const ck = document.getElementById('clock'); if (ck) { ck.addEventListener('click', () => { if (S && !panelOpen) openPanel('meteo'); }); ck.addEventListener('keydown', e => { if (e.key === 'Enter' && S && !panelOpen) openPanel('meteo'); }); } }
 function makePortal(x, z, color, title, sub, target, locked) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const base = CYL(1.9, 2.1, 0.3, 0x8d93a8, 12); base.position.y = 0.15; g.add(base);
@@ -5236,7 +5344,7 @@ function buildWorld(id) {
 function addSkyClouds(T, rand) {
   if (T.water || T.space) return;
   const dark = T.fam === 'enfer' || /volcan|lave|ombre/.test(String(T.v || '') + String(W.theme || '')), col = dark ? 0x8a8090 : T.fam === 'sucre' ? 0xffe6f2 : 0xffffff;
-  const mat = new THREE.MeshLambertMaterial({color: col, emissive: dark ? 0x221a22 : 0x6a7080, flatShading: true});
+  const mat = new THREE.MeshLambertMaterial({color: col, emissive: dark ? 0x221a22 : 0x6a7080, flatShading: true}); WX.cloudMat = mat; WX.cloudBase = mat.color.clone();
   const shMat = new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.09, depthWrite: false});
   const n = 12 + Math.floor(rand() * 6), span = R + 70, list = [];
   for (let i = 0; i < n; i++) {
@@ -7585,9 +7693,9 @@ function buildMineInterior() {
   const lite = IS_TOUCH || !HQ(), few = (n, k) => lite ? Math.round(n * k) : n, mark = () => worldGroup.children.length;
   interiorLight(0x0d0b10, lite ? 0.8 : 0.5); scene.fog = new THREE.Fog(0x0d0b10, 45, 160);
   // sol de la caverne et parois rocheuses tout autour
-  const floor = add(CYL(R + 3, R + 3, 0.4, 0x4a4440, 56), 0, -0.2, 0); if (SHAPE) { floor.geometry.dispose(); floor.geometry = shapeGeo(new THREE.CylinderGeometry(R + 3, R + 3, 0.4, 240)); } // 2.77 : caverne aux formes irrégulières floor.receiveShadow = true; floor.castShadow = false;
+  const floor = add(CYL(R + 3, R + 3, 0.4, 0x4a4440, 56), 0, -0.2, 0); if (SHAPE) { floor.geometry.dispose(); floor.geometry = shapeGeo(new THREE.CylinderGeometry(R + 3, R + 3, 0.4, 240)); floor.position.y = -7; floor.userData.noRelief = true; RELIEF = mesh(shapeGeo(new THREE.RingGeometry(0.01, R + 3, 360, 80).rotateX(-Math.PI / 2)), 0x4a4440); RELIEF.castShadow = false; RELIEF.userData.noRelief = true; worldGroup.add(RELIEF); } // caverne aux formes irrégulières, avec bosses, creux, pentes et cavités floor.receiveShadow = true; floor.castShadow = false;
   const st0 = mark();
-  for (let i = 0; i < few(160, 0.4); i++) { const a = rand() * 6.28, d = rand() * (R - 2), p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; }
+  for (let i = 0; i < few(160, 0.4); i++) { const a = rand() * 6.28, d = rand() * (R - 2); if (RELIEF) { rand(); rand(); continue; } /* le sol en relief a ses propres taches de couleur */ const p = add(CYL(1 + rand() * 3, 1 + rand() * 3, 0.06, [0x3a3438, 0x5a524a, 0x403a36][i % 3], 9), Math.cos(a) * d, 0.01, Math.sin(a) * d); p.castShadow = false; }
   const nW = SHAPE ? 300 : 225; for (let i = 0; i < nW; i++) { const a = i / nW * Math.PI * 2 + rand() * 0.02, s = 3 + rand() * 4, d = seaR(a, 1.5 + rand() * 2);
     if (Math.abs(a - Math.PI / 2) < 0.05) continue; // ouverture de la sortie
     // au sud (côté caméra) les parois restent basses pour ne pas cacher le joueur
@@ -7668,6 +7776,7 @@ function buildMineInterior() {
     for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = rand() * 3.2; crystal(c0.x + Math.cos(a) * d, c0.z + Math.sin(a) * d, 0.4 + rand() * 1.0, col, i); }
     if (!lite) { const pl = new THREE.PointLight(col, 0.8, 16); pl.position.set(c0.x, 2.5, c0.z); worldGroup.add(pl); } clear.push({x: c0.x, z: c0.z, r: 5}); }
   for (let i = 0; i < few(160, 0.6); i++) { const p = freeSpot(rand, 6, R - 3, clear); rock(p.x, p.z, 0.7 + rand() * 0.6, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]); }
+  applyRelief('mine_base', clear);
   mergeStatic(lite);
 }
 
@@ -9289,6 +9398,7 @@ function runCommand(raw) {
   else if (c === '/maisontout') { if (ok()) { const o = houseOwned(); Object.entries(HOUSE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ec:${k}:${col}`] = 2)); Object.entries(INSIDE_COLORS).forEach(([k, [, cols]]) => cols.forEach(col => o[`ic:${k}:${col}`] = 2)); Object.keys(HOUSE_DECOS).forEach(k => o['d:' + k] = 2); ROOM_ORDER.forEach(r => Object.keys(ROOMS[r].furn).forEach(k => o[`f:${r}:${k}`] = 2)); persist(); log('Maison : toutes les couleurs, décorations et meubles sont débloqués.', '#7ee0a1'); if (panelOpen) renderPanel(); } return; }
   else if (c === '/maison') { openPanel('build'); if (!W.baseIsle) log('Le chantier est sur l’île Base : /base ou le bateau.', '#ff9a8b'); return; }
   else if (c === '/coffre') { if (chestHere()) openPanel('chest'); else log(`Le coffre est ${chestWhere()}.`, '#ff9a8b'); }
+  else if (c === '/meteo' || c === '/météo') { const k = norm(rest).split(' ')[0]; if (!k) { openPanel('meteo'); return; } const f = WX_LIST.find(w => norm(w[0]) === k || norm(w[2]) === k); if (!f) { log('Météo : auto, soleil, nuages, pluie, orage, neige, brouillard', '#ff9a8b'); return; } setWeather(f[0]); if (panelOpen === 'cmds') renderPanel(); return; }
   else if (c === '/jour') { setTimeMode('day'); return; }
   else if (c === '/nuit') { setTimeMode('night'); return; }
   else if (c === '/heure' || c === '/synchro' || c === '/heureauto') { setTimeMode(null); return; }
@@ -10468,6 +10578,11 @@ function renderPanel() {
       <small>Sortie du son :</small><div class="row" style="flex-wrap:wrap;gap:6px">${[['auto', 'Automatique'], ['lecteur', 'Lecteur audio'], ['direct', 'Classique']].map(([k, n]) => `<button class="btn ${(AU.out || 'auto') === k ? 'green' : 'alt'}" data-act="sndout" data-k="${k}" aria-pressed="${(AU.out || 'auto') === k}">${n}</button>`).join('')}</div>
       <small style="font-family:monospace;font-size:11px">${esc(soundDiag())}</small></div>`;
     h += `<small>État du son : <b>${!actx ? 'pas encore démarré (touche l’écran)' : actx.state === 'running' ? (auEl && auEl.paused && !AU.mute ? 'en attente — touche « Tester un bruitage »' : 'actif ✓') : 'bloqué — touche « Tester un bruitage »'}</b>${IS_IOS ? ` · sortie : ${auEl ? 'lecteur audio (marche même en mode silencieux)' : 'classique'}` : ''}${IS_IOS ? ' · Sur iPhone, monte aussi le volume avec les boutons du téléphone.' : ''}</small>`;
+  } else if (panelOpen === 'meteo') {
+    title.textContent = 'Météo';
+    const cur = wxKind(), sel = (S && S.weather) || 'auto';
+    h += `<div class="item"><b>${wxOk() ? `En ce moment : ${wxIcon(cur)} ${wxName(cur)}` : 'Pas de météo ici'}</b><small>${wxOk() ? (sel === 'auto' ? 'Automatique : le temps change toutes les 6 minutes selon le climat du monde (neige dans les glaces, soleil dans les déserts, averses dans la jungle…), le même pour tous les joueurs.' : 'Tu as choisi cette météo : elle reste jusqu’à ce que tu remettes « Automatique ».') : 'Il n’y a pas de météo dans les maisons, la mine, sous l’eau ni dans l’espace. Ton choix s’appliquera dehors.'}</small></div>`;
+    h += `<div class="row" style="flex-wrap:wrap;gap:8px">${WX_LIST.map(([k, ic, nm]) => `<button class="btn ${sel === k ? 'green' : 'alt'}" data-act="meteo" data-k="${k}" aria-pressed="${sel === k}">${ic} ${nm}</button>`).join('')}</div>`;
   } else if (panelOpen === 'sanctrent') {
     title.textContent = 'Louer le Sanctuaire';
     const left = sanctLeft();
@@ -10606,6 +10721,7 @@ function renderPanel() {
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'La réinitialisation demande toujours une confirmation.');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
+    h += sec('Météo', WX_LIST.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/meteo ' + k, 0, (S.weather || 'auto') === k ? 'on' : '')), `Météo actuelle : ${wxOk() ? `${wxIcon(wxKind())} ${wxName(wxKind())}` : 'aucune ici'}${S.weather ? ' (choisie)' : ' (automatique, la même pour tous les joueurs)'}. Tu peux aussi toucher l’horloge.`);
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, S.timeMode === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, S.timeMode === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !S.timeMode ? 'on' : '')], `Heure du jeu : ${S.timeMode === 'day' ? 'jour forcé' : S.timeMode === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
     h += sec('Autres', [c('Liste des commandes dans le chat', '/aide', 0), c('Liste des mondes dans le chat', '/mondes', 0), c('Ouvrir ce panneau', '/commandes', 0)]);
@@ -10904,6 +11020,7 @@ function panelAct(b) {
   else if (a === 'hname') { const v = ($('#hName').value || '').trim().slice(0, 28); if (v === (houseStyle().name || '')) return; if (v && !payHouse('un nouveau nom')) return; restyleHouse(st => { st.name = v; }); toast(v ? `Ta maison s’appelle maintenant « ${v} »` : 'Nom de la maison effacé', '#7ee0a1'); return; }
   else if (a === 'aumute') { AU.mute = !AU.mute; audioSave(); }
   else if (a === 'sndt') { soundTest(b.dataset.k); return; }
+  else if (a === 'meteo') { setWeather(b.dataset.k); renderPanel(); return; }
   else if (a === 'sndout') { AU.out = b.dataset.k; audioSave(); audioReset(); audioUnlock(); toast('Sortie du son changée', '#7ee0a1'); setTimeout(() => renderPanel(), 600); return; }
   else if (a === 'autest') { audioUnlock(); if (AU.mute) { AU.mute = false; audioSave(); } setTimeout(() => renderPanel(), 700); sfx(['level', 'coin', 'magic', 'tame', 'portal'][Math.floor(Math.random() * 5)]); return; }
   else if (a === 'rentsanct') { rentSanct(+b.dataset.n); return; }
@@ -12447,6 +12564,8 @@ function noise(dur, o) {
 }
 /* ---------- bruitages ---------- */
 const SFX = {
+  thunder: () => { noise(2.6, {type: 'lowpass', freq: 520, slide: 70, q: 0.7, vol: 0.55, attack: 0.03, rev: 0.6}); tone(46, 1.8, {slide: 30, vol: 0.18, attack: 0.05}); noise(0.5, {freq: 1400, slide: 300, q: 0.6, vol: 0.18, at: 0.02}); },
+  rain: () => noise(2.2, {type: 'lowpass', freq: 2600, q: 0.4, vol: 0.05, attack: 0.5}),
   swing: () => noise(0.18, {freq: 900, slide: 2800, q: 1.3, vol: 0.28}),
   heavy: () => { noise(0.3, {freq: 450, slide: 1600, q: 1, vol: 0.34}); tone(90, 0.2, {slide: 60, vol: 0.12, at: 0.1}); },
   bow: () => { tone(420, 0.2, {type: 'triangle', slide: 170, vol: 0.25}); noise(0.12, {freq: 3200, q: 2, vol: 0.12}); },
