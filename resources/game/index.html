@@ -4216,7 +4216,7 @@ async function spawnPoll() {
   } catch (e) {}
 }
 setTimeout(() => { spawnPoll(); setInterval(spawnPoll, 3000); }, 2000);
-const SPAWN_SEA = [['mer:shark', '🦈 Requin'], ['mer:jelly', '🪼 Méduse'], ['mer:ray', '🐟 Raie'], ['mer:turtle', '🐢 Tortue'], ['mer:crab', '🦀 Crabe'], ['mer:whale', '🐋 Baleine'], ['mer:dolphin', '🐬 Dauphin'], ['mer:fish', '🐠 Banc de poissons']];
+const SPAWN_SEA = [['mer:shark', '🦈 Requin'], ['mer:jelly', '🪼 Méduse'], ['mer:ray', '🐟 Raie'], ['mer:turtle', '🐢 Tortue'], ['mer:crab', '🦀 Crabe'], ['mer:whale', '🐋 Baleine'], ['mer:dolphin', '🐬 Dauphin'], ['mer:octopus', '🐙 Pieuvre'], ['mer:fish', '🐠 Banc de poissons']];
 const SPAWN_FX = [['tornade', '🌪️ Tornade'], ['eclair', '⚡ Éclair'], ['meteore', '☄️ Météore'], ['lave', '🌋 Pluie de lave'], ['eruption', '🌋 Éruption du volcan'], ['arc', '🌈 Arc-en-ciel'], ['miniboss', '👑 Mini-boss'], ['paisible', '🐾 Animal paisible'], ['arbre', '🌳 Arbre'], ['sapin', '🌲 Sapin'], ['rocher', '🪨 Rocher'], ['coffre', '🎁 Coffre au trésor']];
 function wxSnd(name, every, k) { WX.sndT[name] = (WX.sndT[name] || 0) - k; if (WX.sndT[name] <= 0) { WX.sndT[name] = every * (0.7 + Math.random() * 0.6); sfx(name, 0.5); } }
 function wxTick(dt) {
@@ -10135,12 +10135,12 @@ function runCommand(raw) {
     L('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux · /mondes');
     L('/compte (et relier un email pour retrouver ton compte) · /reinitialiser (avec confirmation) · P : Multijoueur (amis, sessions, tchat, arène)');
     L('Emotes : ' + Object.keys(EMOTES).map(k => '/' + k).join(' · ') + ' · /stop');
-    L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, dauphins, baleine… et les requins mordent !');
+    L('Nage : entre dans la mer pour nager · Option (ou ▼) plonger · Maj (ou ▲) remonter · 20 s d’air sous l’eau · poissons, méduses, raies, tortues, pieuvres, dauphins, baleine… et les requins mordent !');
     L('/meteo (voir la météo, la même pour tous) · saisons automatiques (3 jours du jeu par saison)');
     if (IS_ADMIN) {
       log('— Admins —', '#ffc933');
       L('Vol : F pour voler partout · Maj monter (jusqu’aux nuages) · Option descendre');
-      L('/spawn (menu) · /spawn loup 5 · /spawn tornade · /spawn requin · /spawn meduse · /spawn raie · /spawn tortue · /spawn crabe · /spawn baleine · /spawn dauphin · /spawn poissons · /spawn boss, pnj, arbre, coffre… (visible par tous, partout)');
+      L('/spawn (menu) · /spawn loup 5 · /spawn tornade · /spawn requin · /spawn meduse · /spawn raie · /spawn tortue · /spawn crabe · /spawn baleine · /spawn dauphin · /spawn pieuvre · /spawn poissons · /spawn boss, pnj, arbre, coffre… (visible par tous, partout)');
       L('/despawn (faire disparaître ce qui est apparu) · /kill@z (tuer tous les monstres et boss, chez tout le monde) · /kill@a (tuer tous les joueurs connectés)');
       L('/meteo neige+brouillard (combiner : pluie, orage, grele, sable, tornade, eruption…) · /meteo auto · /saison hiver|printemps|ete|automne|auto');
       log('— Commandes test (admins) —', '#ffc933');
@@ -11472,8 +11472,8 @@ function renderPanel() {
     h += sec('Compte', [c('Voir le compte', '/compte', 0), c('Réinitialiser le compte', '/reinitialiser', 0, 'off')], 'Dans Compte, relie un email pour retrouver ton compte si tu oublies ton mot de passe (« Mot de passe oublié ? » sur l’écran de connexion). La réinitialisation demande toujours une confirmation.');
     h += sec('Base et coffre', [c('Aller à la Base', '/base', 0), c('Ouvrir le coffre (à la Base)', '/coffre', 0), c('Chantier de la maison', '/maison', 0), c('Débloquer toutes les couleurs et meubles', '/maisontout', 1), c('Vendre (armes, ressources, potions)', '/vendre', 0), c('Acheter un niveau (10 000 $ → 1 000 000 $)', '/acheterniveau', 0), c('Lot de 5 niveaux (100 000 $, 5 par jour)', '/acheterlot', 0), c('Profil et tenues (250 $ la tenue)', '/tenues', 0), c('Toutes les tenues', '/toutestenues', 1)]);
     h += sec('Emotes (pour tout le monde)', Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c('Arrêter', '/stop', 0, 'off')]), 'Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.');
-    if (IS_ADMIN) h += sec('Apparitions (admins, pour tous)', [c('✨ Ouvrir le menu d’apparition', '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c('🌪️ Tornade', '/spawn tornade', 0), c('🦈 Requin dans la mer', '/spawn requin', 0), c('🐠 Banc de poissons', '/spawn poissons', 0), c('🐋 Baleine', '/spawn baleine', 0), c('🐬 Dauphins', '/spawn dauphin 4', 0), c('🧹 Tout faire disparaître', '/despawn', 0, 'off'), c('💀 Tuer tous les monstres', '/kill@z', 0, 'off'), c('☠️ Tuer tous les joueurs', '/kill@a', 0, 'off')],
-      'Tout ce qui apparaît est visible par tous les joueurs du monde, partout (même sur les îles). Les animaux marins (requin, méduse, raie, tortue, crabe, poissons, baleine, dauphin) apparaissent dans la mer : plonge pour les voir. /despawn enlève ce qui est apparu.');
+    if (IS_ADMIN) h += sec('Apparitions (admins, pour tous)', [c('✨ Ouvrir le menu d’apparition', '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c('🌪️ Tornade', '/spawn tornade', 0), c('🦈 Requin dans la mer', '/spawn requin', 0), c('🐠 Banc de poissons', '/spawn poissons', 0), c('🐋 Baleine', '/spawn baleine', 0), c('🐬 Dauphins', '/spawn dauphin 4', 0), c('🐙 Pieuvre', '/spawn pieuvre', 0), c('🧹 Tout faire disparaître', '/despawn', 0, 'off'), c('💀 Tuer tous les monstres', '/kill@z', 0, 'off'), c('☠️ Tuer tous les joueurs', '/kill@a', 0, 'off')],
+      'Tout ce qui apparaît est visible par tous les joueurs du monde, partout (même sur les îles). Les animaux marins (requin, méduse, raie, tortue, crabe, pieuvre, poissons, baleine, dauphin) apparaissent dans la mer : plonge pour les voir. /despawn enlève ce qui est apparu.');
     if (IS_ADMIN) h += sec('Vol, nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)],
       'Admins : <b>F</b> pour voler partout (Maj monte jusqu’aux nuages, Option descend). Tout le monde : on nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
     else h += sec('Nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)], 'On nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
@@ -12565,6 +12565,13 @@ function seaCreature(kind, r) {
     [-1, 1].forEach(s2 => { const p = L(new THREE.ConeGeometry(0.18, 0.6, 4), grey); p.scale.set(1, 1, 0.2); p.position.set(s2 * 0.42, -0.25, 0.6); p.rotation.z = s2 * 1.9; g.add(p); });
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), new THREE.MeshBasicMaterial({color: 0x10131c})); eye.position.set(0.32, 0.05, 1.15); g.add(eye); const e2 = eye.clone(); e2.position.x = -0.32; g.add(e2);
     g.scale.setScalar(0.9 + r() * 0.3); return {g, kind, d: 10 + r() * (SWIM_FAR - 16), y0: -3.2 - r() * 2, sp: (0.08 + r() * 0.04) * (r() < 0.5 ? -1 : 1), tail}; }
+  if (kind === 'octopus') { const col = [0xd9534f, 0xb5527a, 0xe07b39, 0x8e5bb5][i], light = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.35).getHex();
+    const head = L(new THREE.SphereGeometry(0.55, 12, 10), col, {flatShading: false}); head.scale.set(1, 1.25, 1.1); head.position.y = 0.75; g.add(head);
+    [-1, 1].forEach(s2 => { const ew = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshLambertMaterial({color: 0xfff6d8})); ew.position.set(s2 * 0.24, 0.45, 0.42); g.add(ew); const pu = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.04), new THREE.MeshBasicMaterial({color: 0x10131c})); pu.position.set(s2 * 0.24, 0.45, 0.54); g.add(pu); });
+    const arms = []; for (let k = 0; k < 8; k++) { const a2 = k / 8 * Math.PI * 2 + 0.2, pv = new THREE.Group(); pv.position.set(Math.cos(a2) * 0.3, 0.3, Math.sin(a2) * 0.3); pv.rotation.y = -a2;
+      let par = pv; const segs = []; for (let j = 0; j < 4; j++) { const sg = new THREE.Group(); sg.position.x = j ? 0.32 : 0; const m = L(new THREE.CylinderGeometry(0.1 - j * 0.02, 0.12 - j * 0.02, 0.34, 6), j % 2 ? light : col, {flatShading: false}); m.rotation.z = Math.PI / 2; m.position.x = 0.16; sg.add(m); par.add(sg); par = sg; segs.push(sg); }
+      g.add(pv); arms.push({pv, segs, ph: k * 0.8}); }
+    g.scale.setScalar(0.8 + r() * 0.6); return {g, kind, d: 9 + r() * (SWIM_FAR - 14), y0: 0.2, sp: (0.015 + r() * 0.015) * (r() < 0.5 ? -1 : 1), arms, head}; }
   if (kind === 'turtle') { const shell = L(new THREE.SphereGeometry(0.7, 8, 6), 0x4a8a4a); shell.scale.set(1, 0.45, 1.25); g.add(shell); const hd = L(new THREE.SphereGeometry(0.24, 6, 5), 0x8fbf6a); hd.position.set(0, 0, 1.0); g.add(hd);
     const fl = [[-1, 0.5], [1, 0.5], [-1, -0.6], [1, -0.6]].map(([s2, z2]) => { const f = L(new THREE.BoxGeometry(0.8, 0.07, 0.34), 0x8fbf6a); f.geometry.translate(s2 * 0.4, 0, 0); f.position.set(s2 * 0.55, -0.05, z2); g.add(f); return [f, s2]; });
     return {g, kind, d: 9 + r() * (SWIM_FAR - 14), y0: SEABED + 4 + r() * 6, sp: (0.03 + r() * 0.02) * (r() < 0.5 ? -1 : 1), fl}; }
@@ -12574,7 +12581,7 @@ function seaCreature(kind, r) {
 }
 function uwMakeCreatures(r, lite) {
   const cre = [], add = (kind, n) => { for (let i = 0; i < n; i++) { const q = seaCreature(kind, r); q.a = r() * Math.PI * 2; q.ph = r() * 6; UW.bed.add(q.g); cre.push(q); } };
-  add('jelly', lite ? 6 : 12); add('shark', lite ? 1 : 3); add('ray', lite ? 2 : 4); add('turtle', 2); add('crab', lite ? 4 : 8); add('whale', 1);
+  add('jelly', lite ? 6 : 12); add('shark', lite ? 1 : 3); add('ray', lite ? 2 : 4); add('turtle', 2); add('crab', lite ? 4 : 8); add('whale', 1); add('octopus', lite ? 2 : 3);
   { const pod = seaCreature('dolphin', r), a0 = r() * Math.PI * 2; for (let i = 0; i < (lite ? 3 : 5); i++) { const q = i ? seaCreature('dolphin', r) : pod; q.a = a0 + i * 0.03; q.d = pod.d + (i % 2 ? 1.5 : -1.5) * Math.ceil(i / 2); q.y0 = pod.y0 - (i % 3) * 0.6; q.sp = pod.sp; q.ph = i * 0.9; UW.bed.add(q.g); cre.push(q); } } // un groupe de dauphins qui nagent ensemble
   UW.cre = cre;
 }
@@ -12584,7 +12591,7 @@ function seaSpawnAt(kind, x, z, r) {
   if (kind === 'fish') { const g = new THREE.Group(), col = FISH_COLS[Math.floor(r() * FISH_COLS.length)], fish = []; for (let i = 0; i < 7; i++) { const f = makeFish(col, 0.7 + r() * 0.6); f.position.set((r() - 0.5) * 3, (r() - 0.5) * 1.5, (r() - 0.5) * 3); g.add(f); fish.push(f); }
     const a = Math.atan2(z, x); UW.bed.add(g); const S2 = {g, fish, a, d: Math.max(6, Math.hypot(x, z) - edgeR(a)), y: Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)), sp: 0.06 * (r() < 0.5 ? -1 : 1), ph: r() * 6}; (UW.schools = UW.schools || []).push(S2); return {g, school: S2}; }
   const q = seaCreature(kind, r), a = Math.atan2(z, x); q.a = a; q.ph = r() * 6;
-  if (kind === 'crab') { q.x0 = x; q.z0 = z; } else { q.d = Math.max(6, Math.hypot(x, z) - edgeR(a)); if (kind === 'whale') q.y0 = Math.max(bedY(x, z) + 3, Math.min(-5, (player.jy || 0) - 1)); else if (kind !== 'ray') q.y0 = Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)); } /* la baleine reste assez profonde pour ne pas sortir de l'eau */
+  if (kind === 'crab') { q.x0 = x; q.z0 = z; } else { q.d = Math.max(6, Math.hypot(x, z) - edgeR(a)); if (kind === 'octopus') q.y0 = 0.2; else if (kind === 'whale') q.y0 = Math.max(bedY(x, z) + 3, Math.min(-5, (player.jy || 0) - 1)); else if (kind !== 'ray') q.y0 = Math.max(bedY(x, z) + 2, Math.min(-2.5, (player.jy || 0) + 1)); } /* la baleine reste assez profonde pour ne pas sortir de l'eau */
   if (kind === 'shark') { q.init = true; q.g.position.set(x, q.y0, z); }
   UW.bed.add(q.g); (UW.cre = UW.cre || []).push(q); return q;
 }
@@ -12604,6 +12611,10 @@ function uwCreatureTick(dt) {
       if (dd > 0.05) { g.position.addScaledVector(dir, Math.min(1, sp * dt / dd)); const want = Math.atan2(dir.x, dir.z); g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * 4); }
       q.tail.rotation.y = Math.sin(t * (q.chase ? 7 : 2.4) + 1) * 0.5;
       if (q.chase && d < 2.4 && q.cd <= 0) { q.cd = 1.8; hurtPlayer(9); sfx('heavy', 0.2); camShake = Math.max(camShake, 0.35); wxKick(pp.x, pp.y - 0.5, pp.z, 0xc9302c, 8, 1.5, 1.2, -1); player.kbv = new THREE.Vector3(pp.x - g.position.x, 0, pp.z - g.position.z).setLength(8); } } // morsure : 9 dégâts
+    else if (q.kind === 'octopus') { // la pieuvre rampe sur le sable, puis de temps en temps se propulse en fermant ses bras
+      const u = (t * 0.18) % 1, jet = u > 0.75 ? Math.sin((u - 0.75) / 0.25 * Math.PI) : 0, by = bedY(x, z);
+      g.position.set(x, by + q.y0 + jet * 3, z); g.rotation.y = face; q.head.scale.set(1 - jet * 0.15, 1.25 + jet * 0.2, 1.1 - jet * 0.15);
+      q.arms.forEach(A => { A.pv.rotation.z = jet ? -0.9 * jet - 0.2 : -0.25 + Math.sin(t * 1.5 + A.ph) * 0.2; A.segs.forEach((sg, j) => { if (j) sg.rotation.z = jet ? -0.25 * jet : Math.sin(t * 2 + A.ph + j) * 0.35 + 0.15; sg.rotation.y = jet ? 0 : Math.cos(t * 1.7 + A.ph + j) * 0.25; }); }); }
     else if (q.kind === 'whale') { g.position.set(x, q.y0 + Math.sin(t * 0.15) * 1.5, z); g.rotation.y = face; g.rotation.x = Math.sin(t * 0.3) * 0.04; q.tail.rotation.x = Math.sin(t * 0.9) * 0.3; } // la baleine ondule lentement de la queue
     else if (q.kind === 'dolphin') { const u = (t * 0.25) % 1, jump = u > 0.82 ? Math.sin((u - 0.82) / 0.18 * Math.PI) : 0; // de temps en temps, il bondit vers la surface
       g.position.set(x, q.y0 + Math.sin(t * 1.4) * 0.5 + jump * 3.4, z); g.rotation.y = face; g.rotation.x = jump ? -Math.cos((u - 0.82) / 0.18 * Math.PI) * 0.6 : Math.sin(t * 1.4) * 0.12; q.tail.rotation.x = Math.sin(t * 6) * 0.45; }
