@@ -3983,6 +3983,7 @@ function applyRelief(id, extraPads) {
     let b = 0; for (const w of waves) b += w[3] * Math.sin(w[0] * x + w[1] * z + w[2]); b = Math.max(-1, Math.min(1, b / (S * 0.55)));
     let pad = 1; for (const p of pads) { if (Math.abs(x - p.x) > p.r + 5 || Math.abs(z - p.z) > p.r + 5) continue; const dd = Math.hypot(x - p.x, z - p.z) - p.r; if (dd < 5) { pad = Math.min(pad, sm(dd / 5)); if (!pad) break; } }
     let v = base + (b > 0 ? b * hi : b * low) * pad;
+    if (W.hill) { const u = (W.hill.r - d) / (W.hill.r - W.hill.r0); if (u > 0) v += W.hill.h * sm(Math.min(1, u)); } // grande colline au centre (sommet plat entre r0, pente douce jusqu'à r)
     for (const p of pits) { const dd = Math.hypot(x - p.x, z - p.z); if (dd < p.r) { const u = 1 - (dd / p.r) * (dd / p.r); v -= p.dep * u * u * (3 - 2 * u) * pad; } }
     h[j * n + i] = sm((e - d) / 7) * (mine ? v : Math.max(0, v));
   }
@@ -4996,7 +4997,7 @@ THEMES.arene = {ground: 0x6e5f52, sand: 0x8a7a6a, sea: 0x3a5a7a, sky: 0x9a8a9e, 
 WORLDS.arene = {name: 'Arène', uni: 'origine', arena: true, theme: 'arene', R: 70, req: 1, sub: 'Île géante au décor chaotique'};
 // 2.133 : deux autres îles arènes, chacune avec ses propres combats ; le sol des arènes ne change jamais (ni neige, ni sable, ni feuilles)
 THEMES.arene_marbre = {ground: 0xb9a284, sand: 0xd8c8a8, sea: 0x3aa8e6, sky: 0xbfe2ff, fog: [60, 190]};
-WORLDS.arene_marbre = {name: 'Arène de Marbre', uni: 'origine', arena: true, theme: 'arene_marbre', R: 62, req: 1, sub: 'Colisée antique : gradins, statues dorées et braseros'};
+WORLDS.arene_marbre = {name: 'Arène de Marbre', uni: 'origine', arena: true, theme: 'arene_marbre', R: 62, req: 1, hill: {h: 9, r0: 26, r: 46}, /* 2.136 : le centre est sur une grande colline */ sub: 'Colisée antique : gradins, statues dorées et braseros'};
 THEMES.arene_cristal = {ground: 0x3c3858, sand: 0x5a5478, sea: 0x2a3a7a, sky: 0x4a3a8a, fog: [45, 160]};
 WORLDS.arene_cristal = {name: 'Arène de Cristal', uni: 'origine', arena: true, theme: 'arene_cristal', R: 62, req: 1, sub: 'Cristaux géants lumineux, runes et éclats qui flottent'};
 // 2.49 : Île de départ — pour l'instant seulement 3 pancartes (la suite viendra)
