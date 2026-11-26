@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.102.0](https://github.com/greggythefly/arcane_island/compare/v2.101.0...v2.102.0) (2026-11-26)
+
+### Nouveautés
+
+* ce que les admins font apparaître est visible par tous, et on peut tout faire apparaître ([7b88c38](https://github.com/greggythefly/arcane_island/commit/7b88c38107f0430f40bfe1b4e107d67620c13ff8))
+
 ## [2.101.0](https://github.com/greggythefly/arcane_island/compare/v2.100.0...v2.101.0) (2026-11-26)
 
 ### Nouveautés
