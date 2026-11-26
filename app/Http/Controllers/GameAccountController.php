@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\EmailCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,11 +26,16 @@ class GameAccountController extends Controller
             'password' => ['required', 'string', 'min:4', 'max:100'],
             'save' => ['nullable', 'array'],
             'saved_at' => ['nullable', 'integer', 'min:0'],
+            'email' => ['nullable', 'string', ...EmailController::RULES], // facultatif : pour retrouver son mot de passe
         ], [
             'pseudo.regex' => 'Pseudo : 3 à 16 lettres ou chiffres',
             'pseudo.unique' => 'Ce pseudo est déjà pris',
             'password.min' => 'Mot de passe : 4 caractères minimum',
-        ]);
+        ] + EmailController::MESSAGES);
+        $email = isset($data['email']) ? EmailCodes::normalize($data['email']) : null;
+        if ($email && EmailCodes::takenByOther($email, null)) {
+            return response()->json(['message' => 'Cet email est déjà relié à un autre compte.', 'errors' => ['email' => ['Cet email est déjà relié à un autre compte.']]], 422);
+        }
 
         $user = User::create([
             'pseudo' => $data['pseudo'],
@@ -40,8 +46,14 @@ class GameAccountController extends Controller
         if (! empty($data['save'])) {
             $user->gameSave()->create(['data' => $this->rawSave($request), 'saved_at' => $data['saved_at'] ?? 0]);
         }
+        // l'email est relié quand le joueur tape le code reçu (onglet Compte)
+        $mailError = $email ? EmailCodes::send($user, 'verify', $email) : null;
+        $res = $this->session($user, 201);
+        if ($mailError) {
+            $res->setData($res->getData(true) + ['email_error' => $mailError]);
+        }
 
-        return $this->session($user, 201);
+        return $res;
     }
 
     public function login(Request $request): JsonResponse
@@ -81,7 +93,15 @@ class GameAccountController extends Controller
             'root' => $user->isRoot(),
             'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
-        ]);
+        ] + self::emailInfo($user));
+    }
+
+    /** L'email confirmé du compte, et celui qui attend son code. */
+    public static function emailInfo(User $user): array
+    {
+        $pending = DB::table('email_codes')->where('user_id', $user->id)->where('purpose', 'verify')->where('expires_at', '>', now())->value('email');
+
+        return ['email' => $user->email_verified_at ? $user->email : null, 'email_pending' => $pending];
     }
 
     /** Message affiché à un joueur banni qui essaie de se connecter. */
@@ -147,7 +167,7 @@ class GameAccountController extends Controller
             'root' => $user->isRoot(),
             'save' => $this->decode($save?->data),
             'saved_at' => $save?->saved_at ?? 0,
-        ], $status);
+        ] + self::emailInfo($user), $status);
     }
 
     /**

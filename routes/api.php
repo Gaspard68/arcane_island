@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\LeaderboardController;
@@ -19,6 +20,8 @@ Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware(
 Route::middleware('throttle:auth')->group(function () {
     Route::post('/register', [GameAccountController::class, 'register']);
     Route::post('/login', [GameAccountController::class, 'login']);
+    Route::post('/password/forgot', [EmailController::class, 'forgot'])->middleware('throttle:mail'); // mot de passe oublié : code par email
+    Route::post('/password/reset', [EmailController::class, 'reset']);
 });
 
 // Connexion WebSocket (Reverb) pour le jeu : désactivée si le serveur n'utilise pas Reverb.
@@ -39,6 +42,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/gifts/claim', [AdminController::class, 'claimGifts'])->middleware('throttle:save'); // argent envoyé par un admin
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
+    Route::post('/account/email', [EmailController::class, 'send'])->middleware('throttle:mail'); // relier un email (code envoyé)
+    Route::post('/account/email/verify', [EmailController::class, 'verify'])->middleware('throttle:account');
+    Route::delete('/account/email', [EmailController::class, 'remove'])->middleware('throttle:account');
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
     Route::get('/admin/guests', [AdminController::class, 'guests'])->middleware('throttle:admin'); // tableau des invités

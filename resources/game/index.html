@@ -191,6 +191,7 @@ body.voyaging #hud, body.voyaging .lbl, body.voyaging #envWarn{visibility:hidden
 .field{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:14px}
 .field input{height:48px;border:3px solid var(--ink);border-radius:12px;padding:0 12px;font-family:inherit;font-size:16px}
 #loginErr{color:#c22a3a;font-weight:600;min-height:20px;text-align:center}
+#loginCard [hidden]{display:none!important}
 #bigMap{position:fixed;inset:0;z-index:22;display:none;align-items:center;justify-content:center;background:rgba(29,35,64,.55);padding:12px}
 #bigMapCard{display:flex;flex-direction:column;gap:8px;padding:12px;width:min(940px,100%);height:min(100%,1000px);max-height:100%}
 #bigMapBox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
@@ -433,8 +434,24 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
     <div class="tabs"><button class="btn" id="tabLogin">Connexion</button><button class="btn off" id="tabReg">Créer un compte</button></div>
     <div class="field"><label for="lu">Pseudo</label><input id="lu" maxlength="16" autocomplete="username"></div>
     <div class="field"><label for="lp">Mot de passe</label><input id="lp" type="password" autocomplete="current-password"></div>
+    <div class="field" id="leBox" hidden><label for="le">Email <small style="font-weight:400">(facultatif : pour retrouver ton mot de passe si tu l’oublies)</small></label><input id="le" type="email" maxlength="120" autocomplete="email" placeholder="ton@email.fr"></div>
     <div id="loginErr"></div>
     <button class="btn" id="loginGo">Jouer</button>
+    <button class="btn alt" id="forgotGo" hidden style="min-height:40px;font-size:14px">Mot de passe oublié ?</button>
+    <div id="forgot" hidden style="display:none;flex-direction:column;gap:10px;border-top:3px dashed #d8d2f0;padding-top:12px">
+      <b style="text-align:center">🔑 Mot de passe oublié</b>
+      <small id="fgHelp" style="text-align:center">Entre ton pseudo (ou ton email) : on envoie un code à l’email relié à ton compte.</small>
+      <div class="field"><label for="fgLogin">Pseudo ou email</label><input id="fgLogin" maxlength="120" autocomplete="username" data-enter="#fgSend"></div>
+      <button class="btn green" id="fgSend">Recevoir un code par email</button>
+      <div id="fgStep2" hidden style="display:none;flex-direction:column;gap:10px">
+        <div class="field"><label for="fgCode">Code reçu (6 chiffres)</label><input id="fgCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-enter="#fgReset"></div>
+        <div class="field"><label for="fgPw">Nouveau mot de passe</label><input id="fgPw" type="password" autocomplete="new-password" placeholder="4 caractères minimum" data-enter="#fgReset"></div>
+        <div class="field"><label for="fgPw2">Confirmer le nouveau mot de passe</label><input id="fgPw2" type="password" autocomplete="new-password" data-enter="#fgReset"></div>
+        <button class="btn green" id="fgReset">Changer le mot de passe et jouer</button>
+      </div>
+      <div id="fgMsg" role="status" style="font-weight:600;min-height:18px;text-align:center"></div>
+      <button class="btn alt" id="fgBack" style="min-height:40px;font-size:14px">← Retour à la connexion</button>
+    </div>
     <button class="btn alt" id="guestGo">Jouer en invité</button>
     <p style="font-size:12px" id="loginNote">Les comptes et la progression sont enregistrés sur cet appareil.</p>
   </div>
@@ -1584,6 +1601,50 @@ function geditCancel() {
   if (!GEDIT || !confirm('Revenir sur ton compte sans renvoyer la partie ? Rien ne changera chez l’invité.')) return;
   try { localStorage.removeItem(GEDIT_KEY); } catch (e) {} running = false; GEDIT = null; location.reload();
 }
+// email du compte : relié (confirmé) ou en attente de son code
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = {email: null, pending: null, change: false, msg: '', ok: false, busy: false};
+function setEmailInfo(d) { EMAIL.email = (d && d.email) || null; EMAIL.pending = (d && d.email_pending) || null; EMAIL.change = false; EMAIL.msg = ''; }
+function emailAfterRegister(d) {
+  if (d.email_error) toast(`Compte créé, mais ${d.email_error.charAt(0).toLowerCase() + d.email_error.slice(1)} Tu pourras relier ton email dans Compte.`, '#ffc933');
+  else if (d.email_pending) { toast(`📧 Un code a été envoyé à ${d.email_pending} : tape-le dans Compte → Email pour le relier`, '#7ee0a1'); log(`📧 Code envoyé à ${d.email_pending} : ouvre Compte → Email et tape-le pour relier ton email.`, '#7ee0a1'); }
+}
+async function emailAct(a) {
+  if (EMAIL.busy) return;
+  const v = id => (($(id) || {}).value || '').trim(), say = (t, ok) => { EMAIL.msg = t; EMAIL.ok = !!ok; if (panelOpen === 'account') renderPanel(); };
+  let r;
+  EMAIL.busy = true;
+  try {
+    if (a === 'emsend' || a === 'emresend') {
+      const em = a === 'emresend' ? EMAIL.pending : v('#emNew');
+      if (!em) return say('Entre ton adresse email'); if (!EMAIL_RE.test(em)) return say('Adresse email invalide');
+      r = await api('POST', '/account/email', {email: em});
+      if (r.ok) { EMAIL.pending = r.data.pending; EMAIL.change = false; return say(`Code envoyé à ${r.data.pending} ✓ Regarde tes emails (et les spams).`, true); }
+    } else if (a === 'emverify') {
+      const code = v('#emCode'); if (!/^\d{6}$/.test(code)) return say('Le code a 6 chiffres');
+      r = await api('POST', '/account/email/verify', {code});
+      if (r.ok) { EMAIL.email = r.data.email; EMAIL.pending = null; toast('📧 Email relié ✓', '#7ee0a1'); return say('Email relié ✓ Si tu oublies ton mot de passe, clique « Mot de passe oublié ? » sur l’écran de connexion.', true); }
+    } else if (a === 'emremove') {
+      const pw = v('#emPw'); if (!pw) return say('Entre ton mot de passe pour enlever ton email');
+      r = await api('DELETE', '/account/email', {password: pw});
+      if (r.ok) { EMAIL.email = null; EMAIL.pending = null; EMAIL.change = false; return say('Email enlevé.', true); }
+    }
+    say(r.status === 429 && !r.data.message ? 'Trop de demandes : attends un peu.' : apiError(r.data));
+  } catch (e) { say('Impossible de joindre le serveur. Réessaie.'); }
+  finally { EMAIL.busy = false; }
+}
+function emailHtml() {
+  const msg = EMAIL.msg ? `<div role="status" style="font-weight:600;color:${EMAIL.ok ? '#1f8a4c' : '#c22a3a'}">${esc(EMAIL.msg)}</div>` : '';
+  let h = `<div class="item" style="background:#eaf6ff;border-width:3px"><b>📧 Email</b><small>Relie un email à ton compte : si tu oublies ton mot de passe, tu reçois un code pour en choisir un nouveau (« Mot de passe oublié ? » sur l’écran de connexion). Il ne sert à rien d’autre et n’est montré à personne.</small>`;
+  if (EMAIL.email && !EMAIL.change) h += `<small>Email relié : <b>${esc(EMAIL.email)}</b> ✓</small><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="emchange">Changer d’email</button></div>`;
+  if (EMAIL.pending) h += `<small>Code envoyé à <b>${esc(EMAIL.pending)}</b>. Tape-le ici (il marche 15 minutes) :</small>
+    <div class="field"><label for="emCode">Code reçu (6 chiffres)</label><input id="emCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-enter="#emVerify"></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn green" id="emVerify" data-act="emverify">Valider le code</button><button class="btn alt" data-act="emresend">Renvoyer le code</button></div>`;
+  if (!EMAIL.email || EMAIL.change) h += `<div class="field"><label for="emNew">${EMAIL.email ? 'Nouvel email' : EMAIL.pending ? 'Ou une autre adresse' : 'Ton email'}</label><input id="emNew" type="email" maxlength="120" autocomplete="email" placeholder="ton@email.fr" data-enter="#emSend"></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ${EMAIL.pending ? 'alt' : 'green'}" id="emSend" data-act="emsend">Recevoir un code</button>${EMAIL.change ? '<button class="btn alt" data-act="emchangeno">Annuler</button>' : ''}</div>`;
+  if (EMAIL.email) h += `<details><summary style="cursor:pointer;font-size:13px">Enlever mon email</summary><div class="field" style="margin-top:6px"><label for="emPw">Mot de passe (pour confirmer)</label><input id="emPw" type="password" autocomplete="current-password" data-enter="#emRemove"></div><button class="btn red" id="emRemove" data-act="emremove" style="align-self:flex-start;margin-top:6px">Enlever mon email</button></details>`;
+  return h + msg + `</div>`;
+}
 function setSession(token, pseudo) { session = token ? {token, pseudo} : null; if (session) saveJSON(SESSION_KEY, session); else try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 // garde la plus récente entre la sauvegarde du serveur et la copie de cet appareil
 function newestSave(serverSave, serverT, pseudo) {
@@ -1624,16 +1685,16 @@ async function checkNewerElsewhere() {
   } catch (e) {} finally { SYNC.checking = false; }
 }
 window.addEventListener('pagehide', () => { if (online && SYNC.dirty) syncNow(false, true); });
-async function onlineLogin(u, p, register) {
+async function onlineLogin(u, p, register, email) {
   const btn = $('#loginGo'), label = btn.textContent; btn.disabled = true; btn.textContent = register ? 'Création du compte…' : 'Connexion…';
   try {
     const legacy = loadJSON(ACC_KEY, {})[u], legacyOk = legacy && legacy.pass === hash(u + ':' + p);
-    let r = register ? await api('POST', '/register', {pseudo: u, password: p}) : await api('POST', '/login', {pseudo: u, password: p});
+    let r = register ? await api('POST', '/register', Object.assign({pseudo: u, password: p}, email ? {email} : {})) : await api('POST', '/login', {pseudo: u, password: p});
     let moved = false;
     // ancien compte créé sur cet appareil : on le transfère en ligne avec sa progression
     if (!register && r.status === 422 && r.data.known === false && legacyOk) { r = await api('POST', '/register', {pseudo: u, password: p, save: legacy.save, saved_at: Date.now()}); moved = r.ok; }
     if (!r.ok) return loginErr(apiError(r.data));
-    setSession(r.data.token, r.data.pseudo); setRole(r.data);
+    setSession(r.data.token, r.data.pseudo); setRole(r.data); setEmailInfo(r.data);
     const isNew = register && !moved; // 2.42 : tutoriel pour un tout nouveau compte
     if (register && !moved) try { localStorage.removeItem(cacheKey(r.data.pseudo)); } catch (e) {} // 2.75 : pseudo d'un compte supprimé : on ne reprend pas sa vieille partie
     let pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo);
@@ -1642,6 +1703,7 @@ async function onlineLogin(u, p, register) {
     if (isNew) { S.tutoPending = true; persist(); }
     if (pick.fromCache || !r.data.save) { persist(); syncNow(true); }
     if (moved) toast('Ton compte de cet appareil est maintenant en ligne ✓', '#7ee0a1');
+    emailAfterRegister(r.data);
   } catch (e) { loginErr('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.'); }
   finally { btn.disabled = false; btn.textContent = label; }
 }
@@ -1653,7 +1715,7 @@ async function autoLogin() {
     if (r.status === 401) { setSession(null); return false; }
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (!r.ok) throw new Error('serveur');
-    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); setRole(r.data); impBanner();
+    const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); setRole(r.data); setEmailInfo(r.data); impBanner();
     online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
     if (pick.fromCache) { persist(); syncNow(); }
     return true;
@@ -1665,13 +1727,13 @@ async function autoLogin() {
     return true;
   }
 }
-async function onlineConvertGuest(u, p) {
+async function onlineConvertGuest(u, p, email) {
   const err = t => { $('#cvErr').textContent = t; };
   try {
     S._t = Date.now();
-    const r = await api('POST', '/register', {pseudo: u, password: p, save: S, saved_at: S._t});
+    const r = await api('POST', '/register', Object.assign({pseudo: u, password: p, save: S, saved_at: S._t}, email ? {email} : {}));
     if (!r.ok) return err(apiError(r.data));
-    setSession(r.data.token, r.data.pseudo); online = true; account = r.data.pseudo; setTimeout(() => mpStart(), 0);
+    setSession(r.data.token, r.data.pseudo); setEmailInfo(r.data); emailAfterRegister(r.data); online = true; account = r.data.pseudo; setTimeout(() => mpStart(), 0);
     try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
     persist(); $('#pname').textContent = account; SYNC.lastOk = Date.now();
     log(`Compte créé : ${account}. Ta partie est sauvegardée en ligne.`, '#7ee0a1'); toast(`Bienvenue, ${account} ! Ta partie est en ligne`, '#7ee0a1');
@@ -10333,7 +10395,7 @@ function convertGuest() {
   if (!/^[\wÀ-ÿ-]{3,16}$/.test(u)) return err('Pseudo : 3 à 16 lettres ou chiffres');
   if (p1.length < 4) return err('Mot de passe : 4 caractères minimum');
   if (p1 !== p2) return err('Les deux mots de passe ne sont pas identiques');
-  if (ONLINE) return onlineConvertGuest(u, p1);
+  if (ONLINE) { const em = (($('#cvE') || {}).value || '').trim(); if (em && !EMAIL_RE.test(em)) return err('Adresse email invalide (ou laisse la case vide)'); return onlineConvertGuest(u, p1, em); }
   const a = loadJSON(ACC_KEY, {});
   if (a[u]) return err('Ce pseudo est déjà pris');
   a[u] = {pass: hash(u + ':' + p1), save: S}; saveJSON(ACC_KEY, a);
@@ -10703,12 +10765,14 @@ function renderPanel() {
       <div class="field"><label for="cvU">Pseudo</label><input id="cvU" maxlength="16" autocomplete="username" data-enter="#cvGo" placeholder="3 à 16 lettres ou chiffres"></div>
       <div class="field"><label for="cvP">Mot de passe</label><input id="cvP" type="password" autocomplete="new-password" data-enter="#cvGo" placeholder="4 caractères minimum"></div>
       <div class="field"><label for="cvP2">Confirmer le mot de passe</label><input id="cvP2" type="password" autocomplete="new-password" data-enter="#cvGo"></div>
+      ${ONLINE ? '<div class="field"><label for="cvE">Email (facultatif : pour retrouver ton mot de passe)</label><input id="cvE" type="email" maxlength="120" autocomplete="email" data-enter="#cvGo" placeholder="ton@email.fr"></div>' : ''}
       <div id="cvErr" style="color:#c22a3a;font-weight:600;min-height:18px"></div>
       <button class="btn green" id="cvGo" data-act="convert" style="min-height:48px">Créer mon compte avec cette partie</button></div>`;
     h += `<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres 4K plus larges, soleil qui tourne avec lumière dorée, eau qui reflète le ciel, herbe deux fois plus dense qui bouge au vent, ombres de contact sous les personnages, brume de profondeur. « Élevés » : ombres fines, herbe dense, vagues fluides. « Normaux » : plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', 'Ultra (réalisme)'], ['haute', 'Élevés'], ['normal', 'Normaux']].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += `<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? 'Le pseudo et le mot de passe sont gardés.' : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += `<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
     if (online && account && IS_ADMIN && !IS_ROOT) h += `<div class="item" style="background:#fff7d6"><b>${IS_OWNER ? '👑 Tu es roi' : '🛡️ Tu es admin du jeu'}</b><small>${IS_OWNER ? 'Gaspard t’a donné tous ses pouvoirs : panneau d’administration complet, tableau des comptes, commandes test.' : 'Tu as accès au tableau des comptes et aux commandes test.'} Tu peux y renoncer à tout moment pour redevenir un joueur normal (seul Gaspard pourra te les redonner).</small><button class="btn red" data-act="abdicate" style="align-self:flex-start">Abandonner mes pouvoirs</button></div>`;
+    if (online && account) h += emailHtml();
     if (online && account) h += `<div class="item"><b>Changer de pseudo</b><small>Ton pseudo actuel : <b>${esc(account)}</b>. Ta partie, tes amis et tes objets te suivent. Tu te reconnecteras ensuite avec le nouveau pseudo.</small>
       <div class="field"><label for="psNew">Nouveau pseudo</label><input id="psNew" maxlength="16" autocomplete="off" autocapitalize="off" data-enter="#psGo" placeholder="3 à 16 lettres ou chiffres"></div>
       <div class="field"><label for="psPw">Mot de passe (pour confirmer)</label><input id="psPw" type="password" autocomplete="current-password" data-enter="#psGo"></div>
@@ -10815,6 +10879,8 @@ function panelAct(b) {
   else if (a === 'delno') { delAsk = false; renderPanel(); return; }
   else if (a === 'delacc') { deleteAccount(); return; }
   else if (a === 'chpw') { changePassword(); return; }
+  else if (a === 'emsend' || a === 'emresend' || a === 'emverify' || a === 'emremove') { emailAct(a); return; }
+  else if (a === 'emchange' || a === 'emchangeno') { EMAIL.change = a === 'emchange'; EMAIL.msg = ''; renderPanel(); return; }
   else if (a === 'chpseudo') { changePseudo(); return; }
   else if (['frreq', 'frsug', 'fradd', 'fracc', 'frdel', 'frjoin', 'fraccall', 'frdelall'].includes(a)) { mpFriendAct(a, b); return; }
   else if (a === 'mkall') { MKT.seller = null; renderPanel(); return; }
@@ -12081,14 +12147,58 @@ setTimeout(async function resumeAfterUpdate() {
    CONNEXION / DÉMARRAGE
    ========================================================= */
 let loginMode = 'login';
-function setTab(m) { loginMode = m; $('#tabLogin').classList.toggle('off', m !== 'login'); $('#tabReg').classList.toggle('off', m !== 'register'); $('#loginGo').textContent = m === 'login' ? 'Jouer' : 'Créer le compte et jouer'; $('#loginErr').textContent = ''; $('#lp').autocomplete = m === 'login' ? 'current-password' : 'new-password'; }
+function setTab(m) { loginMode = m; $('#tabLogin').classList.toggle('off', m !== 'login'); $('#tabReg').classList.toggle('off', m !== 'register'); $('#loginGo').textContent = m === 'login' ? 'Jouer' : 'Créer le compte et jouer'; $('#loginErr').textContent = ''; $('#lp').autocomplete = m === 'login' ? 'current-password' : 'new-password'; $('#leBox').hidden = !(ONLINE && m === 'register'); $('#forgotGo').hidden = !(ONLINE && m === 'login'); forgotShow(false); }
+// mot de passe oublié : un code est envoyé à l'email relié au compte
+function forgotShow(on) {
+  const f = $('#forgot'); f.hidden = !on; f.style.display = on ? 'flex' : 'none';
+  ['#lu', '#lp', '#loginGo', '#guestGo', '#tabLogin', '#tabReg'].forEach(id => { const e = $(id), box = e.closest('.field') || e; if (id === '#tabLogin' || id === '#tabReg') box.parentElement.style.display = on ? 'none' : ''; else box.style.display = on ? 'none' : ''; });
+  $('#forgotGo').hidden = on || !(ONLINE && loginMode === 'login'); $('#loginErr').textContent = '';
+  if (on) { $('#fgStep2').hidden = true; $('#fgStep2').style.display = 'none'; $('#fgMsg').textContent = ''; $('#fgLogin').value = $('#lu').value.trim(); setTimeout(() => $('#fgLogin').focus(), 0); }
+}
+function fgMsg(t, ok) { const e = $('#fgMsg'); e.textContent = t; e.style.color = ok ? '#1f8a4c' : '#c22a3a'; }
+async function forgotSend() {
+  const login = $('#fgLogin').value.trim(), b = $('#fgSend'); if (!login) return fgMsg('Entre ton pseudo ou ton email');
+  b.disabled = true;
+  try {
+    const r = await api('POST', '/password/forgot', {login});
+    if (!r.ok) return fgMsg(r.status === 429 && !r.data.message ? 'Trop de demandes : attends un peu.' : apiError(r.data));
+    $('#fgStep2').hidden = false; $('#fgStep2').style.display = 'flex'; $('#fgSend').textContent = 'Renvoyer un code';
+    fgMsg(r.data.sent_to ? `Code envoyé à ${r.data.sent_to} ✓ (regarde aussi dans les spams)` : 'Si cet email est relié à un compte, un code vient d’y être envoyé.', true);
+    setTimeout(() => $('#fgCode').focus(), 0);
+  } catch (e) { fgMsg('Impossible de joindre le serveur. Réessaie.'); }
+  finally { b.disabled = false; }
+}
+async function forgotReset() {
+  const login = $('#fgLogin').value.trim(), code = $('#fgCode').value.trim(), p1 = $('#fgPw').value, p2 = $('#fgPw2').value, b = $('#fgReset');
+  if (!/^\d{6}$/.test(code)) return fgMsg('Le code a 6 chiffres');
+  if (p1.length < 4) return fgMsg('Nouveau mot de passe : 4 caractères minimum');
+  if (p1 !== p2) return fgMsg('Les deux mots de passe ne sont pas pareils');
+  b.disabled = true;
+  try {
+    const r = await api('POST', '/password/reset', {login, code, password: p1});
+    if (!r.ok) return fgMsg(apiError(r.data));
+    fgMsg('Mot de passe changé ✓', true); forgotShow(false); setTab('login');
+    $('#lu').value = r.data.pseudo; $('#lp').value = p1; ['#fgCode', '#fgPw', '#fgPw2'].forEach(id => { $(id).value = ''; });
+    onlineLogin(r.data.pseudo, p1, false);
+  } catch (e) { fgMsg('Impossible de joindre le serveur. Réessaie.'); }
+  finally { b.disabled = false; }
+}
+$('#forgotGo').onclick = () => forgotShow(true); $('#fgBack').onclick = () => forgotShow(false);
+$('#fgSend').onclick = forgotSend; $('#fgReset').onclick = forgotReset;
+['#fgLogin', '#fgCode', '#fgPw', '#fgPw2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $(id === '#fgLogin' ? '#fgSend' : '#fgReset').click(); }));
 $('#tabLogin').onclick = () => setTab('login'); $('#tabReg').onclick = () => setTab('register');
+setTimeout(() => setTab(loginMode), 0); // email et « mot de passe oublié » seulement avec les comptes en ligne
 function loginErr(t) { $('#loginErr').textContent = t; }
 $('#loginGo').onclick = () => {
   const u = $('#lu').value.trim(), p = $('#lp').value;
   if (!u || !p) return loginErr('Pseudo et mot de passe requis');
   if (!/^[\wÀ-ÿ-]{3,16}$/.test(u)) return loginErr('Pseudo : 3 à 16 lettres ou chiffres');
-  if (ONLINE) { if (loginMode === 'register' && p.length < 4) return loginErr('Mot de passe : 4 caractères minimum'); return onlineLogin(u, p, loginMode === 'register'); }
+  if (ONLINE) {
+    if (loginMode === 'register' && p.length < 4) return loginErr('Mot de passe : 4 caractères minimum');
+    const em = loginMode === 'register' ? $('#le').value.trim() : '';
+    if (em && !EMAIL_RE.test(em)) return loginErr('Adresse email invalide (ou laisse la case vide)');
+    return onlineLogin(u, p, loginMode === 'register', em);
+  }
   const a = loadJSON(ACC_KEY, {});
   if (loginMode === 'register') {
     if (a[u]) return loginErr('Ce pseudo est déjà pris');
