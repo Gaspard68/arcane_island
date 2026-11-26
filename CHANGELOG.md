@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.157.1](https://github.com/greggythefly/arcane_island/compare/v2.157.0...v2.157.1) (2026-11-26)
+
+### Corrections
+
+* les « commandes test » s'appellent maintenant « commandes admins » ([016b3b2](https://github.com/greggythefly/arcane_island/commit/016b3b2ffb8e16a3fc563c36546c8bb68c72ea9d))
+
 ## [2.157.0](https://github.com/greggythefly/arcane_island/compare/v2.156.0...v2.157.0) (2026-11-26)
 
 ### Nouveautés
