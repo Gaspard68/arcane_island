@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.147.3](https://github.com/greggythefly/arcane_island/compare/v2.147.2...v2.147.3) (2026-11-26)
+
+### Corrections
+
+* les animaux et monstres se promènent plus vite (75 % de leur vitesse au lieu de 40 %), plus loin et s'arrêtent moins longtemps ([e8fa288](https://github.com/greggythefly/arcane_island/commit/e8fa288ec0291bf30160699d2a39a878c3da90c9))
+
 ## [2.147.2](https://github.com/greggythefly/arcane_island/compare/v2.147.1...v2.147.2) (2026-11-26)
 
 ### Corrections
