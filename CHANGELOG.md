@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.80.0](https://github.com/greggythefly/arcane_island/compare/v2.79.0...v2.80.0) (2026-11-26)
+
+### Nouveautés
+
+* météo sous l'eau et dans l'espace, neige qui s'accumule, flaques et bruitages ([b4a224a](https://github.com/greggythefly/arcane_island/commit/b4a224a3a0a63ddb12e9cd224f2d9e1e1dc4bd3f))
+
 ## [2.79.0](https://github.com/greggythefly/arcane_island/compare/v2.78.0...v2.79.0) (2026-11-26)
 
 ### Nouveautés
