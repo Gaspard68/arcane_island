@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.85.0](https://github.com/greggythefly/arcane_island/compare/v2.84.1...v2.85.0) (2026-11-26)
+
+### Nouveautés
+
+* météo automatique de saison, feuilles mortes, pétales et lucioles ([13339fb](https://github.com/greggythefly/arcane_island/commit/13339fbcc606e814dd2ed146726a1efe91f748e0))
+
 ## [2.84.1](https://github.com/greggythefly/arcane_island/compare/v2.84.0...v2.84.1) (2026-11-26)
 
 ### Corrections
