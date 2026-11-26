@@ -11186,7 +11186,7 @@ function gainXp(x) {
 }
 function mineOre(o) {
   sfx('mine', 0.05);
-  o.hits++; o.g.position.y = 0.15; setTimeout(() => o.g.position.y = 0, 90);
+  o.hits++; const y0 = o.y0 != null ? o.y0 : (o.y0 = o.g.position.y); o.g.position.y = y0 + 0.15; setTimeout(() => { o.g.position.y = y0; }, 90) /* 2.144 : il revient à la hauteur du sol (avant : 0, donc sous le sol avec le relief) */;
   const need = oreHits(o.ore);
   if (o.hits < need) dmgNum(o.pos, `${o.hits} / ${need}`, '#cfd6e6', 1.6);
   if (o.hits >= need) {
@@ -12407,7 +12407,7 @@ function fishCast() {
   bob.position.set(px, FISH.y, pz); worldGroup.add(bob); bob.userData.noRelief = true;
   const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), line = new THREE.Line(lg, new THREE.LineBasicMaterial({color: 0xf4f4f4})); worldGroup.add(line);
   Object.assign(FISH, {st: 'wait', t: 0, wait: 2 + Math.random() * 5, bob, line, x: px, z: pz, px: player.pos.x, pz: player.pos.z, game: null});
-  player.atkCd = 0.5; sfx('swish', 0.25); wxRipple(px, FISH.y + 0.02, pz); return true;
+  player.atkCd = 0.5; sfx('cast', 0.25); setTimeout(() => sfx('splash', 0.2), 380); wxRipple(px, FISH.y + 0.02, pz); return true;
 }
 function fishStop(msg, col) {
   [FISH.bob, FISH.line].forEach(o => { if (o && o.parent) o.parent.remove(o); }); if (FISH.line) FISH.line.geometry.dispose();
@@ -12433,7 +12433,7 @@ function fishPress() {
   if (FISH.st !== 'game' || FISH.t < 0.35) return; // on ignore le clic maintenu du lancer
   const G = FISH.game, c = G.cur, ok = c >= G.at && c <= G.at + G.zone, perfect = ok && Math.abs(c - (G.at + G.zone / 2)) <= 0.025; player.atkCd = 0.6;
   if (!ok) { fishStop('Raté ! Le poisson s’est échappé', '#ff9a8b'); sfx('splash', 0.2); return; }
-  fishCatch(G.k, perfect, G.gold); fishStop();
+  sfx('reel', 0.2); fishCatch(G.k, perfect, G.gold); fishStop();
 }
 function fishCatch(k, perfect, gold) {
   const F = FISH_DB[k], R = FISH_RAR[F.rar], [w0, w1] = R[5], kg = Math.round((w0 + Math.random() * (w1 - w0)) * (perfect ? 1.5 : 1) * (gold ? 2 : 1) * 10) / 10;
@@ -12565,7 +12565,7 @@ function goldify(g) {
 }
 function goldStart(e, slot) {
   e.gold = slot; const gf = goldify(e.g); e.goldFx = gf; e.matsBefore = e.mats; e.mats = gf.pairs.map(p2 => p2[2]).filter(m => m.emissive);
-  e.maxHp *= 2; e.hp = e.maxHp; updateEnemyLabel(e); sfx('level', 0.3);
+  e.maxHp *= 2; e.hp = e.maxHp; updateEnemyLabel(e); sfx('sparkle', 0.3);
   toast(`✨ Un ${e.def.name} doré est apparu dans ${W.name} ! Bats-le avant qu’il s’enfuie (2 min)`, '#ffd84a');
 }
 function goldEnd(e, fled) {
@@ -14682,7 +14682,11 @@ function noise(dur, o) {
   src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
 }
 /* ---------- bruitages ---------- */
+const vr = (f, p) => f * (1 + (Math.random() * 2 - 1) * (p == null ? 0.06 : p)); // 2.144 : petite variation pour éviter les sons trop répétitifs
 const SFX = {
+  cast: () => { noise(0.35, {freq: 1600, slide: 4200, q: 1.2, vol: 0.12, attack: 0.04}); tone(1800, 0.3, {type: 'triangle', slide: 900, vol: 0.03, at: 0.05}); },
+  reel: () => { for (let i = 0; i < 8; i++) noise(0.02, {freq: 3000, q: 8, vol: 0.05, at: i * 0.04}); },
+  sparkle: () => { for (let i = 0; i < 9; i++) tone(1500 + Math.random() * 2600, 0.18, {at: i * 0.06, vol: 0.04, rev: 0.7}); tone(523, 0.8, {type: 'triangle', vol: 0.05, rev: 0.7}); },
   thunder: () => { noise(2.6, {type: 'lowpass', freq: 520, slide: 70, q: 0.7, vol: 0.55, attack: 0.03, rev: 0.6}); tone(46, 1.8, {slide: 30, vol: 0.18, attack: 0.05}); noise(0.5, {freq: 1400, slide: 300, q: 0.6, vol: 0.18, at: 0.02}); },
   tornado: () => { noise(2.8, {type: 'lowpass', freq: 380, slide: 520, q: 0.8, vol: 0.16, attack: 0.6}); noise(2.4, {freq: 900, slide: 1400, q: 3, vol: 0.05, attack: 0.8}); },
   sandHiss: () => noise(2.4, {freq: 3800, slide: 2600, q: 0.7, vol: 0.05, attack: 0.7}),
@@ -14701,25 +14705,25 @@ const SFX = {
   crackle: () => { for (let i = 0; i < 6; i++) noise(0.04, {freq: 3800 + Math.random() * 3500, q: 3, vol: 0.05, at: Math.random() * 0.7}); },
   solarHum: () => tone(110, 2.6, {type: 'sawtooth', vol: 0.022, filter: 520, attack: 0.9, detune: Math.random() * 20}),
   twinkle: () => { tone(1800 + Math.random() * 800, 0.25, {slide: 900, vol: 0.025, rev: 0.6}); },
-  swing: () => noise(0.18, {freq: 900, slide: 2800, q: 1.3, vol: 0.28}),
-  heavy: () => { noise(0.3, {freq: 450, slide: 1600, q: 1, vol: 0.34}); tone(90, 0.2, {slide: 60, vol: 0.12, at: 0.1}); },
-  bow: () => { tone(420, 0.2, {type: 'triangle', slide: 170, vol: 0.25}); noise(0.12, {freq: 3200, q: 2, vol: 0.12}); },
+  swing: () => { const f = vr(1000); noise(0.2, {freq: f, slide: f * 3.4, q: 1.6, vol: 0.22, attack: 0.02}); noise(0.14, {type: 'highpass', freq: 3800, vol: 0.05, at: 0.04}); },
+  heavy: () => { noise(0.34, {freq: vr(420), slide: 1500, q: 1.1, vol: 0.3, attack: 0.03}); tone(vr(95), 0.26, {slide: 48, vol: 0.16, at: 0.09}); noise(0.12, {type: 'lowpass', freq: 300, vol: 0.12, at: 0.1}); },
+  bow: () => { tone(vr(460), 0.16, {type: 'triangle', slide: 160, vol: 0.2}); tone(vr(920), 0.08, {type: 'triangle', slide: 300, vol: 0.06}); noise(0.18, {freq: 3600, slide: 1800, q: 2, vol: 0.1, at: 0.02}); },
   gun: () => { noise(0.14, {type: 'lowpass', freq: 3000, slide: 400, vol: 0.5}); tone(130, 0.16, {slide: 45, vol: 0.4}); },
   magic: () => [0, 1, 2, 3].forEach(i => tone(660 * Math.pow(1.26, i), 0.28, {at: i * 0.045, vol: 0.12, rev: 0.7})),
   book: () => { tone(110, 0.7, {type: 'sawtooth', slide: 55, vol: 0.2, filter: 700}); [0, 1, 2].forEach(i => tone(440 * (i + 2), 0.45, {at: i * 0.06, vol: 0.07, rev: 0.9})); },
-  hit: () => { tone(190, 0.12, {type: 'square', slide: 70, vol: 0.16, filter: 900}); noise(0.06, {type: 'highpass', freq: 1500, vol: 0.14}); },
-  kill: () => { tone(520, 0.12, {type: 'square', slide: 950, vol: 0.11, filter: 3000}); tone(300, 0.32, {type: 'triangle', slide: 80, at: 0.05, vol: 0.2}); noise(0.22, {freq: 600, vol: 0.12, at: 0.03}); },
-  hurt: () => tone(230, 0.18, {type: 'square', slide: 110, vol: 0.15, filter: 1200}),
-  die: () => [523, 440, 349, 262].forEach((f, i) => tone(f, 0.45, {type: 'triangle', at: i * 0.2, vol: 0.2, rev: 0.5})),
-  level: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i === 4 ? 0.7 : 0.18, {type: 'square', at: i * 0.08, vol: 0.11, filter: 3200, rev: 0.4})),
-  coin: () => { tone(988, 0.08, {type: 'square', vol: 0.09, filter: 4500}); tone(1319, 0.28, {type: 'square', at: 0.07, vol: 0.09, filter: 4500}); },
+  hit: () => { const f = vr(170, 0.12); tone(f, 0.14, {type: 'triangle', slide: f * 0.45, vol: 0.2}); noise(0.05, {type: 'highpass', freq: 2200, vol: 0.12}); noise(0.12, {type: 'lowpass', freq: 650, slide: 220, vol: 0.16, at: 0.005}); tone(vr(60), 0.12, {slide: 40, vol: 0.12}); },
+  kill: () => { noise(0.3, {type: 'lowpass', freq: 900, slide: 120, vol: 0.2}); tone(vr(260), 0.35, {type: 'triangle', slide: 70, vol: 0.18, at: 0.02}); [1047, 1319, 1568].forEach((f2, i) => tone(f2, 0.16, {type: 'sine', at: 0.08 + i * 0.05, vol: 0.05, rev: 0.4})); },
+  hurt: () => { tone(vr(240, 0.1), 0.16, {type: 'sawtooth', slide: 120, vol: 0.09, filter: 900}); noise(0.12, {type: 'lowpass', freq: 500, slide: 150, vol: 0.15}); },
+  die: () => { [523, 440, 349, 262].forEach((f, i) => tone(f, 0.5, {type: 'triangle', at: i * 0.22, vol: 0.18, rev: 0.6})); noise(0.9, {type: 'lowpass', freq: 400, slide: 80, vol: 0.1, attack: 0.2}); },
+  level: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, {type: 'square', at: i * 0.08, vol: 0.08, filter: 3000, rev: 0.4})); [1047, 1319, 1568].forEach(f => tone(f, 0.9, {type: 'triangle', at: 0.34, vol: 0.07, rev: 0.6})); for (let i = 0; i < 6; i++) tone(2000 + Math.random() * 2500, 0.12, {at: 0.4 + i * 0.07, vol: 0.025, rev: 0.6}); },
+  coin: () => { tone(vr(988, 0.02), 0.07, {type: 'square', vol: 0.07, filter: 5000}); tone(vr(1319, 0.02), 0.32, {type: 'square', at: 0.06, vol: 0.07, filter: 5000, rev: 0.3}); tone(2637, 0.2, {at: 0.06, vol: 0.02}); },
   spend: () => { tone(660, 0.07, {type: 'triangle', vol: 0.12}); tone(440, 0.16, {type: 'triangle', at: 0.06, vol: 0.12}); },
-  mine: () => { tone(1700 + Math.random() * 500, 0.13, {type: 'triangle', vol: 0.15}); tone(2700, 0.08, {vol: 0.07}); noise(0.05, {type: 'highpass', freq: 3000, vol: 0.12}); },
-  chop: () => { noise(0.1, {freq: 700, q: 3, vol: 0.38}); tone(150, 0.1, {slide: 90, vol: 0.25}); },
-  crack: () => { noise(0.4, {type: 'lowpass', freq: 1400, slide: 180, vol: 0.38}); tone(80, 0.35, {slide: 40, vol: 0.2}); },
-  tame: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.35, {at: i * 0.09, vol: 0.12, rev: 0.7})),
+  mine: () => { const f = vr(1800, 0.15); tone(f, 0.16, {type: 'triangle', vol: 0.13}); tone(f * 2.76, 0.1, {vol: 0.05}); tone(f * 0.5, 0.08, {type: 'square', vol: 0.03, filter: 2000}); noise(0.05, {type: 'highpass', freq: 3200, vol: 0.12}); for (let i = 0; i < 3; i++) noise(0.03, {freq: 2500 + Math.random() * 2500, q: 6, vol: 0.04, at: 0.05 + Math.random() * 0.12}); },
+  chop: () => { noise(0.09, {freq: vr(650, 0.12), q: 4, vol: 0.32}); tone(vr(170, 0.1), 0.12, {type: 'triangle', slide: 95, vol: 0.22}); noise(0.16, {type: 'lowpass', freq: 380, vol: 0.1, at: 0.01}); },
+  crack: () => { noise(0.5, {type: 'lowpass', freq: 1600, slide: 150, vol: 0.34}); tone(vr(85), 0.4, {slide: 38, vol: 0.2}); for (let i = 0; i < 4; i++) noise(0.04, {freq: 1200 + Math.random() * 1500, q: 4, vol: 0.06, at: 0.05 + i * 0.06}); },
+  tame: () => { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.4, {type: 'triangle', at: i * 0.09, vol: 0.1, rev: 0.7})); [1568, 1976].forEach((f, i) => tone(f, 0.6, {at: 0.4 + i * 0.1, vol: 0.04, rev: 0.8})); },
   special: () => { noise(0.55, {freq: 300, slide: 3200, q: 0.8, vol: 0.36}); tone(80, 0.65, {type: 'sawtooth', slide: 38, vol: 0.24, filter: 420, at: 0.15}); },
-  potion: () => [0, 1, 2, 3].forEach(i => tone(300 + i * 120, 0.08, {at: i * 0.07, slide: 520 + i * 140, vol: 0.12})),
+  potion: () => { for (let i = 0; i < 4; i++) tone(260 + i * 110 + Math.random() * 40, 0.1, {at: i * 0.08, slide: 600 + i * 150, vol: 0.1}); tone(880, 0.4, {type: 'triangle', at: 0.34, vol: 0.06, rev: 0.6}); },
   portal: () => { noise(1.2, {freq: 400, slide: 4200, q: 2, vol: 0.24, rev: 0.5}); [0, 1, 2, 3, 4].forEach(i => tone(440 * Math.pow(1.5, i % 3) * (1 + i * 0.1), 0.6, {at: 0.15 * i, vol: 0.06, rev: 0.8})); },
   flash: () => { noise(0.7, {type: 'highpass', freq: 2200, vol: 0.2, rev: 0.8}); tone(1760, 0.6, {vol: 0.08, rev: 0.9}); },
   horn: () => { tone(98, 1.5, {type: 'sawtooth', vol: 0.22, filter: 520, attack: 0.15, rev: 0.4}); tone(147, 1.5, {type: 'sawtooth', vol: 0.12, filter: 520, attack: 0.15}); },
@@ -14728,20 +14732,20 @@ const SFX = {
   rocket: () => { noise(2.2, {type: 'lowpass', freq: 180, slide: 1600, vol: 0.42, attack: 0.3}); tone(55, 2, {type: 'sawtooth', vol: 0.12, filter: 200, attack: 0.3}); },
   splash: () => noise(0.5, {type: 'lowpass', freq: 2600, slide: 300, vol: 0.3}),
   bubbles: () => { for (let i = 0; i < 6; i++) tone(400 + Math.random() * 600, 0.06, {at: i * 0.07, slide: 900 + Math.random() * 500, vol: 0.06}); },
-  swish: () => noise(0.25, {freq: 2000, slide: 5200, q: 1, vol: 0.18}),
+  swish: () => noise(0.28, {freq: vr(1900), slide: 5000, q: 1.1, vol: 0.16, attack: 0.03}),
   dock: () => { noise(0.28, {type: 'lowpass', freq: 420, vol: 0.26}); tone(90, 0.3, {vol: 0.18}); },
   click: () => tone(1250, 0.03, {type: 'square', vol: 0.045, filter: 3200}),
-  open: () => { tone(500, 0.06, {type: 'triangle', vol: 0.09}); tone(750, 0.09, {type: 'triangle', at: 0.04, vol: 0.09}); },
-  close: () => { tone(700, 0.06, {type: 'triangle', vol: 0.07}); tone(470, 0.09, {type: 'triangle', at: 0.04, vol: 0.07}); },
+  open: () => { tone(520, 0.06, {type: 'triangle', vol: 0.08}); tone(780, 0.1, {type: 'triangle', at: 0.04, vol: 0.08}); noise(0.06, {freq: 3000, q: 2, vol: 0.02}); },
+  close: () => { tone(700, 0.06, {type: 'triangle', vol: 0.06}); tone(470, 0.1, {type: 'triangle', at: 0.04, vol: 0.06}); },
   error: () => tone(160, 0.22, {type: 'square', vol: 0.11, filter: 800}),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.22, {type: 'square', at: i * 0.1, vol: 0.1, filter: 3500, rev: 0.3})),
   lose: () => [392, 370, 349, 330].forEach((f, i) => tone(f, 0.32, {type: 'triangle', at: i * 0.2, vol: 0.15})),
   mgstart: () => [392, 523, 659].forEach((f, i) => tone(f, 0.15, {type: 'square', at: i * 0.08, vol: 0.1, filter: 3000})),
-  mount: () => { tone(520, 0.5, {type: 'sawtooth', slide: 300, vol: 0.1, filter: 1500}); noise(0.3, {freq: 300, vol: 0.1, at: 0.1}); },
-  step: () => noise(0.05, {type: 'lowpass', freq: 520, vol: 0.07}),
+  mount: () => { tone(vr(480), 0.4, {type: 'sawtooth', slide: 300, vol: 0.07, filter: 1400}); noise(0.35, {type: 'lowpass', freq: 500, vol: 0.1, at: 0.08}); tone(140, 0.25, {slide: 90, vol: 0.1, at: 0.12}); },
+  step: () => { noise(0.06, {type: 'lowpass', freq: vr(560, 0.2), vol: 0.06}); noise(0.03, {freq: vr(2400, 0.2), q: 2, vol: 0.015, at: 0.01}); },
   stepWater: () => noise(0.09, {freq: 1300, vol: 0.06}),
-  item: () => [784, 988, 1175].forEach((f, i) => tone(f, 0.16, {type: 'triangle', at: i * 0.06, vol: 0.12, rev: 0.4})),
-  chest: () => tone(200, 0.32, {type: 'sawtooth', slide: 330, vol: 0.06, filter: 800})
+  item: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, {type: 'triangle', at: i * 0.055, vol: 0.1, rev: 0.45})); },
+  chest: () => { tone(vr(190), 0.3, {type: 'sawtooth', slide: 330, vol: 0.05, filter: 800}); noise(0.25, {freq: 600, slide: 1200, q: 3, vol: 0.05}); [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.25, {at: 0.22 + i * 0.06, vol: 0.05, rev: 0.5})); }
 };
 const sfxLast = {};
 function sfx(name, gap) {
