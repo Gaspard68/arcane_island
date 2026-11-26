@@ -2034,11 +2034,18 @@ const LOOK_REF = {
   mimique: {color: 0x7a4a26, accent: 0xd23a3a}, phenix: {color: 0xff5a1a}, centaure: {color: 0x86573a}, satyre: {color: 0x6e4a32},
   panthere: {color: 0x24242e}, chatgeant: {color: 0xe88a2a, motif: 'rayures'}, bison: {color: 0x4a3c34}, crocodile: {color: 0x55693a},
   requin: {color: 0x6f8aa8}, leviathan: {color: 0x2c384c}, lanterne: {color: 0x2c384c, lure: 0x5fb8ff}, pieuvre: {color: 0xb84a44}, kraken: {color: 0x2e3c6a},
-  crabe: {color: 0xe0602a}, abeille: {color: 0xf0b020, motif: 'rayures'}, scarabee: {color: 0x5a3c26}, coccinelle: {color: 0xd42a26, motif: 'taches'},
+  crabe: {color: 0xe0602a}, abeille: {color: 0xf0b020}, scarabee: {color: 0x5a3c26}, coccinelle: {color: 0xd42a26, motif: 'taches'},
   fourmi: {color: 0x8a3820}, fourmisoldat: {color: 0x8a3820}, reinefourmi: {color: 0x8a3820}, vampire: {color: 0x2a2228, accent: 0xc0202a},
   diablotin: {color: 0xb82a20}, libellule: {color: 0x4a9ab8}
 };
 Object.entries(LOOK_REF).forEach(([k, o]) => { if (ENEMIES[k]) Object.assign(ENEMIES[k], o); });
+/* 2.122 : monstres qui ressemblent aux dessins -> nouveau modèle 3D (voir les cas 'r_…' de makeCreatureHDBody) */
+const REF_SHAPE = {sanglier: 'r_boar', bison: 'r_buffalo', panthere: 'r_cat', chatgeant: 'r_cat', crocodile: 'r_croc', minotaure: 'r_brute', lougarou: 'r_brute',
+  golem: 'r_golem', golemglace: 'r_golem', golemsable: 'r_golem', golemcristal: 'r_golem', golemchoco: 'r_golem', golemor: 'r_golem', golemrose: 'r_golem', golempepite: 'r_golem', statue: 'r_golem', gardienjade: 'r_golem', seigneur: 'r_golem',
+  squelette: 'r_skel', squelettepirate: 'r_skel', zombie: 'r_zombie', sherifzombie: 'r_zombie', magenoir: 'r_robe', apprenti: 'r_robe', archimage: 'r_robe', liche: 'r_robe', vampire: 'r_robe',
+  diablotin: 'r_imp', centaure: 'r_centaur', satyre: 'r_satyr', abeille: 'r_bee', libellule: 'r_fly', libellulemare: 'r_fly', fourmi: 'r_ant', fourmisoldat: 'r_ant', reinefourmi: 'r_ant',
+  crabe: 'r_crab', requin: 'r_shark', lanterne: 'r_angler', leviathan: 'r_angler', mimique: 'r_chest'};
+function refShape(def) { if (!def || def.lowpoly) return null; return REF_SHAPE[enemyKeyOf(def.baseDef || def)] || null; }
 const SKIN_TEX = {};
 let SKIN_MOTIF = null, SKIN_MOTIF_C = null;
 function skinTexture(kind, color) {
@@ -2119,7 +2126,317 @@ function makeCreatureHDBody(def) {
   const glowEye = (par, x, y, z, r, colr) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({color: colr})); o.position.set(x, y, z); par.add(o); return o; };
   let anim = () => {};
   const blink = t => { const b = (t % 4.3) < 0.13; blinkers.forEach(l => { const r = l.userData.r; l.scale.y = b ? r : r * 0.05; l.position.y = b ? 0 : r * 0.8; }); };
-  switch (def.shape) {
+  switch (refShape(def) || def.shape) {
+    /* ===== 2.122 : nouveaux modèles 3D inspirés des dessins de monstres (REF_SHAPE) ===== */
+    case 'r_boar': case 'r_buffalo': case 'r_cat': {
+      const rs = refShape(def), cat = rs === 'r_cat', buf = rs === 'r_buffalo';
+      const L1 = cat ? 0.42 : buf ? 0.42 : 0.3, L2 = cat ? 0.4 : buf ? 0.38 : 0.28, TY = L1 + L2 + (cat ? 0.32 : buf ? 0.5 : 0.42);
+      const torso = piv(g, 0, TY, 0);
+      const body = ell(cat ? 0.32 : buf ? 0.55 : 0.5, cat ? 0.32 : buf ? 0.55 : 0.48, cat ? 0.9 : buf ? 0.85 : 0.78, M1, torso);
+      ell(cat ? 0.3 : buf ? 0.6 : 0.52, cat ? 0.33 : buf ? 0.62 : 0.55, cat ? 0.42 : 0.45, M1, torso, 0, cat ? 0.02 : 0.15, cat ? 0.42 : 0.38); // épaules
+      ell(cat ? 0.24 : 0.4, cat ? 0.2 : 0.3, cat ? 0.7 : 0.6, M3, torso, 0, cat ? -0.17 : -0.3, 0.05); // ventre
+      if (!cat) { const hump = ell(buf ? 0.5 : 0.42, buf ? 0.42 : 0.3, buf ? 0.45 : 0.4, buf ? M2 : M1, torso, 0, buf ? 0.5 : 0.36, 0.35); void hump; // bosse
+        for (let i = 0; i < (buf ? 0 : 14); i++) { const br = cone(0.05, 0.3 - Math.abs(i - 4) * 0.012, M2, torso, (i % 2 - 0.5) * 0.06, 0.62 - i * 0.025, 0.55 - i * 0.1); br.rotation.x = -0.6; } // crinière de soies
+        if (buf) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; ell(0.16, 0.2, 0.12, M2, torso, Math.cos(a) * 0.5, 0.1 + Math.sin(a) * 0.45, 0.7); } } // toison avant
+      const neck = piv(torso, 0, cat ? 0.12 : 0.1, cat ? 0.82 : 0.75);
+      const head = piv(neck, 0, cat ? 0.12 : -0.05, cat ? 0.25 : 0.25);
+      if (cat) { ell(0.25, 0.22, 0.24, M1, head); ell(0.14, 0.11, 0.14, M3, head, 0, -0.07, 0.2); ell(0.05, 0.035, 0.03, smat('wet', 0x2a1a1a, mats), head, 0, -0.03, 0.34);
+        const jaw = piv(head, 0, -0.12, 0.08); ell(0.13, 0.05, 0.16, M3, jaw, 0, -0.02, 0.1); P(new THREE.BoxGeometry(0.16, 0.03, 0.18), mouthM, jaw, 0, 0.02, 0.1);
+        [-1, 1].forEach(k => { cone(0.022, 0.1, toothM, head, k * 0.07, -0.15, 0.28).rotation.x = Math.PI; const ft = cone(0.02, 0.08, toothM, jaw, k * 0.06, 0.05, 0.2); void ft; });
+        [-1, 1].forEach(k => { const e = ell(0.07, 0.08, 0.04, M1, head, k * 0.16, 0.2, -0.05); e.rotation.z = -k * 0.4; ell(0.045, 0.05, 0.02, M2, head, k * 0.16, 0.2, -0.03).rotation.z = -k * 0.4; });
+        [-1, 1].forEach(k => { for (let w = 0; w < 3; w++) { const wh = cyl(0.004, 0.004, 0.34, smat('bone', 0xffffff, mats), head, k * 0.22, -0.06 + (w - 1) * 0.025, 0.22); wh.rotation.z = Math.PI / 2 + (w - 1) * 0.12 * k; } });
+        eyePair(head, 0.07, 0.19, 0.1, 0.045, 0x9fd84a, true, 0.3); head.userData.jaw = jaw; }
+      else { ell(buf ? 0.3 : 0.28, buf ? 0.34 : 0.3, buf ? 0.38 : 0.36, M1, head); const sn = ell(buf ? 0.2 : 0.16, buf ? 0.18 : 0.15, 0.24, buf ? M2 : M1, head, 0, -0.12, 0.36);
+        const disc = cyl(buf ? 0.16 : 0.13, buf ? 0.16 : 0.13, 0.06, smat('skin', buf ? 0x2a2224 : 0x8a5a50, mats), head, 0, -0.13, 0.6); disc.rotation.x = Math.PI / 2; void sn;
+        [-1, 1].forEach(k => ell(0.028, 0.04, 0.02, smat('wet', 0x101010, mats), head, k * 0.05, -0.12, 0.63));
+        if (buf) { const hD = smat('bone', 0x4a4440, mats); [-1, 1].forEach(k => { const b1 = cone(0.08, 0.42, hD, head, k * 0.42, 0.2, 0); b1.rotation.z = -k * (Math.PI / 2 + 0.25); const tip = cone(0.06, 0.3, hD, head, k * 0.66, 0.36, 0.02); tip.rotation.z = -k * 0.35; });
+          for (let i = 0; i < 6; i++) ell(0.08, 0.14, 0.08, M2, head, (i - 2.5) * 0.06, -0.38, 0.3); } // barbe
+        else [-1, 1].forEach(k => { const tk = P(new THREE.TorusGeometry(0.17, 0.035, 8, 12, Math.PI * 0.9), toothM, head, k * 0.14, -0.08, 0.5); tk.rotation.set(0, Math.PI / 2, Math.PI * 0.95); });
+        [-1, 1].forEach(k => { const ep = piv(head, k * 0.2, 0.25, -0.15); cone(0.07, 0.2, M1, ep, 0, 0.08, 0); ep.rotation.z = -k * 0.7; });
+        eyePair(head, 0.08, 0.27, 0.16, 0.04, buf ? 0x3a1a0a : 0x8a2a0a, false, 0.6); }
+      const hoof = !cat, paw = (kn, y, r) => { if (hoof) cyl(r * 1.05, r * 1.2, 0.1, smat('chitin', 0x1e1a18, mats), kn, 0, y - 0.03, 0); else { ell(r * 1.4, r * 0.6, r * 1.6, M1, kn, 0, y - 0.03, r * 0.5); [-1, 0, 1].forEach(f => { const cl = cone(r * 0.22, r * 0.55, clawM, kn, f * r * 0.55, y - 0.05, r * 1.9); cl.rotation.x = Math.PI / 2; }); } };
+      const lr = cat ? 0.085 : buf ? 0.13 : 0.11, bz = cat ? 0.9 : 0.8;
+      const front = [-1, 1].map(k => limb(torso, k * (cat ? 0.2 : 0.3), -0.1, bz * 0.55, lr, L1, L2, M1, (kn, y) => paw(kn, y, lr)));
+      const hind = [-1, 1].map(k => limb(torso, k * (cat ? 0.2 : 0.3), -0.1, -bz * 0.6, lr * 1.1, L1, L2, M1, (kn, y) => paw(kn, y, lr)));
+      const tail = []; let tp = torso; for (let i = 0; i < (cat ? 8 : 3); i++) { const p = piv(tp, 0, i ? 0 : 0.15, i ? -0.16 : -bz * 0.98); ell(cat ? 0.05 - i * 0.003 : 0.03, cat ? 0.05 - i * 0.003 : 0.03, 0.12, i === 7 && cat ? M2 : M1, p, 0, 0, -0.08); tail.push(p); tp = p; }
+      if (!cat) ell(0.06, 0.06, 0.1, M2, tail[2], 0, 0, -0.2);
+      g.userData.seat = TY + (buf ? 0.85 : cat ? 0.35 : 0.6);
+      anim = (t, mv) => { const f = mv ? (cat ? 9 : 8) : 0, s2 = Math.sin(t * f) * 0.6;
+        front.forEach((L, k) => { const ph = k ? -s2 : s2; L.hip.rotation.x = ph; L.knee.rotation.x = mv ? Math.max(0, ph) * 1.1 : 0; });
+        hind.forEach((L, k) => { const ph = k ? s2 : -s2; L.hip.rotation.x = ph; L.knee.rotation.x = mv ? -Math.max(0, -ph) * 0.9 : 0; });
+        torso.position.y = TY + (mv ? Math.abs(Math.sin(t * f)) * 0.05 : Math.sin(t * 2) * 0.012); body.scale.y = (cat ? 0.32 : buf ? 0.55 : 0.48) * (1 + Math.sin(t * 2.2) * 0.03);
+        head.rotation.x = (cat && mv ? 0.15 : 0) + Math.sin(t * (mv ? f : 1.3)) * 0.07; head.rotation.y = mv ? 0 : Math.sin(t * 0.6) * 0.35;
+        if (head.userData.jaw) head.userData.jaw.rotation.x = Math.max(0, Math.sin(t * 0.9)) * 0.45;
+        tail.forEach((p, i) => { p.rotation.y = Math.sin(t * 2.5 - i * 0.5) * (cat ? 0.25 : 0.4); p.rotation.x = i ? (cat ? 0.12 : 0.1) : (cat ? -0.5 : -1.1); });
+        blink(t); }; break;
+    }
+    case 'r_croc': {
+      const torso = piv(g, 0, 0.36, 0); const body = ell(0.42, 0.2, 0.9, M1, torso); ell(0.36, 0.14, 0.85, M3, torso, 0, -0.08, 0);
+      for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 9; i++) { const sc = cone(0.045, 0.12, M2, torso, (r2 - 1) * 0.14, 0.17 - Math.abs(r2 - 1) * 0.03, 0.75 - i * 0.18); sc.scale.z = 1.6; } // écailles du dos
+      const head = piv(torso, 0, 0.03, 0.9); ell(0.26, 0.14, 0.3, M1, head); const sn = ell(0.17, 0.08, 0.45, M1, head, 0, -0.02, 0.45); void sn;
+      const jaw = piv(head, 0, -0.07, 0.05); ell(0.17, 0.05, 0.6, M3, jaw, 0, -0.02, 0.35); P(new THREE.BoxGeometry(0.26, 0.02, 0.7), mouthM, jaw, 0, 0.02, 0.32);
+      [-1, 1].forEach(k => { for (let i = 0; i < 8; i++) { const tu = cone(0.018, 0.07, toothM, head, k * (0.13 - i * 0.008), -0.09, 0.15 + i * 0.08); tu.rotation.x = Math.PI; const tl = cone(0.016, 0.06, toothM, jaw, k * (0.12 - i * 0.007), 0.04, 0.15 + i * 0.08); void tl; } });
+      [-1, 1].forEach(k => { ell(0.07, 0.06, 0.07, M2, head, k * 0.12, 0.12, 0.02); });
+      eyePair(head, 0.15, 0.06, 0.12, 0.045, 0xd8c23a, true, 0.6); [-1, 1].forEach(k => ell(0.02, 0.015, 0.02, smat('wet', 0x101010, mats), head, k * 0.06, 0.06, 0.88));
+      const legs = [[0.32, 0.55], [-0.32, 0.55], [0.32, -0.55], [-0.32, -0.55]].map(([x0, z0]) => { const hip = piv(torso, x0, -0.04, z0); hip.rotation.z = Math.sign(x0) * 1.1; cyl(0.08, 0.07, 0.28, M1, hip, 0, -0.14, 0); const knee = piv(hip, 0, -0.28, 0); knee.rotation.z = -Math.sign(x0) * 1.2; cyl(0.065, 0.05, 0.22, M1, knee, 0, -0.11, 0); ell(0.08, 0.03, 0.12, M2, knee, 0, -0.24, 0.04); return {hip, knee, k: x0 > 0 ? 1 : -1, z: z0}; });
+      const tail = []; let tp = torso; for (let i = 0; i < 8; i++) { const p = piv(tp, 0, 0, i ? -0.24 : -0.85); const r = 0.26 - i * 0.03; ell(r, r * 0.55, 0.2, M1, p, 0, 0, -0.1); if (i < 7) { const sc = cone(0.04, 0.12, M2, p, 0, r * 0.55, -0.1); sc.scale.z = 1.6; } tail.push(p); tp = p; }
+      g.userData.seat = 0.75;
+      anim = (t, mv) => { const f = mv ? 8 : 0; legs.forEach((L, i) => { const ph = Math.sin(t * f + (i === 0 || i === 3 ? 0 : Math.PI)); L.hip.rotation.x = ph * 0.5; L.hip.rotation.z = L.k * (1.1 + (mv ? Math.max(0, ph) * 0.2 : 0)); });
+        torso.rotation.y = mv ? Math.sin(t * f) * 0.08 : 0; tail.forEach((p, i) => p.rotation.y = Math.sin(t * (mv ? f : 1.2) - i * 0.6) * (mv ? 0.18 : 0.08));
+        jaw.rotation.x = Math.max(0, Math.sin(t * 0.7)) ** 3 * 0.6; body.scale.y = 0.2 * (1 + Math.sin(t * 1.8) * 0.04); blink(t); }; break;
+    }
+    case 'r_brute': {
+      // brute bossue : minotaure (tête de taureau, hache) ou loup-garou (tête de loup, griffes)
+      const n = norm(def.name || ''), bull = /minotaure/.test(n);
+      const hips = piv(g, 0, 1.15, 0); ell(0.36, 0.26, 0.26, M2, hips);
+      const spine = piv(hips, 0, 0.12, 0); spine.rotation.x = 0.3;
+      const chest = ell(0.58, 0.5, 0.4, M1, spine, 0, 0.5, 0.02); ell(0.4, 0.3, 0.25, M3, spine, 0, 0.42, 0.22); ell(0.38, 0.3, 0.3, M1, spine, 0, 0.12, 0);
+      [-1, 1].forEach(k => ell(0.3, 0.28, 0.3, M1, spine, k * 0.42, 0.78, -0.02)); // gros trapèzes
+      if (!bull) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI; const fu = cone(0.09, 0.35, M2, spine, Math.cos(a) * 0.45, 0.85 + Math.sin(a) * 0.12, -0.15); fu.rotation.x = -0.9; fu.rotation.z = -Math.cos(a) * 0.6; } // crinière
+      const neck = piv(spine, 0, 0.9, 0.18); const head = piv(neck, 0, 0.12, 0.12);
+      if (bull) { ell(0.26, 0.28, 0.3, M1, head); ell(0.2, 0.17, 0.2, M2, head, 0, -0.1, 0.28); P(new THREE.TorusGeometry(0.07, 0.015, 6, 12), smat('metal', 0xffc933, mats), head, 0, -0.2, 0.46).rotation.x = 0.3;
+        [-1, 1].forEach(k => ell(0.025, 0.035, 0.02, smat('wet', 0x101010, mats), head, k * 0.07, -0.1, 0.48));
+        [-1, 1].forEach(k => { const hB = smat('bone', 0xd8ccb0, mats); const b1 = cone(0.07, 0.4, hB, head, k * 0.38, 0.2, 0.02); b1.rotation.z = -k * (Math.PI / 2 + 0.2); const tp2 = cone(0.055, 0.3, smat('bone', 0x3a3028, mats), head, k * 0.6, 0.4, 0.05); tp2.rotation.z = -k * 0.25;
+          const ear = ell(0.12, 0.05, 0.07, M1, head, k * 0.3, 0.06, -0.05); ear.rotation.z = -k * 0.3; });
+        eyePair(head, 0.08, 0.24, 0.13, 0.045, 0x8a1a0a, false, 0.5); }
+      else { ell(0.24, 0.24, 0.26, M1, head); ell(0.12, 0.1, 0.24, M1, head, 0, -0.06, 0.3); ell(0.04, 0.03, 0.03, smat('wet', 0x101010, mats), head, 0, -0.02, 0.53);
+        const jaw = piv(head, 0, -0.13, 0.12); ell(0.1, 0.04, 0.2, M3, jaw, 0, -0.02, 0.14); P(new THREE.BoxGeometry(0.14, 0.03, 0.26), mouthM, jaw, 0, 0.02, 0.15); head.userData.jaw = jaw;
+        [-1, 1].forEach(k => { cone(0.02, 0.08, toothM, head, k * 0.06, -0.13, 0.42).rotation.x = Math.PI; cone(0.08, 0.28, M1, head, k * 0.14, 0.28, -0.05).rotation.z = -k * 0.25; });
+        if (def.accent) [-1, 1].forEach(k => glowEye(head, k * 0.1, 0.06, 0.2, 0.04, 0xffd84a)); else eyePair(head, 0.06, 0.2, 0.1, 0.045, 0xffc933, true, 0.4); }
+      const arm = k => { const sh2 = piv(spine, k * 0.62, 0.7, 0.02); ell(0.22, 0.22, 0.22, M1, sh2); cyl(0.17, 0.14, 0.55, M1, sh2, 0, -0.3, 0); const el2 = piv(sh2, 0, -0.6, 0); ell(0.14, 0.14, 0.14, M1, el2); cyl(0.15, 0.12, 0.52, M1, el2, 0, -0.27, 0);
+        const hand = piv(el2, 0, -0.55, 0); ell(0.15, 0.13, 0.15, M3, hand); if (!bull) [-1, 0, 1].forEach(f => { const cl = cone(0.03, 0.2, clawM, hand, f * 0.07, -0.12, 0.08); cl.rotation.x = 2.6; }); return {sh2, el2, hand}; };
+      const arms = [arm(-1), arm(1)];
+      if (bull) { const hm = smat('metal', 0x8a8f98, mats), hw = smat('bark', 0x5a3a22, mats); const ax = piv(arms[1].hand, 0, 0, 0); cyl(0.04, 0.04, 1.5, hw, ax, 0, 0.35, 0); [-1, 1].forEach(s => ell(0.035, 0.26, 0.32, hm, ax, 0, 0.95, s * 0.26)); ax.rotation.x = Math.PI / 2; }
+      const legs = [-1, 1].map(k => { const hip = piv(hips, k * 0.24, -0.05, 0); ell(0.2, 0.3, 0.22, M1, hip, 0, -0.2, 0.04); cyl(0.16, 0.12, 0.5, M1, hip, 0, -0.25, 0); const knee = piv(hip, 0, -0.5, 0.05); knee.rotation.x = 0.6; cyl(0.12, 0.09, 0.4, M1, knee, 0, -0.2, 0); const ank = piv(knee, 0, -0.4, 0); ank.rotation.x = -0.6;
+        if (bull) cyl(0.11, 0.13, 0.14, smat('chitin', 0x1e1a18, mats), ank, 0, -0.07, 0.02); else { ell(0.12, 0.07, 0.2, M2, ank, 0, -0.05, 0.08); [-1, 0, 1].forEach(f => { const cl = cone(0.022, 0.1, clawM, ank, f * 0.06, -0.07, 0.28); cl.rotation.x = Math.PI / 2; }); } return {hip, knee}; });
+      if (bull) { const tl = cyl(0.025, 0.02, 0.6, M1, hips, 0, -0.1, -0.35); tl.rotation.x = 0.5; ell(0.06, 0.1, 0.06, M2, hips, 0, -0.35, -0.5); }
+      g.userData.seat = 2.3;
+      anim = (t, mv) => { const f = mv ? 7 : 0, s2 = Math.sin(t * f) * 0.5;
+        legs[0].hip.rotation.x = s2 - 0.15; legs[1].hip.rotation.x = -s2 - 0.15;
+        arms[0].sh2.rotation.x = -s2 * 0.7 + Math.sin(t * 1.5) * 0.05; arms[1].sh2.rotation.x = s2 * 0.7 - (bull ? 0.3 : 0); arms.forEach((a, k) => { a.sh2.rotation.z = (k ? -1 : 1) * 0.15; a.el2.rotation.x = -0.35 - (mv ? 0.1 : Math.sin(t * 1.5 + k) * 0.05); });
+        hips.position.y = 1.15 + (mv ? Math.abs(Math.sin(t * f)) * 0.06 : 0); spine.rotation.x = 0.3 + Math.sin(t * 2) * 0.025; chest.scale.y = 0.5 * (1 + Math.sin(t * 2) * 0.03);
+        head.rotation.y = mv ? 0 : Math.sin(t * 0.5) * 0.4; head.rotation.x = -0.25 + Math.sin(t * 1.1) * 0.05; if (head.userData.jaw) head.userData.jaw.rotation.x = Math.max(0, Math.sin(t * 0.8)) * 0.4; blink(t); }; break;
+    }
+    case 'r_golem': {
+      // golem fait de gros blocs : lave (fissures lumineuses), glace (cristaux), jade/nature (mousse), orage (éclairs), or/pépites
+      const n = norm(def.name || ''), lava = /lave/.test(n), ice = /glace|cristal|quartz/.test(n), moss = /jade/.test(n), storm = /orage/.test(n), gold = /or$|pepite/.test(n);
+      const glowC = lava ? 0xff6a1a : storm ? 0xffd84a : ice ? 0xbfe8ff : moss ? 0x9fe07a : def.accent || 0xffb347;
+      const glow = new THREE.MeshBasicMaterial({color: glowC});
+      const rock = (par, s, x, y, z, m) => { const o = P(new THREE.DodecahedronGeometry(s, 0), m || M1, par, x, y, z); o.rotation.set(s * 7 % 3, s * 11 % 3, 0); return o; };
+      const hips = piv(g, 0, 1.0, 0); rock(hips, 0.28, 0, 0, 0, M2);
+      const spine = piv(hips, 0, 0.15, 0); spine.rotation.x = 0.18;
+      const chest = rock(spine, 0.46, 0, 0.62, 0); chest.scale.set(1.25, 0.95, 0.8); cyl(0.22, 0.2, 0.5, M2, spine, 0, 1.0, 0.1); rock(spine, 0.3, 0, 0.15, 0.04, M2);
+      if (lava || storm) for (let i = 0; i < 10; i++) { const cr = P(new THREE.BoxGeometry(0.04, 0.22 + (i % 3) * 0.1, 0.03), glow, spine, Math.sin(i * 2.3) * 0.45, 0.35 + (i % 5) * 0.14, 0.5 - Math.abs(Math.sin(i * 2.3)) * 0.15); cr.rotation.z = Math.sin(i * 1.7) * 0.8; }
+      const core = glowEye(spine, 0, 0.62, 0.5, 0.12, glowC);
+      [-1, 1].forEach(k => { rock(spine, 0.27, k * 0.62, 0.98, -0.02); if (ice) for (let i = 0; i < 4; i++) { const cs = cone(0.08, 0.45 - i * 0.06, smat('crystal', 0xd8f4ff, mats), spine, k * (0.55 + i * 0.08), 1.25 + i * 0.03, -0.1 + i * 0.07); cs.rotation.z = -k * (0.3 + i * 0.2); }
+        if (moss) for (let i = 0; i < 5; i++) { const lf = ell(0.14, 0.03, 0.08, smat('fur', 0x3f7a2a, mats), spine, k * (0.45 + i * 0.06), 1.2 - i * 0.04, -0.1 + i * 0.05); lf.rotation.z = -k * (0.4 + i * 0.2); }
+        if (gold) for (let i = 0; i < 3; i++) rock(spine, 0.1, k * (0.5 + i * 0.12), 1.15, 0.15 - i * 0.1, smat('metal', 0xffc933, mats)); });
+      if (moss) for (let i = 0; i < 6; i++) ell(0.2, 0.05, 0.16, smat('fur', 0x4f8a32, mats), spine, Math.sin(i * 2) * 0.4, 0.95 + (i % 2) * 0.1, -0.1);
+      const head = piv(spine, 0, 1.22, 0.24); rock(head, 0.2, 0, 0, 0); rock(head, 0.12, 0, 0.12, -0.06, M2);
+      [-1, 1].forEach(k => P(new THREE.SphereGeometry(0.04, 8, 6), glow, head, k * 0.08, 0.02, 0.18));
+      if (storm) for (let i = 0; i < 5; i++) { const bolt = P(new THREE.BoxGeometry(0.03, 0.3, 0.03), glow, head, (i - 2) * 0.09, 0.3, -0.05); bolt.rotation.z = (i - 2) * 0.35; }
+      const arm = k => { const sh2 = piv(spine, k * 0.9, 0.88, 0.02); cyl(0.14, 0.12, 0.6, M2, sh2, 0, -0.3, 0); rock(sh2, 0.2, 0, -0.12, 0); rock(sh2, 0.17, 0, -0.42, 0.02); const el2 = piv(sh2, 0, -0.62, 0); cyl(0.13, 0.11, 0.55, M2, el2, 0, -0.27, 0); rock(el2, 0.17, 0, -0.12, 0, M2); rock(el2, 0.15, 0, -0.36, 0.04); const fist = piv(el2, 0, -0.6, 0.04); rock(fist, 0.24, 0, 0, 0); return {sh2, el2, fist}; };
+      const arms = [arm(-1), arm(1)];
+      const legs = [-1, 1].map(k => { const hip = piv(hips, k * 0.3, -0.1, 0); cyl(0.16, 0.14, 0.45, M2, hip, 0, -0.22, 0); rock(hip, 0.2, 0, -0.2, 0); const knee = piv(hip, 0, -0.45, 0); cyl(0.14, 0.13, 0.4, M2, knee, 0, -0.2, 0); rock(knee, 0.19, 0, -0.18, 0, M2); rock(knee, 0.24, 0, -0.42, 0.08).scale.set(1.1, 0.5, 1.3); return {hip, knee}; });
+      g.userData.seat = 2.3;
+      anim = (t, mv) => { const f = mv ? 5 : 0, s2 = Math.sin(t * f) * 0.4;
+        legs[0].hip.rotation.x = s2; legs[1].hip.rotation.x = -s2; legs[0].knee.rotation.x = mv ? Math.max(0, -s2) * 0.8 : 0; legs[1].knee.rotation.x = mv ? Math.max(0, s2) * 0.8 : 0;
+        arms[0].sh2.rotation.x = -s2 * 0.8; arms[1].sh2.rotation.x = s2 * 0.8; arms.forEach((a, k) => { a.sh2.rotation.z = (k ? -1 : 1) * (0.12 + Math.sin(t * 1.2) * 0.03); a.el2.rotation.x = -0.25; });
+        hips.position.y = 1.0 + (mv ? Math.abs(Math.sin(t * f)) * 0.08 : 0); spine.rotation.z = mv ? Math.sin(t * f) * 0.06 : Math.sin(t * 0.9) * 0.02;
+        const pu = 1 + Math.sin(t * 3) * 0.15; core.scale.setScalar(pu); head.rotation.y = mv ? 0 : Math.sin(t * 0.4) * 0.3; }; break;
+    }
+    case 'r_skel': {
+      const n = norm(def.name || ''), pir = /pirate/.test(n), boneM = M1, dark = new THREE.MeshBasicMaterial({color: 0x0a0806});
+      const hips = piv(g, 0, 1.05, 0); const pel = P(new THREE.TorusGeometry(0.16, 0.05, 6, 12), boneM, hips); pel.rotation.x = Math.PI / 2;
+      const spine = piv(hips, 0, 0.05, 0); for (let i = 0; i < 6; i++) cyl(0.045, 0.045, 0.08, boneM, spine, 0, 0.06 + i * 0.1, -0.06);
+      for (let i = 0; i < 5; i++) { const rib = P(new THREE.TorusGeometry(0.22 - Math.abs(i - 1.5) * 0.025, 0.022, 6, 16, Math.PI * 1.5), boneM, spine, 0, 0.32 + i * 0.09, -0.02); rib.rotation.set(Math.PI / 2, 0, Math.PI * 0.75); }
+      cyl(0.03, 0.03, 0.42, boneM, spine, 0, 0.5, 0.17); // sternum
+      [-1, 1].forEach(k => { const cl = cyl(0.025, 0.025, 0.36, boneM, spine, k * 0.17, 0.78, 0.02); cl.rotation.z = Math.PI / 2; });
+      const head = piv(spine, 0, 0.98, 0.02); ell(0.2, 0.22, 0.22, boneM, head); [-1, 1].forEach(k => { P(new THREE.SphereGeometry(0.06, 8, 6), dark, head, k * 0.08, 0.02, 0.17); glowEye(head, k * 0.08, 0.02, 0.2, 0.018, def.accent || 0xff5a2a); });
+      P(new THREE.ConeGeometry(0.03, 0.06, 3), dark, head, 0, -0.06, 0.2).rotation.x = Math.PI;
+      const jaw = piv(head, 0, -0.12, 0.03); ell(0.14, 0.05, 0.14, boneM, jaw, 0, -0.02, 0.06); for (let i = 0; i < 6; i++) cyl(0.012, 0.012, 0.04, toothM, jaw, (i - 2.5) * 0.035, 0.03, 0.17);
+      if (pir) { const hm = smat('cloth', 0x1d1d28, mats); P(new THREE.CylinderGeometry(0.3, 0.32, 0.06, 16), hm, head, 0, 0.18, 0); const cr = ell(0.2, 0.15, 0.2, hm, head, 0, 0.26, 0); void cr; P(new THREE.BoxGeometry(0.06, 0.06, 0.02), smat('bone', 0xffffff, mats), head, 0, 0.27, 0.19); }
+      const bone2 = (par, l, r) => { cyl(r, r, l, boneM, par, 0, -l / 2, 0); ell(r * 1.6, r * 1.6, r * 1.6, boneM, par, 0, -l, 0); };
+      const arm = k => { const sh2 = piv(spine, k * 0.3, 0.76, 0); ell(0.06, 0.06, 0.06, boneM, sh2); bone2(sh2, 0.42, 0.028); const el2 = piv(sh2, 0, -0.42, 0); bone2(el2, 0.38, 0.024); const hand = piv(el2, 0, -0.42, 0); for (let f = 0; f < 3; f++) cyl(0.01, 0.008, 0.1, boneM, hand, (f - 1) * 0.03, -0.05, 0.02); return {sh2, el2, hand}; };
+      const arms = [arm(-1), arm(1)];
+      const sw = piv(arms[1].hand, 0, -0.04, 0.02); cyl(0.025, 0.025, 0.16, smat('bark', 0x3a2a1a, mats), sw); P(new THREE.BoxGeometry(0.2, 0.03, 0.04), smat('metal', 0x8a7a5a, mats), sw, 0, -0.08, 0); const bl = P(new THREE.BoxGeometry(0.05, pir ? 0.6 : 0.8, 0.012), smat('metal', 0xc8ccd4, mats), sw, 0, pir ? -0.4 : -0.5, 0); if (pir) bl.rotation.z = 0.12; sw.rotation.x = -Math.PI / 2 + 0.3;
+      const legs = [-1, 1].map(k => { const hip = piv(hips, k * 0.13, -0.05, 0); bone2(hip, 0.48, 0.035); const knee = piv(hip, 0, -0.48, 0); bone2(knee, 0.46, 0.03); P(new THREE.BoxGeometry(0.08, 0.03, 0.18), boneM, knee, 0, -0.48, 0.05); return {hip, knee}; });
+      g.userData.seat = 1.9;
+      anim = (t, mv) => { const f = mv ? 9 : 0, s2 = Math.sin(t * f) * 0.55; legs[0].hip.rotation.x = s2; legs[1].hip.rotation.x = -s2; legs[0].knee.rotation.x = mv ? Math.max(0, -s2) * 1.2 : 0; legs[1].knee.rotation.x = mv ? Math.max(0, s2) * 1.2 : 0;
+        arms[0].sh2.rotation.x = -s2 * 0.8; arms[1].sh2.rotation.x = s2 * 0.5 - 0.4; arms.forEach((a, k) => { a.sh2.rotation.z = (k ? -1 : 1) * 0.12; a.el2.rotation.x = -0.3; });
+        hips.position.y = 1.05 + (mv ? Math.abs(Math.sin(t * f)) * 0.04 : 0); head.rotation.z = Math.sin(t * 3.1) * 0.06; head.rotation.y = mv ? 0 : Math.sin(t * 0.7) * 0.4; jaw.rotation.x = Math.max(0, Math.sin(t * 7)) * (Math.sin(t * 0.5) > 0.6 ? 0.35 : 0.05); }; break;
+    }
+    case 'r_zombie': {
+      const n = norm(def.name || ''), sher = /sherif/.test(n), shirt = smat('cloth', sher ? 0x6b4a2a : 0x4a5a6a, mats), pants = smat('cloth', sher ? 0x3a2a1e : 0x3a3a48, mats);
+      const hips = piv(g, 0, 1.0, 0); ell(0.28, 0.2, 0.2, pants, hips);
+      const spine = piv(hips, 0, 0.1, 0); spine.rotation.set(0.35, 0, 0.12);
+      ell(0.36, 0.42, 0.24, shirt, spine, 0, 0.4, 0); for (let i = 0; i < 6; i++) { const rag = P(new THREE.BoxGeometry(0.1, 0.18, 0.02), shirt, spine, (i - 2.5) * 0.11, 0.0, 0.18); rag.rotation.z = Math.sin(i * 3) * 0.3; }
+      ell(0.14, 0.1, 0.03, M1, spine, 0.1, 0.45, 0.23); ell(0.08, 0.12, 0.03, smat('wet', 0x5a1a1a, mats), spine, -0.12, 0.3, 0.23); // peau déchirée
+      const head = piv(spine, 0, 0.85, 0.05); head.rotation.z = 0.25; ell(0.22, 0.25, 0.23, M1, head); [-1, 1].forEach(k => glowEye(head, k * 0.08, 0.03, 0.2, 0.035, 0xdfe8c8));
+      const jaw = piv(head, 0, -0.12, 0.03); ell(0.15, 0.07, 0.15, M1, jaw, 0, -0.03, 0.06); P(new THREE.BoxGeometry(0.14, 0.03, 0.06), mouthM, jaw, 0, 0.01, 0.16);
+      for (let i = 0; i < 5; i++) { const hr = cone(0.04, 0.16, smat('fur', 0x2a2420, mats), head, (i - 2) * 0.08, 0.2, -0.05); hr.rotation.z = (i - 2) * 0.3; }
+      if (sher) { const hm = smat('cloth', 0x6b4a2a, mats); P(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 16), hm, head, 0, 0.18, 0); P(new THREE.CylinderGeometry(0.17, 0.2, 0.2, 12), hm, head, 0, 0.28, 0); P(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 5), smat('metal', 0xffc933, mats), spine, -0.18, 0.55, 0.23).rotation.x = Math.PI / 2; }
+      const arm = k => { const sh2 = piv(spine, k * 0.4, 0.68, 0); ell(0.12, 0.12, 0.12, shirt, sh2); cyl(0.08, 0.07, 0.45, M1, sh2, 0, -0.24, 0); const el2 = piv(sh2, 0, -0.48, 0); cyl(0.07, 0.05, 0.42, M1, el2, 0, -0.22, 0); ell(0.07, 0.05, 0.09, M1, el2, 0, -0.46, 0.02); return {sh2, el2}; };
+      const arms = [arm(-1), arm(1)];
+      const legs = [-1, 1].map(k => limb(hips, k * 0.15, -0.05, 0, 0.1, 0.5, 0.46, pants, (kn, y) => ell(0.09, 0.06, 0.16, M2, kn, 0, y - 0.04, 0.05)));
+      g.userData.seat = 1.9;
+      anim = (t, mv) => { const f = mv ? 5 : 0, s2 = Math.sin(t * f) * 0.45; legs[0].hip.rotation.x = s2; legs[1].hip.rotation.x = -s2 * 0.6; legs[0].knee.rotation.x = mv ? Math.max(0, -s2) * 1.0 : 0; legs[1].knee.rotation.x = 0.1;
+        arms[0].sh2.rotation.x = -1.4 + Math.sin(t * 1.3) * 0.1; arms[1].sh2.rotation.x = -1.1 + Math.sin(t * 1.3 + 1) * 0.12; arms.forEach(a => a.el2.rotation.x = -0.15);
+        hips.position.y = 1.0 + (mv ? Math.abs(Math.sin(t * f)) * 0.05 : 0); hips.rotation.z = mv ? Math.sin(t * f) * 0.08 : 0; head.rotation.x = Math.sin(t * 0.9) * 0.1; jaw.rotation.x = 0.15 + Math.max(0, Math.sin(t * 1.4)) * 0.3; }; break;
+    }
+    case 'r_robe': {
+      // mage, archimage, liche (tête de mort, couronne) ou vampire (cape à col haut)
+      const n = norm(def.name || ''), lich = /liche/.test(n), vamp = /vampire/.test(n), arch = /archimage/.test(n);
+      const robeC = vamp ? 0x1a1418 : def.color, robe = smat('cloth', robeC, mats), robe2 = smat('cloth', new THREE.Color(robeC).offsetHSL(0, 0, -0.08).getHex(), mats), glowC = def.accent || 0x7fd0ff;
+      const body = piv(g, 0, 0, 0);
+      const skirt = P(new THREE.LatheGeometry([[0.5, 0], [0.46, 0.15], [0.36, 0.7], [0.3, 1.1], [0.28, 1.25]].map(p => new THREE.Vector2(p[0], p[1])), seg), robe, body);
+      const spine = piv(body, 0, 1.2, 0); ell(0.33, 0.42, 0.24, robe, spine, 0, 0.3, 0); P(new THREE.BoxGeometry(0.08, 0.6, 0.02), smat('metal', vamp ? 0xc0202a : 0xffc933, mats), spine, 0, 0.25, 0.22);
+      const head = piv(spine, 0, 0.82, 0.02);
+      if (vamp) { ell(0.2, 0.24, 0.21, smat('skin', 0xe8e2ee, mats), head); ell(0.21, 0.12, 0.21, smat('fur', 0x0e0c12, mats), head, 0, 0.14, -0.02); [-1, 1].forEach(k => { glowEye(head, k * 0.07, 0.02, 0.18, 0.03, 0xff2a2a); cone(0.012, 0.05, toothM, head, k * 0.03, -0.12, 0.17).rotation.x = Math.PI; });
+        const cape = P(new THREE.LatheGeometry([[0.25, 1.95], [0.4, 1.7], [0.55, 0.9], [0.62, 0.05]].map(p => new THREE.Vector2(p[0], p[1])), seg, Math.PI * 0.6, Math.PI * 0.8), smat('cloth', 0x1a0a10, mats, {side: THREE.DoubleSide}), body); void cape;
+        const col = P(new THREE.CylinderGeometry(0.34, 0.2, 0.35, 12, 1, true, Math.PI * 0.75, Math.PI * 1.5), smat('cloth', 0x8a1020, mats, {side: THREE.DoubleSide}), spine, 0, 0.78, -0.02); void col; }
+      else { const face = ell(0.18, 0.21, 0.18, lich ? smat('bone', 0xd8d0c0, mats) : new THREE.MeshBasicMaterial({color: 0x0c0a12}), head); void face;
+        [-1, 1].forEach(k => glowEye(head, k * 0.07, 0.02, 0.16, 0.035, glowC));
+        const hood = P(new THREE.SphereGeometry(0.27, seg, seg / 2, Math.PI * 1.2, Math.PI * 1.6, 0, Math.PI * 0.75), robe2, head, 0, 0.02, -0.02); hood.material.side = THREE.DoubleSide; const hp = cone(0.16, 0.4, robe2, head, 0, 0.25, -0.15); hp.rotation.x = -0.6;
+        if (lich) { const cm = smat('metal', 0x9fd0ff, mats); for (let i = 0; i < 5; i++) { const a = -0.6 + i * 0.3; cone(0.035, 0.18, cm, head, Math.sin(a) * 0.2, 0.32, Math.cos(a) * 0.12 + 0.05); } } }
+      const arm = k => { const sh2 = piv(spine, k * 0.38, 0.58, 0); ell(0.13, 0.13, 0.13, robe, sh2); const sl = cone(0.14, 0.62, robe2, sh2, 0, -0.3, 0); sl.rotation.x = Math.PI; const el2 = piv(sh2, 0, -0.58, 0); ell(0.06, 0.07, 0.06, lich ? smat('bone', 0xd8d0c0, mats) : vamp ? smat('skin', 0xe8e2ee, mats) : M3, el2, 0, -0.06, 0); return {sh2, el2}; };
+      const arms = [arm(-1), arm(1)];
+      let orb = null; if (!vamp) { const st = piv(arms[1].el2, 0, -0.06, 0); cyl(0.025, 0.03, 1.7, smat('bark', 0x4a3424, mats), st, 0, 0.35, 0); orb = arch ? P(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({color: glowC}), st, 0, 1.28, 0) : glowEye(st, 0, 1.25, 0, 0.1, glowC);
+        for (let i = 0; i < 3; i++) { const pr = cone(0.02, 0.18, smat('metal', 0xffc933, mats), st, Math.cos(i * 2.1) * 0.09, 1.18, Math.sin(i * 2.1) * 0.09); pr.rotation.z = -Math.cos(i * 2.1) * 0.4; pr.rotation.x = Math.sin(i * 2.1) * 0.4; } }
+      g.userData.seat = 1.9;
+      anim = (t, mv) => { const b = Math.sin(t * 1.6) * 0.03; spine.position.y = 1.2 + b; skirt.rotation.y = Math.sin(t * (mv ? 6 : 1.2)) * 0.05; skirt.scale.set(1 + (mv ? Math.sin(t * 6) * 0.04 : 0), 1, 1);
+        arms[0].sh2.rotation.x = -0.2 + (mv ? Math.sin(t * 6) * 0.3 : Math.sin(t * 1.3) * 0.08); arms[1].sh2.rotation.x = -0.45 + Math.sin(t * 1.1) * 0.1; arms.forEach((a, k) => { a.sh2.rotation.z = (k ? -1 : 1) * 0.18; a.el2.rotation.x = -0.4; });
+        head.rotation.y = mv ? 0 : Math.sin(t * 0.6) * 0.4; if (orb) { orb.rotation.y = t * 1.5; orb.scale.setScalar(1 + Math.sin(t * 4) * 0.15); } }; break;
+    }
+    case 'r_imp': {
+      // diablotin : petit démon rouge à cornes, ailes de chauve-souris et queue en pointe
+      const hips = piv(g, 0, 0.75, 0); ell(0.22, 0.18, 0.17, M2, hips);
+      const spine = piv(hips, 0, 0.08, 0); spine.rotation.x = 0.15; ell(0.3, 0.34, 0.22, M1, spine, 0, 0.3, 0); ell(0.2, 0.2, 0.14, M3, spine, 0, 0.28, 0.12);
+      const head = piv(spine, 0, 0.72, 0.05); ell(0.24, 0.24, 0.24, M1, head); ell(0.12, 0.08, 0.12, M1, head, 0, -0.1, 0.18);
+      [-1, 1].forEach(k => { glowEye(head, k * 0.09, 0.04, 0.2, 0.04, 0xffd84a); const hn = cone(0.06, 0.32, hornM, head, k * 0.14, 0.26, 0); hn.rotation.z = -k * 0.5; const ear = cone(0.05, 0.2, M1, head, k * 0.24, 0.05, -0.02); ear.rotation.z = -k * 1.3; cone(0.015, 0.06, toothM, head, k * 0.05, -0.16, 0.2).rotation.x = Math.PI; });
+      const wm = smat('skin', 0x5a0e0e, mats, {side: THREE.DoubleSide}); const wS = new THREE.Shape(); wS.moveTo(0, 0); wS.lineTo(0.75, 0.45); wS.lineTo(0.65, 0.05); wS.lineTo(0.85, -0.15); wS.lineTo(0.55, -0.2); wS.lineTo(0.55, -0.4); wS.lineTo(0.25, -0.25); wS.lineTo(0, 0);
+      const wings = [-1, 1].map(k => { const p = piv(spine, k * 0.15, 0.5, -0.18); const w = P(new THREE.ShapeGeometry(wS), wm, p); w.scale.x = k; return p; });
+      const arm = k => { const sh2 = piv(spine, k * 0.32, 0.5, 0); cyl(0.06, 0.05, 0.32, M1, sh2, 0, -0.17, 0); const el2 = piv(sh2, 0, -0.34, 0); cyl(0.05, 0.04, 0.3, M1, el2, 0, -0.15, 0); [-1, 0, 1].forEach(f => { const cl = cone(0.015, 0.09, clawM, el2, f * 0.03, -0.34, 0.02); cl.rotation.x = Math.PI; }); return {sh2, el2}; };
+      const arms = [arm(-1), arm(1)];
+      const legs = [-1, 1].map(k => { const hip = piv(hips, k * 0.12, -0.05, 0); cyl(0.08, 0.06, 0.32, M1, hip, 0, -0.16, 0); const knee = piv(hip, 0, -0.32, 0.04); knee.rotation.x = 0.5; cyl(0.05, 0.04, 0.3, M1, knee, 0, -0.15, 0); const ank = piv(knee, 0, -0.3, 0); ank.rotation.x = -0.5; cyl(0.05, 0.06, 0.08, smat('chitin', 0x1e1a18, mats), ank, 0, -0.04, 0.02); return {hip, knee}; });
+      const tail = []; let tp = hips; for (let i = 0; i < 6; i++) { const p = piv(tp, 0, i ? 0 : -0.05, i ? -0.12 : -0.15); cyl(0.025, 0.022, 0.13, M1, p, 0, 0, -0.06).rotation.x = Math.PI / 2; tail.push(p); tp = p; }
+      const spade = cone(0.08, 0.16, M2, tail[5], 0, 0, -0.18); spade.rotation.x = -Math.PI / 2; spade.scale.y = 0.4;
+      g.userData.ownWings = true; g.userData.seat = 1.3;
+      anim = (t, mv) => { const f = mv ? 10 : 0, s2 = Math.sin(t * f) * 0.6; legs[0].hip.rotation.x = s2; legs[1].hip.rotation.x = -s2;
+        arms[0].sh2.rotation.x = -s2 * 0.6 - 0.2; arms[1].sh2.rotation.x = s2 * 0.6 - 0.2; arms.forEach((a, k) => { a.sh2.rotation.z = (k ? -1 : 1) * 0.3; a.el2.rotation.x = -0.6; });
+        hips.position.y = 0.75 + (mv ? Math.abs(Math.sin(t * f)) * 0.12 : Math.max(0, Math.sin(t * 2)) * 0.05); const fl = Math.sin(t * (mv ? 14 : 4)) * (mv ? 0.6 : 0.25) + 0.2; wings[0].rotation.y = fl; wings[1].rotation.y = -fl;
+        tail.forEach((p, i) => { p.rotation.y = Math.sin(t * 3 - i * 0.6) * 0.3; p.rotation.x = i ? -0.12 : 0.5; }); head.rotation.z = Math.sin(t * 1.7) * 0.1; }; break;
+    }
+    case 'r_centaur': case 'r_satyr': {
+      const cen = refShape(def) === 'r_centaur', skin = smat('skin', cen ? 0xd8a07a : 0xc8906a, mats);
+      let hips, torsoUp, front = [], hind = [], tail = [];
+      if (cen) { // corps de cheval + buste humain avec un arc
+        const hb = piv(g, 0, 1.05, 0); ell(0.34, 0.36, 0.78, M1, hb); ell(0.3, 0.2, 0.6, M3, hb, 0, -0.18, 0);
+        const L = (x, z) => limb(hb, x, -0.15, z, 0.07, 0.48, 0.44, M1, (kn, y) => cyl(0.075, 0.085, 0.09, smat('chitin', 0x1e1a18, mats), kn, 0, y - 0.03, 0));
+        front = [L(-0.18, 0.5), L(0.18, 0.5)]; hind = [L(-0.18, -0.55), L(0.18, -0.55)];
+        let tp = hb; for (let i = 0; i < 5; i++) { const p = piv(tp, 0, i ? -0.02 : 0.2, i ? -0.15 : -0.75); ell(0.06 + i * 0.012, 0.06 + i * 0.012, 0.12, smat('fur', 0x2a1a10, mats), p); tail.push(p); tp = p; }
+        hips = hb; torsoUp = piv(hb, 0, 0.25, 0.62); }
+      else { // satyre : pattes de bouc velues à sabots
+        hips = piv(g, 0, 1.0, 0); ell(0.28, 0.24, 0.22, M1, hips);
+        const legs2 = [-1, 1].map(k => { const hip = piv(hips, k * 0.15, -0.05, 0); ell(0.15, 0.25, 0.17, M1, hip, 0, -0.18, 0.03); const knee = piv(hip, 0, -0.45, 0.05); knee.rotation.x = 0.7; cyl(0.08, 0.06, 0.38, M1, knee, 0, -0.19, 0); const ank = piv(knee, 0, -0.38, 0); ank.rotation.x = -0.7; cyl(0.07, 0.08, 0.1, smat('chitin', 0x1e1a18, mats), ank, 0, -0.04, 0.02); return {hip, knee}; });
+        front = legs2; torsoUp = piv(hips, 0, 0.1, 0); const tl = cone(0.05, 0.18, M1, hips, 0, 0.05, -0.22); tl.rotation.x = -2.2; }
+      ell(0.3, 0.36, 0.2, skin, torsoUp, 0, 0.3, 0); ell(0.22, 0.12, 0.1, skin, torsoUp, 0, 0.42, 0.1);
+      const head = piv(torsoUp, 0, 0.82, 0.02); ell(0.17, 0.2, 0.18, skin, head); eyePair(head, 0.03, 0.15, 0.065, 0.035, 0x5a3a1a, false, 0.3);
+      const hairM = smat('fur', cen ? 0x2a1a10 : 0x3a2a1a, mats); ell(0.19, 0.12, 0.2, hairM, head, 0, 0.12, -0.03); for (let i = 0; i < 4; i++) ell(0.07, 0.2, 0.06, hairM, head, (i - 1.5) * 0.09, -0.05, -0.16);
+      if (!cen) { [-1, 1].forEach(k => { const hn = P(new THREE.TorusGeometry(0.11, 0.035, 6, 10, Math.PI * 1.2), hornM, head, k * 0.13, 0.17, -0.04); hn.rotation.set(0, Math.PI / 2, k > 0 ? 0.3 : Math.PI - 0.3); const ear = cone(0.04, 0.15, skin, head, k * 0.19, 0.03, 0); ear.rotation.z = -k * 1.2; });
+        for (let i = 0; i < 4; i++) ell(0.04, 0.08, 0.04, hairM, head, (i - 1.5) * 0.04, -0.2, 0.12); }
+      const arm = k => { const sh2 = piv(torsoUp, k * 0.34, 0.55, 0); ell(0.1, 0.1, 0.1, skin, sh2); cyl(0.065, 0.055, 0.4, skin, sh2, 0, -0.2, 0); const el2 = piv(sh2, 0, -0.42, 0); cyl(0.055, 0.045, 0.36, skin, el2, 0, -0.18, 0); ell(0.05, 0.06, 0.05, skin, el2, 0, -0.39, 0); return {sh2, el2}; };
+      const arms = [arm(-1), arm(1)];
+      if (cen) { const bow = piv(arms[0].el2, 0, -0.38, 0.02); const bw = P(new THREE.TorusGeometry(0.55, 0.025, 6, 20, Math.PI * 0.9), smat('bark', 0x5a3a22, mats), bow); bw.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * 0.05); const strg = cyl(0.004, 0.004, 1.08, smat('bone', 0xeeeeee, mats), bow, 0, 0, -0.08); void strg; }
+      else { const fl = piv(arms[1].el2, 0, -0.38, 0.05); for (let i = 0; i < 5; i++) cyl(0.018, 0.018, 0.22 - i * 0.03, smat('bark', 0xc8a060, mats), fl, i * 0.04, -(0.22 - i * 0.03) / 2, 0); }
+      g.userData.seat = cen ? 1.5 : 1.8;
+      anim = (t, mv) => { const f = mv ? (cen ? 9 : 10) : 0, s2 = Math.sin(t * f) * 0.6;
+        if (cen) { front.forEach((Lg, k) => { const ph = k ? -s2 : s2; Lg.hip.rotation.x = ph; Lg.knee.rotation.x = mv ? Math.max(0, ph) : 0; }); hind.forEach((Lg, k) => { const ph = k ? s2 : -s2; Lg.hip.rotation.x = ph; Lg.knee.rotation.x = mv ? -Math.max(0, -ph) * 0.8 : 0; }); tail.forEach((p, i) => { p.rotation.x = i ? 0.15 : -0.9; p.rotation.y = Math.sin(t * 3 - i * 0.6) * 0.2; }); hips.position.y = 1.05 + (mv ? Math.abs(Math.sin(t * f)) * 0.05 : 0); }
+        else { front[0].hip.rotation.x = s2 - 0.2; front[1].hip.rotation.x = -s2 - 0.2; hips.position.y = 1.0 + (mv ? Math.abs(Math.sin(t * f)) * 0.12 : Math.max(0, Math.sin(t * 3)) * 0.04); }
+        arms[0].sh2.rotation.x = cen ? -1.3 : -s2 * 0.5 - 0.2; arms[0].sh2.rotation.z = cen ? 0.1 : 0.2; arms[1].sh2.rotation.x = cen ? -1.2 + Math.sin(t * 1.2) * 0.08 : -1.0; arms[1].sh2.rotation.z = cen ? -0.5 : -0.4; arms.forEach(a => a.el2.rotation.x = cen ? -0.1 : -1.0);
+        torsoUp.rotation.z = Math.sin(t * 1.4) * 0.04; head.rotation.y = mv ? 0 : Math.sin(t * 0.7) * 0.4; blink(t); }; break;
+    }
+    case 'r_bee': case 'r_fly': {
+      // abeille (abdomen rayé, dard) ou libellule (long abdomen, 4 ailes fines)
+      const bee = refShape(def) === 'r_bee', fly = piv(g, 0, bee ? 1.2 : 1.3, 0);
+      const wingM = smat('crystal', 0xe8f6ff, mats, {side: THREE.DoubleSide}); wingM.opacity = 0.45;
+      const thor = ell(bee ? 0.24 : 0.16, bee ? 0.24 : 0.16, bee ? 0.26 : 0.24, bee ? M2 : M1, fly); void thor;
+      if (bee) for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; cone(0.02, 0.08, M2, fly, Math.cos(a) * 0.22, 0.1 + Math.sin(a) * 0.08, Math.sin(a) * 0.1).rotation.z = -a; }
+      const head = piv(fly, 0, 0.02, bee ? 0.28 : 0.24); ell(bee ? 0.16 : 0.12, bee ? 0.15 : 0.11, 0.12, M2, head);
+      const eyeM = smat('wet', bee ? 0x1a1410 : 0x2a6aa8, mats, {roughness: 0.05}); [-1, 1].forEach(k => ell(bee ? 0.08 : 0.1, bee ? 0.11 : 0.1, 0.08, eyeM, head, k * (bee ? 0.11 : 0.09), 0.03, 0.04));
+      if (bee) [-1, 1].forEach(k => { const an = cyl(0.008, 0.008, 0.3, M2, head, k * 0.05, 0.18, 0.08); an.rotation.set(0.5, 0, -k * 0.35); });
+      const abd = []; let ap = fly; const segN = bee ? 3 : 8;
+      for (let i = 0; i < segN; i++) { const p = piv(ap, 0, bee ? -0.02 : 0, i ? (bee ? -0.18 : -0.15) : (bee ? -0.3 : -0.22)); if (bee) { ell(0.26 - i * 0.05, 0.24 - i * 0.04, 0.2, M1, p); P(new THREE.TorusGeometry(0.23 - i * 0.045, 0.045, 8, 20), smat('fur', 0x14100c, mats), p, 0, 0, -0.06).scale.y = (0.24 - i * 0.04) / (0.26 - i * 0.05); } else ell(0.07 - i * 0.003, 0.07 - i * 0.003, 0.1, i % 2 ? M2 : M1, p); abd.push(p); ap = p; }
+      if (bee) { const st = cone(0.04, 0.2, smat('chitin', 0x101010, mats), abd[2], 0, 0, -0.25); st.rotation.x = -Math.PI / 2; }
+      const wS = new THREE.Shape(); if (bee) { wS.moveTo(0, 0); wS.bezierCurveTo(0.2, 0.25, 0.7, 0.2, 0.75, 0.02); wS.bezierCurveTo(0.6, -0.12, 0.2, -0.1, 0, 0); } else { wS.moveTo(0, 0); wS.bezierCurveTo(0.2, 0.1, 1.0, 0.1, 1.15, 0.0); wS.bezierCurveTo(1.0, -0.12, 0.2, -0.08, 0, 0); }
+      const wings = []; [[1, 0.05], [1, -0.12]].forEach(([, z0], j) => [-1, 1].forEach(k => { const p = piv(fly, k * 0.12, 0.14, z0); const w = P(new THREE.ShapeGeometry(wS), wingM, p); w.rotation.x = Math.PI / 2; w.scale.set(k * (j ? 0.85 : 1), 1, 1); wings.push({p, k, j}); }));
+      const legs = []; for (let i = 0; i < 6; i++) { const k = i % 2 ? 1 : -1, j = Math.floor(i / 2); const hp = piv(fly, k * 0.12, -0.15, 0.1 - j * 0.12); hp.rotation.z = k * 0.9; cyl(0.012, 0.01, 0.22, M2, hp, 0, -0.11, 0); const kn = piv(hp, 0, -0.22, 0); kn.rotation.z = -k * 1.2; cyl(0.01, 0.008, 0.22, M2, kn, 0, -0.11, 0); legs.push({hp, k}); }
+      g.userData.seat = 1.6;
+      anim = (t, mv, fl2) => { const fq = bee ? 60 : 40; wings.forEach(W2 => { W2.p.rotation.z = W2.k * (0.2 + Math.sin(t * fq + W2.j * 1.5) * 0.6); });
+        fly.position.y = (bee ? 1.2 : 1.3) + Math.sin(t * 3) * 0.1; fly.rotation.x = mv ? 0.2 : Math.sin(t * 1.5) * 0.05; fly.rotation.z = Math.sin(t * 2.2) * 0.05;
+        abd.forEach((p, i) => { p.rotation.x = (bee ? 0.15 : 0.03) + Math.sin(t * (bee ? 5 : 2) - i * 0.5) * (bee ? 0.06 : 0.04); }); legs.forEach((L, i) => L.hp.rotation.x = Math.sin(t * 2 + i) * 0.15 + 0.4); head.rotation.y = Math.sin(t * 0.8) * 0.2; void fl2; }; break;
+    }
+    case 'r_ant': {
+      const body = piv(g, 0, 0.55, 0); const thor = ell(0.18, 0.15, 0.26, M1, body, 0, 0, 0.05); void thor; cyl(0.05, 0.05, 0.14, M2, body, 0, 0, -0.25).rotation.x = Math.PI / 2;
+      const gas = piv(body, 0, 0.05, -0.32); ell(0.3, 0.26, 0.4, M1, gas, 0, 0.05, -0.3); for (let i = 0; i < 3; i++) P(new THREE.TorusGeometry(0.27 - i * 0.04, 0.012, 6, 18), M2, gas, 0, 0.05, -0.2 - i * 0.15).scale.set(1, 0.95, 1);
+      const head = piv(body, 0, 0.08, 0.34); ell(0.2, 0.18, 0.2, M1, head); eyePair(head, 0.05, 0.12, 0.14, 0.05, 0x101010, false, 0.8);
+      const mand = [-1, 1].map(k => { const p = piv(head, k * 0.08, -0.08, 0.17); const m2 = P(new THREE.TorusGeometry(0.1, 0.022, 6, 10, Math.PI * 0.8), clawM, p); m2.rotation.set(Math.PI / 2, 0, k > 0 ? Math.PI * 0.6 : Math.PI * 0.6); return p; });
+      [-1, 1].forEach(k => { const a1 = piv(head, k * 0.08, 0.15, 0.08); cyl(0.012, 0.012, 0.25, M2, a1, 0, 0.12, 0).rotation.z = -k * 0.3; const a2 = piv(a1, -k * 0.07, 0.24, 0); a2.rotation.x = 1.0; cyl(0.01, 0.01, 0.25, M2, a2, 0, 0.12, 0); });
+      if (/reine/.test(norm(def.name || ''))) { const wingM = smat('crystal', 0xe8f6ff, mats, {side: THREE.DoubleSide}); [-1, 1].forEach(k => { const w = ell(0.16, 0.01, 0.55, wingM, body, k * 0.2, 0.26, -0.6); w.rotation.set(0, k * 0.15, k * 0.25); }); }
+      const legs = []; for (let i = 0; i < 6; i++) { const k = i % 2 ? 1 : -1, j = Math.floor(i / 2); const hip = piv(body, k * 0.12, -0.05, 0.18 - j * 0.12); hip.rotation.y = -k * (j - 1) * 0.5; const up = piv(hip, 0, 0, 0); up.rotation.z = -k * 1.1; cyl(0.025, 0.02, 0.38, M2, up, 0, 0.19, 0); const lo = piv(up, 0, 0.38, 0); lo.rotation.z = -k * 1.8; cyl(0.02, 0.012, 0.48, M2, lo, 0, 0.24, 0); legs.push({hip, up, k, j}); }
+      g.userData.seat = 0.95;
+      anim = (t, mv) => { const f = mv ? 14 : 0; legs.forEach((L, i) => { const tri = (L.j === 1) === (L.k > 0); const ph = Math.sin(t * f + (tri ? 0 : Math.PI)); L.hip.rotation.x = mv ? ph * 0.35 : 0; L.up.rotation.z = -L.k * (1.1 - (mv ? Math.max(0, ph) * 0.25 : 0)); });
+        gas.rotation.x = Math.sin(t * 2) * 0.05; head.rotation.y = mv ? 0 : Math.sin(t * 0.9) * 0.3; mand.forEach((p, k) => p.rotation.y = (k ? -1 : 1) * (0.2 + Math.max(0, Math.sin(t * 3)) * 0.3)); body.position.y = 0.55 + (mv ? Math.abs(Math.sin(t * f)) * 0.02 : 0); }; break;
+    }
+    case 'r_crab': {
+      const body = piv(g, 0, 0.6, 0); const shell = ell(0.6, 0.24, 0.45, M1, body); void shell; ell(0.5, 0.12, 0.38, M3, body, 0, -0.13, 0);
+      for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.4; cone(0.04, 0.1, M2, body, Math.sin(a) * 0.55, 0.06, Math.cos(a) * 0.4).rotation.set(Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2); }
+      const stalks = [-1, 1].map(k => { const p = piv(body, k * 0.14, 0.15, 0.36); cyl(0.025, 0.025, 0.22, M2, p, 0, 0.11, 0); const e = ell(0.05, 0.05, 0.05, smat('wet', 0x101010, mats, {roughness: 0.05}), p, 0, 0.24, 0); void e; return p; });
+      const claws = [-1, 1].map(k => { const sh2 = piv(body, k * 0.48, -0.02, 0.3); const a1 = cyl(0.07, 0.06, 0.4, M1, sh2, 0, 0, 0.2); a1.rotation.x = Math.PI / 2; const el2 = piv(sh2, 0, 0, 0.42); el2.rotation.y = -k * 0.8; ell(0.2, 0.13, 0.26, M1, el2, 0, 0, 0.2); const fix = cone(0.07, 0.3, M2, el2, k * 0.05, 0.02, 0.5); fix.rotation.x = Math.PI / 2; const mov = piv(el2, -k * 0.06, -0.04, 0.38); const mv2 = cone(0.06, 0.28, M2, mov, 0, 0, 0.12); mv2.rotation.x = Math.PI / 2; return {sh2, el2, mov}; });
+      const legs = []; for (let i = 0; i < 8; i++) { const k = i % 2 ? 1 : -1, j = Math.floor(i / 2); const hip = piv(body, k * 0.5, -0.05, 0.15 - j * 0.15); hip.rotation.y = -k * (j - 1.5) * 0.35; const up = piv(hip, 0, 0, 0); up.rotation.z = -k * 1.2; cyl(0.04, 0.035, 0.4, M1, up, 0, 0.2, 0); const lo = piv(up, 0, 0.4, 0); lo.rotation.z = -k * 1.9; cyl(0.03, 0.01, 0.5, M2, lo, 0, 0.25, 0); legs.push({hip, up, k, j}); }
+      g.userData.seat = 1.0;
+      anim = (t, mv) => { const f = mv ? 14 : 0; legs.forEach((L, i) => { const ph = Math.sin(t * f + i * 1.3); L.up.rotation.z = -L.k * (1.2 - (mv ? Math.max(0, ph) * 0.3 : 0)); L.hip.rotation.y = -L.k * (L.j - 1.5) * 0.35 + (mv ? ph * 0.15 : 0); });
+        claws.forEach((c, k) => { c.mov.rotation.y = (k ? 1 : -1) * Math.max(0, Math.sin(t * 4 + k * 2)) * 0.5; c.sh2.rotation.x = -0.2 + Math.sin(t * 1.5 + k) * 0.1; }); stalks.forEach((p, k) => p.rotation.z = Math.sin(t * 1.2 + k) * 0.15);
+        body.position.y = 0.6 + (mv ? Math.abs(Math.sin(t * f)) * 0.03 : Math.sin(t * 2) * 0.01); body.rotation.z = mv ? Math.sin(t * f * 0.5) * 0.05 : 0; }; break;
+    }
+    case 'r_shark': case 'r_angler': {
+      const ang = refShape(def) === 'r_angler', fg = piv(g, 0, 1.2, 0), finM = smat('skin', dark, mats, {side: THREE.DoubleSide});
+      const segs = []; let sp2 = fg;
+      const prof = ang ? [[0.6, 0.55, 0.55, 0.3], [0.45, 0.42, 0.35, -0.35], [0.25, 0.25, 0.25, -0.3], [0.12, 0.14, 0.2, -0.22]] : [[0.32, 0.36, 0.55, 0.45], [0.34, 0.36, 0.5, -0.45], [0.22, 0.24, 0.4, -0.45], [0.1, 0.12, 0.3, -0.38]];
+      prof.forEach(([rx, ry, rz, z], i) => { const p = piv(sp2, 0, 0, i ? z : 0); ell(rx, ry, rz, M1, p); if (!ang && i < 3) ell(rx * 0.88, ry * 0.6, rz * 0.95, smat('skin', 0xeef2f6, mats), p, 0, -ry * 0.45, 0); segs.push(p); sp2 = p; });
+      const h0 = segs[0];
+      if (!ang) { const sn = ell(0.2, 0.2, 0.4, M1, h0, 0, 0.06, 0.55); void sn; for (let i = 0; i < 4; i++) P(new THREE.BoxGeometry(0.01, 0.16, 0.03), M2, h0, 0.31, 0.02, 0.1 - i * 0.08).scale.set(1, 1, 1); }
+      const jaw = piv(h0, 0, ang ? -0.15 : -0.16, ang ? 0.35 : 0.5); ell(ang ? 0.45 : 0.22, 0.07, ang ? 0.25 : 0.25, M2, jaw, 0, -0.03, 0.05); P(new THREE.BoxGeometry(ang ? 0.6 : 0.3, 0.02, ang ? 0.3 : 0.3), mouthM, jaw, 0, 0.02, 0.04);
+      const nT = ang ? 10 : 8; for (let i = 0; i < nT; i++) { const a = (i / (nT - 1) - 0.5) * 2.2, rx = ang ? 0.42 : 0.2, rz = ang ? 0.22 : 0.22; const tu = cone(ang ? 0.03 : 0.022, ang ? 0.18 : 0.08, toothM, h0, Math.sin(a) * rx, ang ? -0.1 : -0.12, (ang ? 0.35 : 0.5) + Math.cos(a) * rz); tu.rotation.x = Math.PI; const tl = cone(ang ? 0.03 : 0.02, ang ? 0.16 : 0.07, toothM, jaw, Math.sin(a) * rx * 0.95, 0.05, 0.05 + Math.cos(a) * rz * 0.95); void tl; }
+      eyePair(h0, ang ? 0.2 : 0.12, ang ? 0.42 : 0.42, ang ? 0.38 : 0.26, ang ? 0.07 : 0.05, ang ? 0xffe07a : 0x101010, false, 1.1);
+      const dS = new THREE.Shape(); dS.moveTo(0.3, 0); dS.quadraticCurveTo(0.05, 0.25, -0.15, 0.7); dS.quadraticCurveTo(-0.1, 0.3, -0.35, 0); dS.lineTo(0.3, 0);
+      if (!ang) { P(new THREE.ShapeGeometry(dS), finM, segs[1], 0, 0.3, 0.2).rotation.y = Math.PI / 2; }
+      else for (let i = 0; i < 5; i++) { const sp = cone(0.03, 0.25, finM, segs[0], 0, 0.5 - i * 0.04, 0.0 - i * 0.12); sp.rotation.x = -0.4; }
+      const pect = [-1, 1].map(k => { const p = piv(segs[0], k * (ang ? 0.5 : 0.3), -0.18, ang ? 0 : -0.05); const pf = P(new THREE.ShapeGeometry(dS), finM, p); pf.rotation.set(Math.PI / 2, 0, k * 1.2); pf.scale.setScalar(ang ? 0.6 : 0.9); return p; });
+      const tS = new THREE.Shape(); tS.moveTo(0, 0); tS.quadraticCurveTo(-0.3, 0.3, -0.5, 0.75); tS.quadraticCurveTo(-0.25, 0.2, -0.25, 0); tS.quadraticCurveTo(-0.25, -0.15, -0.4, -0.45); tS.quadraticCurveTo(-0.15, -0.2, 0, 0);
+      const tf = P(new THREE.ShapeGeometry(tS), finM, segs[3], 0, 0, -0.18); tf.rotation.y = Math.PI / 2; if (ang) tf.scale.setScalar(0.7);
+      if (ang) { const st = piv(segs[0], 0, 0.5, 0.25); const s1 = cyl(0.02, 0.015, 0.5, M2, st, 0, 0.25, 0); void s1; const s2b = piv(st, 0, 0.5, 0); s2b.rotation.x = 1.2; cyl(0.015, 0.012, 0.4, M2, s2b, 0, 0.2, 0); const bulb = glowEye(s2b, 0, 0.42, 0, 0.1, def.lure || 0x5fb8ff); g.userData.bulb = bulb; st.rotation.x = 0.3; }
+      g.userData.seat = 1.9;
+      anim = (t, mv) => { const f = mv ? 8 : 3.5; segs.forEach((p, i) => p.rotation.y = i ? Math.sin(t * f - i * 0.9) * (0.1 + i * 0.07) : Math.sin(t * f) * 0.03); pect.forEach((p, k) => p.rotation.z = (k ? -1 : 1) * Math.sin(t * 3) * 0.2);
+        fg.position.y = 1.2 + Math.sin(t * 1.5) * 0.08; jaw.rotation.x = Math.max(0, Math.sin(t * (ang ? 1.2 : 0.8))) * (ang ? 0.5 : 0.35); if (g.userData.bulb) g.userData.bulb.scale.setScalar(1 + Math.sin(t * 4) * 0.2); }; break;
+    }
+    case 'r_chest': {
+      // coffre mimique : bois cerclé de fer, couvercle qui claque, dents, langue, petites pattes
+      const wood = smat('bark', 0x7a4a26, mats), iron = smat('metal', 0x4a4a52, mats), tong = smat('wet', 0xc04a5a, mats);
+      const base = piv(g, 0, 0.35, 0); P(new THREE.BoxGeometry(1.1, 0.6, 0.75), wood, base, 0, 0.3, 0); [-0.4, 0, 0.4].forEach(x => P(new THREE.BoxGeometry(0.06, 0.64, 0.79), iron, base, x, 0.3, 0));
+      for (let i = 0; i < 9; i++) cone(0.04, 0.14, toothM, base, -0.48 + i * 0.12, 0.64, 0.33);
+      const tongue = piv(base, 0, 0.55, 0.05); for (let i = 0; i < 4; i++) ell(0.14 - i * 0.015, 0.04, 0.12, tong, tongue, 0, 0, 0.1 + i * 0.14);
+      const lid = piv(base, 0, 0.6, -0.37); P(new THREE.CylinderGeometry(0.375, 0.375, 1.1, 16, 1, false, 0, Math.PI), wood, lid, 0, 0, 0.375).rotation.z = Math.PI / 2;
+      [-0.4, 0, 0.4].forEach(x => { const b = P(new THREE.CylinderGeometry(0.39, 0.39, 0.06, 16, 1, true, 0, Math.PI), iron, lid, x, 0, 0.375); b.rotation.z = Math.PI / 2; b.material.side = THREE.DoubleSide; });
+      for (let i = 0; i < 9; i++) { const tt = cone(0.04, 0.14, toothM, lid, -0.48 + i * 0.12, -0.05, 0.72); tt.rotation.x = Math.PI; }
+      P(new THREE.BoxGeometry(0.14, 0.16, 0.05), smat('metal', 0xffc933, mats), lid, 0, -0.02, 0.76);
+      [-1, 1].forEach(k => glowEye(lid, k * 0.25, 0.12, 0.7, 0.05, def.accent || 0xd23a3a));
+      const legs = [[-0.4, 0.25], [0.4, 0.25], [-0.4, -0.25], [0.4, -0.25]].map(([x, z]) => { const p = piv(base, x, 0, z); cyl(0.05, 0.04, 0.3, wood, p, 0, -0.15, 0); ell(0.07, 0.04, 0.09, iron, p, 0, -0.32, 0.03); return p; });
+      g.userData.seat = 1.0;
+      anim = (t, mv) => { const f = mv ? 10 : 0, op = mv ? 0.25 + Math.max(0, Math.sin(t * 6)) * 0.5 : Math.max(0, Math.sin(t * 1.3)) ** 4 * 0.9 + 0.08; lid.rotation.x = -op;
+        tongue.rotation.x = -op * 0.6 + Math.sin(t * 5) * 0.1; tongue.rotation.y = Math.sin(t * 2.3) * 0.3; base.position.y = 0.35 + (mv ? Math.abs(Math.sin(t * f)) * 0.15 : 0); base.rotation.z = mv ? Math.sin(t * f) * 0.06 : 0;
+        legs.forEach((p, i) => p.rotation.x = mv ? Math.sin(t * f + (i % 3 ? Math.PI : 0)) * 0.5 : 0); }; break;
+    }
     case 'blob': {
       const body = ell(0.68, 0.6, 0.68, M1, g, 0, 0.58, 0);
       const core = ell(0.28, 0.24, 0.28, smat('gel', dark, mats), g, 0, 0.5, 0);
@@ -2667,7 +2984,7 @@ function makeCreature(def) {
 }
 function makeCreatureCore(def) {
   if (def.shape === 'dragon' && !def.boss && !def.plainDragon) { const look = dragonLook(def); if (look) return makeDragonCreature(def, look); }
-  if (!def.lowpoly && HQ()) return makeCreatureHD(def);
+  if (!def.lowpoly && (HQ() || refShape(def))) return makeCreatureHD(def);
   const g = new THREE.Group(), c = def.color, dark = new THREE.Color(c).multiplyScalar(0.7).getHex();
   let anim = () => {};
   const eyes = (y, z, x, s) => { [-1, 1].forEach(k => { const e = B(s || 0.1, s || 0.12, 0.04, 0x1b1b2a); e.position.set(k * x, y, z); g.add(e); }); };
