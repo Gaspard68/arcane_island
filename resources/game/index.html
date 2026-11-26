@@ -4195,7 +4195,7 @@ function wxParams(kind) {
 /* météo choisie par un admin pour sa session multijoueur (gardée sur le serveur, avec la saison et le jour ou la nuit) ;
    sans elle, la météo automatique s'applique : calculée à partir de l'heure du serveur, elle est la même dans toutes les sessions.
    Elle s'arrête quand l'admin remet « Automatique », change de session, se déconnecte ou ferme le jeu. */
-WX.global = null; let PANEL_SPAWN_N = 1, PANEL_SPAWN_Q = '';
+WX.global = null; let PANEL_SPAWN_N = 1, PANEL_SPAWN_Q = '', CMD_WX_ADD = false; // CMD_WX_ADD : bouton « Ajouter » du panneau Commandes (combiner les météos)
 const wxSel = env => { const m = WX.global && env && WX.global[env]; return wxValid(env, m) ? m : null; };
 function wxGlobalSet(w) {
   const old = JSON.stringify(WX.global || null), nw = w && typeof w === 'object' ? w : null; WX.global = nw; NIGHT.clockT = 0;
@@ -11940,7 +11940,13 @@ function renderPanel() {
     else h += sec('Nage et plongée', [c('Toutes les commandes et touches', '/aide', 0)], 'On nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !');
     if (IS_ADMIN && online) {
     h += sec('Saisons', [c('🔄 Automatique', '/saison auto', 0, !(WX.global && WX.global.season) ? 'on' : '')].concat(SEASONS.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/saison ' + k, 0, WX.global && WX.global.season === k ? 'on' : ''))), `Saison : ${SEASONS[seasonIdx2()][1]} ${SEASONS[seasonIdx2()][2]}${WX.global && WX.global.season ? ' (choisie)' : ' (automatique : 3 jours du jeu = 6 h réelles par saison)'}.`);
-    { const env = wxEnv(), sel = wxSel(env || 'air') || 'auto'; h += sec('Météo', WX_ENV[env || 'air'].list.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/meteo ' + k, 0, sel === k ? 'on' : '')).concat(WX_COMBOS[env || 'air'].map(k => c(`${wxIcon(k)} ${wxPresetName(k) || wxName(k)}`, '/meteo ' + k, 0, sel === k ? 'on' : ''))), `Météo actuelle : ${env ? `${wxIcon(wxKind())} ${wxName(wxKind())}` : 'aucune ici'}${sel !== 'auto' ? ' (choisie)' : ' (automatique, la même pour tous les joueurs)'}. Les boutons changent sous l’eau et dans l’espace. Combine avec /meteo neige+brouillard. Tu peux aussi toucher l’horloge.`); }
+    { const env = wxEnv(), sel = wxSel(env || 'air') || 'auto', cur = sel === 'auto' ? [] : sel.split('+');
+      // « Ajouter » : chaque météo touchée s'ajoute à celle en cours (ou s'enlève si elle y est déjà), même celles d'un autre milieu
+      const addBtn = `<button class="cmd ${CMD_WX_ADD ? 'on' : ''}" data-act="cmdwxadd" aria-pressed="${CMD_WX_ADD}"><b>${CMD_WX_ADD ? '✓ Ajouter (activé)' : '➕ Ajouter'}</b><code>${CMD_WX_ADD ? 'touche pour arrêter' : 'combiner les météos'}</code></button>`;
+      const list = CMD_WX_ADD ? [...new Map(Object.values(WX_ENV).flatMap(E2 => E2.list).filter(w => w[0] !== 'auto').map(w => [w[0], w])).values()] : WX_ENV[env || 'air'].list;
+      const items = list.map(([k, ic, nm]) => { if (!CMD_WX_ADD) return c(`${ic} ${nm}`, '/meteo ' + k, 0, sel === k ? 'on' : ''); const on = cur.includes(k), nx = on ? cur.filter(x => x !== k) : cur.concat(k); return c(`${on ? '✓' : '+'} ${ic} ${nm}`, '/meteo ' + (nx.length ? nx.join('+') : 'auto'), 0, on ? 'on' : ''); });
+      if (CMD_WX_ADD) items.unshift(c('🔄 Tout enlever', '/meteo auto', 0, 'off'));
+      h += sec('Météo', [addBtn].concat(items), `Météo actuelle : ${env ? `${wxIcon(wxKind())} ${wxName(wxKind())}` : 'aucune ici'}${sel !== 'auto' ? ' (choisie)' : ' (automatique, la même pour tous les joueurs)'}. ${CMD_WX_ADD ? 'Touche les météos à mettre ensemble : elles s’ajoutent à celle en cours.' : 'Touche « Ajouter » pour combiner plusieurs météos.'} Combinaisons toutes prêtes : touche l’horloge.`); }
     } else h += sec('Météo', [c('Voir la météo', '/meteo', 0)], 'La météo est la même pour tous ; seuls les admins peuvent la changer.');
     h += sec('Jour et nuit', [c('Mettre le jour', '/jour', 0, timeForced() === 'day' ? 'on' : ''), c('Mettre la nuit', '/nuit', 0, timeForced() === 'night' ? 'on' : ''), c('Resynchroniser avec le monde réel', '/heure', 0, !timeForced() ? 'on' : '')], `Heure du jeu : ${timeForced() === 'day' ? 'jour forcé' : timeForced() === 'night' ? 'nuit forcée' : clockLabel() + ' (synchronisée)'} · la nuit s’affiche en graphismes Élevés et Ultra`);
     h += sec('Sanctuaire et graphismes', [c('Aller au Sanctuaire', '/sanctuaire', 0), c('Louer le Sanctuaire (25 $/h)', '/louer', 0), c('Son et musique', '/son', 0), c('Relâcher une monture', '/relacher', 0), c('Graphismes Ultra', '/graphismes ultra', 0), c('Graphismes Élevés', '/graphismes eleves', 0), c('Graphismes Normaux', '/graphismes normaux', 0)]);
@@ -12513,6 +12519,7 @@ function panelAct(b) {
   else if (a === 'abdicate') { runCommand('/abandon'); return; }
   else if (a === 'admdel') { runCommand('/clear_compte ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'cmdfill') { const inp = $('#cmdIn'); if (inp) { inp.value = b.dataset.cmd; inp.focus(); } return; }
+  else if (a === 'cmdwxadd') { CMD_WX_ADD = !CMD_WX_ADD; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'cmd' || a === 'cmdrun') {
     const cmd = a === 'cmd' ? b.dataset.cmd : $('#cmdIn').value.trim();
     if (!cmd) return;
