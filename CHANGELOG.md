@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.105.0](https://github.com/greggythefly/arcane_island/compare/v2.104.0...v2.105.0) (2026-11-26)
+
+### Nouveautés
+
+* commandes admin /kill@z et /kill@a ([38c450d](https://github.com/greggythefly/arcane_island/commit/38c450d1f17153870ca719b6a273b4ba4f81ba71))
+
 ## [2.104.0](https://github.com/greggythefly/arcane_island/compare/v2.103.0...v2.104.0) (2026-11-26)
 
 ### Nouveautés
