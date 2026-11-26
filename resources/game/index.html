@@ -9299,7 +9299,8 @@ window.addEventListener('keydown', e => {
   if (!running) return;
   if (FORGE.game && panelOpen === 'forge' && (e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.tagName === 'INPUT')) { e.preventDefault(); if (!e.repeat) fgStrike(); return; }
   if (voyage) { const k0 = e.key.toLowerCase(); if (k0 === 'escape' || k0 === 'enter' || k0 === ' ') { e.preventDefault(); voySkip(); } return; }
-  const k = e.key.toLowerCase();
+  const k = e.altKey && /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase(); // Option + Z (Mac) donnait « Ω » : on garde la lettre de la touche
+  if (e.code) KEY_BY_CODE[e.code] = k;
   if (e.target && e.target.id === 'cmdFilter') { if (k === 'escape') closePanel(); return; }
   if (e.target && e.target.tagName === 'INPUT' && e.target.dataset.enter) { if (k === 'enter') { e.preventDefault(); document.querySelector(e.target.dataset.enter).click(); } else if (k === 'escape') closePanel(); return; }
   if (e.target && e.target.id === 'cmdIn') { if (k === 'enter') { e.preventDefault(); document.querySelector('[data-act="cmdrun"]').click(); } else if (k === 'escape') closePanel(); return; }
@@ -9330,7 +9331,8 @@ window.addEventListener('keydown', e => {
   if (k === 'p') openMpPanel();
   if (/^[1-5]$/.test(k) && +k <= handCount()) { if (SPEC.on) remoteKey('slot', +k - 1); S.slot = +k - 1; equip(); }
 });
-window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'x') atkHeld = false; if (k === ' ' || k === 'shift') jumpHeld = false; });
+const KEY_BY_CODE = {};
+window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (e.code && KEY_BY_CODE[e.code]) { keys[KEY_BY_CODE[e.code]] = false; } if (e.key === 'Alt') Object.keys(keys).forEach(k2 => { if (k2.length === 1 && !/[a-z0-9 ]/.test(k2)) keys[k2] = false; }); if (k === 'x') atkHeld = false; if (k === ' ' || k === 'shift') jumpHeld = false; });
 window.addEventListener('blur', () => { jumpHeld = false; });
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
 canvas.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.active = true; } });
@@ -12542,7 +12544,7 @@ function update(dt) {
     // flèche haut : vers la souris · flèche bas : à l'opposé de la souris
     const mUp = keys['arrowup'] && !IS_TOUCH && mouse.active, mDown = keys['arrowdown'] && !IS_TOUCH && mouse.active;
     if (mUp || mDown) {
-      ray.setFromCamera({x: mouse.x / innerWidth * 2 - 1, y: -(mouse.y / innerHeight) * 2 + 1}, camera);
+      ray.setFromCamera({x: mouse.x / innerWidth * 2 - 1, y: -(mouse.y / innerHeight) * 2 + 1}, camera); groundPlane.constant = -(player.jy || 0); // la souris vise à la hauteur du joueur (sous l'eau ou en vol)
       if (ray.ray.intersectPlane(groundPlane, tmpV)) { const fx = tmpV.x - player.pos.x, fz = tmpV.z - player.pos.z, fd = Math.hypot(fx, fz); if (fd > 0.8) { const k = (mUp ? 1 : 0) - (mDown ? 1 : 0); mx += k * fx / fd; mz += k * fz / fd; } }
     }
     if (keys['s'] || (keys['arrowdown'] && (IS_TOUCH || !mouse.active))) mz += 1;
@@ -12624,7 +12626,7 @@ function update(dt) {
   // visée souris
   if (!IS_TOUCH && mouse.active && !busy && !fpv && !(player.emote && player.emote.lift)) { // assis ou allongé : on garde l'orientation du siège
     ray.setFromCamera({x: mouse.x / innerWidth * 2 - 1, y: -(mouse.y / innerHeight) * 2 + 1}, camera);
-    if (ray.ray.intersectPlane(groundPlane, tmpV)) player.rot = Math.atan2(tmpV.x - player.pos.x, tmpV.z - player.pos.z);
+    groundPlane.constant = -(player.jy || 0); if (ray.ray.intersectPlane(groundPlane, tmpV)) player.rot = Math.atan2(tmpV.x - player.pos.x, tmpV.z - player.pos.z);
   }
   updateHug(dt, moving);
   if (!busy && !player.hug && (atkHeld || mouse.down)) attack();
