@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.138.0](https://github.com/greggythefly/arcane_island/compare/v2.137.0...v2.138.0) (2026-11-26)
+
+### Nouveautés
+
+* le carnet de chasse se remplit tout seul avec les victoires déjà enregistrées (quêtes de chasse, mini-boss, Roi Titan, Dragon Ancien) et les monstres des mondes déjà visités ([99ac980](https://github.com/greggythefly/arcane_island/commit/99ac980233e4f3d2f8d037cd5c3062ec6f38b07d))
+
 ## [2.137.0](https://github.com/greggythefly/arcane_island/compare/v2.136.1...v2.137.0) (2026-11-26)
 
 ### Nouveautés
