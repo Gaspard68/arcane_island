@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.90.0](https://github.com/greggythefly/arcane_island/compare/v2.89.0...v2.90.0) (2026-11-26)
+
+### Nouveautés
+
+* arcs-en-ciel doubles ([bc52989](https://github.com/greggythefly/arcane_island/commit/bc5298948f0ec2c735055d007fb8bc4161629249))
+
+### Technique
+
+* le nettoyage automatique du multijoueur est testé sans dépendre du hasard ([5be7d15](https://github.com/greggythefly/arcane_island/commit/5be7d155252e2e95a801648d8ce0ffac9562836c))
+
 ## [2.89.0](https://github.com/greggythefly/arcane_island/compare/v2.88.1...v2.89.0) (2026-11-26)
 
 ### Nouveautés
