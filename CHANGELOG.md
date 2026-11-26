@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.82.0](https://github.com/greggythefly/arcane_island/compare/v2.81.0...v2.82.0) (2026-11-26)
+
+### Nouveautés
+
+* arc-en-ciel après la pluie, la neige s'empile sur le sol et fond en une minute ([bb8ddda](https://github.com/greggythefly/arcane_island/commit/bb8ddda349c84dc50cba35f0a31dfdbeaf2878b9))
+
 ## [2.81.0](https://github.com/greggythefly/arcane_island/compare/v2.80.0...v2.81.0) (2026-11-26)
 
 ### Nouveautés
