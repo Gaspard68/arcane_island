@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.86.0](https://github.com/greggythefly/arcane_island/compare/v2.85.1...v2.86.0) (2026-11-26)
+
+### Nouveautés
+
+* la foudre frappe les arbres pendant l'orage ([fca5e29](https://github.com/greggythefly/arcane_island/commit/fca5e29bd599fd6c94d586cb8f649eb7ceb14f27))
+
 ## [2.85.1](https://github.com/greggythefly/arcane_island/compare/v2.85.0...v2.85.1) (2026-11-26)
 
 ### Corrections
