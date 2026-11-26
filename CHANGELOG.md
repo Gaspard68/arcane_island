@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.79.0](https://github.com/greggythefly/arcane_island/compare/v2.78.0...v2.79.0) (2026-11-26)
+
+### Nouveautés
+
+* météo réaliste avec boutons, relief et cavités dans la mine, sol plus beau ([321e74c](https://github.com/greggythefly/arcane_island/commit/321e74cf6489bd82028312d397ed2bdf45705168))
+
 ## [2.78.0](https://github.com/greggythefly/arcane_island/compare/v2.77.0...v2.78.0) (2026-11-26)
 
 ### Nouveautés
