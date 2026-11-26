@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.143.1](https://github.com/greggythefly/arcane_island/compare/v2.143.0...v2.143.1) (2026-11-26)
+
+### Corrections
+
+* les minerais ne passent plus sous le sol quand on les tape ; bruitages plus riches et variés (coups, épée, pas, minage, bûcheronnage, victoire, niveau, coffre, potion, câlin) et nouveaux sons de pêche et de monstre doré ([7f62686](https://github.com/greggythefly/arcane_island/commit/7f6268646c66a5a442e51980efe9c846dc924717))
+
 ## [2.143.0](https://github.com/greggythefly/arcane_island/compare/v2.142.0...v2.143.0) (2026-11-26)
 
 ### Nouveautés
