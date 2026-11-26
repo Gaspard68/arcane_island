@@ -5321,6 +5321,11 @@ BOAT_DESTS.splice(BOAT_DESTS.indexOf('arene'), 0, 'commerce');
 const MKT = {listings: [], mine: [], tab: 'buy', loading: false, err: '', focus: null, maxActive: 20, busy: false, myStand: null, seller: null, stallSig: ''};
 const MKT_KINDS = {weapon: 'Arme', ore: 'Minerai', res: 'Ressource', potion: 'Potion', mount: 'Animal'};
 function mkName(kind, key, lvl) {
+  { const gk = String(key || ''), gd = /_dore$/.test(gk), base = gk.replace(/_dore$/, '');
+    if (kind === 'egg') return `${gd ? 'œuf doré' : 'œuf'} (${UNIVERSES[base] ? UNIVERSES[base].name : base})`;
+    if (kind === 'pet') return `compagnon ${PET_UNI[base] ? PET_UNI[base][1] : base}${gd ? ' doré' : ''} niv ${lvl || 1}`;
+    if (kind === 'fish') return `${FISH_DB[base] ? FISH_DB[base].name : base}${gd ? ' doré' : ''}`;
+    if (kind === 'goldmount') return `monture dorée : ${MOUNTS[key] ? MOUNTS[key].name : key}`; }
   if (kind === 'weapon') return WEAPONS[key] ? `${WEAPONS[key].name} niv ${lvl || 1}` : key;
   if (kind === 'ore') return ORES[key] ? ORES[key].name : key;
   if (kind === 'res') { const n = resName(key); return n.charAt(0).toUpperCase() + n.slice(1); }
@@ -5359,7 +5364,12 @@ function mkTake(kind, key, lvl, n) {
   return true;
 }
 function mkGive(kind, key, lvl, n) {
-  if (kind === 'weapon' && WEAPONS[key]) giveWeapon(key, n, lvl || 1);
+  const gk = String(key || ''), gold = /_dore$/.test(gk), base = gk.replace(/_dore$/, ''); // 2.151 : œufs, compagnons, poissons, montures dorées
+  if (kind === 'egg') { for (let i = 0; i < Math.min(9, n); i++) eggGive(PET_UNI[base] ? base : 'origine', gold); }
+  else if (kind === 'pet') { S.pets = S.pets || []; for (let i = 0; i < Math.min(20, n); i++) { const pt = {uid: S.uid++, u: PET_UNI[base] ? base : 'origine', gold: gold ? 1 : 0, lvl: Math.max(1, Math.min(50, lvl || 1)), xp: 0}; pt.name = petSpecies(pt).name + (gold ? ' doré' : ''); S.pets.push(pt); const L0 = petOnList(); if (L0.length < PET_MAX) L0.push(pt.uid); } petRebuild(); }
+  else if (kind === 'fish' && FISH_DB[base]) { const c = Math.min(100, n), kk = base + (gold ? '*' : ''); S.fish = S.fish || {}; S.fishLog = S.fishLog || {}; S.fish[kk] = (S.fish[kk] || 0) + c; const L = S.fishLog[base] = S.fishLog[base] || {n: 0, best: 0}; const first = !L.n; L.n += c; if (gold) L.gold = (L.gold || 0) + c; if (!L.best) L.best = FISH_RAR[FISH_DB[base].rar][5][0]; if (first) fishCheckUni(FISH_DB[base].uni); }
+  else if (kind === 'goldmount' && MOUNTS[key]) { for (let k = 0; k < n; k++) if (addMount(key, true) < 0) { S.chestMounts = S.chestMounts || []; S.chestMounts.push({uid: S.uid++, type: key, gold: 1}); toast(`Boîtes pleines : ${MOUNTS[key].name} dorée t’attend dans le coffre de la Base`, '#ffc933'); } }
+  else if (kind === 'weapon' && WEAPONS[key]) giveWeapon(key, n, Math.min(W_MAX, lvl || 1));
   else if (kind === 'ore') S.ores[key] = (S.ores[key] || 0) + n;
   else if (kind === 'res') S.res[key] = (S.res[key] || 0) + n;
   else if (kind === 'potion') S.inv.potion = (S.inv.potion || 0) + n;
@@ -5686,7 +5696,8 @@ async function mpTick() {
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; if (MPMON.q.length) mpFx({k: 'mhit', h: MPMON.q.splice(0, 40)}); }
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
   try {
-    const r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
+    const t0 = Date.now(), r = await api('POST', '/mp/sync', {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince});
+    if (r.ok && r.data && r.data.now) musClockSample(r.data.now, t0, Date.now());
     if (r.ok) mpOnSync(r.data); else if (r.status === 403 && r.data && r.data.banned) { mpStop(); kickedOut(r.data.message); } else if (r.status === 401) { mpStop(); kickedOut('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.'); }
   } catch (e) {}
   MP.busy = false;
@@ -5705,7 +5716,7 @@ async function giftClaim() {
 // 2.64 : applique les cadeaux reçus (compte en ligne ou invité)
 function giftApply(d) {
   if (!d || !S) return;
-  const gg = d.gold || 0, pw = d.power || 0, its = (d.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout') && (it.kind !== 'mount' || MOUNTS[it.key]));
+  const gg = d.gold || 0, pw = d.power || 0, its = (d.items || []).filter(it => (it.kind !== 'weapon' || WEAPONS[it.key]) && (it.kind !== 'outfit' || OUTFITS[it.key] || it.key === 'tout') && (it.kind !== 'mount' || MOUNTS[it.key]) && (it.kind !== 'goldmount' || MOUNTS[it.key]) && (it.kind !== 'fish' || FISH_DB[String(it.key).replace(/_dore$/, '')]) && (!['egg', 'pet'].includes(it.kind) || PET_UNI[String(it.key).replace(/_dore$/, '')]));
   if (gg > 0 || pw > 0 || its.length) {
     S.gold = Math.round((S.gold + gg) * 100) / 100; S.power += pw; its.forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty || 1)); persist(); syncNow(true); refreshHud(true); sfx(its.length ? 'item' : 'coin');
     const by = [...new Set((d.gifts || []).map(g => g.from))].join(', '), notes = (d.gifts || []).map(g => g.note).filter(Boolean), what = [gg ? `${fmtG(gg)} $` : '', pw ? `${fmt(pw)} de force` : '', ...its.map(it => it.kind === 'level' ? `${it.qty} niveau${it.qty > 1 ? 'x' : ''}` : `${it.qty > 1 ? it.qty + ' × ' : ''}${mkName(it.kind, it.key, it.level || 1)}`)].filter(Boolean).join(' et ');
@@ -10229,7 +10240,8 @@ function admPanel() {
 }
 // 2.66 : l'onglet des joueurs invités
 // 2.72 : fenêtre « Donner » / « Retirer » : on fait une liste (bouton Ajouter), puis on envoie tout d'un coup
-const BK_KINDS = [['gold', '💰 Argent'], ['power', '💪 Force'], ['level', '⭐ Niveaux'], ['weapon', '⚔️ Arme'], ['mount', '🐾 Animal'], ['outfit', '👕 Tenue'], ['potion', '❤️ Potions de soin'], ['mpotion', '💙 Potions de mana'], ['ore', '⛏️ Minerais'], ['res', '🪵 Bois et pierre']];
+const BK_KINDS = [['gold', '💰 Argent'], ['power', '💪 Force'], ['level', '⭐ Niveaux'], ['weapon', '⚔️ Arme'], ['mount', '🐾 Animal'], ['goldmount', '✨ Monture dorée'], ['pet', '🐶 Compagnon'], ['egg', '🥚 Œuf'], ['fish', '🐟 Poisson'], ['outfit', '👕 Tenue'], ['potion', '❤️ Potions de soin'], ['mpotion', '💙 Potions de mana'], ['ore', '⛏️ Minerais'], ['res', '🪵 Bois et pierre']];
+const BK_NEW = ['goldmount', 'pet', 'egg', 'fish']; // 2.151 : seulement pour donner (pas pour retirer)
 const resLabel = k => ({bois: 'Bois', pierre: 'Pierre', cristalmine: 'Cristal de la mine'})[k] || resName(k);
 const BK_RES = () => [...new Set(['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)))];
 function admBkOpen(who, take) { ADM.bk = {who, take: !!take, list: [], kind: 'gold', key: '', lvl: 1, qty: '', msg: ''}; openPanel('admbasket'); }
@@ -10238,7 +10250,7 @@ function admBasketHtml() {
   const col = B.take ? '#fff0f0' : '#eafbe9', ip = 'height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px';
   let h = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn alt" data-act="admopen">← Tableau</button><b style="font-size:17px">${B.take ? '➖ Retirer à' : '➕ Donner à'} ${esc(B.who)}</b></div>`;
   h += `<small>${B.take ? 'Choisis ce que tu veux lui retirer, clique sur « + Ajouter » pour le mettre dans la liste, puis « Retirer tout ». On ne lui enlève jamais plus que ce qu’il a, et il garde toujours au moins le niveau 1 et une épée.' : 'Choisis ce que tu veux lui donner, clique sur « + Ajouter » pour le mettre dans la liste, puis « Envoyer tout ».'} Il le reçoit tout de suite s’il joue, sinon à sa prochaine connexion.</small>`;
-  h += `<div class="row" style="gap:6px;flex-wrap:wrap">${BK_KINDS.map(([k, l]) => `<button class="btn ${B.kind === k ? 'violet' : 'alt'}" data-act="admbkkind" data-k="${k}" style="padding:4px 10px;font-size:13px;min-height:34px">${l}</button>`).join('')}</div>`;
+  h += `<div class="row" style="gap:6px;flex-wrap:wrap">${BK_KINDS.filter(([k]) => !(B.take && BK_NEW.includes(k))).map(([k, l]) => `<button class="btn ${B.kind === k ? 'violet' : 'alt'}" data-act="admbkkind" data-k="${k}" style="padding:4px 10px;font-size:13px;min-height:34px">${l}</button>`).join('')}</div>`;
   const sel = (opts, cur) => `<select id="bkKey" onchange="ADM.bk.key = this.value" style="${ip};flex:2;min-width:180px">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const qty = (ph, max) => `<input id="bkQ" ${max ? `type="number" min="1" max="${max}"` : ''} placeholder="${ph}" value="${esc(String(B.qty || ''))}" oninput="ADM.bk.qty = this.value" style="${ip};width:${max ? 90 : 150}px">`;
   let f = '';
@@ -10248,6 +10260,10 @@ function admBasketHtml() {
   else if (B.kind === 'weapon') { const ws = Object.keys(WEAPONS).filter(id => !WEAPONS[id].forged).sort((a, b) => WEAPONS[a].name.localeCompare(WEAPONS[b].name, 'fr')); if (!WEAPONS[B.key]) B.key = ws[0]; f = sel(ws.map(id => [id, WEAPONS[id].name + (WEAPONS[id].quest ? ' (quête)' : '')]), B.key) + `<select id="bkL" onchange="ADM.bk.lvl = +this.value" style="${ip}">${Array.from({length: 10}, (_, i) => `<option value="${i + 1}" ${i + 1 === B.lvl ? 'selected' : ''}>niv ${i + 1}</option>`).join('')}</select>` + qty('1', 100); }
   else if (B.kind === 'mount') { const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr')); if (!MOUNTS[B.key]) B.key = ms[0]; f = sel(ms.map(k => [k, MOUNTS[k].name + (MOUNTS[k].fly ? ' (vole)' : '')]), B.key) + qty('1', 20); }
   else if (B.kind === 'outfit') { const os = Object.keys(OUTFITS).filter(k => k !== 'base').sort((a, b) => OUTFITS[a].name.localeCompare(OUTFITS[b].name, 'fr')); if (B.key !== 'tout' && !OUTFITS[B.key]) B.key = os[0]; f = sel([['tout', '⭐ Toutes les tenues']].concat(os.map(k => [k, OUTFITS[k].name])), B.key); }
+  else if (B.kind === 'goldmount') { const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr')); if (!MOUNTS[B.key]) B.key = ms[0]; f = sel(ms.map(k => [k, '✨ ' + MOUNTS[k].name + ' dorée']), B.key) + qty('1', 20); }
+  else if (B.kind === 'pet') { const ps = Object.keys(PET_UNI).flatMap(u => [[u, PET_UNI[u][1]], [u + '_dore', '✨ ' + PET_UNI[u][1] + ' doré']]); if (!ps.some(x => x[0] === B.key)) B.key = ps[0][0]; f = sel(ps, B.key) + `<select id="bkL" onchange="ADM.bk.lvl = +this.value" style="${ip}">${Array.from({length: 50}, (_, i) => `<option value="${i + 1}" ${i + 1 === B.lvl ? 'selected' : ''}>niv ${i + 1}${i + 1 === 25 ? ' (évolué)' : ''}</option>`).join('')}</select>` + qty('1', 20); }
+  else if (B.kind === 'egg') { const es = Object.keys(PET_UNI).flatMap(u => [[u, '🥚 Œuf · ' + (UNIVERSES[u] ? UNIVERSES[u].name : u)], [u + '_dore', '✨ Œuf doré · ' + (UNIVERSES[u] ? UNIVERSES[u].name : u)]]); if (!es.some(x => x[0] === B.key)) B.key = es[0][0]; f = sel(es, B.key) + qty('1', 9); }
+  else if (B.kind === 'fish') { const fs = Object.keys(FISH_DB).flatMap(k => [[k, FISH_DB[k].name + ' (' + FISH_RAR[FISH_DB[k].rar][0] + ')'], [k + '_dore', '✨ ' + FISH_DB[k].name + ' doré']]); if (!fs.some(x => x[0] === B.key)) B.key = fs[0][0]; f = sel(fs, B.key) + qty('1', 100); }
   else if (B.kind === 'ore') { const os = Object.keys(ORES).sort((a, b) => ORES[a].name.localeCompare(ORES[b].name, 'fr')); if (!ORES[B.key]) B.key = os[0]; f = sel(os.map(k => [k, ORES[k].name]), B.key) + qty('1', 100); }
   else if (B.kind === 'res') { const rs = BK_RES(); if (!rs.includes(B.key)) B.key = rs[0]; f = sel(rs.map(k => [k, resLabel(k)]), B.key) + qty('1', 100); } // 2.73
   h += `<div class="item" style="background:${col};border-width:3px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${f}<button class="btn ${B.take ? 'red' : 'green'}" data-act="admbkadd">+ Ajouter</button></div></div>`;
@@ -10269,11 +10285,12 @@ function admBkAdd() {
   const kEl = $('#bkKey'), qEl = $('#bkQ'), lEl = $('#bkL'); if (kEl) B.key = kEl.value; if (lEl) B.lvl = +lEl.value || 1; if (qEl) B.qty = qEl.value;
   let q;
   if (B.kind === 'gold' || B.kind === 'power') { q = bkAmount(B.qty, B.kind === 'gold'); if (!(q > 0)) { toast(B.kind === 'gold' ? 'Écris un montant (ex. 5000, 12,50, 2k, 1m)' : 'Écris un nombre (ex. 500, 2k)', '#ff9a8b'); return; } }
-  else q = B.kind === 'outfit' ? 1 : Math.max(1, Math.min(B.kind === 'mount' ? 20 : 100, Math.floor(+B.qty || 1)));
+  else q = B.kind === 'outfit' ? 1 : Math.max(1, Math.min(B.kind === 'mount' || B.kind === 'goldmount' || B.kind === 'pet' ? 20 : B.kind === 'egg' ? 9 : 100, Math.floor(+B.qty || 1)));
   const it = {kind: B.kind, key: B.kind === 'gold' || B.kind === 'power' ? B.kind : B.kind === 'level' ? 'niveau' : B.kind === 'potion' ? 'potion' : B.kind === 'mpotion' ? 'mpotion' : B.key, qty: q};
-  if (B.kind === 'weapon') it.level = B.lvl || 1;
+  if (B.kind === 'weapon') it.level = Math.min(10, B.lvl || 1);
+  if (B.kind === 'pet') it.level = B.lvl || 1;
   const same = B.list.find(x => x.kind === it.kind && x.key === it.key && (x.level || 1) === (it.level || 1)); // même chose : on additionne
-  const cap = B.kind === 'mount' ? 20 : B.kind === 'gold' || B.kind === 'power' ? 1e12 : 100;
+  const cap = B.kind === 'mount' || B.kind === 'goldmount' || B.kind === 'pet' ? 20 : B.kind === 'egg' ? 9 : B.kind === 'gold' || B.kind === 'power' ? 1e12 : 100;
   if (same && B.kind !== 'outfit') { const nq = Math.round((same.qty + q) * 100) / 100; if (nq > cap) toast(`${cap} au maximum pour une même ligne`, '#ff9a8b'); same.qty = Math.min(cap, nq); } /* 2.75 : quantité plafonnée */ else if (!same) B.list.push(it);
   if (B.list.filter(x => x.kind !== 'gold' && x.kind !== 'power').length > 30) { B.list.pop(); toast('30 objets maximum dans une liste', '#ff9a8b'); }
   B.qty = ''; renderPanel();
@@ -14998,7 +15015,18 @@ Object.assign(STYLES, { // 2.33
   western: {name: 'Far West', bpm: 120, root: 57, sc: 'mix', prog: [0, 6, 3, 0], lead: 'triangle', bass: 'triangle', pad: 'triangle', dr: 'jig', dens: 0.55},
   jouets: {name: 'Boîte à musique', bpm: 104, root: 67, sc: 'maj', prog: [0, 3, 4, 0], lead: 'sine', bass: 'triangle', pad: 'sine', dr: 'pop', dens: 0.5, arp: true, oct: 1}
 });
-const MUS = {style: null, want: null, step: 0, next: 0, motif: null, bars: 0, fading: false};
+const MUS = {style: null, want: null, step: 0, next: 0, motif: null, motifKey: null, bars: 0, fading: false};
+/* 2.151 : musique commune à tous les joueurs — le séquenceur suit l'heure exacte du serveur
+   (mesurée à chaque synchro, en gardant les mesures les plus rapides), et les mélodies sont tirées
+   au sort avec une graine commune : tout le monde entend la même note au même moment. */
+const MUS_CLK = {off: null, rtt: 1e9};
+function musClockSample(now, t0, t1) {
+  const rtt = t1 - t0, off = now - (t0 + t1) / 2; if (!(rtt >= 0) || rtt > 4000) return;
+  MUS_CLK.rtt = Math.min(MUS_CLK.rtt + 20, 1e9);
+  if (MUS_CLK.off === null || rtt <= MUS_CLK.rtt) { MUS_CLK.off = MUS_CLK.off === null || Math.abs(off - MUS_CLK.off) > 400 ? off : MUS_CLK.off * 0.7 + off * 0.3; MUS_CLK.rtt = rtt; }
+}
+const musNow = () => (Date.now() + (MUS_CLK.off === null ? SRV_OFF : MUS_CLK.off)) / 1000;
+function musRng(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function musicFor() {
   if (voyage) return voyage.k1 === 'portal' ? 'magic' : 'voyage';
   if (mgOpen) return 'minigame';
@@ -15025,15 +15053,15 @@ function musicFor() {
   if (u === 'celeste' || u === 'fee' || T.sky2) return 'sky';
   return W.hub ? 'hub' : 'forest';
 }
-function makeMotif(st) {
+function makeMotif(st, rand) {
   // mélodie de 4 mesures (croches), qui revient et varie toutes les 8 mesures
-  const sc = SC[st.sc], m = []; let deg = 2 + Math.floor(Math.random() * 3);
+  const R = rand || Math.random, sc = SC[st.sc], m = []; let deg = 2 + Math.floor(R() * 3);
   for (let i = 0; i < 32; i++) {
     const strong = i % 4 === 0;
-    if (Math.random() < (strong ? st.dens + 0.25 : st.dens - 0.1)) {
-      deg += [-2, -1, -1, 0, 1, 1, 2, 3][Math.floor(Math.random() * 8)]; deg = Math.max(0, Math.min(sc.length * 2, deg));
+    if (R() < (strong ? st.dens + 0.25 : st.dens - 0.1)) {
+      deg += [-2, -1, -1, 0, 1, 1, 2, 3][Math.floor(R() * 8)]; deg = Math.max(0, Math.min(sc.length * 2, deg));
       if (strong) { const chordDeg = st.prog[Math.floor(i / 8)]; const opts = [chordDeg, chordDeg + 2, chordDeg + 4]; deg = opts.reduce((a, b) => Math.abs(b - deg) < Math.abs(a - deg) ? b : a); }
-      m.push({deg, len: Math.random() < 0.3 ? 2 : 1});
+      m.push({deg, len: R() < 0.3 ? 2 : 1});
     } else m.push(null);
   }
   return m;
@@ -15047,7 +15075,7 @@ function drumHit(kind, t, v) {
 function scheduleStep(st, step, t) {
   const spb = 60 / st.bpm / 4, bar = Math.floor(step / 16) % 4, s16 = step % 16, chord = st.prog[bar], lf = st.lf || 2600, mb = musicFade;
   if (s16 === 0) {
-    if (Math.floor(step / 16) % 8 === 0 || !MUS.motif) MUS.motif = makeMotif(st);
+    const mk = MUS.style + ':' + Math.floor(step / 128); if (MUS.motifKey !== mk || !MUS.motif) { MUS.motifKey = mk; MUS.motif = makeMotif(st, musRng(mk)); }
     if (st.pad) [0, 2, 4].forEach(k => tone(mtof(degMidi(st, chord + k) - 12), spb * 16, {time: t, type: st.pad, vol: 0.035, attack: 0.4, filter: 1200, bus: mb, rev: 0.4}));
   }
   if (s16 % 8 === 0 || (st.dr === 'tribal' && s16 === 6) || (st.dr === 'jig' && s16 % 6 === 0)) tone(mtof(degMidi(st, chord) - 24), spb * 6, {time: t, type: st.bass, vol: 0.13, filter: 600, bus: mb});
@@ -15065,8 +15093,13 @@ function musicTick() {
     musicFade.gain.cancelScheduledValues(now); musicFade.gain.setValueAtTime(musicFade.gain.value, now); musicFade.gain.linearRampToValueAtTime(0, now + (MUS.style ? 0.8 : 0.05));
     setTimeout(() => { if (!actx) { MUS.fading = false; return; } MUS.style = want; MUS.step = 0; MUS.motif = null; MUS.next = actx.currentTime + 0.05; const n2 = actx.currentTime; musicFade.gain.setValueAtTime(0, n2); musicFade.gain.linearRampToValueAtTime(1, n2 + 1.2); MUS.fading = false; if (panelOpen === 'sound') renderPanel(); }, MUS.style ? 850 : 60);
   }
-  const st = STYLES[MUS.style]; if (!st || MUS.fading || AU.music <= 0 || AU.mute) { if (st) MUS.next = actx.currentTime + 0.05; return; }
-  while (MUS.next < actx.currentTime + 0.25) { scheduleStep(st, MUS.step, MUS.next); MUS.next += 60 / st.bpm / 4; MUS.step++; }
+  const st = STYLES[MUS.style]; if (!st || MUS.fading || AU.music <= 0 || AU.mute) return;
+  /* pas n° k = instant k × durée d'un pas sur l'horloge du serveur ; on programme ceux des 0,25 s à venir */
+  const spb = 60 / st.bpm / 4, now = musNow(), ac = actx.currentTime;
+  let k = Math.max(MUS.step, Math.ceil((now + 0.02) / spb));
+  if (k - MUS.step > 64 || MUS.step * spb > now + 1) k = Math.ceil((now + 0.02) / spb); /* horloge corrigée : on se recale */
+  for (; k * spb < now + 0.25; k++) scheduleStep(st, k, ac + (k * spb - now));
+  MUS.step = k;
 }
 /* ---------- suivi de ce que fait le joueur (argent, niveau, vie, montures) ---------- */
 const auWatch = {gold: null, level: null, hp: null, mounts: null, stepT: 0};

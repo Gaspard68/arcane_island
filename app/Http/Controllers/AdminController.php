@@ -345,9 +345,9 @@ class AdminController extends Controller
             'gold' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:1000000000000'], // 2.73 : centimes permis
             'power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'items' => ['nullable', 'array', 'max:30'],
-            'items.*.kind' => ['required', 'in:weapon,ore,res,potion,mpotion,mount,outfit,level'], // 2.73 : res = bois, pierre…
+            'items.*.kind' => ['required', 'in:weapon,ore,res,potion,mpotion,mount,outfit,level,egg,pet,fish,goldmount'], // 2.73 : res = bois, pierre… · 2.151 : œufs, compagnons, poissons, montures dorées
             'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
-            'items.*.level' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'items.*.level' => ['nullable', 'integer', 'min:1', 'max:50'], // 2.151 : jusqu'à 50 pour les compagnons (les armes restent au niveau 10 maximum dans le jeu)
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100'],
             'note' => ['nullable', 'string', 'max:200'],
         ], ['gold.decimal' => 'Deux chiffres après la virgule au maximum.', 'gold.max' => 'Montant trop grand.', 'power.max' => 'Montant trop grand.', 'items.*.qty.max' => '100 exemplaires maximum.']);
