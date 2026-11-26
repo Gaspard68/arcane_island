@@ -10481,7 +10481,7 @@ function runCommand(raw) {
   else if (c === '/dragon') { if (ok()) { log('Téléportation : Île du Dragon', '#7ee0a1'); travel('ile_dragon', 'dock', 'Téléportation', null, 'tp'); } }
   else if (c === '/boss') { if (ok()) { log('Téléportation : Île du Titan', '#7ee0a1'); travel('ile_boss', 'dock', 'Téléportation', null, 'tp'); } }
   else if ((m = c.match(/^\/armeniv(\d+)$/))) { if (ok()) { const id = curWeaponId(), l = clamp(+m[1], 1, W_MAX); giveWeapon(id, 1, l); equip(); log(`${WEAPONS[id].name} : +1 exemplaire niv ${l}`, '#7ee0a1'); } }
-  else if (c === '/monstres' || c === '/bestiaire') { openPanel('bestiaire'); }
+  else if (c === '/monstres' || c === '/bestiaire') { BESTI.from = 'help'; openPanel('bestiaire'); }
   else if (c === '/aide' || c === '/help') {
     const out = [], L = t => out.push([t, '']); const log = (t, col) => out.push([t, col]); // tout va dans un panneau (le tchat ne garde que 8 lignes)
     L('/monstres — la carte d’identité de chaque monstre (aussi avec le bouton Monstres en haut de cette aide)');
@@ -12033,6 +12033,7 @@ function renderPanel() {
   } else if (panelOpen === 'help') {
     title.textContent = 'Comment jouer';
     h += `<div class="item" style="background:#efeaff;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">🎓 Tutoriel : les bases en une minute</b><button class="btn green" data-act="tuto">Revoir le tutoriel</button></div>`;
+    h += `<div class="item" style="background:#fff7d6;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">🐾 Monstres : la carte d’identité de chaque monstre</b><button class="btn" data-act="bestiaire">Voir les monstres</button></div>`;
     h += `<div class="item"><b>PC</b><small>ZQSD / WASD / flèches : bouger · Flèche haut : aller vers la souris · Flèche bas : s’éloigner de la souris · Souris : viser · Clic ou X : attaquer · Espace ou Maj : sauter (monter sur les rochers) · 1–5 : armes · E : interagir / câlin pour apprivoiser · R : monture (ou fermer la fenêtre ouverte) · G : attaque spéciale de la monture · F : voler · H : potion · Entrée : chat · I / J / B : sac, quêtes, écurie · Molette : zoom</small></div>
     <div class="item"><b>Mobile</b><small>Joystick à gauche · Attaque (visée auto) · Action · Monture · Potion · Voler · Spécial (attaque de la monture) · bouton / pour le chat</small></div>
     <div class="item"><b>Commandes</b><small>Bouton « Commandes » (touche C) : toutes les commandes en un clic, rangées par univers, avec une recherche. Au chat : /aide · /activate · /desactivate · /vip · /argent100 · /power100 · /niveau30 · /give &lt;objet&gt; · /give epee niv 5 · /give armes niv 10 · /armeniv5 · /combiner · /give tout · /give 50 minerais · /give monture tout · /tp &lt;monde&gt; · /mondes · /boss · /soin · /enchant &lt;nom&gt; · /compte · /reinitialiser</small></div>
@@ -12157,8 +12158,8 @@ $('#panelBody').addEventListener('click', e => {
 });
 function panelAct(b) {
   const a = b.dataset.act, id = b.dataset.id;
-  if (a === 'bestiaire') { openPanel('bestiaire'); return; }
-  if (a === 'bestiaide') { runCommand('/aide'); return; }
+  if (a === 'bestiaire') { BESTI.from = panelOpen; openPanel('bestiaire'); return; }
+  if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
   if (a === 'bestiuni') { BESTI.uni = b.dataset.u || ''; renderPanel(); return; }
   if (a === 'buy') { const w = WEAPONS[id]; if (canPay(w.price, w.ore)) { pay(w.price, w.ore); giveWeapon(id); toast(`${w.name} : +1 exemplaire niv 1`); } }
   else if (a === 'ench') { const en = ENCHANTS[id], cw = curWeaponId(); if (!en) return; if (WEAPONS[cw] && WEAPONS[cw].type === 'book') { toast('Le grimoire ne peut pas être enchanté', '#ff9a8b'); return; } if (S.enchants[cw] === id) { toast('Ton arme a déjà cet enchantement', '#c9bfff'); return; } if (canPay(en.price, en.ore)) { /* 2.75 */ pay(en.price, en.ore); S.enchants[curWeaponId()] = id; toast(`${WEAPONS[curWeaponId()].name} : ${en.name} !`, '#c9bfff'); } }
