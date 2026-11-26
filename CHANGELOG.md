@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.127.0](https://github.com/greggythefly/arcane_island/compare/v2.126.0...v2.127.0) (2026-11-26)
+
+### Nouveautés
+
+* toutes les météos se combinent vraiment (tornade + tempête de sable, brouillard + éruption…) ([93b25db](https://github.com/greggythefly/arcane_island/commit/93b25db464252ff97c0a850a3be7938ac0a18fbb))
+
 ## [2.126.0](https://github.com/greggythefly/arcane_island/compare/v2.125.0...v2.126.0) (2026-11-26)
 
 ### Nouveautés
