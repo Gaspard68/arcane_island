@@ -12107,6 +12107,7 @@ function renderPanel() {
   } else if (panelOpen === 'sound') {
     title.textContent = 'Son';
     const st = STYLES[MUS.style];
+    h += `<small>Bruitages réalistes : de vrais enregistrements (pas selon le sol, coups, bois, minerais, pièces, coffres, boutons…) — sons de Kenney.nl, licence CC0.</small>`;
     h += `<div class="item"><b>Musique en cours : ${st ? st.name : '—'}</b><small>La musique change selon l’endroit (village, îles, mondes, sous l’eau, espace, boss…) et ce que tu fais (combat, mini-jeu, voyage, portail). Les bruitages suivent tes actions : coups, tirs, magie, monstres touchés, minage, coupe du bois, achats, montures, portails, bateaux…</small></div>`;
     h += `<div class="item"><label for="auMusic"><b>Volume de la musique : <span id="auMusicV">${Math.round(AU.music * 100)} %</span></b></label><input id="auMusic" type="range" min="0" max="100" value="${Math.round(AU.music * 100)}" style="width:100%"></div>`;
     h += `<div class="item"><label for="auSfx"><b>Volume des bruitages : <span id="auSfxV">${Math.round(AU.sfx * 100)} %</span></b></label><input id="auSfx" type="range" min="0" max="100" value="${Math.round(AU.sfx * 100)}" style="width:100%"></div>`;
@@ -14932,7 +14933,48 @@ function audioInit() {
   noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   audioApply();
   if (!auTimer) auTimer = setInterval(musicTick, 50);
+  sampLoad(); /* 2.158 : vrais bruitages enregistrés */
 }
+/* 2.158 : bruitages réalistes — de vrais enregistrements (packs Kenney, licence CC0, dans public/sfx), joués avec une petite
+   variation de hauteur à chaque fois ; si un son n'est pas encore chargé (ou introuvable), le son fabriqué par le jeu prend le relais. */
+const SAMP_G = {
+  step_grass: [0, 1, 2, 3, 4].map(i => 'footstep_grass_00' + i), step_snow: [0, 1, 2, 3, 4].map(i => 'footstep_snow_00' + i),
+  step_wood: [0, 1, 2, 3, 4].map(i => 'footstep_wood_00' + i), step_stone: [0, 1, 2, 3, 4].map(i => 'footstep_concrete_00' + i),
+  hit: [0, 1, 2, 3, 4].map(i => 'impactPunch_medium_00' + i), heavy: [0, 1, 2, 3, 4].map(i => 'impactPunch_heavy_00' + i),
+  hurt: [0, 1, 2, 3, 4].map(i => 'impactSoft_heavy_00' + i), kill: [0, 1, 2, 3, 4].map(i => 'impactSoft_medium_00' + i),
+  chop: [0, 1, 2, 3, 4].map(i => 'impactWood_medium_00' + i).concat('chop'), mine: [0, 1, 2, 3, 4].map(i => 'impactMining_00' + i),
+  crack: [0, 1, 2, 3, 4].map(i => 'impactWood_heavy_00' + i), dock: [0, 1, 2, 3, 4].map(i => 'impactPlank_medium_00' + i),
+  potion: ['impactGlass_light_000', 'impactGlass_light_001', 'impactGlass_light_002'],
+  coin: ['handleCoins', 'handleCoins2', 'chips-collide-1', 'chips-collide-2', 'chips-collide-3', 'chips-collide-4'], spend: ['chips-stack-1', 'chips-stack-2', 'chips-stack-3'],
+  click: [1, 2, 3, 4, 5].map(i => 'click_00' + i), open: [1, 2, 3, 4].map(i => 'open_00' + i), close: [1, 2, 3, 4].map(i => 'close_00' + i), error: [1, 2, 3].map(i => 'error_00' + i),
+  chest: ['doorOpen_1', 'doorOpen_2', 'metalLatch'], mount: ['clothBelt', 'clothBelt2', 'beltHandle1', 'beltHandle2'], book: ['bookFlip1', 'bookFlip2', 'bookFlip3'], reel: ['metalClick']
+};
+const SAMP = {bufs: {}, loading: false};
+function sampLoad() {
+  if (SAMP.loading || !actx) return; SAMP.loading = true;
+  [...new Set(Object.values(SAMP_G).flat())].forEach(f => fetch('/sfx/' + f + '.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, ko) => actx.decodeAudioData(b, ok, ko))).then(buf => { SAMP.bufs[f] = buf; }).catch(() => {}));
+}
+function sampPlay(group, vol, rev) {
+  const L = (SAMP_G[group] || []).filter(f => SAMP.bufs[f]); if (!L.length || !actx) return false;
+  const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = SAMP.bufs[L[Math.floor(Math.random() * L.length)]];
+  src.playbackRate.value = 0.92 + Math.random() * 0.16; g.gain.value = vol * (0.85 + Math.random() * 0.3);
+  src.connect(g); g.connect(sfxBus); if (rev) { const r2 = actx.createGain(); r2.gain.value = rev; g.connect(r2); r2.connect(verb); }
+  src.start(); return true;
+}
+/* le sol sous les pieds : neige, bois (maisons, intérieurs), pierre (déserts, villes, mondes de métal), sinon herbe */
+function stepGroup() {
+  if (!W) return 'step_grass'; const T = THEMES[W.theme] || {};
+  if (W.interior || W.tower) return W.tower ? 'step_stone' : 'step_wood';
+  if (T.fam === 'glace' || (typeof WX !== 'undefined' && WX.acc && WX.acc.snow > 0.3)) return 'step_snow';
+  if (W.market || W.arena || T.space || ['meca', 'info', 'western', 'olympe', 'arcane'].includes(T.fam) || /desert|sable|dune|tempete|mine|temple|chateau/.test(W.theme || '')) return 'step_stone';
+  return 'step_grass';
+}
+/* [groupe de sons, volume, réverbération, garder aussi le son fabriqué (pour les petites musiques)] */
+const SFX_SAMP = {
+  step: [stepGroup, 0.32], hit: ['hit', 0.55], heavy: ['heavy', 0.7, 0.15], hurt: ['hurt', 0.6], kill: ['kill', 0.55, 0.2, true], chop: ['chop', 0.6], mine: ['mine', 0.55, 0.1],
+  crack: ['crack', 0.7, 0.2], dock: ['dock', 0.6], potion: ['potion', 0.4, 0.2, true], coin: ['coin', 0.45], spend: ['spend', 0.45], click: ['click', 0.35], open: ['open', 0.4], close: ['close', 0.4],
+  error: ['error', 0.4], chest: ['chest', 0.55, 0.2, true], mount: ['mount', 0.55], book: ['book', 0.45, 0.3, true], reel: ['reel', 0.35]
+};
 // son bloqué malgré le geste (iPhone après un appel, un écran verrouillé…) : on le recrée au geste suivant
 // ---- diagnostic du son (panneau Son) : trois façons de jouer un bip, pour savoir laquelle marche sur ce téléphone
 function beepWavUrl() {
@@ -15097,6 +15139,8 @@ const sfxLast = {};
 function sfx(name, gap) {
   if (!actx || AU.mute || AU.sfx <= 0 || !SFX[name]) return;
   const now = actx.currentTime; if (sfxLast[name] && now - sfxLast[name] < (gap || 0.04)) return; sfxLast[name] = now;
+  const m = SFX_SAMP[name];
+  if (m) { let ok = false; try { ok = sampPlay(typeof m[0] === 'function' ? m[0]() : m[0], m[1], m[2]); } catch (e) { ok = false; } if (ok && !m[3]) return; if (ok && m[3]) { try { SFX[name](); } catch (e) {} return; } }
   try { SFX[name](); } catch (e) {}
 }
 /* ---------- musiques : chaque lieu a son ambiance ---------- */
