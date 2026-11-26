@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.148.0](https://github.com/greggythefly/arcane_island/compare/v2.147.3...v2.148.0) (2026-11-26)
+
+### Nouveautés
+
+* /give par nom de compagnon ou de poisson (ex. /give braisou, /give louveteau dore niv 25, /give carpe koi dore) et rubriques Compagnons et Poissons dans le panneau Commandes ([1c233a2](https://github.com/greggythefly/arcane_island/commit/1c233a219dfbdcec06750ce5cff0395d519c573a))
+
 ## [2.147.3](https://github.com/greggythefly/arcane_island/compare/v2.147.2...v2.147.3) (2026-11-26)
 
 ### Corrections
