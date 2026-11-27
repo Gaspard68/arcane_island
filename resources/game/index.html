@@ -6143,23 +6143,31 @@ const EMOTES = {
   lie: {name: __t('S’allonger'), alias: ['allonger', 'couche']}
 };
 const EMOTE_ALIAS = {}; Object.entries(EMOTES).forEach(([k, e]) => { EMOTE_ALIAS[k] = k; e.alias.forEach(a => EMOTE_ALIAS[a] = k); });
+/* 2.173 : emotes plus vivantes : la pose arrive en douceur (0,35 s), respiration, tête et buste qui suivent le rythme, rebonds et élan */
+const EMOTE_EXTRA = {}; /* 2.173 : poses d’emotes ajoutées par les modules (même forme que EMOTE_POSES) */
+const EMOTE_POSES = {
+  lie: (t, s, P) => { const br = s(t * 1.6) * 0.03; P.gx = -Math.PI / 2; P.lL.x = 0.05; P.lR.x = 0.12 + s(t * 0.5) * 0.06; P.aL.x = 0.15; P.aR.x = -0.4; P.aL.z = 0.25; P.aR.z = -0.9; P.T.x = br; P.H.x = 0.25 + br; P.H.y = s(t * 0.3) * 0.25; },
+  dance: (t, s, P) => { const b = s(t * 8), up = Math.abs(b), alt = s(t * 4); P.aL.x = -2.4 + b * 0.6; P.aR.x = -2.4 - b * 0.6; P.aL.z = 0.35 + alt * 0.25; P.aR.z = -0.35 + alt * 0.25; P.T.z = b * 0.18; P.T.y = alt * 0.25; P.H.z = -b * 0.15; P.H.x = -0.1 + up * 0.12; P.lL.x = Math.max(0, b) * 0.7; P.lR.x = Math.max(0, -b) * 0.7; P.lL.z = 0.1; P.lR.z = -0.1; P.y = Math.pow(up, 0.6) * 0.2; P.gz = alt * 0.05; },
+  dance2: (t, s, P) => { const beat = Math.floor(t * 1.75) % 2, b = s(t * 7), pt = 0.5 + 0.5 * s(t * 3.5); if (beat) { P.aR.x = -2.6; P.aR.z = -0.5 * pt; P.aL.x = -0.3; P.aL.z = 0.9; } else { P.aL.x = -2.6; P.aL.z = 0.5 * pt; P.aR.x = -0.3; P.aR.z = -0.9; } P.T.y = -b * 0.4; P.T.z = b * 0.1; P.H.y = b * 0.3; P.lL.z = 0.12 + b * 0.12; P.lR.z = -0.12 + b * 0.12; P.lL.x = Math.max(0, b) * 0.3; P.y = Math.abs(s(t * 14)) * 0.08; P.gz = b * 0.06; },
+  dance3: (t, s, P) => { const sp = Math.min(1, t / 1.2); P.aL.z = 1.35 + s(t * 6) * 0.15; P.aR.z = -1.35 + s(t * 6) * 0.15; P.aL.x = s(t * 6) * 0.3; P.aR.x = -s(t * 6) * 0.3; P.ry = t * (3 + sp * 6); P.y = Math.abs(s(t * 7)) * 0.22; P.lL.x = s(t * 14) * 0.45; P.lR.x = -s(t * 14) * 0.45; P.H.x = -0.2; P.gz = sp * 0.08; },
+  workout: (t, s, P) => { const j = (s(t * 7 - Math.PI / 2) + 1) / 2, land = Math.max(0, -s(t * 14)) * 0.15; P.aL.z = 0.2 + j * 2.7; P.aR.z = -0.2 - j * 2.7; P.lL.z = j * 0.38; P.lR.z = -j * 0.38; P.lL.x = P.lR.x = -land; P.y = j * 0.38 - land * 0.6; P.H.x = -0.08; P.T.x = land * 0.4; },
+  squat: (t, s, P) => { const q = (1 - Math.cos(t * 3.5)) / 2, br = s(t * 1.7) * 0.02; P.lL.x = P.lR.x = -q * 1.35; P.lL.z = q * 0.12; P.lR.z = -q * 0.12; P.aL.x = P.aR.x = -q * 1.55; P.aL.z = 0.08; P.aR.z = -0.08; P.y = -q * 0.47; P.T.x = q * 0.32 + br; P.H.x = -q * 0.25; },
+  wave: (t, s, P) => { const w = s(t * 9), sw = s(t * 2.2); P.aR.x = -2.75; P.aR.z = -0.35 + w * 0.5; P.aR.y = w * 0.15; P.aL.x = 0.05; P.aL.z = 0.12; P.T.z = -0.06 + sw * 0.03; P.T.y = 0.12; P.H.y = 0.2; P.H.z = 0.12 + w * 0.04; P.y = Math.abs(s(t * 4.5)) * 0.04; P.lR.z = -0.06; },
+  clap: (t, s, P) => { const c = Math.pow(Math.abs(s(t * 9)), 0.7), hop = Math.abs(s(t * 4.5)); P.aL.x = P.aR.x = -1.35 + hop * 0.15; P.aL.z = -0.12 - c * 0.5; P.aR.z = 0.12 + c * 0.5; P.T.x = 0.12; P.H.x = -0.12 - (1 - c) * 0.08; P.H.y = s(t * 1.5) * 0.18; P.y = hop * 0.06; },
+  sit: (t, s, P) => { const br = s(t * 1.6) * 0.03, look = s(t * 0.45); P.lL.x = P.lR.x = -1.5; P.lL.z = 0.14; P.lR.z = -0.14; P.aL.x = P.aR.x = -0.75; P.aL.z = -0.08; P.aR.z = 0.08; P.y = -0.62; P.T.x = 0.08 + br; P.H.y = look * 0.45; P.H.x = -0.05 + br; P.lR.x = -1.5 + Math.max(0, s(t * 3)) * 0.12; },
+  flex: (t, s, P) => { const ph = Math.floor(t / 2.4) % 2, f = s(t * 3) * 0.12, pump = Math.max(0, s(t * 6)) * 0.08; if (!ph) { P.aL.z = 1.5; P.aR.z = -1.5; P.aL.x = -1.3 + f; P.aR.x = -1.3 - f; P.T.x = -0.08 - pump; } else { P.aL.x = -0.9; P.aR.x = -0.9; P.aL.z = -0.55; P.aR.z = 0.55; P.T.x = 0.12 + pump; P.T.y = 0.25; } P.lL.z = 0.18; P.lR.z = -0.18; P.H.x = -0.12; P.y = -0.05 + pump * 0.3; },
+  salute: (t, s, P) => { const snap = Math.min(1, t / 0.25), over = snap < 1 ? 0 : Math.max(0, 0.18 - (t - 0.25) * 0.9) * s((t - 0.25) * 30); P.aR.x = -2.2 * snap + over; P.aR.z = 0.55; P.aR.y = 0.6; P.T.x = -0.08; P.H.x = -0.08; P.lL.z = 0.02; P.lR.z = -0.02; P.T.y = s(t * 1.6) * 0.01; P.y = 0.02; },
+  laugh: (t, s, P) => { const burst = 0.6 + 0.4 * Math.max(0, s(t * 1.3)), b = s(t * 18) * burst; P.T.x = 0.3 + b * 0.1; P.H.x = -0.45 + b * 0.12; P.H.z = s(t * 2.6) * 0.12; P.aL.x = -0.7; P.aL.z = -0.55; P.aR.x = -0.4 + Math.max(0, s(t * 2.6)) * -0.9; P.aR.z = 0.35; P.lL.x = -0.15; P.lR.x = -0.15; P.y = Math.abs(b) * 0.07 - 0.04; P.gz = s(t * 2.6) * 0.04; }
+};
 function emotePose(h, k, t) {
-  const s = Math.sin, aL = h.armL.rotation, aR = h.armR.rotation, lL = h.legL.rotation, lR = h.legR.rotation, T = h.torso ? h.torso.rotation : {x: 0, y: 0, z: 0}, H = h.head ? h.head.rotation : {x: 0, y: 0};
-  aL.set(0, 0, 0); aR.set(0, 0, 0); lL.set(0, 0, 0); lR.set(0, 0, 0); if (h.torso) T.set(0, 0, 0); if (h.head) H.set(0, 0, 0);
-  let y = 0, ry = 0; h.g.rotation.x = 0;
-  if (k === 'lie') { h.g.rotation.x = -Math.PI / 2; lL.x = lR.x = 0.05; aL.x = aR.x = 0.15; aL.z = 0.25; aR.z = -0.25; H.x = 0.25 + Math.sin(t * 1.2) * 0.04; }
-  else if (k === 'dance') { const b = s(t * 8); aL.x = -2.6 + b * 0.5; aR.x = -2.6 - b * 0.5; aL.z = 0.3; aR.z = -0.3; T.z = b * 0.15; lL.x = Math.max(0, b) * 0.6; lR.x = Math.max(0, -b) * 0.6; y = Math.abs(b) * 0.18; }
-  else if (k === 'dance2') { const b = s(t * 7); aL.x = -0.4; aR.x = -0.4; aL.z = b * 0.9; aR.z = b * 0.9; T.y = -b * 0.45; ry = 0; lL.z = b * 0.15; lR.z = b * 0.15; y = Math.abs(s(t * 14)) * 0.08; }
-  else if (k === 'dance3') { aL.z = 1.4; aR.z = -1.4; aL.x = s(t * 6) * 0.3; aR.x = -s(t * 6) * 0.3; ry = t * 7; y = Math.abs(s(t * 7)) * 0.2; lL.x = s(t * 14) * 0.4; lR.x = -s(t * 14) * 0.4; }
-  else if (k === 'workout') { const j = (s(t * 7) + 1) / 2; aL.z = 0.25 + j * 2.6; aR.z = -0.25 - j * 2.6; lL.z = j * 0.35; lR.z = -j * 0.35; y = j * 0.35; }
-  else if (k === 'squat') { const q = (1 - Math.cos(t * 4)) / 2; lL.x = lR.x = -q * 1.3; aL.x = aR.x = -q * 1.5; y = -q * 0.45; T.x = q * 0.25; }
-  else if (k === 'wave') { aR.x = -2.7; aR.z = -0.4 + s(t * 9) * 0.45; H.y = 0.15; }
-  else if (k === 'clap') { const c = Math.abs(s(t * 9)); aL.x = aR.x = -1.3; aL.z = -0.15 - c * 0.45; aR.z = 0.15 + c * 0.45; H.x = -0.1; }
-  else if (k === 'sit') { lL.x = lR.x = -1.5; lL.z = 0.12; lR.z = -0.12; aL.x = aR.x = -0.5; y = -0.62; T.x = -0.05; }
-  else if (k === 'flex') { const f = s(t * 3) * 0.15; aL.z = 1.5; aR.z = -1.5; aL.x = -1.3 + f; aR.x = -1.3 - f; T.x = 0.05; y = 0.02; }
-  else if (k === 'salute') { aR.x = -2.2; aR.z = 0.55; aR.y = 0.6; T.x = -0.05; H.x = -0.05; }
-  else if (k === 'laugh') { const b = s(t * 18); T.x = 0.25 + b * 0.08; H.x = -0.35 + b * 0.1; aL.x = aR.x = -0.6; aL.z = -0.3; aR.z = 0.3; y = Math.abs(b) * 0.06; }
-  h.g.position.y = y; h.g.rotation.y = ry;
+  const aL = h.armL.rotation, aR = h.armR.rotation, lL = h.legL.rotation, lR = h.legR.rotation, T = h.torso ? h.torso.rotation : {x: 0, y: 0, z: 0, set() {}}, H = h.head ? h.head.rotation : {x: 0, y: 0, z: 0, set() {}};
+  aL.set(0, 0, 0); aR.set(0, 0, 0); lL.set(0, 0, 0); lR.set(0, 0, 0); T.set(0, 0, 0); H.set(0, 0, 0);
+  const P = {aL: {x: 0, y: 0, z: 0}, aR: {x: 0, y: 0, z: 0}, lL: {x: 0, y: 0, z: 0}, lR: {x: 0, y: 0, z: 0}, T: {x: 0, y: 0, z: 0}, H: {x: 0, y: 0, z: 0}, y: 0, ry: 0, gx: 0, gz: 0};
+  const fn = EMOTE_POSES[k] || (typeof EMOTE_EXTRA !== 'undefined' && EMOTE_EXTRA[k]);
+  if (fn) fn(t, Math.sin, P);
+  const u = Math.min(1, t / 0.35), e = u * u * (3 - 2 * u); /* la pose arrive en douceur */
+  [[aL, P.aL], [aR, P.aR], [lL, P.lL], [lR, P.lR], [T, P.T], [H, P.H]].forEach(([r, p]) => { r.x = p.x * e; r.y = p.y * e; r.z = p.z * e; });
+  h.g.position.y = P.y * e; h.g.rotation.set(P.gx * e, P.ry, P.gz * e);
 }
 // 2.22 : s'asseoir sur un siège de la maison (chaise, canapé, pouf…) ou s'allonger sur un lit ; bouger pour se lever
 /* ===== 2.22 : billard jouable — vise en tirant vers l'arrière depuis la boule blanche, relâche pour frapper ===== */
@@ -20386,22 +20394,12 @@ function startGame(user, save) {
   EMOTES.joie = {name: 'Joie (sauts)', alias: ['joie', 'youpi']};
   EMOTES.pense = {name: __t('Je réfléchis'), alias: ['pense', 'reflechir']};
   ['coeur', 'joie', 'pense'].forEach(k => { EMOTE_ALIAS[k] = k; EMOTES[k].alias.forEach(a => { EMOTE_ALIAS[a] = k; }); });
-  const NEW_POSE = {
-    coeur: (h, t, s, aL, aR, lL, lR, T, H) => { aL.x = aR.x = -1.25; aL.z = -0.65; aR.z = 0.65; T.z = s(t * 2) * 0.08; H.x = -0.1; return {y: 0}; },
-    joie: (h, t, s, aL, aR) => { const j = Math.abs(s(t * 6)); aL.z = 2.6; aR.z = -2.6; aL.x = aR.x = s(t * 12) * 0.2; return {y: j * 0.5}; },
-    pense: (h, t, s, aL, aR, lL, lR, T, H) => { aR.x = -2.0; aR.z = 0.55; aL.x = -0.5; aL.z = -0.4; H.x = 0.18 + s(t * 1.5) * 0.05; H.y = s(t * 0.8) * 0.2; return {y: 0}; }
-  };
-  const emotePose0 = window.emotePose;
-  if (typeof emotePose0 === 'function') {
-    window.emotePose = function (h, k, t) {
-      if (!NEW_POSE[k]) return emotePose0(h, k, t);
-      const aL = h.armL.rotation, aR = h.armR.rotation, lL = h.legL.rotation, lR = h.legR.rotation, T = h.torso ? h.torso.rotation : {x: 0, y: 0, z: 0}, H = h.head ? h.head.rotation : {x: 0, y: 0};
-      aL.set(0, 0, 0); aR.set(0, 0, 0); lL.set(0, 0, 0); lR.set(0, 0, 0); if (h.torso) T.set(0, 0, 0); if (h.head) H.set(0, 0, 0);
-      h.g.rotation.x = 0;
-      const r = NEW_POSE[k](h, t, Math.sin, aL, aR, lL, lR, T, H) || {};
-      h.g.position.y = r.y || 0; h.g.rotation.y = 0;
-    };
-  }
+  /* 2.173 : poses plus vivantes, avec l’arrivée en douceur des autres emotes (EMOTE_EXTRA) */
+  Object.assign(EMOTE_EXTRA, {
+    coeur: (t, s, P) => { const sw = s(t * 2.2), pulse = Math.max(0, s(t * 5)) * 0.08; P.aL.x = P.aR.x = -2.5 - pulse; P.aL.z = -0.55; P.aR.z = 0.55; P.T.z = sw * 0.08; P.H.z = sw * 0.1; P.H.x = -0.15; P.y = Math.abs(s(t * 2.2)) * 0.05; P.gz = sw * 0.04; },
+    joie: (t, s, P) => { const ph = (t * 1.6) % 1, air = ph < 0.55 ? Math.sin(ph / 0.55 * Math.PI) : 0, crouch = ph >= 0.55 ? Math.sin((ph - 0.55) / 0.45 * Math.PI) : 0; P.aL.z = 2.3 + air * 0.4; P.aR.z = -2.3 - air * 0.4; P.aL.x = P.aR.x = s(t * 12) * 0.15; P.lL.x = P.lR.x = -crouch * 0.6 + air * 0.25; P.y = air * 0.6 - crouch * 0.18; P.T.x = crouch * 0.2 - air * 0.08; P.H.x = -0.2 * air; },
+    pense: (t, s, P) => { const tap = Math.max(0, s(t * 5)) * 0.25; P.aR.x = -2.05; P.aR.z = 0.6; P.aL.x = -0.55; P.aL.z = -0.45; P.H.x = 0.2 + s(t * 1.5) * 0.05; P.H.y = s(t * 0.8) * 0.25; P.H.z = 0.12; P.T.x = 0.06; P.lR.x = -tap; P.lL.z = 0.05; }
+  });
   const WHEEL = [['wave', '👋', __t('Saluer')], ['dance', '💃', __t('Danser')], ['laugh', '😂', __t('Rire')], ['clap', '👏', __t('Applaudir')], ['sit', '🪑', __t('S’asseoir')], ['coeur', '❤️', __t('Cœur')],
     ['joie', '🥳', __t('Joie')], ['dance3', '🌀', __t('Toupie')], ['flex', '💪', __t('Muscles')], ['pense', '🤔', __t('Réfléchir')], ['salute', '🫡', __t('Salut')], ['lie', '😴', __t('Dodo')]];
   let wheelEl = null;
