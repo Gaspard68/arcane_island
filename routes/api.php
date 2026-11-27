@@ -3,10 +3,13 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
+use App\Http\Controllers\BirthdayController;
+use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
+use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GuestbookController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuildController;
@@ -21,6 +24,9 @@ use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PhotoController;
+use App\Http\Controllers\PollController;
+use App\Http\Controllers\ProfileCardController;
+use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
@@ -158,6 +164,24 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/galerie', [PhotoController::class, 'store']);
         Route::post('/galerie/{id}/vote', [PhotoController::class, 'vote'])->whereNumber('id');
         Route::post('/galerie/{id}/delete', [PhotoController::class, 'destroy'])->whereNumber('id');
+    });
+    // 2.177 : messages au sol, anniversaire du compte, sondage du jour, petites annonces, carte de visite, fantômes des records
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/motsol', [GroundMessageController::class, 'index']);
+        Route::post('/motsol', [GroundMessageController::class, 'store']);
+        Route::post('/motsol/{id}/delete', [GroundMessageController::class, 'destroy'])->whereNumber('id');
+        Route::post('/motsol/{id}/report', [GroundMessageController::class, 'report'])->whereNumber('id');
+        Route::get('/anniversaire', [BirthdayController::class, 'show']);
+        Route::post('/anniversaire/claim', [BirthdayController::class, 'claim']);
+        Route::get('/sondage', [PollController::class, 'show']);
+        Route::post('/sondage', [PollController::class, 'vote']);
+        Route::get('/annonces', [ClassifiedController::class, 'index']);
+        Route::post('/annonces', [ClassifiedController::class, 'store']);
+        Route::post('/annonces/{id}/delete', [ClassifiedController::class, 'destroy'])->whereNumber('id');
+        Route::post('/annonces/{id}/report', [ClassifiedController::class, 'report'])->whereNumber('id');
+        Route::get('/carte', [ProfileCardController::class, 'show']);
+        Route::get('/fantome', [RaceGhostController::class, 'show']);
+        Route::post('/fantome', [RaceGhostController::class, 'store']);
     });
     Route::post('/bossmonde/hit', [WorldBossController::class, 'hit'])->middleware('throttle:mp-hit'); // au plus 2 000 points toutes les 2 s
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
