@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.170.0](https://github.com/greggythefly/arcane_island/compare/v2.169.0...v2.170.0) (2026-11-27)
+
+### Nouveautés
+
+* 56 nouveautés — combat, exploration, amis, métiers, maison, collections, mini-jeux et confort ([0ca3001](https://github.com/greggythefly/arcane_island/commit/0ca300179212f2b3b8e5c3050c67b9b6744c43d9))
+
 ## [2.169.0](https://github.com/greggythefly/arcane_island/compare/v2.168.0...v2.169.0) (2026-11-27)
 
 ### Nouveautés
