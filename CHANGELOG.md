@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.174.0](https://github.com/greggythefly/arcane_island/compare/v2.173.1...v2.174.0) (2026-11-27)
+
+### Nouveautés
+
+* emotes plus vivantes, avec une pose qui arrive en douceur, la respiration, la tête et le buste qui suivent le rythme, des rebonds et de l'élan ([51cf792](https://github.com/greggythefly/arcane_island/commit/51cf792db68bd30e3384548aebad2b031074dc59))
+
+### Technique
+
+* traduction anglaise de la note de version ([a46c504](https://github.com/greggythefly/arcane_island/commit/a46c504e1949d40e2deb8d434f0b4de336e5dafd))
+
 ## [2.173.1](https://github.com/greggythefly/arcane_island/compare/v2.173.0...v2.173.1) (2026-11-27)
 
 ### Corrections
