@@ -7,7 +7,7 @@
   const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const pay = n => { if (S.gold < n) { toast(`Il te manque ${fmt(n - S.gold)} $`, '#ff9a8b'); sfx('error', 0.2); return false; } S.gold -= n; return true; };
-  ['banque', 'resto', 'elevage', 'gemmes', 'mineur', 'teintures'].forEach(k => SAVE_MAPS.push(k));
+  ['banque', 'resto', 'elevage', 'gemmes', 'mineur', 'teintures', 'especes'].forEach(k => SAVE_MAPS.push(k));
 
   /* ================= 21. BANQUE À INTÉRÊTS ================= */
   const bk = () => { S.banque = Object.assign({solde: 0, last: srvNow()}, S.banque || {}); return S.banque; };
@@ -121,12 +121,44 @@
   /* ================= 24. ÉLEVAGE DE MONTURES ================= */
   const ELEV_COST = 5000, ELEV_T = 30 * 60000;
   const el = () => { S.elevage = Object.assign({}, S.elevage || {}); return S.elevage; };
-  const mName = m => m ? `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? ' ✨doré' : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}` : '?';
+  /* 2.168 : l'élevage crée une NOUVELLE ESPÈCE : 'hyb_<parent1>__<parent2>' — la forme du parent 1, les couleurs du parent 2,
+     un nom fait des deux noms, les pouvoirs des deux réunis et un peu plus de vitesse. La définition se reconstruit à partir
+     du nom de l'espèce : les autres joueurs la voient aussi, sans rien télécharger. */
+  const HYB = /^hyb_(.+?)__(.+)$/;
+  const hybParts = t => { const m = HYB.exec(t || ''); return m ? [m[1], m[2]] : null; };
+  const word = n => (String(n || '').match(/[\p{L}]+/u) || ['Bête'])[0];
+  function hybName(a, b) {
+    const wa = word(a), wb = word(b), pa = wa.slice(0, Math.max(2, Math.ceil(wa.length * 0.6))), pb = wb.slice(Math.floor(wb.length / 2));
+    const n = (pa + pb).toLowerCase(); return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  function hybFx(fa, fb) {
+    const o = {}; [fa || {}, fb || {}].forEach(f => Object.entries(f).forEach(([k, v]) => {
+      if (typeof v === 'boolean') o[k] = o[k] || v;
+      else if (k === 'armor') o[k] = Math.min(o[k] == null ? 1 : o[k], v);
+      else if (typeof v === 'number') o[k] = Math.max(o[k] == null ? v : o[k], v);
+    })); return o;
+  }
+  function hybRegister(t) {
+    if (MOUNTS[t]) return true; const pp = hybParts(t); if (!pp) return false; const [a, b] = pp;
+    const A = ENEMIES[a], Bd = ENEMIES[b], MA = MOUNTS[a], MB = MOUNTS[b]; if (!A || !Bd || !MA || !MB) return false;
+    const name = hybName(MA.name, MB.name);
+    ENEMIES[t] = Object.assign({}, A, {name, color: Bd.color, accent: Bd.accent != null ? Bd.accent : A.accent, size: Math.min(2.2, (A.size + Bd.size) / 2), boss: false, miniboss: false, fixedHp: undefined, hybrid: [a, b]});
+    const fly = MA.fly === 'all' || MB.fly === 'all' ? 'all' : (MA.fly || MB.fly || undefined);
+    MOUNTS[t] = {name, speed: +(Math.max(MA.speed || 1, MB.speed || 1) + 0.1).toFixed(2), seat: MA.seat, fly, perk: `Nouvelle espèce (${MA.name} × ${MB.name}) : ${MA.perk || ''}${MB.perk ? ' · ' + MB.perk : ''}`, fx: hybFx(MA.fx, MB.fx), hybrid: [a, b]};
+    if (typeof SPECIALS !== 'undefined' && !SPECIALS[t] && (SPECIALS[a] || SPECIALS[b])) SPECIALS[t] = SPECIALS[a] || SPECIALS[b];
+    return true;
+  }
+  MOUNT_RESOLVERS.push(hybRegister);
+  /* toutes les espèces de la partie sont prêtes dès le début (boîtes, Sanctuaire, coffre) */
+  function hybAll() { if (!S) return; const L = [].concat(...(S.boxes || []), S.sanct || [], S.chestMounts || []); L.forEach(m => m && m.type && hybRegister(m.type)); Object.keys(S.especes || {}).forEach(hybRegister); }
+  HOOK.start.push(hybAll);
+  const baseOf = (t, first) => { const pp = hybParts(t); return pp ? pp[first ? 0 : 1] : t; };
+  const mName = m => m ? (hybRegister(m.type), `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? ' ✨doré' : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}${hybParts(m.type) ? ' 🧬' : ''}`) : '?';
   PANELS.elevage = {
     title: () => '🐣 Élevage de montures',
     html: () => {
       const E = el(), now = Date.now();
-      let h = item('Comment ça marche', `Choisis deux montures, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé naît ! Il prend le type d’un des parents et devient <b>hybride</b> (+10 % de vitesse et +10 % de dégâts quand tu le montes). Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
+      let h = item('Comment ça marche', `Choisis deux montures d’espèces différentes, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé d’une <b>toute nouvelle espèce</b> 🧬 naît ! Il a la forme du parent 1 et les couleurs du parent 2, un nom fait des deux, <b>les pouvoirs des deux parents</b> réunis et un peu plus de vitesse. Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
       if (E.until) {
         const left = E.until - now;
         if (left > 0) return h + item('🥚 Le bébé grandit…', `${esc(mName(findMount(E.a)))} + ${esc(mName(findMount(E.b)))} · encore ${Math.floor(left / 60000)} min ${Math.floor(left / 1000) % 60} s`) + btn('elevage_ref', 'Actualiser', '', 'alt');
@@ -134,6 +166,8 @@
       }
       const all = allMounts();
       if (all.length < 2) return h + item('Il te faut au moins 2 montures', 'Apprivoise des montures dans les îles.');
+      { const sp = Object.keys(S.especes || {}).filter(hybRegister); h += item(`🧬 Espèces créées : ${sp.length}`, sp.length ? sp.map(t => esc(MOUNTS[t].name) + ' (' + esc(MOUNTS[t].hybrid.map(k => (MOUNTS[k] || {}).name || k).join(' × ')) + ')').join(' · ') : 'Aucune pour l’instant : lance ton premier élevage !'); }
+      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const ba = baseOf(a0.type, true), bb = baseOf(b0.type, false), t = ba === bb ? ba : 'hyb_' + ba + '__' + bb; if (ba !== bb && hybRegister(t)) h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b> · vitesse ×${MOUNTS[t].speed}${MOUNTS[t].fly ? ' · vole' : ''}<br>${esc(MOUNTS[t].perk)}`); else if (ba === bb) h += item('🔮 Le bébé sera…', 'de la même espèce que ses parents (choisis deux espèces différentes pour en créer une nouvelle).'); } }
       h += item(`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
       if (E.sa != null && E.sb != null && E.sa !== E.sb && findMount(E.sa) && findMount(E.sb)) h += btn('elevage_go', `Lancer l’élevage (${fmt(ELEV_COST)} $)`, '', 'green');
       h += '<div class="bgrid">' + all.slice(0, 60).map(({m}) => `<div class="item"><b>${esc(mName(m))}</b><div class="row" style="gap:6px;flex-wrap:wrap">${btn('elevage_sel', 'Parent 1', ` data-k="a" data-u="${m.uid}"`, E.sa === m.uid ? 'green' : 'alt')}${btn('elevage_sel', 'Parent 2', ` data-k="b" data-u="${m.uid}"`, E.sb === m.uid ? 'green' : 'alt')}</div></div>`).join('') + '</div>';
@@ -153,10 +187,14 @@
     const E = el(); if (!E.until || E.until > Date.now()) return;
     const a = findMount(E.a), b = findMount(E.b);
     const ta = a ? a.type : b ? b.type : null, tb = b ? b.type : ta; if (!ta) { S.elevage = {}; persist(); renderPanel(); return; }
-    const first = Math.random() < 0.5, type = first ? ta : tb, mix = first ? tb : ta, gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
+    const ba = baseOf(ta, true), bb = baseOf(tb, false), type = ba === bb ? ba : 'hyb_' + ba + '__' + bb, gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
+    if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); S.elevage = {}; persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast('Ton écurie est pleine : fais de la place d’abord', '#ff9a8b'); return; }
-    const box = S.boxes[bi], baby = box[box.length - 1]; baby.mix = mix;
-    S.elevage = {}; sfx('special', 0.3); toast(`🐣 Bébé né : ${mName(baby)} !`, '#ffc933'); persist(); refresh();
+    const box = S.boxes[bi], baby = box[box.length - 1];
+    S.elevage = {}; sfx('special', 0.3);
+    if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(`🧬 ${fresh ? 'Nouvelle espèce créée' : 'Bébé né'} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
+    else toast(`🐣 Bébé né : ${mName(baby)} !`, '#ffc933');
+    persist(); refresh(); achCheck();
   };
   CMDS['/elevage'] = () => openPanel('elevage');
   CMDS['/elevageok'] = () => { if (!admin()) return; const E = el(); if (E.until) E.until = Date.now() - 1; persist(); openPanel('elevage'); log('Admin : l’élevage est terminé.', '#c9bfff'); };
@@ -294,13 +332,14 @@
   /* ================= Aide, activités, commandes ================= */
   HELP_EXTRA.push(item('🏦 Banque', 'Dépose ton argent chez le banquier des îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.'));
   HELP_EXTRA.push(item('🍽️ Restaurant', 'Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)'));
-  HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures, paye 5 000 $ et attends 30 minutes : un bébé hybride naît (+10 % de vitesse et de dégâts quand tu le montes). (/elevage)'));
+  HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. (/elevage)'));
   HELP_EXTRA.push(item('💎 Gemmes', 'Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)'));
   HELP_EXTRA.push(item('⛏️ Métier de mineur', 'Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)'));
   HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier des îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !'));
   AIDE_EXTRA.push('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour');
   AIDE_EXTRA.push('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce');
-  AIDE_EXTRA.push('🐣 Élevage (/elevage) : fais naître une monture hybride');
+  AIDE_EXTRA.push('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce, avec les pouvoirs des deux');
+  ACH.push({id: 'especes', name: 'Créateur d’espèces', what: 'espèces créées par l’élevage', t: [1, 5, 20], title: 'Créateur d’Espèces', get: () => Object.keys(S.especes || {}).length});
   AIDE_EXTRA.push('💎 Gemmes (/gemmes) : sertis une gemme sur ton arme');
   AIDE_EXTRA.push('⛏️ Mineur (/mineur) : monte de niveau en minant, achète des pioches');
   AIDE_EXTRA.push('🎨 Teintures (/teintures) : change la couleur de ton arme et de ton armure');

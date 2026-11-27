@@ -9,6 +9,8 @@ const ACCENT = /[àâäéèêëîïôöùûüçœæÀÂÉÈÊÎÔÙÛÇŒ’«»
 
 /** Ce texte est-il un texte affiché en français (et pas un identifiant, du CSS, une couleur, une commande…) ? */
 export function isFrench(raw) {
+  const core = raw.trim().replace(/^[^\p{L}]+/u, ''); /* 2.168 : « 🏦 Banque » se teste comme « Banque » */
+  if (core && core !== raw.trim() && /^[A-ZÀ-Ý]/.test(core) && isFrench(core)) return true;
   const t = raw.replace(/\$\{[^}]*\}|\{\d+\}/g, ' ').replace(/<[^>]*>/g, ' ');
   if ((/^\s*(dans|avec|pour|de|du|des|et|ou|sur|par|chez|au|aux|en|le|la|les|un|une|sans|vers|contre|puis|mais|à)\s*$/.test(raw) && /^\s|\s$/.test(raw)) || (/\{\d+\}/.test(raw) && /^\s*[\s·:,()]*(dans|avec|pour|de|du|des|et|ou|sur|par|chez|au|aux|sans|vers|contre|puis|mais|à)[\s·:,()]*\s*$/.test(t))) return true; // petit mot de liaison (« dans », « avec »…)
   if (!/\p{L}{2}/u.test(t)) return false;

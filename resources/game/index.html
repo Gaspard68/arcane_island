@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=dd8a276033"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=cb8cfcddc4"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -539,6 +539,9 @@ function hookRun(k, ...a) { let r = false; for (const f of HOOK[k]) { try { if (
 const PANELS = {}, ACTS = {}, CMDS = {}, WORLD_BUILDERS = {}, HELP_EXTRA = [], TUTO_EXTRA = [], CMD_EXTRA = [], AIDE_EXTRA = [], ACTIVITIES = [];
 /* 2.167 : objets que les admins peuvent offrir (panneau Donner) : GIFT_KINDS[type] = {label, list: () => [[clé, nom]], max, give(clé, n), name(clé)} */
 const GIFT_KINDS = {};
+/* 2.168 : espèces créées par les modules (ex. élevage) : MOUNT_RESOLVERS.push(type => …) enregistre MOUNTS[type] / ENEMIES[type] quand on en rencontre une inconnue */
+const MOUNT_RESOLVERS = [];
+function mountResolve(type) { if (type && !MOUNTS[type]) for (const f of MOUNT_RESOLVERS) { try { f(type); } catch (e) { console.warn(e); } } return !!(type && MOUNTS[type]); }
 /* =========================================================
    OUTILS
    ========================================================= */
@@ -3867,7 +3870,7 @@ function updateSsjBtn() {
   const forms = S && SAIYAN_FORMS[powerKey()], f = saiyanForm(), on = !!forms;
   $('#pcSsj').style.display = on && !IS_TOUCH ? '' : 'none'; $('#bSsj').style.display = on ? 'block' : 'none';
   if (!on) return;
-  const nx = forms[(S.ssj || 0) + 1], lbl = nx && S.level >= nx.lvl ? `→ ${nx.name}` : '→ Normal';
+  const nx = forms[(S.ssj || 0) + 1], lbl = nx && S.level >= nx.lvl ? `→ ${nx.name}` : __t('→ Normal');
   $('#pcSsj').textContent = `${f.name} ${lbl} (T)`; $('#bSsj').textContent = f.aura ? '⚡' : 'T';
 }
 let auraG = null, auraT = 0;
@@ -4729,14 +4732,14 @@ async function spawnPoll() {
   } catch (e) {}
 }
 setTimeout(() => { spawnPoll(); setInterval(spawnPoll, 3000); }, 2000);
-const SPAWN_SEA = [['mer:shark', '🦈 Requin'], ['mer:jelly', __t('🪼 Méduse')], ['mer:ray', '🐟 Raie'], ['mer:turtle', '🐢 Tortue'], ['mer:crab', '🦀 Crabe'], ['mer:whale', '🐋 Baleine'], ['mer:dolphin', '🐬 Dauphin'], ['mer:octopus', '🐙 Pieuvre'], ['mer:fish', __t('🐠 Banc de poissons')]];
+const SPAWN_SEA = [['mer:shark', __t('🦈 Requin')], ['mer:jelly', __t('🪼 Méduse')], ['mer:ray', __t('🐟 Raie')], ['mer:turtle', __t('🐢 Tortue')], ['mer:crab', __t('🦀 Crabe')], ['mer:whale', __t('🐋 Baleine')], ['mer:dolphin', __t('🐬 Dauphin')], ['mer:octopus', __t('🐙 Pieuvre')], ['mer:fish', __t('🐠 Banc de poissons')]];
 /* 2.144 : PNJ marchands que les admins font apparaître : on leur achète et on leur vend des choses */
-const SPAWN_MERCH = [['pnjm:marchand', '🧺 Marchand ambulant'], ['pnjm:forgeron', '⚒️ Forgeron ambulant'], ['pnjm:poissonnier', '🐟 Poissonnier']];
+const SPAWN_MERCH = [['pnjm:marchand', __t('🧺 Marchand ambulant')], ['pnjm:forgeron', __t('⚒️ Forgeron ambulant')], ['pnjm:poissonnier', __t('🐟 Poissonnier')]];
 const MERCH = {on: null, name: ''};
 /* 2.146 : PNJ du jeu avec leur vraie fonction, à faire apparaître n'importe où (admins) */
 const SPAWN_NPCF = [
-  ['pnjf:sage', '📜 Vieux Sage', {skin: 0xf5c99b, shirt: 0x5a3a9a, pants: 0x3b2a66, hair: 0xe8e8e8}, () => { GUIDE.page = 0; openPanel('guide'); }, __t('Parler au Vieux Sage (il t’explique le jeu)')],
-  ['pnjf:enchanteresse', '✨ Enchanteresse', {skin: 0xf5c99b, shirt: 0x7b6cff, pants: 0x3b2a66, hat: 0x3b2a66}, () => openPanel('enchant'), __t('Enchanter une arme')],
+  ['pnjf:sage', __t('📜 Vieux Sage'), {skin: 0xf5c99b, shirt: 0x5a3a9a, pants: 0x3b2a66, hair: 0xe8e8e8}, () => { GUIDE.page = 0; openPanel('guide'); }, __t('Parler au Vieux Sage (il t’explique le jeu)')],
+  ['pnjf:enchanteresse', __t('✨ Enchanteresse'), {skin: 0xf5c99b, shirt: 0x7b6cff, pants: 0x3b2a66, hat: 0x3b2a66}, () => openPanel('enchant'), __t('Enchanter une arme')],
   ['pnjf:druidesse', __t('🌿 Druidesse — quêtes'), {skin: 0xf5c99b, shirt: 0x3f9a45, pants: 0x2a4a2a, hair: 0xd9d2c0}, () => openPanel('quests'), __t('Voir les quêtes spéciales')],
   ['pnjf:palefrenier', __t('🐴 Palefrenier — écurie'), {skin: 0xf5c99b, shirt: 0xffb347, pants: 0x5b4636, hair: 0x8b5a3c}, () => openPanel('stable'), __t('Ouvrir l’écurie')],
   ['pnjf:tailleur', __t('👕 Tailleur — tenues'), {skin: 0xd9a066, shirt: 0xffffff, pants: 0x1d2340, hat: 0xffffff}, () => openPanel('profile'), __t('Acheter des tenues')],
@@ -4768,7 +4771,7 @@ function merchBuy(k, n) {
   else { const it = MERCH_BUY.find(x => x[0] === k); if (!it) return; const cost = it[2] * n; if (S.gold < cost) { toast(__tt`Il te faut ${fmt(cost)} $`, '#ff9a8b'); return; } S.gold -= cost; S.inv[k] = (S.inv[k] || 0) + n; toast(`${n} × ${it[1]} : −${fmt(cost)} $`, '#7ee0a1'); }
   sfx('coin'); refreshHud(true); renderHotbar && renderHotbar(); persist(); renderPanel();
 }
-const SPAWN_FX = [['tornade', '🌪️ Tornade'], ['eclair', __t('⚡ Éclair')], ['meteore', __t('☄️ Météore')], ['lave', __t('🌋 Pluie de lave')], ['eruption', __t('🌋 Éruption du volcan')], ['arc', '🌈 Arc-en-ciel'], ['miniboss', __t('👑 Mini-boss')], ['dore', __t('✨ Monstre doré (le plus proche)')], ['paisible', __t('🐾 Animal paisible')], ['arbre', '🌳 Arbre'], ['sapin', '🌲 Sapin'], ['rocher', '🪨 Rocher'], ['coffre', __t('🎁 Coffre au trésor')]];
+const SPAWN_FX = [['tornade', __t('🌪️ Tornade')], ['eclair', __t('⚡ Éclair')], ['meteore', __t('☄️ Météore')], ['lave', __t('🌋 Pluie de lave')], ['eruption', __t('🌋 Éruption du volcan')], ['arc', __t('🌈 Arc-en-ciel')], ['miniboss', __t('👑 Mini-boss')], ['dore', __t('✨ Monstre doré (le plus proche)')], ['paisible', __t('🐾 Animal paisible')], ['arbre', __t('🌳 Arbre')], ['sapin', __t('🌲 Sapin')], ['rocher', __t('🪨 Rocher')], ['coffre', __t('🎁 Coffre au trésor')]];
 function wxSnd(name, every, k) { WX.sndT[name] = (WX.sndT[name] || 0) - k; if (WX.sndT[name] <= 0) { WX.sndT[name] = every * (0.7 + Math.random() * 0.6); sfx(name, 0.5); } }
 function wxTick(dt) {
   const env = wxEnv(), kind = wxKind(), snap = WX.world !== worldId, c = WX.c; let tp = kind ? wxParams(kind) : {};
@@ -6276,6 +6279,7 @@ function mpBubble(pseudo, text) { MP.remotes.forEach(R => { if (R.p && R.p.pseud
 function remoteMount(R, type) {
   if (R.mount) { R.root.remove(R.mount.g); R.mount = null; }
   R.mtype = type || null; R.mgold = !!(R.p && R.p.mg);
+  mountResolve(type); /* 2.168 : espèce créée par l'élevage d'un autre joueur */
   if (!type || !MOUNTS[type] || !ENEMIES[type]) return;
   let g, anim;
   if (type === 'dragon_ancien') { const Dm = buildDragonModel(); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); }
@@ -6542,7 +6546,7 @@ function mpInboxHtml() {
 // petit compteur rouge sur les boutons Multijoueur et Menu quand des demandes attendent
 function mpBadge() {
   const n = MP.friends ? MP.friends.incoming.length : (MP.frReq || 0);
-  [['bMp', 'Multijoueur (P)'], ['bMenu', '☰ Menu']].forEach(([id, label]) => { const b = document.getElementById(id); if (!b) return; b.innerHTML = esc(label) + (n ? ` <span class="badge">${n}</span>` : ''); b.setAttribute('aria-label', label + (n ? __tt` (${n} demande${n > 1 ? 's' : ''} d’ami)` : '')); });
+  [['bMp', 'Multijoueur (P)'], ['bMenu', __t('☰ Menu')]].forEach(([id, label]) => { const b = document.getElementById(id); if (!b) return; b.innerHTML = esc(label) + (n ? ` <span class="badge">${n}</span>` : ''); b.setAttribute('aria-label', label + (n ? __tt` (${n} demande${n > 1 ? 's' : ''} d’ami)` : '')); });
 }
 function mpFriendsHtml() {
   const F = MP.friends || {friends: [], incoming: [], outgoing: []};
@@ -6684,7 +6688,7 @@ function mpPanel() {
   if (!mkOnline()) return __t('<small>Le multijoueur demande un <b>compte en ligne</b> : crée un compte (bouton Compte) pour jouer avec les autres.</small>');
   if (!MP.on || !MP.session) return __t('<small>Connexion au multijoueur…</small>');
   const s = MP.session, mm = n => `${Math.floor(n / 60)} min ${String(n % 60).padStart(2, '0')}`;
-  let h = __tt`<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? __t('🌍 <b>publique</b> : tout le monde la voit et peut la rejoindre') : __t('🔒 <b>privée</b> : on la rejoint seulement avec le code')}${s.owner ? __tt` · créée par ${esc(s.owner)}` : ''}</small>${s.is_owner ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ${s.public ? 'alt' : 'green'}" data-act="mpvis" data-pub="${s.public ? 0 : 1}" style="min-height:34px">${s.public ? __t('🔒 Rendre privée') : '🌍 Rendre publique'}</button></div>` : ''}
+  let h = __tt`<div class="item" style="border-width:3px"><b>${esc(s.name)}</b><small>${s.online} / ${s.max} joueurs en ligne · ${s.public ? __t('🌍 <b>publique</b> : tout le monde la voit et peut la rejoindre') : __t('🔒 <b>privée</b> : on la rejoint seulement avec le code')}${s.owner ? __tt` · créée par ${esc(s.owner)}` : ''}</small>${s.is_owner ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ${s.public ? 'alt' : 'green'}" data-act="mpvis" data-pub="${s.public ? 0 : 1}" style="min-height:34px">${s.public ? __t('🔒 Rendre privée') : __t('🌍 Rendre publique')}</button></div>` : ''}
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:24px;font-weight:800;letter-spacing:3px">${esc(s.code)}</span><small>le code change dans ${mm(s.code_left)}</small><button class="btn green" data-act="mpshare">Partager le code</button></div></div>`;
   h += `<small>Connexion : ${RT.connected ? __t('⚡ temps réel (WebSocket)') : __t('standard (synchronisation 4 fois par seconde)')}</small>`;
   { // 2.43 : toutes les sessions publiques, que tout le monde peut rejoindre d'un bouton
@@ -9713,6 +9717,7 @@ function setRiding(on) {
   if (on) {
     const m = findMount(S.selMount);
     if (!m) { toast(__t('Aucune monture choisie — ouvrez l’écurie (B)')); return; }
+    if (!mountResolve(m.type)) { toast(__t('Cette monture est introuvable')); return; } /* 2.168 */
     if (mountBoxIndex(m.uid) >= boxCount()) { toast(__t('Cette monture est dans une boîte VIP verrouillée — tapez /vip')); P.g.position.y = 0; updateFlyBtn(); return; }
     if (m.type === 'dragon_ancien') { // le vrai modèle du Dragon Ancien, en plus petit
       const Dm = buildDragonModel(), g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g);
@@ -10186,7 +10191,7 @@ const CHAT_HIDE_KEY = 'arcaneIsles.chatHidden.v1';
 function setChatHidden(h, quiet) {
   document.body.classList.toggle('chatHidden', !!h); try { localStorage.setItem(CHAT_HIDE_KEY, h ? '1' : '0'); } catch (e) {}
   const b = $('#bChatVis'); if (b) b.textContent = h ? __t('💬 Tchat : masqué') : '💬 Tchat : visible';
-  if (!quiet) toast(h ? __t('💬 Tchat masqué (il réapparaît quand tu écris)') : '💬 Tchat visible', '#c9bfff');
+  if (!quiet) toast(h ? __t('💬 Tchat masqué (il réapparaît quand tu écris)') : __t('💬 Tchat visible'), '#c9bfff');
 }
 $('#bChatVis').onclick = () => setChatHidden(!document.body.classList.contains('chatHidden'));
 try { setChatHidden(localStorage.getItem(CHAT_HIDE_KEY) === '1', true); } catch (e) {}
@@ -10318,14 +10323,14 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? __t('définitivement') : __t('jusqu’au ') + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? __t('<b>propriétaire</b>') : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', __t('Infos'), u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? __t('Rejoindre') : __t('Session'), u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', __t('Kick'), u) + (u.banned ? b2('admunban', __t('Débannir'), u, 'green') : b2('admban', __t('Bannir'), u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', '🔑 Se connecter', u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', __t('♻️ Réinitialiser'), u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? __t('Retirer roi') : __t('👑 Faire roi'), u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admdel', __t('Supprimer'), u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', __t('Infos'), u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? __t('Rejoindre') : __t('Session'), u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', __t('Kick'), u) + (u.banned ? b2('admunban', __t('Débannir'), u, 'green') : b2('admban', __t('Bannir'), u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', __t('🔑 Se connecter'), u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', __t('♻️ Réinitialiser'), u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? __t('Retirer roi') : __t('👑 Faire roi'), u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admdel', __t('Supprimer'), u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += __t('<small>Aucun compte ne correspond.</small>');
   return h;
 }
 // 2.66 : l'onglet des joueurs invités
 // 2.72 : fenêtre « Donner » / « Retirer » : on fait une liste (bouton Ajouter), puis on envoie tout d'un coup
-const BK_KINDS = [['gold', __t('💰 Argent')], ['power', __t('💪 Force')], ['level', '⭐ Niveaux'], ['weapon', __t('⚔️ Arme')], ['mount', '🐾 Animal'], ['goldmount', __t('✨ Monture dorée')], ['pet', __t('🐶 Compagnon')], ['egg', __t('🥚 Œuf')], ['fish', __t('🐟 Poisson')], ['outfit', __t('👕 Tenue')], ['potion', __t('❤️ Potions de soin')], ['mpotion', __t('💙 Potions de mana')], ['ore', __t('⛏️ Minerais')], ['res', __t('🪵 Bois et pierre')]];
+const BK_KINDS = [['gold', __t('💰 Argent')], ['power', __t('💪 Force')], ['level', __t('⭐ Niveaux')], ['weapon', __t('⚔️ Arme')], ['mount', __t('🐾 Animal')], ['goldmount', __t('✨ Monture dorée')], ['pet', __t('🐶 Compagnon')], ['egg', __t('🥚 Œuf')], ['fish', __t('🐟 Poisson')], ['outfit', __t('👕 Tenue')], ['potion', __t('❤️ Potions de soin')], ['mpotion', __t('💙 Potions de mana')], ['ore', __t('⛏️ Minerais')], ['res', __t('🪵 Bois et pierre')]];
 const BK_NEW = ['goldmount', 'pet', 'egg', 'fish']; // 2.151 : seulement pour donner (pas pour retirer)
 const resLabel = k => ({bois: __t('Bois'), pierre: __t('Pierre'), cristalmine: __t('Cristal de la mine')})[k] || resName(k);
 const BK_RES = () => [...new Set(['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)))];
@@ -10852,10 +10857,10 @@ function runCommand(raw) {
     else { log('Vitesse normale.', '#ffc933'); toast(__t('Vitesse normale'), '#ffc933'); }
     if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/invisible' || c === '/invisibilite' || c === '/invis') { if (ok()) { S.invis = !S.invis; persist(); refreshHud(true); syncNow && syncNow(true); if (typeof rtSendState === 'function') try { RT.last = null; rtSendState(); } catch (e) {}
-    log(S.invis ? __t('👻 Invisible ✓ : les autres joueurs (sauf les admins), les monstres et les cartes ne te voient plus. Retape /invisible pour réapparaître.') : __t('Tu es de nouveau visible.'), S.invis ? '#7ee0a1' : '#ffc933'); toast(S.invis ? '👻 Invisible' : __t('Visible'), S.invis ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
+    log(S.invis ? __t('👻 Invisible ✓ : les autres joueurs (sauf les admins), les monstres et les cartes ne te voient plus. Retape /invisible pour réapparaître.') : __t('Tu es de nouveau visible.'), S.invis ? '#7ee0a1' : '#ffc933'); toast(S.invis ? __t('👻 Invisible') : __t('Visible'), S.invis ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/vol' || c === '/voler' || c === '/fly' || c === '/volpartout') { if (ok()) { S.flyAll = !S.flyAll; persist(); if (S.flyAll) { log(__t('Vol libre ✓ : touche F (ou le bouton ✈) pour t’envoler et redescendre, partout, avec ou sans monture. Retape /vol pour arrêter.'), '#7ee0a1'); toast(__t('🕊️ Vol libre activé — F pour décoller'), '#7ee0a1'); } else { if (player.soar && !(player.riding && mountObj && mountObj.def.fly)) soarSet(false); log(__t('Vol libre désactivé.'), '#ffc933'); toast(__t('Vol libre désactivé'), '#ffc933'); } updateFlyBtn(); if (panelOpen === 'cmds') renderPanel(); } return; }
-  else if (c === '/invincible' || c === '/god' || c === '/vieinfinie') { if (ok()) { S.god = !S.god; if (S.god) S.hp = maxHp(); persist(); refreshHud(true); log(S.god ? __t('Invincible ✓ : vie infinie (retape /invincible pour arrêter).') : __t('Tu n’es plus invincible.'), S.god ? '#7ee0a1' : '#ffc933'); toast(S.god ? '🛡️ Invincible' : __t('Invincibilité désactivée'), S.god ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
-  else if (c === '/manainfini' || c === '/mana_infini' || c === '/infinitemana') { if (ok()) { S.infMana = !S.infMana; if (S.infMana) S.mana = maxMana(); persist(); refreshHud(true); log(S.infMana ? __t('Mana infini ✓ (retape /manainfini pour arrêter).') : 'Mana normal.', S.infMana ? '#7ee0a1' : '#ffc933'); toast(S.infMana ? '🔮 Mana infini' : __t('Mana infini désactivé'), S.infMana ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
+  else if (c === '/invincible' || c === '/god' || c === '/vieinfinie') { if (ok()) { S.god = !S.god; if (S.god) S.hp = maxHp(); persist(); refreshHud(true); log(S.god ? __t('Invincible ✓ : vie infinie (retape /invincible pour arrêter).') : __t('Tu n’es plus invincible.'), S.god ? '#7ee0a1' : '#ffc933'); toast(S.god ? __t('🛡️ Invincible') : __t('Invincibilité désactivée'), S.god ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
+  else if (c === '/manainfini' || c === '/mana_infini' || c === '/infinitemana') { if (ok()) { S.infMana = !S.infMana; if (S.infMana) S.mana = maxMana(); persist(); refreshHud(true); log(S.infMana ? __t('Mana infini ✓ (retape /manainfini pour arrêter).') : 'Mana normal.', S.infMana ? '#7ee0a1' : '#ffc933'); toast(S.infMana ? __t('🔮 Mana infini') : __t('Mana infini désactivé'), S.infMana ? '#7ee0a1' : '#ffc933'); if (panelOpen === 'cmds') renderPanel(); } return; }
   else if (c === '/toutestenues') { if (ok()) { S.outfits = Object.fromEntries(Object.keys(OUTFITS).map(k => [k, true])); applyOutfit(wornFor(W)); log(__t('Toutes les tenues débloquées.'), '#7ee0a1'); } return; }
   else if (c === '/acheterniveau') { buyLevel(); return; }
   else if (c === '/acheterlot') { buyLevelPack(); return; }
@@ -11430,7 +11435,7 @@ function mineOre(o) {
   if (o.hits < need) dmgNum(o.pos, `${o.hits} / ${need}`, '#cfd6e6', 1.6);
   if (o.hits >= need) {
     let n = mfx().ore || 1; const cw = WEAPONS[curWeaponId()];
-    if (cw && cw.lucky && Math.random() < FORGE_LUCK) { n *= 2; dmgNum(o.pos, '★ Chance !', '#ffc933', 2.8); } // arme forgée parfaite : 25 % de chance de minerais en double
+    if (cw && cw.lucky && Math.random() < FORGE_LUCK) { n *= 2; dmgNum(o.pos, __t('★ Chance !'), '#ffc933', 2.8); } // arme forgée parfaite : 25 % de chance de minerais en double
     if (cookOn('minerai')) n *= 2;
     n = Math.max(1, Math.round(n * hookMul('ore', o))); /* 2.166 : modules (métier de mineur…) */
     S.ores[o.ore] = (S.ores[o.ore] || 0) + n; dailyEv('ore', n); o.hits = 0; o.respawn = 5; o.g.visible = false; mpBreak('o', oreNodes.indexOf(o), o.ore); // réapparaît en 5 s (avant 15 s)
@@ -12347,7 +12352,7 @@ function renderPanel() {
     h += __tt`<div class="row"><label for="cmdIn" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Commande</label><input id="cmdIn" style="flex:1;min-width:0;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px" placeholder="Tapez une commande, ex. /give 5 perle"><button class="btn" data-act="cmdrun">Lancer</button></div>`;
     h += __tt`<div class="row"><label for="cmdFilter" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher une commande</label><input id="cmdFilter" value="${cmdFilter.replace(/"/g, '&quot;')}" style="flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:14px" placeholder="Rechercher (ex. dragon, désert, niv)…"></div>`;
     if (IS_ADMIN) {
-    h += sec(__t('Vie, mana et vol'), [c(S.invis ? __t('👻 Invisible : ACTIVÉ (toucher pour réapparaître)') : '👻 Devenir invisible', '/invisible', 1), c(S.speedX > 1 ? __tt`⚡ Vitesse ×${String(S.speedX).replace('.', ',')} : ACTIVÉE (toucher pour revenir à la normale)` : __t('⚡ Aller 3 fois plus vite'), S.speedX > 1 ? '/vitesse1' : '/vitesse3', 1), c('⚡ Vitesse ×5', '/vitesse5', 1), c('⚡ Vitesse ×10', '/vitesse10', 1), c(S.flyAll ? __t('🕊️ Vol libre : ACTIVÉ (toucher pour arrêter)') : __t('🕊️ Voler partout (F pour décoller)'), '/vol', 1), c(S.god ? __t('🛡️ Invincible : ACTIVÉ (toucher pour arrêter)') : __t('🛡️ Devenir invincible (vie infinie)'), '/invincible', 1), c(S.infMana ? __t('🔮 Mana infini : ACTIVÉ (toucher pour arrêter)') : '🔮 Mana infini', '/manainfini', 1)]);
+    h += sec(__t('Vie, mana et vol'), [c(S.invis ? __t('👻 Invisible : ACTIVÉ (toucher pour réapparaître)') : __t('👻 Devenir invisible'), '/invisible', 1), c(S.speedX > 1 ? __tt`⚡ Vitesse ×${String(S.speedX).replace('.', ',')} : ACTIVÉE (toucher pour revenir à la normale)` : __t('⚡ Aller 3 fois plus vite'), S.speedX > 1 ? '/vitesse1' : '/vitesse3', 1), c('⚡ Vitesse ×5', '/vitesse5', 1), c('⚡ Vitesse ×10', '/vitesse10', 1), c(S.flyAll ? __t('🕊️ Vol libre : ACTIVÉ (toucher pour arrêter)') : __t('🕊️ Voler partout (F pour décoller)'), '/vol', 1), c(S.god ? __t('🛡️ Invincible : ACTIVÉ (toucher pour arrêter)') : __t('🛡️ Devenir invincible (vie infinie)'), '/invincible', 1), c(S.infMana ? __t('🔮 Mana infini : ACTIVÉ (toucher pour arrêter)') : __t('🔮 Mana infini'), '/manainfini', 1)]);
     h += sec(__t('Argent, force et niveau'), [c('+100 $', '/argent100', 1), c('+1 000 $', '/argent1000', 1), c('+100 000 $', '/argent100000', 1), c(__t('+100 de force'), '/power100', 1), c(__t('+1 000 de force'), '/power1000', 1), c('−100 $', '/enleverargent100', 1), c('−1 000 $', '/enleverargent1000', 1), c(__t('Tout l’argent'), '/enleverargent999999999', 1), c(__t('−100 de force'), '/enleverpower100', 1), c(__t('Toute la force'), '/enleverpower999999999', 1), c(__t('Niveau 10'), '/niveau10', 1), c(__t('Niveau 30'), '/niveau30', 1), c(__t('Niveau 50'), '/niveau50', 1), c(__t('Niveau 100'), '/niveau100', 1), c(__t('Soin complet'), '/soin', 1)]);
     { const dis = t ? 'disabled' : ''; h += __tt`<div class="item" style="background:#eafbe9;border-width:3px"><b>Combiner des niveaux à recevoir</b><small>Clique plusieurs boutons pour additionner les niveaux, puis « Recevoir ». Ils s’ajoutent à ton niveau actuel (${S.level}).</small><div class="row" style="flex-wrap:wrap;gap:6px">${[1, 5, 10, 50, 100, 1000].map(n => `<button class="btn alt" style="min-width:52px;padding:6px 8px" data-act="lvlcombo" data-n="${n}" ${dis}>+${fmt(n)}</button>`).join('')}<button class="btn alt" style="padding:6px 10px" data-act="lvlcombo" data-n="0" ${dis}>Remettre à 0</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-weight:700;font-size:18px">Total : +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''} → niveau ${fmt(S.level + lvlCombo)}</span><button class="btn" data-act="cmd" data-cmd="/plusniveau${lvlCombo}" ${t || !lvlCombo ? 'disabled' : ''}>Recevoir +${fmt(lvlCombo)} niveau${lvlCombo > 1 ? 'x' : ''}</button></div><small><code>/plusniveau&lt;nombre&gt;</code> (commande admin)</small></div>`; }
     const grp = (name, items) => items.length ? `<div class="grp"><h4 style="margin:6px 0 2px;font-size:13px;color:var(--muted)">${name}</h4><div class="cmdgrid">${items.join('')}</div></div>` : '';
@@ -12381,16 +12386,16 @@ function renderPanel() {
     h += sec(__t('Compte'), [c(__t('Voir le compte'), '/compte', 0), c(__t('Réinitialiser le compte'), '/reinitialiser', 0, 'off')], __t('Dans Compte, relie un email pour retrouver ton compte si tu oublies ton mot de passe (« Mot de passe oublié ? » sur l’écran de connexion). La réinitialisation demande toujours une confirmation.'));
     h += sec(__t('Base et coffre'), [c(__t('Aller à la Base'), '/base', 0), c(__t('Ouvrir le coffre (à la Base)'), '/coffre', 0), c(__t('Chantier de la maison'), '/maison', 0), c(__t('Débloquer toutes les couleurs et meubles'), '/maisontout', 1), c(__t('Vendre (armes, ressources, potions)'), '/vendre', 0), c(__t('Acheter un niveau (10 000 $ → 1 000 000 $)'), '/acheterniveau', 0), c(__t('Lot de 5 niveaux (100 000 $, 5 par jour)'), '/acheterlot', 0), c(__t('Profil et tenues (250 $ la tenue)'), '/tenues', 0), c(__t('Toutes les tenues'), '/toutestenues', 1)]);
     h += sec(__t('Emotes (pour tout le monde)'), Object.entries(EMOTES).map(([k, e]) => c(e.name, '/' + k, 0)).concat([c(__t('Arrêter'), '/stop', 0, 'off')]), __t('Les autres joueurs voient ton emote. Bouger ou attaquer l’arrête.'));
-    if (IS_ADMIN) h += sec(__t('Apparitions (admins, pour tous)'), [c(__t('✨ Ouvrir le menu d’apparition'), '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c(__t('✨ Monstre doré (le plus proche)'), '/spawn dore', 0), c('🧺 Marchand ambulant', '/spawn marchand', 0), c('⚒️ Forgeron ambulant', '/spawn forgeron', 0), c('🐟 Poissonnier', '/spawn poissonnier', 0), c('✨ Enchanteresse', '/spawn enchanteresse', 0), c('⛵ Capitaine', '/spawn capitaine', 0), c('📜 Vieux Sage', '/spawn sage', 0), c(__t('✨ 3 sangliers dorés'), '/spawn sanglier dore 3', 0), c('🌪️ Tornade', '/spawn tornade', 0), c(__t('⚡ Éclair'), '/spawn eclair', 0), c(__t('☄️ Météore'), '/spawn meteore', 0), c('🌈 Arc-en-ciel', '/spawn arc', 0), c(__t('👑 Mini-boss'), '/spawn miniboss', 0), c(__t('🎁 Coffre au trésor'), __t('/spawn coffre'), 0), c(__t('🦈 Requin dans la mer'), '/spawn requin', 0), c(__t('🐠 Banc de poissons'), __t('/spawn poissons'), 0), c('🐋 Baleine', '/spawn baleine', 0), c('🐬 Dauphins', '/spawn dauphin 4', 0), c('🐙 Pieuvre', '/spawn pieuvre', 0), c(__t('🧹 Tout faire disparaître'), '/despawn', 0, 'off'), c(__t('💀 Tuer tous les monstres'), '/kill@z', 0, 'off'), c(__t('☠️ Tuer tous les joueurs'), '/kill@a', 0, 'off')],
+    if (IS_ADMIN) h += sec(__t('Apparitions (admins, pour tous)'), [c(__t('✨ Ouvrir le menu d’apparition'), '/spawn', 0), c('🐺 5 loups', '/spawn loup 5', 0), c(__t('✨ Monstre doré (le plus proche)'), '/spawn dore', 0), c(__t('🧺 Marchand ambulant'), '/spawn marchand', 0), c(__t('⚒️ Forgeron ambulant'), '/spawn forgeron', 0), c(__t('🐟 Poissonnier'), '/spawn poissonnier', 0), c(__t('✨ Enchanteresse'), '/spawn enchanteresse', 0), c(__t('⛵ Capitaine'), '/spawn capitaine', 0), c(__t('📜 Vieux Sage'), '/spawn sage', 0), c(__t('✨ 3 sangliers dorés'), '/spawn sanglier dore 3', 0), c(__t('🌪️ Tornade'), '/spawn tornade', 0), c(__t('⚡ Éclair'), '/spawn eclair', 0), c(__t('☄️ Météore'), '/spawn meteore', 0), c(__t('🌈 Arc-en-ciel'), '/spawn arc', 0), c(__t('👑 Mini-boss'), '/spawn miniboss', 0), c(__t('🎁 Coffre au trésor'), __t('/spawn coffre'), 0), c(__t('🦈 Requin dans la mer'), '/spawn requin', 0), c(__t('🐠 Banc de poissons'), __t('/spawn poissons'), 0), c(__t('🐋 Baleine'), '/spawn baleine', 0), c(__t('🐬 Dauphins'), '/spawn dauphin 4', 0), c(__t('🐙 Pieuvre'), '/spawn pieuvre', 0), c(__t('🧹 Tout faire disparaître'), '/despawn', 0, 'off'), c(__t('💀 Tuer tous les monstres'), '/kill@z', 0, 'off'), c(__t('☠️ Tuer tous les joueurs'), '/kill@a', 0, 'off')],
       __t('Tout ce qui apparaît est visible par tous les joueurs du monde, partout (même sur les îles). Les animaux marins (requin, méduse, raie, tortue, crabe, pieuvre, poissons, baleine, dauphin) apparaissent dans la mer : plonge pour les voir. /despawn enlève ce qui est apparu.'));
     if (IS_ADMIN) h += sec(__t('Vol, nage et plongée'), [c(__t('Toutes les commandes et touches'), '/aide', 0)],
       __t('Admins : <b>F</b> pour voler partout (Maj monte jusqu’aux nuages, Option descend). Tout le monde : on nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !'));
     else h += sec(__t('Nage et plongée'), [c(__t('Toutes les commandes et touches'), '/aide', 0)], __t('On nage en entrant dans la mer, <b>Option</b> (ou ▼) pour plonger, <b>Maj</b> (ou ▲) pour remonter. 20 s d’air sous l’eau, attention aux requins !'));
     if (IS_ADMIN && online) {
-    h += sec(__t('Saisons'), [c('🔄 Automatique', '/saison auto', 0, !(WX.global && WX.global.season) ? 'on' : '')].concat(SEASONS.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/saison ' + k, 0, WX.global && WX.global.season === k ? 'on' : ''))), `Saison : ${SEASONS[seasonIdx2()][1]} ${SEASONS[seasonIdx2()][2]}${WX.global && WX.global.season ? ' (choisie)' : __t(' (automatique : 3 jours du jeu = 6 h réelles par saison)')}.`);
+    h += sec(__t('Saisons'), [c(__t('🔄 Automatique'), '/saison auto', 0, !(WX.global && WX.global.season) ? 'on' : '')].concat(SEASONS.map(([k, ic, nm]) => c(`${ic} ${nm}`, '/saison ' + k, 0, WX.global && WX.global.season === k ? 'on' : ''))), `Saison : ${SEASONS[seasonIdx2()][1]} ${SEASONS[seasonIdx2()][2]}${WX.global && WX.global.season ? ' (choisie)' : __t(' (automatique : 3 jours du jeu = 6 h réelles par saison)')}.`);
     { const env = wxEnv(), sel = wxSel(env || 'air') || 'auto', cur = sel === 'auto' ? [] : sel.split('+');
       // « Ajouter » : chaque météo touchée s'ajoute à celle en cours (ou s'enlève si elle y est déjà), même celles d'un autre milieu
-      const addBtn = `<button class="cmd ${CMD_WX_ADD ? 'on' : ''}" data-act="cmdwxadd" aria-pressed="${CMD_WX_ADD}"><b>${CMD_WX_ADD ? __t('✓ Ajouter (activé)') : '➕ Ajouter'}</b><code>${CMD_WX_ADD ? __t('touche pour arrêter') : __t('combiner les météos')}</code></button>`;
+      const addBtn = `<button class="cmd ${CMD_WX_ADD ? 'on' : ''}" data-act="cmdwxadd" aria-pressed="${CMD_WX_ADD}"><b>${CMD_WX_ADD ? __t('✓ Ajouter (activé)') : __t('➕ Ajouter')}</b><code>${CMD_WX_ADD ? __t('touche pour arrêter') : __t('combiner les météos')}</code></button>`;
       const list = CMD_WX_ADD ? [...new Map(Object.values(WX_ENV).flatMap(E2 => E2.list).filter(w => w[0] !== 'auto').map(w => [w[0], w])).values()] : WX_ENV[env || 'air'].list;
       const items = list.map(([k, ic, nm]) => { if (!CMD_WX_ADD) return c(`${ic} ${nm}`, '/meteo ' + k, 0, sel === k ? 'on' : ''); const on = cur.includes(k), nx = on ? cur.filter(x => x !== k) : cur.concat(k); return c(`${on ? '✓' : '+'} ${ic} ${nm}`, '/meteo ' + (nx.length ? nx.join('+') : 'auto'), 0, on ? 'on' : ''); });
       if (CMD_WX_ADD) items.unshift(c(__t('🔄 Tout enlever'), '/meteo auto', 0, 'off'));
@@ -12402,12 +12407,13 @@ function renderPanel() {
   } else if (panelOpen === 'aide') {
     title.textContent = __t('Aide : toutes les commandes');
     h += __tt`<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
+    h += `<button class="btn green" data-act="cmd" data-cmd="/activites" style="align-self:flex-start;font-size:16px">🧭 ${__t('Toutes les activités (comment ça marche)')}</button>`; /* 2.168 */
     h += __tt`<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('') + HELP_EXTRA.join(''); /* 2.166 : aide des modules */
   } else if (PANELS[panelOpen]) { /* 2.166 : fenêtres des modules */
     try { title.textContent = PANELS[panelOpen].title(); h += PANELS[panelOpen].html(); } catch (e) { console.warn(e); h += `<small>${__t('Erreur dans cette fenêtre')}</small>`; }
   } else if (panelOpen === 'activites') {
     title.textContent = __t('🧭 Activités');
-    h += `<small>${__t('Toutes les activités du jeu, en un clic.')}</small><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">${ACTIVITIES.concat([['🏳️ ' + __t('Guilde'), '/guilde'], ['🗺️ ' + __t('Carte au trésor'), '/carte'], ['⚗️ ' + __t('Alchimie'), '/alchimie'], ['🏰 ' + __t('Tour des épreuves'), '/tour'], ['🏆 ' + __t('Succès'), '/succes'], ['🌱 ' + __t('Potager'), '/jardin'], ['🗺️ ' + __t('Expéditions'), '/expeditions'], ['🏁 ' + __t('Courses'), '/course'], ['💀 ' + __t('Boss géant'), '/boss'], ['🎯 ' + __t('Défis du jour'), '/defis'], ['🐾 ' + __t('Compagnons'), '/compagnons'], ['🎣 ' + __t('Poissons'), '/poissons']]).map(([l, c2]) => `<button class="btn alt" data-act="cmd" data-cmd="${esc(c2)}">${esc(l)}</button>`).join('')}</div>`;
+    h += activitesHtml();
   } else if (panelOpen === 'tmap') {
     title.textContent = __t('🗺️ Carte au trésor');
     h += tmapHtml();
@@ -12596,11 +12602,11 @@ function renderPanel() {
     { const cur = customOutfit(); h += __tt`<b>Tenues personnalisées</b><small>Elles remplacent la <b>tenue de base</b> partout où tu la portes (Havrebrume, Base, Plaines, Forêt, Sanctuaire…), et aussi quand il te manque la tenue d’une île. Elles coûtent <b>${fmt(OUTFIT_PRICE)} $</b>, et <b>${fmt(SPECIAL_OUTFIT_PRICE)} $</b> pour les personnages spéciaux dont l’arme a une attaque spéciale (★), et <b>1 500 $</b> pour Goku et Vegeta.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))">${Object.entries(OUTFITS).filter(([, o2]) => o2.custom).map(([k, o]) => { const own = hasOutfit(k); return `<div class="item" style="padding:6px;gap:4px;${cur === k ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><button class="pfpic" style="display:block;width:100%;background:${p.bg} url(${portraitURL(k, p.frame)}) center/cover no-repeat;${own ? '' : 'filter:grayscale(1) brightness(.75)'}" data-act="pfout" data-id="${k}" aria-label="${o.name}"></button><small style="text-align:center;font-weight:700">${own ? '' : '🔒 '}${o.name}</small>${outfitWeaponOf(k) ? __tt`<small style="text-align:center;font-size:11px">Arme : ${WEAPONS[outfitWeaponOf(k)].name}${WEAPONS[outfitWeaponOf(k)].special ? __tt` ★ (${WEAPONS[outfitWeaponOf(k)].special.name}, avec cette tenue)` : ''}</small>` : ''}${own && outfitWeaponOf(k) && !ownsWeapon(outfitWeaponOf(k)) ? __tt`<button class="btn alt" style="padding:3px 6px;font-size:12px" data-act="outfitweapon" data-id="${k}">Prendre l’arme</button>` : ''}${own ? `<button class="btn ${cur === k ? 'alt' : 'green'}" style="padding:4px 8px;font-size:13px" data-act="wearcustom" data-id="${k}">${cur === k ? __t('Retirer') : __t('Porter')}</button>` : __tt`<button class="btn" style="padding:4px 8px;font-size:13px" data-act="buyoutfit" data-id="${k}" ${S.gold >= outfitPrice(k) ? '' : 'disabled'}>Acheter ${fmt(outfitPrice(k))} $</button>`}</div>`; }).join('')}</div>`; }
   } else if (panelOpen === 'account') {
     title.textContent = __t('Compte');
-    h += `<div class="item"><b>🌐 ${__t('Langue')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[['fr', __t('🇫🇷 Français')], ['en', '🇬🇧 English']].map(([k, nm]) => `<button class="btn ${__LANG_CODE === k ? 'green' : 'alt'}" data-act="lang" data-k="${k}" aria-pressed="${__LANG_CODE === k}">${nm}</button>`).join('')}</div><small>${__t('Le jeu se recharge dans la langue choisie (ta partie est gardée).')}</small></div>`;
+    h += `<div class="item"><b>🌐 ${__t('Langue')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[['fr', __t('🇫🇷 Français')], ['en', __t('🇬🇧 English')]].map(([k, nm]) => `<button class="btn ${__LANG_CODE === k ? 'green' : 'alt'}" data-act="lang" data-k="${k}" aria-pressed="${__LANG_CODE === k}">${nm}</button>`).join('')}</div><small>${__t('Le jeu se recharge dans la langue choisie (ta partie est gardée).')}</small></div>`;
     if (online && account) h += `<button class="btn" data-act="cmd" data-cmd="/guilde" style="align-self:flex-start">🏳️ ${guildTag() ? __tt`Ma guilde [${guildTag()}]` : __t('Guildes : rejoindre ou créer')}</button>`;
     const nm = account || __t('Invité'), mounts = allMounts().length;
     h += __tt`<div class="item"><b>${nm}</b><small>${online ? __t('Compte en ligne : ta partie est sauvegardée sur le serveur, accessible depuis n’importe quel appareil') : account ? __t('Compte enregistré sur cet appareil') : __t('Partie invité enregistrée sur cet appareil (crée un compte pour la retrouver partout)')}</small><small>Niveau ${S.level} · ${fmtG(S.gold)} $ · ${S.weapons.length} arme${S.weapons.length > 1 ? 's' : ''} · ${mounts} monture${mounts > 1 ? 's' : ''} · ${Object.keys(S.done).length} quête${Object.keys(S.done).length > 1 ? 's' : ''} terminée${Object.keys(S.done).length > 1 ? 's' : ''}</small></div>`;
-    if (online) h += `<div class="item" style="background:${SYNC.error ? '#fff0f0' : '#eafbe9'}"><b>${SYNC.error ? '⚠ ' + SYNC.error : '✓ Sauvegarde en ligne'}</b><small>${SYNC.lastOk ? __tt`Dernier envoi au serveur : il y a ${fmtRealTime(Date.now() - SYNC.lastOk)}` : __t('Ta partie est envoyée automatiquement au serveur toutes les quelques secondes.')}</small><button class="btn alt" data-act="syncnow">Sauvegarder maintenant</button></div>`;
+    if (online) h += `<div class="item" style="background:${SYNC.error ? '#fff0f0' : '#eafbe9'}"><b>${SYNC.error ? '⚠ ' + SYNC.error : __t('✓ Sauvegarde en ligne')}</b><small>${SYNC.lastOk ? __tt`Dernier envoi au serveur : il y a ${fmtRealTime(Date.now() - SYNC.lastOk)}` : __t('Ta partie est envoyée automatiquement au serveur toutes les quelques secondes.')}</small><button class="btn alt" data-act="syncnow">Sauvegarder maintenant</button></div>`;
     h += __tt`<div class="item"><b>Version du jeu : ${GAME_VERSION}</b><small>${esc(__t(VERSIONS[VERSIONS.length - 1][1]))}</small><button class="btn alt" data-act="versions" style="align-self:flex-start">Historique des versions</button></div>`;
     h += __tt`<button class="btn" data-act="openprofile" style="align-self:flex-start">Personnaliser mon profil (photo)</button>`;
     { const lp = levelPrice(), can = S.gold >= lp, pl = packsLeft(), canP = S.gold >= LEVEL_PACK.price && pl > 0; h += __tt`<div class="item" style="background:#eafbe9;border-width:3px"><b>Acheter un niveau</b><small>Niveau actuel : ${S.level} · niveaux déjà achetés : ${S.lvlBought || 0}</small><small>Prix : 10 000 $ → 50 000 $ → 100 000 $ → 500 000 $ → 1 000 000 $ (puis reste à 1 000 000 $)</small><button class="btn" data-act="buylevel" ${can ? '' : 'disabled'}>Acheter le niveau ${S.level + 1} — ${fmtG(lp)} $</button>${S.gold < lp ? __tt`<small style="color:#c22a3a">Il te manque ${fmtG(lp - S.gold)} $</small>` : ''}<button class="btn alt" data-act="buypack" ${canP ? '' : 'disabled'} style="margin-top:6px">Lot de 5 niveaux (→ niveau ${S.level + 5}) — ${fmtG(LEVEL_PACK.price)} $</button><small>Lots restants aujourd’hui : <b>${pl}/5</b> (remis à zéro à minuit)</small>${pl > 0 && S.gold < LEVEL_PACK.price ? __tt`<small style="color:#c22a3a">Il te manque ${fmtG(LEVEL_PACK.price - S.gold)} $ pour le lot</small>` : ''}<small>Aucune limite de niveau.</small></div>`; }
@@ -15448,7 +15454,7 @@ function towerSpawn(kind, lv, boss) {
   const a = Math.random() * Math.PI * 2, d = 9 + Math.random() * (R - 13);
   e.pos.set(Math.cos(a) * d, 0, Math.sin(a) * d); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
   e.spawned = true; e.tower = true;
-  if (boss) { e.def = Object.assign({}, e.def, {name: '👑 Gardien ' + e.def.name, size: e.def.size * 1.7}); e.g.scale.setScalar(e.def.size); }
+  if (boss) { e.def = Object.assign({}, e.def, {name: __t('👑 Gardien ') + e.def.name, size: e.def.size * 1.7}); e.g.scale.setScalar(e.def.size); }
   const L = lv - 1; e.level = lv; e.maxHp = Math.round(e.def.hp * (1 + L * 0.35) * (boss ? 6 : 1)); e.hp = e.maxHp; e.dmg = Math.round(e.def.dmg * (1 + L * 0.25) * (boss ? 1.4 : 1)); e.aggro = true;
   updateEnemyLabel(e); puff(e.pos.x, e.pos.z, boss ? 0xffc933 : 0xb48cff); return e;
 }
@@ -15869,7 +15875,7 @@ function raceTick() {
   if (!player.riding) { raceStop(__t('Course annulée : tu es descendu de ta monture')); return; }
   const now = performance.now();
   if (now < RACE.go) { raceHud(); return; }
-  if (!RACE.t0) { RACE.t0 = now; toast('🏁 Partez !', '#7ee0a1'); sfx('level', 0.25); }
+  if (!RACE.t0) { RACE.t0 = now; toast(__t('🏁 Partez !'), '#7ee0a1'); sfx('level', 0.25); }
   const el = now - RACE.t0; if (el > 300000) { raceStop(__t('Course annulée : plus de 5 minutes')); return; }
   const R2 = RACE.rings[RACE.on][RACE.i]; if (!R2) return; const p = R2.p, py = (player.jy || 0) + 1.2;
   if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 3.4 && Math.abs(py - p.y) < 3.4) {
@@ -16108,6 +16114,56 @@ function alchHtml() {
   h += `<div class="item"><b>${__tt`📖 Livre de recettes : ${found.length} / ${Object.keys(ELIXIRS).length}`}</b>` + Object.entries(ELIXIRS).map(([k, E]) => S.recipes[k] ? `<small>${E.ico} <b>${esc(E.name)}</b> = ${E.r.map(x => ALCH_ING[x][0] + ' ' + esc(__t(ALCH_ING[x][1]))).join(' + ')}</small>` : `<small>❓ ${__t('Recette secrète')}</small>`).join('') + `</div>`;
   return h;
 }
+/* 2.168 : la fenêtre Activités (Sac → Toutes les activités, ou /activites) : chaque activité avec son explication et un bouton pour l'ouvrir */
+const ACT_CATS = [['combat', __t('⚔️ Combat et progression')], ['aventure', __t('🧭 Aventure et exploration')], ['joueurs', __t('👥 Avec les autres joueurs')], ['argent', __t('💰 Gagner de l’argent')], ['collection', __t('💎 Collections')], ['jeux', __t('🎮 Mini-jeux et détente')]];
+const ACT_INFO = {
+  '/talents': ['combat', __t('🌟 Talents et classe'), __t('Gagne 1 point de talent par niveau et place-le dans Force, Vie, Vitesse, Mana ou Critique. Choisis aussi ta classe : Guerrier, Mage ou Archer. Au combat : K pour faire une roulade, O pour parer.')],
+  '/tour': ['combat', __t('🏰 Tour des épreuves'), __t('Sur l’Île du Commerce : 3 vagues de monstres par étage avant la fin du chrono, un gardien tous les 10 étages. Grimpe le plus haut possible.')],
+  '/boss': ['combat', __t('💀 Boss géant'), __t('Toutes les 2 heures (0 h, 2 h, 4 h…), un boss géant attaque les îles principales pendant 10 minutes. 10 000 $ pour chaque joueur qui l’a combattu.')],
+  '/donjon': ['combat', __t('🏰 Donjon des Ombres'), __t('Entre par l’arche sombre d’une île principale, va à l’autel et lance le donjon : 5 salles de monstres puis un boss, en 6 minutes. Plus de récompense si tes amis sont avec toi.')],
+  '/primes': ['combat', __t('📜 Tableau des primes'), __t('Chaque jour, 3 monstres recherchés : bats-les le nombre de fois demandé, puis récupère ta prime ici ou au tableau en bois des îles principales.')],
+  '/defis': ['combat', __t('🎯 Défis du jour'), __t('3 défis par jour (battre des monstres, pêcher, récolter…). Réussis-en un chaque jour pour faire avancer ta série : le 7e jour, un grand coffre.')],
+  '/carte': ['aventure', __t('🗺️ Carte au trésor'), __t('Trouve 4 morceaux de carte (monstres, pêche, coffres). La carte complète montre un X dans un monde : va sur le X et appuie sur E pour creuser.')],
+  '/teleport': ['aventure', __t('🔮 Téléportation'), __t('Les pierres à runes bleues (îles principales, Base, mondes) t’emmènent tout de suite dans un monde déjà visité. 100 $ le voyage, gratuit vers la Base.')],
+  '/temple': ['aventure', __t('🏛️ Temple à énigmes'), __t('Une fois par jour : marche sur les dalles dans l’ordre des runes, règle les 3 leviers, et la porte dorée s’ouvre sur un coffre. Aussi par le bateau.')],
+  '/labyrinthe': ['aventure', __t('🌿 Labyrinthe du jour'), __t('Un nouveau labyrinthe chaque jour (arche de haies sur les îles principales). Trouve le coffre au centre ; bonus si tu y arrives en moins de 2 minutes.')],
+  '/expeditions': ['aventure', __t('🗺️ Expéditions'), __t('Envoie jusqu’à 4 montures dans leur monde, de 30 min à 4 h : elles reviennent avec de l’argent, des minerais et parfois un œuf, même si tu ne joues pas.')],
+  '/guilde': ['joueurs', __t('🏳️ Guilde'), __t('Avec un compte : crée ou rejoins une guilde. Sigle au-dessus de la tête, tchat, coffre commun, et une prime de 20 000 $ si vous atteignez l’objectif de la semaine.')],
+  '/courrier': ['joueurs', __t('📬 Courrier'), __t('Écris à un joueur, même s’il n’est pas connecté, et joins-lui de l’argent ou des objets. Tes lettres reçues arrivent ici : appuie sur Récupérer.')],
+  '/encheres': ['joueurs', __t('🔨 Hôtel des ventes'), __t('Mets un objet en vente (1 h, 6 h ou 24 h). Les autres font des offres ; si on propose plus que toi, ton argent revient par courrier. Le gagnant reçoit l’objet par courrier.')],
+  '/concours': ['joueurs', __t('🏆 Concours'), __t('Chaque semaine : vote pour la plus belle maison (en visitant un ami) et pour le plus beau compagnon. Les 3 premiers gagnent un prix.')],
+  '/duel': ['joueurs', __t('⚔️ Duel amical'), __t('Défie un joueur de ta session avec /duel Pseudo. Tapez-vous dessus : le premier à 0 % perd. Personne ne perd rien de vrai.')],
+  '/course': ['joueurs', __t('🏁 Courses de montures'), __t('À l’Hippodrome des Vents (bateau) : passe dans les 12 anneaux le plus vite possible, au sol ou dans le ciel. Classement des records.')],
+  '/banque': ['argent', __t('🏦 Banque'), __t('Dépose ton argent : il rapporte 1 % par jour. Le banquier est sur les îles principales.')],
+  '/restaurant': ['argent', __t('🍽️ Restaurant'), __t('Sur l’Île du Commerce : cuisine avec tes légumes du potager et tes poissons pour servir les clients. Plus tu sers, plus ta réputation monte.')],
+  '/jardin': ['argent', __t('🌱 Potager'), __t('Sur l’Île du Commerce : plante des graines, elles poussent même quand tu ne joues pas. Vends ou cuisine tes récoltes.')],
+  '/elevage': ['argent', __t('🐣 Élevage'), __t('Choisis 2 montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents et leurs pouvoirs réunis.')],
+  '/gemmes': ['argent', __t('💎 Gemmes'), __t('Trouve des gemmes en minant ou sur les boss, et sertis-en une dans l’arme que tu tiens : feu, gel, dégâts, argent ou mana.')],
+  '/mineur': ['argent', __t('⛏️ Métier de mineur'), __t('Chaque filon miné te fait progresser comme mineur (jusqu’au niveau 50) : plus de minerais à chaque niveau, et de meilleures pioches à acheter.')],
+  '/alchimie': ['argent', __t('⚗️ Alchimie'), __t('Au chaudron de ta Base, mélange 3 ingrédients : une bonne recette donne 2 potions spéciales (invisibilité, vol, géant…). 12 recettes secrètes.')],
+  '/album': ['collection', __t('🃏 Cartes à collectionner'), __t('Achète des paquets de 5 cartes (1 500 $) et complète l’album : récompenses par rareté, par univers, et une grosse prime pour l’album complet.')],
+  '/trophees': ['collection', __t('🏆 Trophées'), __t('Bats les grands boss, grimpe dans la tour, trouve des trésors : chaque exploit ajoute un trophée sur l’étagère de ton salon.')],
+  '/musee': ['collection', __t('🏛️ Musée'), __t('À Havrebrume, donne tes objets rares au Conservateur (poissons, minerais, œufs, trésors). Chaque aile complète rapporte 20 000 $.')],
+  '/succes': ['collection', __t('🏆 Succès'), __t('Des dizaines d’objectifs en bronze, argent et or : argent, titres et cadres de profil.')],
+  '/fete': ['collection', __t('🎉 Fêtes'), __t('Halloween, Noël, Nouvel An lunaire, Pâques, été : décorations, monstres déguisés qui donnent des jetons, et une boutique spéciale.')],
+  '/compagnons': ['collection', __t('🐾 Compagnons'), __t('Fais éclore des œufs en marchant : ton compagnon te suit, attaque et gagne des niveaux quand tu bats des monstres.')],
+  '/combatcompagnon': ['jeux', __t('🐾 Combat de compagnons'), __t('Ton compagnon affronte celui d’un dresseur, tour par tour : attaque, attaque spéciale, défense ou soin.')],
+  '/quiz': ['jeux', __t('📜 Quiz du Sage'), __t('5 questions par jour sur le jeu : de l’argent pour chaque bonne réponse, et un bonus si tu as tout juste.')],
+  '/regate': ['jeux', __t('🚤 Régate'), __t('Une course sur l’eau autour d’une île (bateau) : passe les 12 bouées le plus vite possible, à la nage ou sur ta monture.')],
+  '/concourspeche': ['jeux', __t('🎣 Concours de pêche'), __t('Chaque semaine, ton plus gros poisson compte. Les 3 premiers du classement gagnent un prix.')],
+  '/poissons': ['jeux', __t('🎣 Pêche'), __t('Achète une canne à la forge, vise l’eau et lance : touche quand le trait est dans le vert. 48 poissons à collectionner.')],
+  '/photo': ['jeux', __t('📷 Mode photo'), __t('Touche Y : les boutons disparaissent, tourne la caméra, choisis un filtre et une pose, puis prends ta photo.')],
+  '/bacasable': ['jeux', __t('🧱 Île bac à sable'), __t('Une île pour construire ce que tu veux avec des cubes : E pour poser, K pour casser. Tes constructions sont gardées.')]
+};
+function activitesHtml() {
+  const seen = new Set(), rows = {}; ACT_CATS.forEach(([k]) => { rows[k] = []; });
+  for (const [cmd, [cat, nm, d]] of Object.entries(ACT_INFO)) { seen.add(cmd); (rows[cat] || rows.jeux).push([nm, d, cmd]); }
+  ACTIVITIES.forEach(([l, c2]) => { if (!seen.has(c2)) { seen.add(c2); rows.jeux.push([l, '', c2]); } });
+  let h = `<small>${__t('Toutes les activités du jeu, rangées par thème. Chaque carte explique comment ça marche ; le bouton l’ouvre directement. Tu peux aussi taper la commande dans le chat.')}</small>`;
+  for (const [k, title] of ACT_CATS) { if (!rows[k].length) continue;
+    h += `<b style="display:block;margin-top:10px">${title}</b><div class="bgrid">` + rows[k].map(([nm, d, cmd]) => `<div class="item" style="gap:4px"><b>${esc(nm)}</b>${d ? `<small>${esc(d)}</small>` : ''}<div class="row" style="gap:6px;align-items:center;justify-content:space-between"><code style="font-size:11px;opacity:.7">${esc(cmd)}</code><button class="btn alt" style="padding:3px 10px;font-size:12px" data-act="cmd" data-cmd="${esc(cmd)}">${__t('Ouvrir')}</button></div></div>`).join('') + `</div>`; }
+  return h;
+}
 /* 2.167 : potions spéciales, récoltes et morceaux de carte dans le panneau Donner des admins */
 GIFT_KINDS.elixir = {label: __t('⚗️ Potion spéciale'), max: 50, list: () => Object.entries(ELIXIRS).map(([k, E]) => [k, E.ico + ' ' + E.name]), name: k => ELIXIRS[k] ? ELIXIRS[k].name : k, give: (k, n) => { if (!ELIXIRS[k]) return; S.elixirs = S.elixirs || {}; S.elixirs[k] = (S.elixirs[k] || 0) + n; S.recipes = S.recipes || {}; S.recipes[k] = 1; }};
 GIFT_KINDS.crop = {label: __t('🥕 Récolte du potager'), max: 100, list: () => Object.entries(CROPS).map(([k, C]) => [k, C.ico + ' ' + C.name]), name: k => CROPS[k] ? CROPS[k].name : k, give: (k, n) => { if (!CROPS[k]) return; const G = gardenS(); G.crops[k] = (G.crops[k] || 0) + n; }};
@@ -16193,8 +16249,8 @@ function tutoSteps() {
   return [
     {t: __t('👋 Bienvenue sur Arcane Island !'), d: __t('Je te montre les bases en une minute : bouger, sauter, attaquer, et où trouver tout le reste.'), btn: __t('C’est parti !')},
     {t: __t('🕹️ Se déplacer'), d: T ? __t('Pose ton pouce sur le <b>joystick</b> en bas à gauche et fais-le glisser pour marcher.') : __t('Utilise <b>Z Q S D</b>, <b>W A S D</b> ou les <b>flèches</b> pour marcher. La souris sert à viser.'), hl: T ? ['#joyzone'] : [], goal: __t('Marche un peu'), done: () => player.pos.distanceTo(TUTO.start) > 6},
-    {t: '🦘 Sauter', d: T ? __t('Touche le bouton <b>Saut</b> pour sauter (et grimper sur les rochers).') : __t('Appuie sur <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers.'), hl: T ? ['#bJump'] : [], goal: __t('Saute une fois'), done: () => (player.vy || 0) > 0.5 || (player.jy || 0) > 0.6},
-    {t: '⚔️ Attaquer', d: T ? __t('Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.') : __t('<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.'), hl: T ? ['#bAtk'] : [], goal: __t('Donne un coup'), done: () => TUTO.atk},
+    {t: __t('🦘 Sauter'), d: T ? __t('Touche le bouton <b>Saut</b> pour sauter (et grimper sur les rochers).') : __t('Appuie sur <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers.'), hl: T ? ['#bJump'] : [], goal: __t('Saute une fois'), done: () => (player.vy || 0) > 0.5 || (player.jy || 0) > 0.6},
+    {t: __t('⚔️ Attaquer'), d: T ? __t('Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.') : __t('<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.'), hl: T ? ['#bAtk'] : [], goal: __t('Donne un coup'), done: () => TUTO.atk},
     {t: __t('🗡️ Tes armes'), d: __tt`Ta barre d’armes est en bas. ${T ? __t('Touche une arme') : __t('Appuie sur <b>1 à 5</b> (ou clique une arme)')} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? __t(' (bouton Potion)') : ' (touche H)'}.`, hl: ['#hotbar']},
     W && W.depart ? {t: __t('⛵ Le port'), d: __t('Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs, et le <b>Vieux Sage</b> t’explique tout le jeu. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.')}
       : {t: __t('🌀 Les portails'), d: __t('Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Quand tu montes de <b>niveau</b>, une animation dorée te l’annonce (ta vie et ton mana reviennent au maximum), et chaque nouveau niveau ouvre d’autres mondes.')},
@@ -16214,6 +16270,7 @@ function tutoSteps() {
     {t: __t('🗺️ La carte'), d: __t('La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.'), hl: ['#mini']},
     {t: __t('⛵ Les autres îles'), d: __tt`Au <b>port</b>, le capitaine t’emmène sur d’autres îles, chacune avec ses mondes, ses monstres et ses trésors. ${account ? __t('Avec <b>Multijoueur (P)</b>, joue avec tes amis.') : __t('Crée un <b>compte</b> (bouton Compte) pour garder ta partie en ligne et jouer en multijoueur avec tes amis.')}`, hl: account ? [T ? '#bMenu' : '#bMp'] : []},
     {t: __t('🏟️ Les arènes et le multijoueur'), d: __tt`${account ? __t('Avec <b>Multijoueur (P)</b>, rejoins une <b>session</b> : tu vois les autres joueurs, leurs montures et leurs compagnons, le même monde (trésors, arbres), la même météo et tu entends la <b>même musique</b>. Les <b>monstres</b>, eux, sont à chacun : personne ne te vole tes combats. Ajoute des <b>amis</b> et parle dans le <b>tchat</b>.') : __t('Crée un <b>compte</b> (bouton Compte) pour jouer en <b>multijoueur</b> avec tes amis et retrouver ta partie partout.')} Trois <b>îles arènes</b> (bateau) : mise de l’argent, de la force ou un objet, et le dernier joueur debout gagne toutes les mises.`},
+    {t: __t('🧭 Toutes les activités'), d: __tt`Il y a beaucoup de choses à faire ! Dans le <b>Sac</b>, le bouton <b>🧭 Toutes les activités</b> (ou /activites) les montre toutes, rangées par thème : chaque carte explique comment ça marche, et un bouton l’ouvre directement.${tutoBtn('activites', __t('🧭 Voir les activités'))}`},
     ...TUTO_EXTRA, /* 2.166 : étapes des modules */
     {t: __t('🎉 À toi de jouer !'), d: __t('Tu peux revoir ce tutoriel à tout moment : <b>Aide → Revoir le tutoriel</b> (ou la commande <b>/tuto</b>). Bonne aventure !'), btn: __t('Terminer')}
   ];
@@ -16423,7 +16480,7 @@ function startGame(user, save) {
   function djSpawnRoom(k) {
     const lv = lvl(), kinds = towerKinds(lv), a = roomAng(k - 1), d = R * 0.62, cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = 3 + k;
     for (let i = 0; i < n; i++) { const b = Math.random() * 6.28, q = 2 + Math.random() * 5; const e = mob(pick(kinds), lv, false, cx + Math.cos(b) * q, cz + Math.sin(b) * q, true); if (e) DJ.mobs.push(e); }
-    toast('🏰 Salle ' + k + ' / 5 : ' + DJ.mobs.length + __t(' monstres (niv ') + lv + ') arrivent !', '#c9bfff'); sfx('portal', 0.2);
+    toast(__t('🏰 Salle ') + k + ' / 5 : ' + DJ.mobs.length + __t(' monstres (niv ') + lv + ') arrivent !', '#c9bfff'); sfx('portal', 0.2);
   }
   function djSpawnBoss() {
     const lv = lvl() + 5, e = mob(pick(towerKinds(lvl())), lv, true, 0, -10, true); if (e) DJ.mobs.push(e);
@@ -16446,7 +16503,7 @@ function startGame(user, save) {
   function djCleared() {
     const k = DJ.room;
     if (k <= 5 && DJ.torches[k - 1]) DJ.torches[k - 1].material.color.set(0x7ee0a1);
-    if (k < 5) { toast('✅ Salle ' + k + __t(' finie ! Salle suivante dans 3 s…'), '#7ee0a1'); DJ.pause = 3; }
+    if (k < 5) { toast(__t('✅ Salle ') + k + __t(' finie ! Salle suivante dans 3 s…'), '#7ee0a1'); DJ.pause = 3; }
     else if (k === 5) { toast(__t('✅ Les 5 salles sont finies… quelque chose de gros arrive !'), '#ffc933'); DJ.pause = 3; }
     else { DJ.on = false; hud(null); djChest(); }
   }
@@ -16580,7 +16637,7 @@ function startGame(user, save) {
     const roof = B(3.4, 0.2, 0.6, 0x5a3a22); roof.position.set(0, 2.9, 0); g.add(roof);
     [[-0.8, 2.1], [0.1, 1.8], [0.9, 2.15]].forEach(([px, py], i) => { const pa = B(0.65, 0.8, 0.02, [0xf4ead0, 0xffe9b0, 0xf0dcc0][i]); pa.position.set(px, py, 0.09); pa.rotation.z = (i - 1) * 0.08; g.add(pa); });
     colliders.push({x, z, r: 1.5}); markStruct(x, z, 3, 0.6, g.rotation.y);
-    addLabel(g, 3.6, '📜 Primes', 'portal');
+    addLabel(g, 3.6, __t('📜 Primes'), 'portal');
     const n = Math.hypot(x, z) || 1;
     interactables.push({pos: new THREE.Vector3(x - x / n * 1.8, 0, z - z / n * 1.8), r: 2.4, get label() { const P = primesGet(), r = P.list.filter(b => b.got >= b.n && !b.paid).length; return __t('Tableau des primes') + (r ? ' (' + r + __t(' à récupérer !)') : ''); }, action: () => openPanel('aventure_primes')});
   }
@@ -16778,7 +16835,7 @@ function startGame(user, save) {
   CMD_EXTRA.push([__t('Donjon des Ombres'), '/donjon', false], [__t('Tableau des primes'), '/primes', false],
     [__t('Donjon : vider la salle et recharger le coffre'), '/donjonok', true],
     [__t('Remplir les primes'), '/primeok', true], [__t('Aller dans la grotte secrète du monde'), '/grotte', true], [__t('Faire tomber une météorite'), '/meteorite', true]);
-  TUTO_EXTRA.push({t: '🏰 Aventures', d: __t('Sur les îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !')});
+  TUTO_EXTRA.push({t: __t('🏰 Aventures'), d: __t('Sur les îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !')});
   ACH.push({id: 'aventure_donjon', name: __t('Explorateur de donjons'), what: __t('donjons terminés'), t: [1, 10, 50], title: __t('Maître des donjons'), get: () => (S && S.donjon && S.donjon.clears) || 0});
 })();
 
@@ -16860,7 +16917,7 @@ function startGame(user, save) {
     RAR.forEach((r, i) => { const row = L.filter(x => x.rar === i), key = 'rar_' + r.k; if (row.length && !c.rw[key] && row.every(x => have(x.k))) { c.rw[key] = 1; S.gold += r.rw; msg.push(`toutes les cartes ${r.name.toLowerCase()}s : +${fmt(r.rw)} $`); } });
     Object.keys(UNIVERSES).forEach(u => { const row = L.filter(x => x.u === u), key = 'uni_' + u; if (row.length && !c.rw[key] && row.every(x => have(x.k))) { c.rw[key] = 1; S.gold += UNI_RW; msg.push(`${UNIVERSES[u].name} complet : +${fmt(UNI_RW)} $`); } });
     if (!c.rw.all && L.every(x => have(x.k))) { c.rw.all = 1; S.gold += ALBUM_RW; giveTitle(__t('Maître des cartes')); msg.push(__tt`ALBUM COMPLET : +${fmt(ALBUM_RW)} $ et le titre « Maître des cartes »`); }
-    if (msg.length) { toast('🃏 Album : ' + msg.join(' · '), '#ffd84a'); sfx('level'); hud(); }
+    if (msg.length) { toast(__t('🃏 Album : ') + msg.join(' · '), '#ffd84a'); sfx('level'); hud(); }
   }
   function buyPack() {
     if (S.gold < PACK_PRICE) { toast(__tt`Il te faut ${fmt(PACK_PRICE)} $ pour un paquet de cartes`, '#ff9a8b'); sfx('error'); return; }
@@ -17175,7 +17232,7 @@ function startGame(user, save) {
     if (!win) { PB.log.unshift(__t('😢 Ton compagnon est K.O. Réessaie, tu vas y arriver !')); sfx('error'); return; }
     if (c.pb.day !== today()) { c.pb.day = today(); c.pb.wins = 0; }
     c.pb.wins = (c.pb.wins || 0) + 1; c.pb.total = (c.pb.total || 0) + 1;
-    let msg = '🏆 Victoire !';
+    let msg = __t('🏆 Victoire !');
     if (c.pb.wins <= PB_MAX_WINS) { const g = 1000 + 100 * PB.me.lvl; S.gold += g; msg += ` +${fmt(g)} $`; } else msg += __t(' (plus d’argent aujourd’hui : 10 victoires payées par jour)');
     if (pt) { const xp = 30 + pt.lvl * 8; pt.xp = (pt.xp || 0) + xp; petLevelUp(pt); msg += ` · ${pt.name} +${xp} XP`; }
     PB.log.unshift(msg); toast(msg, '#ffd84a'); sfx('level'); hud(); save();
@@ -17206,7 +17263,7 @@ function startGame(user, save) {
       let h = __tt`<small>Ton compagnon (le premier qui te suit) affronte celui d’un dresseur. Chacun son tour ! Victoire : ${fmt(1000)} $ + 100 $ par niveau (${PB_MAX_WINS} victoires payées par jour) et de l’expérience pour ton compagnon. Victoires payées aujourd’hui : ${Math.min(w, PB_MAX_WINS)} / ${PB_MAX_WINS}.</small>`;
       if (!PB) { const pt = petCur(); return h + __tt`<div class="item"><b>${pt ? __tt`Prêt : ${esc(pt.name)} (niveau ${pt.lvl})` : __t('Aucun compagnon avec toi')}</b><button class="btn green" data-act="collection_pbgo">⚔️ Chercher un adversaire</button></div>`; }
       h += `<div class="item"><b>Contre ${esc(PB.trainer)}</b><div class="row" style="gap:8px;flex-wrap:wrap;align-items:stretch">${pbSide(PB.me, false)}<div style="align-self:center;font-size:28px;font-weight:900">VS</div>${pbSide(PB.foe, true)}</div></div>`;
-      if (PB.over) h += `<div class="item"><b>${PB.over === 'win' ? __t('🏆 Tu as gagné !') : '😢 Perdu…'}</b><div class="row" style="gap:6px"><button class="btn green" data-act="collection_pbgo">Nouveau combat</button><button class="btn alt" data-act="collection_pbquit">Quitter</button></div></div>`;
+      if (PB.over) h += `<div class="item"><b>${PB.over === 'win' ? __t('🏆 Tu as gagné !') : __t('😢 Perdu…')}</b><div class="row" style="gap:6px"><button class="btn green" data-act="collection_pbgo">Nouveau combat</button><button class="btn alt" data-act="collection_pbquit">Quitter</button></div></div>`;
       else { const me = PB.me, dis = PB.busy ? 'disabled' : ''; h += __tt`<div class="row" style="gap:6px;flex-wrap:wrap">${PB.busy ? __t('<small>L’adversaire réfléchit…</small>') : ''}<button class="btn" ${dis} data-act="collection_pbturn" data-k="atk">⚔️ Attaque</button><button class="btn ${me.sp > 1 ? 'alt' : 'red'}" ${dis || (me.sp > 1 ? 'disabled' : '')} data-act="collection_pbturn" data-k="sp">💥 Spéciale ×2${me.sp > 1 ? ' (recharge)' : ''}</button><button class="btn alt" ${dis} data-act="collection_pbturn" data-k="def">🛡️ Défense</button><button class="btn green" ${dis || (me.heals ? '' : 'disabled')} data-act="collection_pbturn" data-k="heal">💚 Soin +30 % (${me.heals})</button></div>`; }
       h += `<div class="item"><small>${PB.log.slice(0, 6).map(esc).join('<br>')}</small></div>`;
       return h;
@@ -17346,7 +17403,7 @@ function startGame(user, save) {
   ACTIVITIES.push([__t('🃏 Album de cartes'), '/album'], [__t('🏆 Trophées'), '/trophees'], [__t('🏛️ Musée'), '/musee'], [__t('🎉 Fêtes'), '/fete'], [__t('🐾 Combat de compagnons'), '/combatcompagnon'], [__t('📜 Quiz du Sage'), '/quiz']);
   CMD_EXTRA.push(
     [__t('🃏 Album de cartes'), '/album', false], [__t('🏆 Trophées de la maison'), '/trophees', false], [__t('🏛️ Musée'), '/musee', false], [__t('🎉 Fête de saison'), '/fete', false], [__t('🐾 Combat de compagnons'), '/combatcompagnon', false], [__t('📜 Quiz du Sage'), '/quiz', false],
-    ['🃏 +100 cartes', '/cartes100', true], [__t('🎄 Forcer Noël'), '/fete noel', true], ['🎃 Forcer Halloween', '/fete halloween', true], [__t('🚫 Aucune fête'), '/fete aucune', true], [__t('📅 Fête selon la date'), '/fete auto', true], [__t('🍬 +50 jetons de fête'), '/jetons50', true], [__t('📜 Refaire le quiz'), '/quizreset', true], [__t('🐾 Gagner le combat'), '/pbgagne', true]
+    ['🃏 +100 cartes', '/cartes100', true], [__t('🎄 Forcer Noël'), '/fete noel', true], [__t('🎃 Forcer Halloween'), '/fete halloween', true], [__t('🚫 Aucune fête'), '/fete aucune', true], [__t('📅 Fête selon la date'), '/fete auto', true], [__t('🍬 +50 jetons de fête'), '/jetons50', true], [__t('📜 Refaire le quiz'), '/quizreset', true], [__t('🐾 Gagner le combat'), '/pbgagne', true]
   );
   TUTO_EXTRA.push({t: __t('🃏 Collections et défis'), d: __t('Achète des paquets de cartes (/album), donne des objets rares au Musée de Havrebrume (/musee), réponds au Quiz du Sage (/quiz) et fais combattre ton compagnon (/combatcompagnon). Tes grands exploits deviennent des trophées dans ton salon !')});
 
@@ -17701,7 +17758,7 @@ function startGame(user, save) {
   const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const pay = n => { if (S.gold < n) { toast(__tt`Il te manque ${fmt(n - S.gold)} $`, '#ff9a8b'); sfx('error', 0.2); return false; } S.gold -= n; return true; };
-  ['banque', 'resto', 'elevage', 'gemmes', 'mineur', 'teintures'].forEach(k => SAVE_MAPS.push(k));
+  ['banque', 'resto', 'elevage', 'gemmes', 'mineur', 'teintures', 'especes'].forEach(k => SAVE_MAPS.push(k));
 
   /* ================= 21. BANQUE À INTÉRÊTS ================= */
   const bk = () => { S.banque = Object.assign({solde: 0, last: srvNow()}, S.banque || {}); return S.banque; };
@@ -17715,7 +17772,7 @@ function startGame(user, save) {
     return gain;
   }
   PANELS.banque = {
-    title: () => '🏦 Banque',
+    title: () => __t('🏦 Banque'),
     html: () => {
       const b = bk(), next = Math.max(0, b.last + DAY - srvNow()), h = Math.floor(next / 3600000), m = Math.floor(next / 60000) % 60;
       const amts = [[1000, '1 000'], [10000, '10 000'], [100000, '100 000'], ['tout', __t('Tout')]];
@@ -17772,7 +17829,7 @@ function startGame(user, save) {
   const dishRaw = dk => Object.entries(DISHES[dk].need).reduce((s, [k, n]) => s + n * (k === 'poisson' ? fishPrice(Object.keys(FISH_DB).find(x => FISH_DB[x].rar === 'c'), false) : k === 'rare' ? fishPrice(Object.keys(FISH_DB).find(x => FISH_DB[x].rar === 'r'), false) : CROPS[k].sell), 0);
   const atResto = () => worldId === 'commerce' || (IS_ADMIN && S.cheats);
   PANELS.resto = {
-    title: () => '🍽️ Restaurant',
+    title: () => __t('🍽️ Restaurant'),
     html: () => {
       restoFill(); const r = rs(), lv = repLvl(), wait = Math.max(0, Math.ceil((r.next - Date.now()) / 1000));
       let h = item(__tt`Réputation : niveau ${lv} / 10 · ${fmt(r.served)} plat(s) servi(s)`, __tt`Cuisine avec les légumes de ton potager et tes poissons. Chaque plat rapporte 2 à 3 fois le prix des ingrédients, plus un pourboire (+${lv * 5} %). Plus ta réputation monte, plus il y a de clients (${maxOrders()} max) et de nouveaux plats. ${r.orders.length < maxOrders() ? __tt`Prochain client dans ${Math.floor(wait / 60)} min ${wait % 60} s.` : __t('Toutes les tables sont prises !')}`);
@@ -17809,18 +17866,50 @@ function startGame(user, save) {
     colliders.push({x, z, r: 1.7});
     const back = new THREE.Vector3(0, 0, -1.6).applyQuaternion(g.quaternion).add(g.position);
     makeNPC(back.x, back.z, {skin: 0xf5c99b, shirt: 0xffffff, pants: 0x1d2340, hat: 0xffffff}, 'Chef — Restaurant', () => openPanel('resto'), __t('Servir les clients du restaurant'));
-    addLabel(g, 3.6, '🍽️ Restaurant', 'portal');
+    addLabel(g, 3.6, __t('🍽️ Restaurant'), 'portal');
   }
 
   /* ================= 24. ÉLEVAGE DE MONTURES ================= */
   const ELEV_COST = 5000, ELEV_T = 30 * 60000;
   const el = () => { S.elevage = Object.assign({}, S.elevage || {}); return S.elevage; };
-  const mName = m => m ? `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? __t(' ✨doré') : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}` : '?';
+  /* 2.168 : l'élevage crée une NOUVELLE ESPÈCE : 'hyb_<parent1>__<parent2>' — la forme du parent 1, les couleurs du parent 2,
+     un nom fait des deux noms, les pouvoirs des deux réunis et un peu plus de vitesse. La définition se reconstruit à partir
+     du nom de l'espèce : les autres joueurs la voient aussi, sans rien télécharger. */
+  const HYB = /^hyb_(.+?)__(.+)$/;
+  const hybParts = t => { const m = HYB.exec(t || ''); return m ? [m[1], m[2]] : null; };
+  const word = n => (String(n || '').match(/[\p{L}]+/u) || [__t('Bête')])[0];
+  function hybName(a, b) {
+    const wa = word(a), wb = word(b), pa = wa.slice(0, Math.max(2, Math.ceil(wa.length * 0.6))), pb = wb.slice(Math.floor(wb.length / 2));
+    const n = (pa + pb).toLowerCase(); return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  function hybFx(fa, fb) {
+    const o = {}; [fa || {}, fb || {}].forEach(f => Object.entries(f).forEach(([k, v]) => {
+      if (typeof v === 'boolean') o[k] = o[k] || v;
+      else if (k === 'armor') o[k] = Math.min(o[k] == null ? 1 : o[k], v);
+      else if (typeof v === 'number') o[k] = Math.max(o[k] == null ? v : o[k], v);
+    })); return o;
+  }
+  function hybRegister(t) {
+    if (MOUNTS[t]) return true; const pp = hybParts(t); if (!pp) return false; const [a, b] = pp;
+    const A = ENEMIES[a], Bd = ENEMIES[b], MA = MOUNTS[a], MB = MOUNTS[b]; if (!A || !Bd || !MA || !MB) return false;
+    const name = hybName(MA.name, MB.name);
+    ENEMIES[t] = Object.assign({}, A, {name, color: Bd.color, accent: Bd.accent != null ? Bd.accent : A.accent, size: Math.min(2.2, (A.size + Bd.size) / 2), boss: false, miniboss: false, fixedHp: undefined, hybrid: [a, b]});
+    const fly = MA.fly === 'all' || MB.fly === 'all' ? 'all' : (MA.fly || MB.fly || undefined);
+    MOUNTS[t] = {name, speed: +(Math.max(MA.speed || 1, MB.speed || 1) + 0.1).toFixed(2), seat: MA.seat, fly, perk: __tt`Nouvelle espèce (${MA.name} × ${MB.name}) : ${MA.perk || ''}${MB.perk ? ' · ' + MB.perk : ''}`, fx: hybFx(MA.fx, MB.fx), hybrid: [a, b]};
+    if (typeof SPECIALS !== 'undefined' && !SPECIALS[t] && (SPECIALS[a] || SPECIALS[b])) SPECIALS[t] = SPECIALS[a] || SPECIALS[b];
+    return true;
+  }
+  MOUNT_RESOLVERS.push(hybRegister);
+  /* toutes les espèces de la partie sont prêtes dès le début (boîtes, Sanctuaire, coffre) */
+  function hybAll() { if (!S) return; const L = [].concat(...(S.boxes || []), S.sanct || [], S.chestMounts || []); L.forEach(m => m && m.type && hybRegister(m.type)); Object.keys(S.especes || {}).forEach(hybRegister); }
+  HOOK.start.push(hybAll);
+  const baseOf = (t, first) => { const pp = hybParts(t); return pp ? pp[first ? 0 : 1] : t; };
+  const mName = m => m ? (hybRegister(m.type), `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? __t(' ✨doré') : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}${hybParts(m.type) ? ' 🧬' : ''}`) : '?';
   PANELS.elevage = {
     title: () => __t('🐣 Élevage de montures'),
     html: () => {
       const E = el(), now = Date.now();
-      let h = item(__t('Comment ça marche'), __tt`Choisis deux montures, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé naît ! Il prend le type d’un des parents et devient <b>hybride</b> (+10 % de vitesse et +10 % de dégâts quand tu le montes). Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
+      let h = item(__t('Comment ça marche'), __tt`Choisis deux montures d’espèces différentes, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé d’une <b>toute nouvelle espèce</b> 🧬 naît ! Il a la forme du parent 1 et les couleurs du parent 2, un nom fait des deux, <b>les pouvoirs des deux parents</b> réunis et un peu plus de vitesse. Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
       if (E.until) {
         const left = E.until - now;
         if (left > 0) return h + item(__t('🥚 Le bébé grandit…'), __tt`${esc(mName(findMount(E.a)))} + ${esc(mName(findMount(E.b)))} · encore ${Math.floor(left / 60000)} min ${Math.floor(left / 1000) % 60} s`) + btn('elevage_ref', __t('Actualiser'), '', 'alt');
@@ -17828,6 +17917,8 @@ function startGame(user, save) {
       }
       const all = allMounts();
       if (all.length < 2) return h + item(__t('Il te faut au moins 2 montures'), __t('Apprivoise des montures dans les îles.'));
+      { const sp = Object.keys(S.especes || {}).filter(hybRegister); h += item(__tt`🧬 Espèces créées : ${sp.length}`, sp.length ? sp.map(t => esc(MOUNTS[t].name) + ' (' + esc(MOUNTS[t].hybrid.map(k => (MOUNTS[k] || {}).name || k).join(' × ')) + ')').join(' · ') : __t('Aucune pour l’instant : lance ton premier élevage !')); }
+      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const ba = baseOf(a0.type, true), bb = baseOf(b0.type, false), t = ba === bb ? ba : 'hyb_' + ba + '__' + bb; if (ba !== bb && hybRegister(t)) h += item(__t('🔮 Le bébé sera…'), `<b>${esc(MOUNTS[t].name)}</b> · vitesse ×${MOUNTS[t].speed}${MOUNTS[t].fly ? ' · vole' : ''}<br>${esc(MOUNTS[t].perk)}`); else if (ba === bb) h += item(__t('🔮 Le bébé sera…'), __t('de la même espèce que ses parents (choisis deux espèces différentes pour en créer une nouvelle).')); } }
       h += item(__tt`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
       if (E.sa != null && E.sb != null && E.sa !== E.sb && findMount(E.sa) && findMount(E.sb)) h += btn('elevage_go', __tt`Lancer l’élevage (${fmt(ELEV_COST)} $)`, '', 'green');
       h += '<div class="bgrid">' + all.slice(0, 60).map(({m}) => `<div class="item"><b>${esc(mName(m))}</b><div class="row" style="gap:6px;flex-wrap:wrap">${btn('elevage_sel', 'Parent 1', ` data-k="a" data-u="${m.uid}"`, E.sa === m.uid ? 'green' : 'alt')}${btn('elevage_sel', 'Parent 2', ` data-k="b" data-u="${m.uid}"`, E.sb === m.uid ? 'green' : 'alt')}</div></div>`).join('') + '</div>';
@@ -17847,10 +17938,14 @@ function startGame(user, save) {
     const E = el(); if (!E.until || E.until > Date.now()) return;
     const a = findMount(E.a), b = findMount(E.b);
     const ta = a ? a.type : b ? b.type : null, tb = b ? b.type : ta; if (!ta) { S.elevage = {}; persist(); renderPanel(); return; }
-    const first = Math.random() < 0.5, type = first ? ta : tb, mix = first ? tb : ta, gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
+    const ba = baseOf(ta, true), bb = baseOf(tb, false), type = ba === bb ? ba : 'hyb_' + ba + '__' + bb, gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
+    if (!hybRegister(type) && !MOUNTS[type]) { toast(__t('Cet élevage n’a pas marché : essaie deux autres montures'), '#ff9a8b'); S.elevage = {}; persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast(__t('Ton écurie est pleine : fais de la place d’abord'), '#ff9a8b'); return; }
-    const box = S.boxes[bi], baby = box[box.length - 1]; baby.mix = mix;
-    S.elevage = {}; sfx('special', 0.3); toast(__tt`🐣 Bébé né : ${mName(baby)} !`, '#ffc933'); persist(); refresh();
+    const box = S.boxes[bi], baby = box[box.length - 1];
+    S.elevage = {}; sfx('special', 0.3);
+    if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(__tt`🧬 ${fresh ? __t('Nouvelle espèce créée') : __t('Bébé né')} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
+    else toast(__tt`🐣 Bébé né : ${mName(baby)} !`, '#ffc933');
+    persist(); refresh(); achCheck();
   };
   CMDS['/elevage'] = () => openPanel('elevage');
   CMDS['/elevageok'] = () => { if (!admin()) return; const E = el(); if (E.until) E.until = Date.now() - 1; persist(); openPanel('elevage'); log(__t('Admin : l’élevage est terminé.'), '#c9bfff'); };
@@ -17872,7 +17967,7 @@ function startGame(user, save) {
     G.stock[k] = (G.stock[k] || 0) + 1; sfx('item', 0.2); toast(__tt`💎 ${GEMS[k].ico} ${GEMS[k].name} trouvé ${why} ! (/gemmes)`, '#c9bfff'); persist();
   }
   PANELS.gemmes = {
-    title: () => '💎 Gemmes',
+    title: () => __t('💎 Gemmes'),
     html: () => {
       const G = gm(), wid = curWeaponId(), w = WEAPONS[wid], cur = wid && G.sertie[wid];
       let h = item(__t('Comment ça marche'), __t('Trouve des gemmes en minant (4 % par filon) ou en battant des boss et des monstres dorés (30 %). Sertis une gemme dans l’arme que tu tiens : une seule par arme. Si tu l’enlèves, elle se casse !'));
@@ -17932,7 +18027,7 @@ function startGame(user, save) {
   const tn = () => { S.teintures = Object.assign({owned: {}, arme: {}, armure: null}, S.teintures || {}); S.teintures.owned = S.teintures.owned || {}; S.teintures.arme = S.teintures.arme || {}; return S.teintures; };
   const dot = k => DYES[k][1] == null ? '🌈' : `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#${DYES[k][1].toString(16).padStart(6, '0')};border:1px solid #0006"></span>`;
   PANELS.teintures = {
-    title: () => '🎨 Teintures',
+    title: () => __t('🎨 Teintures'),
     html: () => {
       const T = tn(), wid = curWeaponId(), w = WEAPONS[wid], ca = wid && T.arme[wid], cr = T.armure;
       let h = item(__t('Change la couleur de ton équipement'), __tt`Achète une teinture (${fmt(DYE_PRICE)} $ chacune, à garder pour toujours), puis colore l’arme que tu tiens ou ton armure.`);
@@ -17986,25 +18081,26 @@ function startGame(user, save) {
   HOOK.start.push(() => { try { bankAccrue(); } catch (e) {} });
 
   /* ================= Aide, activités, commandes ================= */
-  HELP_EXTRA.push(item('🏦 Banque', __t('Dépose ton argent chez le banquier des îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.')));
-  HELP_EXTRA.push(item('🍽️ Restaurant', __t('Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)')));
-  HELP_EXTRA.push(item(__t('🐣 Élevage de montures'), __t('Choisis deux montures, paye 5 000 $ et attends 30 minutes : un bébé hybride naît (+10 % de vitesse et de dégâts quand tu le montes). (/elevage)')));
-  HELP_EXTRA.push(item('💎 Gemmes', __t('Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)')));
+  HELP_EXTRA.push(item(__t('🏦 Banque'), __t('Dépose ton argent chez le banquier des îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.')));
+  HELP_EXTRA.push(item(__t('🍽️ Restaurant'), __t('Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)')));
+  HELP_EXTRA.push(item(__t('🐣 Élevage de montures'), __t('Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. (/elevage)')));
+  HELP_EXTRA.push(item(__t('💎 Gemmes'), __t('Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)')));
   HELP_EXTRA.push(item(__t('⛏️ Métier de mineur'), __t('Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)')));
-  HELP_EXTRA.push(item('🎨 Teintures', __t('Achète des teintures chez le Teinturier des îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
+  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier des îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
   AIDE_EXTRA.push(__t('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour'));
   AIDE_EXTRA.push(__t('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce'));
-  AIDE_EXTRA.push(__t('🐣 Élevage (/elevage) : fais naître une monture hybride'));
+  AIDE_EXTRA.push(__t('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce, avec les pouvoirs des deux'));
+  ACH.push({id: 'especes', name: __t('Créateur d’espèces'), what: __t('espèces créées par l’élevage'), t: [1, 5, 20], title: __t('Créateur d’Espèces'), get: () => Object.keys(S.especes || {}).length});
   AIDE_EXTRA.push(__t('💎 Gemmes (/gemmes) : sertis une gemme sur ton arme'));
   AIDE_EXTRA.push(__t('⛏️ Mineur (/mineur) : monte de niveau en minant, achète des pioches'));
   AIDE_EXTRA.push(__t('🎨 Teintures (/teintures) : change la couleur de ton arme et de ton armure'));
-  ACTIVITIES.push(['🏦 Banque', '/banque'], ['🍽️ Restaurant', '/restaurant'], [__t('🐣 Élevage'), '/elevage'], ['💎 Gemmes', '/gemmes'], ['⛏️ Mineur', '/mineur'], ['🎨 Teintures', '/teintures']);
+  ACTIVITIES.push([__t('🏦 Banque'), '/banque'], [__t('🍽️ Restaurant'), '/restaurant'], [__t('🐣 Élevage'), '/elevage'], [__t('💎 Gemmes'), '/gemmes'], [__t('⛏️ Mineur'), '/mineur'], [__t('🎨 Teintures'), '/teintures']);
   CMD_EXTRA.push([__t('Banque'), '/banque', false], [__t('Restaurant'), '/restaurant', false], [__t('Élevage de montures'), '/elevage', false], [__t('Gemmes'), '/gemmes', false], [__t('Métier de mineur'), '/mineur', false], [__t('Teintures'), '/teintures', false]);
   CMD_EXTRA.push([__t('Banque : +1 jour d’intérêts'), '/banquejour', true], [__t('Restaurant : clients + légumes'), '/restook', true], [__t('Élevage fini tout de suite'), '/elevageok', true], [__t('+3 de chaque gemme'), '/gemmestout', true], [__t('Mineur niveau 50'), '/mineur50', true], [__t('Toutes les teintures'), '/teinturestout', true]);
   TUTO_EXTRA.push({t: __t('💰 Fais fructifier ton argent'), d: __t('Dépose ton argent à la banque (/banque), cuisine au restaurant de l’Île du Commerce (/restaurant) et monte ton métier de mineur (/mineur) pour gagner plus !')});
 
   /* 2.167 : les admins peuvent offrir des gemmes (panneau Donner) */
-  GIFT_KINDS.gem = {label: '💎 Gemme', max: 50, list: () => Object.entries(GEMS).map(([k, g]) => [k, g.ico + ' ' + g.name]), name: k => GEMS[k] ? GEMS[k].name : k, give: (k, n) => { if (!GEMS[k]) return; const G = gm(); G.stock[k] = (G.stock[k] || 0) + n; }};
+  GIFT_KINDS.gem = {label: __t('💎 Gemme'), max: 50, list: () => Object.entries(GEMS).map(([k, g]) => [k, g.ico + ' ' + g.name]), name: k => GEMS[k] ? GEMS[k].name : k, give: (k, n) => { if (!GEMS[k]) return; const G = gm(); G.stock[k] = (G.stock[k] || 0) + n; }};
 })();
 
 </script>
@@ -18569,7 +18665,7 @@ function startGame(user, save) {
     if (worldId !== 'regate') { regStop(); return; }
     const now = performance.now();
     if (now < REG.go) { regHud(); return; }
-    if (!REG.t0) { REG.t0 = now; toast('🏁 Partez !', '#7ee0a1'); sfx('level', 0.25); }
+    if (!REG.t0) { REG.t0 = now; toast(__t('🏁 Partez !'), '#7ee0a1'); sfx('level', 0.25); }
     const el = now - REG.t0; if (el > 360000) { regStop(__t('Régate annulée : plus de 6 minutes')); return; }
     if (player.riding && mountObj && MOUNTS[mountObj.type]) REG.mount = MOUNTS[mountObj.type].name;
     const R2 = REG.rings[REG.i]; if (!R2) return; const p = R2.p;
@@ -18794,7 +18890,7 @@ function startGame(user, save) {
   SAVE_MAPS.push('bacasable');
   const BAC_MAX = 1500;
   const BAC_COLORS = [0xffffff, 0x9a9a9a, 0x333333, 0xe23b3b, 0xff8a3d, 0xffd84a, 0x7ee05a, 0x2f9e4a, 0x5fc8ff, 0x2f5fa8, 0xa66bff, 0x8b5a2b];
-  const BAC_MATS = [['pierre', __t('🪨 Pierre')], ['bois', __t('🪵 Bois')], ['verre', '🧊 Verre'], ['lumiere', __t('💡 Lumière')]];
+  const BAC_MATS = [['pierre', __t('🪨 Pierre')], ['bois', __t('🪵 Bois')], ['verre', __t('🧊 Verre')], ['lumiere', __t('💡 Lumière')]];
   const BAC = {mode: 'poser', c: 3, m: 0, meshes: null, ghost: null, map: new Map(), cols: new Map(), base: 0, target: null, saveT: 0};
   WORLDS.bac_a_sable = {name: __t('Île bac à sable'), uni: 'origine', builder: 'minijeux_bac', theme: 'bac_a_sable', R: 34, req: 1, sub: __t('Construis ce que tu veux avec des cubes')};
   THEMES.bac_a_sable = {ground: 0x6fcf5a, sand: 0xeedc9a, sea: 0x3aa8e6, sky: 0xbfe6ff};
@@ -18970,7 +19066,7 @@ function startGame(user, save) {
   AIDE_EXTRA.push(__t('🎣 Concours de pêche (/concourspeche) : le plus gros poisson de la semaine, prix pour le top 3'));
   AIDE_EXTRA.push(__t('📷 Mode photo (/photo ou touche Y) : cache l’écran, caméra libre, filtres, poses, photo PNG'));
   AIDE_EXTRA.push(__t('🧱 Île bac à sable (/bacasable) : construis avec des cubes (E poser, K casser)'));
-  ACTIVITIES.push([__t('🚤 Régate'), '/regate'], [__t('🎣 Concours de pêche'), '/concourspeche'], ['📷 Mode photo', '/photo'], [__t('🧱 Bac à sable'), '/bacasable']);
+  ACTIVITIES.push([__t('🚤 Régate'), '/regate'], [__t('🎣 Concours de pêche'), '/concourspeche'], [__t('📷 Mode photo'), '/photo'], [__t('🧱 Bac à sable'), '/bacasable']);
   CMD_EXTRA.push([__t('Régate (course sur l’eau)'), '/regate', false], [__t('Concours de pêche de la semaine'), '/concourspeche', false], [__t('Mode photo'), '/photo', false], [__t('Île bac à sable'), '/bacasable', false],
     [__t('Régate : arrivée forcée'), '/regateok', true], [__t('Concours de pêche : +5 kg'), '/pecheok', true], [__t('Concours de pêche : simuler la fin de semaine'), '/pecheprix', true], [__t('Bac à sable : mur de test'), '/bacmur', true]);
   TUTO_EXTRA.push({t: __t('📷 Photo, régate et bac à sable'), d: __t('Appuie sur Y pour le mode photo, tape /regate pour la course sur l’eau, /concourspeche pour le concours de pêche de la semaine et /bacasable pour construire avec des cubes.')});
@@ -19044,7 +19140,7 @@ function startGame(user, save) {
         h += field('socGold', __tt`Argent à envoyer (tu as ${fmt(S.gold)} $)`, 'type="number" min="0" step="1"', D.gold);
         h += item(__t('Objets joints'), D.items.length ? D.items.map((it, i) => `${itemTxt(it)} ${btn('social_munpick', '✖', ` data-k="${i}"`, 'red')}`).join('<br>') : __t('Aucun. Clique sur un objet ci-dessous pour en ajouter un.'));
         if (D.items.length < 5) h += `<div class="field"><label for="socQty">Combien ?</label><input id="socQty" type="number" min="1" value="1"></div>` + pickGrid('social_mpick');
-        return h + row(btn('social_msend', '📨 Envoyer', '', 'green'));
+        return h + row(btn('social_msend', __t('📨 Envoyer'), '', 'green'));
       }
       if (!M.loaded) return h + item(__t('Chargement…'), __t('Un instant.'));
       if (!M.mails.length) return h + item(__t('Ta boîte est vide'), __t('Personne ne t’a encore écrit. Écris le premier !'));
@@ -19053,7 +19149,7 @@ function startGame(user, save) {
         const full = m.gold > 0 || (m.items || []).length > 0;
         const opened = M.open === m.id;
         return `<div class="item" style="${m.read ? '' : 'background:#fff7d6'}"><b>${m.read ? '' : '🆕 '}${m.system ? '🏛️ ' : '✉️ '}${esc(m.from)}</b><small>${opened || m.text.length < 60 ? esc(m.text) : esc(m.text.slice(0, 60)) + '…'}${stuff ? '<br>' + stuff : ''}${m.claimed ? __t(' (récupéré)') : ''}</small>`
-          + row((!m.read || (!opened && m.text.length >= 60) ? btn('social_mread', '📖 Lire', ` data-k="${m.id}"`, 'alt') : '') + (full && !m.claimed ? btn('social_mclaim', __t('🎁 Récupérer'), ` data-k="${m.id}"`, 'green') : '')
+          + row((!m.read || (!opened && m.text.length >= 60) ? btn('social_mread', __t('📖 Lire'), ` data-k="${m.id}"`, 'alt') : '') + (full && !m.claimed ? btn('social_mclaim', __t('🎁 Récupérer'), ` data-k="${m.id}"`, 'green') : '')
             + (!m.system ? btn('social_mreply', __t('↩️ Répondre'), ` data-k="${esc(m.from)}"`, 'alt') : '') + (!full || m.claimed ? btn('social_mdel', '🗑️', ` data-k="${m.id}"`, 'red') : '')) + '</div>';
       }).join('');
     }
@@ -19118,7 +19214,7 @@ function startGame(user, save) {
         h += pickGrid('social_apick', A.sel);
         h += field('socAQty', __t('Combien ?'), 'type="number" min="1"', 1) + field('socAPrice', __t('Prix de départ ($)'), 'type="number" min="1"', 100);
         h += row([1, 6, 24].map(n => btn('social_ahours', `⏱️ ${n} h`, ` data-k="${n}"`, A.hours === n ? '' : 'alt')).join(''));
-        return h + row(btn('social_asell', '🔨 Mettre en vente', '', 'green'));
+        return h + row(btn('social_asell', __t('🔨 Mettre en vente'), '', 'green'));
       }
       if (!A.loaded) return h + item(__t('Chargement…'), __t('Un instant.'));
       if (A.tab === 'tout') {
@@ -19179,7 +19275,7 @@ function startGame(user, save) {
       h += item(__t('Classement des maisons'), d.houses.length ? d.houses.map((x, i) => `${i + 1}. ${esc(x.pseudo)} : ${x.votes} vote${x.votes > 1 ? 's' : ''}`).join('<br>') : __t('Pas encore de vote cette semaine.'));
       const pt = myPet();
       h += __tt`<div class="item"><b>🐾 Concours de compagnons</b><small>${d.entered ? __t('Ton compagnon est inscrit cette semaine.') : __t('Présente ton compagnon : les autres joueurs pourront voter pour lui.')}</small>${pt ? btn('social_center', d.entered ? __tt`🔁 Présenter ${esc(pt.name)} à la place` : __tt`🐾 Présenter ${esc(pt.name)}`, '', 'green') : __t('<small> Tu n’as pas encore de compagnon.</small>')}</div>`;
-      h += (d.pets || []).map(e => __tt`<div class="item"><b>${e.pet.gold ? '✨ ' : ''}${esc(e.pet.name)} (${esc(e.pet.species || '')}, niv ${e.pet.lvl})</b><small>À ${esc(e.pseudo)} · ${e.votes} vote${e.votes > 1 ? 's' : ''}</small>${!e.mine && !d.my_votes.compagnon ? btn('social_cvpet', '❤️ Voter', ` data-k="${esc(e.pseudo)}"`, 'green') : ''}${d.my_votes.compagnon === e.pseudo ? __t('<small> ❤️ ton vote</small>') : ''}</div>`).join('') || item(__t('Aucun compagnon inscrit'), __t('Sois le premier à présenter le tien !'));
+      h += (d.pets || []).map(e => __tt`<div class="item"><b>${e.pet.gold ? '✨ ' : ''}${esc(e.pet.name)} (${esc(e.pet.species || '')}, niv ${e.pet.lvl})</b><small>À ${esc(e.pseudo)} · ${e.votes} vote${e.votes > 1 ? 's' : ''}</small>${!e.mine && !d.my_votes.compagnon ? btn('social_cvpet', __t('❤️ Voter'), ` data-k="${esc(e.pseudo)}"`, 'green') : ''}${d.my_votes.compagnon === e.pseudo ? __t('<small> ❤️ ton vote</small>') : ''}</div>`).join('') || item(__t('Aucun compagnon inscrit'), __t('Sois le premier à présenter le tien !'));
       const lw = d.last_week || {};
       if ((lw.maison || []).length || (lw.compagnon || []).length) h += item(__t('🏅 Gagnants de la semaine dernière'), ['maison', 'compagnon'].map(c => `${CAT[c]} : ${(lw[c] || []).map((x, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(x.pseudo)}`).join(' ') || '—'}`).join('<br>'));
       return h;
@@ -19216,7 +19312,7 @@ function startGame(user, save) {
       const x = player.pos.x + 2.5, z = player.pos.z + 1.5, sign = new THREE.Group();
       const post = B(0.15, 1.4, 0.15, 0x8a5a2b); post.position.y = 0.7; sign.add(post);
       const board = B(1.1, 0.6, 0.1, 0xffd84a); board.position.y = 1.5; sign.add(board);
-      sign.position.set(x, hAt(x, z), z); worldGroup.add(sign); addLabel(sign, 2.2, '🏆 Concours', 'portal');
+      sign.position.set(x, hAt(x, z), z); worldGroup.add(sign); addLabel(sign, 2.2, __t('🏆 Concours'), 'portal');
       interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.5, label: __tt`Voter pour la maison de ${v.pseudo} (touche E)`, action: () => { openPanel('social_concours'); conLoad(); }});
     }, 1200);
   });
@@ -19286,7 +19382,7 @@ function startGame(user, save) {
     if (e && !dup && e.type === 'duel') duelLoad();
   };
   PANELS.social_duel = {
-    title: () => '⚔️ Duel amical',
+    title: () => __t('⚔️ Duel amical'),
     html: () => {
       if (!(online && account)) return item(__t('Il faut un compte'), __t('Les duels marchent en multijoueur, avec un compte en ligne.'));
       const d = D.d;
@@ -19294,9 +19390,9 @@ function startGame(user, save) {
       h += item(__t('Tes victoires'), __tt`${fmt(S.duels || 0)} duel${(S.duels || 0) > 1 ? 's' : ''} gagné${(S.duels || 0) > 1 ? 's' : ''}`);
       if (d && d.status === 'pending') {
         if (d.challenger) return h + item(__tt`En attente de ${esc(d.foe)}…`, __t('Il a une minute pour accepter.')) + row(btn('social_dleave', __t('Annuler'), '', 'red'));
-        return h + __tt`<div class="item" style="background:#fff7d6"><b>⚔️ ${esc(d.foe)} te défie !</b><small>Un duel amical : personne ne perd rien.</small></div>` + row(btn('social_danswer', '✅ Accepter', ' data-k="1"', 'green') + btn('social_danswer', '❌ Refuser', ' data-k="0"', 'red'));
+        return h + __tt`<div class="item" style="background:#fff7d6"><b>⚔️ ${esc(d.foe)} te défie !</b><small>Un duel amical : personne ne perd rien.</small></div>` + row(btn('social_danswer', __t('✅ Accepter'), ' data-k="1"', 'green') + btn('social_danswer', __t('❌ Refuser'), ' data-k="0"', 'red'));
       }
-      if (d && d.status === 'fighting') return h + item(`Duel contre ${esc(d.foe)}`, __tt`Toi : ${Math.round(d.me_hp)} % · ${esc(d.foe)} : ${Math.round(d.foe_hp)} %`) + row(btn('social_dleave', '🏳️ Abandonner', '', 'red'));
+      if (d && d.status === 'fighting') return h + item(`Duel contre ${esc(d.foe)}`, __tt`Toi : ${Math.round(d.me_hp)} % · ${esc(d.foe)} : ${Math.round(d.foe_hp)} %`) + row(btn('social_dleave', __t('🏳️ Abandonner'), '', 'red'));
       const L = typeof MP !== 'undefined' && MP.on ? MP.players : [];
       if (!L.length) return h + item(__t('Personne à défier'), __t('Joue en multijoueur avec des amis dans ta session pour les défier.'));
       return h + item(__t('Défier un joueur de ta session'), __t('Il doit être dans le même monde que toi pour que tes coups le touchent.')) + `<div class="bgrid">${L.map(p => btn('social_dask', `⚔️ ${esc(p.pseudo)}${p.world === mpWorldKey() ? '' : ' (ailleurs)'}`, ` data-k="${p.id}"`, 'alt')).join('')}</div>`;
@@ -19349,7 +19445,7 @@ function startGame(user, save) {
     __t('🏆 Concours (/concours, /votemaison) : vote pour les plus belles maisons et les plus beaux compagnons'),
     __t('⚔️ Duel amical (/duel Pseudo) : défie un joueur de ta session, sans rien perdre')
   );
-  ACTIVITIES.push(['📬 Courrier', '/courrier'], [__t('🔨 Hôtel des ventes'), '/encheres'], ['🏆 Concours', '/concours'], ['⚔️ Duel amical', '/duel']);
+  ACTIVITIES.push([__t('📬 Courrier'), '/courrier'], [__t('🔨 Hôtel des ventes'), '/encheres'], [__t('🏆 Concours'), '/concours'], [__t('⚔️ Duel amical'), '/duel']);
   CMD_EXTRA.push([__t('Courrier'), '/courrier', false], [__t('Hôtel des ventes'), '/encheres', false], [__t('Concours de la semaine'), '/concours', false], [__t('Voter pour la maison visitée'), '/votemaison', false], [__t('Duel amical'), '/duel Pseudo', false],
     [__t('Objets de test (courrier, enchères)'), '/socialtest', true]);
   TUTO_EXTRA.push({t: __t('📬 Courrier et enchères'), d: __t('Avec un compte, tu peux écrire à tes amis (/courrier), vendre aux enchères (/encheres), voter aux concours (/concours) et faire des duels amicaux (/duel).')});
