@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.171.0](https://github.com/greggythefly/arcane_island/compare/v2.170.1...v2.171.0) (2026-11-27)
+
+### Nouveautés
+
+* 22 nouveautés — mode extrême, renaissance, défense de la Base, batailles en mer, boss de la semaine, monde miroir, voyage dans le temps, enquête du détective, gentil ou bandit, montgolfière, grottes obscures, meilleurs amis, journal du serveur, galerie de photos, fête foraine, chasse aux fantômes, instruments de musique, dressage, forme légendaire des compagnons, parcours d'obstacles, statistiques, peintures de guerre ; événements gérés par le planificateur du serveur ([5998765](https://github.com/greggythefly/arcane_island/commit/59987656c932f019259a41f2f3665ee832909163))
+
+### Technique
+
+* traduction anglaise de la note de version 2.170.1 ([0a381b0](https://github.com/greggythefly/arcane_island/commit/0a381b075a58763bf94d9fbd28bbc978f272b7cc))
+
 ## [2.170.1](https://github.com/greggythefly/arcane_island/compare/v2.170.0...v2.170.1) (2026-11-27)
 
 ### Corrections
