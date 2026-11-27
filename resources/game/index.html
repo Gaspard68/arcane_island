@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=7675b76cfe"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=01f9f6d2f0"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -287,7 +287,6 @@ body.touch #mobile{display:block}
 #bFly{right:164px;bottom:96px;width:58px;height:58px;background:#a99bff;display:none}
 #bSp{right:4px;bottom:244px;width:62px;height:62px;background:#ff8a3d;display:none}
 #bViewM{right:4px;bottom:176px;width:58px;height:58px;background:#c9e6ff;line-height:1.15} /* mobile : changer de vue, rond, au-dessus de Potion */
-body.touch #bView{display:none}
 #bUp,#bDown{right:236px;width:54px;height:54px;background:#dff4ff;font-size:20px!important;display:none}#bUp{bottom:150px}#bDown{bottom:86px} /* mobile : monter / descendre en vol */
 #bSsj{right:70px;bottom:178px;width:62px;height:62px;background:#ffe27a;display:none}
 #bJump{right:174px;bottom:8px;width:58px;height:58px;background:#9fdcff}
@@ -300,14 +299,25 @@ body.touch #avatar{width:34px;height:34px}
 body.touch #topr{gap:6px}
 /* ---- mobile : rien ne se superpose ; barre d'outils en bas, menu replié dans « ☰ Menu » ---- */
 #bMenu{display:none}
+body.touch #bMenu{display:block}
 .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#e8364a;color:#fff;font-size:12px;line-height:18px;text-align:center;font-weight:800;border:2px solid var(--ink);vertical-align:middle}
 body.touch #stats{left:8px;top:8px}
 body.touch #topr{top:8px;right:8px;gap:6px}
-body.touch #bMenu{display:block;min-height:42px;padding:6px 12px;font-size:14px}
-body.touch #menuBtns{display:none;position:absolute;right:0;top:50px;flex-direction:row;flex-wrap:wrap;justify-content:stretch;width:min(300px,calc(100vw - 16px));max-width:none;max-height:calc(100vh - 70px);overflow:auto;padding:8px;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);z-index:40}
-body.touch.menuOpen #menuBtns{display:flex}
-body.touch.menuOpen #hud{z-index:5} /* le menu ouvert passe devant les noms affichés dans le monde */
-body.touch #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:42px;flex:1 1 calc(50% - 6px)}
+body.touch #bMenu{min-height:42px;padding:6px 12px;font-size:14px}
+/* 2.172 : sur téléphone et tablette, le menu est une fenêtre rangée en 4 groupes (l’ordinateur garde ses boutons comme avant) */
+body.touch #menuBtns{display:none;position:absolute;right:0;top:54px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;width:min(360px,calc(100vw - 16px));max-width:none;max-height:calc(100vh - 74px);overflow:auto;box-sizing:border-box;padding:10px;gap:12px 10px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);z-index:40}
+body.touch.menuOpen #menuBtns{display:grid}
+body.touch.menuOpen #hud{z-index:5}
+body.menuOpen #confortWheel{visibility:hidden} /* le menu ouvert passe devant les noms affichés dans le monde */
+body.touch #menuBtns .mgrp{display:flex;flex-direction:column;gap:6px;min-width:0}
+body.touch #menuBtns .mgrp > b{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+body.touch #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:40px;width:100%;text-align:left;overflow-wrap:anywhere}
+body:not(.touch) #menuBtns .mgrp{display:contents}body:not(.touch) #menuBtns .mgrp > b,body:not(.touch) #menuBtns [data-open="activites"]{display:none}
+body:not(.touch) #topBar{display:none}
+body:not(.touch) #menuBtns [data-open="bag"]{order:1}body:not(.touch) #menuBtns [data-open="quests"]{order:2}body:not(.touch) #menuBtns [data-open="stable"]{order:3}body:not(.touch) #menuBtns [data-open="cmds"]{order:4}body:not(.touch) #bSpawn{order:5}body:not(.touch) #menuBtns [data-open="account"]{order:6}body:not(.touch) #menuBtns [data-open="defis"]{order:7}body:not(.touch) #menuBtns [data-open="poissons"]{order:8}body:not(.touch) #menuBtns [data-open="pets"]{order:9}body:not(.touch) #menuBtns [data-open="help"]{order:10}body:not(.touch) #bMp{order:11}body:not(.touch) #bView{order:12}body:not(.touch) #bChatVis{order:13}body:not(.touch) #soundBtn{order:14}body:not(.touch) #logout{order:15}
+#topBar{display:flex;gap:6px;align-items:center}
+#quickBtns{display:flex;gap:6px}
+#quickBtns .btn{font-size:13px;padding:6px 10px;min-height:42px}
 body.touch #mini{width:84px;height:84px}
 body.touch #hotbar{left:50%;right:auto;top:auto;bottom:6px;transform:translateX(-50%) scale(.82);transform-origin:bottom center;max-width:calc((100vw - 12px) / .82);z-index:6}
 body.touch #mbtns{bottom:92px;right:10px}
@@ -384,6 +394,56 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
 @media (hover:hover){.cmd:not(:disabled):hover{transform:translateY(-1px)}}
 .sec h3{font-size:16px;display:flex;align-items:center;gap:6px}.sec h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--gold);border:2px solid var(--ink);transform:rotate(45deg)}
 .card{box-shadow:0 4px 0 var(--ink),0 10px 24px rgba(10,12,30,.12)}
+/* ===== 2.172 : disposition des boutons (maquette « Boutons de jeu ») =====
+   niveau 1 : Attaque et joystick · niveau 2 : Saut, Roulade, Parade, Potion en arc · niveau 3 : seulement quand utile · niveau 4 : le menu */
+body.touch #prompt{cursor:pointer;pointer-events:auto;background:#7ee0a1;border-radius:24px;padding:6px 16px 6px 6px;align-items:center;gap:8px}
+#prompt .pa{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;box-sizing:border-box;padding:0 4px;border-radius:8px;background:#fff;border:2px solid var(--ink);font:700 14px inherit;color:var(--ink);vertical-align:middle;margin-right:8px}
+#prompt .pa{border-radius:50%;font-size:12px;margin-right:8px}
+body.touch #bViewM{display:none!important} /* le message « Parler à… » est le bouton Action ; la vue est dans le menu */
+body.touch #tstack > #prompt{align-self:flex-end;font-size:14px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.touch #mbtns{bottom:8px;right:8px}
+body.touch #joyzone{bottom:8px}
+#bAtk{right:4px;bottom:7px;width:84px;height:84px}
+#bJump{right:0;bottom:122px;width:54px;height:54px}
+#bPot{right:107px;bottom:7px;width:54px;height:54px}
+#bMount{right:173px;bottom:7px;width:48px;height:48px;font-size:10px!important}
+#bFly{right:173px;bottom:62px;width:48px;height:48px;font-size:11px!important}
+#bSp{right:176px;bottom:118px;width:54px;height:54px;font-size:11px!important}
+#bSsj{right:176px;bottom:176px;width:54px;height:54px}
+#bMineTp{right:119px;bottom:140px;width:54px;height:54px}
+#bUp,#bDown{right:236px}
+/* téléphone : stats en barre fine (on la touche pour tout voir), armes derrière le bouton ⚔️ */
+#bWeap{display:none}
+body.phone:not(.statsOpen) #stats{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;row-gap:3px;align-items:center;width:auto;min-width:210px;max-width:calc(100vw - 160px);padding:6px 8px;cursor:pointer}
+body.phone:not(.statsOpen) #stats > .row{grid-column:1;grid-row:1 / 4;flex-direction:column;gap:2px}
+body.phone:not(.statsOpen) #stats > .row > div{text-align:center}
+body.phone:not(.statsOpen) #pname{display:none}
+body.phone:not(.statsOpen) #plvl{font-size:10px;font-weight:800;white-space:nowrap}
+body.phone:not(.statsOpen) #stats > .bar{grid-column:2;height:11px}
+body.phone:not(.statsOpen) #stats > .bar span{display:none}
+body.phone:not(.statsOpen) #stats > .bar:nth-of-type(4){height:6px}
+body.phone:not(.statsOpen) #stats > .chips{display:none}
+body.phone:not(.statsOpen) #stats > .chips:nth-of-type(5){display:flex;grid-column:1 / 4;grid-row:4}
+body.phone:not(.statsOpen) #stats > .chips:nth-of-type(5) > .chip:nth-child(2){display:none}
+body.phone #bWeap{display:flex;grid-column:3;grid-row:1 / 4;width:40px;height:40px;align-items:center;justify-content:center;border-radius:10px;border:2px solid var(--ink);background:#fff7d6;font-size:20px;padding:0}
+body.phone.statsOpen #bWeap{position:absolute;right:8px;top:8px}
+body.phone.statsOpen #stats > .row{padding-right:44px}
+body.phone #hotbar{display:none}
+body.phone.hotbarOpen #hotbar{display:flex;top:var(--st-top,120px);bottom:auto;transform:translateX(-50%) scale(.82);transform-origin:top center;z-index:41}
+body.phone #quickBtns{display:none}
+body.phone #bMenu{width:48px;height:48px;min-height:0;padding:0;font-size:0}
+body.phone #bMenu::before{content:'☰';font-size:24px;line-height:1}
+body.phone #topr{display:grid;grid-template-columns:auto auto;align-items:start;justify-items:end;column-gap:8px;row-gap:6px}
+body.phone #topBar{grid-column:1;grid-row:1}
+body.phone #mini{grid-column:2;grid-row:1 / 3}
+body.phone #clock{grid-column:2;grid-row:3;justify-self:center}
+body.phone #bChat{left:auto;right:100px;top:64px;width:48px!important;height:48px}
+body.tablet #quickBtns [data-open="stable"]{display:none}
+body.tablet #mbtns{transform:scale(1.15);transform-origin:bottom right}
+@media (max-height:500px){
+  body.phone #bChat{right:84px;top:62px}
+  body.touch #tstack > #prompt{align-self:center}
+}
 </style>
 </head>
 <body>
@@ -411,6 +471,7 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
       <div class="chip" style="background:#f0dcc0"><small>Bois</small><span id="resBois">0</span></div>
       <div class="chip" style="background:#e4e6ee"><small>Pierre</small><span id="resPierre">0</span></div>
     </div>
+    <button id="bWeap" class="pe" aria-label="Armes">⚔️</button>
   </div>
   <div id="mountBtns" class="pe">
     <button class="btn alt" id="pcMount">Monture (R)</button>
@@ -421,23 +482,39 @@ body.touch.chatting #mbtns,body.touch.chatting #tstack,body.touch.chatting #bCha
   </div>
   <div id="banner" class="card"><b id="wTitle">—</b><small id="wSub">—</small></div>
   <div id="topr">
-    <button class="btn violet pe" id="bMenu" aria-expanded="false" aria-controls="menuBtns">☰ Menu</button>
+    <div id="topBar" class="pe">
+      <div id="quickBtns">
+        <button class="btn alt" data-open="bag">Sac (I)</button>
+        <button class="btn alt" data-open="quests">Quêtes (J)</button>
+        <button class="btn alt" data-open="stable">Écurie (B)</button>
+      </div>
+      <button class="btn violet pe" id="bMenu" aria-expanded="false" aria-controls="menuBtns">☰ Menu</button>
+    </div>
     <div id="menuBtns" class="pe">
-      <button class="btn alt" data-open="bag">Sac (I)</button>
-      <button class="btn alt" data-open="quests">Quêtes (J)</button>
-      <button class="btn alt" data-open="stable">Écurie (B)</button>
-      <button class="btn violet" data-open="cmds">Commandes (C)</button>
-      <button class="btn violet" id="bSpawn" style="display:none" title="Admins : faire apparaître des monstres, une tornade, un éclair…">✨ Apparaître</button>
-      <button class="btn alt" data-open="account">Compte</button>
-      <button class="btn alt" data-open="defis">Défis du jour</button>
-      <button class="btn alt" data-open="poissons">Poissons</button>
-      <button class="btn alt" data-open="pets">Compagnons</button>
-      <button class="btn alt" data-open="help">Aide</button>
-      <button class="btn green" id="bMp">Multijoueur (P)</button>
-      <button class="btn alt" id="bView">1re personne (V)</button>
-      <button class="btn alt" id="bChatVis" title="Afficher ou masquer la zone de tchat (les messages)">💬 Tchat : visible</button>
-      <button class="btn alt" data-open="sound" id="soundBtn" title="Musique et bruitages (M)">Son</button>
-      <button class="btn red" id="logout">Quitter</button>
+      <div class="mgrp"><b>Mon perso</b>
+        <button class="btn alt" data-open="bag">Sac (I)</button>
+        <button class="btn alt" data-open="quests">Quêtes (J)</button>
+        <button class="btn alt" data-open="stable">Écurie (B)</button>
+        <button class="btn alt" data-open="pets">Compagnons</button>
+      </div>
+      <div class="mgrp"><b>Activités</b>
+        <button class="btn alt" data-open="activites">Toutes les activités</button>
+        <button class="btn alt" data-open="defis">Défis du jour</button>
+        <button class="btn alt" data-open="poissons">Poissons</button>
+      </div>
+      <div class="mgrp"><b>Joueurs</b>
+        <button class="btn green" id="bMp">Multijoueur (P)</button>
+        <button class="btn alt" id="bChatVis" title="Afficher ou masquer la zone de tchat (les messages)">💬 Tchat : visible</button>
+      </div>
+      <div class="mgrp"><b>Réglages</b>
+        <button class="btn alt" data-open="account">Compte</button>
+        <button class="btn alt" id="bView">1re personne (V)</button>
+        <button class="btn alt" data-open="sound" id="soundBtn" title="Musique et bruitages (M)">Son</button>
+        <button class="btn violet" data-open="cmds">Commandes (C)</button>
+        <button class="btn alt" data-open="help">Aide</button>
+        <button class="btn violet" id="bSpawn" style="display:none" title="Admins : faire apparaître des monstres, une tornade, un éclair…">✨ Apparaître</button>
+        <button class="btn red" id="logout">Quitter</button>
+      </div>
     </div>
     <canvas id="mini" class="pe" width="150" height="150" role="button" tabindex="0" title="Clique pour voir la grande carte. Mini-carte : toi (flèche blanche), joueurs en bleu, monstres en rouge, PNJ en vert, maisons en orange, structures en gris, portails en violet" aria-label="Mini-carte"></canvas>
     <div id="clock" class="card" role="button" tabindex="0" style="cursor:pointer" title="Heure et météo du jeu : touche pour changer la météo (1 h de jeu = 5 min)">☀️ 06:00</div>
@@ -557,6 +634,8 @@ const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches || (('ontouchsta
 if (IS_TOUCH) document.body.classList.add('touch');
 /* mobile : la colonne du milieu se cale entre le haut (stats, carte) et le bas (boutons, barre d'outils) */
 function touchLayout() {
+  /* 2.172 : téléphone (petit écran tactile) ou tablette : chacun sa disposition */
+  { const ph = IS_TOUCH && Math.min(innerWidth, innerHeight) < 600, bc = document.body.classList; if (bc.contains('phone') !== ph) bc.toggle('phone', ph); if (bc.contains('tablet') !== (IS_TOUCH && !ph)) bc.toggle('tablet', IS_TOUCH && !ph); }
   const st = document.getElementById('tstack'); if (!st || !document.body.classList.contains('touch')) return;
   // ordre de haut en bas : chat (il rétrécit en premier s'il manque de place), arène, alerte, messages, invite d'action
   const landNow = innerHeight <= 500, chat = document.getElementById('chat');
@@ -10174,6 +10253,16 @@ $('#bigMap').addEventListener('click', e => { if (e.target.id === 'bigMap' || e.
 addEventListener('resize', () => { if (mapOpen) drawBigMap(); });
 $('#bMenu').onclick = () => { const open = document.body.classList.toggle('menuOpen'); $('#bMenu').setAttribute('aria-expanded', open); };
 $('#menuBtns').addEventListener('click', e => { if (e.target.closest('button')) { document.body.classList.remove('menuOpen'); $('#bMenu').setAttribute('aria-expanded', false); } });
+/* 2.172 : un clic ailleurs ferme le menu et la barre des armes ; sur téléphone, toucher les stats les ouvre en grand */
+document.addEventListener('pointerdown', e => {
+  const bc = document.body.classList, t = e.target && e.target.closest ? e.target : document.body;
+  if (bc.contains('menuOpen') && !t.closest('#topr')) { bc.remove('menuOpen'); $('#bMenu').setAttribute('aria-expanded', false); }
+  if (bc.contains('hotbarOpen') && !t.closest('#hotbar') && !t.closest('#bWeap')) bc.remove('hotbarOpen');
+}, true);
+$('#stats').addEventListener('click', e => { if (!document.body.classList.contains('phone') || e.target.closest('#avatar') || e.target.closest('#bWeap')) return; document.body.classList.toggle('statsOpen'); });
+$('#bWeap').onclick = e => { e.stopPropagation(); document.body.classList.toggle('hotbarOpen'); };
+$('#prompt').addEventListener('pointerdown', e => { if (!IS_TOUCH || !curInteract) return; e.preventDefault(); e.stopPropagation(); interact(); });
+
 
 /* =========================================================
    CHAT & COMMANDES
@@ -12253,7 +12342,7 @@ function renderPanel() {
   } else if (panelOpen === 'stable') {
     title.textContent = __t('Écurie — boîtes de montures');
     { const L = expList(), back = L.filter(x => expLeft(x) <= 0).length; h += __tt`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="cmd" data-cmd="/expeditions">🗺️ Expéditions (${L.length} / ${EXP_MAX}${back ? __tt` · ${back} de retour !` : ''})</button><button class="btn alt" data-act="cmd" data-cmd="/course">🏁 Courses de montures</button></div>`; }
-    h += __tt`<small>Apprivoiser : approchez n’importe quel monstre et faites-lui un câlin (touche E ou bouton Action), sans bouger pendant 1,6 s. Chaque monstre devient une monture avec son pouvoir. Choisissez une monture puis appuyez sur R pour monter.</small>`;
+    h += __tt`<small>Apprivoiser : approchez n’importe quel monstre et faites-lui un câlin (touche E, ou le bouton vert sur mobile), sans bouger pendant 1,6 s. Chaque monstre devient une monture avec son pouvoir. Choisissez une monture puis appuyez sur R pour monter.</small>`;
     h += __tt`<small><b>${boxCount()} boîtes sur ${BOX_ALL} disponibles</b> (${boxCount() * 6} places, ${allMounts().length} montures). ${S.vip ? __t('VIP : toutes les boîtes sont ouvertes.') : __tt`Sans VIP, seule la moitié des boîtes est ouverte : /vip débloque les ${BOX_VIP} autres.`}</small>`;
     for (let bi = 0; bi < BOX_ALL; bi++) {
       const locked = bi >= boxCount();
@@ -13894,7 +13983,7 @@ function renderHotbar() {
   const w = WEAPONS[curWeaponId()], en = S.enchants[curWeaponId()];
   updWname();
 }
-$('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; if (b.dataset.pot) usePotion(); else if (b.dataset.mpot) useManaPotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
+$('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; document.body.classList.remove('hotbarOpen'); if (b.dataset.pot) usePotion(); else if (b.dataset.mpot) useManaPotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
 function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? __tt`${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? __t('En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer') : W.arena ? (W.sub || __t('Île arène')) + __t(' · combats entre joueurs') : W.race ? __t('Courses de montures · parle au Starter pour le départ') : W.tower ? __t('Bats 3 vagues par étage avant la fin du chrono') : W.market ? __t('Marché entre joueurs · tour des épreuves · potager · trophées') : W.interior === 'mine' ? __t('Sous la Base · minerais de tous les univers et pierre · sortie au sud') : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? __t('Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud') : __t('Chez toi · le chevalet sert à décorer · porte vers les autres pièces')) : W.interior ? __t('Hameau de la Base · sortie au sud (E)') : W.baseIsle ? __t('Ta base · coffre d’armes · portail du Sanctuaire') : W.sanct ? __t('Les montures relâchées vivent ici ensemble') : W.boss ? __tt`Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? __tt` · Nv ${W.lvl[0]}–${W.lvl[1]}` : __t(' · île principale')); $('#bossBar').style.display = W.boss ? '' : 'none'; }
 function refreshQuests() {
   let h = __t('<h4>Quêtes spéciales</h4>'), shown = 0;
@@ -14418,9 +14507,9 @@ function update(dt) {
   // interaction
   curInteract = busy ? null : findInteract();
   const pr = $('#prompt');
-  if (curInteract) { pr.style.display = 'block'; pr.textContent = (IS_TOUCH ? '' : 'E — ') + curInteract.label; $('#bAct').textContent = __t('Action'); }
-  else pr.style.display = 'none';
-  { const d = curInteract || SPEC.on ? 'block' : 'none', ba = $('#bAct'); if (ba.style.display !== d) ba.style.display = d; } /* 2.171 : le bouton Action n’apparaît que quand il y a quelque chose à faire */
+  if (curInteract) { const dp = IS_TOUCH ? 'flex' : 'block'; if (pr.style.display !== dp) pr.style.display = dp; const lb = String(curInteract.label); if (pr._lb !== lb) { pr._lb = lb; if (IS_TOUCH) pr.innerHTML = '<span class="pa">▶</span>' + esc(lb); else pr.textContent = 'E — ' + lb; } } /* 2.172 : en tactile, le message est le bouton Action (on le touche) */
+  else if (pr.style.display !== 'none') { pr.style.display = 'none'; pr._lb = ''; }
+  { const d = SPEC.on && !curInteract ? 'block' : 'none', ba = $('#bAct'); if (ba.style.display !== d) ba.style.display = d; } /* 2.171 : le bouton Action n’apparaît que quand il y a quelque chose à faire */
   if (SPEC.on) specFrame(dt);
   // caméra
   if (fpv) {
@@ -16269,8 +16358,8 @@ function tutoSteps() {
     {t: __t('🗡️ Tes armes'), d: __tt`Ta barre d’armes est en bas. ${T ? __t('Touche une arme') : __t('Appuie sur <b>1 à 5</b> (ou clique une arme)')} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? __t(' (bouton Potion)') : ' (touche H)'}.`, hl: ['#hotbar']},
     W && W.depart ? {t: __t('⛵ Le port'), d: __t('Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs, et le <b>Vieux Sage</b> t’explique tout le jeu. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.')}
       : {t: __t('🌀 Les portails'), d: __t('Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Quand tu montes de <b>niveau</b>, une animation dorée te l’annonce (ta vie et ton mana reviennent au maximum), et chaque nouveau niveau ouvre d’autres mondes.')},
-    {t: __t('🧙 Les personnages'), d: __tt`${W && W.depart ? __t('Sur Havrebrume, approche-toi') : __t('Approche-toi')} des personnages de la place et ${T ? 'touche <b>Action</b>' : __t('appuie sur <b>E</b>')} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
-    {t: __t('🐗 Apprivoiser une monture'), d: __tt`Pour apprivoiser un monstre, il faut d’abord en <b>vaincre un</b> au moins une fois (il entre dans ton carnet de chasse). Ensuite, approche-toi d’un autre et ${T ? 'touche <b>Action</b>' : __t('appuie sur <b>E</b>')} pour lui faire un câlin : ne bouge plus jusqu’aux cœurs. Les animaux « <b>paisible</b> » ne t’attaquent pas : c’est plus facile avec eux. Ensuite ${T ? __t('le bouton <b>Monture</b>') : __t('la touche <b>R</b>')} te fait monter dessus. Certaines montures volent ! <b>Tous les monstres</b> s’apprivoisent, même les boss et les animaux de la mer. Tant que tu n’en as pas vaincu un, un cadenas 🔒 s’affiche.`, hl: T ? ['#bMount'] : ['#pcMount']},
+    {t: __t('🧙 Les personnages'), d: __tt`${W && W.depart ? __t('Sur Havrebrume, approche-toi') : __t('Approche-toi')} des personnages de la place et ${T ? __t('touche le <b>bouton vert</b> qui apparaît') : __t('appuie sur <b>E</b>')} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
+    {t: __t('🐗 Apprivoiser une monture'), d: __tt`Pour apprivoiser un monstre, il faut d’abord en <b>vaincre un</b> au moins une fois (il entre dans ton carnet de chasse). Ensuite, approche-toi d’un autre et ${T ? __t('touche le <b>bouton vert</b> qui apparaît') : __t('appuie sur <b>E</b>')} pour lui faire un câlin : ne bouge plus jusqu’aux cœurs. Les animaux « <b>paisible</b> » ne t’attaquent pas : c’est plus facile avec eux. Ensuite ${T ? __t('le bouton <b>Monture</b>') : __t('la touche <b>R</b>')} te fait monter dessus. Certaines montures volent ! <b>Tous les monstres</b> s’apprivoisent, même les boss et les animaux de la mer. Tant que tu n’en as pas vaincu un, un cadenas 🔒 s’affiche.`, hl: T ? ['#bMount'] : ['#pcMount']},
     {t: __t('📋 Le menu'), d: T ? __t('Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Défis du jour</b>, tes <b>Poissons</b>, tes <b>Compagnons</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.') : __t('En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Défis du jour</b>, <b>Poissons</b>, <b>Compagnons</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.'), hl: T ? ['#bMenu'] : ['#menuBtns']},
     {t: __t('🐾 Les monstres'), d: __tt`Dans l’<b>Aide</b> ${T ? '(bouton <b>☰ Menu</b>)' : __t('(en haut à droite)')}, le bouton <b>Voir les monstres</b> ouvre ton <b>carnet de chasse</b> : bats un monstre pour découvrir sa carte (où le trouver, son niveau, sa vie, ses dégâts, sa monture), gagne des <b>étoiles</b> en le battant souvent (+ de dégâts contre lui) et complète chaque univers pour une récompense et un titre. Ouvre l’œil : un monstre peut devenir <b>doré</b> ✨ (très rare, grosse récompense). Aussi avec <b>/monstres</b>.<div style="margin-top:8px"><button class="btn" data-tutomon="1">🐾 Voir les monstres</button></div>`, hl: T ? ['#bMenu'] : ['[data-open="help"]']},
     {t: __t('✨ Les monstres dorés'), d: __t('Très rarement, un monstre devient <b>doré</b> et brillant (au même moment pour toute ta session multijoueur). Il a deux fois plus de vie et <b>s’enfuit au bout de 2 minutes</b> : bats-le pour beaucoup d’argent, des potions, des minerais, un <b>œuf</b> et une <b>carte dorée</b> dans ton carnet. Fais-lui un câlin à la place pour une <b>monture dorée</b>.')},
@@ -18388,21 +18477,20 @@ function startGame(user, save) {
   /* ---------- boutons mobiles ---------- */
   let mob = null;
   function makeMobile() {
-    /* 2.171 : les boutons sont rangés avec les autres boutons mobiles (#mbtns), dans une rangée au-dessus de Monture :
-       ils ne cachent plus rien, et les messages du milieu (« Parler à… ») passent au-dessus d’eux */
+    /* 2.172 : rangés dans l’arc autour d’Attaque (maquette « Boutons de jeu ») : Parade en haut à gauche d’Attaque, Roulade juste à côté */
     const box = document.getElementById('mbtns');
     if (!IS_TOUCH || mob || !box) return;
     mob = {};
-    const mk = (txt, bg, fn, right) => {
+    const mk = (txt, bg, fn, right, bottom) => {
       const b = document.createElement('button');
       b.textContent = txt; b.setAttribute('aria-label', txt);
-      b.style.cssText = `right:${right}px;bottom:166px;width:56px;height:56px;background:${bg};font-size:11px;touch-action:none;display:none`;
+      b.style.cssText = `right:${right}px;bottom:${bottom}px;width:54px;height:54px;background:${bg};font-size:11px;touch-action:none;display:none`;
       b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); fn(); });
       b.addEventListener('touchstart', ev => ev.stopPropagation(), {passive: true});
       box.appendChild(b); return b;
     };
-    mob.bRoll = mk(__t('Roulade'), '#ffe7a8', dodge, 140);
-    mob.bPar = mk(__t('Parade'), '#bfe8ff', parry, 74);
+    mob.bRoll = mk(__t('Roulade'), '#ffe7a8', dodge, 119, 78);
+    mob.bPar = mk(__t('Parade'), '#bfe8ff', parry, 62, 114);
   }
   function mobTick(dt) {
     if (!IS_TOUCH) return;
@@ -18411,9 +18499,6 @@ function startGame(user, save) {
     const d = show ? 'block' : 'none';
     if (mob.bRoll.style.display !== d) { mob.bRoll.style.display = d; mob.bPar.style.display = d; }
     if (!show) return;
-    /* juste au-dessus de Monture ; un cran plus haut quand le bouton de transformation ou du téléporteur de la mine est là */
-    const hi = ['bSsj', 'bMineTp'].some(id => { const e = document.getElementById(id); return e && e.style.display === 'block'; }), bt = hi ? '246px' : '166px';
-    if (mob.bRoll.style.bottom !== bt) { mob.bRoll.style.bottom = bt; mob.bPar.style.bottom = bt; }
     mob.bRoll.style.opacity = ST.dodgeCd > 0 ? '0.5' : '1';
     mob.bPar.style.opacity = ST.parryCd > 0 ? '0.5' : '1';
   }
@@ -20312,6 +20397,7 @@ function startGame(user, save) {
   }
   /* bouton 😀 à gauche de l’écran */
   const wheelBtn = document.createElement('button');
+  wheelBtn.id = 'confortWheel'; /* 2.172 : caché quand le menu est ouvert */
   wheelBtn.className = 'btn alt'; wheelBtn.textContent = '😀'; wheelBtn.title = __t('Roue des emotes');
   wheelBtn.setAttribute('aria-label', __t('Roue des emotes'));
   wheelBtn.style.cssText = 'position:fixed;left:10px;top:44%;z-index:6;width:44px;height:44px;border-radius:50%;padding:0;font-size:22px;display:none';

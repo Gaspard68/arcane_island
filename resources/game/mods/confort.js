@@ -76,6 +76,7 @@
   }
   /* bouton 😀 à gauche de l’écran */
   const wheelBtn = document.createElement('button');
+  wheelBtn.id = 'confortWheel'; /* 2.172 : caché quand le menu est ouvert */
   wheelBtn.className = 'btn alt'; wheelBtn.textContent = '😀'; wheelBtn.title = 'Roue des emotes';
   wheelBtn.setAttribute('aria-label', 'Roue des emotes');
   wheelBtn.style.cssText = 'position:fixed;left:10px;top:44%;z-index:6;width:44px;height:44px;border-radius:50%;padding:0;font-size:22px;display:none';

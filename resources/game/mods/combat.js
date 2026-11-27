@@ -104,21 +104,20 @@
   /* ---------- boutons mobiles ---------- */
   let mob = null;
   function makeMobile() {
-    /* 2.171 : les boutons sont rangés avec les autres boutons mobiles (#mbtns), dans une rangée au-dessus de Monture :
-       ils ne cachent plus rien, et les messages du milieu (« Parler à… ») passent au-dessus d’eux */
+    /* 2.172 : rangés dans l’arc autour d’Attaque (maquette « Boutons de jeu ») : Parade en haut à gauche d’Attaque, Roulade juste à côté */
     const box = document.getElementById('mbtns');
     if (!IS_TOUCH || mob || !box) return;
     mob = {};
-    const mk = (txt, bg, fn, right) => {
+    const mk = (txt, bg, fn, right, bottom) => {
       const b = document.createElement('button');
       b.textContent = txt; b.setAttribute('aria-label', txt);
-      b.style.cssText = `right:${right}px;bottom:166px;width:56px;height:56px;background:${bg};font-size:11px;touch-action:none;display:none`;
+      b.style.cssText = `right:${right}px;bottom:${bottom}px;width:54px;height:54px;background:${bg};font-size:11px;touch-action:none;display:none`;
       b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); fn(); });
       b.addEventListener('touchstart', ev => ev.stopPropagation(), {passive: true});
       box.appendChild(b); return b;
     };
-    mob.bRoll = mk('Roulade', '#ffe7a8', dodge, 140);
-    mob.bPar = mk('Parade', '#bfe8ff', parry, 74);
+    mob.bRoll = mk('Roulade', '#ffe7a8', dodge, 119, 78);
+    mob.bPar = mk('Parade', '#bfe8ff', parry, 62, 114);
   }
   function mobTick(dt) {
     if (!IS_TOUCH) return;
@@ -127,9 +126,6 @@
     const d = show ? 'block' : 'none';
     if (mob.bRoll.style.display !== d) { mob.bRoll.style.display = d; mob.bPar.style.display = d; }
     if (!show) return;
-    /* juste au-dessus de Monture ; un cran plus haut quand le bouton de transformation ou du téléporteur de la mine est là */
-    const hi = ['bSsj', 'bMineTp'].some(id => { const e = document.getElementById(id); return e && e.style.display === 'block'; }), bt = hi ? '246px' : '166px';
-    if (mob.bRoll.style.bottom !== bt) { mob.bRoll.style.bottom = bt; mob.bPar.style.bottom = bt; }
     mob.bRoll.style.opacity = ST.dodgeCd > 0 ? '0.5' : '1';
     mob.bPar.style.opacity = ST.parryCd > 0 ? '0.5' : '1';
   }
