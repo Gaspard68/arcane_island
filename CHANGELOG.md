@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.175.0](https://github.com/greggythefly/arcane_island/compare/v2.174.0...v2.175.0) (2026-11-27)
+
+### Nouveautés
+
+* emotes réalistes, les personnages ont maintenant des coudes et des genoux qui plient, et les pieds restent au sol ([8ff0211](https://github.com/greggythefly/arcane_island/commit/8ff0211fedbf35d5cadb5044176a9ef5149bf6f3))
+
+### Technique
+
+* traduction anglaise de la note de version ([c0d0ca1](https://github.com/greggythefly/arcane_island/commit/c0d0ca16e7e558398134e1820351bae53749cc38))
+
 ## [2.174.0](https://github.com/greggythefly/arcane_island/compare/v2.173.1...v2.174.0) (2026-11-27)
 
 ### Nouveautés
