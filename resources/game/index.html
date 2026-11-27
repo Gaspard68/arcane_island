@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=920b1d2582"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a03faa0f18"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -4387,12 +4387,43 @@ function wxMakeLayer(env) {
   WX.layer = {m, m2, u, env};
 }
 // feuilles mortes au sol en automne : deux couches de taches (orange et brun) qui s'étendent petit à petit
-function wxMakeLeaves() { WX.leafL = wxMakeDeposit([[0xb8682a, 13, 0.13], [0x7a4420, 17, 0.57], [0xc9973a, 21, 0.31]], 0.035); }
+/* 2.178 : de vraies feuilles mortes (érable, chêne, feuilles ovales) au lieu de taches : chaque feuille a sa valeur dans la texture,
+   donc elles apparaissent une par une quand l'automne avance (et disparaissent une par une ensuite) */
+const LEAF_TEX = (() => {
+  const S2 = 512, mkC = () => { const c = document.createElement('canvas'); c.width = c.height = S2; return c; };
+  const ca = mkC(), xa = ca.getContext('2d'), cm = mkC(), xm = cm.getContext('2d'), r = rng(4242);
+  xa.fillStyle = '#000'; xa.fillRect(0, 0, S2, S2); xm.fillStyle = '#fff'; xm.fillRect(0, 0, S2, S2);
+  const maple = (x, sz) => { x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, lob = Math.abs(Math.sin(a * 2.5)), rr = sz * (0.45 + 0.55 * Math.pow(lob, 0.6)) * (a > Math.PI * 0.35 && a < Math.PI * 0.65 ? 0.55 : 1); x.lineTo(Math.cos(a - Math.PI / 2) * rr, Math.sin(a - Math.PI / 2) * rr); } x.closePath(); };
+  const oak = (x, sz) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, w = sz * 0.45 * (1 + 0.25 * Math.sin(a * 8)); x.lineTo(Math.sin(a) * w, -Math.cos(a) * sz); } x.closePath(); };
+  const oval = (x, sz) => { x.beginPath(); x.moveTo(0, -sz); x.quadraticCurveTo(sz * 0.62, -sz * 0.1, 0, sz); x.quadraticCurveTo(-sz * 0.62, -sz * 0.1, 0, -sz); x.closePath(); };
+  const shapes = [maple, oval, maple, oak, oval];
+  const one = (px, py, sz, rot, kind, val, shade) => {
+    for (const [dx, dy] of [[0, 0], [S2, 0], [-S2, 0], [0, S2], [0, -S2]]) { /* la texture se répète : on dessine aussi de l'autre côté du bord */
+      [[xa, true], [xm, false]].forEach(([x, isA]) => {
+        x.save(); x.translate(px + dx, py + dy); x.rotate(rot); shapes[kind](x, sz);
+        if (isA) { x.fillStyle = `rgb(0,${val},0)`; x.fill(); }
+        else {
+          x.fillStyle = `rgb(${shade},${shade},${shade})`; x.fill();
+          x.strokeStyle = `rgba(60,35,20,0.55)`; x.lineWidth = Math.max(1, sz * 0.06); x.beginPath(); x.moveTo(0, sz * 0.95); x.lineTo(0, -sz * 0.8); x.stroke(); /* nervure */
+          x.lineWidth = Math.max(0.6, sz * 0.03); for (let k = -2; k <= 2; k++) { if (!k) continue; x.beginPath(); x.moveTo(0, k * sz * 0.22); x.lineTo(Math.sign(k) * sz * 0.38, k * sz * 0.22 - sz * 0.3); x.moveTo(0, k * sz * 0.22); x.lineTo(-Math.sign(k) * sz * 0.38, k * sz * 0.22 - sz * 0.3); x.stroke(); }
+          x.strokeStyle = 'rgba(70,40,20,0.8)'; x.lineWidth = Math.max(1, sz * 0.07); x.beginPath(); x.moveTo(0, sz * 0.9); x.lineTo(sz * 0.08, sz * 1.25); x.stroke(); /* tige */
+        }
+        x.restore();
+      });
+    }
+  };
+  for (let i = 0; i < 150; i++) one(r() * S2, r() * S2, 12 + r() * 16, r() * Math.PI * 2, Math.floor(r() * shapes.length), Math.round(30 + r() * 225), Math.round(175 + r() * 80));
+  const tA = new THREE.CanvasTexture(ca), tM = new THREE.CanvasTexture(cm);
+  [tA, tM].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; });
+  return {a: tA, m: tM};
+})();
+function wxMakeLeaves() { WX.leafL = wxMakeDeposit([[0xc0642a, 13, 0.13], [0x8a4a22, 17, 0.57], [0xd8a032, 21, 0.31]], 0.035, LEAF_TEX); }
 // une couche de taches (feuilles mortes, sable…) posée sur le sol, qui s'étend selon uCov
-function wxMakeDeposit(list, dy) {
+function wxMakeDeposit(list, dy, leafTex) {
   const mk = (col, rep2, off) => { let geo; if (RELIEF) { geo = RELIEF.geometry.clone(); geo.deleteAttribute('color'); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + dy); } else { geo = new THREE.RingGeometry(0.01, R, 160, 14).rotateX(-Math.PI / 2); shapeGeo(geo); geo.translate(0, dy - 0.005, 0); }
-    const tex = WX_NOISE.clone(); tex.needsUpdate = true; tex.repeat.set(rep2, rep2); tex.offset.set(off, off * 0.7); const u = {value: 0};
-    const mat = new THREE.MeshLambertMaterial({color: col, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
+    const tex = (leafTex ? leafTex.a : WX_NOISE).clone(); tex.needsUpdate = true; tex.repeat.set(rep2, rep2); tex.offset.set(off, off * 0.7); const u = {value: 0};
+    let map = null; if (leafTex) { map = leafTex.m.clone(); map.needsUpdate = true; map.repeat.set(rep2, rep2); map.offset.set(off, off * 0.7); } /* nervures et tiges des feuilles */
+    const mat = new THREE.MeshLambertMaterial({color: col, alphaMap: tex, map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
     mat.onBeforeCompile = sh => { sh.uniforms.uCov = u; sh.fragmentShader = 'uniform float uCov;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', 'float wxA = texture2D( alphaMap, vUv ).g; if ( wxA + uCov < 1.0 ) discard;'); };
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.noRelief = true; m.visible = false; worldGroup.add(m); return {m, u}; };
   return list.map(([col, rep2, off]) => mk(col, rep2, off));
@@ -11152,7 +11183,7 @@ function runCommand(raw) {
   else if (c === '/aide' || c === '/help') {
     const out = [], L = t => out.push([t, '']); const log = (t, col) => out.push([t, col]); // tout va dans un panneau (le tchat ne garde que 8 lignes)
     L(__t('/monstres — la carte d’identité de chaque monstre (aussi avec le bouton Monstres en haut de cette aide)'));
-    L(__t('/commandes (C) — panneau avec toutes les commandes · /vip (s’achète une fois 1 000 000 $, puis on l’active ou le désactive)'));
+    L(__t('/commandes (C) — panneau avec toutes les commandes · /vip (s’achète une fois 150 000 000 $, puis on l’active ou le désactive)'));
     L(__t('/base · /coffre (ranger tes armes à la Base) · /vendre (armes, potions, ressources) · /acheterniveau · /acheterlot · /profil · /tenues · /son (M : couper le son) · /jour · /nuit · /heure (resynchroniser)'));
     L(__t('/forge · /armures · /sac · /enleverarmure — forge, armures et sac à dos · /combiner · /maison'));
     L('/sanctuaire · /louer (Sanctuaire 25 $/h, gratuit en VIP) · /relacher · /graphismes ultra|eleves|normaux · /mondes');
@@ -16445,7 +16476,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
-const VIP_PRICE = 1000000;
+const VIP_PRICE = 150000000; /* 2.178 : 150 millions */
 const SAVE_MAPS = ['tmap', 'elixirs', 'recipes', 'elx', 'race', 'sbDone', 'tower', 'ach', 'stats', 'garden', 'hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
@@ -17822,7 +17853,7 @@ function startGame(user, save) {
     [__t('Combien de montures tiennent dans une boîte de l’Écurie ?'), '6', '2', '50'],
     [__t('Comment apprivoise-t-on un monstre ?'), __t('Avec un câlin (E), si on en a déjà vaincu un'), __t('En lui donnant de l’argent'), __t('En dormant à côté')],
     [__t('Que perds-tu quand tu tombes au combat ?'), __t('5 % de ton argent'), __t('Toutes tes armes'), __t('Tous tes niveaux')],
-    [__t('Combien coûte le VIP ?'), '1 000 000 $', '100 $', '10 $'],
+    [__t('Combien coûte le VIP ?'), '150 000 000 $', '1 000 000 $', '100 $'],
     [__t('Combien de défis du jour y a-t-il chaque jour ?'), '3', '1', '20'],
     [__t('Combien de temps un monstre doré reste-t-il avant de s’enfuir ?'), '2 minutes', '10 secondes', '2 jours'],
     [__t('Que gagnes-tu en faisant un câlin à un monstre doré ?'), __t('Une monture dorée'), __t('Une maison'), __t('Rien du tout')],

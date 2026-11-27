@@ -470,7 +470,7 @@
     ['Combien de montures tiennent dans une boîte de l’Écurie ?', '6', '2', '50'],
     ['Comment apprivoise-t-on un monstre ?', 'Avec un câlin (E), si on en a déjà vaincu un', 'En lui donnant de l’argent', 'En dormant à côté'],
     ['Que perds-tu quand tu tombes au combat ?', '5 % de ton argent', 'Toutes tes armes', 'Tous tes niveaux'],
-    ['Combien coûte le VIP ?', '1 000 000 $', '100 $', '10 $'],
+    ['Combien coûte le VIP ?', '150 000 000 $', '1 000 000 $', '100 $'],
     ['Combien de défis du jour y a-t-il chaque jour ?', '3', '1', '20'],
     ['Combien de temps un monstre doré reste-t-il avant de s’enfuir ?', '2 minutes', '10 secondes', '2 jours'],
     ['Que gagnes-tu en faisant un câlin à un monstre doré ?', 'Une monture dorée', 'Une maison', 'Rien du tout'],
