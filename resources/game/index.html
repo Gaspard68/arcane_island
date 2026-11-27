@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=e0abde5ba2"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a01a4fdd54"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -5219,7 +5219,24 @@ THEMES.arene_cristal = {ground: 0x3c3858, sand: 0x5a5478, sea: 0x2a3a7a, sky: 0x
 WORLDS.arene_cristal = {name: __t('Arène de Cristal'), uni: 'origine', arena: true, theme: 'arene_cristal', R: 62, req: 1, sub: __t('Cristaux géants lumineux, runes et éclats qui flottent')};
 // 2.49 : Île de départ — pour l'instant seulement 3 pancartes (la suite viendra)
 THEMES.depart = {ground: 0x8fd16a, sand: 0xf2dc94, sea: 0x3aa8e6, sky: 0xaee3ff};
-WORLDS.ile_depart = {name: __t('Île de départ'), uni: 'origine', depart: true, theme: 'depart', R: 34, req: 1, lvl: [1, 1]};
+WORLDS.ile_depart = {name: __t('Île de départ'), uni: 'origine', depart: true, theme: 'depart', R: 64, req: 1, lvl: [1, 1]};
+/* L’Île de départ accueille les attractions qui étaient sur Havrebrume (musée, statues, banque, donjon, primes, enquête…).
+   Havrebrume ne garde que le forgeron, l’enchanteresse, la druidesse, l’écurie, ses portails et son port. L’île a grandi (rayon 64) et reste ronde. */
+const attrIsle = id => id === 'hub_origine' && WORLDS.ile_depart ? 'ile_depart' : id; /* l’île qui porte les attractions de cette île principale */
+const attrHere = (id = worldId) => { const w = WORLDS[id]; return !!w && (!!w.depart || (!!w.hub && attrIsle(id) === id)); }; /* y a-t-il ici les attractions des îles principales ? */
+/* emplacements fixes sur l’Île de départ : la place des panneaux au centre, l’allée jusqu’au port (x = 0) reste libre,
+   les services le long de l’allée, les aventures au nord-ouest, les explorations au nord-est, le musée à l’ouest, l’enquête à l’est */
+const DEP_SPOTS = {
+  pierre_tp: [7, 15], fete: [-12, 14],
+  banquier: [-9, 22], teinturier: [-9, 30], postier: [-9, 38], jeux: [-9, 46],
+  lina: [9, 22], messager: [9, 30], heros: [9, 38], indice: [-14, -16],
+  garde0: [-6, 54], garde1: [6, 54], ballon: [20, 50], dirigeable: [-20, 50], ombre: [-38, 40],
+  legendes: [0, -32], donjon: [-28, -24], primes: [-16, -34], grottes: [-42, -32], labyrinthe: [-42, -8],
+  miroir: [28, -24], temps: [16, -36], lieu0: [42, -34], lieu1: [-50, 24],
+  musee: [-40, 12],
+  inspecteur: [24, 16], sus0: [34, 6], sus1: [42, 16], sus2: [44, 28], sus3: [34, 34], sus4: [24, 28]
+};
+const depSpot = k => { const p = DEP_SPOTS[k]; return p ? {x: p[0], z: p[1]} : null; };
 /* 2.51 : les panneaux affichent les classements (6 meilleurs joueurs, sans les rois) : force, argent, niveau */
 const DEP = {boards: [], data: null, at: 0};
 const DEP_TITLES = {power: ['💪', __t('Les plus forts')], gold: ['💰', __t('Les plus riches')], level: ['⭐', __t('Les plus hauts niveaux')]};
@@ -5261,7 +5278,7 @@ const GUIDE_PAGES = () => [
   {ico: '⛵', t: __t('Voyager entre les îles'), d: [__tt`Le <b>capitaine</b> du port t’emmène vers les îles de ${Object.keys(UNIVERSES).length} univers : océan, désert, espace, Olympe, Far West, Pays des Jouets…`, __t('Chaque île a ses mondes, ses monstres, ses minerais et sa <b>tenue spéciale</b> : achète-la au Tailleur, sinon l’île te fait perdre de la vie.'), __t('Commence par <b>Havrebrume</b>, l’île principale, et ses Plaines Dorées.')]},
   {ico: '📜', t: __t('Quêtes, trésors et secrets'), d: [__t('Les personnages des quêtes te donnent des <b>armes légendaires</b> si tu bats certains monstres (touche J pour suivre tes quêtes).'), __t('Cherche les <b>trésors cachés</b> et les <b>mini-jeux secrets</b> (étoile dorée sur la carte). Et dans le dernier monde de chaque île rôde un <b>mini-boss</b>…')]},
   {ico: '🏠', t: __t('Ta Base et ta maison'), d: [__t('Ta <b>Base</b> est ton île à toi : un coffre pour tes armes, une forge, et une <b>maison</b> à construire étape par étape.'), __t('Dors dans ton lit pour retrouver toute ta vie et ton mana.')]},
-  {ico: '🧭', t: __t('Encore plus d’aventures'), d: [__t('Le menu <b>Activités</b> (Sac → Toutes les activités, ou /activites) réunit tout : donjon, primes, grottes secrètes, temple à énigmes, labyrinthe, régate, bac à sable…'), __t('Choisis ta <b>classe</b> et tes <b>talents</b> (/talents), esquive avec <b>K</b> et pare avec <b>O</b>. Les monstres <b>⭐ élites</b> donnent trois fois plus.'), __t('Écris à tes amis (/courrier), vends aux enchères (/encheres), défie-les en duel, et collectionne cartes, trophées et objets du musée.'), __t('Suis l’<b>histoire</b> avec Lina (/histoire), monte les paliers du <b>passe de saison</b> gratuit (/saison), gagne la <b>réputation</b> des univers (/reputation), élève des animaux à ta <b>ferme</b> (/ferme), fais grandir tes <b>montures</b> (/montures), affronte le <b>raid de guilde</b> (/raid) et joue à chat perché avec tes amis (/jeux).'), __t('Relève de nouveaux défis : <b>mode extrême</b> (/extreme), <b>renaissance</b> (/renaissance), <b>défense de la Base</b> (/defense), pirates en mer (/batailles) et <b>boss de la semaine</b> (/bossmonde). Voyage dans le passé (/voyagetemps), le <b>monde miroir</b> (/miroir), les <b>grottes</b> (/grottes) et en <b>montgolfière</b> (/montgolfiere). Mène l’<b>enquête</b> (/enquete), choisis ton camp (/karma), va à la <b>fête foraine</b> le week-end (/foire) et chasse les fantômes (/fantomes).')]},
+  {ico: '🧭', t: __t('Encore plus d’aventures'), d: [__t('Fais le tour de mon île : le <b>musée</b>, les <b>statues des légendes</b>, la <b>banque</b>, le <b>donjon</b>, les <b>primes</b>, la <b>salle de jeux</b>, l’<b>enquête</b> de l’inspecteur et bien d’autres surprises sont ici, sur l’Île de départ.'), __t('Le menu <b>Activités</b> (Sac → Toutes les activités, ou /activites) réunit tout : donjon, primes, grottes secrètes, temple à énigmes, labyrinthe, régate, bac à sable…'), __t('Choisis ta <b>classe</b> et tes <b>talents</b> (/talents), esquive avec <b>K</b> et pare avec <b>O</b>. Les monstres <b>⭐ élites</b> donnent trois fois plus.'), __t('Écris à tes amis (/courrier), vends aux enchères (/encheres), défie-les en duel, et collectionne cartes, trophées et objets du musée.'), __t('Suis l’<b>histoire</b> avec Lina (/histoire), monte les paliers du <b>passe de saison</b> gratuit (/saison), gagne la <b>réputation</b> des univers (/reputation), élève des animaux à ta <b>ferme</b> (/ferme), fais grandir tes <b>montures</b> (/montures), affronte le <b>raid de guilde</b> (/raid) et joue à chat perché avec tes amis (/jeux).'), __t('Relève de nouveaux défis : <b>mode extrême</b> (/extreme), <b>renaissance</b> (/renaissance), <b>défense de la Base</b> (/defense), pirates en mer (/batailles) et <b>boss de la semaine</b> (/bossmonde). Voyage dans le passé (/voyagetemps), le <b>monde miroir</b> (/miroir), les <b>grottes</b> (/grottes) et en <b>montgolfière</b> (/montgolfiere). Mène l’<b>enquête</b> (/enquete), choisis ton camp (/karma), va à la <b>fête foraine</b> le week-end (/foire) et chasse les fantômes (/fantomes).')]},
   {ico: '🎯', t: __t('Défis, tour, courses et succès'), d: [__t('Chaque jour, des <b>défis</b> t’attendent ; toutes les 2 heures (0 h, 2 h, 4 h…), un <b>boss géant</b> attaque les îles principales.'), __t('Sur l’<b>Île du Commerce</b> : la <b>Tour des épreuves</b>, le <b>potager</b> et le <b>Mur des trophées</b> avec tes succès.'), __t('Envoie tes montures en <b>expédition</b> depuis l’écurie, et fais la course à l’<b>Hippodrome des Vents</b> (bateau).')]},
   {ico: '👥', t: __t('Jouer ensemble'), d: [__t('Avec un <b>compte</b>, ta partie est sauvegardée en ligne et tu joues en <b>multijoueur</b> (touche P) : rejoins une session publique ou invite tes amis.'), __t('Échange et vends sur l’<b>Île du Commerce</b> (dès le niveau 10), et défie les autres joueurs à l’<b>Arène</b> en misant.')]},
   {ico: '💡', t: __t('Derniers conseils'), d: [__t('<b>Aide</b> (dans le menu) et <b>Commandes</b> (touche C) répondent à toutes tes questions. Personnalise ton personnage dans <b>Profil et tenues</b>.'), __t('Et maintenant, va au port : l’aventure t’attend ! Bonne chance, aventurier.')]}
@@ -5293,7 +5310,28 @@ function buildDepart() {
   makeNPC(-5, 9, {skin: 0xf5c99b, shirt: 0x5a3a9a, pants: 0x3b2a66, hair: 0xe8e8e8}, __t('Le Vieux Sage'), () => { GUIDE.page = 0; openPanel('guide'); }, __t('Parler au Vieux Sage (il t’explique le jeu)'));
   // 2.51 : des animaux de base, paisibles : ils se promènent et n'attaquent jamais (on peut les apprivoiser)
   { const r = rng(strHash('depart:animaux') % 2147483000 + 3); ['sanglier', 'sanglier', 'loup', 'loup', 'fennec', 'chameau', 'chat'].forEach(k => { if (ENEMIES[k]) spawnEnemy(k, true, r); }); } // mêmes places pour tous
+  depPaths(); depTrees();
   makeDock('boat');
+}
+/* chemins de terre claire : de la place vers le port et vers chaque quartier (juste posés au sol, on marche dessus) */
+function depPaths() {
+  const mat = new THREE.MeshLambertMaterial({color: 0xe8d29a});
+  [[0, 12, 0, R - 3, 4], [0, -7, 0, -27, 3], [-7, -7, -25, -21, 3], [-25, -21, -39, -29, 2.5], [-22, -26, -17, -31, 2.5], [-14, 6, -35, 11, 3], [-37, 7, -41, -4, 2.5],
+    [7, -7, 25, -21, 3], [22, -21, 17, -32, 2.5], [12, 6, 21, 14, 3], [0, 49, 17, 50, 2.5]].forEach(([x1, z1, x2, z2, w]) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), p = new THREE.Mesh(new THREE.PlaneGeometry(w, len), mat);
+    p.rotation.order = 'YXZ'; p.rotation.y = Math.atan2(x2 - x1, z2 - z1); p.rotation.x = -Math.PI / 2;
+    p.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); p.receiveShadow = true; worldGroup.add(p);
+  });
+}
+/* quelques arbres près de la plage, loin des attractions, de l’allée et du port */
+function depTrees() {
+  const r = rng(strHash('depart:arbres') % 2147483000 + 5), near = (x, z, d) => Object.values(DEP_SPOTS).some(([sx, sz]) => Math.hypot(sx - x, sz - z) < d);
+  for (let i = 0; i < 40; i++) {
+    const a = i / 40 * Math.PI * 2 + r() * 0.08, d = R - 5 - r() * 4, x = Math.sin(a) * d, z = Math.cos(a) * d;
+    if (Math.abs(x) < 12 && z > 0) continue;
+    if (near(x, z, 8)) continue;
+    tree(x, z, 0.9 + r() * 0.5, r() < 0.4 ? 'pine' : 'round', r);
+  }
 }
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene', 'arene_marbre', 'arene_cristal');
 /* 2.157 : l'Hippodrome des Vents, pour les courses de montures */
@@ -16289,13 +16327,13 @@ const ACT_INFO = {
   '/talents': ['combat', __t('🌟 Talents et classe'), __t('Gagne 1 point de talent par niveau et place-le dans Force, Vie, Vitesse, Mana ou Critique. Choisis aussi ta classe : Guerrier, Mage ou Archer. Au combat : K pour faire une roulade, O pour parer.')],
   '/tour': ['combat', __t('🏰 Tour des épreuves'), __t('Sur l’Île du Commerce : 3 vagues de monstres par étage avant la fin du chrono, un gardien tous les 10 étages. Grimpe le plus haut possible.')],
   '/boss': ['combat', __t('💀 Boss géant'), __t('Toutes les 2 heures (0 h, 2 h, 4 h…), un boss géant attaque les îles principales pendant 10 minutes. 10 000 $ pour chaque joueur qui l’a combattu.')],
-  '/donjon': ['combat', __t('🏰 Donjon des Ombres'), __t('Entre par l’arche sombre d’une île principale, va à l’autel et lance le donjon : 5 salles de monstres puis un boss, en 6 minutes. Plus de récompense si tes amis sont avec toi.')],
-  '/primes': ['combat', __t('📜 Tableau des primes'), __t('Chaque jour, 3 monstres recherchés : bats-les le nombre de fois demandé, puis récupère ta prime ici ou au tableau en bois des îles principales.')],
+  '/donjon': ['combat', __t('🏰 Donjon des Ombres'), __t('Entre par l’arche sombre de l’Île de départ ou d’une autre île principale, va à l’autel et lance le donjon : 5 salles de monstres puis un boss, en 6 minutes. Plus de récompense si tes amis sont avec toi.')],
+  '/primes': ['combat', __t('📜 Tableau des primes'), __t('Chaque jour, 3 monstres recherchés : bats-les le nombre de fois demandé, puis récupère ta prime ici ou au tableau en bois de l’Île de départ et des autres îles principales.')],
   '/defis': ['combat', __t('🎯 Défis du jour'), __t('3 défis par jour (battre des monstres, pêcher, récolter…). Réussis-en un chaque jour pour faire avancer ta série : le 7e jour, un grand coffre.')],
   '/carte': ['aventure', __t('🗺️ Carte au trésor'), __t('Trouve 4 morceaux de carte (monstres, pêche, coffres). La carte complète montre un X dans un monde : va sur le X et appuie sur E pour creuser.')],
   '/teleport': ['aventure', __t('🔮 Téléportation'), __t('Les pierres à runes bleues (îles principales, Base, mondes) t’emmènent tout de suite dans un monde déjà visité. 100 $ le voyage, gratuit vers la Base.')],
   '/temple': ['aventure', __t('🏛️ Temple à énigmes'), __t('Une fois par jour : marche sur les dalles dans l’ordre des runes, règle les 3 leviers, et la porte dorée s’ouvre sur un coffre. Aussi par le bateau.')],
-  '/labyrinthe': ['aventure', __t('🌿 Labyrinthe du jour'), __t('Un nouveau labyrinthe chaque jour (arche de haies sur les îles principales). Trouve le coffre au centre ; bonus si tu y arrives en moins de 2 minutes.')],
+  '/labyrinthe': ['aventure', __t('🌿 Labyrinthe du jour'), __t('Un nouveau labyrinthe chaque jour (arche de haies sur l’Île de départ et les autres îles principales). Trouve le coffre au centre ; bonus si tu y arrives en moins de 2 minutes.')],
   '/expeditions': ['aventure', __t('🗺️ Expéditions'), __t('Envoie jusqu’à 4 montures dans leur monde, de 30 min à 4 h : elles reviennent avec de l’argent, des minerais et parfois un œuf, même si tu ne joues pas.')],
   '/guilde': ['joueurs', __t('🏳️ Guilde'), __t('Avec un compte : crée ou rejoins une guilde. Sigle au-dessus de la tête, tchat, coffre commun, et une prime de 20 000 $ si vous atteignez l’objectif de la semaine.')],
   '/courrier': ['joueurs', __t('📬 Courrier'), __t('Écris à un joueur, même s’il n’est pas connecté, et joins-lui de l’argent ou des objets. Tes lettres reçues arrivent ici : appuie sur Récupérer.')],
@@ -16303,7 +16341,7 @@ const ACT_INFO = {
   '/concours': ['joueurs', __t('🏆 Concours'), __t('Chaque semaine : vote pour la plus belle maison (en visitant un ami) et pour le plus beau compagnon. Les 3 premiers gagnent un prix.')],
   '/duel': ['joueurs', __t('⚔️ Duel amical'), __t('Défie un joueur de ta session avec /duel Pseudo. Tapez-vous dessus : le premier à 0 % perd. Personne ne perd rien de vrai.')],
   '/course': ['joueurs', __t('🏁 Courses de montures'), __t('À l’Hippodrome des Vents (bateau) : passe dans les 12 anneaux le plus vite possible, au sol ou dans le ciel. Classement des records.')],
-  '/banque': ['argent', __t('🏦 Banque'), __t('Dépose ton argent : il rapporte 1 % par jour. Le banquier est sur les îles principales.')],
+  '/banque': ['argent', __t('🏦 Banque'), __t('Dépose ton argent : il rapporte 1 % par jour. Le banquier est sur l’Île de départ et les autres îles principales.')],
   '/restaurant': ['argent', __t('🍽️ Restaurant'), __t('Sur l’Île du Commerce : cuisine avec tes légumes du potager et tes poissons pour servir les clients. Plus tu sers, plus ta réputation monte.')],
   '/jardin': ['argent', __t('🌱 Potager'), __t('Sur l’Île du Commerce : plante des graines, elles poussent même quand tu ne joues pas. Vends ou cuisine tes récoltes.')],
   '/elevage': ['argent', __t('🐣 Élevage'), __t('Choisis 2 montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents et leurs pouvoirs réunis. 1 élevage à la fois, 3 en même temps pour les VIP.')],
@@ -16312,7 +16350,7 @@ const ACT_INFO = {
   '/alchimie': ['argent', __t('⚗️ Alchimie'), __t('Au chaudron de ta cuisine (dans ta maison), mélange 3 ingrédients : une bonne recette donne 2 potions spéciales (invisibilité, vol, géant…). 12 recettes secrètes.')],
   '/album': ['collection', __t('🃏 Cartes à collectionner'), __t('Achète des paquets de 5 cartes (1 500 $) et complète l’album : récompenses par rareté, par univers, et une grosse prime pour l’album complet.')],
   '/trophees': ['collection', __t('🏆 Trophées'), __t('Bats les grands boss, grimpe dans la tour, trouve des trésors : chaque exploit ajoute un trophée sur l’étagère de ton salon.')],
-  '/musee': ['collection', __t('🏛️ Musée'), __t('À Havrebrume, donne tes objets rares au Conservateur (poissons, minerais, œufs, trésors). Chaque aile complète rapporte 20 000 $.')],
+  '/musee': ['collection', __t('🏛️ Musée'), __t('Sur l’Île de départ, donne tes objets rares au Conservateur (poissons, minerais, œufs, trésors). Chaque aile complète rapporte 20 000 $.')],
   '/succes': ['collection', __t('🏆 Succès'), __t('Des dizaines d’objectifs en bronze, argent et or : argent, titres et cadres de profil.')],
   '/fete': ['collection', __t('🎉 Fêtes'), __t('Halloween, Noël, Nouvel An lunaire, Pâques, été : décorations, monstres déguisés qui donnent des jetons, et une boutique spéciale.')],
   '/compagnons': ['collection', __t('🐾 Compagnons'), __t('Fais éclore des œufs en marchant : ton compagnon te suit, attaque et gagne des niveaux quand tu bats des monstres.')],
@@ -16421,7 +16459,7 @@ function tutoSteps() {
     {t: __t('🦘 Sauter'), d: T ? __t('Touche le bouton <b>Saut</b> pour sauter (et grimper sur les rochers).') : __t('Appuie sur <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers.'), hl: T ? ['#bJump'] : [], goal: __t('Saute une fois'), done: () => (player.vy || 0) > 0.5 || (player.jy || 0) > 0.6},
     {t: __t('⚔️ Attaquer'), d: T ? __t('Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.') : __t('<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.'), hl: T ? ['#bAtk'] : [], goal: __t('Donne un coup'), done: () => TUTO.atk},
     {t: __t('🗡️ Tes armes'), d: __tt`Ta barre d’armes est en bas. ${T ? __t('Touche une arme') : __t('Appuie sur <b>1 à 5</b> (ou clique une arme)')} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? __t(' (bouton Potion)') : ' (touche H)'}.`, hl: ['#hotbar']},
-    W && W.depart ? {t: __t('⛵ Le port'), d: __t('Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs, et le <b>Vieux Sage</b> t’explique tout le jeu. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.')}
+    W && W.depart ? {t: __t('⛵ Le port'), d: __t('Tu es sur l’<b>Île de départ</b> : les grands panneaux montrent les meilleurs joueurs, et le <b>Vieux Sage</b> t’explique tout le jeu. Autour de la place : musée, banque, donjon, primes, enquête et plein d’autres activités. Va au <b>port</b> et parle au <b>capitaine</b> pour partir vers l’<b>Île de Havrebrume</b>, l’île principale : ses portails mènent aux <b>mondes</b>. Commence par les <b>Plaines Dorées</b> (niveau 1) pour gagner de l’expérience, de l’argent et de la force.')}
       : {t: __t('🌀 Les portails'), d: __t('Les portails autour de la place mènent aux <b>mondes</b> de l’île. Commence par les <b>Plaines Dorées</b> (niveau 1) : bats des monstres pour gagner de l’expérience, de l’argent et de la force. Quand tu montes de <b>niveau</b>, une animation dorée te l’annonce (ta vie et ton mana reviennent au maximum), et chaque nouveau niveau ouvre d’autres mondes.')},
     {t: __t('🧙 Les personnages'), d: __tt`${W && W.depart ? __t('Sur Havrebrume, approche-toi') : __t('Approche-toi')} des personnages de la place et ${T ? __t('touche le <b>bouton vert</b> qui apparaît') : __t('appuie sur <b>E</b>')} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
     {t: __t('🐗 Apprivoiser une monture'), d: __tt`Pour apprivoiser un monstre, il faut d’abord en <b>vaincre un</b> au moins une fois (il entre dans ton carnet de chasse). Ensuite, approche-toi d’un autre et ${T ? __t('touche le <b>bouton vert</b> qui apparaît') : __t('appuie sur <b>E</b>')} pour lui faire un câlin : ne bouge plus jusqu’aux cœurs. Les animaux « <b>paisible</b> » ne t’attaquent pas : c’est plus facile avec eux. Ensuite ${T ? __t('le bouton <b>Monture</b>') : __t('la touche <b>R</b>')} te fait monter dessus. Certaines montures volent ! <b>Tous les monstres</b> s’apprivoisent, même les boss et les animaux de la mer. Tant que tu n’en as pas vaincu un, un cadenas 🔒 s’affiche.`, hl: T ? ['#bMount'] : ['#pcMount']},
@@ -16532,7 +16570,7 @@ function startGame(user, save) {
 </script>
 <!-- MODS -->
 <script id="mod-amis">
-/* Module Amis : liste d'amis, stand de vente perso, parrainage, livre d'or de la maison, statues des légendes à Havrebrume */
+/* Module Amis : liste d'amis, stand de vente perso, parrainage, livre d'or de la maison, statues des légendes sur l’Île de départ */
 (() => {
   'use strict';
   const admin = () => { if (IS_ADMIN && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
@@ -16723,7 +16761,7 @@ function startGame(user, save) {
   CMDS['/livredor'] = rest => { const v = visiting(), who = (rest || '').trim(); openBook(who || (v ? v.pseudo : '')); };
   CMDS['/livre'] = CMDS['/livredor'];
 
-  /* ================= 43. STATUES DES LÉGENDES (Havrebrume) ================= */
+  /* ================= 43. STATUES DES LÉGENDES (Île de départ) ================= */
   const L = {list: null, at: 0, busy: false};
   const GOLD = 0xffc933;
   function legendsLoad(then) {
@@ -16735,7 +16773,7 @@ function startGame(user, save) {
   const rankTxt = i => i === 0 ? '🥇 1er' : i === 1 ? '🥈 2e' : i === 2 ? '🥉 3e' : `${i + 1}e`;
   function buildLegends() {
     const grp = worldGroup, rand = rng(strHash('amis:legendes') || 11), avoid = [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}];
-    const c = freeSpot(rand, 9, Math.max(11, R - 9), avoid); if (!c) return;
+    const c = (W.depart && depSpot('legendes')) || freeSpot(rand, 9, Math.max(11, R - 9), avoid); if (!c) return;
     const base = new THREE.Group(); base.position.set(c.x, hAt(c.x, c.z), c.z); base.rotation.y = Math.atan2(-c.x, -c.z); grp.add(base);
     const plate = B(13, 0.4, 4.2, 0xe9e2cf); plate.position.y = 0.2; base.add(plate);
     const ORDER = [3, 1, 0, 2, 4], H = [2.4, 1.8, 1.4, 1.0, 1.0];
@@ -16767,7 +16805,7 @@ function startGame(user, save) {
   PANELS.amis_legendes = {
     title: () => __t('🏆 Statues des légendes'),
     html: () => {
-      let h = item(__t('Qui sont les légendes ?'), __t('Les 5 meilleurs joueurs (niveau, puis force) ont leur statue dorée sur l’Île de Havrebrume. Monte de niveau pour y avoir la tienne !'));
+      let h = item(__t('Qui sont les légendes ?'), __t('Les 5 meilleurs joueurs (niveau, puis force) ont leur statue dorée sur l’Île de départ. Monte de niveau pour y avoir la tienne !'));
       if (!logged()) return h + item(__t('Il faut un compte'), __t('Connecte-toi pour voir les légendes.'));
       if (!L.list) return h + item(__t('Chargement…'), __t('Un instant.'));
       return h + (L.list.length ? L.list.map((p, i) => item(`${rankTxt(i)} ${esc(p.pseudo)}`, __tt`Niveau ${fmt(p.level)} · force ${fmt(Math.round(p.power))}`)).join('') : item(__t('Personne'), __t('Aucune légende pour le moment.')));
@@ -16778,7 +16816,7 @@ function startGame(user, save) {
 
   /* ================= Mondes et boucle ================= */
   HOOK.world.push(id => {
-    if (id === 'hub_origine') { try { buildLegends(); } catch (e) { console.warn(e); } }
+    if (id === attrIsle('hub_origine')) { try { buildLegends(); } catch (e) { console.warn(e); } }
     const v = visiting(); if (v && id === 'base') setTimeout(() => toast(__tt`📖 Laisse un mot dans le livre d’or de ${v.pseudo} : /livredor`, '#c9bfff'), 1500);
   });
   HOOK.start.push(() => { P.sent = false; F.sig = ''; setTimeout(() => refLevel(), 8000); });
@@ -16809,20 +16847,20 @@ function startGame(user, save) {
     item(__t('🏪 Stand de vente'), __t('Pose jusqu’à 6 objets à prix fixe sur ton stand (/stand). Les autres les achètent même si tu n’es pas connecté : l’objet part par courrier, et l’argent arrive dans ton courrier.')),
     item(__t('🤝 Parrainage'), __t('Chaque compte a un code (/parrainage). Un nouveau joueur le tape dans ses 3 premiers jours ; quand il arrive au niveau 10, vous recevez tous les deux un cadeau par courrier.')),
     item(__t('📖 Livre d’or'), __t('Quand tu visites la maison d’un ami, laisse-lui un petit mot (/livredor). Chez toi, lis les mots de tes visiteurs et efface ceux que tu ne veux pas garder.')),
-    item(__t('🏆 Statues des légendes'), __t('Sur l’Île de Havrebrume, les 5 meilleurs joueurs ont leur statue dorée sur un podium (/legendes).'))
+    item(__t('🏆 Statues des légendes'), __t('Sur l’Île de départ, les 5 meilleurs joueurs ont leur statue dorée sur un podium (/legendes).'))
   );
   AIDE_EXTRA.push(
     __t('👫 Amis (/amis, /ami Pseudo) : ajoute des amis, vois où ils jouent et rejoins-les'),
     __t('🏪 Stand (/stand) : vends tes objets à prix fixe, même quand tu n’es pas là'),
     __t('🤝 Parrainage (/parrainage) : un cadeau pour toi et ton filleul quand il arrive au niveau 10'),
     __t('📖 Livre d’or (/livredor) : laisse un mot chez un ami, lis ceux de tes visiteurs'),
-    __t('🏆 Légendes (/legendes) : les 5 meilleurs joueurs ont leur statue à Havrebrume')
+    __t('🏆 Légendes (/legendes) : les 5 meilleurs joueurs ont leur statue sur l’Île de départ')
   );
   ACT_INFO['/amis'] = ['joueurs', __t('👫 Liste d’amis'), __t('Ajoute tes copains avec leur pseudo. Tu vois qui est en ligne et où, et tu peux rejoindre leur session.')];
   ACT_INFO['/stand'] = ['joueurs', __t('🏪 Stand de vente'), __t('Pose jusqu’à 6 objets à prix fixe. Les autres les achètent même si tu es hors ligne, et l’argent arrive par courrier.')];
   ACT_INFO['/parrainage'] = ['joueurs', __t('🤝 Parrainage'), __t('Donne ton code à un nouveau joueur. Quand il arrive au niveau 10, vous gagnez tous les deux un cadeau.')];
   ACT_INFO['/livredor'] = ['joueurs', __t('📖 Livre d’or'), __t('Laisse un petit mot quand tu visites la maison d’un ami, et lis ceux de tes visiteurs.')];
-  ACT_INFO['/legendes'] = ['joueurs', __t('🏆 Statues des légendes'), __t('Les 5 meilleurs joueurs ont leur statue dorée sur l’Île de Havrebrume.')];
+  ACT_INFO['/legendes'] = ['joueurs', __t('🏆 Statues des légendes'), __t('Les 5 meilleurs joueurs ont leur statue dorée sur l’Île de départ.')];
   ACTIVITIES.push([__t('👫 Amis'), '/amis'], [__t('🏪 Stand de vente'), '/stand'], [__t('🤝 Parrainage'), '/parrainage'], [__t('📖 Livre d’or'), '/livredor'], [__t('🏆 Légendes'), '/legendes']);
   CMD_EXTRA.push([__t('Liste d’amis'), '/amis', false], [__t('Demander en ami'), '/ami Pseudo', false], [__t('Stand de vente'), '/stand', false], [__t('Parrainage'), '/parrainage', false],
     [__t('Livre d’or'), '/livredor', false], [__t('Livre d’or d’un joueur'), '/livredor Pseudo', false], [__t('Statues des légendes'), '/legendes', false], [__t('Objets de test (stand), recharger légendes et parrainage'), '/amistest', true]);
@@ -17024,9 +17062,9 @@ function startGame(user, save) {
     const what = DJ.pause > 0 ? __t('Salle suivante dans ') + Math.ceil(DJ.pause) + ' s' : DJ.room > 5 ? __t('👑 Boss') : __t('Salle ') + DJ.room + ' / 5';
     hud('🏰 ' + what + ' · <span style="color:' + (t <= 30 ? '#ff8a8a' : '#ffe27a') + '">⏱️ ' + mmss(t) + '</span> · ' + DJ.mobs.length + ' 👾' + (b ? ' · 👥 +' + Math.round(b * 100) + ' %' : ''), '#b48cff');
   }
-  /* entrée du donjon sur les îles principales : une arche sombre */
+  /* entrée du donjon sur l’Île de départ et les autres îles principales : une arche sombre */
   function djArch() {
-    const p = freeNear([[-21, -4], [-20, 7], [-23, -13], [-17, 15], [-25, 2], [-15, -20]]), x = p.x, z = p.z;
+    const p = (W.depart && depSpot('donjon')) || freeNear([[-21, -4], [-20, 7], [-23, -13], [-17, 15], [-25, 2], [-15, -20]]), x = p.x, z = p.z;
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.lookAt(0, g.position.y, 0); worldGroup.add(g);
     const st = 0x2c2833;
     const l = B(1, 5, 1, st); l.position.set(-2.2, 2.5, 0); g.add(l); const r = B(1, 5, 1, st); r.position.set(2.2, 2.5, 0); g.add(r);
@@ -17102,7 +17140,7 @@ function startGame(user, save) {
   CMDS['/primes'] = () => openPanel('aventure_primes');
   CMDS['/primeok'] = () => { if (!adm()) return; primesGet().list.forEach(b => { b.got = b.n; }); persist(); log(__t('Primes : toutes remplies, va les récupérer (/primes).'), '#7ee0a1'); if (panelOpen === 'aventure_primes') renderPanel(); };
   function primeBoard() {
-    const p = freeNear([[21, -4], [20, 7], [23, -13], [17, 15], [25, 2], [15, -20]]), x = p.x, z = p.z;
+    const p = (W.depart && depSpot('primes')) || freeNear([[21, -4], [20, 7], [23, -13], [17, 15], [25, 2], [15, -20]]), x = p.x, z = p.z;
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.lookAt(0, g.position.y, 0); worldGroup.add(g);
     [-1.3, 1.3].forEach(dx => { const po = B(0.25, 2.8, 0.25, 0x5a3a22); po.position.set(dx, 1.4, 0); g.add(po); });
     const bd = B(3, 1.8, 0.15, 0x9a6a3a); bd.position.set(0, 1.9, 0); g.add(bd);
@@ -17285,7 +17323,7 @@ function startGame(user, save) {
   HOOK.world.push(id => {
     MT.rock = null; MT.fall = null;
     if (!W) return;
-    if (W.hub) { try { djArch(); } catch (e) { console.warn('aventure donjon', e); } try { primeBoard(); } catch (e) { console.warn('aventure primes', e); } }
+    if (attrHere(id)) { try { djArch(); } catch (e) { console.warn('aventure donjon', e); } try { primeBoard(); } catch (e) { console.warn('aventure primes', e); } }
     if (grOk()) { try { grEntrance(); } catch (e) { console.warn('aventure grotte', e); } }
     if (id === GR_ID) { const wg = worldGroup; GR.mobs = []; setTimeout(() => { if (worldId === GR_ID && worldGroup === wg) grSpawn(); }, 900); }
     if (mtOk() && S) {
@@ -17295,8 +17333,8 @@ function startGame(user, save) {
   });
   HOOK.tick.push(dt => { if (!S) return; djTick(dt); mtTick(dt); });
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🏰 Donjon des Ombres (/donjon)</b><small>Passe par l’arche sombre sur les îles principales. 5 salles de monstres de ton niveau puis un boss géant, en 6 minutes. Le coffre (toutes les 30 min) donne de l’argent, des potions et parfois un œuf. Chaque ami dans le donjon en même temps que toi : +25 % (max +75 %).</small></div>'));
-  HELP_EXTRA.push(__t('<div class="item"><b>📜 Tableau des primes (/primes)</b><small>Chaque jour, 3 monstres sont recherchés. Bats-en le bon nombre, puis récupère ta récompense au tableau en bois des îles principales.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🏰 Donjon des Ombres (/donjon)</b><small>Passe par l’arche sombre sur l’Île de départ et les autres îles principales. 5 salles de monstres de ton niveau puis un boss géant, en 6 minutes. Le coffre (toutes les 30 min) donne de l’argent, des potions et parfois un œuf. Chaque ami dans le donjon en même temps que toi : +25 % (max +75 %).</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>📜 Tableau des primes (/primes)</b><small>Chaque jour, 3 monstres sont recherchés. Bats-en le bon nombre, puis récupère ta récompense au tableau en bois de l’Île de départ et des autres îles principales.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>🕳️ Grottes secrètes</b><small>Chaque monde avec des monstres cache une grotte (une arche de rochers). Dedans : des monstres 20 % plus forts et un trésor (une fois par jour et par grotte) avec de l’argent, des minerais du monde et parfois un œuf.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>☄️ Pluie de météorites</b><small>Dans les mondes avec des monstres, une météorite tombe environ tous les quarts d’heure. Va la miner (3 fois la touche E) : argent, 15 minerais et de l’expérience !</small></div>'));
   AIDE_EXTRA.push(__t('🏰 Donjon des Ombres (/donjon) : 5 salles, un boss et un coffre, plus riche à plusieurs'));
@@ -17307,7 +17345,7 @@ function startGame(user, save) {
   CMD_EXTRA.push([__t('Donjon des Ombres'), '/donjon', false], [__t('Tableau des primes'), '/primes', false],
     [__t('Donjon : vider la salle et recharger le coffre'), '/donjonok', true],
     [__t('Remplir les primes'), '/primeok', true], [__t('Aller dans la grotte secrète du monde'), '/grotte', true], [__t('Faire tomber une météorite'), '/meteorite', true]);
-  TUTO_EXTRA.push({t: __t('🏰 Aventures'), d: __t('Sur les îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !')});
+  TUTO_EXTRA.push({t: __t('🏰 Aventures'), d: __t('Sur l’Île de départ et les autres îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !')});
   ACH.push({id: 'aventure_donjon', name: __t('Explorateur de donjons'), what: __t('donjons terminés'), t: [1, 10, 50], title: __t('Maître des donjons'), get: () => (S && S.donjon && S.donjon.clears) || 0});
 })();
 
@@ -17495,7 +17533,7 @@ function startGame(user, save) {
   }
 
   /* =========================================================
-     29. MUSÉE (/musee) sur l'Île de Havrebrume
+     29. MUSÉE (/musee) sur l'Île de départ
      ========================================================= */
   const MUS_FISH = ['origine_r', 'abyssal_r', 'sable_r', 'cosmos_r', 'poissonlune', 'espadon', 'raieelec', 'anguillearg'].filter(k => FISH_DB[k]);
   const MUS_ORES = ['fer', 'mithril', 'ambre', 'titane', 'cristal', 'matiere', 'perle', 'rubis'].filter(k => ORES[k]);
@@ -17560,6 +17598,7 @@ function startGame(user, save) {
   function buildMuseum() {
     const rand = rng(9137); let x = 0, z = R * 0.7;
     for (let i = 0; i < 80; i++) { const a = rand() * Math.PI * 2, d = R * (0.58 + rand() * 0.16), px = Math.cos(a) * d, pz = Math.sin(a) * d; if (Math.hypot(px, pz) < 17) continue; if (colliders.some(c2 => Math.hypot(c2.x - px, c2.z - pz) < c2.r + 5)) continue; if (typeof SHAPE !== 'undefined' && SHAPE && typeof edgeR === 'function' && edgeR(a) < d + 6) continue; x = px; z = pz; break; }
+    if (W.depart && depSpot('musee')) ({x, z} = depSpot('musee'));
     const rot = Math.atan2(-x, -z), cs = Math.cos(rot), sn = Math.sin(rot), wp = (lx, lz) => ({x: x + lx * cs + lz * sn, z: z - lx * sn + lz * cs});
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.rotation.y = rot; worldGroup.add(g);
     const add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); return m; };
@@ -17609,7 +17648,7 @@ function startGame(user, save) {
     html: () => {
       const f = feteCur(), c = C();
       let h = __tt`<small>Calendrier (heure de Paris) : 🎃 Halloween du 15 octobre au 5 novembre · 🎄 Noël du 1er décembre au 6 janvier · 🏮 Nouvel An lunaire du 25 janvier au 15 février · 🐣 Pâques du 20 mars au 25 avril · 🏖️ Fête de l’été du 21 juin au 15 juillet.</small>`;
-      if (!f) return h + __tt`<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur les îles principales, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
+      if (!f) return h + __tt`<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur l’Île de départ et les autres îles principales, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
       const F = FETES[f], tk = c.tok[f] || 0;
       h += __tt`<div class="item"><b>${F.ico} C’est ${F.name} !</b><small>Sur les îles principales, un monstre sur dix est déguisé (« ${F.mobIco} ${F.mob} ») : bats-le pour gagner des ${F.tok} ${F.tokIco}. Échange-les auprès de ${F.npc}.</small><b>Tu as ${tk} ${F.tok} ${F.tokIco}</b></div><div class="bgrid">`;
       FSHOP.forEach(it => { const owned = it.once && c.feteTitle[f]; h += `<div class="item" style="gap:4px;padding:8px"><b>${esc(it.id === 'titre' ? __tt`Titre « ${F.title} »` : it.name)}</b><small>${it.cost} ${F.tok} ${F.tokIco}</small>${owned ? __t('<small>✓ Déjà gagné</small>') : __tt`<button class="btn ${tk >= it.cost ? 'green' : 'alt'}" data-act="collection_fbuy" data-k="${it.id}">Échanger</button>`}</div>`; });
@@ -17645,8 +17684,9 @@ function startGame(user, save) {
   }
   function buildFete(f) {
     const rand = rng(strHash('fete' + f + worldId));
-    for (let i = 0; i < 12; i++) { const p = freeSpot(rand, 16, Math.max(17, R - 4), [{x: 0, z: 0, r: 15}]); decoOne(f, p.x, p.z, rand); }
-    const F = FETES[f], p = freeSpot(rand, 15, 19, [{x: 0, z: 0, r: 14}]);
+    const dep = W.depart, near = dep ? [{x: 0, z: 0, r: 15}, {x: 0, z: R - 4, r: 8}].concat(Object.values(DEP_SPOTS).map(([x, z]) => ({x, z, r: 6}))) : [{x: 0, z: 0, r: 15}];
+    for (let i = 0; i < 12; i++) { const p = freeSpot(rand, dep ? R - 12 : 16, Math.max(17, R - 4), near); decoOne(f, p.x, p.z, rand); }
+    const F = FETES[f], p = (dep && depSpot('fete')) || freeSpot(rand, 15, 19, [{x: 0, z: 0, r: 14}]);
     makeNPC(p.x, p.z, F.look, `${F.ico} ${F.npc}`, () => openPanel('collection_fete'), __tt`Parler à ${F.npc} (boutique de ${F.name})`);
   }
   function feteSpawn(e) {
@@ -17839,18 +17879,18 @@ function startGame(user, save) {
     if (!S || !W) return;
     const visit = typeof MP !== 'undefined' && MP.visit;
     if (W.interior === 'chez_moi' && curRoom() === 'salon' && !visit) buildTrophyWall();
-    if (id === 'hub_origine') buildMuseum();
+    if (id === attrIsle('hub_origine')) buildMuseum();
     if (id === 'commerce') {
       const p = freeSpot(rng(5151), 10, Math.max(12, R - 8), [{x: 0, z: 0, r: 8}]);
       makeNPC(p.x, p.z, {skin: 0xf0c8a0, shirt: 0xff6bd5, pants: 0x2f5fa8, hair: 0xffc933}, __t('🃏 Marchande de cartes'), () => openPanel('collection_album'), __tt`Acheter des paquets de cartes (${fmt(PACK_PRICE)} $)`);
     }
-    const f = feteCur(); if (f && W.hub) buildFete(f);
+    const f = feteCur(); if (f && attrHere(id)) buildFete(f);
   });
   HOOK.spawn.push(e => feteSpawn(e));
   HOOK.kill.push(e => feteKill(e));
   HOOK.start.push(() => {
     const f = feteCur(); if (!f) return; const F = FETES[f];
-    setTimeout(() => toast(__tt`${F.ico} C’est ${F.name} ! Décorations sur les îles principales, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
+    setTimeout(() => toast(__tt`${F.ico} C’est ${F.name} ! Décorations sur l’Île de départ et les autres îles principales, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
   });
 
   /* =========================================================
@@ -17859,15 +17899,15 @@ function startGame(user, save) {
   HELP_EXTRA.push(
     __t('<div class="item"><b>🃏 Cartes à collectionner</b><small>/album ou la Marchande de cartes de l’Île du Commerce : un paquet de 5 cartes de monstres coûte 1 500 $. 60 cartes (commune, rare, épique, légendaire). Une rareté ou un univers complet rapporte de l’argent, l’album entier 100 000 $ et un titre. Les doubles se vendent 200 $, ou s’envoient à un ami avec le courrier (/courrier) quand il le permet.</small></div>'),
     __t('<div class="item"><b>🏆 Trophées de la maison</b><small>Titan, Dragon Ancien, mini-boss, boss géants, étages de la Tour, trésors des cartes : chaque grand exploit pose un trophée sur l’étagère du salon de ta maison. Liste avec /trophees (et tes succès avec /succes).</small></div>'),
-    __t('<div class="item"><b>🏛️ Musée d’Arcane</b><small>Sur l’Île de Havrebrume, parle au Conservateur (/musee). 4 ailes : poissons rares, minerais (10 de chaque), œufs de 5 univers et trésors (monture dorée, compagnon doré, Lame du Titan…). Un don quitte ton inventaire. Chaque aile complète : 20 000 $ et un titre.</small></div>'),
-    __t('<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur les îles principales, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>'),
+    __t('<div class="item"><b>🏛️ Musée d’Arcane</b><small>Sur l’Île de départ, parle au Conservateur (/musee). 4 ailes : poissons rares, minerais (10 de chaque), œufs de 5 univers et trésors (monture dorée, compagnon doré, Lame du Titan…). Un don quitte ton inventaire. Chaque aile complète : 20 000 $ et un titre.</small></div>'),
+    __t('<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur l’Île de départ et les autres îles principales, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>'),
     __t('<div class="item"><b>🐾 Combats de compagnons</b><small>/combatcompagnon : ton compagnon contre celui d’un dresseur, tour par tour : attaque, spéciale (×2, puis 1 tour de recharge), défense (le prochain coup fait moitié moins mal) et soin (+30 %, 2 fois). Victoire : 1 000 $ + 100 $ par niveau (10 fois par jour) et de l’expérience.</small></div>'),
     __t('<div class="item"><b>📜 Quiz du Sage</b><small>/quiz : 5 questions par jour sur le jeu. Chaque bonne réponse rapporte 500 $ + 20 $ par niveau, et un sans-faute donne un gros bonus.</small></div>')
   );
   AIDE_EXTRA.push(
     __t('🃏 Cartes (/album) : paquets de 5 cartes à 1 500 $ (aussi chez la Marchande de l’Île du Commerce), 60 cartes, récompenses par rareté, univers et album complet, doubles à 200 $'),
     __t('🏆 Trophées (/trophees) : tes grands exploits exposés sur l’étagère du salon de ta maison'),
-    __t('🏛️ Musée (/musee, Conservateur de Havrebrume) : donne poissons rares, minerais, œufs et trésors ; 20 000 $ et un titre par aile complète'),
+    __t('🏛️ Musée (/musee, Conservateur de l’Île de départ) : donne poissons rares, minerais, œufs et trésors ; 20 000 $ et un titre par aile complète'),
     __t('🎉 Fêtes (/fete) : Halloween, Noël, Nouvel An lunaire, Pâques, été ; monstres déguisés, jetons et boutique spéciale'),
     __t('🐾 Combat de compagnons (/combatcompagnon) : combat tour par tour contre un dresseur, argent (10 victoires par jour) et expérience'),
     __t('📜 Quiz du Sage (/quiz) : 5 questions par jour, argent pour chaque bonne réponse')
@@ -17877,7 +17917,7 @@ function startGame(user, save) {
     [__t('🃏 Album de cartes'), '/album', false], [__t('🏆 Trophées de la maison'), '/trophees', false], [__t('🏛️ Musée'), '/musee', false], [__t('🎉 Fête de saison'), '/fete', false], [__t('🐾 Combat de compagnons'), '/combatcompagnon', false], [__t('📜 Quiz du Sage'), '/quiz', false],
     ['🃏 +100 cartes', '/cartes100', true], [__t('🎄 Forcer Noël'), '/fete noel', true], [__t('🎃 Forcer Halloween'), '/fete halloween', true], [__t('🚫 Aucune fête'), '/fete aucune', true], [__t('📅 Fête selon la date'), '/fete auto', true], [__t('🍬 +50 jetons de fête'), '/jetons50', true], [__t('📜 Refaire le quiz'), '/quizreset', true], [__t('🐾 Gagner le combat'), '/pbgagne', true]
   );
-  TUTO_EXTRA.push({t: __t('🃏 Collections et défis'), d: __t('Achète des paquets de cartes (/album), donne des objets rares au Musée de Havrebrume (/musee), réponds au Quiz du Sage (/quiz) et fais combattre ton compagnon (/combatcompagnon). Tes grands exploits deviennent des trophées dans ton salon !')});
+  TUTO_EXTRA.push({t: __t('🃏 Collections et défis'), d: __t('Achète des paquets de cartes (/album), donne des objets rares au Musée de l’Île de départ (/musee), réponds au Quiz du Sage (/quiz) et fais combattre ton compagnon (/combatcompagnon). Tes grands exploits deviennent des trophées dans ton salon !')});
 
   /* 2.167 : les admins peuvent offrir des cartes à collectionner et des jetons de fête (panneau Donner) */
   GIFT_KINDS.card = {label: __t('🃏 Carte à collectionner'), max: 20, list: () => cards().map(x => [x.k, (ENEMIES[x.k] ? ENEMIES[x.k].name : x.k)]), name: k => '🃏 ' + (ENEMIES[k] ? ENEMIES[k].name : k), give: (k, n) => { const c = C(); c.cards[k] = (c.cards[k] || 0) + n; }};
@@ -19032,7 +19072,7 @@ function startGame(user, save) {
      ========================================================= */
   const SB_TITLES = {origine: __t('Gardien des Origines'), abyssal: __t('Seigneur des Abysses'), sable: __t('Roi des Sables'), celeste: __t('Prince du Ciel'), cosmos: __t('Voyageur des Étoiles'), info: __t('Maître du Code'), arcane: __t('Archimage secret')};
   const sbTitle = u => SB_TITLES[u] || ('Vainqueur secret · ' + (UNIVERSES[u] ? UNIVERSES[u].name : u));
-  const uWorlds = u => { const U = UNIVERSES[u]; if (!U) return []; return [U.hub].concat(U.portals || []).filter(k => WORLDS[k] && !WORLDS[k].interior); };
+  const uWorlds = u => { const U = UNIVERSES[u]; if (!U) return []; return [attrIsle(U.hub)].concat(U.portals || []).filter(k => WORLDS[k] && !WORLDS[k].interior); };
   function sbBossWorld(u) {
     const U = UNIVERSES[u]; if (!U) return null;
     const ws = (U.portals || []).filter(k => WORLDS[k] && WORLDS[k].enemies && WORLDS[k].enemies.length);
@@ -19051,7 +19091,7 @@ function startGame(user, save) {
   const SB = {e: null};
 
   function placeClue(u, i) {
-    const r = rng(strHash('c2pos' + u + i)), p = freeSpot(r, 8, Math.max(10, R - 6), [{x: 0, z: 0, r: 7}]);
+    const r = rng(strHash('c2pos' + u + i)), d0 = W.depart && depSpot('indice'), p = d0 || freeSpot(r, 8, Math.max(10, R - 6), [{x: 0, z: 0, r: 7}]);
     const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); worldGroup.add(g);
     const st = B(0.9, 1.3, 0.7, 0x6a7dbf); st.position.y = 0.65; st.rotation.y = 0.4; g.add(st);
     const gl = glowSprite(0x7fe7ff, 2.6); gl.position.y = 1.2; g.add(gl);
@@ -21634,23 +21674,23 @@ function startGame(user, save) {
   HOOK.world.push(id => {
     const Wd = WORLDS[id]; if (!Wd) return;
     if (id === 'commerce') buildResto();
-    if (Wd.hub) {
+    if (attrHere(id)) {
       const rand = rng(strHash(id + ':eco') || 7), avoid = [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}];
-      const p1 = freeSpot(rand, 8, Math.max(10, R - 9), avoid); avoid.push({x: p1.x, z: p1.z, r: 4});
+      const p1 = (Wd.depart && depSpot('banquier')) || freeSpot(rand, 8, Math.max(10, R - 9), avoid); avoid.push({x: p1.x, z: p1.z, r: 4});
       makeNPC(p1.x, p1.z, {skin: 0xf0c8a0, shirt: 0x1d2340, pants: 0x1d2340, hair: 0x3a2a20, hat: 0x111111}, __t('Banquier'), openBank, __t('Ouvrir la banque (1 % par jour)'));
-      const p2 = freeSpot(rand, 8, Math.max(10, R - 9), avoid);
+      const p2 = (Wd.depart && depSpot('teinturier')) || freeSpot(rand, 8, Math.max(10, R - 9), avoid);
       makeNPC(p2.x, p2.z, {skin: 0xd9a066, shirt: 0x8a3ad8, pants: 0x2f6fd8, hair: 0xe8344a}, 'Teinturier — couleurs', () => openPanel('teintures'), __t('Teindre ton arme et ton armure'));
     }
   });
   HOOK.start.push(() => { try { bankAccrue(); } catch (e) {} });
 
   /* ================= Aide, activités, commandes ================= */
-  HELP_EXTRA.push(item(__t('🏦 Banque'), __t('Dépose ton argent chez le banquier des îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.')));
+  HELP_EXTRA.push(item(__t('🏦 Banque'), __t('Dépose ton argent chez le banquier de l’Île de départ ou des autres îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.')));
   HELP_EXTRA.push(item(__t('🍽️ Restaurant'), __t('Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)')));
   HELP_EXTRA.push(item(__t('🐣 Élevage de montures'), __t('Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)')));
   HELP_EXTRA.push(item(__t('💎 Gemmes'), __t('Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)')));
   HELP_EXTRA.push(item(__t('⛏️ Métier de mineur'), __t('Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)')));
-  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier des îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
+  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier de l’Île de départ ou des autres îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
   AIDE_EXTRA.push(__t('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour'));
   AIDE_EXTRA.push(__t('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce'));
   AIDE_EXTRA.push(__t('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce, avec les pouvoirs des deux'));
@@ -22062,6 +22102,7 @@ function startGame(user, save) {
     if (!W || W.interior) return;
     let c = null;
     if (W.hub) c = pickSpot([[-3.2, 3.4], [3.2, 3.4], [-3.4, -2.6], [3.4, -2.6], [0, 6.5], [-6.5, 1], [6.5, 1]], 1.4);
+    else if (W.depart) c = DEP_SPOTS.pierre_tp;
     else if (W.baseIsle) c = pickSpot([[5, R - 9], [-5, R - 9], [6, R - 13], [-6, R - 13], [9, R - 7]], 1.4);
     else if (W.enemies) c = pickSpot([[3.6, 4.2], [-3.6, 4.2], [4.2, -1.5], [-4.2, -1.5], [0, 7], [6, 3], [-6, 3]], 1.4);
     if (c) runeStone(c[0], c[1]);
@@ -22385,9 +22426,9 @@ function startGame(user, save) {
     else if (LAB.done) el.textContent = __t('🌿 Coffre trouvé !');
   }
   function labArch() {
-    if (!W || !W.hub) return;
+    if (!W || !attrHere()) return;
     const cands = []; for (let k = 0; k < 16; k++) { const a = Math.PI / 2 + 0.9 + k * 0.28, d = Math.min(R - 6, 20 + (k % 3) * 2); cands.push([Math.cos(a) * d, Math.sin(a) * d]); cands.push([Math.cos(Math.PI - a) * d, Math.sin(Math.PI - a) * d]); }
-    const c = pickSpot(cands, 3); if (!c) return;
+    const c = W.depart ? DEP_SPOTS.labyrinthe : pickSpot(cands, 3); if (!c) return;
     const [x, z] = c, g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.rotation.y = Math.atan2(-x, -z); worldGroup.add(g);
     [-1.8, 1.8].forEach(px => { add(B(0.9, 3.4, 0.9, 0x2f7d32), px, 1.7, 0, g); colliders.push({x: x + Math.cos(g.rotation.y) * px, z: z - Math.sin(g.rotation.y) * px, r: 0.7}); });
     add(B(4.5, 0.9, 0.9, 0x2f7d32), 0, 3.6, 0, g);
@@ -22397,7 +22438,7 @@ function startGame(user, save) {
   }
   function goLab(cheat) {
     if (worldId === 'labyrinthe') { if (cheat) { player.pos.set(-0.7, 0, 1.4); log(__t('Te voilà à côté du coffre (admin).'), '#7ee0a1'); } else toast(__t('Tu es déjà dans le labyrinthe !'), '#ffe27a'); return; }
-    LAB.back = W && W.hub ? worldId : 'hub_origine'; LAB.cheat = !!cheat;
+    LAB.back = W && (W.hub || W.depart) ? worldId : 'hub_origine'; LAB.cheat = !!cheat;
     travel('labyrinthe', 'center', __t('Labyrinthe du jour'));
   }
   CMDS['/labyrinthe'] = () => goLab(false);
@@ -22464,11 +22505,11 @@ function startGame(user, save) {
      AIDE, ACTIVITÉS, COMMANDES, TUTO
      ========================================================= */
   HELP_EXTRA.push(
-    __t('<div class="item"><b>🔮 Pierres de téléportation</b><small>Une pierre aux runes bleues brille sur chaque île principale, sur ta Base et dans chaque monde à monstres. Touche E (ou /teleport) : choisis un lieu déjà visité et voyage en un instant pour 100 $ (gratuit vers ta Base).</small></div>'),
+    __t('<div class="item"><b>🔮 Pierres de téléportation</b><small>Une pierre aux runes bleues brille sur chaque île principale, sur l’Île de départ, sur ta Base et dans chaque monde à monstres. Touche E (ou /teleport) : choisis un lieu déjà visité et voyage en un instant pour 100 $ (gratuit vers ta Base).</small></div>'),
     __t('<div class="item"><b>🏴‍☠️ Épaves sous-marines</b><small>Dans chaque monde avec la mer, un vieux bateau a coulé au fond. Plonge (Option/Alt ou ▼), trouve l’épave et ouvre son coffre (E) : beaucoup d’argent, un poisson rare, parfois un œuf. Un coffre par monde et par jour.</small></div>'),
     __t('<div class="item"><b>🏛️ Temple des Énigmes</b><small>Va au temple (bateau ou /temple). Lis les runes sur le mur et marche sur les grandes dalles ☀️🌙⭐🔥 dans le bon ordre. Ensuite, règle les 3 leviers comme les symboles au-dessus de la porte dorée. Le coffre t’attend derrière ! Une nouvelle énigme chaque jour.</small></div>'),
     __t('<div class="item"><b>🧭 Flèche de quête</b><small>Une flèche dorée au-dessus de ta tête montre ton objectif : le X de ta carte au trésor, ou le monstre le plus proche de tes quêtes. /fleche pour la cacher ou la remontrer.</small></div>'),
-    __t('<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur une île principale (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>')
+    __t('<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur l’Île de départ ou une autre île principale (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>')
   );
   AIDE_EXTRA.push(
     __t('🔮 Téléportation (/teleport) : voyage vers un lieu déjà visité, 100 $ (gratuit vers la Base)'),
@@ -22814,7 +22855,7 @@ function startGame(user, save) {
      11. DIRIGEABLE
      ========================================================= */
   const AIR_PRICE = 50000, AIR = {busy: false};
-  const hubs = () => Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub).filter(id => WORLDS[id]);
+  const hubs = () => ['ile_depart'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter(id => WORLDS[id]); /* l’Île de départ en premier (ses attractions) */
   PANELS.explo2_air = {
     title: () => __t('🎈 Dirigeable'),
     html: () => {
@@ -22868,8 +22909,8 @@ function startGame(user, save) {
   }
   /* le dirigeable garé sur les îles principales (si tu l'as) */
   HOOK.world.push(() => {
-    if (!S || !W || !W.hub || !X().air) return;
-    const c = [[-9, R - 9], [9, R - 9], [-12, R - 14], [12, R - 14], [-7, R - 13]].find(([x, z]) => clearAt(x, z, 2));
+    if (!S || !W || !(W.hub || W.depart) || !X().air) return;
+    const c = W.depart ? DEP_SPOTS.dirigeable : [[-9, R - 9], [9, R - 9], [-12, R - 14], [12, R - 14], [-7, R - 13]].find(([x, z]) => clearAt(x, z, 2));
     if (!c) return;
     const [x, z] = c, y = hAt(x, z), g = new THREE.Group(); g.position.set(x, y + 5, z); worldGroup.add(g);
     const env = add(SPH(1.6, 0xff8a8a), 0, 1.4, 0, g); env.scale.set(1.9, 0.9, 0.9);
@@ -22893,7 +22934,7 @@ function startGame(user, save) {
     Object.keys(UNIVERSES).forEach(u => {
       const hub = UNIVERSES[u].hub; if (!WORLDS[hub]) return;
       const h = strHash('journal:' + hub);
-      [0, 5].forEach((off, i) => JL.push({k: hub + ':' + i, w: hub, n: JNAMES[(h + off) % JNAMES.length], uni: u, i}));
+      [0, 5].forEach((off, i) => JL.push({k: hub + ':' + i, w: attrIsle(hub), n: JNAMES[(h + off) % JNAMES.length], uni: u, i}));
     });
     JSPEC.forEach(([k, w, nm]) => JL.push({k, w, n: nm, uni: 'origine', spec: true}));
     return JL;
@@ -22916,6 +22957,7 @@ function startGame(user, save) {
     pend.forEach(([p, x, z, y]) => jMarker(p, x, z, y + hAt(x, z)));
     if (!W || W.interior) return;
     jList().filter(p => !p.spec && p.w === id).forEach(p => {
+      const d0 = W.depart && depSpot('lieu' + p.i); if (d0) { jMarker(p, d0.x, d0.z, 0); return; }
       const h = strHash('jpos:' + p.k);
       for (let t = 0; t < 14; t++) {
         const a = ((h % 628) / 100) + t * 0.9 + p.i * 3.1, rr = R * (0.5 + ((h >> 4) % 30) / 100) - (t % 3) * 2;
@@ -22945,7 +22987,7 @@ function startGame(user, save) {
     title: () => __t('📖 Journal d’explorateur'),
     html: () => {
       const L = jList(), o = X(), n = L.filter(p => o.j[p.k]).length, next = (Math.floor(n / 10) + 1) * 10;
-      let h = __tt`<small>Trouve les lieux remarquables (un panneau avec une lumière dorée) sur les îles principales et dans les mondes spéciaux. Approche-toi pour les noter. <b>${n}/${L.length}</b> lieux trouvés.${next <= L.length ? __tt` Prochaine récompense à ${next} lieux : ${fmt(5000 * next / 10)} $.` : ''}</small>`;
+      let h = __tt`<small>Trouve les lieux remarquables (un panneau avec une lumière dorée) sur l’Île de départ, les autres îles principales et dans les mondes spéciaux. Approche-toi pour les noter. <b>${n}/${L.length}</b> lieux trouvés.${next <= L.length ? __tt` Prochaine récompense à ${next} lieux : ${fmt(5000 * next / 10)} $.` : ''}</small>`;
       const groups = {};
       L.forEach(p => { const u = p.spec ? __t('Mondes spéciaux') : UNIVERSES[p.uni] ? UNIVERSES[p.uni].name : p.uni; (groups[u] = groups[u] || []).push(p); });
       Object.keys(groups).forEach(u => {
@@ -23044,7 +23086,7 @@ function startGame(user, save) {
     __t('<div class="item"><b>🏝️ Île mystère du jour</b><small>Prends le bateau ou tape /ilemystere : chaque jour une île différente (prairie, désert rose, glacier, bonbons…), avec des monstres d’un univers au hasard à ton niveau. Trouve le coffre caché (une fois par jour) : beaucoup d’argent, de l’XP, parfois un œuf.</small></div>'),
     __t('<div class="item"><b>🔱 Ville engloutie</b><small>Bateau ou /villeengloutie (mets ta combinaison de plongée). Colonnes, ruines et coraux lumineux… Allume les 3 lanternes de corail (E) pour ouvrir la porte du dôme, puis ouvre le trésor englouti. Attention aux monstres marins !</small></div>'),
     __t('<div class="item"><b>🎈 Dirigeable</b><small>Achète ton dirigeable pour 50 000 $ (/dirigeable). Ensuite, vole gratuitement vers n’importe quelle île principale en quelques secondes. Il t’attend aussi garé sur chaque île principale.</small></div>'),
-    __t('<div class="item"><b>📖 Journal d’explorateur</b><small>Des panneaux avec une lumière dorée sont cachés sur les îles principales et dans les mondes spéciaux. Approche-toi : le lieu s’écrit dans ton journal (/journal). Tous les 10 lieux, tu gagnes de l’argent.</small></div>'),
+    __t('<div class="item"><b>📖 Journal d’explorateur</b><small>Des panneaux avec une lumière dorée sont cachés sur l’Île de départ, les autres îles principales et dans les mondes spéciaux. Approche-toi : le lieu s’écrit dans ton journal (/journal). Tous les 10 lieux, tu gagnes de l’argent.</small></div>'),
     __t('<div class="item"><b>⚡ Météo extrême</b><small>De temps en temps, un monde a une météo extrême pendant 8 minutes : 🌪️ tornade (or ×2), 🌌 aurore boréale (XP +50 %), 🌠 pluie d’étoiles (or et XP +25 %), 🏜️ tempête de sable (or +50 %). Un message te prévient. /meteoextreme pour savoir.</small></div>'),
     __t('<div class="item"><b>⛰️ Montagne géante</b><small>Bateau ou /montagne. Touche le panneau Départ, puis saute de plateforme en plateforme autour de la montagne jusqu’au sommet. Si tu tombes, tu reviens au dernier drapeau rouge. Au sommet : coffre et record de temps. Pas de vol ici !</small></div>')
   );
@@ -23286,8 +23328,8 @@ function startGame(user, save) {
   HOOK.world.push(id => {
     if (!S || !W) return;
     const visit = typeof MP !== 'undefined' && MP.visit;
-    if ((W.baseIsle && !visit) || id === 'hub_origine') {
-      const p = spotOn('miroir', W.baseIsle ? 12 : 17, R - 8, 2.2);
+    if ((W.baseIsle && !visit) || id === attrIsle('hub_origine')) {
+      const p = (W.depart && depSpot('miroir')) || spotOn('miroir', W.baseIsle ? 12 : 17, R - 8, 2.2);
       if (p) mirrorObj(p.x, p.z, __t('Miroir magique'), () => goMirror());
     }
   });
@@ -23501,7 +23543,7 @@ function startGame(user, save) {
     addLabel(add(new THREE.Group(), 0, 0, R - 13), 3, __t('⏳ Il y a 1000 ans'), 'portal');
     const q = tq(); if ((q.q === 4 && !q.dr) || q.q >= 5) dragonSpawn();
   };
-  /* le vieux portail de pierre à Havrebrume */
+  /* le vieux portail de pierre sur l’Île de départ */
   const TP = {ask: false};
   PANELS.explo3_temps = {
     title: () => __t('⏳ Portail du temps'),
@@ -23529,8 +23571,8 @@ function startGame(user, save) {
     travel('explo3_passe', 'dock', __t('Le portail t’emmène 1000 ans en arrière…'), after, 'portal');
   }
   HOOK.world.push(id => {
-    if (id !== 'hub_origine' || !W) return;
-    const p = spotOn('temps', 17, R - 7, 2.8); if (!p) return;
+    if (id !== attrIsle('hub_origine') || !W) return;
+    const p = (W.depart && depSpot('temps')) || spotOn('temps', 17, R - 7, 2.8); if (!p) return;
     const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); faceCenter(g, p.x, p.z); worldGroup.add(g);
     const st = lambert(0x8a8478), moss = lambert(0x5f8a4a);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 4, 0.9), st), -1.6, 2, 0, g); add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 4, 0.9), st), 1.6, 2, 0, g);
@@ -23566,10 +23608,13 @@ function startGame(user, save) {
   /* =========================================================
      3. MONTGOLFIÈRE (vol lent au-dessus de l'archipel)
      ========================================================= */
-  WORLDS.explo3_ciel = {name: __t('Ciel de l’archipel'), uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 80, req: 1, sub: __t('En montgolfière au-dessus des îles')};
+  WORLDS.explo3_ciel = {name: __t('Ciel de l’archipel'), uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, sub: __t('En montgolfière au-dessus des îles')};
   THEMES.explo3_ciel = {ground: 0x2f8fd0, sand: 0x3aa0dc, sea: 0x3aa8e6, sky: 0xbfe6ff};
   const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 58, PAD_TOP = 1.1;
-  const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false};
+  const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false, isles: [], warnT: 0};
+  /* 2.176 : la montgolfière emmène sur les autres îles : on atterrit sur l'île de son choix */
+  const ISLE_TOP = 1.4;
+  const isleOk = id => { const w = WORLDS[id]; return !!w && (S.level >= (w.req || 1) || (S.unlockedCosmos && id === 'hub_cosmos')); };
   const balGot = i => { const b = X().bal; return b.day === today() && (b.got || []).includes(i); };
   function balloonModel(scale) {
     const g = new THREE.Group();
@@ -23585,22 +23630,23 @@ function startGame(user, save) {
     return {g, fl};
   }
   WORLD_BUILDERS.explo3_ciel = rand => {
-    BAL.chests = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
+    BAL.chests = []; BAL.isles = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
     /* plateforme de départ au centre */
     add(CYL(7, 8, 1.2, 0x7cc45a, 20), 0, 0.5, 0); add(CYL(4.2, 4.2, 0.25, 0xa0773f, 16), 0, PAD_TOP, 0);
     colliders.push({x: 0, z: 0, r: 4.2, top: PAD_TOP});
     addLabel(add(new THREE.Group(), 0, 0, 0), 2.2, __t('🎈 Plateforme : descends ici pour atterrir'), 'portal');
     /* les îles de l'archipel, vues d'en haut */
-    const hubIds = Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub).filter(id => WORLDS[id]).slice(0, 12);
+    const hubIds = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i);
     const trunk = lambert(0x7a5232);
     hubIds.forEach((id, i) => {
       const w = WORLDS[id], T = THEMES[w.theme] || THEMES.prairie || {ground: 0x7ccf5a, sand: 0xf2dc94};
-      const a = i / hubIds.length * Math.PI * 2 + 0.4, d = 34 + (i % 3) * 13, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 6 + (i % 2) * 2.5;
+      const inner = Math.min(9, hubIds.length), ring = i < inner ? 0 : 1, n = ring ? hubIds.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 6 + (i % 2) * 2.5;
       add(CYL(r + 2.4, r + 3.2, 0.6, T.sand || 0xf2dc94, 18), x, 0.2, z); add(CYL(r, r + 1.5, 1.5, T.ground || 0x7ccf5a, 18), x, 0.6, z);
       const leaf = lambert(new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, 0, -0.12).getHex());
       for (let k = 0; k < 4; k++) { const tx = x + Math.cos(k * 1.7 + i) * r * 0.55, tz = z + Math.sin(k * 1.7 + i) * r * 0.55; add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 5), trunk), tx, 2, tz); add(new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), leaf), tx, 3.6, tz); }
-      colliders.push({x, z, r: r + 1, top: 1.4});
-      addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name), 'portal');
+      colliders.push({x, z, r: r + 1, top: ISLE_TOP});
+      BAL.isles.push({id, x, z, r: r + 1});
+      addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name) + '<br><span style="font-size:11px">' + (isleOk(id) ? __t('Descends dessus pour y aller') : __t('🔒 niveau ') + (w.req || 1)) + '</span>', 'portal');
     });
     /* nuages qui dérivent */
     const cm = lambert(0xffffff, 0x8890a0);
@@ -23636,6 +23682,12 @@ function startGame(user, save) {
     toast(__t('🎈 La montgolfière atterrit en douceur'), '#9fdcff');
     goBack(__t('La montgolfière atterrit…'));
   }
+  function balLandOn(id) {
+    if (BAL.landing) return;
+    BAL.landing = true; BAL.on = false; bottomHud('explo3_balHud', null); closePanel();
+    const w = WORLDS[id]; toast(__tt`🎈 La montgolfière se pose sur ${w.name}`, '#9fdcff'); sfx('portal');
+    travel(id, 'center', `🎈 ${w.name}`, null, 'air');
+  }
   function balTick(dt) {
     if (worldId !== 'explo3_ciel') { if (BAL.on) { BAL.on = false; bottomHud('explo3_balHud', null); } return; }
     if (BAL.landing) { player.jy = BAL.alt; player.vy = 0; return; }
@@ -23654,14 +23706,20 @@ function startGame(user, save) {
     for (const c of BAL.chests) { if (c.g.userData.open) continue; if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 3.4 && Math.abs(BAL.alt - c.g.position.y) < 3.2) balChest(c); }
     { const bu = document.getElementById('bUp'), bd = document.getElementById('bDown'); if (bu && bu.style.display !== 'block') bu.style.display = 'block'; if (bd && bd.style.display !== 'block') bd.style.display = 'block'; }
     if (BAL.t > 3 && Math.hypot(player.pos.x, player.pos.z) < 4 && BAL.alt <= PAD_TOP + BAL_MIN + 0.3) { balLand(); return; }
+    BAL.warnT -= dt;
+    if (BAL.t > 3) for (const is of BAL.isles) {
+      if (Math.hypot(player.pos.x - is.x, player.pos.z - is.z) > is.r || BAL.alt > ISLE_TOP + BAL_MIN + 0.4) continue;
+      if (!isleOk(is.id)) { if (BAL.warnT <= 0) { BAL.warnT = 3; toast(__tt`🔒 ${WORLDS[is.id].name} : niveau ${WORLDS[is.id].req} requis`, '#ff9a8b'); } BAL.alt += 3; break; }
+      balLandOn(is.id); return;
+    }
     BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0;
     const left = BAL_N - BAL.chests.filter(c => c.g.userData.open).length, keysTxt = IS_TOUCH ? '▲ ▼' : 'Maj / Alt';
-    bottomHud('explo3_balHud', __tt`🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · atterris sur la plateforme`);
+    bottomHud('explo3_balHud', __tt`🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · descends sur une île pour y aller`);
   }
   HOOK.speed.push(() => (worldId === 'explo3_ciel' ? 0.55 : 1));
   function balBoard() {
     if (worldId === 'explo3_ciel') { openPanel('explo3_bal'); return; }
-    if (!W || !(W.hub || W.baseIsle)) { toast(__t('🎈 La montgolfière t’attend sur les îles principales et sur ta Base, près du port.'), '#9fdcff'); return; }
+    if (!W || !(attrHere() || W.baseIsle)) { toast(__t('🎈 La montgolfière t’attend sur l’Île de départ, les autres îles principales et ta Base, près du port.'), '#9fdcff'); return; }
     if (player.dying || (typeof voyage !== 'undefined' && voyage)) { toast(__t('Pas maintenant !'), '#ff9a8b'); return; }
     if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { toast(__t('🌪️ Impossible de décoller dans la tornade !'), '#ff9a8b'); return; }
     saveRet(); BAL.alt = PAD_TOP + 3; BAL.t = 0;
@@ -23673,18 +23731,18 @@ function startGame(user, save) {
     html: () => {
       const b = X().bal, n = b.day === today() ? (b.got || []).length : 0;
       let h = __tt`<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de l’archipel. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : __t('Maj')} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
-      if (worldId === 'explo3_ciel') h += __t('<div class="item"><b>Atterrir</b><small>Descends tout en bas sur la plateforme du centre, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>');
-      else if (W && (W.hub || W.baseIsle)) h += __t('<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>');
-      else h += __t('<div class="item"><b>Où la trouver ?</b><small>Sur les îles principales et sur ta Base, près du port.</small></div>');
+      if (worldId === 'explo3_ciel') h += __t('<div class="item"><b>Atterrir</b><small>Descends sur une île pour y aller (il faut le bon niveau), descends sur la plateforme du centre pour revenir d’où tu viens, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>');
+      else if (W && (attrHere() || W.baseIsle)) h += __t('<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>');
+      else h += __t('<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port.</small></div>');
       return h;
     }
   };
   ACTS.explo3_balland = () => balLand();
   ACTS.explo3_balgo = () => { closePanel(); balBoard(); };
   HOOK.world.push(id => {
-    if (!S || !W || OWN.has(id) || !(W.hub || W.baseIsle)) return;
+    if (!S || !W || OWN.has(id) || !(attrHere(id) || W.baseIsle)) return;
     if (W.baseIsle && typeof MP !== 'undefined' && MP.visit) return;
-    let c = [[-14, R - 10], [14, R - 10], [-17, R - 16], [17, R - 16], [-10, R - 18], [10, R - 18]].find(([x, z]) => Math.hypot(x, z) < edge(x, z) - 3 && clearAt(x, z, 2.6));
+    let c = W.depart ? DEP_SPOTS.ballon : [[-14, R - 10], [14, R - 10], [-17, R - 16], [17, R - 16], [-10, R - 18], [10, R - 18]].find(([x, z]) => Math.hypot(x, z) < edge(x, z) - 3 && clearAt(x, z, 2.6));
     if (!c) { const p = spotOn('ballon', 14, R - 7, 2.6); if (p) c = [p.x, p.z]; }
     if (!c) return;
     const [x, z] = c, y = hAt(x, z), m = balloonModel(0.9); m.g.position.set(x, y + 0.3, z); worldGroup.add(m.g);
@@ -23693,7 +23751,7 @@ function startGame(user, save) {
     colliders.push({x, z, r: 1.3});
     interactables.push({pos: V3(x, 0, z), r: 2.8, label: __t('Monter dans la montgolfière (E)'), action: balBoard});
   });
-  CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (W.hub || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
+  CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
   CMDS['/montgolfiereok'] = () => {
     if (!admin()) return;
     const o = X(); o.bal = {day: today(), got: [], n: o.bal.n || 0}; persist();
@@ -23767,8 +23825,8 @@ function startGame(user, save) {
     saveRet(); travel('explo3_grotte', 'dock', __t('Tu descends dans les grottes…'), after, 'portal');
   }
   HOOK.world.push(id => {
-    if (!W || !W.hub || OWN.has(id)) return;
-    const p = spotOn('grotte', 17, R - 6, 3.2); if (!p) return;
+    if (!W || !attrHere(id) || OWN.has(id)) return;
+    const p = (W.depart && depSpot('grottes')) || spotOn('grotte', 17, R - 6, 3.2); if (!p) return;
     const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); faceCenter(g, p.x, p.z); worldGroup.add(g);
     const mound = add(new THREE.Mesh(new THREE.DodecahedronGeometry(3, 0), lambert(0x7a7268)), 0, 1.2, -0.6, g); mound.scale.set(1.3, 0.95, 1.0);
     add(new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), new THREE.MeshBasicMaterial({color: 0x050505})), 0, 1.2, 2.25, g);
@@ -23804,21 +23862,21 @@ function startGame(user, save) {
   HOOK.xp.push(e => (e && e.explo3 && !e.explo3boss && RW[e.explo3] ? RW[e.explo3][1] : 1));
   HOOK.tick.push(dt => { if (!S || !W) return; const d = dt || 0.016; mobTick(d); balTick(d); caveTick(d); });
 
-  ACT_INFO['/miroir'] = ['aventure', __t('🪞 Monde miroir'), __t('Un miroir magique (sur ta Base et à Havrebrume) t’emmène dans une copie de ta Base, aux couleurs inversées et en pleine nuit. Monstres plus forts, mais plus d’or, et 4 coffres rares par jour.')];
-  ACT_INFO['/voyagetemps'] = ['aventure', __t('⏳ Voyage dans le temps'), __t('Le vieux portail de Havrebrume t’emmène 1000 ans en arrière : château, chevaliers, quête en 5 étapes et Dragon ancien. Premier voyage 20 000 $, ensuite gratuit.')];
-  ACT_INFO['/montgolfiere'] = ['aventure', __t('🎈 Montgolfière'), __t('Monte dans la montgolfière (îles principales et Base) et vole doucement au-dessus de l’archipel. Attrape les coffres cachés dans les nuages (nouveaux chaque jour).')];
-  ACT_INFO['/grottes'] = ['aventure', __t('🔦 Grottes obscures'), __t('Une entrée de grotte sur chaque île principale. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.')];
+  ACT_INFO['/miroir'] = ['aventure', __t('🪞 Monde miroir'), __t('Un miroir magique (sur ta Base et sur l’Île de départ) t’emmène dans une copie de ta Base, aux couleurs inversées et en pleine nuit. Monstres plus forts, mais plus d’or, et 4 coffres rares par jour.')];
+  ACT_INFO['/voyagetemps'] = ['aventure', __t('⏳ Voyage dans le temps'), __t('Le vieux portail de l’Île de départ t’emmène 1000 ans en arrière : château, chevaliers, quête en 5 étapes et Dragon ancien. Premier voyage 20 000 $, ensuite gratuit.')];
+  ACT_INFO['/montgolfiere'] = ['aventure', __t('🎈 Montgolfière'), __t('Monte dans la montgolfière (Île de départ, autres îles principales et Base) et vole doucement au-dessus de l’archipel. Descends sur une île pour y aller, et attrape les coffres cachés dans les nuages (nouveaux chaque jour).')];
+  ACT_INFO['/grottes'] = ['aventure', __t('🔦 Grottes obscures'), __t('Une entrée de grotte sur l’Île de départ et sur chaque autre île principale. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.')];
   ACTIVITIES.push([__t('🪞 Monde miroir'), '/miroir'], [__t('⏳ Voyage dans le temps'), '/voyagetemps'], [__t('🎈 Montgolfière'), '/montgolfiere'], [__t('🔦 Grottes obscures'), '/grottes']);
   HELP_EXTRA.push(
-    __t('<div class="item"><b>🪞 Monde miroir</b><small>Touche le miroir magique sur ta Base ou à Havrebrume (ou tape /miroir). Tu arrives dans une copie de ta Base : couleurs inversées, nuit éternelle. Les monstres du miroir sont 50 % plus forts mais donnent 2 fois plus d’or. 4 coffres rares à trouver, une fois par jour chacun. Pour revenir, reprends le miroir près du port.</small></div>'),
-    __t('<div class="item"><b>⏳ Voyage dans le temps</b><small>À Havrebrume, touche le vieux portail de pierre (ou /voyagetemps). Le premier voyage coûte 20 000 $ (on te demande de confirmer), ensuite c’est gratuit. Il y a 1000 ans : château, village de bois, chevaliers, monstres anciens plus forts. Parle aux habitants pour suivre la quête en 5 étapes et bats le Dragon ancien. Récompense : l’Épée du roi Arthème et l’armure du chevalier ancien, uniques ! Retour par le portail au sud.</small></div>'),
-    __t('<div class="item"><b>🎈 Montgolfière</b><small>Sur les îles principales et sur ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pour descendre, pose-toi sur la plateforme du centre.</small></div>'),
-    __t('<div class="item"><b>🔦 Grottes obscures</b><small>Chaque île principale a une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>')
+    __t('<div class="item"><b>🪞 Monde miroir</b><small>Touche le miroir magique sur ta Base ou sur l’Île de départ (ou tape /miroir). Tu arrives dans une copie de ta Base : couleurs inversées, nuit éternelle. Les monstres du miroir sont 50 % plus forts mais donnent 2 fois plus d’or. 4 coffres rares à trouver, une fois par jour chacun. Pour revenir, reprends le miroir près du port.</small></div>'),
+    __t('<div class="item"><b>⏳ Voyage dans le temps</b><small>Sur l’Île de départ, touche le vieux portail de pierre (ou /voyagetemps). Le premier voyage coûte 20 000 $ (on te demande de confirmer), ensuite c’est gratuit. Il y a 1000 ans : château, village de bois, chevaliers, monstres anciens plus forts. Parle aux habitants pour suivre la quête en 5 étapes et bats le Dragon ancien. Récompense : l’Épée du roi Arthème et l’armure du chevalier ancien, uniques ! Retour par le portail au sud.</small></div>'),
+    __t('<div class="item"><b>🎈 Montgolfière</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pose-toi sur une île pour y aller (il faut le bon niveau), ou sur la plateforme du centre pour revenir d’où tu viens.</small></div>'),
+    __t('<div class="item"><b>🔦 Grottes obscures</b><small>L’Île de départ et chaque autre île principale ont une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>')
   );
   AIDE_EXTRA.push(
     __t('🪞 Monde miroir (/miroir) : ta Base à l’envers, la nuit, monstres plus forts et 4 coffres rares par jour'),
     __t('⏳ Voyage dans le temps (/voyagetemps) : 1000 ans en arrière, quête en 5 étapes, Dragon ancien (1er voyage 20 000 $)'),
-    __t('🎈 Montgolfière (/montgolfiere) : vole au-dessus de l’archipel et attrape les coffres des nuages'),
+    __t('🎈 Montgolfière (/montgolfiere) : vole au-dessus de l’archipel, descends sur une île pour y aller et attrape les coffres des nuages'),
     __t('🔦 Grottes obscures (/grottes) : torche, minerais lumineux et chauves-souris')
   );
   CMD_EXTRA.push(
@@ -23829,7 +23887,7 @@ function startGame(user, save) {
     [__t('Montgolfière : coffres remplis + décoller (test)'), '/montgolfiereok', true],
     [__t('Grottes : aller à un minerai (test)'), '/grottesok', true]
   );
-  TUTO_EXTRA.push({t: __t('🎈 Montgolfière et grottes'), d: __t('Près du port des îles principales, une montgolfière t’attend pour voler au-dessus des îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !')});
+  TUTO_EXTRA.push({t: __t('🎈 Montgolfière et grottes'), d: __t('Près du port de l’Île de départ et des autres îles principales, une montgolfière t’attend pour voler jusqu’aux autres îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !')});
   ACH.push(
     {id: 'explo3_temps', name: __t('Voyageur du temps'), what: __t('étapes de la quête d’il y a 1000 ans'), t: [1, 3, 5], title: __t('Héros d’autrefois'), get: () => (S && S.explo3 && S.explo3.tq ? S.explo3.tq.q || 0 : 0)},
     {id: 'explo3_coffres', name: __t('Chasseur de coffres'), what: __t('coffres du miroir et des nuages'), t: [1, 15, 60], title: __t('Pilleur de nuages'), get: () => (S && S.explo3 ? ((S.explo3.mir && S.explo3.mir.n) || 0) + ((S.explo3.bal && S.explo3.bal.n) || 0) : 0)}
@@ -25357,8 +25415,8 @@ function startGame(user, save) {
   /* chaque étape : d = dialogue montré quand l’étape commence, o = objectif */
   const CHAPTERS = [
     {name: __t('Le cristal perdu'), steps: [
-      {d: [[SAGE, __t('Jeune aventurier, une chose terrible est arrivée : le <b>Cristal de Lumière</b> a disparu !')], [SAGE, __t('Sans lui, les îles perdent leur lumière, petit à petit…')], [SAGE, __t('Prends le bateau ou le portail et va sur <b>Havrebrume</b>.')]], o: {t: 'aller', w: 'hub_origine'}},
-      {d: [[SAGE, __t('Sur Havrebrume, cherche <b>Lina l’exploratrice</b>. Elle connaît tous les chemins.')]], o: {t: 'parler', npc: 'lina', w: 'hub_origine'}},
+      {d: [[SAGE, __t('Jeune aventurier, une chose terrible est arrivée : le <b>Cristal de Lumière</b> a disparu !')], [SAGE, __t('Sans lui, les îles perdent leur lumière, petit à petit…')], [SAGE, __t('Rejoins-moi sur l’<b>Île de départ</b> (le bateau t’y emmène si tu es ailleurs).')]], o: {t: 'aller', w: 'ile_depart'}},
+      {d: [[SAGE, __t('Sur l’Île de départ, cherche <b>Lina l’exploratrice</b>, le long de l’allée du port. Elle connaît tous les chemins.')]], o: {t: 'parler', npc: 'lina', w: 'ile_depart'}},
       {d: [[LINA, __t('Oh, toi aussi tu cherches le cristal ? Super, on fait équipe !')], [LINA, __t('J’ai vu une lueur bizarre dans les <b>Plaines Dorées</b>. Allons voir !')]], o: {t: 'aller', w: 'plaines'}},
       {d: [[LINA, __t('Regarde ces slimes… ils sont tout agités, comme si quelque chose leur faisait peur.')], [LINA, __t('Calme-les : bats <b>5 Slimes</b> !')]], o: {t: 'battre', k: 'slime', w: 'plaines', n: 5}},
       {d: [[LINA, __t('Là-bas, ça brille ! Ramasse vite cet <b>éclat de cristal</b>.')]], o: {t: 'trouver', w: 'plaines', item: __t('💎 Éclat de cristal')}}
@@ -25401,7 +25459,7 @@ function startGame(user, save) {
       {d: [[__t('🚀 Astra'), __t('Accroche-toi, on décolle pour la <b>Lune de Cendre</b> !')]], o: {t: 'aller', w: 'lune'}},
       {d: [[__t('🚀 Astra'), __t('Les crabes de cratère protègent le signal. Bats-en <b>12</b> !')]], o: {t: 'battre', k: 'crabe', w: 'lune', n: 12}},
       {d: [[__t('🚀 Astra'), __t('Le signal vient d’ici : un <b>fragment d’étoile</b> ! Ramasse-le.')]], o: {t: 'trouver', w: 'lune', item: __t('⭐ Fragment d’étoile')}},
-      {d: [[__t('🚀 Astra'), __t('Retourne voir Lina à <b>Havrebrume</b>, elle saura quoi en faire.')]], o: {t: 'parler', npc: 'lina', w: 'hub_origine'}}
+      {d: [[__t('🚀 Astra'), __t('Retourne voir Lina sur l’<b>Île de départ</b>, elle saura quoi en faire.')]], o: {t: 'parler', npc: 'lina', w: 'ile_depart'}}
     ], fin: [[LINA, __t('Avec les éclats et le fragment d’étoile, on voit enfin où est le Cristal…')], [LINA, __t('Tout là-haut, sur l’<b>Île Céleste</b>. C’est la dernière étape !')]]},
     {name: __t('La lumière retrouvée'), steps: [
       {d: [[LINA, __t('C’est le grand moment. Monte jusqu’à l’<b>Île Céleste</b> !')]], o: {t: 'aller', w: 'hub_celeste'}},
@@ -25478,7 +25536,7 @@ function startGame(user, save) {
   }
   function placeNpc(id) {
     if (HERE.npcs[id]) return;
-    const p = freePlace(worldId + ':' + id, 6, Math.min(16, R * 0.45));
+    const p = (W.depart && depSpot(id)) || freePlace(worldId + ':' + id, 6, Math.min(16, R * 0.45));
     makeNPC(p.x, p.z, NPCS[id].c, NPCS[id].name, () => npcTalk(id), __t('Parler à ') + NPCS[id].name.replace(/^\S+ /, ''));
     HERE.npcs[id] = 1;
   }
@@ -25502,7 +25560,7 @@ function startGame(user, save) {
     if (!S || !W) return;
     if (HERE.wg !== worldGroup) { HERE.wg = worldGroup; HERE.npcs = {}; HERE.item = null; }
     try {
-      if (worldId === 'hub_origine') placeNpc('lina');
+      if (worldId === attrIsle('hub_origine')) placeNpc('lina');
       const H = hs(), C = chapter();
       if (!C || !gateOk()) return;
       C.steps.forEach((st, i) => { if (i >= H.step && st.o.t === 'parler' && st.o.w === worldId) placeNpc(st.o.npc); });
@@ -25672,8 +25730,8 @@ function startGame(user, save) {
     if (panelOpen === 'reputation') renderPanel();
   };
   function envoy() {
-    const u = W.uni; if (!UNIVERSES[u] || UNIVERSES[u].hub !== worldId) return;
-    const p = freePlace(worldId + ':messager', 7, Math.min(18, R * 0.5));
+    const u = W.uni; if (!UNIVERSES[u] || attrIsle(UNIVERSES[u].hub) !== worldId) return;
+    const p = (W.depart && depSpot('messager')) || freePlace(worldId + ':messager', 7, Math.min(18, R * 0.5));
     makeNPC(p.x, p.z, {skin: 0xf2c49b, shirt: 0xffc933, pants: 0x5a3a9a, hair: 0x3a2a20, hat: 0x5a3a9a}, __t('📯 Messager de l’') + uName(u), () => { repSel = u; openPanel('reputation'); }, __t('Parler au messager (réputation)'));
   }
 
@@ -25697,7 +25755,7 @@ function startGame(user, save) {
   HOOK.world.push(id => {
     if (!S || !W) return;
     placeHere();
-    if (W.hub) { try { envoy(); } catch (e) { console.warn('reputation', e); } }
+    if (attrHere(id)) { try { envoy(); } catch (e) { console.warn('reputation', e); } }
     checkNow();
     void id;
   });
@@ -25708,16 +25766,16 @@ function startGame(user, save) {
   });
   HOOK.start.push(() => { HERE.wg = null; setTimeout(() => { if (S) { placeHere(); checkNow(); } }, 1500); });
 
-  ACT_INFO['/histoire'] = ['aventure', __t('📖 Histoire en chapitres'), __t('Une grande aventure en 8 chapitres avec Lina l’exploratrice : retrouve le Cristal de Lumière volé par l’ombre. Commence en parlant à Lina sur Havrebrume.')];
+  ACT_INFO['/histoire'] = ['aventure', __t('📖 Histoire en chapitres'), __t('Une grande aventure en 8 chapitres avec Lina l’exploratrice : retrouve le Cristal de Lumière volé par l’ombre. Commence en parlant à Lina sur l’Île de départ.')];
   ACT_INFO['/reputation'] = ['aventure', __t('🤝 Réputation des univers'), __t('Bats des monstres et fais les 2 missions du jour de chaque univers pour devenir Ami, Héros puis Légende : coffres, titres et œufs dorés.')];
-  HELP_EXTRA.push(__t('<div class="item"><b>📖 Histoire en chapitres (/histoire)</b><small>8 chapitres à travers les univers avec Lina l’exploratrice (sur Havrebrume). Chaque étape : aller sur une île, parler à quelqu’un, battre des monstres, trouver un objet qui brille ou monter de niveau. Le chapitre N demande le niveau N × 8 − 7. Récompenses : argent, expérience, et aux chapitres 4 et 8 un titre et un œuf doré.</small></div>'));
-  HELP_EXTRA.push(__t('<div class="item"><b>🤝 Réputation des univers (/reputation)</b><small>Chaque univers a sa réputation (0 à 1 000) : +1 par monstre battu chez lui, +20 par mission du jour (2 par jour : battre, livrer des minerais ou pêcher). Rangs Ami (100), Héros (350), Légende (700) : un coffre d’argent à chaque rang, le titre « Héros de… » puis un œuf doré et 50 000 $. Le messager de chaque univers t’attend sur son île principale.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>📖 Histoire en chapitres (/histoire)</b><small>8 chapitres à travers les univers avec Lina l’exploratrice (sur l’Île de départ). Chaque étape : aller sur une île, parler à quelqu’un, battre des monstres, trouver un objet qui brille ou monter de niveau. Le chapitre N demande le niveau N × 8 − 7. Récompenses : argent, expérience, et aux chapitres 4 et 8 un titre et un œuf doré.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🤝 Réputation des univers (/reputation)</b><small>Chaque univers a sa réputation (0 à 1 000) : +1 par monstre battu chez lui, +20 par mission du jour (2 par jour : battre, livrer des minerais ou pêcher). Rangs Ami (100), Héros (350), Légende (700) : un coffre d’argent à chaque rang, le titre « Héros de… » puis un œuf doré et 50 000 $. Le messager de chaque univers t’attend sur son île principale (celui de l’Univers Origine est sur l’Île de départ).</small></div>'));
   AIDE_EXTRA.push(__t('📖 Histoire (/histoire) : 8 chapitres avec Lina pour retrouver le Cristal de Lumière'));
   AIDE_EXTRA.push(__t('🤝 Réputation (/reputation) : deviens Ami, Héros puis Légende de chaque univers'));
   ACTIVITIES.push([__t('📖 Histoire en chapitres'), '/histoire'], [__t('🤝 Réputation des univers'), '/reputation']);
   CMD_EXTRA.push([__t('Histoire en chapitres'), '/histoire', false], [__t('Réputation des univers'), '/reputation', false],
     [__t('Valider l’étape de l’histoire'), '/histoireok', true], [__t('+200 réputation (univers actuel)'), '/repplus', true]);
-  TUTO_EXTRA.push({t: __t('📖 L’histoire commence'), d: __t('Le Cristal de Lumière a disparu ! Va sur Havrebrume et parle à Lina l’exploratrice pour commencer l’Histoire en chapitres (/histoire).')});
+  TUTO_EXTRA.push({t: __t('📖 L’histoire commence'), d: __t('Le Cristal de Lumière a disparu ! Sur l’Île de départ, parle à Lina l’exploratrice pour commencer l’Histoire en chapitres (/histoire).')});
   ACH.push({id: 'histoire_chap', name: __t('Conteur d’aventures'), what: __t('chapitres de l’histoire terminés'), t: [1, 4, 8], title: __t('Légende vivante'), get: () => (S && S.histoire && S.histoire.done) ? Object.keys(S.histoire.done).length : 0});
   ACH.push({id: 'reputation_leg', name: __t('Ami de tous les peuples'), what: __t('univers où tu es une Légende'), t: [1, 3, 6], title: __t('Ambassadeur des univers'), get: () => (S && S.reputation) ? Object.values(S.reputation).filter(o => o && o.p >= 700).length : 0});
 })();
@@ -26717,7 +26775,7 @@ function startGame(user, save) {
 
   /* ================= 32. LIVRAISONS ================= */
   const LIV_DAY = 3;
-  const hubs = () => Object.keys(WORLDS).filter(k => WORLDS[k] && WORLDS[k].hub);
+  const hubs = () => Object.keys(WORLDS).filter(k => WORLDS[k] && WORLDS[k].hub).map(attrIsle); /* le postier de l’Univers Origine est sur l’Île de départ */
   const hubOk = k => (WORLDS[k].req || 1) <= (S.level || 1);
   const wName = k => WORLDS[k] ? WORLDS[k].name : k;
   const LIV_NPC = [__t('Mamie Rose'), __t('Papi Jules'), __t('Capitaine Lou'), __t('Docteur Zed'), __t('Madame Iris'), __t('Monsieur Pof'), __t('Petite Nina'), __t('Le vieux Sam')];
@@ -26732,16 +26790,17 @@ function startGame(user, save) {
     return out;
   }
   function livExpire() {
-    const L = MT().liv, now = srvNow(), late = L.active.filter(a => a.until < now);
+    const L = MT().liv, now = srvNow(); L.active.forEach(a => { a.from = attrIsle(a.from); a.to = attrIsle(a.to); }); /* anciens colis pour Havrebrume : livrés sur l’Île de départ */
+    const late = L.active.filter(a => a.until < now);
     if (late.length) { L.active = L.active.filter(a => a.until >= now); late.forEach(a => toast(__tt`📦 Trop tard ! Le colis pour ${a.who2} (${wName(a.to)}) est reparti à la poste.`, '#ff9a8b')); persist(); }
   }
   PANELS.metiers_livraisons = {
     title: () => __t('📦 Livraisons'),
     html: () => {
-      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = WORLDS[here] && WORLDS[here].hub;
-      let h = item(__tt`Livraisons aujourd’hui : ${L.n} / ${LIV_DAY} · ${fmt(L.total)} colis livré(s)`, __t('Sur les îles principales, le postier te confie des colis à apporter sur une autre île principale avant la fin du temps. Plus l’île est loin, plus ça rapporte ! Va voir le postier de l’île d’arrivée pour livrer.'));
+      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = attrHere(here);
+      let h = item(__tt`Livraisons aujourd’hui : ${L.n} / ${LIV_DAY} · ${fmt(L.total)} colis livré(s)`, __t('Sur l’Île de départ et les autres îles principales, le postier te confie des colis à apporter sur une autre de ces îles avant la fin du temps. Plus l’île est loin, plus ça rapporte ! Va voir le postier de l’île d’arrivée pour livrer.'));
       if (L.active.length) h += __t('<b>Tes colis</b><div class="bgrid">') + L.active.map((a, i) => __tt`<div class="item"><b>📦 ${esc(a.what)} pour ${esc(a.who2)}</b><small>À livrer sur : ${esc(wName(a.to))} · encore ${mins(a.until - now)} · ${fmt(a.gold)} $</small>${a.to === here || (IS_ADMIN && S.cheats) ? btn('metiers_liv_give', __t('Livrer'), ` data-k="${i}"`, 'green') : ''}</div>`).join('') + '</div>';
-      if (!onHub) h += item(__t('📍 Va sur une île principale'), __t('Le postier t’attend sur chaque île principale (comme l’Île de Havrebrume).'));
+      if (!onHub) h += item(__t('📍 Va voir le postier'), __t('Le postier t’attend sur l’Île de départ et sur chaque autre île principale.'));
       else if (L.n >= LIV_DAY) h += item(__t('Fini pour aujourd’hui !'), __t('Tu as fait tes 3 livraisons du jour. Reviens demain !'));
       else h += __t('<b>Colis à prendre ici</b><div class="bgrid">') + (livOffers(here).filter(o => !L.active.some(a => a.from === here && a.oid === o.id && a.day === L.day)).map(o => __tt`<div class="item"><b>📦 ${esc(o.what)} → ${esc(wName(o.to))}</b><small>De ${esc(o.who)} · temps : ${mins(o.time)} · récompense : ${fmt(o.gold)} $ · distance ${o.dist}</small>${L.active.length < 3 ? btn('metiers_liv_take', __t('Prendre le colis'), ` data-k="${o.id}"`, 'green') : __t('<small>Tu portes déjà 3 colis</small>')}</div>`).join('') || __t('<small>Plus de colis ici aujourd’hui.</small>')) + '</div>';
       return h;
@@ -26767,8 +26826,8 @@ function startGame(user, save) {
     try {
       const Wd = WORLDS[id]; if (!S || !Wd) return;
       if (Wd.baseIsle && !(typeof MP !== 'undefined' && MP.visit)) { rucheAccrue(); buildHives(); buildShop(); }
-      if (Wd.hub) {
-        const rand = rng(strHash(id + ':postier') || 17), p = freeSpot(rand, 7, Math.max(9, R - 8), [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}]);
+      if (attrHere(id)) {
+        const rand = rng(strHash(id + ':postier') || 17), p = (Wd.depart && depSpot('postier')) || freeSpot(rand, 7, Math.max(9, R - 8), [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}]);
         makeNPC(p.x, p.z, {skin: 0xf2c49b, shirt: 0xffc933, pants: 0x2f5fa8, hair: 0x5a3a22, hat: 0x2f5fa8}, __t('📦 Postier'), () => openPanel('metiers_livraisons'), __t('Prendre ou livrer un colis'));
       }
     } catch (e) { console.warn(__t('metiers monde'), e); }
@@ -26796,7 +26855,7 @@ function startGame(user, save) {
   ACT_INFO['/ruches'] = ['argent', __t('🐝 Ruches et miel'), __t('Achète des ruches à côté de ta ferme sur l’île Base : les abeilles font du miel tout le temps. Vends-le ou cuisine-le.')];
   ACT_INFO['/bourse'] = ['argent', __t('📈 Bourse des minerais'), __t('Le prix des minerais change toutes les heures. Achète pas cher, revends cher (argent du jeu seulement) !')];
   ACT_INFO['/boutique2'] = ['argent', __t('🏪 Ta boutique'), __t('Sur l’île Base, des clients viennent acheter ce que tu as : minerais, légumes, poissons, produits de la ferme. Sers-les et améliore ta boutique.')];
-  ACT_INFO['/livraisons'] = ['argent', __t('📦 Livraisons'), __t('Le postier des îles principales te donne des colis à livrer sur une autre île avant la fin du temps. 3 livraisons par jour.')];
+  ACT_INFO['/livraisons'] = ['argent', __t('📦 Livraisons'), __t('Le postier de l’Île de départ et des autres îles principales te donne des colis à livrer sur une autre île avant la fin du temps. 3 livraisons par jour.')];
   ACTIVITIES.push([__t('🪓 Bûcheron'), '/bucheron'], [__t('🔨 Forge de création'), '/forge2'], [__t('🍽️ Plats à bonus'), '/manger'], [__t('🐝 Ruches et miel'), '/ruches'], [__t('📈 Bourse des minerais'), '/bourse'], [__t('🏪 Ta boutique'), '/boutique2'], [__t('📦 Livraisons'), '/livraisons']);
   HELP_EXTRA.push(
     item(__t('🪓 Bûcheron'), __tt`Chaque arbre abattu donne de l’XP de bûcheron : +3 % de bois par niveau (max 50). Achète des haches aux niveaux 10, 25 et 40 pour encore plus de bois. (/bucheron)`),
@@ -26805,7 +26864,7 @@ function startGame(user, save) {
     item(__t('🐝 Ruches et miel'), __tt`Achète jusqu’à ${RU.max} ruches (${fmt(RU.price)} $) sur l’île Base, près de ta ferme. 1 pot de miel toutes les 30 min par ruche, même hors du jeu. Vends-le ${fmt(RU.sell)} $ ou cuisine-le. (/ruches ou depuis /ferme)`),
     item(__t('📈 Bourse des minerais'), __t('Le prix de chaque minerai change toutes les heures (regarde le petit graphique des 24 dernières heures). Achète quand c’est bas, revends quand c’est haut. (/bourse)')),
     item(__t('🏪 Ta boutique'), __t('À ta boutique de l’île Base, des clients demandent des choses que tu possèdes. Sers-les pour gagner de l’argent et de la réputation, et achète des améliorations. (/boutique2)')),
-    item(__t('📦 Livraisons'), __t('Parle au postier d’une île principale, prends un colis et apporte-le au postier d’une autre île principale avant la fin du temps. Plus c’est loin, plus ça paye. 3 par jour. (/livraisons)'))
+    item(__t('📦 Livraisons'), __t('Parle au postier de l’Île de départ ou d’une île principale, prends un colis et apporte-le au postier d’une autre de ces îles avant la fin du temps. Plus c’est loin, plus ça paye. 3 par jour. (/livraisons)'))
   );
   AIDE_EXTRA.push(__t('🪓 Bûcheron (/bucheron) : coupe des arbres, monte de niveau, achète des haches'),
     __t('🔨 Forge de création (/forge2) : fabrique des armes uniques avec minerais et bois'),
@@ -26813,7 +26872,7 @@ function startGame(user, save) {
     __t('🐝 Ruches (/ruches) : du miel en temps réel sur l’île Base'),
     __t('📈 Bourse (/bourse) : achète et vends des minerais, les prix changent chaque heure'),
     __t('🏪 Ta boutique (/boutique2) : sers les clients de ta boutique sur l’île Base'),
-    __t('📦 Livraisons (/livraisons) : livre des colis entre les îles principales'));
+    __t('📦 Livraisons (/livraisons) : livre des colis entre l’Île de départ et les îles principales'));
   CMD_EXTRA.push([__t('Bûcheron'), '/bucheron', false], [__t('Forge de création'), '/forge2', false], [__t('Plats à bonus'), '/manger', false], [__t('Ruches et miel'), '/ruches', false], [__t('Bourse des minerais'), '/bourse', false], [__t('Ta boutique'), '/boutique2', false], [__t('Livraisons'), '/livraisons', false]);
   CMD_EXTRA.push([__t('Bûcheron niveau 50'), '/bucheron50', true], [__t('Forge 2 : minerais + bois'), '/forge2ok', true], [__t('Plats : ingrédients'), '/mangerok', true], [__t('Ruches pleines'), '/ruchesok', true], [__t('Boutique : nouveaux clients'), '/boutiqueok', true], [__t('Livraisons : remise à 0 + livrer ici'), '/livraisonsok', true]);
   TUTO_EXTRA.push({t: __t('🪓 Des métiers pour gagner de l’argent'), d: __t('Coupe des arbres (/bucheron), forge des armes uniques (/forge2), installe des ruches et ta boutique sur l’île Base, joue à la bourse des minerais et livre des colis entre les îles (/livraisons) !')});
@@ -28115,7 +28174,7 @@ function startGame(user, save) {
      ========================================================= */
   PANELS.minijeux2 = {title: () => __t('🎮 Salle de jeux'), html: () => {
     const D = M();
-    let h = __tt`<small>Le <b>Maître des jeux</b> t’attend sur les îles principales. Chaque jeu garde ton <b>record</b>, et tu gagnes de l’argent selon ton score pendant <b>${CAP} parties par jeu et par jour</b>.</small><div class="bgrid">`;
+    let h = __tt`<small>Le <b>Maître des jeux</b> t’attend sur l’Île de départ et les autres îles principales. Chaque jeu garde ton <b>record</b>, et tu gagnes de l’argent selon ton score pendant <b>${CAP} parties par jeu et par jour</b>.</small><div class="bgrid">`;
     Object.entries(GAMES).forEach(([id, g]) => {
       const left = CAP - (D.paid[id] | 0);
       h += __tt`<div class="item"><b>${g.name}</b><small>${g.how}</small><small>🏆 Record : <b>${fmtScore(g, D.best[id])}</b> · 💰 récompenses aujourd’hui : ${Math.max(0, left)} / ${CAP}</small><button class="btn green" style="align-self:flex-start" data-act="minijeux2_go" data-k="${id}">Jouer</button></div>`;
@@ -28131,10 +28190,10 @@ function startGame(user, save) {
   CMDS['/jeuxrecords'] = () => { if (!isAdm()) return; const D = M(); Object.keys(GAMES).forEach(id => { delete D.best[id]; }); persist(); log(__t('Salle de jeux : records effacés.'), '#7ee0a1'); };
 
   HOOK.world.push(id => {
-    const Wd = WORLDS[id]; if (!Wd || !Wd.hub) return;
+    const Wd = WORLDS[id]; if (!Wd || !attrHere(id)) return;
     try {
       const rand = rng(strHash(id + ':jeux2') || 11), avoid = [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}];
-      const p = freeSpot(rand, 9, Math.max(11, R - 8), avoid);
+      const p = (Wd.depart && depSpot('jeux')) || freeSpot(rand, 9, Math.max(11, R - 8), avoid);
       makeNPC(p.x, p.z, {skin: 0xf5c99b, shirt: 0xff6bd5, pants: 0x7b3fbf, hair: 0xffffff, hat: 0x1d2340}, __t('🎮 Maître des jeux'), () => openPanel('minijeux2'), __t('Ouvrir la salle de jeux (8 mini-jeux)'));
     } catch (e) { console.warn(e); }
   });
@@ -28145,19 +28204,19 @@ function startGame(user, save) {
   ACH.push({id: 'mj2_golf', name: __t('Golfeur d’Arcane'), what: __t('parcours de golf finis au par ou mieux'), t: [1, 5, 25], title: __t('As du green'), get: () => (S && S.minijeux2 && S.minijeux2.golfPar) | 0});
 
   /* ---------- aide, activités, commandes, tutoriel ---------- */
-  HELP_EXTRA.push(__t('<div class="item"><b>🎮 Salle de jeux</b><small>Parle au Maître des jeux sur une île principale (ou tape /salledejeux) : golf, bowling de slimes, puzzle de cristaux, memory des monstres, tir à l’arc, jeu de rythme, dames contre le Vieux Sage et luge sur la glace. Chaque jeu garde ton record et rapporte de l’argent selon ton score, 3 fois par jeu et par jour. Ça marche à la souris, au clavier et au doigt.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🎮 Salle de jeux</b><small>Parle au Maître des jeux sur l’Île de départ ou une autre île principale (ou tape /salledejeux) : golf, bowling de slimes, puzzle de cristaux, memory des monstres, tir à l’arc, jeu de rythme, dames contre le Vieux Sage et luge sur la glace. Chaque jeu garde ton record et rapporte de l’argent selon ton score, 3 fois par jeu et par jour. Ça marche à la souris, au clavier et au doigt.</small></div>'));
   AIDE_EXTRA.push(__t('🎮 Salle de jeux (/salledejeux) : 8 mini-jeux avec records et récompenses du jour'));
   Object.values(GAMES).forEach(g => AIDE_EXTRA.push(`${g.name} (${g.cmd}) : ${g.how}`));
   ACTIVITIES.push([__t('🎮 Salle de jeux'), '/salledejeux']);
   Object.values(GAMES).forEach(g => ACTIVITIES.push([g.name, g.cmd]));
   if (typeof ACT_INFO !== 'undefined') {
-    ACT_INFO['/salledejeux'] = ['jeux', __t('🎮 Salle de jeux'), __t('Le Maître des jeux des îles principales propose 8 mini-jeux. Bats tes records et gagne de l’argent, 3 parties récompensées par jeu et par jour.')];
+    ACT_INFO['/salledejeux'] = ['jeux', __t('🎮 Salle de jeux'), __t('Le Maître des jeux de l’Île de départ et des autres îles principales propose 8 mini-jeux. Bats tes records et gagne de l’argent, 3 parties récompensées par jeu et par jour.')];
     Object.values(GAMES).forEach(g => { ACT_INFO[g.cmd] = ['jeux', g.name, g.how]; });
   }
   CMD_EXTRA.push([__t('Salle de jeux (8 mini-jeux)'), '/salledejeux', false]);
   Object.values(GAMES).forEach(g => CMD_EXTRA.push([g.name, g.cmd, false]));
   CMD_EXTRA.push([__t('Salle de jeux : remettre les récompenses du jour'), '/jeuxreset', true], [__t('Salle de jeux : effacer les records'), '/jeuxrecords', true]);
-  TUTO_EXTRA.push({t: __t('🎮 Salle de jeux'), d: __t('Sur les îles principales, le Maître des jeux propose 8 mini-jeux : golf, bowling, cristaux, memory, tir à l’arc, rythme, dames et luge. Tape /salledejeux pour les voir.')});
+  TUTO_EXTRA.push({t: __t('🎮 Salle de jeux'), d: __t('Sur l’Île de départ et les autres îles principales, le Maître des jeux propose 8 mini-jeux : golf, bowling, cristaux, memory, tir à l’arc, rythme, dames et luge. Tape /salledejeux pour les voir.')});
 })();
 
 </script>
@@ -28206,9 +28265,9 @@ function startGame(user, save) {
   const playable = () => W && !W.arena && !W.boss && !W.race && !W.interior && !W.depart && !W.sanct && worldId !== 'base' && (W.hub || (W.lvl && W.enemies && W.enemies.length));
 
   /* =========================================================
-     1. ENQUÊTE DU DÉTECTIVE (Havrebrume)
+     1. ENQUÊTE DU DÉTECTIVE (Île de départ)
      ========================================================= */
-  const ENQ_WORLD = 'hub_origine';
+  const ENQ_WORLD = attrIsle('hub_origine'); /* l’enquête se passe sur l’Île de départ */
   const CATS = ['shoes', 'color', 'hair', 'powder'];
   const SUS = {
     marcel: {name: __t('🥖 Marcel le boulanger'), c: {skin: 0xf2c49b, shirt: 0xc0392b, pants: 0x3a2a20, hair: 0x5a3a1a, hat: 0xf2f2f2}, shoes: 'bottes', color: 'rouge', hair: 'brun', powder: 'blanc',
@@ -28281,7 +28340,7 @@ function startGame(user, save) {
   const enqXp = () => Math.round(30 * Math.pow(lvl(), 1.1));
   const DET_TITLES = [[1, __t('🕵️ Apprenti détective')], [5, __t('🕵️ Détective')], [15, __t('🕵️ Grand détective')]];
 
-  /* --- objets posés sur Havrebrume --- */
+  /* --- objets posés sur l’Île de départ --- */
   const ENQ = {wg: null, clues: []};
   let enqTalk = null, enqAccuse = null;
 
@@ -28322,10 +28381,10 @@ function startGame(user, save) {
   function enqPlace() {
     if (worldId !== ENQ_WORLD || ENQ.wg === worldGroup) return;
     ENQ.wg = worldGroup; ENQ.clues = [];
-    const d = freePlace('enq:detective', 6, 11);
+    const d = (W.depart && depSpot('inspecteur')) || freePlace('enq:detective', 6, 11);
     makeNPC(d.x, d.z, {skin: 0xf2c49b, shirt: 0x6b4a2e, pants: 0x3a2a20, hair: 0x2a2a2a, hat: 0x6b4a2e}, __t('🕵️ Inspecteur Loupe'), () => { enqTalk = 'det'; openPanel('enquete'); }, __t('Parler à l’inspecteur (enquête)'));
     SUS_IDS.forEach((id, i) => {
-      const p = freePlace('enq:sus:' + id + i, 9, Math.max(14, Math.min(R - 7, 24)));
+      const p = (W.depart && depSpot('sus' + i)) || freePlace('enq:sus:' + id + i, 9, Math.max(14, Math.min(R - 7, 24)));
       makeNPC(p.x, p.z, SUS[id].c, SUS[id].name, () => susTalk(id), __t('Questionner ') + SUS[id].name.replace(/^\S+\s/, ''));
     });
     cluePlace();
@@ -28353,17 +28412,17 @@ function startGame(user, save) {
       h += '<div class="item"><b>🕵️ Inspecteur Loupe</b><small>' + (e.res === 'win' ? __t('Excellent travail ! Grâce à toi, le voleur rend l’objet. Reviens demain, il y aura une nouvelle affaire.') : e.res === 'fail' ? __t('Zut… on a accusé la mauvaise personne et le vrai voleur s’est enfui. Reviens demain pour une nouvelle affaire !') : e.acc ? __t('Alors, l’enquête avance ? Questionne les 5 habitants et trouve les 3 indices qui brillent sur l’île.') : __t('Ah, te voilà ! J’ai besoin d’un détective malin. ') + cs.tpl.story) + '</small></div>';
     } else if (enqTalk && SUS[enqTalk]) {
       const s = SUS[enqTalk];
-      h += '<div class="item"><b>' + s.name + '</b><small>' + (e.acc && !e.res ? '« ' + cs.alibi[enqTalk] + ' »<br>« ' + s.who + ' »' : __t('Bonjour ! Belle journée sur Havrebrume, hein ?') + (e.acc ? '' : __t(' (Parle d’abord à l’<b>Inspecteur Loupe</b> pour mener l’enquête.)'))) + '</small></div>';
+      h += '<div class="item"><b>' + s.name + '</b><small>' + (e.acc && !e.res ? '« ' + cs.alibi[enqTalk] + ' »<br>« ' + s.who + ' »' : __t('Bonjour ! Belle journée sur l’Île de départ, hein ?') + (e.acc ? '' : __t(' (Parle d’abord à l’<b>Inspecteur Loupe</b> pour mener l’enquête.)'))) + '</small></div>';
     }
     h += __t('<div class="item"><b>📁 Affaire du jour : ') + cs.tpl.obj + '</b><small>' + cs.tpl.story + '</small></div>';
     if (!e.acc && !e.res) {
-      h += __t('<div class="item"><small>Mission : questionne les <b>5 habitants</b> de Havrebrume, trouve les <b>3 indices</b> 🔍 cachés sur l’île, puis accuse le coupable. Récompense : <b>') + fmt(enqGold()) + __t(' $</b> et de l’expérience. Attention : si tu te trompes, l’affaire est ratée jusqu’à demain !</small><div class="row" style="justify-content:center"><button class="btn green" data-act="enquete_go">🕵️ Accepter l’enquête</button></div></div>');
+      h += __t('<div class="item"><small>Mission : questionne les <b>5 habitants</b> de l’Île de départ, trouve les <b>3 indices</b> 🔍 cachés sur l’île, puis accuse le coupable. Récompense : <b>') + fmt(enqGold()) + __t(' $</b> et de l’expérience. Attention : si tu te trompes, l’affaire est ratée jusqu’à demain !</small><div class="row" style="justify-content:center"><button class="btn green" data-act="enquete_go">🕵️ Accepter l’enquête</button></div></div>');
     } else if (e.res === 'win') {
       h += __t('<div class="item" style="background:#e9fbe9"><b>✅ Affaire résolue !</b><small>Le coupable était ') + SUS[cs.cul].name + '. Nouvelle affaire demain.</small></div>';
     } else if (e.res === 'fail') {
       h += __t('<div class="item" style="background:#fff0f0"><b>❌ Affaire ratée</b><small>Ce n’était pas la bonne personne… Le vrai voleur s’est enfui. Réessaie demain avec une nouvelle affaire !</small></div>');
     } else {
-      h += __t('<div class="item"><b>📒 Carnet d’enquête</b><small>Habitants questionnés : <b>') + nA + __t('/5</b> · Indices trouvés : <b>') + nC + '/' + ENQ_CLUE_N + '</b>' + (worldId === ENQ_WORLD ? '' : __t(' · Va sur l’<b>Île de Havrebrume</b> pour enquêter.')) + '</small>';
+      h += __t('<div class="item"><b>📒 Carnet d’enquête</b><small>Habitants questionnés : <b>') + nA + __t('/5</b> · Indices trouvés : <b>') + nC + '/' + ENQ_CLUE_N + '</b>' + (worldId === ENQ_WORLD ? '' : __t(' · Va sur l’<b>Île de départ</b> pour enquêter.')) + '</small>';
       h += '<small><b>Indices :</b><br>' + cs.clues.map((c, i) => e.clues[i] ? c.txt : __t('❔ Un indice brille quelque part sur l’île…')).join('<br>') + '</small>';
       h += __t('<small><b>Témoins :</b><br>') + SUS_IDS.map(id => e.asked[id] ? SUS[id].name + ' : ' + SUS[id].shoes + ', ' + SUS[id].color + ', cheveux ' + SUS[id].hair + __t(', poussière ') + (SUS[id].powder === 'blanc' ? 'blanche' : 'brune') : SUS[id].name + __t(' : pas encore questionné')).join('<br>') + '</small></div>';
       if (nA >= 5 && nC >= ENQ_CLUE_N) {
@@ -28381,7 +28440,7 @@ function startGame(user, save) {
     const e = E(); if (e.acc || e.res) return;
     e.acc = 1; persist(); enqTalk = 'det'; sfx('open');
     toast(__t('🕵️ Enquête acceptée ! Questionne les habitants et cherche les 3 indices 🔍'), '#ffe27a');
-    if (worldId === ENQ_WORLD) cluePlace(); else toast(__t('Va sur l’Île de Havrebrume pour enquêter'), '#c9bfff');
+    if (worldId === ENQ_WORLD) cluePlace(); else toast(__t('Va sur l’Île de départ pour enquêter'), '#c9bfff');
     renderPanel();
   };
   ACTS.enquete_acc = b => {
@@ -28506,7 +28565,7 @@ function startGame(user, save) {
   }};
   ACTS.karma_choix = b => encChoose(b.dataset.k === '1');
 
-  /* --- gardes, boutique des héros, marchand de l’ombre (îles principales) --- */
+  /* --- gardes, boutique des héros, marchand de l’ombre (Île de départ et autres îles principales) --- */
   const HERO_SHOP = {
     h_pot: {n: __t('🧪 5 potions de soin'), p: 220, give: () => { S.inv.potion = (S.inv.potion || 0) + 5; renderHotbar(); }},
     h_mp: {n: __t('🔷 5 potions de mana'), p: 300, give: () => { S.inv.mpotion = (S.inv.mpotion || 0) + 5; renderHotbar(); }},
@@ -28556,21 +28615,21 @@ function startGame(user, save) {
     return __t('💂 Garde');
   }
   function hubPlace() {
-    if (!W || !W.hub || KS.wg === worldGroup) return;
+    if (!W || !attrHere() || KS.wg === worldGroup) return;
     KS.wg = worldGroup; KS.guards = [];
     const gc = {skin: 0xf2c49b, shirt: 0x2f5fa8, pants: 0x1d1d28, hair: 0x3a2a20, hat: 0xc9cfda};
     [0, 1].forEach(i => {
-      const p = freePlace(worldId + ':garde:' + i, 5 + i * 3, 12 + i * 4);
+      const p = (W.depart && depSpot('garde' + i)) || freePlace(worldId + ':garde:' + i, 5 + i * 3, 12 + i * 4);
       const n = npc(p.x, p.z, gc, __t('💂 Garde'), () => {
         const s = side();
         toast(s === 'heros' ? __t('💂 « Merci pour tout ce que tu fais, héros ! L’île est plus belle grâce à toi. »') : s === 'bandit' ? __t('💂 « Hé toi ! On dit que tu voles les gens… Tiens-toi bien ! »') : __t('💂 « Bonjour, voyageur. Sois gentil avec les habitants ! »'), s === 'bandit' ? '#ff8a8a' : '#7ec8ff');
       }, __t('Parler au garde'));
       KS.guards.push({n, x: p.x, z: p.z});
     });
-    const hp = freePlace(worldId + ':heroshop', 7, 14);
+    const hp = (W.depart && depSpot('heros')) || freePlace(worldId + ':heroshop', 7, 14);
     npc(hp.x, hp.z, {skin: 0xf5d0b0, shirt: 0xffd84a, pants: 0x2f5fa8, hair: 0xe8c860, hat: 0x7ec8ff}, __t('⭐ Boutique des héros'), () => { shopKind = 'heros'; KS.shopWg = worldGroup; openPanel('karma_shop'); }, __t('Voir la boutique des héros'));
     /* marchand de l’ombre : caché au bord de l’île, sous une petite tente sombre */
-    const dp = freePlace(worldId + ':ombre', Math.max(10, R - 12), Math.max(12, R - 7));
+    const dp = (W.depart && depSpot('ombre')) || freePlace(worldId + ':ombre', Math.max(10, R - 12), Math.max(12, R - 7));
     const tent = new THREE.Group(); tent.position.set(dp.x, hAt(dp.x, dp.z), dp.z); tent.lookAt(0, tent.position.y, 0);
     const roof = mesh(new THREE.ConeGeometry(2.2, 1.6, 4), 0x2a1d33); roof.position.y = 3.4; roof.rotation.y = Math.PI / 4; tent.add(roof);
     [-1, 1].forEach(s2 => { const w = B(0.15, 2.8, 2.6, 0x3a2a40); w.position.set(s2 * 1.4, 1.4, -0.3); tent.add(w); });
@@ -28657,8 +28716,8 @@ function startGame(user, save) {
       + '<div style="position:absolute;top:-4px;left:calc(' + pct + '% - 4px);width:8px;height:26px;border-radius:4px;background:#fff;border:2px solid #222"></div></div>'
       + __t('<div class="row" style="justify-content:space-between"><small>🔴 Bandit −100</small><small>⚪ 0</small><small>Héros +100 💙</small></div>')
       + __t('<small>Pendant ton exploration, des habitants avec un <b>❗</b> ont besoin de toi (') + (k.n || 0) + '/' + ENC_MAX + __t(' rencontres aujourd’hui). Choisis : aider (karma +) ou en profiter (karma −). Tu peux toujours changer de camp !</small></div>');
-    h += __t('<div class="item" style="border-left:4px solid #2f7fd9"><b>💙 Côté héros (karma 30+)</b><small>Les gardes te saluent, la <b>⭐ Boutique des héros</b> (sur chaque île principale) te vend des potions et des objets qui brillent, et tu gagnes des titres bleus.</small></div>');
-    h += __t('<div class="item" style="border-left:4px solid #c0392b"><b>🔴 Côté bandit (karma −30 ou moins)</b><small>Le <b>marchand de l’ombre</b> se cache dans une tente sombre au bord des îles principales. Tu peux <b>faire les poches</b> des habitants (toutes les 3 minutes)… mais parfois les <b>gardes te poursuivent</b> !</small>')
+    h += __t('<div class="item" style="border-left:4px solid #2f7fd9"><b>💙 Côté héros (karma 30+)</b><small>Les gardes te saluent, la <b>⭐ Boutique des héros</b> (sur l’Île de départ et les autres îles principales) te vend des potions et des objets qui brillent, et tu gagnes des titres bleus.</small></div>');
+    h += __t('<div class="item" style="border-left:4px solid #c0392b"><b>🔴 Côté bandit (karma −30 ou moins)</b><small>Le <b>marchand de l’ombre</b> se cache dans une tente sombre au bord de l’Île de départ et des autres îles principales. Tu peux <b>faire les poches</b> des habitants (toutes les 3 minutes)… mais parfois les <b>gardes te poursuivent</b> !</small>')
       + (s === 'bandit' ? __t('<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn red" data-act="karma_poche">🤫 Faire les poches (habitant tout près)</button><button class="btn alt" data-act="karma_smoke" ') + ((k.smoke || 0) > 0 ? '' : 'disabled') + __t('>💨 Bombe fumigène (') + (k.smoke || 0) + ')</button></div>' : '') + '</div>';
     const own = Object.keys(COS).filter(id => k.items[id]);
     if (own.length) h += __t('<div class="item"><b>✨ Tes objets qui brillent</b><div class="row" style="gap:6px;flex-wrap:wrap">') + own.map(id => '<button class="btn ' + (k.wear[id] ? '' : 'alt') + '" style="padding:4px 10px" data-act="karma_wear" data-k="' + id + '">' + COS[id] + (k.wear[id] ? ' ✔' : '') + '</button>').join('') + '</div></div>';
@@ -28687,7 +28746,7 @@ function startGame(user, save) {
     if (!S || !W) return;
     KS.enc = null; KS.encDef = null; KS.mobs = [];
     if (worldId === ENQ_WORLD) { try { E(); enqPlace(); } catch (e) { console.warn('enquete', e); } }
-    if (W.hub) { try { hubPlace(); } catch (e) { console.warn('karma hub', e); } }
+    if (attrHere()) { try { hubPlace(); } catch (e) { console.warn('karma hub', e); } }
     try { if (Math.random() < 0.5) encPlace(); } catch (e) { console.warn('karma rencontre', e); }
     cosRefresh();
   });
@@ -28729,20 +28788,20 @@ function startGame(user, save) {
   });
   HOOK.start.push(() => {
     ENQ.wg = null; KS.wg = null; KS.enc = null; KS.mobs = [];
-    setTimeout(() => { if (S && W) { if (worldId === ENQ_WORLD) { E(); enqPlace(); } if (W.hub) hubPlace(); cosRefresh(); } }, 1500);
+    setTimeout(() => { if (S && W) { if (worldId === ENQ_WORLD) { E(); enqPlace(); } if (attrHere()) hubPlace(); cosRefresh(); } }, 1500);
   });
 
-  ACT_INFO['/enquete'] = ['aventure', __t('🕵️ Enquête du détective'), __t('Chaque jour, un objet est volé à Havrebrume. Questionne 5 habitants, trouve 3 indices, puis accuse le bon coupable pour gagner de l’argent et des titres de détective.')];
+  ACT_INFO['/enquete'] = ['aventure', __t('🕵️ Enquête du détective'), __t('Chaque jour, un objet est volé sur l’Île de départ. Questionne 5 habitants, trouve 3 indices, puis accuse le bon coupable pour gagner de l’argent et des titres de détective.')];
   ACT_INFO['/karma'] = ['aventure', __t('⚖️ Gentil ou bandit'), __t('Aide (ou embête) les habitants marqués d’un ❗ pendant tes explorations. Héros : boutique et saluts des gardes. Bandit : marchand de l’ombre et vols… mais gare aux gardes !')];
-  HELP_EXTRA.push(__t('<div class="item"><b>🕵️ Enquête du détective (/enquete)</b><small>Sur l’Île de Havrebrume, l’Inspecteur Loupe te confie une affaire chaque jour (un objet volé). Questionne les 5 habitants (ils te disent leurs bottes ou sandales, la couleur de leurs habits, leurs cheveux et la poussière qu’ils laissent), trouve les 3 indices 🔍 qui brillent sur l’île, puis accuse le coupable. Bonne réponse : de l’argent, de l’expérience et des titres (Apprenti détective, Détective, Grand détective). Mauvaise réponse : l’affaire est ratée jusqu’à demain.</small></div>'));
-  HELP_EXTRA.push(__t('<div class="item"><b>⚖️ Gentil ou bandit (/karma)</b><small>Ton karma va de −100 (bandit) à +100 (héros). Quelques fois par jour, un habitant avec un ❗ apparaît pendant ton exploration (bourse perdue, marchand en panne, chat perdu…) : aide-le (karma +) ou profite de lui (karma −, plus d’argent). Héros (30+) : les gardes te saluent, Boutique des héros (potions, objets qui brillent), titres bleus. Bandit (−30 ou moins) : marchand de l’ombre caché au bord des îles principales, faire les poches (/poches, toutes les 3 minutes), titres rouges… mais des gardes te poursuivent parfois ! Tu peux changer de camp quand tu veux.</small></div>'));
-  AIDE_EXTRA.push(__t('🕵️ Enquête (/enquete) : trouve le voleur du jour à Havrebrume avec 3 indices'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🕵️ Enquête du détective (/enquete)</b><small>Sur l’Île de départ, l’Inspecteur Loupe te confie une affaire chaque jour (un objet volé). Questionne les 5 habitants (ils te disent leurs bottes ou sandales, la couleur de leurs habits, leurs cheveux et la poussière qu’ils laissent), trouve les 3 indices 🔍 qui brillent sur l’île, puis accuse le coupable. Bonne réponse : de l’argent, de l’expérience et des titres (Apprenti détective, Détective, Grand détective). Mauvaise réponse : l’affaire est ratée jusqu’à demain.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>⚖️ Gentil ou bandit (/karma)</b><small>Ton karma va de −100 (bandit) à +100 (héros). Quelques fois par jour, un habitant avec un ❗ apparaît pendant ton exploration (bourse perdue, marchand en panne, chat perdu…) : aide-le (karma +) ou profite de lui (karma −, plus d’argent). Héros (30+) : les gardes te saluent, Boutique des héros (potions, objets qui brillent), titres bleus. Bandit (−30 ou moins) : marchand de l’ombre caché au bord de l’Île de départ et des autres îles principales, faire les poches (/poches, toutes les 3 minutes), titres rouges… mais des gardes te poursuivent parfois (jamais sur l’Île de départ, où rien ne fait mal) ! Tu peux changer de camp quand tu veux.</small></div>'));
+  AIDE_EXTRA.push(__t('🕵️ Enquête (/enquete) : trouve le voleur du jour sur l’Île de départ avec 3 indices'));
   AIDE_EXTRA.push(__t('⚖️ Gentil ou bandit (/karma, /poches) : tes choix font de toi un héros ou un bandit'));
   ACTIVITIES.push([__t('🕵️ Enquête du détective'), '/enquete'], [__t('⚖️ Gentil ou bandit'), '/karma']);
   CMD_EXTRA.push([__t('Enquête du détective'), '/enquete', false], [__t('Gentil ou bandit (karma)'), '/karma', false], [__t('Faire les poches (bandit)'), '/poches', false],
     [__t('Résoudre l’enquête du jour'), '/enqueteok', true], [__t('Recommencer l’enquête du jour'), '/enquetereset', true],
     ['Karma +25', '/karma+', true], ['Karma −25', '/karma-', true], [__t('Faire apparaître une rencontre'), '/rencontre', true], [__t('Faire venir un garde'), '/gardes', true]);
-  TUTO_EXTRA.push({t: __t('🕵️ Détective ou bandit ?'), d: __t('À Havrebrume, l’Inspecteur Loupe a une enquête pour toi chaque jour (/enquete). Et pendant tes balades, aide les habitants marqués d’un ❗ pour devenir un héros… ou deviens un bandit (/karma) !')});
+  TUTO_EXTRA.push({t: __t('🕵️ Détective ou bandit ?'), d: __t('Sur l’Île de départ, l’Inspecteur Loupe a une enquête pour toi chaque jour (/enquete). Et pendant tes balades, aide les habitants marqués d’un ❗ pour devenir un héros… ou deviens un bandit (/karma) !')});
   ACH.push({id: 'enquete_res', name: __t('Fin limier'), what: __t('enquêtes résolues'), t: [1, 10, 30], title: __t('Fin limier'), get: () => (S && S.enquete && S.enquete.solved) || 0});
 })();
 

@@ -42,9 +42,9 @@
   const playable = () => W && !W.arena && !W.boss && !W.race && !W.interior && !W.depart && !W.sanct && worldId !== 'base' && (W.hub || (W.lvl && W.enemies && W.enemies.length));
 
   /* =========================================================
-     1. ENQUÊTE DU DÉTECTIVE (Havrebrume)
+     1. ENQUÊTE DU DÉTECTIVE (Île de départ)
      ========================================================= */
-  const ENQ_WORLD = 'hub_origine';
+  const ENQ_WORLD = attrIsle('hub_origine'); /* l’enquête se passe sur l’Île de départ */
   const CATS = ['shoes', 'color', 'hair', 'powder'];
   const SUS = {
     marcel: {name: '🥖 Marcel le boulanger', c: {skin: 0xf2c49b, shirt: 0xc0392b, pants: 0x3a2a20, hair: 0x5a3a1a, hat: 0xf2f2f2}, shoes: 'bottes', color: 'rouge', hair: 'brun', powder: 'blanc',
@@ -117,7 +117,7 @@
   const enqXp = () => Math.round(30 * Math.pow(lvl(), 1.1));
   const DET_TITLES = [[1, '🕵️ Apprenti détective'], [5, '🕵️ Détective'], [15, '🕵️ Grand détective']];
 
-  /* --- objets posés sur Havrebrume --- */
+  /* --- objets posés sur l’Île de départ --- */
   const ENQ = {wg: null, clues: []};
   let enqTalk = null, enqAccuse = null;
 
@@ -158,10 +158,10 @@
   function enqPlace() {
     if (worldId !== ENQ_WORLD || ENQ.wg === worldGroup) return;
     ENQ.wg = worldGroup; ENQ.clues = [];
-    const d = freePlace('enq:detective', 6, 11);
+    const d = (W.depart && depSpot('inspecteur')) || freePlace('enq:detective', 6, 11);
     makeNPC(d.x, d.z, {skin: 0xf2c49b, shirt: 0x6b4a2e, pants: 0x3a2a20, hair: 0x2a2a2a, hat: 0x6b4a2e}, '🕵️ Inspecteur Loupe', () => { enqTalk = 'det'; openPanel('enquete'); }, 'Parler à l’inspecteur (enquête)');
     SUS_IDS.forEach((id, i) => {
-      const p = freePlace('enq:sus:' + id + i, 9, Math.max(14, Math.min(R - 7, 24)));
+      const p = (W.depart && depSpot('sus' + i)) || freePlace('enq:sus:' + id + i, 9, Math.max(14, Math.min(R - 7, 24)));
       makeNPC(p.x, p.z, SUS[id].c, SUS[id].name, () => susTalk(id), 'Questionner ' + SUS[id].name.replace(/^\S+\s/, ''));
     });
     cluePlace();
@@ -189,17 +189,17 @@
       h += '<div class="item"><b>🕵️ Inspecteur Loupe</b><small>' + (e.res === 'win' ? 'Excellent travail ! Grâce à toi, le voleur rend l’objet. Reviens demain, il y aura une nouvelle affaire.' : e.res === 'fail' ? 'Zut… on a accusé la mauvaise personne et le vrai voleur s’est enfui. Reviens demain pour une nouvelle affaire !' : e.acc ? 'Alors, l’enquête avance ? Questionne les 5 habitants et trouve les 3 indices qui brillent sur l’île.' : 'Ah, te voilà ! J’ai besoin d’un détective malin. ' + cs.tpl.story) + '</small></div>';
     } else if (enqTalk && SUS[enqTalk]) {
       const s = SUS[enqTalk];
-      h += '<div class="item"><b>' + s.name + '</b><small>' + (e.acc && !e.res ? '« ' + cs.alibi[enqTalk] + ' »<br>« ' + s.who + ' »' : 'Bonjour ! Belle journée sur Havrebrume, hein ?' + (e.acc ? '' : ' (Parle d’abord à l’<b>Inspecteur Loupe</b> pour mener l’enquête.)')) + '</small></div>';
+      h += '<div class="item"><b>' + s.name + '</b><small>' + (e.acc && !e.res ? '« ' + cs.alibi[enqTalk] + ' »<br>« ' + s.who + ' »' : 'Bonjour ! Belle journée sur l’Île de départ, hein ?' + (e.acc ? '' : ' (Parle d’abord à l’<b>Inspecteur Loupe</b> pour mener l’enquête.)')) + '</small></div>';
     }
     h += '<div class="item"><b>📁 Affaire du jour : ' + cs.tpl.obj + '</b><small>' + cs.tpl.story + '</small></div>';
     if (!e.acc && !e.res) {
-      h += '<div class="item"><small>Mission : questionne les <b>5 habitants</b> de Havrebrume, trouve les <b>3 indices</b> 🔍 cachés sur l’île, puis accuse le coupable. Récompense : <b>' + fmt(enqGold()) + ' $</b> et de l’expérience. Attention : si tu te trompes, l’affaire est ratée jusqu’à demain !</small><div class="row" style="justify-content:center"><button class="btn green" data-act="enquete_go">🕵️ Accepter l’enquête</button></div></div>';
+      h += '<div class="item"><small>Mission : questionne les <b>5 habitants</b> de l’Île de départ, trouve les <b>3 indices</b> 🔍 cachés sur l’île, puis accuse le coupable. Récompense : <b>' + fmt(enqGold()) + ' $</b> et de l’expérience. Attention : si tu te trompes, l’affaire est ratée jusqu’à demain !</small><div class="row" style="justify-content:center"><button class="btn green" data-act="enquete_go">🕵️ Accepter l’enquête</button></div></div>';
     } else if (e.res === 'win') {
       h += '<div class="item" style="background:#e9fbe9"><b>✅ Affaire résolue !</b><small>Le coupable était ' + SUS[cs.cul].name + '. Nouvelle affaire demain.</small></div>';
     } else if (e.res === 'fail') {
       h += '<div class="item" style="background:#fff0f0"><b>❌ Affaire ratée</b><small>Ce n’était pas la bonne personne… Le vrai voleur s’est enfui. Réessaie demain avec une nouvelle affaire !</small></div>';
     } else {
-      h += '<div class="item"><b>📒 Carnet d’enquête</b><small>Habitants questionnés : <b>' + nA + '/5</b> · Indices trouvés : <b>' + nC + '/' + ENQ_CLUE_N + '</b>' + (worldId === ENQ_WORLD ? '' : ' · Va sur l’<b>Île de Havrebrume</b> pour enquêter.') + '</small>';
+      h += '<div class="item"><b>📒 Carnet d’enquête</b><small>Habitants questionnés : <b>' + nA + '/5</b> · Indices trouvés : <b>' + nC + '/' + ENQ_CLUE_N + '</b>' + (worldId === ENQ_WORLD ? '' : ' · Va sur l’<b>Île de départ</b> pour enquêter.') + '</small>';
       h += '<small><b>Indices :</b><br>' + cs.clues.map((c, i) => e.clues[i] ? c.txt : '❔ Un indice brille quelque part sur l’île…').join('<br>') + '</small>';
       h += '<small><b>Témoins :</b><br>' + SUS_IDS.map(id => e.asked[id] ? SUS[id].name + ' : ' + SUS[id].shoes + ', ' + SUS[id].color + ', cheveux ' + SUS[id].hair + ', poussière ' + (SUS[id].powder === 'blanc' ? 'blanche' : 'brune') : SUS[id].name + ' : pas encore questionné').join('<br>') + '</small></div>';
       if (nA >= 5 && nC >= ENQ_CLUE_N) {
@@ -217,7 +217,7 @@
     const e = E(); if (e.acc || e.res) return;
     e.acc = 1; persist(); enqTalk = 'det'; sfx('open');
     toast('🕵️ Enquête acceptée ! Questionne les habitants et cherche les 3 indices 🔍', '#ffe27a');
-    if (worldId === ENQ_WORLD) cluePlace(); else toast('Va sur l’Île de Havrebrume pour enquêter', '#c9bfff');
+    if (worldId === ENQ_WORLD) cluePlace(); else toast('Va sur l’Île de départ pour enquêter', '#c9bfff');
     renderPanel();
   };
   ACTS.enquete_acc = b => {
@@ -342,7 +342,7 @@
   }};
   ACTS.karma_choix = b => encChoose(b.dataset.k === '1');
 
-  /* --- gardes, boutique des héros, marchand de l’ombre (îles principales) --- */
+  /* --- gardes, boutique des héros, marchand de l’ombre (Île de départ et autres îles principales) --- */
   const HERO_SHOP = {
     h_pot: {n: '🧪 5 potions de soin', p: 220, give: () => { S.inv.potion = (S.inv.potion || 0) + 5; renderHotbar(); }},
     h_mp: {n: '🔷 5 potions de mana', p: 300, give: () => { S.inv.mpotion = (S.inv.mpotion || 0) + 5; renderHotbar(); }},
@@ -392,21 +392,21 @@
     return '💂 Garde';
   }
   function hubPlace() {
-    if (!W || !W.hub || KS.wg === worldGroup) return;
+    if (!W || !attrHere() || KS.wg === worldGroup) return;
     KS.wg = worldGroup; KS.guards = [];
     const gc = {skin: 0xf2c49b, shirt: 0x2f5fa8, pants: 0x1d1d28, hair: 0x3a2a20, hat: 0xc9cfda};
     [0, 1].forEach(i => {
-      const p = freePlace(worldId + ':garde:' + i, 5 + i * 3, 12 + i * 4);
+      const p = (W.depart && depSpot('garde' + i)) || freePlace(worldId + ':garde:' + i, 5 + i * 3, 12 + i * 4);
       const n = npc(p.x, p.z, gc, '💂 Garde', () => {
         const s = side();
         toast(s === 'heros' ? '💂 « Merci pour tout ce que tu fais, héros ! L’île est plus belle grâce à toi. »' : s === 'bandit' ? '💂 « Hé toi ! On dit que tu voles les gens… Tiens-toi bien ! »' : '💂 « Bonjour, voyageur. Sois gentil avec les habitants ! »', s === 'bandit' ? '#ff8a8a' : '#7ec8ff');
       }, 'Parler au garde');
       KS.guards.push({n, x: p.x, z: p.z});
     });
-    const hp = freePlace(worldId + ':heroshop', 7, 14);
+    const hp = (W.depart && depSpot('heros')) || freePlace(worldId + ':heroshop', 7, 14);
     npc(hp.x, hp.z, {skin: 0xf5d0b0, shirt: 0xffd84a, pants: 0x2f5fa8, hair: 0xe8c860, hat: 0x7ec8ff}, '⭐ Boutique des héros', () => { shopKind = 'heros'; KS.shopWg = worldGroup; openPanel('karma_shop'); }, 'Voir la boutique des héros');
     /* marchand de l’ombre : caché au bord de l’île, sous une petite tente sombre */
-    const dp = freePlace(worldId + ':ombre', Math.max(10, R - 12), Math.max(12, R - 7));
+    const dp = (W.depart && depSpot('ombre')) || freePlace(worldId + ':ombre', Math.max(10, R - 12), Math.max(12, R - 7));
     const tent = new THREE.Group(); tent.position.set(dp.x, hAt(dp.x, dp.z), dp.z); tent.lookAt(0, tent.position.y, 0);
     const roof = mesh(new THREE.ConeGeometry(2.2, 1.6, 4), 0x2a1d33); roof.position.y = 3.4; roof.rotation.y = Math.PI / 4; tent.add(roof);
     [-1, 1].forEach(s2 => { const w = B(0.15, 2.8, 2.6, 0x3a2a40); w.position.set(s2 * 1.4, 1.4, -0.3); tent.add(w); });
@@ -493,8 +493,8 @@
       + '<div style="position:absolute;top:-4px;left:calc(' + pct + '% - 4px);width:8px;height:26px;border-radius:4px;background:#fff;border:2px solid #222"></div></div>'
       + '<div class="row" style="justify-content:space-between"><small>🔴 Bandit −100</small><small>⚪ 0</small><small>Héros +100 💙</small></div>'
       + '<small>Pendant ton exploration, des habitants avec un <b>❗</b> ont besoin de toi (' + (k.n || 0) + '/' + ENC_MAX + ' rencontres aujourd’hui). Choisis : aider (karma +) ou en profiter (karma −). Tu peux toujours changer de camp !</small></div>';
-    h += '<div class="item" style="border-left:4px solid #2f7fd9"><b>💙 Côté héros (karma 30+)</b><small>Les gardes te saluent, la <b>⭐ Boutique des héros</b> (sur chaque île principale) te vend des potions et des objets qui brillent, et tu gagnes des titres bleus.</small></div>';
-    h += '<div class="item" style="border-left:4px solid #c0392b"><b>🔴 Côté bandit (karma −30 ou moins)</b><small>Le <b>marchand de l’ombre</b> se cache dans une tente sombre au bord des îles principales. Tu peux <b>faire les poches</b> des habitants (toutes les 3 minutes)… mais parfois les <b>gardes te poursuivent</b> !</small>'
+    h += '<div class="item" style="border-left:4px solid #2f7fd9"><b>💙 Côté héros (karma 30+)</b><small>Les gardes te saluent, la <b>⭐ Boutique des héros</b> (sur l’Île de départ et les autres îles principales) te vend des potions et des objets qui brillent, et tu gagnes des titres bleus.</small></div>';
+    h += '<div class="item" style="border-left:4px solid #c0392b"><b>🔴 Côté bandit (karma −30 ou moins)</b><small>Le <b>marchand de l’ombre</b> se cache dans une tente sombre au bord de l’Île de départ et des autres îles principales. Tu peux <b>faire les poches</b> des habitants (toutes les 3 minutes)… mais parfois les <b>gardes te poursuivent</b> !</small>'
       + (s === 'bandit' ? '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn red" data-act="karma_poche">🤫 Faire les poches (habitant tout près)</button><button class="btn alt" data-act="karma_smoke" ' + ((k.smoke || 0) > 0 ? '' : 'disabled') + '>💨 Bombe fumigène (' + (k.smoke || 0) + ')</button></div>' : '') + '</div>';
     const own = Object.keys(COS).filter(id => k.items[id]);
     if (own.length) h += '<div class="item"><b>✨ Tes objets qui brillent</b><div class="row" style="gap:6px;flex-wrap:wrap">' + own.map(id => '<button class="btn ' + (k.wear[id] ? '' : 'alt') + '" style="padding:4px 10px" data-act="karma_wear" data-k="' + id + '">' + COS[id] + (k.wear[id] ? ' ✔' : '') + '</button>').join('') + '</div></div>';
@@ -523,7 +523,7 @@
     if (!S || !W) return;
     KS.enc = null; KS.encDef = null; KS.mobs = [];
     if (worldId === ENQ_WORLD) { try { E(); enqPlace(); } catch (e) { console.warn('enquete', e); } }
-    if (W.hub) { try { hubPlace(); } catch (e) { console.warn('karma hub', e); } }
+    if (attrHere()) { try { hubPlace(); } catch (e) { console.warn('karma hub', e); } }
     try { if (Math.random() < 0.5) encPlace(); } catch (e) { console.warn('karma rencontre', e); }
     cosRefresh();
   });
@@ -565,19 +565,19 @@
   });
   HOOK.start.push(() => {
     ENQ.wg = null; KS.wg = null; KS.enc = null; KS.mobs = [];
-    setTimeout(() => { if (S && W) { if (worldId === ENQ_WORLD) { E(); enqPlace(); } if (W.hub) hubPlace(); cosRefresh(); } }, 1500);
+    setTimeout(() => { if (S && W) { if (worldId === ENQ_WORLD) { E(); enqPlace(); } if (attrHere()) hubPlace(); cosRefresh(); } }, 1500);
   });
 
-  ACT_INFO['/enquete'] = ['aventure', '🕵️ Enquête du détective', 'Chaque jour, un objet est volé à Havrebrume. Questionne 5 habitants, trouve 3 indices, puis accuse le bon coupable pour gagner de l’argent et des titres de détective.'];
+  ACT_INFO['/enquete'] = ['aventure', '🕵️ Enquête du détective', 'Chaque jour, un objet est volé sur l’Île de départ. Questionne 5 habitants, trouve 3 indices, puis accuse le bon coupable pour gagner de l’argent et des titres de détective.'];
   ACT_INFO['/karma'] = ['aventure', '⚖️ Gentil ou bandit', 'Aide (ou embête) les habitants marqués d’un ❗ pendant tes explorations. Héros : boutique et saluts des gardes. Bandit : marchand de l’ombre et vols… mais gare aux gardes !'];
-  HELP_EXTRA.push('<div class="item"><b>🕵️ Enquête du détective (/enquete)</b><small>Sur l’Île de Havrebrume, l’Inspecteur Loupe te confie une affaire chaque jour (un objet volé). Questionne les 5 habitants (ils te disent leurs bottes ou sandales, la couleur de leurs habits, leurs cheveux et la poussière qu’ils laissent), trouve les 3 indices 🔍 qui brillent sur l’île, puis accuse le coupable. Bonne réponse : de l’argent, de l’expérience et des titres (Apprenti détective, Détective, Grand détective). Mauvaise réponse : l’affaire est ratée jusqu’à demain.</small></div>');
-  HELP_EXTRA.push('<div class="item"><b>⚖️ Gentil ou bandit (/karma)</b><small>Ton karma va de −100 (bandit) à +100 (héros). Quelques fois par jour, un habitant avec un ❗ apparaît pendant ton exploration (bourse perdue, marchand en panne, chat perdu…) : aide-le (karma +) ou profite de lui (karma −, plus d’argent). Héros (30+) : les gardes te saluent, Boutique des héros (potions, objets qui brillent), titres bleus. Bandit (−30 ou moins) : marchand de l’ombre caché au bord des îles principales, faire les poches (/poches, toutes les 3 minutes), titres rouges… mais des gardes te poursuivent parfois ! Tu peux changer de camp quand tu veux.</small></div>');
-  AIDE_EXTRA.push('🕵️ Enquête (/enquete) : trouve le voleur du jour à Havrebrume avec 3 indices');
+  HELP_EXTRA.push('<div class="item"><b>🕵️ Enquête du détective (/enquete)</b><small>Sur l’Île de départ, l’Inspecteur Loupe te confie une affaire chaque jour (un objet volé). Questionne les 5 habitants (ils te disent leurs bottes ou sandales, la couleur de leurs habits, leurs cheveux et la poussière qu’ils laissent), trouve les 3 indices 🔍 qui brillent sur l’île, puis accuse le coupable. Bonne réponse : de l’argent, de l’expérience et des titres (Apprenti détective, Détective, Grand détective). Mauvaise réponse : l’affaire est ratée jusqu’à demain.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>⚖️ Gentil ou bandit (/karma)</b><small>Ton karma va de −100 (bandit) à +100 (héros). Quelques fois par jour, un habitant avec un ❗ apparaît pendant ton exploration (bourse perdue, marchand en panne, chat perdu…) : aide-le (karma +) ou profite de lui (karma −, plus d’argent). Héros (30+) : les gardes te saluent, Boutique des héros (potions, objets qui brillent), titres bleus. Bandit (−30 ou moins) : marchand de l’ombre caché au bord de l’Île de départ et des autres îles principales, faire les poches (/poches, toutes les 3 minutes), titres rouges… mais des gardes te poursuivent parfois (jamais sur l’Île de départ, où rien ne fait mal) ! Tu peux changer de camp quand tu veux.</small></div>');
+  AIDE_EXTRA.push('🕵️ Enquête (/enquete) : trouve le voleur du jour sur l’Île de départ avec 3 indices');
   AIDE_EXTRA.push('⚖️ Gentil ou bandit (/karma, /poches) : tes choix font de toi un héros ou un bandit');
   ACTIVITIES.push(['🕵️ Enquête du détective', '/enquete'], ['⚖️ Gentil ou bandit', '/karma']);
   CMD_EXTRA.push(['Enquête du détective', '/enquete', false], ['Gentil ou bandit (karma)', '/karma', false], ['Faire les poches (bandit)', '/poches', false],
     ['Résoudre l’enquête du jour', '/enqueteok', true], ['Recommencer l’enquête du jour', '/enquetereset', true],
     ['Karma +25', '/karma+', true], ['Karma −25', '/karma-', true], ['Faire apparaître une rencontre', '/rencontre', true], ['Faire venir un garde', '/gardes', true]);
-  TUTO_EXTRA.push({t: '🕵️ Détective ou bandit ?', d: 'À Havrebrume, l’Inspecteur Loupe a une enquête pour toi chaque jour (/enquete). Et pendant tes balades, aide les habitants marqués d’un ❗ pour devenir un héros… ou deviens un bandit (/karma) !'});
+  TUTO_EXTRA.push({t: '🕵️ Détective ou bandit ?', d: 'Sur l’Île de départ, l’Inspecteur Loupe a une enquête pour toi chaque jour (/enquete). Et pendant tes balades, aide les habitants marqués d’un ❗ pour devenir un héros… ou deviens un bandit (/karma) !'});
   ACH.push({id: 'enquete_res', name: 'Fin limier', what: 'enquêtes résolues', t: [1, 10, 30], title: 'Fin limier', get: () => (S && S.enquete && S.enquete.solved) || 0});
 })();

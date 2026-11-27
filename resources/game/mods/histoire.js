@@ -47,8 +47,8 @@
   /* chaque étape : d = dialogue montré quand l’étape commence, o = objectif */
   const CHAPTERS = [
     {name: 'Le cristal perdu', steps: [
-      {d: [[SAGE, 'Jeune aventurier, une chose terrible est arrivée : le <b>Cristal de Lumière</b> a disparu !'], [SAGE, 'Sans lui, les îles perdent leur lumière, petit à petit…'], [SAGE, 'Prends le bateau ou le portail et va sur <b>Havrebrume</b>.']], o: {t: 'aller', w: 'hub_origine'}},
-      {d: [[SAGE, 'Sur Havrebrume, cherche <b>Lina l’exploratrice</b>. Elle connaît tous les chemins.']], o: {t: 'parler', npc: 'lina', w: 'hub_origine'}},
+      {d: [[SAGE, 'Jeune aventurier, une chose terrible est arrivée : le <b>Cristal de Lumière</b> a disparu !'], [SAGE, 'Sans lui, les îles perdent leur lumière, petit à petit…'], [SAGE, 'Rejoins-moi sur l’<b>Île de départ</b> (le bateau t’y emmène si tu es ailleurs).']], o: {t: 'aller', w: 'ile_depart'}},
+      {d: [[SAGE, 'Sur l’Île de départ, cherche <b>Lina l’exploratrice</b>, le long de l’allée du port. Elle connaît tous les chemins.']], o: {t: 'parler', npc: 'lina', w: 'ile_depart'}},
       {d: [[LINA, 'Oh, toi aussi tu cherches le cristal ? Super, on fait équipe !'], [LINA, 'J’ai vu une lueur bizarre dans les <b>Plaines Dorées</b>. Allons voir !']], o: {t: 'aller', w: 'plaines'}},
       {d: [[LINA, 'Regarde ces slimes… ils sont tout agités, comme si quelque chose leur faisait peur.'], [LINA, 'Calme-les : bats <b>5 Slimes</b> !']], o: {t: 'battre', k: 'slime', w: 'plaines', n: 5}},
       {d: [[LINA, 'Là-bas, ça brille ! Ramasse vite cet <b>éclat de cristal</b>.']], o: {t: 'trouver', w: 'plaines', item: '💎 Éclat de cristal'}}
@@ -91,7 +91,7 @@
       {d: [['🚀 Astra', 'Accroche-toi, on décolle pour la <b>Lune de Cendre</b> !']], o: {t: 'aller', w: 'lune'}},
       {d: [['🚀 Astra', 'Les crabes de cratère protègent le signal. Bats-en <b>12</b> !']], o: {t: 'battre', k: 'crabe', w: 'lune', n: 12}},
       {d: [['🚀 Astra', 'Le signal vient d’ici : un <b>fragment d’étoile</b> ! Ramasse-le.']], o: {t: 'trouver', w: 'lune', item: '⭐ Fragment d’étoile'}},
-      {d: [['🚀 Astra', 'Retourne voir Lina à <b>Havrebrume</b>, elle saura quoi en faire.']], o: {t: 'parler', npc: 'lina', w: 'hub_origine'}}
+      {d: [['🚀 Astra', 'Retourne voir Lina sur l’<b>Île de départ</b>, elle saura quoi en faire.']], o: {t: 'parler', npc: 'lina', w: 'ile_depart'}}
     ], fin: [[LINA, 'Avec les éclats et le fragment d’étoile, on voit enfin où est le Cristal…'], [LINA, 'Tout là-haut, sur l’<b>Île Céleste</b>. C’est la dernière étape !']]},
     {name: 'La lumière retrouvée', steps: [
       {d: [[LINA, 'C’est le grand moment. Monte jusqu’à l’<b>Île Céleste</b> !']], o: {t: 'aller', w: 'hub_celeste'}},
@@ -168,7 +168,7 @@
   }
   function placeNpc(id) {
     if (HERE.npcs[id]) return;
-    const p = freePlace(worldId + ':' + id, 6, Math.min(16, R * 0.45));
+    const p = (W.depart && depSpot(id)) || freePlace(worldId + ':' + id, 6, Math.min(16, R * 0.45));
     makeNPC(p.x, p.z, NPCS[id].c, NPCS[id].name, () => npcTalk(id), 'Parler à ' + NPCS[id].name.replace(/^\S+ /, ''));
     HERE.npcs[id] = 1;
   }
@@ -192,7 +192,7 @@
     if (!S || !W) return;
     if (HERE.wg !== worldGroup) { HERE.wg = worldGroup; HERE.npcs = {}; HERE.item = null; }
     try {
-      if (worldId === 'hub_origine') placeNpc('lina');
+      if (worldId === attrIsle('hub_origine')) placeNpc('lina');
       const H = hs(), C = chapter();
       if (!C || !gateOk()) return;
       C.steps.forEach((st, i) => { if (i >= H.step && st.o.t === 'parler' && st.o.w === worldId) placeNpc(st.o.npc); });
@@ -362,8 +362,8 @@
     if (panelOpen === 'reputation') renderPanel();
   };
   function envoy() {
-    const u = W.uni; if (!UNIVERSES[u] || UNIVERSES[u].hub !== worldId) return;
-    const p = freePlace(worldId + ':messager', 7, Math.min(18, R * 0.5));
+    const u = W.uni; if (!UNIVERSES[u] || attrIsle(UNIVERSES[u].hub) !== worldId) return;
+    const p = (W.depart && depSpot('messager')) || freePlace(worldId + ':messager', 7, Math.min(18, R * 0.5));
     makeNPC(p.x, p.z, {skin: 0xf2c49b, shirt: 0xffc933, pants: 0x5a3a9a, hair: 0x3a2a20, hat: 0x5a3a9a}, '📯 Messager de l’' + uName(u), () => { repSel = u; openPanel('reputation'); }, 'Parler au messager (réputation)');
   }
 
@@ -387,7 +387,7 @@
   HOOK.world.push(id => {
     if (!S || !W) return;
     placeHere();
-    if (W.hub) { try { envoy(); } catch (e) { console.warn('reputation', e); } }
+    if (attrHere(id)) { try { envoy(); } catch (e) { console.warn('reputation', e); } }
     checkNow();
     void id;
   });
@@ -398,16 +398,16 @@
   });
   HOOK.start.push(() => { HERE.wg = null; setTimeout(() => { if (S) { placeHere(); checkNow(); } }, 1500); });
 
-  ACT_INFO['/histoire'] = ['aventure', '📖 Histoire en chapitres', 'Une grande aventure en 8 chapitres avec Lina l’exploratrice : retrouve le Cristal de Lumière volé par l’ombre. Commence en parlant à Lina sur Havrebrume.'];
+  ACT_INFO['/histoire'] = ['aventure', '📖 Histoire en chapitres', 'Une grande aventure en 8 chapitres avec Lina l’exploratrice : retrouve le Cristal de Lumière volé par l’ombre. Commence en parlant à Lina sur l’Île de départ.'];
   ACT_INFO['/reputation'] = ['aventure', '🤝 Réputation des univers', 'Bats des monstres et fais les 2 missions du jour de chaque univers pour devenir Ami, Héros puis Légende : coffres, titres et œufs dorés.'];
-  HELP_EXTRA.push('<div class="item"><b>📖 Histoire en chapitres (/histoire)</b><small>8 chapitres à travers les univers avec Lina l’exploratrice (sur Havrebrume). Chaque étape : aller sur une île, parler à quelqu’un, battre des monstres, trouver un objet qui brille ou monter de niveau. Le chapitre N demande le niveau N × 8 − 7. Récompenses : argent, expérience, et aux chapitres 4 et 8 un titre et un œuf doré.</small></div>');
-  HELP_EXTRA.push('<div class="item"><b>🤝 Réputation des univers (/reputation)</b><small>Chaque univers a sa réputation (0 à 1 000) : +1 par monstre battu chez lui, +20 par mission du jour (2 par jour : battre, livrer des minerais ou pêcher). Rangs Ami (100), Héros (350), Légende (700) : un coffre d’argent à chaque rang, le titre « Héros de… » puis un œuf doré et 50 000 $. Le messager de chaque univers t’attend sur son île principale.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>📖 Histoire en chapitres (/histoire)</b><small>8 chapitres à travers les univers avec Lina l’exploratrice (sur l’Île de départ). Chaque étape : aller sur une île, parler à quelqu’un, battre des monstres, trouver un objet qui brille ou monter de niveau. Le chapitre N demande le niveau N × 8 − 7. Récompenses : argent, expérience, et aux chapitres 4 et 8 un titre et un œuf doré.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🤝 Réputation des univers (/reputation)</b><small>Chaque univers a sa réputation (0 à 1 000) : +1 par monstre battu chez lui, +20 par mission du jour (2 par jour : battre, livrer des minerais ou pêcher). Rangs Ami (100), Héros (350), Légende (700) : un coffre d’argent à chaque rang, le titre « Héros de… » puis un œuf doré et 50 000 $. Le messager de chaque univers t’attend sur son île principale (celui de l’Univers Origine est sur l’Île de départ).</small></div>');
   AIDE_EXTRA.push('📖 Histoire (/histoire) : 8 chapitres avec Lina pour retrouver le Cristal de Lumière');
   AIDE_EXTRA.push('🤝 Réputation (/reputation) : deviens Ami, Héros puis Légende de chaque univers');
   ACTIVITIES.push(['📖 Histoire en chapitres', '/histoire'], ['🤝 Réputation des univers', '/reputation']);
   CMD_EXTRA.push(['Histoire en chapitres', '/histoire', false], ['Réputation des univers', '/reputation', false],
     ['Valider l’étape de l’histoire', '/histoireok', true], ['+200 réputation (univers actuel)', '/repplus', true]);
-  TUTO_EXTRA.push({t: '📖 L’histoire commence', d: 'Le Cristal de Lumière a disparu ! Va sur Havrebrume et parle à Lina l’exploratrice pour commencer l’Histoire en chapitres (/histoire).'});
+  TUTO_EXTRA.push({t: '📖 L’histoire commence', d: 'Le Cristal de Lumière a disparu ! Sur l’Île de départ, parle à Lina l’exploratrice pour commencer l’Histoire en chapitres (/histoire).'});
   ACH.push({id: 'histoire_chap', name: 'Conteur d’aventures', what: 'chapitres de l’histoire terminés', t: [1, 4, 8], title: 'Légende vivante', get: () => (S && S.histoire && S.histoire.done) ? Object.keys(S.histoire.done).length : 0});
   ACH.push({id: 'reputation_leg', name: 'Ami de tous les peuples', what: 'univers où tu es une Légende', t: [1, 3, 6], title: 'Ambassadeur des univers', get: () => (S && S.reputation) ? Object.values(S.reputation).filter(o => o && o.p >= 700).length : 0});
 })();

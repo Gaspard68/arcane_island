@@ -325,7 +325,7 @@
      11. DIRIGEABLE
      ========================================================= */
   const AIR_PRICE = 50000, AIR = {busy: false};
-  const hubs = () => Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub).filter(id => WORLDS[id]);
+  const hubs = () => ['ile_depart'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter(id => WORLDS[id]); /* l’Île de départ en premier (ses attractions) */
   PANELS.explo2_air = {
     title: () => '🎈 Dirigeable',
     html: () => {
@@ -379,8 +379,8 @@
   }
   /* le dirigeable garé sur les îles principales (si tu l'as) */
   HOOK.world.push(() => {
-    if (!S || !W || !W.hub || !X().air) return;
-    const c = [[-9, R - 9], [9, R - 9], [-12, R - 14], [12, R - 14], [-7, R - 13]].find(([x, z]) => clearAt(x, z, 2));
+    if (!S || !W || !(W.hub || W.depart) || !X().air) return;
+    const c = W.depart ? DEP_SPOTS.dirigeable : [[-9, R - 9], [9, R - 9], [-12, R - 14], [12, R - 14], [-7, R - 13]].find(([x, z]) => clearAt(x, z, 2));
     if (!c) return;
     const [x, z] = c, y = hAt(x, z), g = new THREE.Group(); g.position.set(x, y + 5, z); worldGroup.add(g);
     const env = add(SPH(1.6, 0xff8a8a), 0, 1.4, 0, g); env.scale.set(1.9, 0.9, 0.9);
@@ -404,7 +404,7 @@
     Object.keys(UNIVERSES).forEach(u => {
       const hub = UNIVERSES[u].hub; if (!WORLDS[hub]) return;
       const h = strHash('journal:' + hub);
-      [0, 5].forEach((off, i) => JL.push({k: hub + ':' + i, w: hub, n: JNAMES[(h + off) % JNAMES.length], uni: u, i}));
+      [0, 5].forEach((off, i) => JL.push({k: hub + ':' + i, w: attrIsle(hub), n: JNAMES[(h + off) % JNAMES.length], uni: u, i}));
     });
     JSPEC.forEach(([k, w, nm]) => JL.push({k, w, n: nm, uni: 'origine', spec: true}));
     return JL;
@@ -427,6 +427,7 @@
     pend.forEach(([p, x, z, y]) => jMarker(p, x, z, y + hAt(x, z)));
     if (!W || W.interior) return;
     jList().filter(p => !p.spec && p.w === id).forEach(p => {
+      const d0 = W.depart && depSpot('lieu' + p.i); if (d0) { jMarker(p, d0.x, d0.z, 0); return; }
       const h = strHash('jpos:' + p.k);
       for (let t = 0; t < 14; t++) {
         const a = ((h % 628) / 100) + t * 0.9 + p.i * 3.1, rr = R * (0.5 + ((h >> 4) % 30) / 100) - (t % 3) * 2;
@@ -456,7 +457,7 @@
     title: () => '📖 Journal d’explorateur',
     html: () => {
       const L = jList(), o = X(), n = L.filter(p => o.j[p.k]).length, next = (Math.floor(n / 10) + 1) * 10;
-      let h = `<small>Trouve les lieux remarquables (un panneau avec une lumière dorée) sur les îles principales et dans les mondes spéciaux. Approche-toi pour les noter. <b>${n}/${L.length}</b> lieux trouvés.${next <= L.length ? ` Prochaine récompense à ${next} lieux : ${fmt(5000 * next / 10)} $.` : ''}</small>`;
+      let h = `<small>Trouve les lieux remarquables (un panneau avec une lumière dorée) sur l’Île de départ, les autres îles principales et dans les mondes spéciaux. Approche-toi pour les noter. <b>${n}/${L.length}</b> lieux trouvés.${next <= L.length ? ` Prochaine récompense à ${next} lieux : ${fmt(5000 * next / 10)} $.` : ''}</small>`;
       const groups = {};
       L.forEach(p => { const u = p.spec ? 'Mondes spéciaux' : UNIVERSES[p.uni] ? UNIVERSES[p.uni].name : p.uni; (groups[u] = groups[u] || []).push(p); });
       Object.keys(groups).forEach(u => {
@@ -555,7 +556,7 @@
     '<div class="item"><b>🏝️ Île mystère du jour</b><small>Prends le bateau ou tape /ilemystere : chaque jour une île différente (prairie, désert rose, glacier, bonbons…), avec des monstres d’un univers au hasard à ton niveau. Trouve le coffre caché (une fois par jour) : beaucoup d’argent, de l’XP, parfois un œuf.</small></div>',
     '<div class="item"><b>🔱 Ville engloutie</b><small>Bateau ou /villeengloutie (mets ta combinaison de plongée). Colonnes, ruines et coraux lumineux… Allume les 3 lanternes de corail (E) pour ouvrir la porte du dôme, puis ouvre le trésor englouti. Attention aux monstres marins !</small></div>',
     '<div class="item"><b>🎈 Dirigeable</b><small>Achète ton dirigeable pour 50 000 $ (/dirigeable). Ensuite, vole gratuitement vers n’importe quelle île principale en quelques secondes. Il t’attend aussi garé sur chaque île principale.</small></div>',
-    '<div class="item"><b>📖 Journal d’explorateur</b><small>Des panneaux avec une lumière dorée sont cachés sur les îles principales et dans les mondes spéciaux. Approche-toi : le lieu s’écrit dans ton journal (/journal). Tous les 10 lieux, tu gagnes de l’argent.</small></div>',
+    '<div class="item"><b>📖 Journal d’explorateur</b><small>Des panneaux avec une lumière dorée sont cachés sur l’Île de départ, les autres îles principales et dans les mondes spéciaux. Approche-toi : le lieu s’écrit dans ton journal (/journal). Tous les 10 lieux, tu gagnes de l’argent.</small></div>',
     '<div class="item"><b>⚡ Météo extrême</b><small>De temps en temps, un monde a une météo extrême pendant 8 minutes : 🌪️ tornade (or ×2), 🌌 aurore boréale (XP +50 %), 🌠 pluie d’étoiles (or et XP +25 %), 🏜️ tempête de sable (or +50 %). Un message te prévient. /meteoextreme pour savoir.</small></div>',
     '<div class="item"><b>⛰️ Montagne géante</b><small>Bateau ou /montagne. Touche le panneau Départ, puis saute de plateforme en plateforme autour de la montagne jusqu’au sommet. Si tu tombes, tu reviens au dernier drapeau rouge. Au sommet : coffre et record de temps. Pas de vol ici !</small></div>'
   );

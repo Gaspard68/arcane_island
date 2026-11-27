@@ -1,4 +1,4 @@
-/* Module Amis : liste d'amis, stand de vente perso, parrainage, livre d'or de la maison, statues des légendes à Havrebrume */
+/* Module Amis : liste d'amis, stand de vente perso, parrainage, livre d'or de la maison, statues des légendes sur l’Île de départ */
 (() => {
   'use strict';
   const admin = () => { if (IS_ADMIN && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
@@ -189,7 +189,7 @@
   CMDS['/livredor'] = rest => { const v = visiting(), who = (rest || '').trim(); openBook(who || (v ? v.pseudo : '')); };
   CMDS['/livre'] = CMDS['/livredor'];
 
-  /* ================= 43. STATUES DES LÉGENDES (Havrebrume) ================= */
+  /* ================= 43. STATUES DES LÉGENDES (Île de départ) ================= */
   const L = {list: null, at: 0, busy: false};
   const GOLD = 0xffc933;
   function legendsLoad(then) {
@@ -201,7 +201,7 @@
   const rankTxt = i => i === 0 ? '🥇 1er' : i === 1 ? '🥈 2e' : i === 2 ? '🥉 3e' : `${i + 1}e`;
   function buildLegends() {
     const grp = worldGroup, rand = rng(strHash('amis:legendes') || 11), avoid = [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}];
-    const c = freeSpot(rand, 9, Math.max(11, R - 9), avoid); if (!c) return;
+    const c = (W.depart && depSpot('legendes')) || freeSpot(rand, 9, Math.max(11, R - 9), avoid); if (!c) return;
     const base = new THREE.Group(); base.position.set(c.x, hAt(c.x, c.z), c.z); base.rotation.y = Math.atan2(-c.x, -c.z); grp.add(base);
     const plate = B(13, 0.4, 4.2, 0xe9e2cf); plate.position.y = 0.2; base.add(plate);
     const ORDER = [3, 1, 0, 2, 4], H = [2.4, 1.8, 1.4, 1.0, 1.0];
@@ -233,7 +233,7 @@
   PANELS.amis_legendes = {
     title: () => '🏆 Statues des légendes',
     html: () => {
-      let h = item('Qui sont les légendes ?', 'Les 5 meilleurs joueurs (niveau, puis force) ont leur statue dorée sur l’Île de Havrebrume. Monte de niveau pour y avoir la tienne !');
+      let h = item('Qui sont les légendes ?', 'Les 5 meilleurs joueurs (niveau, puis force) ont leur statue dorée sur l’Île de départ. Monte de niveau pour y avoir la tienne !');
       if (!logged()) return h + item('Il faut un compte', 'Connecte-toi pour voir les légendes.');
       if (!L.list) return h + item('Chargement…', 'Un instant.');
       return h + (L.list.length ? L.list.map((p, i) => item(`${rankTxt(i)} ${esc(p.pseudo)}`, `Niveau ${fmt(p.level)} · force ${fmt(Math.round(p.power))}`)).join('') : item('Personne', 'Aucune légende pour le moment.'));
@@ -244,7 +244,7 @@
 
   /* ================= Mondes et boucle ================= */
   HOOK.world.push(id => {
-    if (id === 'hub_origine') { try { buildLegends(); } catch (e) { console.warn(e); } }
+    if (id === attrIsle('hub_origine')) { try { buildLegends(); } catch (e) { console.warn(e); } }
     const v = visiting(); if (v && id === 'base') setTimeout(() => toast(`📖 Laisse un mot dans le livre d’or de ${v.pseudo} : /livredor`, '#c9bfff'), 1500);
   });
   HOOK.start.push(() => { P.sent = false; F.sig = ''; setTimeout(() => refLevel(), 8000); });
@@ -275,20 +275,20 @@
     item('🏪 Stand de vente', 'Pose jusqu’à 6 objets à prix fixe sur ton stand (/stand). Les autres les achètent même si tu n’es pas connecté : l’objet part par courrier, et l’argent arrive dans ton courrier.'),
     item('🤝 Parrainage', 'Chaque compte a un code (/parrainage). Un nouveau joueur le tape dans ses 3 premiers jours ; quand il arrive au niveau 10, vous recevez tous les deux un cadeau par courrier.'),
     item('📖 Livre d’or', 'Quand tu visites la maison d’un ami, laisse-lui un petit mot (/livredor). Chez toi, lis les mots de tes visiteurs et efface ceux que tu ne veux pas garder.'),
-    item('🏆 Statues des légendes', 'Sur l’Île de Havrebrume, les 5 meilleurs joueurs ont leur statue dorée sur un podium (/legendes).')
+    item('🏆 Statues des légendes', 'Sur l’Île de départ, les 5 meilleurs joueurs ont leur statue dorée sur un podium (/legendes).')
   );
   AIDE_EXTRA.push(
     '👫 Amis (/amis, /ami Pseudo) : ajoute des amis, vois où ils jouent et rejoins-les',
     '🏪 Stand (/stand) : vends tes objets à prix fixe, même quand tu n’es pas là',
     '🤝 Parrainage (/parrainage) : un cadeau pour toi et ton filleul quand il arrive au niveau 10',
     '📖 Livre d’or (/livredor) : laisse un mot chez un ami, lis ceux de tes visiteurs',
-    '🏆 Légendes (/legendes) : les 5 meilleurs joueurs ont leur statue à Havrebrume'
+    '🏆 Légendes (/legendes) : les 5 meilleurs joueurs ont leur statue sur l’Île de départ'
   );
   ACT_INFO['/amis'] = ['joueurs', '👫 Liste d’amis', 'Ajoute tes copains avec leur pseudo. Tu vois qui est en ligne et où, et tu peux rejoindre leur session.'];
   ACT_INFO['/stand'] = ['joueurs', '🏪 Stand de vente', 'Pose jusqu’à 6 objets à prix fixe. Les autres les achètent même si tu es hors ligne, et l’argent arrive par courrier.'];
   ACT_INFO['/parrainage'] = ['joueurs', '🤝 Parrainage', 'Donne ton code à un nouveau joueur. Quand il arrive au niveau 10, vous gagnez tous les deux un cadeau.'];
   ACT_INFO['/livredor'] = ['joueurs', '📖 Livre d’or', 'Laisse un petit mot quand tu visites la maison d’un ami, et lis ceux de tes visiteurs.'];
-  ACT_INFO['/legendes'] = ['joueurs', '🏆 Statues des légendes', 'Les 5 meilleurs joueurs ont leur statue dorée sur l’Île de Havrebrume.'];
+  ACT_INFO['/legendes'] = ['joueurs', '🏆 Statues des légendes', 'Les 5 meilleurs joueurs ont leur statue dorée sur l’Île de départ.'];
   ACTIVITIES.push(['👫 Amis', '/amis'], ['🏪 Stand de vente', '/stand'], ['🤝 Parrainage', '/parrainage'], ['📖 Livre d’or', '/livredor'], ['🏆 Légendes', '/legendes']);
   CMD_EXTRA.push(['Liste d’amis', '/amis', false], ['Demander en ami', '/ami Pseudo', false], ['Stand de vente', '/stand', false], ['Parrainage', '/parrainage', false],
     ['Livre d’or', '/livredor', false], ['Livre d’or d’un joueur', '/livredor Pseudo', false], ['Statues des légendes', '/legendes', false], ['Objets de test (stand), recharger légendes et parrainage', '/amistest', true]);

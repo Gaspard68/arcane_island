@@ -344,7 +344,7 @@
 
   /* ================= 32. LIVRAISONS ================= */
   const LIV_DAY = 3;
-  const hubs = () => Object.keys(WORLDS).filter(k => WORLDS[k] && WORLDS[k].hub);
+  const hubs = () => Object.keys(WORLDS).filter(k => WORLDS[k] && WORLDS[k].hub).map(attrIsle); /* le postier de l’Univers Origine est sur l’Île de départ */
   const hubOk = k => (WORLDS[k].req || 1) <= (S.level || 1);
   const wName = k => WORLDS[k] ? WORLDS[k].name : k;
   const LIV_NPC = ['Mamie Rose', 'Papi Jules', 'Capitaine Lou', 'Docteur Zed', 'Madame Iris', 'Monsieur Pof', 'Petite Nina', 'Le vieux Sam'];
@@ -359,16 +359,17 @@
     return out;
   }
   function livExpire() {
-    const L = MT().liv, now = srvNow(), late = L.active.filter(a => a.until < now);
+    const L = MT().liv, now = srvNow(); L.active.forEach(a => { a.from = attrIsle(a.from); a.to = attrIsle(a.to); }); /* anciens colis pour Havrebrume : livrés sur l’Île de départ */
+    const late = L.active.filter(a => a.until < now);
     if (late.length) { L.active = L.active.filter(a => a.until >= now); late.forEach(a => toast(`📦 Trop tard ! Le colis pour ${a.who2} (${wName(a.to)}) est reparti à la poste.`, '#ff9a8b')); persist(); }
   }
   PANELS.metiers_livraisons = {
     title: () => '📦 Livraisons',
     html: () => {
-      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = WORLDS[here] && WORLDS[here].hub;
-      let h = item(`Livraisons aujourd’hui : ${L.n} / ${LIV_DAY} · ${fmt(L.total)} colis livré(s)`, 'Sur les îles principales, le postier te confie des colis à apporter sur une autre île principale avant la fin du temps. Plus l’île est loin, plus ça rapporte ! Va voir le postier de l’île d’arrivée pour livrer.');
+      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = attrHere(here);
+      let h = item(`Livraisons aujourd’hui : ${L.n} / ${LIV_DAY} · ${fmt(L.total)} colis livré(s)`, 'Sur l’Île de départ et les autres îles principales, le postier te confie des colis à apporter sur une autre de ces îles avant la fin du temps. Plus l’île est loin, plus ça rapporte ! Va voir le postier de l’île d’arrivée pour livrer.');
       if (L.active.length) h += '<b>Tes colis</b><div class="bgrid">' + L.active.map((a, i) => `<div class="item"><b>📦 ${esc(a.what)} pour ${esc(a.who2)}</b><small>À livrer sur : ${esc(wName(a.to))} · encore ${mins(a.until - now)} · ${fmt(a.gold)} $</small>${a.to === here || (IS_ADMIN && S.cheats) ? btn('metiers_liv_give', 'Livrer', ` data-k="${i}"`, 'green') : ''}</div>`).join('') + '</div>';
-      if (!onHub) h += item('📍 Va sur une île principale', 'Le postier t’attend sur chaque île principale (comme l’Île de Havrebrume).');
+      if (!onHub) h += item('📍 Va voir le postier', 'Le postier t’attend sur l’Île de départ et sur chaque autre île principale.');
       else if (L.n >= LIV_DAY) h += item('Fini pour aujourd’hui !', 'Tu as fait tes 3 livraisons du jour. Reviens demain !');
       else h += '<b>Colis à prendre ici</b><div class="bgrid">' + (livOffers(here).filter(o => !L.active.some(a => a.from === here && a.oid === o.id && a.day === L.day)).map(o => `<div class="item"><b>📦 ${esc(o.what)} → ${esc(wName(o.to))}</b><small>De ${esc(o.who)} · temps : ${mins(o.time)} · récompense : ${fmt(o.gold)} $ · distance ${o.dist}</small>${L.active.length < 3 ? btn('metiers_liv_take', 'Prendre le colis', ` data-k="${o.id}"`, 'green') : '<small>Tu portes déjà 3 colis</small>'}</div>`).join('') || '<small>Plus de colis ici aujourd’hui.</small>') + '</div>';
       return h;
@@ -394,8 +395,8 @@
     try {
       const Wd = WORLDS[id]; if (!S || !Wd) return;
       if (Wd.baseIsle && !(typeof MP !== 'undefined' && MP.visit)) { rucheAccrue(); buildHives(); buildShop(); }
-      if (Wd.hub) {
-        const rand = rng(strHash(id + ':postier') || 17), p = freeSpot(rand, 7, Math.max(9, R - 8), [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}]);
+      if (attrHere(id)) {
+        const rand = rng(strHash(id + ':postier') || 17), p = (Wd.depart && depSpot('postier')) || freeSpot(rand, 7, Math.max(9, R - 8), [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}]);
         makeNPC(p.x, p.z, {skin: 0xf2c49b, shirt: 0xffc933, pants: 0x2f5fa8, hair: 0x5a3a22, hat: 0x2f5fa8}, '📦 Postier', () => openPanel('metiers_livraisons'), 'Prendre ou livrer un colis');
       }
     } catch (e) { console.warn('metiers monde', e); }
@@ -423,7 +424,7 @@
   ACT_INFO['/ruches'] = ['argent', '🐝 Ruches et miel', 'Achète des ruches à côté de ta ferme sur l’île Base : les abeilles font du miel tout le temps. Vends-le ou cuisine-le.'];
   ACT_INFO['/bourse'] = ['argent', '📈 Bourse des minerais', 'Le prix des minerais change toutes les heures. Achète pas cher, revends cher (argent du jeu seulement) !'];
   ACT_INFO['/boutique2'] = ['argent', '🏪 Ta boutique', 'Sur l’île Base, des clients viennent acheter ce que tu as : minerais, légumes, poissons, produits de la ferme. Sers-les et améliore ta boutique.'];
-  ACT_INFO['/livraisons'] = ['argent', '📦 Livraisons', 'Le postier des îles principales te donne des colis à livrer sur une autre île avant la fin du temps. 3 livraisons par jour.'];
+  ACT_INFO['/livraisons'] = ['argent', '📦 Livraisons', 'Le postier de l’Île de départ et des autres îles principales te donne des colis à livrer sur une autre île avant la fin du temps. 3 livraisons par jour.'];
   ACTIVITIES.push(['🪓 Bûcheron', '/bucheron'], ['🔨 Forge de création', '/forge2'], ['🍽️ Plats à bonus', '/manger'], ['🐝 Ruches et miel', '/ruches'], ['📈 Bourse des minerais', '/bourse'], ['🏪 Ta boutique', '/boutique2'], ['📦 Livraisons', '/livraisons']);
   HELP_EXTRA.push(
     item('🪓 Bûcheron', `Chaque arbre abattu donne de l’XP de bûcheron : +3 % de bois par niveau (max 50). Achète des haches aux niveaux 10, 25 et 40 pour encore plus de bois. (/bucheron)`),
@@ -432,7 +433,7 @@
     item('🐝 Ruches et miel', `Achète jusqu’à ${RU.max} ruches (${fmt(RU.price)} $) sur l’île Base, près de ta ferme. 1 pot de miel toutes les 30 min par ruche, même hors du jeu. Vends-le ${fmt(RU.sell)} $ ou cuisine-le. (/ruches ou depuis /ferme)`),
     item('📈 Bourse des minerais', 'Le prix de chaque minerai change toutes les heures (regarde le petit graphique des 24 dernières heures). Achète quand c’est bas, revends quand c’est haut. (/bourse)'),
     item('🏪 Ta boutique', 'À ta boutique de l’île Base, des clients demandent des choses que tu possèdes. Sers-les pour gagner de l’argent et de la réputation, et achète des améliorations. (/boutique2)'),
-    item('📦 Livraisons', 'Parle au postier d’une île principale, prends un colis et apporte-le au postier d’une autre île principale avant la fin du temps. Plus c’est loin, plus ça paye. 3 par jour. (/livraisons)')
+    item('📦 Livraisons', 'Parle au postier de l’Île de départ ou d’une île principale, prends un colis et apporte-le au postier d’une autre de ces îles avant la fin du temps. Plus c’est loin, plus ça paye. 3 par jour. (/livraisons)')
   );
   AIDE_EXTRA.push('🪓 Bûcheron (/bucheron) : coupe des arbres, monte de niveau, achète des haches',
     '🔨 Forge de création (/forge2) : fabrique des armes uniques avec minerais et bois',
@@ -440,7 +441,7 @@
     '🐝 Ruches (/ruches) : du miel en temps réel sur l’île Base',
     '📈 Bourse (/bourse) : achète et vends des minerais, les prix changent chaque heure',
     '🏪 Ta boutique (/boutique2) : sers les clients de ta boutique sur l’île Base',
-    '📦 Livraisons (/livraisons) : livre des colis entre les îles principales');
+    '📦 Livraisons (/livraisons) : livre des colis entre l’Île de départ et les îles principales');
   CMD_EXTRA.push(['Bûcheron', '/bucheron', false], ['Forge de création', '/forge2', false], ['Plats à bonus', '/manger', false], ['Ruches et miel', '/ruches', false], ['Bourse des minerais', '/bourse', false], ['Ta boutique', '/boutique2', false], ['Livraisons', '/livraisons', false]);
   CMD_EXTRA.push(['Bûcheron niveau 50', '/bucheron50', true], ['Forge 2 : minerais + bois', '/forge2ok', true], ['Plats : ingrédients', '/mangerok', true], ['Ruches pleines', '/ruchesok', true], ['Boutique : nouveaux clients', '/boutiqueok', true], ['Livraisons : remise à 0 + livrer ici', '/livraisonsok', true]);
   TUTO_EXTRA.push({t: '🪓 Des métiers pour gagner de l’argent', d: 'Coupe des arbres (/bucheron), forge des armes uniques (/forge2), installe des ruches et ta boutique sur l’île Base, joue à la bourse des minerais et livre des colis entre les îles (/livraisons) !'});

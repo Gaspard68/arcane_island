@@ -42,6 +42,7 @@
     if (!W || W.interior) return;
     let c = null;
     if (W.hub) c = pickSpot([[-3.2, 3.4], [3.2, 3.4], [-3.4, -2.6], [3.4, -2.6], [0, 6.5], [-6.5, 1], [6.5, 1]], 1.4);
+    else if (W.depart) c = DEP_SPOTS.pierre_tp;
     else if (W.baseIsle) c = pickSpot([[5, R - 9], [-5, R - 9], [6, R - 13], [-6, R - 13], [9, R - 7]], 1.4);
     else if (W.enemies) c = pickSpot([[3.6, 4.2], [-3.6, 4.2], [4.2, -1.5], [-4.2, -1.5], [0, 7], [6, 3], [-6, 3]], 1.4);
     if (c) runeStone(c[0], c[1]);
@@ -365,9 +366,9 @@
     else if (LAB.done) el.textContent = '🌿 Coffre trouvé !';
   }
   function labArch() {
-    if (!W || !W.hub) return;
+    if (!W || !attrHere()) return;
     const cands = []; for (let k = 0; k < 16; k++) { const a = Math.PI / 2 + 0.9 + k * 0.28, d = Math.min(R - 6, 20 + (k % 3) * 2); cands.push([Math.cos(a) * d, Math.sin(a) * d]); cands.push([Math.cos(Math.PI - a) * d, Math.sin(Math.PI - a) * d]); }
-    const c = pickSpot(cands, 3); if (!c) return;
+    const c = W.depart ? DEP_SPOTS.labyrinthe : pickSpot(cands, 3); if (!c) return;
     const [x, z] = c, g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.rotation.y = Math.atan2(-x, -z); worldGroup.add(g);
     [-1.8, 1.8].forEach(px => { add(B(0.9, 3.4, 0.9, 0x2f7d32), px, 1.7, 0, g); colliders.push({x: x + Math.cos(g.rotation.y) * px, z: z - Math.sin(g.rotation.y) * px, r: 0.7}); });
     add(B(4.5, 0.9, 0.9, 0x2f7d32), 0, 3.6, 0, g);
@@ -377,7 +378,7 @@
   }
   function goLab(cheat) {
     if (worldId === 'labyrinthe') { if (cheat) { player.pos.set(-0.7, 0, 1.4); log('Te voilà à côté du coffre (admin).', '#7ee0a1'); } else toast('Tu es déjà dans le labyrinthe !', '#ffe27a'); return; }
-    LAB.back = W && W.hub ? worldId : 'hub_origine'; LAB.cheat = !!cheat;
+    LAB.back = W && (W.hub || W.depart) ? worldId : 'hub_origine'; LAB.cheat = !!cheat;
     travel('labyrinthe', 'center', 'Labyrinthe du jour');
   }
   CMDS['/labyrinthe'] = () => goLab(false);
@@ -444,11 +445,11 @@
      AIDE, ACTIVITÉS, COMMANDES, TUTO
      ========================================================= */
   HELP_EXTRA.push(
-    '<div class="item"><b>🔮 Pierres de téléportation</b><small>Une pierre aux runes bleues brille sur chaque île principale, sur ta Base et dans chaque monde à monstres. Touche E (ou /teleport) : choisis un lieu déjà visité et voyage en un instant pour 100 $ (gratuit vers ta Base).</small></div>',
+    '<div class="item"><b>🔮 Pierres de téléportation</b><small>Une pierre aux runes bleues brille sur chaque île principale, sur l’Île de départ, sur ta Base et dans chaque monde à monstres. Touche E (ou /teleport) : choisis un lieu déjà visité et voyage en un instant pour 100 $ (gratuit vers ta Base).</small></div>',
     '<div class="item"><b>🏴‍☠️ Épaves sous-marines</b><small>Dans chaque monde avec la mer, un vieux bateau a coulé au fond. Plonge (Option/Alt ou ▼), trouve l’épave et ouvre son coffre (E) : beaucoup d’argent, un poisson rare, parfois un œuf. Un coffre par monde et par jour.</small></div>',
     '<div class="item"><b>🏛️ Temple des Énigmes</b><small>Va au temple (bateau ou /temple). Lis les runes sur le mur et marche sur les grandes dalles ☀️🌙⭐🔥 dans le bon ordre. Ensuite, règle les 3 leviers comme les symboles au-dessus de la porte dorée. Le coffre t’attend derrière ! Une nouvelle énigme chaque jour.</small></div>',
     '<div class="item"><b>🧭 Flèche de quête</b><small>Une flèche dorée au-dessus de ta tête montre ton objectif : le X de ta carte au trésor, ou le monstre le plus proche de tes quêtes. /fleche pour la cacher ou la remontrer.</small></div>',
-    '<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur une île principale (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>'
+    '<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur l’Île de départ ou une autre île principale (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>'
   );
   AIDE_EXTRA.push(
     '🔮 Téléportation (/teleport) : voyage vers un lieu déjà visité, 100 $ (gratuit vers la Base)',

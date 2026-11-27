@@ -262,7 +262,7 @@
      ========================================================= */
   const SB_TITLES = {origine: 'Gardien des Origines', abyssal: 'Seigneur des Abysses', sable: 'Roi des Sables', celeste: 'Prince du Ciel', cosmos: 'Voyageur des Étoiles', info: 'Maître du Code', arcane: 'Archimage secret'};
   const sbTitle = u => SB_TITLES[u] || ('Vainqueur secret · ' + (UNIVERSES[u] ? UNIVERSES[u].name : u));
-  const uWorlds = u => { const U = UNIVERSES[u]; if (!U) return []; return [U.hub].concat(U.portals || []).filter(k => WORLDS[k] && !WORLDS[k].interior); };
+  const uWorlds = u => { const U = UNIVERSES[u]; if (!U) return []; return [attrIsle(U.hub)].concat(U.portals || []).filter(k => WORLDS[k] && !WORLDS[k].interior); };
   function sbBossWorld(u) {
     const U = UNIVERSES[u]; if (!U) return null;
     const ws = (U.portals || []).filter(k => WORLDS[k] && WORLDS[k].enemies && WORLDS[k].enemies.length);
@@ -281,7 +281,7 @@
   const SB = {e: null};
 
   function placeClue(u, i) {
-    const r = rng(strHash('c2pos' + u + i)), p = freeSpot(r, 8, Math.max(10, R - 6), [{x: 0, z: 0, r: 7}]);
+    const r = rng(strHash('c2pos' + u + i)), d0 = W.depart && depSpot('indice'), p = d0 || freeSpot(r, 8, Math.max(10, R - 6), [{x: 0, z: 0, r: 7}]);
     const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); worldGroup.add(g);
     const st = B(0.9, 1.3, 0.7, 0x6a7dbf); st.position.y = 0.65; st.rotation.y = 0.4; g.add(st);
     const gl = glowSprite(0x7fe7ff, 2.6); gl.position.y = 1.2; g.add(gl);

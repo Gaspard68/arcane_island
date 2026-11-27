@@ -213,8 +213,8 @@
   HOOK.world.push(id => {
     if (!S || !W) return;
     const visit = typeof MP !== 'undefined' && MP.visit;
-    if ((W.baseIsle && !visit) || id === 'hub_origine') {
-      const p = spotOn('miroir', W.baseIsle ? 12 : 17, R - 8, 2.2);
+    if ((W.baseIsle && !visit) || id === attrIsle('hub_origine')) {
+      const p = (W.depart && depSpot('miroir')) || spotOn('miroir', W.baseIsle ? 12 : 17, R - 8, 2.2);
       if (p) mirrorObj(p.x, p.z, 'Miroir magique', () => goMirror());
     }
   });
@@ -428,7 +428,7 @@
     addLabel(add(new THREE.Group(), 0, 0, R - 13), 3, '⏳ Il y a 1000 ans', 'portal');
     const q = tq(); if ((q.q === 4 && !q.dr) || q.q >= 5) dragonSpawn();
   };
-  /* le vieux portail de pierre à Havrebrume */
+  /* le vieux portail de pierre sur l’Île de départ */
   const TP = {ask: false};
   PANELS.explo3_temps = {
     title: () => '⏳ Portail du temps',
@@ -456,8 +456,8 @@
     travel('explo3_passe', 'dock', 'Le portail t’emmène 1000 ans en arrière…', after, 'portal');
   }
   HOOK.world.push(id => {
-    if (id !== 'hub_origine' || !W) return;
-    const p = spotOn('temps', 17, R - 7, 2.8); if (!p) return;
+    if (id !== attrIsle('hub_origine') || !W) return;
+    const p = (W.depart && depSpot('temps')) || spotOn('temps', 17, R - 7, 2.8); if (!p) return;
     const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); faceCenter(g, p.x, p.z); worldGroup.add(g);
     const st = lambert(0x8a8478), moss = lambert(0x5f8a4a);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 4, 0.9), st), -1.6, 2, 0, g); add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 4, 0.9), st), 1.6, 2, 0, g);
@@ -493,10 +493,13 @@
   /* =========================================================
      3. MONTGOLFIÈRE (vol lent au-dessus de l'archipel)
      ========================================================= */
-  WORLDS.explo3_ciel = {name: 'Ciel de l’archipel', uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 80, req: 1, sub: 'En montgolfière au-dessus des îles'};
+  WORLDS.explo3_ciel = {name: 'Ciel de l’archipel', uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, sub: 'En montgolfière au-dessus des îles'};
   THEMES.explo3_ciel = {ground: 0x2f8fd0, sand: 0x3aa0dc, sea: 0x3aa8e6, sky: 0xbfe6ff};
   const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 58, PAD_TOP = 1.1;
-  const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false};
+  const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false, isles: [], warnT: 0};
+  /* 2.176 : la montgolfière emmène sur les autres îles : on atterrit sur l'île de son choix */
+  const ISLE_TOP = 1.4;
+  const isleOk = id => { const w = WORLDS[id]; return !!w && (S.level >= (w.req || 1) || (S.unlockedCosmos && id === 'hub_cosmos')); };
   const balGot = i => { const b = X().bal; return b.day === today() && (b.got || []).includes(i); };
   function balloonModel(scale) {
     const g = new THREE.Group();
@@ -512,22 +515,23 @@
     return {g, fl};
   }
   WORLD_BUILDERS.explo3_ciel = rand => {
-    BAL.chests = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
+    BAL.chests = []; BAL.isles = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
     /* plateforme de départ au centre */
     add(CYL(7, 8, 1.2, 0x7cc45a, 20), 0, 0.5, 0); add(CYL(4.2, 4.2, 0.25, 0xa0773f, 16), 0, PAD_TOP, 0);
     colliders.push({x: 0, z: 0, r: 4.2, top: PAD_TOP});
     addLabel(add(new THREE.Group(), 0, 0, 0), 2.2, '🎈 Plateforme : descends ici pour atterrir', 'portal');
     /* les îles de l'archipel, vues d'en haut */
-    const hubIds = Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub).filter(id => WORLDS[id]).slice(0, 12);
+    const hubIds = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i);
     const trunk = lambert(0x7a5232);
     hubIds.forEach((id, i) => {
       const w = WORLDS[id], T = THEMES[w.theme] || THEMES.prairie || {ground: 0x7ccf5a, sand: 0xf2dc94};
-      const a = i / hubIds.length * Math.PI * 2 + 0.4, d = 34 + (i % 3) * 13, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 6 + (i % 2) * 2.5;
+      const inner = Math.min(9, hubIds.length), ring = i < inner ? 0 : 1, n = ring ? hubIds.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 6 + (i % 2) * 2.5;
       add(CYL(r + 2.4, r + 3.2, 0.6, T.sand || 0xf2dc94, 18), x, 0.2, z); add(CYL(r, r + 1.5, 1.5, T.ground || 0x7ccf5a, 18), x, 0.6, z);
       const leaf = lambert(new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, 0, -0.12).getHex());
       for (let k = 0; k < 4; k++) { const tx = x + Math.cos(k * 1.7 + i) * r * 0.55, tz = z + Math.sin(k * 1.7 + i) * r * 0.55; add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 5), trunk), tx, 2, tz); add(new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), leaf), tx, 3.6, tz); }
-      colliders.push({x, z, r: r + 1, top: 1.4});
-      addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name), 'portal');
+      colliders.push({x, z, r: r + 1, top: ISLE_TOP});
+      BAL.isles.push({id, x, z, r: r + 1});
+      addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name) + '<br><span style="font-size:11px">' + (isleOk(id) ? 'Descends dessus pour y aller' : '🔒 niveau ' + (w.req || 1)) + '</span>', 'portal');
     });
     /* nuages qui dérivent */
     const cm = lambert(0xffffff, 0x8890a0);
@@ -563,6 +567,12 @@
     toast('🎈 La montgolfière atterrit en douceur', '#9fdcff');
     goBack('La montgolfière atterrit…');
   }
+  function balLandOn(id) {
+    if (BAL.landing) return;
+    BAL.landing = true; BAL.on = false; bottomHud('explo3_balHud', null); closePanel();
+    const w = WORLDS[id]; toast(`🎈 La montgolfière se pose sur ${w.name}`, '#9fdcff'); sfx('portal');
+    travel(id, 'center', `🎈 ${w.name}`, null, 'air');
+  }
   function balTick(dt) {
     if (worldId !== 'explo3_ciel') { if (BAL.on) { BAL.on = false; bottomHud('explo3_balHud', null); } return; }
     if (BAL.landing) { player.jy = BAL.alt; player.vy = 0; return; }
@@ -581,14 +591,20 @@
     for (const c of BAL.chests) { if (c.g.userData.open) continue; if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 3.4 && Math.abs(BAL.alt - c.g.position.y) < 3.2) balChest(c); }
     { const bu = document.getElementById('bUp'), bd = document.getElementById('bDown'); if (bu && bu.style.display !== 'block') bu.style.display = 'block'; if (bd && bd.style.display !== 'block') bd.style.display = 'block'; }
     if (BAL.t > 3 && Math.hypot(player.pos.x, player.pos.z) < 4 && BAL.alt <= PAD_TOP + BAL_MIN + 0.3) { balLand(); return; }
+    BAL.warnT -= dt;
+    if (BAL.t > 3) for (const is of BAL.isles) {
+      if (Math.hypot(player.pos.x - is.x, player.pos.z - is.z) > is.r || BAL.alt > ISLE_TOP + BAL_MIN + 0.4) continue;
+      if (!isleOk(is.id)) { if (BAL.warnT <= 0) { BAL.warnT = 3; toast(`🔒 ${WORLDS[is.id].name} : niveau ${WORLDS[is.id].req} requis`, '#ff9a8b'); } BAL.alt += 3; break; }
+      balLandOn(is.id); return;
+    }
     BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0;
     const left = BAL_N - BAL.chests.filter(c => c.g.userData.open).length, keysTxt = IS_TOUCH ? '▲ ▼' : 'Maj / Alt';
-    bottomHud('explo3_balHud', `🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · atterris sur la plateforme`);
+    bottomHud('explo3_balHud', `🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · descends sur une île pour y aller`);
   }
   HOOK.speed.push(() => (worldId === 'explo3_ciel' ? 0.55 : 1));
   function balBoard() {
     if (worldId === 'explo3_ciel') { openPanel('explo3_bal'); return; }
-    if (!W || !(W.hub || W.baseIsle)) { toast('🎈 La montgolfière t’attend sur les îles principales et sur ta Base, près du port.', '#9fdcff'); return; }
+    if (!W || !(attrHere() || W.baseIsle)) { toast('🎈 La montgolfière t’attend sur l’Île de départ, les autres îles principales et ta Base, près du port.', '#9fdcff'); return; }
     if (player.dying || (typeof voyage !== 'undefined' && voyage)) { toast('Pas maintenant !', '#ff9a8b'); return; }
     if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { toast('🌪️ Impossible de décoller dans la tornade !', '#ff9a8b'); return; }
     saveRet(); BAL.alt = PAD_TOP + 3; BAL.t = 0;
@@ -600,18 +616,18 @@
     html: () => {
       const b = X().bal, n = b.day === today() ? (b.got || []).length : 0;
       let h = `<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de l’archipel. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : 'Maj'} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
-      if (worldId === 'explo3_ciel') h += '<div class="item"><b>Atterrir</b><small>Descends tout en bas sur la plateforme du centre, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>';
-      else if (W && (W.hub || W.baseIsle)) h += '<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>';
-      else h += '<div class="item"><b>Où la trouver ?</b><small>Sur les îles principales et sur ta Base, près du port.</small></div>';
+      if (worldId === 'explo3_ciel') h += '<div class="item"><b>Atterrir</b><small>Descends sur une île pour y aller (il faut le bon niveau), descends sur la plateforme du centre pour revenir d’où tu viens, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>';
+      else if (W && (attrHere() || W.baseIsle)) h += '<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>';
+      else h += '<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port.</small></div>';
       return h;
     }
   };
   ACTS.explo3_balland = () => balLand();
   ACTS.explo3_balgo = () => { closePanel(); balBoard(); };
   HOOK.world.push(id => {
-    if (!S || !W || OWN.has(id) || !(W.hub || W.baseIsle)) return;
+    if (!S || !W || OWN.has(id) || !(attrHere(id) || W.baseIsle)) return;
     if (W.baseIsle && typeof MP !== 'undefined' && MP.visit) return;
-    let c = [[-14, R - 10], [14, R - 10], [-17, R - 16], [17, R - 16], [-10, R - 18], [10, R - 18]].find(([x, z]) => Math.hypot(x, z) < edge(x, z) - 3 && clearAt(x, z, 2.6));
+    let c = W.depart ? DEP_SPOTS.ballon : [[-14, R - 10], [14, R - 10], [-17, R - 16], [17, R - 16], [-10, R - 18], [10, R - 18]].find(([x, z]) => Math.hypot(x, z) < edge(x, z) - 3 && clearAt(x, z, 2.6));
     if (!c) { const p = spotOn('ballon', 14, R - 7, 2.6); if (p) c = [p.x, p.z]; }
     if (!c) return;
     const [x, z] = c, y = hAt(x, z), m = balloonModel(0.9); m.g.position.set(x, y + 0.3, z); worldGroup.add(m.g);
@@ -620,7 +636,7 @@
     colliders.push({x, z, r: 1.3});
     interactables.push({pos: V3(x, 0, z), r: 2.8, label: 'Monter dans la montgolfière (E)', action: balBoard});
   });
-  CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (W.hub || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
+  CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
   CMDS['/montgolfiereok'] = () => {
     if (!admin()) return;
     const o = X(); o.bal = {day: today(), got: [], n: o.bal.n || 0}; persist();
@@ -694,8 +710,8 @@
     saveRet(); travel('explo3_grotte', 'dock', 'Tu descends dans les grottes…', after, 'portal');
   }
   HOOK.world.push(id => {
-    if (!W || !W.hub || OWN.has(id)) return;
-    const p = spotOn('grotte', 17, R - 6, 3.2); if (!p) return;
+    if (!W || !attrHere(id) || OWN.has(id)) return;
+    const p = (W.depart && depSpot('grottes')) || spotOn('grotte', 17, R - 6, 3.2); if (!p) return;
     const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); faceCenter(g, p.x, p.z); worldGroup.add(g);
     const mound = add(new THREE.Mesh(new THREE.DodecahedronGeometry(3, 0), lambert(0x7a7268)), 0, 1.2, -0.6, g); mound.scale.set(1.3, 0.95, 1.0);
     add(new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), new THREE.MeshBasicMaterial({color: 0x050505})), 0, 1.2, 2.25, g);
@@ -731,21 +747,21 @@
   HOOK.xp.push(e => (e && e.explo3 && !e.explo3boss && RW[e.explo3] ? RW[e.explo3][1] : 1));
   HOOK.tick.push(dt => { if (!S || !W) return; const d = dt || 0.016; mobTick(d); balTick(d); caveTick(d); });
 
-  ACT_INFO['/miroir'] = ['aventure', '🪞 Monde miroir', 'Un miroir magique (sur ta Base et à Havrebrume) t’emmène dans une copie de ta Base, aux couleurs inversées et en pleine nuit. Monstres plus forts, mais plus d’or, et 4 coffres rares par jour.'];
-  ACT_INFO['/voyagetemps'] = ['aventure', '⏳ Voyage dans le temps', 'Le vieux portail de Havrebrume t’emmène 1000 ans en arrière : château, chevaliers, quête en 5 étapes et Dragon ancien. Premier voyage 20 000 $, ensuite gratuit.'];
-  ACT_INFO['/montgolfiere'] = ['aventure', '🎈 Montgolfière', 'Monte dans la montgolfière (îles principales et Base) et vole doucement au-dessus de l’archipel. Attrape les coffres cachés dans les nuages (nouveaux chaque jour).'];
-  ACT_INFO['/grottes'] = ['aventure', '🔦 Grottes obscures', 'Une entrée de grotte sur chaque île principale. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.'];
+  ACT_INFO['/miroir'] = ['aventure', '🪞 Monde miroir', 'Un miroir magique (sur ta Base et sur l’Île de départ) t’emmène dans une copie de ta Base, aux couleurs inversées et en pleine nuit. Monstres plus forts, mais plus d’or, et 4 coffres rares par jour.'];
+  ACT_INFO['/voyagetemps'] = ['aventure', '⏳ Voyage dans le temps', 'Le vieux portail de l’Île de départ t’emmène 1000 ans en arrière : château, chevaliers, quête en 5 étapes et Dragon ancien. Premier voyage 20 000 $, ensuite gratuit.'];
+  ACT_INFO['/montgolfiere'] = ['aventure', '🎈 Montgolfière', 'Monte dans la montgolfière (Île de départ, autres îles principales et Base) et vole doucement au-dessus de l’archipel. Descends sur une île pour y aller, et attrape les coffres cachés dans les nuages (nouveaux chaque jour).'];
+  ACT_INFO['/grottes'] = ['aventure', '🔦 Grottes obscures', 'Une entrée de grotte sur l’Île de départ et sur chaque autre île principale. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.'];
   ACTIVITIES.push(['🪞 Monde miroir', '/miroir'], ['⏳ Voyage dans le temps', '/voyagetemps'], ['🎈 Montgolfière', '/montgolfiere'], ['🔦 Grottes obscures', '/grottes']);
   HELP_EXTRA.push(
-    '<div class="item"><b>🪞 Monde miroir</b><small>Touche le miroir magique sur ta Base ou à Havrebrume (ou tape /miroir). Tu arrives dans une copie de ta Base : couleurs inversées, nuit éternelle. Les monstres du miroir sont 50 % plus forts mais donnent 2 fois plus d’or. 4 coffres rares à trouver, une fois par jour chacun. Pour revenir, reprends le miroir près du port.</small></div>',
-    '<div class="item"><b>⏳ Voyage dans le temps</b><small>À Havrebrume, touche le vieux portail de pierre (ou /voyagetemps). Le premier voyage coûte 20 000 $ (on te demande de confirmer), ensuite c’est gratuit. Il y a 1000 ans : château, village de bois, chevaliers, monstres anciens plus forts. Parle aux habitants pour suivre la quête en 5 étapes et bats le Dragon ancien. Récompense : l’Épée du roi Arthème et l’armure du chevalier ancien, uniques ! Retour par le portail au sud.</small></div>',
-    '<div class="item"><b>🎈 Montgolfière</b><small>Sur les îles principales et sur ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pour descendre, pose-toi sur la plateforme du centre.</small></div>',
-    '<div class="item"><b>🔦 Grottes obscures</b><small>Chaque île principale a une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>'
+    '<div class="item"><b>🪞 Monde miroir</b><small>Touche le miroir magique sur ta Base ou sur l’Île de départ (ou tape /miroir). Tu arrives dans une copie de ta Base : couleurs inversées, nuit éternelle. Les monstres du miroir sont 50 % plus forts mais donnent 2 fois plus d’or. 4 coffres rares à trouver, une fois par jour chacun. Pour revenir, reprends le miroir près du port.</small></div>',
+    '<div class="item"><b>⏳ Voyage dans le temps</b><small>Sur l’Île de départ, touche le vieux portail de pierre (ou /voyagetemps). Le premier voyage coûte 20 000 $ (on te demande de confirmer), ensuite c’est gratuit. Il y a 1000 ans : château, village de bois, chevaliers, monstres anciens plus forts. Parle aux habitants pour suivre la quête en 5 étapes et bats le Dragon ancien. Récompense : l’Épée du roi Arthème et l’armure du chevalier ancien, uniques ! Retour par le portail au sud.</small></div>',
+    '<div class="item"><b>🎈 Montgolfière</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pose-toi sur une île pour y aller (il faut le bon niveau), ou sur la plateforme du centre pour revenir d’où tu viens.</small></div>',
+    '<div class="item"><b>🔦 Grottes obscures</b><small>L’Île de départ et chaque autre île principale ont une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>'
   );
   AIDE_EXTRA.push(
     '🪞 Monde miroir (/miroir) : ta Base à l’envers, la nuit, monstres plus forts et 4 coffres rares par jour',
     '⏳ Voyage dans le temps (/voyagetemps) : 1000 ans en arrière, quête en 5 étapes, Dragon ancien (1er voyage 20 000 $)',
-    '🎈 Montgolfière (/montgolfiere) : vole au-dessus de l’archipel et attrape les coffres des nuages',
+    '🎈 Montgolfière (/montgolfiere) : vole au-dessus de l’archipel, descends sur une île pour y aller et attrape les coffres des nuages',
     '🔦 Grottes obscures (/grottes) : torche, minerais lumineux et chauves-souris'
   );
   CMD_EXTRA.push(
@@ -756,7 +772,7 @@
     ['Montgolfière : coffres remplis + décoller (test)', '/montgolfiereok', true],
     ['Grottes : aller à un minerai (test)', '/grottesok', true]
   );
-  TUTO_EXTRA.push({t: '🎈 Montgolfière et grottes', d: 'Près du port des îles principales, une montgolfière t’attend pour voler au-dessus des îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !'});
+  TUTO_EXTRA.push({t: '🎈 Montgolfière et grottes', d: 'Près du port de l’Île de départ et des autres îles principales, une montgolfière t’attend pour voler jusqu’aux autres îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !'});
   ACH.push(
     {id: 'explo3_temps', name: 'Voyageur du temps', what: 'étapes de la quête d’il y a 1000 ans', t: [1, 3, 5], title: 'Héros d’autrefois', get: () => (S && S.explo3 && S.explo3.tq ? S.explo3.tq.q || 0 : 0)},
     {id: 'explo3_coffres', name: 'Chasseur de coffres', what: 'coffres du miroir et des nuages', t: [1, 15, 60], title: 'Pilleur de nuages', get: () => (S && S.explo3 ? ((S.explo3.mir && S.explo3.mir.n) || 0) + ((S.explo3.bal && S.explo3.bal.n) || 0) : 0)}

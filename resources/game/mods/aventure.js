@@ -187,9 +187,9 @@
     const what = DJ.pause > 0 ? 'Salle suivante dans ' + Math.ceil(DJ.pause) + ' s' : DJ.room > 5 ? '👑 Boss' : 'Salle ' + DJ.room + ' / 5';
     hud('🏰 ' + what + ' · <span style="color:' + (t <= 30 ? '#ff8a8a' : '#ffe27a') + '">⏱️ ' + mmss(t) + '</span> · ' + DJ.mobs.length + ' 👾' + (b ? ' · 👥 +' + Math.round(b * 100) + ' %' : ''), '#b48cff');
   }
-  /* entrée du donjon sur les îles principales : une arche sombre */
+  /* entrée du donjon sur l’Île de départ et les autres îles principales : une arche sombre */
   function djArch() {
-    const p = freeNear([[-21, -4], [-20, 7], [-23, -13], [-17, 15], [-25, 2], [-15, -20]]), x = p.x, z = p.z;
+    const p = (W.depart && depSpot('donjon')) || freeNear([[-21, -4], [-20, 7], [-23, -13], [-17, 15], [-25, 2], [-15, -20]]), x = p.x, z = p.z;
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.lookAt(0, g.position.y, 0); worldGroup.add(g);
     const st = 0x2c2833;
     const l = B(1, 5, 1, st); l.position.set(-2.2, 2.5, 0); g.add(l); const r = B(1, 5, 1, st); r.position.set(2.2, 2.5, 0); g.add(r);
@@ -265,7 +265,7 @@
   CMDS['/primes'] = () => openPanel('aventure_primes');
   CMDS['/primeok'] = () => { if (!adm()) return; primesGet().list.forEach(b => { b.got = b.n; }); persist(); log('Primes : toutes remplies, va les récupérer (/primes).', '#7ee0a1'); if (panelOpen === 'aventure_primes') renderPanel(); };
   function primeBoard() {
-    const p = freeNear([[21, -4], [20, 7], [23, -13], [17, 15], [25, 2], [15, -20]]), x = p.x, z = p.z;
+    const p = (W.depart && depSpot('primes')) || freeNear([[21, -4], [20, 7], [23, -13], [17, 15], [25, 2], [15, -20]]), x = p.x, z = p.z;
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.lookAt(0, g.position.y, 0); worldGroup.add(g);
     [-1.3, 1.3].forEach(dx => { const po = B(0.25, 2.8, 0.25, 0x5a3a22); po.position.set(dx, 1.4, 0); g.add(po); });
     const bd = B(3, 1.8, 0.15, 0x9a6a3a); bd.position.set(0, 1.9, 0); g.add(bd);
@@ -448,7 +448,7 @@
   HOOK.world.push(id => {
     MT.rock = null; MT.fall = null;
     if (!W) return;
-    if (W.hub) { try { djArch(); } catch (e) { console.warn('aventure donjon', e); } try { primeBoard(); } catch (e) { console.warn('aventure primes', e); } }
+    if (attrHere(id)) { try { djArch(); } catch (e) { console.warn('aventure donjon', e); } try { primeBoard(); } catch (e) { console.warn('aventure primes', e); } }
     if (grOk()) { try { grEntrance(); } catch (e) { console.warn('aventure grotte', e); } }
     if (id === GR_ID) { const wg = worldGroup; GR.mobs = []; setTimeout(() => { if (worldId === GR_ID && worldGroup === wg) grSpawn(); }, 900); }
     if (mtOk() && S) {
@@ -458,8 +458,8 @@
   });
   HOOK.tick.push(dt => { if (!S) return; djTick(dt); mtTick(dt); });
 
-  HELP_EXTRA.push('<div class="item"><b>🏰 Donjon des Ombres (/donjon)</b><small>Passe par l’arche sombre sur les îles principales. 5 salles de monstres de ton niveau puis un boss géant, en 6 minutes. Le coffre (toutes les 30 min) donne de l’argent, des potions et parfois un œuf. Chaque ami dans le donjon en même temps que toi : +25 % (max +75 %).</small></div>');
-  HELP_EXTRA.push('<div class="item"><b>📜 Tableau des primes (/primes)</b><small>Chaque jour, 3 monstres sont recherchés. Bats-en le bon nombre, puis récupère ta récompense au tableau en bois des îles principales.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🏰 Donjon des Ombres (/donjon)</b><small>Passe par l’arche sombre sur l’Île de départ et les autres îles principales. 5 salles de monstres de ton niveau puis un boss géant, en 6 minutes. Le coffre (toutes les 30 min) donne de l’argent, des potions et parfois un œuf. Chaque ami dans le donjon en même temps que toi : +25 % (max +75 %).</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>📜 Tableau des primes (/primes)</b><small>Chaque jour, 3 monstres sont recherchés. Bats-en le bon nombre, puis récupère ta récompense au tableau en bois de l’Île de départ et des autres îles principales.</small></div>');
   HELP_EXTRA.push('<div class="item"><b>🕳️ Grottes secrètes</b><small>Chaque monde avec des monstres cache une grotte (une arche de rochers). Dedans : des monstres 20 % plus forts et un trésor (une fois par jour et par grotte) avec de l’argent, des minerais du monde et parfois un œuf.</small></div>');
   HELP_EXTRA.push('<div class="item"><b>☄️ Pluie de météorites</b><small>Dans les mondes avec des monstres, une météorite tombe environ tous les quarts d’heure. Va la miner (3 fois la touche E) : argent, 15 minerais et de l’expérience !</small></div>');
   AIDE_EXTRA.push('🏰 Donjon des Ombres (/donjon) : 5 salles, un boss et un coffre, plus riche à plusieurs');
@@ -470,6 +470,6 @@
   CMD_EXTRA.push(['Donjon des Ombres', '/donjon', false], ['Tableau des primes', '/primes', false],
     ['Donjon : vider la salle et recharger le coffre', '/donjonok', true],
     ['Remplir les primes', '/primeok', true], ['Aller dans la grotte secrète du monde', '/grotte', true], ['Faire tomber une météorite', '/meteorite', true]);
-  TUTO_EXTRA.push({t: '🏰 Aventures', d: 'Sur les îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !'});
+  TUTO_EXTRA.push({t: '🏰 Aventures', d: 'Sur l’Île de départ et les autres îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !'});
   ACH.push({id: 'aventure_donjon', name: 'Explorateur de donjons', what: 'donjons terminés', t: [1, 10, 50], title: 'Maître des donjons', get: () => (S && S.donjon && S.donjon.clears) || 0});
 })();

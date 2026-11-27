@@ -180,7 +180,7 @@
   }
 
   /* =========================================================
-     29. MUSÉE (/musee) sur l'Île de Havrebrume
+     29. MUSÉE (/musee) sur l'Île de départ
      ========================================================= */
   const MUS_FISH = ['origine_r', 'abyssal_r', 'sable_r', 'cosmos_r', 'poissonlune', 'espadon', 'raieelec', 'anguillearg'].filter(k => FISH_DB[k]);
   const MUS_ORES = ['fer', 'mithril', 'ambre', 'titane', 'cristal', 'matiere', 'perle', 'rubis'].filter(k => ORES[k]);
@@ -245,6 +245,7 @@
   function buildMuseum() {
     const rand = rng(9137); let x = 0, z = R * 0.7;
     for (let i = 0; i < 80; i++) { const a = rand() * Math.PI * 2, d = R * (0.58 + rand() * 0.16), px = Math.cos(a) * d, pz = Math.sin(a) * d; if (Math.hypot(px, pz) < 17) continue; if (colliders.some(c2 => Math.hypot(c2.x - px, c2.z - pz) < c2.r + 5)) continue; if (typeof SHAPE !== 'undefined' && SHAPE && typeof edgeR === 'function' && edgeR(a) < d + 6) continue; x = px; z = pz; break; }
+    if (W.depart && depSpot('musee')) ({x, z} = depSpot('musee'));
     const rot = Math.atan2(-x, -z), cs = Math.cos(rot), sn = Math.sin(rot), wp = (lx, lz) => ({x: x + lx * cs + lz * sn, z: z - lx * sn + lz * cs});
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.rotation.y = rot; worldGroup.add(g);
     const add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); return m; };
@@ -294,7 +295,7 @@
     html: () => {
       const f = feteCur(), c = C();
       let h = `<small>Calendrier (heure de Paris) : 🎃 Halloween du 15 octobre au 5 novembre · 🎄 Noël du 1er décembre au 6 janvier · 🏮 Nouvel An lunaire du 25 janvier au 15 février · 🐣 Pâques du 20 mars au 25 avril · 🏖️ Fête de l’été du 21 juin au 15 juillet.</small>`;
-      if (!f) return h + `<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur les îles principales, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
+      if (!f) return h + `<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur l’Île de départ et les autres îles principales, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
       const F = FETES[f], tk = c.tok[f] || 0;
       h += `<div class="item"><b>${F.ico} C’est ${F.name} !</b><small>Sur les îles principales, un monstre sur dix est déguisé (« ${F.mobIco} ${F.mob} ») : bats-le pour gagner des ${F.tok} ${F.tokIco}. Échange-les auprès de ${F.npc}.</small><b>Tu as ${tk} ${F.tok} ${F.tokIco}</b></div><div class="bgrid">`;
       FSHOP.forEach(it => { const owned = it.once && c.feteTitle[f]; h += `<div class="item" style="gap:4px;padding:8px"><b>${esc(it.id === 'titre' ? `Titre « ${F.title} »` : it.name)}</b><small>${it.cost} ${F.tok} ${F.tokIco}</small>${owned ? '<small>✓ Déjà gagné</small>' : `<button class="btn ${tk >= it.cost ? 'green' : 'alt'}" data-act="collection_fbuy" data-k="${it.id}">Échanger</button>`}</div>`; });
@@ -330,8 +331,9 @@
   }
   function buildFete(f) {
     const rand = rng(strHash('fete' + f + worldId));
-    for (let i = 0; i < 12; i++) { const p = freeSpot(rand, 16, Math.max(17, R - 4), [{x: 0, z: 0, r: 15}]); decoOne(f, p.x, p.z, rand); }
-    const F = FETES[f], p = freeSpot(rand, 15, 19, [{x: 0, z: 0, r: 14}]);
+    const dep = W.depart, near = dep ? [{x: 0, z: 0, r: 15}, {x: 0, z: R - 4, r: 8}].concat(Object.values(DEP_SPOTS).map(([x, z]) => ({x, z, r: 6}))) : [{x: 0, z: 0, r: 15}];
+    for (let i = 0; i < 12; i++) { const p = freeSpot(rand, dep ? R - 12 : 16, Math.max(17, R - 4), near); decoOne(f, p.x, p.z, rand); }
+    const F = FETES[f], p = (dep && depSpot('fete')) || freeSpot(rand, 15, 19, [{x: 0, z: 0, r: 14}]);
     makeNPC(p.x, p.z, F.look, `${F.ico} ${F.npc}`, () => openPanel('collection_fete'), `Parler à ${F.npc} (boutique de ${F.name})`);
   }
   function feteSpawn(e) {
@@ -524,18 +526,18 @@
     if (!S || !W) return;
     const visit = typeof MP !== 'undefined' && MP.visit;
     if (W.interior === 'chez_moi' && curRoom() === 'salon' && !visit) buildTrophyWall();
-    if (id === 'hub_origine') buildMuseum();
+    if (id === attrIsle('hub_origine')) buildMuseum();
     if (id === 'commerce') {
       const p = freeSpot(rng(5151), 10, Math.max(12, R - 8), [{x: 0, z: 0, r: 8}]);
       makeNPC(p.x, p.z, {skin: 0xf0c8a0, shirt: 0xff6bd5, pants: 0x2f5fa8, hair: 0xffc933}, '🃏 Marchande de cartes', () => openPanel('collection_album'), `Acheter des paquets de cartes (${fmt(PACK_PRICE)} $)`);
     }
-    const f = feteCur(); if (f && W.hub) buildFete(f);
+    const f = feteCur(); if (f && attrHere(id)) buildFete(f);
   });
   HOOK.spawn.push(e => feteSpawn(e));
   HOOK.kill.push(e => feteKill(e));
   HOOK.start.push(() => {
     const f = feteCur(); if (!f) return; const F = FETES[f];
-    setTimeout(() => toast(`${F.ico} C’est ${F.name} ! Décorations sur les îles principales, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
+    setTimeout(() => toast(`${F.ico} C’est ${F.name} ! Décorations sur l’Île de départ et les autres îles principales, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
   });
 
   /* =========================================================
@@ -544,15 +546,15 @@
   HELP_EXTRA.push(
     '<div class="item"><b>🃏 Cartes à collectionner</b><small>/album ou la Marchande de cartes de l’Île du Commerce : un paquet de 5 cartes de monstres coûte 1 500 $. 60 cartes (commune, rare, épique, légendaire). Une rareté ou un univers complet rapporte de l’argent, l’album entier 100 000 $ et un titre. Les doubles se vendent 200 $, ou s’envoient à un ami avec le courrier (/courrier) quand il le permet.</small></div>',
     '<div class="item"><b>🏆 Trophées de la maison</b><small>Titan, Dragon Ancien, mini-boss, boss géants, étages de la Tour, trésors des cartes : chaque grand exploit pose un trophée sur l’étagère du salon de ta maison. Liste avec /trophees (et tes succès avec /succes).</small></div>',
-    '<div class="item"><b>🏛️ Musée d’Arcane</b><small>Sur l’Île de Havrebrume, parle au Conservateur (/musee). 4 ailes : poissons rares, minerais (10 de chaque), œufs de 5 univers et trésors (monture dorée, compagnon doré, Lame du Titan…). Un don quitte ton inventaire. Chaque aile complète : 20 000 $ et un titre.</small></div>',
-    '<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur les îles principales, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>',
+    '<div class="item"><b>🏛️ Musée d’Arcane</b><small>Sur l’Île de départ, parle au Conservateur (/musee). 4 ailes : poissons rares, minerais (10 de chaque), œufs de 5 univers et trésors (monture dorée, compagnon doré, Lame du Titan…). Un don quitte ton inventaire. Chaque aile complète : 20 000 $ et un titre.</small></div>',
+    '<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur l’Île de départ et les autres îles principales, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>',
     '<div class="item"><b>🐾 Combats de compagnons</b><small>/combatcompagnon : ton compagnon contre celui d’un dresseur, tour par tour : attaque, spéciale (×2, puis 1 tour de recharge), défense (le prochain coup fait moitié moins mal) et soin (+30 %, 2 fois). Victoire : 1 000 $ + 100 $ par niveau (10 fois par jour) et de l’expérience.</small></div>',
     '<div class="item"><b>📜 Quiz du Sage</b><small>/quiz : 5 questions par jour sur le jeu. Chaque bonne réponse rapporte 500 $ + 20 $ par niveau, et un sans-faute donne un gros bonus.</small></div>'
   );
   AIDE_EXTRA.push(
     '🃏 Cartes (/album) : paquets de 5 cartes à 1 500 $ (aussi chez la Marchande de l’Île du Commerce), 60 cartes, récompenses par rareté, univers et album complet, doubles à 200 $',
     '🏆 Trophées (/trophees) : tes grands exploits exposés sur l’étagère du salon de ta maison',
-    '🏛️ Musée (/musee, Conservateur de Havrebrume) : donne poissons rares, minerais, œufs et trésors ; 20 000 $ et un titre par aile complète',
+    '🏛️ Musée (/musee, Conservateur de l’Île de départ) : donne poissons rares, minerais, œufs et trésors ; 20 000 $ et un titre par aile complète',
     '🎉 Fêtes (/fete) : Halloween, Noël, Nouvel An lunaire, Pâques, été ; monstres déguisés, jetons et boutique spéciale',
     '🐾 Combat de compagnons (/combatcompagnon) : combat tour par tour contre un dresseur, argent (10 victoires par jour) et expérience',
     '📜 Quiz du Sage (/quiz) : 5 questions par jour, argent pour chaque bonne réponse'
@@ -562,7 +564,7 @@
     ['🃏 Album de cartes', '/album', false], ['🏆 Trophées de la maison', '/trophees', false], ['🏛️ Musée', '/musee', false], ['🎉 Fête de saison', '/fete', false], ['🐾 Combat de compagnons', '/combatcompagnon', false], ['📜 Quiz du Sage', '/quiz', false],
     ['🃏 +100 cartes', '/cartes100', true], ['🎄 Forcer Noël', '/fete noel', true], ['🎃 Forcer Halloween', '/fete halloween', true], ['🚫 Aucune fête', '/fete aucune', true], ['📅 Fête selon la date', '/fete auto', true], ['🍬 +50 jetons de fête', '/jetons50', true], ['📜 Refaire le quiz', '/quizreset', true], ['🐾 Gagner le combat', '/pbgagne', true]
   );
-  TUTO_EXTRA.push({t: '🃏 Collections et défis', d: 'Achète des paquets de cartes (/album), donne des objets rares au Musée de Havrebrume (/musee), réponds au Quiz du Sage (/quiz) et fais combattre ton compagnon (/combatcompagnon). Tes grands exploits deviennent des trophées dans ton salon !'});
+  TUTO_EXTRA.push({t: '🃏 Collections et défis', d: 'Achète des paquets de cartes (/album), donne des objets rares au Musée de l’Île de départ (/musee), réponds au Quiz du Sage (/quiz) et fais combattre ton compagnon (/combatcompagnon). Tes grands exploits deviennent des trophées dans ton salon !'});
 
   /* 2.167 : les admins peuvent offrir des cartes à collectionner et des jetons de fête (panneau Donner) */
   GIFT_KINDS.card = {label: '🃏 Carte à collectionner', max: 20, list: () => cards().map(x => [x.k, (ENEMIES[x.k] ? ENEMIES[x.k].name : x.k)]), name: k => '🃏 ' + (ENEMIES[k] ? ENEMIES[k].name : k), give: (k, n) => { const c = C(); c.cards[k] = (c.cards[k] || 0) + n; }};
