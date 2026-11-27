@@ -78,7 +78,7 @@
         const n = cnt(k), P = PROD[A.prod], nx = nextIn(k);
         return `<div class="item"><b>${A.ico} ${A.names} : ${n} / ${A.max}</b><small>1 ${P.name.toLowerCase()} ${P.ico} toutes les ${A.per / 60000} min par animal.<br>Prêts à ramasser : ${ready(k)} / ${cap(k)}${n ? (nx ? ` · prochain dans ${mins(nx)}` : ' · c’est plein !') : ''}</small>${n < A.max ? btn('ferme_buy', `Acheter (${fmt(A.price)} $)`, ` data-k="${k}"`, 'green') : '<small>Enclos complet</small>'}</div>`;
       }).join('') + '</div>';
-      h += row(btn('ferme_all', '🧺 Tout ramasser', '', 'green'));
+      h += row(btn('ferme_all', '🧺 Tout ramasser', '', 'green') + (ACTS.metiers_ruches_open ? btn('metiers_ruches_open', '🐝 Ruches et miel', '', 'alt') : ''));
       h += item(`🌾 Nourriture : ${fmt(Math.floor(F.feed))} portion(s)`, `1 portion = 1 produit à pleine vitesse. Le grain coûte ${fmt(GRAIN_PRICE)} $ les ${GRAIN_N} portions. Tu peux aussi donner les légumes de ton potager : ${Object.entries(FEED_CROPS).map(([c, v]) => `${CROPS[c] ? CROPS[c].ico : ''} = ${v} portions`).join(', ')}.`);
       h += row(btn('ferme_grain', `🌾 ${GRAIN_N} portions (${fmt(GRAIN_PRICE)} $)`, ' data-k="1"') + btn('ferme_grain', `🌾 ${GRAIN_N * 10} portions (${fmt(GRAIN_PRICE * 10)} $)`, ' data-k="10"')
         + Object.keys(FEED_CROPS).filter(c => (C[c] || 0) > 0 && CROPS[c]).map(c => btn('ferme_crop', `${CROPS[c].ico} Donner 1 ${CROPS[c].name.toLowerCase()} (${C[c]})`, ` data-k="${c}"`, 'alt')).join(''));

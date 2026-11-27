@@ -6,15 +6,22 @@ use App\Http\Controllers\ContestController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
+use App\Http\Controllers\GuestbookController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuildController;
+use App\Http\Controllers\GuildIslandController;
 use App\Http\Controllers\GuildRaidController;
+use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\LeaderboardController;
+use App\Http\Controllers\LegendController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\PartyGameController;
+use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SpawnController;
+use App\Http\Controllers\StallController;
+use App\Http\Controllers\TournamentController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +31,7 @@ Route::post('/guest/live', [GuestController::class, 'live'])->middleware('thrott
 
 // Classements des panneaux de l'Île de départ (2.51) : publics, sans compte
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware('throttle:board');
+Route::get('/legends', [LegendController::class, 'index'])->middleware('throttle:board'); // 2.170 : les invités voient aussi les statues
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -106,6 +114,33 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/party/tag', [PartyGameController::class, 'tag']);
         Route::post('/party/zone', [PartyGameController::class, 'zone']);
     });
+    // module amis : stand de vente perso, parrainage, livre d'or, statues des légendes
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/stalls', [StallController::class, 'index']);
+        Route::post('/stalls', [StallController::class, 'store']);
+        Route::post('/stalls/{id}/buy', [StallController::class, 'buy'])->whereNumber('id');
+        Route::post('/stalls/{id}/cancel', [StallController::class, 'cancel'])->whereNumber('id');
+        Route::get('/referral', [ReferralController::class, 'show']);
+        Route::post('/referral', [ReferralController::class, 'enter']);
+        Route::post('/referral/level', [ReferralController::class, 'level']);
+        Route::get('/guestbook', [GuestbookController::class, 'show']);
+        Route::post('/guestbook', [GuestbookController::class, 'store']);
+        Route::post('/guestbook/{id}/delete', [GuestbookController::class, 'destroy'])->whereNumber('id');
+    });
+    // module événements : invasion de l'Île du Commerce, île de guilde, tournoi de la semaine
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/invasion', [InvasionController::class, 'show']);
+        Route::post('/invasion/claim', [InvasionController::class, 'claim']);
+        Route::post('/invasion/admin', [InvasionController::class, 'admin']);
+        Route::get('/ileguilde', [GuildIslandController::class, 'show']);
+        Route::post('/ileguilde/place', [GuildIslandController::class, 'place']);
+        Route::post('/ileguilde/remove', [GuildIslandController::class, 'remove']);
+        Route::get('/tournoi', [TournamentController::class, 'show']);
+        Route::post('/tournoi/join', [TournamentController::class, 'join']);
+        Route::post('/tournoi/claim', [TournamentController::class, 'claim']);
+        Route::post('/tournoi/admin', [TournamentController::class, 'admin']);
+    });
+    Route::post('/invasion/kill', [InvasionController::class, 'kill'])->middleware('throttle:mp-hit'); // au plus 3 monstres par seconde
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
     Route::post('/account/email', [EmailController::class, 'send'])->middleware('throttle:mail'); // relier un email (code envoyé)
