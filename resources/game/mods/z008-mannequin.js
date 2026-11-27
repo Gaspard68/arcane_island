@@ -29,7 +29,7 @@
     const e = spawnMonster('slime'); if (!e) return null;
     e.pos.set(x, 0, z); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
     e.def = Object.assign({}, e.def, {name: '🎯 Mannequin', size: 1, speed: 0, h: 2.4, hp: BIG, dmg: 0});
-    e.level = 1; e.maxHp = BIG; e.hp = BIG; e.dmg = 0; e.spawned = true; e.b008 = true; e.cd = 99;
+    e.level = 1; e.maxHp = BIG; e.hp = BIG; e.dmg = 0; e.spawned = true; e.b008 = true; e.noTame = true; /* 2.179 : on ne peut pas l'apprivoiser */ e.cd = 99;
     e.g.children.forEach(c => { c.visible = false; });
     e.g.add(dummyModel()); e.g.scale.setScalar(1);
     if (e.label) e.label.el.style.display = 'none';
@@ -117,7 +117,7 @@
     log('Admin : un mannequin est posé devant toi (il disparaît au prochain voyage).', '#c9bfff');
   };
 
-  HELP_EXTRA.push('<div class="item"><b>🎯 Mannequin d’entraînement (/mannequin)</b><small>Sur ta Base, tape sur le mannequin de paille : il affiche tes dégâts par seconde et ton record. Parfait pour comparer tes armes.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🎯 Mannequin d’entraînement (/mannequin)</b><small>Sur ta Base, tape sur le mannequin de paille : il affiche tes dégâts par seconde et ton record. Parfait pour comparer tes armes. Il ne s’apprivoise pas.</small></div>');
   AIDE_EXTRA.push('🎯 Mannequin d’entraînement (/mannequin) : tes dégâts par seconde, sur ta Base');
   ACT_INFO['/mannequin'] = ['combat', '🎯 Mannequin d’entraînement', 'Sur ta Base, tape sur le mannequin : il affiche tes dégâts par seconde et garde ton record.'];
   ACTIVITIES.push(['🎯 Mannequin d’entraînement', '/mannequin']);

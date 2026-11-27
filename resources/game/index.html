@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=f22760f7b4"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=cec441ab8e"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -11722,7 +11722,7 @@ function findInteract() {
   let best = null, bd = 1e9;
   for (const it of interactables) { const d = it.pos.distanceTo(player.pos); if (d < it.r && d < bd) { bd = d; best = it; } }
   for (const e of enemies) {
-    if (e.dead || !MOUNTS[e.kind]) continue;
+    if (e.dead || !MOUNTS[e.kind] || e.noTame) continue; /* 2.179 : noTame = ne s'apprivoise jamais (mannequin d'entraînement…) */
     /* 2.155 : tout s'apprivoise (monstres, boss, gardiens de la tour, animaux paisibles…), mais seulement un monstre déjà vaincu au moins une fois */
     const d = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z), reach = 2.6 + 0.8 * e.def.size;
     if (d < reach && d - 1 < bd) { bd = d - 1; best = tameOk(e) ? {label: __tt`Faire un câlin à ${e.def.name} (apprivoiser${e.D ? ` · ${fmt(DRAGON_TAME_PRICE)} $` : ''})`, action: () => startHug(e)} : {label: __tt`🔒 ${e.def.name} : bats-en un d’abord pour pouvoir l’apprivoiser`, action: () => toast(__tt`🔒 Bats au moins une fois un ${e.def.name} : ensuite, tu pourras l’apprivoiser avec un câlin`, '#ff9a8b')}; }
@@ -11736,7 +11736,7 @@ function findInteract() {
 }
 function interact() { if (SPEC.on) { remoteKey('act'); if (curInteract) { SPEC_LOCAL = true; try { curInteract.action(); } finally { SPEC_LOCAL = false; } } return; } if (curInteract) curInteract.action(); }
 const HUG_TIME = 1.6, hugTime = e => e.D ? 4 : e.def.boss ? 5 : HUG_TIME;
-const tameOk = e => !!e && !e.sboss && huntN(huntKey(e)) > 0; /* 2.156 : même les animaux paisibles */
+const tameOk = e => !!e && !e.sboss && !e.noTame && huntN(huntKey(e)) > 0; /* 2.156 : même les animaux paisibles */
 const SEA_TAME = {shark: 'requin', jelly: 'meduseabyssale', ray: 'raiemanta', turtle: 'tortue', crab: 'crabe', octopus: 'pieuvre'};
 const seaTameKind = q => { const k = q.fish ? 'poissonclown' : SEA_TAME[q.kind]; return k && ENEMIES[k] && MOUNTS[k] ? k : null; };
 function startSeaHug(q, kind) { if (player.hug) return; if (huntN(kind) <= 0) return; player.hug = {q, kind, t: 0, heart: 0}; q.hold = true; }
@@ -30870,7 +30870,7 @@ function startGame(user, save) {
     const e = spawnMonster('slime'); if (!e) return null;
     e.pos.set(x, 0, z); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
     e.def = Object.assign({}, e.def, {name: __t('🎯 Mannequin'), size: 1, speed: 0, h: 2.4, hp: BIG, dmg: 0});
-    e.level = 1; e.maxHp = BIG; e.hp = BIG; e.dmg = 0; e.spawned = true; e.b008 = true; e.cd = 99;
+    e.level = 1; e.maxHp = BIG; e.hp = BIG; e.dmg = 0; e.spawned = true; e.b008 = true; e.noTame = true; /* 2.179 : on ne peut pas l'apprivoiser */ e.cd = 99;
     e.g.children.forEach(c => { c.visible = false; });
     e.g.add(dummyModel()); e.g.scale.setScalar(1);
     if (e.label) e.label.el.style.display = 'none';
@@ -30958,7 +30958,7 @@ function startGame(user, save) {
     log(__t('Admin : un mannequin est posé devant toi (il disparaît au prochain voyage).'), '#c9bfff');
   };
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🎯 Mannequin d’entraînement (/mannequin)</b><small>Sur ta Base, tape sur le mannequin de paille : il affiche tes dégâts par seconde et ton record. Parfait pour comparer tes armes.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🎯 Mannequin d’entraînement (/mannequin)</b><small>Sur ta Base, tape sur le mannequin de paille : il affiche tes dégâts par seconde et ton record. Parfait pour comparer tes armes. Il ne s’apprivoise pas.</small></div>'));
   AIDE_EXTRA.push(__t('🎯 Mannequin d’entraînement (/mannequin) : tes dégâts par seconde, sur ta Base'));
   ACT_INFO['/mannequin'] = ['combat', __t('🎯 Mannequin d’entraînement'), __t('Sur ta Base, tape sur le mannequin : il affiche tes dégâts par seconde et garde ton record.')];
   ACTIVITIES.push([__t('🎯 Mannequin d’entraînement'), '/mannequin']);
