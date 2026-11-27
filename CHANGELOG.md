@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.171.2](https://github.com/greggythefly/arcane_island/compare/v2.171.1...v2.171.2) (2026-11-27)
+
+### Corrections
+
+* boutons Roulade et Parade rangés avec les autres boutons sur mobile, et bouton Action affiché seulement quand il y a quelque chose à faire ([c8b91e3](https://github.com/greggythefly/arcane_island/commit/c8b91e3cb822b7bf8d0e0f548eeb9bceca059afa))
+
+### Technique
+
+* traduction anglaise de la note de version 2.171.1 ([522bd03](https://github.com/greggythefly/arcane_island/commit/522bd032e0875e45a1c66cf4c79e6dd10f0e472e))
+
 ## [2.171.1](https://github.com/greggythefly/arcane_island/compare/v2.171.0...v2.171.1) (2026-11-27)
 
 ### Corrections
