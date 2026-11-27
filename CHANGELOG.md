@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.170.1](https://github.com/greggythefly/arcane_island/compare/v2.170.0...v2.170.1) (2026-11-27)
+
+### Corrections
+
+* traduction anglaise de la note de version 2.170 ([24c0518](https://github.com/greggythefly/arcane_island/commit/24c0518b33e810718a719907943737053ef22520))
+
 ## [2.170.0](https://github.com/greggythefly/arcane_island/compare/v2.169.0...v2.170.0) (2026-11-27)
 
 ### Nouveautés
