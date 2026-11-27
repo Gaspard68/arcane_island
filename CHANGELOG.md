@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.178.0](https://github.com/greggythefly/arcane_island/compare/v2.177.0...v2.178.0) (2026-11-27)
+
+### Nouveautés
+
+* vraies feuilles mortes au sol en automne (érable, chêne, ovales, avec nervures) et VIP à 150 000 000 $ ([2403d71](https://github.com/greggythefly/arcane_island/commit/2403d714ab902fa639f66c2b14e5e3cea89c2fd9))
+
+### Technique
+
+* traduction anglaise de la note de version 2.177.0 ([ec43db8](https://github.com/greggythefly/arcane_island/commit/ec43db8f3185449eaa53845d66656f2db0ece50a))
+
 ## [2.177.0](https://github.com/greggythefly/arcane_island/compare/v2.176.0...v2.177.0) (2026-11-27)
 
 ### Nouveautés
