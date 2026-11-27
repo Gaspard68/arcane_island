@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.173.1](https://github.com/greggythefly/arcane_island/compare/v2.173.0...v2.173.1) (2026-11-27)
+
+### Corrections
+
+* sur tablette, la barre d'outils est en bas à gauche ([6b8df85](https://github.com/greggythefly/arcane_island/commit/6b8df85ed1c265b6f944ec9d87c93cad922f004e))
+
+### Technique
+
+* traduction anglaise de la note de version 2.173.0 ([f189b0e](https://github.com/greggythefly/arcane_island/commit/f189b0e55d557454267f6f3a43db4a0b3915821d))
+
 ## [2.173.0](https://github.com/greggythefly/arcane_island/compare/v2.172.0...v2.173.0) (2026-11-27)
 
 ### Nouveautés
