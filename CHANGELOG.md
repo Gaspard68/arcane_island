@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.168.0](https://github.com/greggythefly/arcane_island/compare/v2.167.0...v2.168.0) (2026-11-27)
+
+### Nouveautés
+
+* l'élevage crée une nouvelle espèce (nom des deux parents, forme de l'un, couleurs de l'autre, pouvoirs réunis, vue par les autres joueurs) ; fenêtre Activités qui explique chaque activité, depuis le Sac, l'Aide et le tutoriel ([d5a5040](https://github.com/greggythefly/arcane_island/commit/d5a5040b6b6d078fb41bae62849a30b30e5af73d))
+
 ## [2.167.0](https://github.com/greggythefly/arcane_island/compare/v2.166.0...v2.167.0) (2026-11-26)
 
 ### Nouveautés
