@@ -55,10 +55,23 @@ export function htmlKeys(html) {
   return keys;
 }
 
+/** 2.171 : enlève les commentaires PHP (une apostrophe dans un commentaire faussait la lecture des textes) en gardant les chaînes intactes */
+export function stripPhpComments(src) {
+  let out = '', i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "\'" || c === '"') { let j = i + 1; while (j < src.length && src[j] !== c) j += src[j] === '\\' ? 2 : 1; out += src.slice(i, j + 1); i = j + 1; }
+    else if (c === '/' && src[i + 1] === '*') { const j = src.indexOf('*/', i + 2); i = j < 0 ? src.length : j + 2; out += ' '; }
+    else if ((c === '/' && src[i + 1] === '/') || c === '#') { const j = src.indexOf('\n', i); i = j < 0 ? src.length : j; }
+    else { out += c; i++; }
+  }
+  return out;
+}
+
 /** Les messages en français écrits dans le serveur (app/), pour traduire ce qu'il répond. */
 export function phpKeys() {
   const keys = new Set(), walk = d => readdirSync(d).forEach(f => { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.php')) {
-    const src = readFileSync(p, 'utf8'); for (const m of src.matchAll(/'((?:[^'\\]|\\.)*)'/g)) { const t = m[1].replace(/\\'/g, '\''); if (isFrench(t) && !/^[a-z_.]+$/.test(t) && !/\$|\{/.test(t)) keys.add(t); } } });
+    const src = stripPhpComments(readFileSync(p, 'utf8')); for (const m of src.matchAll(/'((?:[^'\\]|\\.)*)'/g)) { const t = m[1].replace(/\\'/g, '\''); if (isFrench(t) && !/^[a-z_.]+$/.test(t) && !/\$|\{/.test(t)) keys.add(t); } } });
   walk(join(ROOT, 'app')); return keys;
 }
 
