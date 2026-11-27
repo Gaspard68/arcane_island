@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.177.0](https://github.com/greggythefly/arcane_island/compare/v2.176.0...v2.177.0) (2026-11-27)
+
+### Nouveautés
+
+* 97 nouveautés — combos, esquive parfaite, pièges, boss à phases, mannequin, escorte, escalade, tyrolienne, radeau, perles, bouteilles à la mer, ponts cassés, cascades secrètes, boussole, tampons, éruption, couture, poterie, menuiserie, boulangerie, fromagerie, pêche sur glace, champignons, jus, bijoux, recyclage, bassin à koïs, chamallows, sapin, cabane dans l'arbre, piscine, trampoline, guirlandes, visiteurs, serre, mur de photos, toilettage, compagnon bavard, course de compagnons, sifflet, compagnon chercheur, paniers, gardien, incubateur, carnet de santé, cache-cache, parachute, mini-golf, memory, luge, taquin, danse, morpion, puissance 4, messages au sol, anniversaire, sondage, défis entre amis, emotes à deux, feu de camp, petites annonces, carte de visite, fantômes des records, badges, plumes, timbres, figurines, livre de cuisine, partitions, livres perdus, constellations, pièces anciennes, autographes, arc-en-ciel, baleines du ciel, marchand ambulant, éclipse, lanternes, faible gravité, slimes géants, brouillard, marée basse, aurores, carnet de notes, tableau du jour, favoris, interface sombre, taille du texte, quête épinglée, bilan de session, recherche, mode gaucher, vibrations ; tuto plus court et recherche dans l'Aide ([0ff824b](https://github.com/greggythefly/arcane_island/commit/0ff824b14b9c3b99bd3d219a13b43290fb6b993e))
+
+### Technique
+
+* traduction anglaise de la note de version 2.176.0 ([9889864](https://github.com/greggythefly/arcane_island/commit/9889864779207a8336b14406ca80bc854b32fa6a))
+
 ## [2.176.0](https://github.com/greggythefly/arcane_island/compare/v2.175.0...v2.176.0) (2026-11-27)
 
 ### Nouveautés
