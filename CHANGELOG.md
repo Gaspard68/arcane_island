@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.169.0](https://github.com/greggythefly/arcane_island/compare/v2.168.0...v2.169.0) (2026-11-27)
+
+### Nouveautés
+
+* histoire, passe de saison, montures qui grandissent, raid de guilde, jeux de groupe, ferme, réputation et montures en compagnons ([1f15486](https://github.com/greggythefly/arcane_island/commit/1f154865caadabafdfaf1d83cd24f5ac74293e49))
+
 ## [2.168.0](https://github.com/greggythefly/arcane_island/compare/v2.167.0...v2.168.0) (2026-11-27)
 
 ### Nouveautés
