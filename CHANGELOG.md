@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.176.0](https://github.com/greggythefly/arcane_island/compare/v2.175.0...v2.176.0) (2026-11-27)
+
+### Nouveautés
+
+* Île de départ agrandie et ronde avec toutes les attractions de Havrebrume (musée, statues, donjon, banque, enquête…), Havrebrume garde la druidesse, le forgeron, l'enchanteresse et l'écurie, et la montgolfière emmène sur les autres îles ([6ca98ca](https://github.com/greggythefly/arcane_island/commit/6ca98ca1d2fc159243f681f6727b87d2f1bad954))
+
+### Technique
+
+* traduction anglaise de la note de version ([0d770be](https://github.com/greggythefly/arcane_island/commit/0d770beb4873a5094fb826755cbca81a8cedb838))
+
 ## [2.175.0](https://github.com/greggythefly/arcane_island/compare/v2.174.0...v2.175.0) (2026-11-27)
 
 ### Nouveautés
