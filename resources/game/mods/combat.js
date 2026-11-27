@@ -102,35 +102,36 @@
   });
 
   /* ---------- boutons mobiles ---------- */
-  let mob = null, mobT = 0;
+  let mob = null;
   function makeMobile() {
-    if (!IS_TOUCH || mob) return;
-    mob = document.createElement('div');
-    mob.className = 'pe';
-    mob.style.cssText = 'position:fixed;right:84px;bottom:310px;display:none;flex-direction:row;gap:8px;z-index:7;pointer-events:auto';
-    const mk = (txt, bg, fn) => {
+    /* 2.171 : les boutons sont rangés avec les autres boutons mobiles (#mbtns), dans une rangée au-dessus de Monture :
+       ils ne cachent plus rien, et les messages du milieu (« Parler à… ») passent au-dessus d’eux */
+    const box = document.getElementById('mbtns');
+    if (!IS_TOUCH || mob || !box) return;
+    mob = {};
+    const mk = (txt, bg, fn, right) => {
       const b = document.createElement('button');
-      b.className = 'pe'; b.textContent = txt;
-      b.style.cssText = `width:56px;height:56px;border-radius:50%;border:3px solid var(--ink,#222);box-shadow:0 4px 0 var(--ink,#222);background:${bg};font-family:inherit;font-weight:700;font-size:11px;color:var(--ink,#222);padding:0;touch-action:none`;
+      b.textContent = txt; b.setAttribute('aria-label', txt);
+      b.style.cssText = `right:${right}px;bottom:166px;width:56px;height:56px;background:${bg};font-size:11px;touch-action:none;display:none`;
       b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); fn(); });
       b.addEventListener('touchstart', ev => ev.stopPropagation(), {passive: true});
-      mob.appendChild(b); return b;
+      box.appendChild(b); return b;
     };
-    mob.bRoll = mk('Roulade', '#ffe7a8', dodge);
-    mob.bPar = mk('Parade', '#bfe8ff', parry);
-    document.body.appendChild(mob);
+    mob.bRoll = mk('Roulade', '#ffe7a8', dodge, 140);
+    mob.bPar = mk('Parade', '#bfe8ff', parry, 74);
   }
   function mobTick(dt) {
     if (!IS_TOUCH) return;
     makeMobile(); if (!mob) return;
     const show = running && !voyage && !panelOpen && !document.body.classList.contains('chatting');
-    mob.style.display = show ? 'flex' : 'none';
+    const d = show ? 'block' : 'none';
+    if (mob.bRoll.style.display !== d) { mob.bRoll.style.display = d; mob.bPar.style.display = d; }
     if (!show) return;
+    /* juste au-dessus de Monture ; un cran plus haut quand le bouton de transformation ou du téléporteur de la mine est là */
+    const hi = ['bSsj', 'bMineTp'].some(id => { const e = document.getElementById(id); return e && e.style.display === 'block'; }), bt = hi ? '246px' : '166px';
+    if (mob.bRoll.style.bottom !== bt) { mob.bRoll.style.bottom = bt; mob.bPar.style.bottom = bt; }
     mob.bRoll.style.opacity = ST.dodgeCd > 0 ? '0.5' : '1';
     mob.bPar.style.opacity = ST.parryCd > 0 ? '0.5' : '1';
-    mobT -= dt; if (mobT > 0) return; mobT = 1;
-    const mb = document.getElementById('mbtns');
-    if (mb) { const r = mb.getBoundingClientRect(); if (r.height > 0) mob.style.bottom = Math.max(100, Math.round(innerHeight - r.top + 8)) + 'px'; }
   }
 
   /* ---------- monstres élites ---------- */
