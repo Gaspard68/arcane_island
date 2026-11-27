@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\MailController;
+use App\Support\GameEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -90,6 +91,8 @@ class SocialTest extends TestCase
         $this->as($a)->postJson('/api/auctions', ['kind' => 'potion', 'key' => 'potion', 'qty' => 1, 'price' => 50, 'hours' => 6])->assertCreated();
         $this->travel(7)->hours();
         $this->as($b)->postJson("/api/auctions/$id/bid", ['amount' => 1000])->assertStatus(404); // finie
+        $this->as($a)->getJson('/api/auctions')->assertJsonPath('mine.0.done', true); // finie, même avant d'être réglée
+        GameEvents::auctions(); // le planificateur règle les enchères finies
         $this->as($c)->getJson('/api/mail')->assertJsonPath('mails.0.items.0.key', 'fer');
         $mails = $this->as($a)->getJson('/api/mail')->json('mails');
         $this->assertSame([0, 105], [$mails[0]['gold'], $mails[1]['gold']]);

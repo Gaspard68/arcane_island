@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Hôtel des ventes : un joueur met un objet aux enchères (1 h, 6 h ou 24 h), les autres enchérissent
  * (au moins 5 % de plus que l'offre actuelle). Celui qui est dépassé est remboursé par courrier.
  * À la fin, le gagnant reçoit l'objet par courrier et le vendeur l'argent ; sans offre, l'objet revient au vendeur.
- * Les enchères terminées sont réglées « paresseusement » : à chaque appel de l'hôtel des ventes.
+ * Les enchères terminées sont réglées par le planificateur, chaque minute (App\Support\GameEvents::auctions).
  */
 class AuctionController extends Controller
 {
@@ -49,12 +49,11 @@ class AuctionController extends Controller
     {
         return ['id' => (int) $a->id, 'seller' => $a->seller_pseudo, 'mine' => (int) $a->seller_id === $me, 'kind' => $a->kind, 'key' => $a->key, 'qty' => (int) $a->qty,
             'label' => $a->label, 'start' => (int) $a->start_price, 'bid' => (int) $a->bid, 'bidder' => $a->bidder_pseudo, 'leading' => (int) $a->bidder_id === $me,
-            'bids' => (int) $a->bids, 'min' => self::minBid($a), 'ends_at' => strtotime($a->ends_at) * 1000, 'done' => $a->settled_at !== null];
+            'bids' => (int) $a->bids, 'min' => self::minBid($a), 'ends_at' => strtotime($a->ends_at) * 1000, 'done' => $a->settled_at !== null || strtotime($a->ends_at) <= now()->getTimestamp()]; // finie, même si pas encore réglée
     }
 
     public function index(Request $request): JsonResponse
     {
-        self::settle();
         $me = (int) $request->user()->id;
         $q = trim((string) $request->query('q', ''));
         $list = DB::table('auctions')->whereNull('settled_at')->where('ends_at', '>', now())
@@ -78,9 +77,8 @@ class AuctionController extends Controller
             'price' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD],
             'hours' => ['required', 'integer', 'in:'.implode(',', self::HOURS)],
         ] + MailController::itemRules(''));
-        self::settle();
         $me = $request->user();
-        if (DB::table('auctions')->where('seller_id', $me->id)->whereNull('settled_at')->count() >= self::MAX_ACTIVE) {
+        if (DB::table('auctions')->where('seller_id', $me->id)->whereNull('settled_at')->where('ends_at', '>', now())->count() >= self::MAX_ACTIVE) {
             return response()->json(['message' => 'Tu as déjà '.self::MAX_ACTIVE.' objets aux enchères'], 409);
         }
         $it = MailController::cleanItem($data);
@@ -95,7 +93,6 @@ class AuctionController extends Controller
     public function bid(Request $request, int $id): JsonResponse
     {
         $data = $request->validate(['amount' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD]]);
-        self::settle();
         $me = $request->user();
         $res = DB::transaction(function () use ($id, $me, $data) {
             $a = DB::table('auctions')->where('id', $id)->lockForUpdate()->first();

@@ -1,8 +1,33 @@
 <?php
 
+use App\Support\GameEvents;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+/*
+ * Les événements à heure fixe du jeu (cron de Forge : « php artisan schedule:run » chaque minute).
+ * Les requêtes des joueurs ne font plus que lire : tout ce qui arrive avec le temps est fait ici (App\Support\GameEvents).
+ * withoutOverlapping(n) : jamais deux fois la même tâche en même temps ; le verrou tombe tout seul au bout de n minutes si un passage plante.
+ */
+
+// duels et jeux de groupe : invitations expirées, combats et parties dont le temps est fini
+Schedule::call(fn () => GameEvents::fights())->name('duels-et-jeux-de-groupe')->everyFiveSeconds()->withoutOverlapping(2);
+
+// boss géant de session (heures paires de Paris, 10 min) : apparaît vite pour un joueur qui arrive pendant la fenêtre
+Schedule::call(fn () => GameEvents::sessionBosses())->name('boss-de-session')->everyTenSeconds()->withoutOverlapping(2);
+
+Schedule::call(fn () => GameEvents::auctions())->name('encheres-finies')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::invasions())->name('invasions')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::worldBoss())->name('boss-de-la-semaine')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::tournaments())->name('tournoi-de-la-semaine')->everyMinute()->timezone('Europe/Paris')->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::guildWeeks())->name('guildes-nouvelle-semaine')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::guildRaids())->name('raids-de-guilde')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::emptySessions())->name('sessions-vides')->everyMinute()->withoutOverlapping(2);
+
+// le ménage des vieilles données
+Schedule::call(fn () => GameEvents::cleanup())->name('menage')->everyFiveMinutes()->withoutOverlapping(10);

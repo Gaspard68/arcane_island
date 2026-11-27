@@ -6,6 +6,7 @@ use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,51 +47,90 @@ class PartyGameController extends Controller
         return DB::table('party_players')->where('game_id', $gameId)->orderBy('id')->get();
     }
 
-    /** Fin de partie : on calcule les gagnants. */
-    private static function finish(object $g): void
+    /**
+     * Le résultat de la partie, sans rien écrire : [gagnants, scores de fin (id de la ligne du joueur => score)].
+     * Le temps compte jusqu'à la fin prévue de la partie au plus (pareil qu'elle soit finie par un joueur ou par le planificateur).
+     *
+     * @return array{0: list<string>, 1: array<int, float>}
+     */
+    private static function outcome(object $g, Collection $ps): array
     {
-        $now = MultiplayerController::nowMs();
-        $ps = self::players((int) $g->id);
         $winners = [];
+        $scores = [];
         if ($g->status === 'on' && $ps->count() >= 1) {
+            $now = min(MultiplayerController::nowMs(), Carbon::parse($g->ends_at)->getTimestampMs());
             if ($g->type === 'chat') {
                 $it = $ps->firstWhere('user_id', $g->it_id);
                 if ($it) {
-                    $it->score = (float) $it->score + max(0, $now - (int) $g->it_ms) / 1000;
-                    DB::table('party_players')->where('id', $it->id)->update(['score' => $it->score]);
+                    $it->score = $scores[$it->id] = (float) $it->score + max(0, $now - (int) $g->it_ms) / 1000;
                 }
                 $min = $ps->min('score');
                 $winners = $ps->filter(fn ($p) => (float) $p->score <= (float) $min + 0.001)->pluck('pseudo')->all();
             } elseif ($g->type === 'cache') {
                 $left = $ps->where('role', 'cache');
-                $left->each(fn ($p) => DB::table('party_players')->where('id', $p->id)->update(['score' => self::TYPES['cache']]));
+                $left->each(function ($p) use (&$scores) {
+                    $scores[$p->id] = (float) self::TYPES['cache'];
+                });
                 $winners = ($left->isEmpty() ? $ps->where('role', 'chercheur') : $left)->pluck('pseudo')->values()->all();
             } else {
                 $max = (float) $ps->max('score');
                 $winners = $max > 0 ? $ps->filter(fn ($p) => (float) $p->score >= $max - 0.001)->pluck('pseudo')->values()->all() : [];
             }
         }
+
+        return [array_values($winners), $scores];
+    }
+
+    /** Fin de partie : on calcule les gagnants. */
+    private static function finish(object $g): void
+    {
+        [$winners, $scores] = self::outcome($g, self::players((int) $g->id));
+        foreach ($scores as $id => $score) {
+            DB::table('party_players')->where('id', $id)->update(['score' => $score]);
+        }
         DB::table('party_games')->where('id', $g->id)->update(['status' => 'done', 'winners' => json_encode($winners), 'ended_at' => now(), 'updated_at' => now()]);
     }
 
-    /** Termine les parties trop longues et les invitations trop vieilles. */
-    private static function tidy(): void
+    /**
+     * La partie telle qu'elle est vraiment à cette heure-ci, sans rien écrire : une partie dont le temps est fini est terminée (avec ses gagnants),
+     * une partie jamais commencée depuis 10 min est annulée (le planificateur l'écrit en base dans les 5 secondes ; d'ici là, elle est montrée finie à l'instant).
+     */
+    private static function effective(object $g): object
+    {
+        if ($g->status === 'on' && Carbon::parse($g->ends_at)->lt(now())) {
+            [$winners, $scores] = self::outcome($g, self::players((int) $g->id));
+            $g->status = 'done';
+            $g->winners = json_encode($winners);
+            $g->ended_at = now();
+            $g->scores = $scores;
+        } elseif ($g->status === 'lobby' && Carbon::parse($g->created_at)->addSeconds(self::LOBBY_SEC)->lt(now())) {
+            $g->status = 'done';
+            $g->winners = '[]';
+            $g->ended_at = now();
+        }
+
+        return $g;
+    }
+
+    /** Termine les parties trop longues et les invitations trop vieilles (planificateur, toutes les 5 s : App\Support\GameEvents::fights). */
+    public static function tidy(): void
     {
         DB::table('party_games')->where('status', 'on')->where('ends_at', '<', now())->get()->each(fn ($g) => self::finish($g));
         DB::table('party_games')->where('status', 'lobby')->where('created_at', '<', now()->subSeconds(self::LOBBY_SEC))->update(['status' => 'done', 'winners' => '[]', 'ended_at' => now()]);
         DB::table('party_games')->where('status', 'done')->where('ended_at', '<', now()->subDay())->delete();
     }
 
+    /** Ma dernière partie : en cours, ou finie depuis moins de 20 s ($recent). On ne peut être que dans une partie à la fois. */
     private static function current(int $me, bool $recent = false): ?object
     {
-        $q = DB::table('party_games')->join('party_players', 'party_players.game_id', '=', 'party_games.id')
-            ->where('party_players.user_id', $me)->select('party_games.*')->orderByDesc('party_games.id');
-        $active = (clone $q)->whereIn('status', ['lobby', 'on'])->first();
-        if ($active || ! $recent) {
-            return $active;
+        $g = DB::table('party_games')->join('party_players', 'party_players.game_id', '=', 'party_games.id')
+            ->where('party_players.user_id', $me)->select('party_games.*')->orderByDesc('party_games.id')->first();
+        $g = $g ? self::effective($g) : null;
+        if (! $g || in_array($g->status, ['lobby', 'on'], true)) {
+            return $g;
         }
 
-        return $q->where('ended_at', '>', now()->subSeconds(self::SHOW_SEC))->first();
+        return $recent && Carbon::parse($g->ended_at)->gt(now()->subSeconds(self::SHOW_SEC)) ? $g : null;
     }
 
     private static function presence(int $userId): ?object
@@ -108,7 +148,7 @@ class PartyGameController extends Controller
         }
         $now = MultiplayerController::nowMs();
         $ps = self::players((int) $g->id)->map(function ($p) use ($g, $now) {
-            $score = (float) $p->score;
+            $score = (float) ($g->scores[$p->id] ?? $p->score); // scores de fin pas encore écrits par le planificateur
             if ($g->status === 'on' && $g->type === 'chat' && (int) $p->user_id === (int) $g->it_id) {
                 $score += max(0, $now - (int) $g->it_ms) / 1000;
             }
@@ -144,11 +184,11 @@ class PartyGameController extends Controller
     /** Ma partie (lue chaque seconde pendant une partie) et les parties ouvertes de mon monde. */
     public function show(Request $request): JsonResponse
     {
-        self::tidy();
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
         $pos = self::presence((int) $me->id);
-        $open = $pos ? DB::table('party_games')->where('session_id', $s->id)->where('world', $pos->world)->where('status', 'lobby')->orderBy('id')->get()
+        $open = $pos ? DB::table('party_games')->where('session_id', $s->id)->where('world', $pos->world)->where('status', 'lobby')
+            ->where('created_at', '>=', now()->subSeconds(self::LOBBY_SEC))->orderBy('id')->get()
             ->map(fn ($g) => ['id' => (int) $g->id, 'type' => $g->type, 'host' => DB::table('users')->where('id', $g->host_id)->value('pseudo'), 'players' => self::players((int) $g->id)->count()])->values()->all() : [];
 
         return response()->json(self::view(self::current((int) $me->id, true), (int) $me->id) + ['open' => $open]);
@@ -158,7 +198,6 @@ class PartyGameController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate(['type' => ['required', 'in:chat,cache,roi']]);
-        self::tidy();
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
         $pos = self::presence((int) $me->id);
@@ -180,10 +219,10 @@ class PartyGameController extends Controller
     public function join(Request $request): JsonResponse
     {
         $data = $request->validate(['id' => ['required', 'integer']]);
-        self::tidy();
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
-        $g = DB::table('party_games')->where('id', $data['id'])->where('session_id', $s->id)->where('status', 'lobby')->first();
+        $g = DB::table('party_games')->where('id', $data['id'])->where('session_id', $s->id)->where('status', 'lobby')
+            ->where('created_at', '>=', now()->subSeconds(self::LOBBY_SEC))->first();
         if (! $g) {
             return response()->json(['message' => 'Cette partie n’existe plus ou a déjà commencé'], 404);
         }
@@ -201,7 +240,6 @@ class PartyGameController extends Controller
     /** L'hôte lance la partie (2 joueurs au moins) : le chat ou le chercheur est tiré au sort. */
     public function start(Request $request): JsonResponse
     {
-        self::tidy();
         $me = (int) $request->user()->id;
         $g = self::current($me);
         if (! $g || $g->status !== 'lobby' || (int) $g->host_id !== $me) {
@@ -229,7 +267,6 @@ class PartyGameController extends Controller
     public function tag(Request $request): JsonResponse
     {
         $data = $request->validate(['target' => ['required', 'integer']]);
-        self::tidy();
         $me = (int) $request->user()->id;
         $now = MultiplayerController::nowMs();
         $g = self::current($me);
@@ -267,7 +304,6 @@ class PartyGameController extends Controller
     public function zone(Request $request): JsonResponse
     {
         $data = $request->validate(['seconds' => ['required', 'numeric', 'min:0', 'max:5']]);
-        self::tidy();
         $me = (int) $request->user()->id;
         $now = MultiplayerController::nowMs();
         $g = self::current($me);
@@ -289,7 +325,6 @@ class PartyGameController extends Controller
     /** Quitter la partie. S'il reste moins de 2 joueurs (ou si le chercheur s'en va), la partie s'arrête. */
     public function leave(Request $request): JsonResponse
     {
-        self::tidy();
         $me = (int) $request->user()->id;
         $g = self::current($me);
         if (! $g) {

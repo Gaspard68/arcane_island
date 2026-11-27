@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\InvasionController;
 use App\Models\User;
+use App\Support\GameEvents;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,9 @@ class EvenementsTest extends TestCase
     private function at(string $paris): void
     {
         $this->travelTo(Carbon::parse($paris, 'Europe/Paris'));
+        // ce que le planificateur fait chaque minute : invasions créées d'avance, tournoi de la semaine (et tirage le samedi)
+        GameEvents::invasions();
+        GameEvents::tournaments();
     }
 
     public function test_invasion_de_l_ile_du_commerce(): void
@@ -71,8 +75,10 @@ class EvenementsTest extends TestCase
         $this->as($b)->postJson('/api/invasion/claim')->assertOk();
         // deux jours plus tard : les vieilles invasions sont effacées
         $this->at('2026-12-03 17:01:00');
+        GameEvents::cleanup();
         $this->as($a)->getJson('/api/invasion')->assertOk()->assertJsonPath('invasion.status', 'on');
-        $this->assertSame(1, DB::table('invasions')->count());
+        $this->assertSame(['n'.InvasionController::slot(now()->getTimestampMs())[0], 'n'.(InvasionController::slot(now()->getTimestampMs())[0] + 1)],
+            DB::table('invasions')->orderBy('id')->pluck('key')->all()); // celle de 17 h et celle de 19 h, préparée d'avance
     }
 
     public function test_invasion_lancee_par_un_admin(): void

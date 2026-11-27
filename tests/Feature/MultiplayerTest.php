@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\MultiplayerController;
 use App\Models\User;
+use App\Support\GameEvents;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -660,7 +661,7 @@ class MultiplayerTest extends TestCase
         $this->assertFalse((bool) DB::table('mp_trades')->where('id', $t['id'])->value('b_ok'));
     }
 
-    /** le nettoyage automatique (une requête sur 200 en vrai) efface les présences et messages trop vieux ; forcé ici pour que la couverture ne dépende plus du hasard */
+    /** le ménage du planificateur (toutes les 5 minutes) efface les présences, messages et événements trop vieux */
     public function test_le_nettoyage_automatique_efface_les_vieilles_donnees(): void
     {
         $a = $this->player('Alice');
@@ -669,17 +670,16 @@ class MultiplayerTest extends TestCase
         $this->as($b)->postJson('/api/mp/join', ['code' => $code]);
         $this->sync($a, 'plaines');
         $this->sync($b, 'plaines');
+        $this->as($a)->postJson('/api/mp/chat', ['text' => 'bonjour'])->assertCreated();
         $bobId = DB::table('users')->where('pseudo', 'Bob')->value('id');
         DB::table('mp_presence')->where('user_id', $bobId)->update(['seen_at' => 0]); // Bob est parti depuis longtemps
 
-        MultiplayerController::$cleanupOdds = 1;
-        try {
-            $this->sync($a, 'plaines');
-        } finally {
-            MultiplayerController::$cleanupOdds = 200;
-        }
+        GameEvents::cleanup();
         $this->assertDatabaseMissing('mp_presence', ['user_id' => $bobId]);
-        $this->assertSame(200, MultiplayerController::$cleanupOdds);
+        $this->assertSame(1, DB::table('mp_messages')->count());
+        $this->travel(25)->hours();
+        GameEvents::cleanup();
+        $this->assertSame(0, DB::table('mp_messages')->count());
     }
 
     public function test_boss_geant_de_session(): void
@@ -691,7 +691,14 @@ class MultiplayerTest extends TestCase
         $this->as($b)->postJson('/api/mp/join', ['code' => $s['code']])->assertOk();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss', null);
 
+        GameEvents::sessionBosses();
+        $this->assertSame(0, DB::table('session_bosses')->count());
+
         $this->travel(15)->minutes(); // 14 h 05 : le boss de 14 h est là
+        $this->sync($a, 'hub_origine')->assertJsonPath('boss', null); // pas encore : c'est le planificateur qui le fait apparaître (toutes les 10 s)
+        GameEvents::sessionBosses();
+        GameEvents::sessionBosses(); // une seule fois par session
+        $this->assertSame(1, DB::table('session_bosses')->count());
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.hp', 100)->assertJsonPath('boss.status', 'on')->assertJsonPath('boss.mine', 0)->assertJsonPath('boss.rank', null);
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 101])->assertStatus(422);
         // au plus 3 % par synchro
@@ -707,15 +714,22 @@ class MultiplayerTest extends TestCase
         $this->travel(1)->hours(); // 15 h 05 : pas de nouveau boss aux heures impaires (on voit encore celui de 14 h, vaincu)
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.ends', Carbon::create(2027, 1, 10, 14, 10, 0, 'Europe/Paris')->getTimestampMs());
         $this->travel(1)->hours(); // 16 h 05 : le suivant
+        $this->sync($a, 'hub_origine');
+        GameEvents::sessionBosses();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on')->assertJsonPath('boss.ends', Carbon::create(2027, 1, 10, 16, 10, 0, 'Europe/Paris')->getTimestampMs());
         DB::table('session_bosses')->where('status', 'on')->update(['status' => 'won']);
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 1])->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 0);
 
         // 2 heures plus tard, personne ne le bat en 10 minutes : il repart
         $this->travel(2)->hours();
+        $this->sync($a, 'hub_origine');
+        GameEvents::sessionBosses();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
         $this->travel(11)->minutes();
         $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 2])->assertJsonPath('boss.status', 'gone')->assertJsonPath('boss.hp', 100);
+        $this->assertSame(1, DB::table('session_bosses')->where('status', 'on')->count()); // montré reparti tout de suite, écrit par le planificateur
+        GameEvents::sessionBosses();
+        $this->assertSame(0, DB::table('session_bosses')->where('status', 'on')->count());
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'gone');
     }
 
@@ -724,6 +738,8 @@ class MultiplayerTest extends TestCase
         $this->travelTo(Carbon::create(2027, 7, 10, 20, 1, 0, 'Europe/Paris')); // 20 h 01 en heure d'été
         $a = $this->player('Alice');
         $this->as($a)->postJson('/api/mp/hello')->assertOk();
+        $this->sync($a, 'hub_origine');
+        GameEvents::sessionBosses();
         $this->sync($a, 'hub_origine')->assertJsonPath('boss.status', 'on');
         // le boss est vaincu entre la lecture et le verrou (un autre joueur l'a fini juste avant)
         $done = false;

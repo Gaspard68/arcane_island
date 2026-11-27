@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tournoi de la semaine : inscriptions du lundi au vendredi (heure de Paris). Le samedi, le serveur tire un tableau
+ * Tournoi de la semaine : inscriptions du lundi au vendredi (heure de Paris). Le samedi, le planificateur tire un tableau
  * à élimination directe ; chaque match se joue avec le niveau des joueurs (connu du serveur) et un hasard fixe.
  * Les résultats se dévoilent tour par tour pendant le week-end (samedi 10 h, puis toutes les 6 heures).
  * Le champion gagne 50 000 $ et un titre, le finaliste 20 000 $.
@@ -29,23 +29,30 @@ class TournamentController extends Controller
         return now()->setTimezone('Europe/Paris');
     }
 
-    private function tournament(): object
+    /** Semaine ISO à Paris (0 = cette semaine, 1 = la suivante). */
+    public static function week(int $ahead = 0): int
     {
-        $w = (int) self::paris()->format('oW');
-        DB::table('tournaments')->insertOrIgnore(['week' => $w, 'created_at' => now(), 'updated_at' => now()]);
-
-        return DB::table('tournaments')->where('week', $w)->first();
+        return (int) self::paris()->addWeeks($ahead)->format('oW');
     }
 
-    private function players(object $t)
+    /** Le tournoi de la semaine (créé d'avance par le planificateur : App\Support\GameEvents::tournaments ; sans lui, pas de tournoi). */
+    private function tournament(): ?object
+    {
+        return DB::table('tournaments')->where('week', self::week())->first();
+    }
+
+    private static function players(object $t)
     {
         return DB::table('tournament_players')->where('tournament_id', $t->id)->orderBy('id')->get();
     }
 
-    /** Le samedi (ou tout de suite si un admin l'a lancé) : tirage du tableau, tous les matchs joués d'avance. */
-    private function ensure(object $t): object
+    /**
+     * Le samedi (ou tout de suite si un admin l'a lancé) : tirage du tableau, tous les matchs joués d'avance.
+     * Appelé chaque minute par le planificateur (App\Support\GameEvents::tournaments) et par la commande admin.
+     */
+    public static function draw(object $t): object
     {
-        $ps = $this->players($t);
+        $ps = self::players($t);
         $weekend = self::paris()->dayOfWeekIso >= 6;
         if ($t->bracket !== null || ! ($weekend || $t->forced) || $ps->count() < ($t->forced ? 1 : 2)) {
             return $t;
@@ -98,7 +105,7 @@ class TournamentController extends Controller
 
     private function view(object $t, int $me): array
     {
-        $ps = $this->players($t);
+        $ps = self::players($t);
         $mine = $ps->firstWhere('user_id', $me);
         $p = self::paris();
         $out = ['tournament' => ['week' => (int) $t->week, 'open' => $t->bracket === null && $p->dayOfWeekIso <= 5,
@@ -136,7 +143,9 @@ class TournamentController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        return response()->json($this->view($this->ensure($this->tournament()), (int) $request->user()->id));
+        $t = $this->tournament();
+
+        return response()->json($t ? $this->view($t, (int) $request->user()->id) : ['tournament' => null]);
     }
 
     private function entry(object $t, User $me): array
@@ -151,8 +160,11 @@ class TournamentController extends Controller
     public function join(Request $request): JsonResponse
     {
         $me = $request->user();
-        $t = $this->ensure($this->tournament());
-        $ps = $this->players($t);
+        $t = $this->tournament();
+        if (! $t) {
+            return response()->json(['message' => 'Pas de tournoi en ce moment', 'tournament' => null], 409);
+        }
+        $ps = self::players($t);
         $msg = match (true) {
             $t->bracket !== null || self::paris()->dayOfWeekIso > 5 => 'Les inscriptions sont fermées (du lundi au vendredi)',
             $ps->contains('user_id', $me->id) => 'Tu es déjà inscrit',
@@ -171,9 +183,9 @@ class TournamentController extends Controller
     public function claim(Request $request): JsonResponse
     {
         $me = $request->user();
-        $t = $this->ensure($this->tournament());
-        $v = $this->view($t, (int) $me->id);
-        $b = $v['tournament']['bracket'];
+        $t = $this->tournament();
+        $v = $t ? $this->view($t, (int) $me->id) : ['tournament' => null];
+        $b = $v['tournament']['bracket'] ?? null;
         if (! $b || ! $b['claimable']) {
             return response()->json(['message' => 'Pas de prix à récupérer'] + $v, 409);
         }
@@ -188,10 +200,11 @@ class TournamentController extends Controller
     {
         $me = $request->user();
         abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+        DB::table('tournaments')->insertOrIgnore(['week' => self::week(), 'created_at' => now(), 'updated_at' => now()]);
         $t = $this->tournament();
         DB::table('tournaments')->where('id', $t->id)->update(['forced' => true, 'bracket' => null, 'updated_at' => now()]);
         DB::table('tournament_players')->insertOrIgnore($this->entry($t, $me));
 
-        return response()->json($this->view($this->ensure(DB::table('tournaments')->find($t->id)), (int) $me->id));
+        return response()->json($this->view(self::draw(DB::table('tournaments')->find($t->id)), (int) $me->id));
     }
 }

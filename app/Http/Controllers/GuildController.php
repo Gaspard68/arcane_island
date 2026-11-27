@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\GameEvents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,10 @@ class GuildController extends Controller
 
     public const PRIZE = 20000; // prime de chaque membre quand l'objectif de la semaine est atteint
 
-    public static function week(): int
+    /** Semaine ISO (0 = cette semaine, 1 = la suivante). */
+    public static function week(int $ahead = 0): int
     {
-        return (int) now()->format('oW');
+        return (int) now()->addWeeks($ahead)->format('oW');
     }
 
     /** Objectif de la semaine : 800 monstres par membre (entre 2 000 et 10 000). */
@@ -40,17 +42,15 @@ class GuildController extends Controller
         return $m ? (object) ['member' => $m, 'guild' => DB::table('guilds')->where('id', $m->guild_id)->first()] : null;
     }
 
-    /** La semaine a changé : les compteurs de la semaine repartent de zéro. */
+    /**
+     * La guilde vue cette semaine : le planificateur remet les compteurs à zéro quand la semaine change (App\Support\GameEvents::guildWeeks) ;
+     * en attendant (moins d'une minute), on la montre déjà à zéro, sans rien écrire.
+     */
     private function fresh(object $g): object
     {
         $w = self::week();
-        if ((int) $g->week !== $w) {
-            DB::table('guilds')->where('id', $g->id)->update(['week' => $w, 'week_kills' => 0]);
-            $g->week = $w;
-            $g->week_kills = 0;
-        }
 
-        return $g;
+        return (int) $g->week === $w ? $g : (object) array_merge((array) $g, ['week' => $w, 'week_kills' => 0]);
     }
 
     private function summary(object $g, int $members): array
@@ -85,10 +85,9 @@ class GuildController extends Controller
     /** Les guildes (les plus fortes d'abord), pour en choisir une à rejoindre. */
     public function index(): JsonResponse
     {
-        $w = self::week();
         $counts = DB::table('guild_members')->select('guild_id', DB::raw('count(*) as n'))->groupBy('guild_id')->pluck('n', 'guild_id');
         $list = DB::table('guilds')->orderByDesc('xp')->limit(50)->get()
-            ->map(fn ($g) => $this->summary((int) $g->week === $w ? $g : (object) (array_merge((array) $g, ['week_kills' => 0])), (int) ($counts[$g->id] ?? 0)))->values();
+            ->map(fn ($g) => $this->summary($this->fresh($g), (int) ($counts[$g->id] ?? 0)))->values();
 
         return response()->json(['guilds' => $list]);
     }
@@ -106,6 +105,7 @@ class GuildController extends Controller
         }
         $id = DB::table('guilds')->insertGetId(['name' => trim($data['name']), 'tag' => $data['tag'], 'color' => $data['color'] ?? '#7b6cff', 'owner_id' => $me->id, 'week' => self::week(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('guild_members')->insert(['guild_id' => $id, 'user_id' => $me->id, 'week' => self::week(), 'created_at' => now(), 'updated_at' => now()]);
+        GameEvents::guildRaids(); // son raid de la semaine (et de la suivante) tout de suite, sans attendre le planificateur
 
         return $this->show($request)->setStatusCode(201);
     }
@@ -196,9 +196,11 @@ class GuildController extends Controller
         if (! $x) {
             return response()->json(['guild' => null]);
         }
-        $g = $this->fresh($x->guild);
+        $g = $x->guild;
         $w = self::week();
-        DB::table('guilds')->where('id', $g->id)->update(['week_kills' => DB::raw('week_kills + '.(int) $data['n']), 'xp' => DB::raw('xp + '.(int) $data['n'])]);
+        $n = (int) $data['n'];
+        // si le planificateur n'a pas encore remis la semaine à zéro, ce sont les premiers monstres de la nouvelle semaine
+        DB::table('guilds')->where('id', $g->id)->update(['week_kills' => DB::raw('case when week = '.$w.' then week_kills + '.$n.' else '.$n.' end'), 'week' => $w, 'xp' => DB::raw('xp + '.$n)]);
         $mk = (int) $x->member->week === $w ? (int) $x->member->week_kills : 0;
         DB::table('guild_members')->where('id', $x->member->id)->update(['week' => $w, 'week_kills' => $mk + (int) $data['n']]);
 

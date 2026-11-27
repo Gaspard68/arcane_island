@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\SpawnController;
+use App\Support\GameEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,6 +57,7 @@ class SpawnTest extends TestCase
         $this->as($g)->getJson('/api/spawns?after=0')->assertJsonCount(0, 'spawns');
         $this->travel(10)->minutes();
         $this->as($g)->postJson('/api/spawns', $this->spawn(['world' => 'desert']))->assertCreated();
+        GameEvents::cleanup(); // le planificateur fait le ménage
         $this->assertDatabaseCount('world_spawns', 1);
     }
 }

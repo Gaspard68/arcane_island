@@ -28,7 +28,6 @@ class SpawnController extends Controller
             'seed' => ['required', 'integer', 'min:0', 'max:2000000000'],
         ]);
         $now = MultiplayerController::nowMs();
-        DB::table('world_spawns')->where('at', '<', $now - 10 * self::FRESH_MS)->delete(); // ménage : plus de 10 minutes
         $sid = (int) app(MultiplayerController::class)->sessionOf($me)->id;
         $id = DB::table('world_spawns')->insertGetId($data + ['session_id' => $sid, 'at' => $now, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
 

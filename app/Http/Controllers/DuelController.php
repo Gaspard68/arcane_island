@@ -33,8 +33,8 @@ class DuelController extends Controller
         Realtime::player($to, 'event', ['id' => $id, 'type' => 'duel', 'from' => $from, 'payload' => $payload]);
     }
 
-    /** Termine les invitations trop vieilles et les duels trop longs. */
-    private static function tidy(): void
+    /** Termine les invitations trop vieilles et les duels trop longs (planificateur, toutes les 5 s : App\Support\GameEvents::fights). */
+    public static function tidy(): void
     {
         DB::table('duels')->where('status', 'pending')->where('created_at', '<', now()->subSeconds(self::ASK_SEC))->update(['status' => 'expired', 'ended_at' => now()]);
         DB::table('duels')->where('status', 'fighting')->where('started_at', '<', now()->subSeconds(self::FIGHT_SEC))->get()->each(function ($d) {
@@ -43,15 +43,34 @@ class DuelController extends Controller
         });
     }
 
-    private static function current(int $me, bool $recent = false): ?object
+    /**
+     * Le duel tel qu'il est vraiment à cette heure-ci, sans rien écrire : une invitation trop vieille est expirée, un duel trop long est fini
+     * (le planificateur l'écrit en base dans les 5 secondes ; d'ici là, il est montré fini à l'instant).
+     */
+    private static function effective(object $d): object
     {
-        $q = DB::table('duels')->where(fn ($x) => $x->where('a_id', $me)->orWhere('b_id', $me));
-        $active = (clone $q)->whereIn('status', ['pending', 'fighting'])->orderByDesc('id')->first();
-        if ($active || ! $recent) {
-            return $active;
+        if ($d->status === 'pending' && Carbon::parse($d->created_at)->addSeconds(self::ASK_SEC)->lt(now())) {
+            $d->status = 'expired';
+            $d->ended_at = now();
+        } elseif ($d->status === 'fighting' && Carbon::parse($d->started_at)->addSeconds(self::FIGHT_SEC)->lt(now())) {
+            $d->status = 'done';
+            $d->winner_id = $d->a_hp === $d->b_hp ? null : ($d->a_hp > $d->b_hp ? $d->a_id : $d->b_id);
+            $d->ended_at = now();
         }
 
-        return $q->where('ended_at', '>', now()->subSeconds(self::SHOW_SEC))->orderByDesc('id')->first();
+        return $d;
+    }
+
+    /** Mon dernier duel : en cours, ou fini depuis moins de 20 s ($recent). On ne peut être que dans un duel à la fois. */
+    private static function current(int $me, bool $recent = false): ?object
+    {
+        $d = DB::table('duels')->where(fn ($x) => $x->where('a_id', $me)->orWhere('b_id', $me))->orderByDesc('id')->first();
+        $d = $d ? self::effective($d) : null;
+        if (! $d || in_array($d->status, ['pending', 'fighting'], true)) {
+            return $d;
+        }
+
+        return $recent && Carbon::parse($d->ended_at)->gt(now()->subSeconds(self::SHOW_SEC)) ? $d : null;
     }
 
     /** Le duel vu par un des deux joueurs. */
@@ -73,7 +92,6 @@ class DuelController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        self::tidy();
         $me = (int) $request->user()->id;
 
         return response()->json(self::view(self::current($me, true), $me));
@@ -83,7 +101,6 @@ class DuelController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate(['to' => ['required', 'integer']]);
-        self::tidy();
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
         $on = DB::table('mp_presence')->where('user_id', $data['to'])->where('session_id', $s->id)->where('seen_at', '>', MultiplayerController::nowMs() - MultiplayerController::ONLINE_MS)->exists();
@@ -105,7 +122,6 @@ class DuelController extends Controller
     public function answer(Request $request): JsonResponse
     {
         $data = $request->validate(['accept' => ['required', 'boolean']]);
-        self::tidy();
         $me = (int) $request->user()->id;
         $d = self::current($me);
         if (! $d || $d->status !== 'pending' || (int) $d->b_id !== $me) {
@@ -122,7 +138,6 @@ class DuelController extends Controller
     public function hit(Request $request): JsonResponse
     {
         $data = $request->validate(['pct' => ['required', 'numeric', 'min:0.1', 'max:100']]);
-        self::tidy();
         $me = (int) $request->user()->id;
         $now = MultiplayerController::nowMs();
         $res = DB::transaction(function () use ($me, $data, $now) {
@@ -156,7 +171,6 @@ class DuelController extends Controller
     /** Abandonner (l'autre gagne) ou annuler son défi. */
     public function leave(Request $request): JsonResponse
     {
-        self::tidy();
         $me = (int) $request->user()->id;
         $d = self::current($me);
         if (! $d) {

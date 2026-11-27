@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\GuildController;
 use App\Models\User;
+use App\Support\GameEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -73,7 +74,7 @@ class GroupeTest extends TestCase
         $this->as($c)->postJson('/api/raid/hit', ['pct' => 0.5])->assertOk()->assertJsonPath('raid.top.0.pseudo', 'Alice')->assertJsonPath('raid.fighters', 2);
         $this->as($a)->postJson('/api/raid/claim')->assertStatus(409); // pas encore vaincu
         // Bob finit le boss (presque tout)
-        DB::table('guild_raids')->update(['hp' => 1.5]);
+        DB::table('guild_raids')->where('week', $w)->update(['hp' => 1.5]);
         $this->travel(1)->seconds();
         $this->as($b)->postJson('/api/raid/hit', ['pct' => 2])->assertOk()->assertJsonPath('raid.hp', 0)->assertJsonPath('raid.status', 'won')->assertJsonPath('raid.mine', 1.5);
         $this->as($a)->postJson('/api/raid/hit', ['pct' => 1])->assertStatus(409);
@@ -150,8 +151,10 @@ class GroupeTest extends TestCase
         $this->as($a)->postJson('/api/party', ['type' => 'chat'])->assertCreated();
         $this->travel(11)->minutes();
         $this->as($a)->getJson('/api/party')->assertOk()->assertJsonPath('game.status', 'done')->assertJsonPath('game.winners', []);
+        GameEvents::fights();
         $this->travel(2)->days();
         $this->as($a)->getJson('/api/party')->assertOk();
+        GameEvents::fights(); // le planificateur termine et efface les vieilles parties
         $this->assertSame(0, DB::table('party_games')->count());
         // hors multijoueur (pas de position récente)
         $this->as($a)->postJson('/api/party', ['type' => 'chat'])->assertStatus(409);

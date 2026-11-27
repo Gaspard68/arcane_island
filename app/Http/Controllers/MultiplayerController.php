@@ -7,7 +7,6 @@ use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,9 +23,6 @@ use Illuminate\Support\Str;
 class MultiplayerController extends Controller
 {
     public const MAX_PLAYERS = 25;
-
-    /** nettoyage automatique : une requête sur $cleanupOdds (réglable par les tests pour qu'ils ne dépendent plus du hasard) */
-    public static int $cleanupOdds = 200;
 
     public const ONLINE_MS = 10_000;          // vu il y a moins de 10 s = en ligne
 
@@ -161,9 +157,6 @@ class MultiplayerController extends Controller
     public function sessions(Request $request): JsonResponse
     {
         $me = $request->user();
-        if (Cache::add('mp.prune', 1, 60)) { // 2.75 : le ménage au plus une fois par minute (pas à chaque ouverture de la liste)
-            $this->pruneEmptySessions();
-        }
         $mine = $this->sessionOf($me);
         $king = $me->isOwner(); // 2.44 : Gaspard et les rois voient aussi les sessions privées
         $rows = DB::table('mp_sessions')->when(! $king, fn ($q) => $q->where('public_at', '<=', now()))->orderByDesc('id')->limit(200)->get();
@@ -489,7 +482,7 @@ class MultiplayerController extends Controller
             unset($state['fx'], $state['wd']);
             $encoded = json_encode($state);
             if (strlen($encoded) > 8000) {
-                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'pk', 'em', 'el', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand', 'iv', 'lk', 'vw', 'vp', 'ty', 'pn', 'mn', 'ti', 'gt']));
+                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'pk', 'em', 'el', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand', 'iv', 'lk', 'vw', 'vp', 'ty', 'pn', 'mn', 'ti', 'gt', 'c2p', 'c2e', 'fh']));
                 $encoded = json_encode($state);
             }
         }
@@ -498,14 +491,7 @@ class MultiplayerController extends Controller
             'session_id' => $s->id, 'pseudo' => $me->pseudo, 'world' => $data['world'], 'state' => $encoded, 'seen_at' => $now,
         ]);
 
-        // nettoyage léger de temps en temps
-        if (random_int(1, self::$cleanupOdds) === 1) {
-            DB::table('mp_presence')->where('seen_at', '<', $now - 3_600_000)->delete();
-            DB::table('mp_messages')->where('created_at', '<', now()->subDay())->delete();
-            DB::table('mp_events')->where('created_at', '<', now()->subHour())->delete();
-            DB::table('session_bosses')->where('slot', '<', intdiv($now, self::BOSS_EVERY_MS) - 24)->delete();
-            $this->pruneEmptySessions();
-        }
+        // le ménage des vieilles données est fait par le planificateur (App\Support\GameEvents::cleanup)
 
         $players = DB::table('mp_presence')->where('session_id', $s->id)->where('user_id', '!=', $me->id)
             ->where('seen_at', '>', $now - self::ONLINE_MS)->get()
@@ -558,21 +544,26 @@ class MultiplayerController extends Controller
         return \Carbon\Carbon::createFromTimestampMs($ms)->setTimezone('Europe/Paris')->getOffset() * 1000;
     }
 
-    private function bossTick(User $me, int $sessionId, int $now, float $hit): ?array
+    /** [créneau de 2 heures (heure de Paris), le boss est-il là en ce moment ?, décalage de Paris (ms)] */
+    public static function bossSlot(int $now): array
     {
         $off = self::parisOffsetMs($now);
-        $slot = intdiv($now + $off, self::BOSS_EVERY_MS);
-        $active = ($now + $off) % self::BOSS_EVERY_MS < self::BOSS_WINDOW_MS;
+
+        return [intdiv($now + $off, self::BOSS_EVERY_MS), ($now + $off) % self::BOSS_EVERY_MS < self::BOSS_WINDOW_MS, $off];
+    }
+
+    /**
+     * Le boss est créé par le planificateur (App\Support\GameEvents::sessionBosses, toutes les 10 s) : ici on ne fait que le lire
+     * et lui envoyer les coups. Après ses 10 minutes, il est montré reparti tout de suite (le planificateur l'écrit en base).
+     */
+    private function bossTick(User $me, int $sessionId, int $now, float $hit): ?array
+    {
+        [$slot, $active, $off] = self::bossSlot($now);
         $boss = DB::table('session_bosses')->where('session_id', $sessionId)->where('slot', $slot)->first();
         if (! $boss) {
-            if (! $active) {
-                return null;
-            }
-            DB::table('session_bosses')->insertOrIgnore(['session_id' => $sessionId, 'slot' => $slot, 'hp' => 100, 'status' => 'on', 'created_at' => now(), 'updated_at' => now()]);
-            $boss = DB::table('session_bosses')->where('session_id', $sessionId)->where('slot', $slot)->first();
+            return null;
         }
         if ($boss->status === 'on' && ! $active) {
-            DB::table('session_bosses')->where('id', $boss->id)->update(['status' => 'gone', 'updated_at' => now()]);
             $boss->status = 'gone';
         }
         $hit = min(self::BOSS_HIT_MAX, $hit);

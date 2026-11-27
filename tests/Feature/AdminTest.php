@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\GameEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Lottery;
 use Tests\TestCase;
 
 class AdminTest extends TestCase
@@ -239,7 +239,7 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => $items])->assertOk()
             ->assertJsonPath('items.0.kind', 'pet')->assertJsonPath('items.0.level', 25)
             ->assertJsonPath('items.1.kind', 'egg')->assertJsonPath('items.2.qty', 3)->assertJsonPath('items.3.kind', 'goldmount');
-        $new = [['kind' => 'gem', 'key' => 'rubis', 'qty' => 2], ['kind' => 'card', 'key' => 'loup', 'qty' => 1], ['kind' => 'elixir', 'key' => 'vol', 'qty' => 3], ['kind' => 'crop', 'key' => 'carotte', 'qty' => 10], ['kind' => 'mappiece', 'key' => 'piece', 'qty' => 4], ['kind' => 'token', 'key' => 'noel', 'qty' => 50], ['kind' => 'saisonps', 'key' => 'ps', 'qty' => 100], ['kind' => 'reputation', 'key' => 'ocean', 'qty' => 100], ['kind' => 'ferme', 'key' => 'oeuf', 'qty' => 12], ['kind' => 'plante', 'key' => 'p1', 'qty' => 1], ['kind' => 'insecte', 'key' => 'i1', 'qty' => 1], ['kind' => 'fossile', 'key' => 'f1', 'qty' => 1], ['kind' => 'miel', 'key' => 'miel', 'qty' => 5], ['kind' => 'feux', 'key' => 'feu', 'qty' => 20], ['kind' => 'combat2_armexp', 'key' => 'epee', 'qty' => 10], ['kind' => 'graine', 'key' => 'rose', 'qty' => 3]];
+        $new = [['kind' => 'gem', 'key' => 'rubis', 'qty' => 2], ['kind' => 'card', 'key' => 'loup', 'qty' => 1], ['kind' => 'elixir', 'key' => 'vol', 'qty' => 3], ['kind' => 'crop', 'key' => 'carotte', 'qty' => 10], ['kind' => 'mappiece', 'key' => 'piece', 'qty' => 4], ['kind' => 'token', 'key' => 'noel', 'qty' => 50], ['kind' => 'saisonps', 'key' => 'ps', 'qty' => 100], ['kind' => 'reputation', 'key' => 'ocean', 'qty' => 100], ['kind' => 'ferme', 'key' => 'oeuf', 'qty' => 12], ['kind' => 'plante', 'key' => 'p1', 'qty' => 1], ['kind' => 'insecte', 'key' => 'i1', 'qty' => 1], ['kind' => 'fossile', 'key' => 'f1', 'qty' => 1], ['kind' => 'miel', 'key' => 'miel', 'qty' => 5], ['kind' => 'feux', 'key' => 'feu', 'qty' => 20], ['kind' => 'combat2_armexp', 'key' => 'epee', 'qty' => 10], ['kind' => 'graine', 'key' => 'rose', 'qty' => 3], ['kind' => 'karma', 'key' => 'heros', 'qty' => 2], ['kind' => 'fete_tickets', 'key' => 't', 'qty' => 5], ['kind' => 'fete_fantome', 'key' => 'f', 'qty' => 1]];
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => $new])->assertOk()->assertJsonPath('items.0.kind', 'gem')->assertJsonPath('items.5.qty', 50);
     }
 
@@ -657,19 +657,17 @@ class AdminTest extends TestCase
         $this->as($bob)->postJson('/api/admin/abdicate')->assertStatus(422)->assertJsonPath('message', 'Tu es déjà un joueur normal.');
     }
 
-    /** de temps en temps (1 fois sur 50), un nouvel invité déclenche le ménage des invités disparus depuis 3 mois */
+    /** 2.171 : le ménage du planificateur efface les invités disparus depuis 3 mois */
     public function test_menage_des_invites_disparus_depuis_3_mois(): void
     {
         $vieux = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-vieux-1234567'])->assertOk()->json('n');
         $this->travel(30)->days();
         $recent = $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-recent-123456'])->assertOk()->json('n');
         $this->travel(61)->days();
-        Lottery::alwaysLose();
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-nouveau-12345'])->assertOk();
-        $this->assertSame(3, DB::table('guests')->count()); // pas de ménage cette fois
-        Lottery::alwaysWin();
+        $this->assertSame(3, DB::table('guests')->count()); // les requêtes ne font plus le ménage
         $this->flushHeaders()->postJson('/api/guest/ping', ['key' => 'invite-nouveau2-1234'])->assertOk();
-        Lottery::determineResultNormally();
+        GameEvents::cleanup();
         $this->assertFalse(DB::table('guests')->where('id', $vieux)->exists()); // 91 jours : effacé
         $this->assertTrue(DB::table('guests')->where('id', $recent)->exists()); // 61 jours : gardé
         $this->assertSame(3, DB::table('guests')->count());

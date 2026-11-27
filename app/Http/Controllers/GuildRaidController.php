@@ -32,13 +32,13 @@ class GuildRaidController extends Controller
         return DB::table('guild_members')->where('user_id', $request->user()->id)->first();
     }
 
-    /** Le raid de la semaine de cette guilde (créé au premier passage). */
-    private function raid(int $guildId): object
+    /**
+     * Le raid de la semaine de cette guilde : créé d'avance par le planificateur pour toutes les guildes (App\Support\GameEvents::guildRaids)
+     * et à la création de la guilde. Sans lui, pas de raid.
+     */
+    private function raid(int $guildId): ?object
     {
-        $w = GuildController::week();
-        DB::table('guild_raids')->insertOrIgnore(['guild_id' => $guildId, 'week' => $w, 'boss' => $w % count(self::BOSSES), 'hp' => 100, 'status' => 'on', 'created_at' => now(), 'updated_at' => now()]);
-
-        return DB::table('guild_raids')->where('guild_id', $guildId)->where('week', $w)->first();
+        return DB::table('guild_raids')->where('guild_id', $guildId)->where('week', GuildController::week())->first();
     }
 
     private function view(object $raid, int $me): array
@@ -63,11 +63,9 @@ class GuildRaidController extends Controller
     public function show(Request $request): JsonResponse
     {
         $m = $this->member($request);
-        if (! $m) {
-            return response()->json(['raid' => null]);
-        }
+        $raid = $m ? $this->raid((int) $m->guild_id) : null;
 
-        return response()->json($this->view($this->raid((int) $m->guild_id), (int) $m->user_id));
+        return response()->json($raid ? $this->view($raid, (int) $m->user_id) : ['raid' => null]);
     }
 
     /** Ce que le membre a enlevé au boss depuis son dernier envoi (en %). */
@@ -80,6 +78,9 @@ class GuildRaidController extends Controller
         }
         $me = $request->user();
         $raid = $this->raid((int) $m->guild_id);
+        if (! $raid) {
+            return response()->json(['message' => 'Pas de raid en ce moment', 'raid' => null], 409);
+        }
         $now = MultiplayerController::nowMs();
         $res = DB::transaction(function () use ($raid, $me, $data, $now) {
             $r = DB::table('guild_raids')->where('id', $raid->id)->lockForUpdate()->first();
@@ -114,7 +115,7 @@ class GuildRaidController extends Controller
             return response()->json(['message' => 'Tu n’es dans aucune guilde'], 404);
         }
         $raid = $this->raid((int) $m->guild_id);
-        $ok = $raid->status === 'won' && DB::table('guild_raid_hits')->where('raid_id', $raid->id)->where('user_id', $m->user_id)
+        $ok = $raid && $raid->status === 'won' && DB::table('guild_raid_hits')->where('raid_id', $raid->id)->where('user_id', $m->user_id)
             ->where('claimed', false)->where('pct', '>=', self::MIN_PCT)->update(['claimed' => true, 'updated_at' => now()]);
         if (! $ok) {
             return response()->json(['message' => 'Pas de récompense à récupérer'], 409);

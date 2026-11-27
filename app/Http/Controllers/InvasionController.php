@@ -40,17 +40,9 @@ class InvasionController extends Controller
         return [intdiv($t, self::EVERY_MS), $t % self::EVERY_MS];
     }
 
+    /** L'invasion en cours (créée d'avance par le planificateur : App\Support\GameEvents::invasions). */
     private function current(int $now): ?object
     {
-        [$slot, $pos] = self::slot($now);
-        if ($pos < self::WINDOW_MS) {
-            $start = $now - $pos;
-            $made = DB::table('invasions')->insertOrIgnore(['key' => 'n'.$slot, 'starts_ms' => $start, 'ends_ms' => $start + self::WINDOW_MS, 'created_at' => now(), 'updated_at' => now()]);
-            if ($made) {
-                DB::table('invasions')->where('ends_ms', '<', $now - 86_400_000)->delete();
-            }
-        }
-
         return DB::table('invasions')->where('starts_ms', '<=', $now)->where('ends_ms', '>', $now)->orderByDesc('id')->first();
     }
 

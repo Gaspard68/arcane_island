@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuctionController;
+use App\Http\Controllers\BestFriendController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
@@ -17,12 +18,15 @@ use App\Http\Controllers\LegendController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
+use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
+use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\TournamentController;
 use App\Http\Controllers\WeatherController;
+use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\Route;
 
 // Joueurs invités (sans compte) : un signal anonyme de temps en temps, pour le tableau des admins (2.41)
@@ -32,6 +36,7 @@ Route::post('/guest/live', [GuestController::class, 'live'])->middleware('thrott
 // Classements des panneaux de l'Île de départ (2.51) : publics, sans compte
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware('throttle:board');
 Route::get('/legends', [LegendController::class, 'index'])->middleware('throttle:board'); // 2.170 : les invités voient aussi les statues
+Route::get('/nouvelles', [NewsController::class, 'index'])->middleware('throttle:board'); // journal du serveur : public
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -141,6 +146,20 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/tournoi/admin', [TournamentController::class, 'admin']);
     });
     Route::post('/invasion/kill', [InvasionController::class, 'kill'])->middleware('throttle:mp-hit'); // au plus 3 monstres par seconde
+    // module social 2 : boss de la semaine (vie commune à tout le serveur), meilleurs amis, journal du serveur, galerie de photos
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/bossmonde', [WorldBossController::class, 'show']);
+        Route::post('/bossmonde/claim', [WorldBossController::class, 'claim']);
+        Route::post('/bossmonde/admin', [WorldBossController::class, 'admin']);
+        Route::get('/meilleurami', [BestFriendController::class, 'show']);
+        Route::post('/meilleurami', [BestFriendController::class, 'choose']);
+        Route::post('/nouvelles', [NewsController::class, 'store']);
+        Route::get('/galerie', [PhotoController::class, 'index']);
+        Route::post('/galerie', [PhotoController::class, 'store']);
+        Route::post('/galerie/{id}/vote', [PhotoController::class, 'vote'])->whereNumber('id');
+        Route::post('/galerie/{id}/delete', [PhotoController::class, 'destroy'])->whereNumber('id');
+    });
+    Route::post('/bossmonde/hit', [WorldBossController::class, 'hit'])->middleware('throttle:mp-hit'); // au plus 2 000 points toutes les 2 s
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
     Route::post('/account/email', [EmailController::class, 'send'])->middleware('throttle:mail'); // relier un email (code envoyé)

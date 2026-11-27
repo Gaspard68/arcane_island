@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Lottery;
 
 /** Joueurs invités (sans compte) : ils se signalent de temps en temps pour apparaître dans le tableau des admins. */
 class GuestController extends Controller
@@ -83,10 +82,7 @@ class GuestController extends Controller
             DB::table('guests')->where('id', $g->id)->update($fields);
             $id = $g->id;
         } else {
-            $id = DB::table('guests')->insertGetId($fields + ['key' => $data['key'], 'playtime' => 0, 'created_at' => $now]);
-            Lottery::odds(1, 50)->winner(function () use ($now) {
-                DB::table('guests')->where('last_seen_at', '<', $now->copy()->subDays(90))->delete(); // ménage : invités disparus depuis 3 mois
-            })->choose();
+            $id = DB::table('guests')->insertGetId($fields + ['key' => $data['key'], 'playtime' => 0, 'created_at' => $now]); // 2.171 : le ménage des vieux invités est fait par le planificateur (GameEvents::cleanup)
         }
 
         // 2.64 : cadeaux des admins et partie modifiée par un admin (une seule fois)
