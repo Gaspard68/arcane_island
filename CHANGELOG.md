@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.172.0](https://github.com/greggythefly/arcane_island/compare/v2.171.2...v2.172.0) (2026-11-27)
+
+### Nouveautés
+
+* nouvelle disposition des boutons sur téléphone et tablette, boutons de combat en arc autour d'Attaque, message d'action à toucher, stats repliées, menu rangé en 4 groupes ([a1cb2d8](https://github.com/greggythefly/arcane_island/commit/a1cb2d828dffaa329db7b2f89663577d415e92c4))
+
+### Technique
+
+* traduction anglaise de la note de version 2.171.2 ([bb9e4e6](https://github.com/greggythefly/arcane_island/commit/bb9e4e648874622cca5c634be56779499bd04b01))
+
 ## [2.171.2](https://github.com/greggythefly/arcane_island/compare/v2.171.1...v2.171.2) (2026-11-27)
 
 ### Corrections
