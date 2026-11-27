@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.173.0](https://github.com/greggythefly/arcane_island/compare/v2.172.0...v2.173.0) (2026-11-27)
+
+### Nouveautés
+
+* chaudron dans la cuisine de la maison, pièces voisines visibles en grisé dans la maison, Spécial au-dessus de Saut et Transformation au-dessus de Parade sur mobile ([d047610](https://github.com/greggythefly/arcane_island/commit/d047610063386a8fa8f5346019ef05de3feecd8d))
+
+### Technique
+
+* traduction anglaise de la note de version 2.172.0 ([31a19d8](https://github.com/greggythefly/arcane_island/commit/31a19d8f1521c03ddf6a7c0078eabaa9976d275c))
+
 ## [2.172.0](https://github.com/greggythefly/arcane_island/compare/v2.171.2...v2.172.0) (2026-11-27)
 
 ### Nouveautés
