@@ -239,7 +239,7 @@
     }
     return P;
   }
-  const primeGold = () => 1500 + lvl() * 60;
+  const primeGold = () => Math.round((1500 + lvl() * 60) / 4); /* 2.169 : divisé par 4 */
   const kindName = k => (ENEMIES[k] && ENEMIES[k].name) || k;
   HOOK.kill.push(e => {
     if (!S || !e) return; const P = primesGet(), k = (e.def && e.def.baseKind) || e.kind;

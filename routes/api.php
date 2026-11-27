@@ -8,10 +8,12 @@ use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuildController;
+use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MultiplayerController;
+use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
@@ -88,6 +90,21 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::middleware('throttle:mp-hit')->group(function () {
         Route::get('/duel', [DuelController::class, 'show']); // lu chaque seconde pendant un duel
         Route::post('/duel/hit', [DuelController::class, 'hit']);
+    });
+    // module groupe : raid de guilde de la semaine, jeux de groupe (chat perché, cache-cache, roi de la colline)
+    Route::middleware('throttle:mp')->group(function () {
+        Route::post('/raid/claim', [GuildRaidController::class, 'claim']);
+        Route::post('/party', [PartyGameController::class, 'store']);
+        Route::post('/party/join', [PartyGameController::class, 'join']);
+        Route::post('/party/start', [PartyGameController::class, 'start']);
+        Route::post('/party/leave', [PartyGameController::class, 'leave']);
+    });
+    Route::middleware('throttle:mp-hit')->group(function () {
+        Route::get('/raid', [GuildRaidController::class, 'show']);
+        Route::post('/raid/hit', [GuildRaidController::class, 'hit']); // au plus 2 % toutes les 300 ms
+        Route::get('/party', [PartyGameController::class, 'show']); // lu chaque seconde pendant une partie
+        Route::post('/party/tag', [PartyGameController::class, 'tag']);
+        Route::post('/party/zone', [PartyGameController::class, 'zone']);
     });
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');

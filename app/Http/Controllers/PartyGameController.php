@@ -1,0 +1,316 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\Realtime;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Jeux de groupe entre joueurs d'une même session multijoueur, dans le même monde (2 joueurs au moins) :
+ * - chat perché (chat) : le chat touche un joueur à 2 m, il devient le chat ; au bout de 3 min, celui qui a été chat le moins longtemps gagne ;
+ * - cache-cache (cache) : 30 s pour se cacher, puis le chercheur trouve les joueurs à 4 m ; 3 min de recherche ;
+ * - roi de la colline (roi) : celui qui reste le plus longtemps dans le cercle en 2 min gagne.
+ * Les positions sont celles que le jeu envoie à la synchro multijoueur (mp_presence, state x et z) : le serveur vérifie les distances.
+ */
+class PartyGameController extends Controller
+{
+    public const TYPES = ['chat' => 180, 'cache' => 180, 'roi' => 120]; // durée de jeu (s)
+
+    public const HIDE_SEC = 30;        // cache-cache : temps pour se cacher
+
+    public const TAG_M = 2.0;          // chat perché : distance pour toucher
+
+    public const FIND_M = 4.0;         // cache-cache : distance pour trouver
+
+    public const SLACK_M = 1.0;        // marge (les positions ont un peu de retard)
+
+    public const ZONE_R = 4.0;         // roi de la colline : rayon du cercle
+
+    public const TAG_BACK_MS = 2000;   // le nouveau chat ne peut pas toucher tout de suite
+
+    public const POS_MS = 5000;        // position vue il y a moins de 5 s
+
+    public const LOBBY_SEC = 600;      // une partie pas commencée disparaît au bout de 10 min
+
+    public const SHOW_SEC = 20;        // le résultat reste visible 20 s
+
+    public const MAX_PLAYERS = 12;
+
+    public const PRIZE = 5000;         // le gagnant gagne 5 000 $ (donnés par le jeu)
+
+    private static function players(int $gameId)
+    {
+        return DB::table('party_players')->where('game_id', $gameId)->orderBy('id')->get();
+    }
+
+    /** Fin de partie : on calcule les gagnants. */
+    private static function finish(object $g): void
+    {
+        $now = MultiplayerController::nowMs();
+        $ps = self::players((int) $g->id);
+        $winners = [];
+        if ($g->status === 'on' && $ps->count() >= 1) {
+            if ($g->type === 'chat') {
+                $it = $ps->firstWhere('user_id', $g->it_id);
+                if ($it) {
+                    $it->score = (float) $it->score + max(0, $now - (int) $g->it_ms) / 1000;
+                    DB::table('party_players')->where('id', $it->id)->update(['score' => $it->score]);
+                }
+                $min = $ps->min('score');
+                $winners = $ps->filter(fn ($p) => (float) $p->score <= (float) $min + 0.001)->pluck('pseudo')->all();
+            } elseif ($g->type === 'cache') {
+                $left = $ps->where('role', 'cache');
+                $left->each(fn ($p) => DB::table('party_players')->where('id', $p->id)->update(['score' => self::TYPES['cache']]));
+                $winners = ($left->isEmpty() ? $ps->where('role', 'chercheur') : $left)->pluck('pseudo')->values()->all();
+            } else {
+                $max = (float) $ps->max('score');
+                $winners = $max > 0 ? $ps->filter(fn ($p) => (float) $p->score >= $max - 0.001)->pluck('pseudo')->values()->all() : [];
+            }
+        }
+        DB::table('party_games')->where('id', $g->id)->update(['status' => 'done', 'winners' => json_encode($winners), 'ended_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Termine les parties trop longues et les invitations trop vieilles. */
+    private static function tidy(): void
+    {
+        DB::table('party_games')->where('status', 'on')->where('ends_at', '<', now())->get()->each(fn ($g) => self::finish($g));
+        DB::table('party_games')->where('status', 'lobby')->where('created_at', '<', now()->subSeconds(self::LOBBY_SEC))->update(['status' => 'done', 'winners' => '[]', 'ended_at' => now()]);
+        DB::table('party_games')->where('status', 'done')->where('ended_at', '<', now()->subDay())->delete();
+    }
+
+    private static function current(int $me, bool $recent = false): ?object
+    {
+        $q = DB::table('party_games')->join('party_players', 'party_players.game_id', '=', 'party_games.id')
+            ->where('party_players.user_id', $me)->select('party_games.*')->orderByDesc('party_games.id');
+        $active = (clone $q)->whereIn('status', ['lobby', 'on'])->first();
+        if ($active || ! $recent) {
+            return $active;
+        }
+
+        return $q->where('ended_at', '>', now()->subSeconds(self::SHOW_SEC))->first();
+    }
+
+    private static function presence(int $userId): ?object
+    {
+        $p = DB::table('mp_presence')->where('user_id', $userId)->where('seen_at', '>', MultiplayerController::nowMs() - self::POS_MS)->first();
+        $s = $p ? json_decode($p->state, true) : null;
+
+        return is_array($s) && isset($s['x'], $s['z']) ? (object) ['world' => $p->world, 'session_id' => (int) $p->session_id, 'x' => (float) $s['x'], 'z' => (float) $s['z']] : null;
+    }
+
+    private static function view(?object $g, int $me): array
+    {
+        if (! $g) {
+            return ['game' => null];
+        }
+        $now = MultiplayerController::nowMs();
+        $ps = self::players((int) $g->id)->map(function ($p) use ($g, $now) {
+            $score = (float) $p->score;
+            if ($g->status === 'on' && $g->type === 'chat' && (int) $p->user_id === (int) $g->it_id) {
+                $score += max(0, $now - (int) $g->it_ms) / 1000;
+            }
+
+            return ['id' => (int) $p->user_id, 'pseudo' => $p->pseudo, 'role' => $p->role, 'score' => round($score, 1)];
+        });
+        $mine = $ps->firstWhere('id', $me);
+        $winners = json_decode($g->winners ?? '[]', true) ?: [];
+        $started = $g->started_at ? Carbon::parse($g->started_at)->getTimestampMs() : null;
+
+        return ['game' => [
+            'id' => (int) $g->id, 'type' => $g->type, 'status' => $g->status, 'world' => $g->world,
+            'host' => (int) $g->host_id === $me, 'it_id' => $g->it_id ? (int) $g->it_id : null,
+            'started_at' => $started, 'ends_at' => $g->ends_at ? Carbon::parse($g->ends_at)->getTimestampMs() : null,
+            'hide_until' => $g->type === 'cache' && $started ? $started + self::HIDE_SEC * 1000 : null,
+            'zone' => $g->type === 'roi' ? ['x' => (float) $g->zone_x, 'z' => (float) $g->zone_z, 'r' => self::ZONE_R] : null,
+            'players' => $ps->values()->all(), 'role' => $mine['role'] ?? null, 'score' => $mine['score'] ?? 0,
+            'winners' => $winners, 'won' => $mine && in_array($mine['pseudo'], $winners, true), 'prize' => self::PRIZE,
+        ]];
+    }
+
+    private static function notify(object $g, string $what, int $from): void
+    {
+        $ids = DB::table('mp_presence')->where('session_id', $g->session_id)->where('world', $g->world)->where('user_id', '!=', $from)
+            ->where('seen_at', '>', MultiplayerController::nowMs() - MultiplayerController::ONLINE_MS)->pluck('user_id');
+        foreach ($ids as $to) {
+            $payload = ['game' => (int) $g->id, 'type' => $g->type, 'what' => $what];
+            $id = DB::table('mp_events')->insertGetId(['session_id' => $g->session_id, 'to_user_id' => $to, 'from_user_id' => $from, 'type' => 'party', 'payload' => json_encode($payload), 'created_at' => now(), 'updated_at' => now()]);
+            Realtime::player((int) $to, 'event', ['id' => $id, 'type' => 'party', 'from' => $from, 'payload' => $payload]);
+        }
+    }
+
+    /** Ma partie (lue chaque seconde pendant une partie) et les parties ouvertes de mon monde. */
+    public function show(Request $request): JsonResponse
+    {
+        self::tidy();
+        $me = $request->user();
+        $s = app(MultiplayerController::class)->sessionOf($me);
+        $pos = self::presence((int) $me->id);
+        $open = $pos ? DB::table('party_games')->where('session_id', $s->id)->where('world', $pos->world)->where('status', 'lobby')->orderBy('id')->get()
+            ->map(fn ($g) => ['id' => (int) $g->id, 'type' => $g->type, 'host' => DB::table('users')->where('id', $g->host_id)->value('pseudo'), 'players' => self::players((int) $g->id)->count()])->values()->all() : [];
+
+        return response()->json(self::view(self::current((int) $me->id, true), (int) $me->id) + ['open' => $open]);
+    }
+
+    /** Créer une partie dans le monde où je suis (les autres joueurs de ce monde sont invités). */
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate(['type' => ['required', 'in:chat,cache,roi']]);
+        self::tidy();
+        $me = $request->user();
+        $s = app(MultiplayerController::class)->sessionOf($me);
+        $pos = self::presence((int) $me->id);
+        if (! $pos || $pos->session_id !== (int) $s->id) {
+            return response()->json(['message' => 'Joue en multijoueur pour lancer un jeu de groupe'], 409);
+        }
+        if (self::current((int) $me->id)) {
+            return response()->json(['message' => 'Tu es déjà dans un jeu de groupe'], 409);
+        }
+        $id = DB::table('party_games')->insertGetId(['session_id' => $s->id, 'world' => $pos->world, 'type' => $data['type'], 'host_id' => $me->id,
+            'zone_x' => round($pos->x, 2), 'zone_z' => round($pos->z, 2), 'winners' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('party_players')->insert(['game_id' => $id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+        $g = DB::table('party_games')->find($id);
+        self::notify($g, 'invite', (int) $me->id);
+
+        return response()->json(self::view($g, (int) $me->id), 201);
+    }
+
+    public function join(Request $request): JsonResponse
+    {
+        $data = $request->validate(['id' => ['required', 'integer']]);
+        self::tidy();
+        $me = $request->user();
+        $s = app(MultiplayerController::class)->sessionOf($me);
+        $g = DB::table('party_games')->where('id', $data['id'])->where('session_id', $s->id)->where('status', 'lobby')->first();
+        if (! $g) {
+            return response()->json(['message' => 'Cette partie n’existe plus ou a déjà commencé'], 404);
+        }
+        if (self::current((int) $me->id)) {
+            return response()->json(['message' => 'Tu es déjà dans un jeu de groupe'], 409);
+        }
+        if (self::players((int) $g->id)->count() >= self::MAX_PLAYERS) {
+            return response()->json(['message' => 'La partie est pleine ('.self::MAX_PLAYERS.' joueurs)'], 409);
+        }
+        DB::table('party_players')->insert(['game_id' => $g->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(self::view($g, (int) $me->id));
+    }
+
+    /** L'hôte lance la partie (2 joueurs au moins) : le chat ou le chercheur est tiré au sort. */
+    public function start(Request $request): JsonResponse
+    {
+        self::tidy();
+        $me = (int) $request->user()->id;
+        $g = self::current($me);
+        if (! $g || $g->status !== 'lobby' || (int) $g->host_id !== $me) {
+            return response()->json(['message' => 'Seul celui qui a créé la partie peut la lancer'], 403);
+        }
+        $ps = self::players((int) $g->id);
+        if ($ps->count() < 2) {
+            return response()->json(['message' => 'Il faut au moins 2 joueurs'], 409);
+        }
+        $it = $ps->random();
+        $up = ['status' => 'on', 'started_at' => now(), 'ends_at' => now()->addSeconds(self::TYPES[$g->type] + ($g->type === 'cache' ? self::HIDE_SEC : 0)), 'updated_at' => now()];
+        if ($g->type !== 'roi') {
+            $up += ['it_id' => $it->user_id, 'it_ms' => MultiplayerController::nowMs()];
+            DB::table('party_players')->where('game_id', $g->id)->update(['role' => $g->type === 'chat' ? 'joueur' : 'cache']);
+            DB::table('party_players')->where('id', $it->id)->update(['role' => $g->type === 'chat' ? 'chat' : 'chercheur']);
+        }
+        DB::table('party_games')->where('id', $g->id)->update($up);
+        $g = DB::table('party_games')->find($g->id);
+        self::notify($g, 'start', $me);
+
+        return response()->json(self::view($g, $me));
+    }
+
+    /** Le chat touche un joueur (ou le chercheur trouve un joueur caché) : le serveur compare les deux positions. */
+    public function tag(Request $request): JsonResponse
+    {
+        $data = $request->validate(['target' => ['required', 'integer']]);
+        self::tidy();
+        $me = (int) $request->user()->id;
+        $now = MultiplayerController::nowMs();
+        $g = self::current($me);
+        if (! $g || $g->status !== 'on' || $g->type === 'roi' || (int) $g->it_id !== $me) {
+            return response()->json(['message' => 'Tu ne peux toucher personne maintenant'], 409);
+        }
+        $chat = $g->type === 'chat';
+        $wait = $chat ? (int) $g->it_ms + self::TAG_BACK_MS : Carbon::parse($g->started_at)->getTimestampMs() + self::HIDE_SEC * 1000;
+        $t = DB::table('party_players')->where('game_id', $g->id)->where('user_id', $data['target'])->where('role', $chat ? 'joueur' : 'cache')->first();
+        $a = self::presence($me);
+        $b = self::presence((int) $data['target']);
+        if ($now < $wait || ! $t || ! $a || ! $b || $a->world !== $b->world || $a->world !== $g->world
+            || hypot($a->x - $b->x, $a->z - $b->z) > ($chat ? self::TAG_M : self::FIND_M) + self::SLACK_M) {
+            return response()->json(['message' => 'Trop loin !'] + self::view($g, $me), 422);
+        }
+        if ($chat) {
+            DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->update(['role' => 'joueur', 'score' => DB::raw('score + '.(max(0, $now - (int) $g->it_ms) / 1000))]);
+            DB::table('party_players')->where('id', $t->id)->update(['role' => 'chat']);
+            DB::table('party_games')->where('id', $g->id)->update(['it_id' => $t->user_id, 'it_ms' => $now]);
+        } else {
+            DB::table('party_players')->where('id', $t->id)->update(['role' => 'trouve', 'score' => round(($now - $wait) / 1000, 1)]);
+            DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->increment('score');
+        }
+        $g = DB::table('party_games')->find($g->id);
+        if (! $chat && ! DB::table('party_players')->where('game_id', $g->id)->where('role', 'cache')->exists()) {
+            self::finish($g);
+            $g = DB::table('party_games')->find($g->id);
+        }
+        self::notify($g, 'tag', $me);
+
+        return response()->json(self::view($g, $me));
+    }
+
+    /** Roi de la colline : secondes passées dans le cercle depuis le dernier envoi (vérifiées avec la position). */
+    public function zone(Request $request): JsonResponse
+    {
+        $data = $request->validate(['seconds' => ['required', 'numeric', 'min:0', 'max:5']]);
+        self::tidy();
+        $me = (int) $request->user()->id;
+        $now = MultiplayerController::nowMs();
+        $g = self::current($me);
+        if (! $g || $g->status !== 'on' || $g->type !== 'roi') {
+            return response()->json(['message' => 'Pas de roi de la colline en cours'], 409);
+        }
+        $p = DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->first();
+        $pos = self::presence($me);
+        $since = max((int) $p->last_ms, Carbon::parse($g->started_at)->getTimestampMs());
+        $sec = min((float) $data['seconds'], max(0, $now - $since) / 1000 + 0.5);
+        if (! $pos || $pos->world !== $g->world || hypot($pos->x - (float) $g->zone_x, $pos->z - (float) $g->zone_z) > self::ZONE_R + self::SLACK_M) {
+            $sec = 0;
+        }
+        DB::table('party_players')->where('id', $p->id)->update(['score' => (float) $p->score + $sec, 'last_ms' => $now]);
+
+        return response()->json(self::view($g, $me));
+    }
+
+    /** Quitter la partie. S'il reste moins de 2 joueurs (ou si le chercheur s'en va), la partie s'arrête. */
+    public function leave(Request $request): JsonResponse
+    {
+        self::tidy();
+        $me = (int) $request->user()->id;
+        $g = self::current($me);
+        if (! $g) {
+            return response()->json(['game' => null]);
+        }
+        DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->delete();
+        $ps = self::players((int) $g->id);
+        if ($ps->isEmpty()) {
+            DB::table('party_games')->where('id', $g->id)->delete();
+        } elseif ($g->status === 'lobby') {
+            if ((int) $g->host_id === $me) {
+                DB::table('party_games')->where('id', $g->id)->update(['host_id' => $ps->first()->user_id]);
+            }
+        } elseif ($ps->count() < 2 || ((int) $g->it_id === $me && $g->type === 'cache')) {
+            self::finish($g);
+        } elseif ((int) $g->it_id === $me) {
+            $next = $ps->first();
+            DB::table('party_players')->where('id', $next->id)->update(['role' => 'chat']);
+            DB::table('party_games')->where('id', $g->id)->update(['it_id' => $next->user_id, 'it_ms' => MultiplayerController::nowMs()]);
+        }
+
+        return response()->json(['game' => null]);
+    }
+}

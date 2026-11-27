@@ -239,7 +239,7 @@ class AdminTest extends TestCase
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => $items])->assertOk()
             ->assertJsonPath('items.0.kind', 'pet')->assertJsonPath('items.0.level', 25)
             ->assertJsonPath('items.1.kind', 'egg')->assertJsonPath('items.2.qty', 3)->assertJsonPath('items.3.kind', 'goldmount');
-        $new = [['kind' => 'gem', 'key' => 'rubis', 'qty' => 2], ['kind' => 'card', 'key' => 'loup', 'qty' => 1], ['kind' => 'elixir', 'key' => 'vol', 'qty' => 3], ['kind' => 'crop', 'key' => 'carotte', 'qty' => 10], ['kind' => 'mappiece', 'key' => 'piece', 'qty' => 4], ['kind' => 'token', 'key' => 'noel', 'qty' => 50]];
+        $new = [['kind' => 'gem', 'key' => 'rubis', 'qty' => 2], ['kind' => 'card', 'key' => 'loup', 'qty' => 1], ['kind' => 'elixir', 'key' => 'vol', 'qty' => 3], ['kind' => 'crop', 'key' => 'carotte', 'qty' => 10], ['kind' => 'mappiece', 'key' => 'piece', 'qty' => 4], ['kind' => 'token', 'key' => 'noel', 'qty' => 50], ['kind' => 'saisonps', 'key' => 'ps', 'qty' => 100], ['kind' => 'reputation', 'key' => 'ocean', 'qty' => 100], ['kind' => 'ferme', 'key' => 'oeuf', 'qty' => 12]];
         $this->as($g)->postJson('/api/admin/user/Bob/money', ['items' => $new])->assertOk()->assertJsonPath('items.0.kind', 'gem')->assertJsonPath('items.5.qty', 50);
     }
 

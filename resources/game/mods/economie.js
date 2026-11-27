@@ -43,14 +43,21 @@
     grille: {name: 'Poisson grillé', ico: '🐟', need: {poisson: 1}, rep: 1},
     tarte: {name: 'Tarte aux fraises', ico: '🥧', need: {fraise: 2, carotte: 1}, rep: 2},
     potion: {name: 'Potion-citrouille', ico: '🎃', need: {citrouille: 1, herbe: 1}, rep: 3},
-    lune: {name: 'Plat de la lune', ico: '🌙', need: {lune: 1, rare: 1}, rep: 4}
+    lune: {name: 'Plat de la lune', ico: '🌙', need: {lune: 1, rare: 1}, rep: 4},
+    omelette: {name: 'Omelette', ico: '🍳', need: {oeuf: 2}, rep: 1, ferme: true},
+    crepes: {name: 'Crêpes', ico: '🥞', need: {lait: 1, oeuf: 1}, rep: 2, ferme: true},
+    gateau: {name: 'Gâteau au lait', ico: '🎂', need: {lait: 1, oeuf: 2, fraise: 1}, rep: 3, ferme: true}
   };
-  const ING = {carotte: '🥕 carotte', fraise: '🍓 fraise', herbe: '🌿 herbe magique', citrouille: '🎃 citrouille', lune: '🌸 fleur de lune', poisson: '🐟 poisson', rare: '🐠 poisson rare'};
+  /* produits de la ferme (module Ferme : S.ferme.stock) */
+  const FERME_PRIX = {oeuf: 150, lait: 400};
+  const fStock = () => (S.ferme && S.ferme.stock) || {};
+  const fermeOn = () => !!(S.ferme && S.ferme.an && Object.values(S.ferme.an).some(n => +n > 0)) || Object.keys(FERME_PRIX).some(k => +fStock()[k] > 0);
+  const ING = {carotte: '🥕 carotte', fraise: '🍓 fraise', herbe: '🌿 herbe magique', citrouille: '🎃 citrouille', lune: '🌸 fleur de lune', poisson: '🐟 poisson', rare: '🐠 poisson rare', oeuf: '🥚 œuf', lait: '🥛 lait'};
   const rs = () => { S.resto = Object.assign({orders: [], served: 0, next: 0}, S.resto || {}); if (!Array.isArray(S.resto.orders)) S.resto.orders = Object.values(S.resto.orders || {}); return S.resto; };
   const repLvl = () => Math.min(10, 1 + Math.floor(Math.sqrt(rs().served / 3)));
   const maxOrders = () => 3 + Math.floor((repLvl() - 1) / 3);
   function newOrder() {
-    const lv = repLvl(), ks = Object.keys(DISHES).filter(k => DISHES[k].rep <= lv), names = ['Léa', 'Tom', 'Zoé', 'Hugo', 'Inès', 'Nino', 'Jade', 'Max', 'Lou', 'Sami'];
+    const lv = repLvl(), ks = Object.keys(DISHES).filter(k => DISHES[k].rep <= lv && (!DISHES[k].ferme || fermeOn())), names = ['Léa', 'Tom', 'Zoé', 'Hugo', 'Inès', 'Nino', 'Jade', 'Max', 'Lou', 'Sami'];
     return {d: ks[Math.floor(Math.random() * ks.length)], m: +(2 + Math.random()).toFixed(2), who: names[Math.floor(Math.random() * names.length)]};
   }
   function restoFill(force) {
@@ -71,11 +78,12 @@
     const D = DISHES[dk], C = crops(), fish = Object.assign({}, S.fish || {}), P = {crops: {}, fish: [], raw: 0};
     for (const [k, n] of Object.entries(D.need)) {
       if (k === 'poisson' || k === 'rare') { for (let i = 0; i < n; i++) { const f = fishPick(fish, k === 'rare'); if (!f) return null; fish[f]--; P.fish.push(f); P.raw += fishPrice(f, false); } }
+      else if (FERME_PRIX[k]) { if ((+fStock()[k] || 0) < n) return null; P.ferme = P.ferme || {}; P.ferme[k] = n; P.raw += FERME_PRIX[k] * n; }
       else { if ((C[k] || 0) < n) return null; P.crops[k] = n; P.raw += CROPS[k].sell * n; }
     }
     return P;
   }
-  const dishRaw = dk => Object.entries(DISHES[dk].need).reduce((s, [k, n]) => s + n * (k === 'poisson' ? fishPrice(Object.keys(FISH_DB).find(x => FISH_DB[x].rar === 'c'), false) : k === 'rare' ? fishPrice(Object.keys(FISH_DB).find(x => FISH_DB[x].rar === 'r'), false) : CROPS[k].sell), 0);
+  const dishRaw = dk => Object.entries(DISHES[dk].need).reduce((s, [k, n]) => s + n * (k === 'poisson' ? fishPrice(Object.keys(FISH_DB).find(x => FISH_DB[x].rar === 'c'), false) : k === 'rare' ? fishPrice(Object.keys(FISH_DB).find(x => FISH_DB[x].rar === 'r'), false) : FERME_PRIX[k] || CROPS[k].sell), 0);
   const atResto = () => worldId === 'commerce' || (IS_ADMIN && S.cheats);
   PANELS.resto = {
     title: () => '🍽️ Restaurant',
@@ -87,7 +95,7 @@
         const D = DISHES[o.d]; if (!D) return ''; const P = plan(o.d), raw = P ? P.raw : dishRaw(o.d), gain = Math.round(raw * o.m * (1 + lv * 0.05));
         return `<div class="item"><b>${D.ico} ${esc(o.who)} veut : ${D.name}</b><small>Ingrédients : ${Object.entries(D.need).map(([k, n]) => `${n} × ${ING[k]}`).join(', ')}<br>Paye environ ${fmt(gain)} $</small>${P && atResto() ? btn('resto_serve', 'Servir', ` data-k="${i}"`, 'green') : `<small style="color:#ff9a8b">${P ? 'Va au restaurant' : 'Il te manque des ingrédients'}</small>`}</div>`;
       }).join('') + '</div>';
-      const C = crops(); h += item('Ton garde-manger', ['carotte', 'fraise', 'herbe', 'citrouille', 'lune'].map(k => `${ING[k]} : ${C[k] || 0}`).join(' · ') + ` · 🐟 poissons : ${Object.entries(S.fish || {}).filter(([k]) => !k.endsWith('*')).reduce((s, [, n]) => s + n, 0)}`);
+      const C = crops(); h += item('Ton garde-manger', ['carotte', 'fraise', 'herbe', 'citrouille', 'lune'].map(k => `${ING[k]} : ${C[k] || 0}`).join(' · ') + ` · 🐟 poissons : ${Object.entries(S.fish || {}).filter(([k]) => !k.endsWith('*')).reduce((s, [, n]) => s + n, 0)}` + (fermeOn() ? ` · ${ING.oeuf} : ${Math.floor(+fStock().oeuf || 0)} · ${ING.lait} : ${Math.floor(+fStock().lait || 0)}` : ''));
       return h;
     }
   };
@@ -96,6 +104,7 @@
     const r = rs(), i = +b.dataset.k, o = r.orders[i]; if (!o) return; const P = plan(o.d); if (!P) { toast('Il te manque des ingrédients', '#ff9a8b'); return; }
     const C = crops(); Object.entries(P.crops).forEach(([k, n]) => { C[k] -= n; if (!C[k]) delete C[k]; });
     P.fish.forEach(f => { S.fish[f]--; if (!S.fish[f]) delete S.fish[f]; });
+    if (P.ferme) { const st = fStock(); Object.entries(P.ferme).forEach(([k, n]) => { st[k] = Math.max(0, (+st[k] || 0) - n); }); }
     const lv0 = repLvl(), base = Math.round(P.raw * o.m), tip = Math.round(P.raw * lv0 * 0.05);
     S.gold += base + tip; r.served++; r.orders.splice(i, 1);
     sfx('coin', 0.3); toast(`🍽️ ${o.who} adore ton ${DISHES[o.d].name} ! +${fmt(base)} $ + ${fmt(tip)} $ de pourboire`, '#ffc933');
@@ -120,7 +129,10 @@
 
   /* ================= 24. ÉLEVAGE DE MONTURES ================= */
   const ELEV_COST = 5000, ELEV_T = 30 * 60000;
-  const el = () => { S.elevage = Object.assign({}, S.elevage || {}); return S.elevage; };
+  /* 2.169 : plusieurs élevages en même temps : 1 place, 3 places pour les VIP. S.elevage = {sa, sb, slots: [{a, b, until}]}
+     (l'ancien format {a, b, until} est repris tout seul) */
+  const ELEV_MAX = () => S.vip ? 3 : 1;
+  const el = () => { const E = Object.assign({}, S.elevage || {}); if (!Array.isArray(E.slots)) E.slots = []; if (E.until) { E.slots.push({a: E.a, b: E.b, until: E.until}); delete E.a; delete E.b; delete E.until; } S.elevage = E; return E; };
   /* 2.168 : l'élevage crée une NOUVELLE ESPÈCE : 'hyb_<parent1>__<parent2>' — la forme du parent 1, les couleurs du parent 2,
      un nom fait des deux noms, les pouvoirs des deux réunis et un peu plus de vitesse. La définition se reconstruit à partir
      du nom de l'espèce : les autres joueurs la voient aussi, sans rien télécharger. */
@@ -159,11 +171,15 @@
     html: () => {
       const E = el(), now = Date.now();
       let h = item('Comment ça marche', `Choisis deux montures d’espèces différentes, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé d’une <b>toute nouvelle espèce</b> 🧬 naît ! Il a la forme du parent 1 et les couleurs du parent 2, un nom fait des deux, <b>les pouvoirs des deux parents</b> réunis et un peu plus de vitesse. Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
-      if (E.until) {
-        const left = E.until - now;
-        if (left > 0) return h + item('🥚 Le bébé grandit…', `${esc(mName(findMount(E.a)))} + ${esc(mName(findMount(E.b)))} · encore ${Math.floor(left / 60000)} min ${Math.floor(left / 1000) % 60} s`) + btn('elevage_ref', 'Actualiser', '', 'alt');
-        return h + item('🐣 Le bébé est prêt !', 'Va le chercher.') + btn('elevage_get', 'Récupérer le bébé', '', 'green');
-      }
+      const max = ELEV_MAX(), used = E.slots.length;
+      h += item(`🏠 Places d’élevage : ${used} / ${max}`, S.vip ? 'VIP : tu peux faire 3 élevages en même temps.' : 'Tu peux faire 1 élevage à la fois (3 en même temps avec le VIP).');
+      E.slots.forEach((sl, i) => {
+        const left = sl.until - now;
+        if (left > 0) h += item(`🥚 Élevage ${i + 1} : le bébé grandit…`, `${esc(mName(findMount(sl.a)))} + ${esc(mName(findMount(sl.b)))} · encore ${Math.floor(left / 60000)} min ${Math.floor(left / 1000) % 60} s`);
+        else h += item(`🐣 Élevage ${i + 1} : le bébé est prêt !`, `${esc(mName(findMount(sl.a)))} + ${esc(mName(findMount(sl.b)))}`) + btn('elevage_get', 'Récupérer le bébé', ` data-i="${i}"`, 'green');
+      });
+      if (used) h += btn('elevage_ref', 'Actualiser', '', 'alt');
+      if (used >= max) return h;
       const all = allMounts();
       if (all.length < 2) return h + item('Il te faut au moins 2 montures', 'Apprivoise des montures dans les îles.');
       { const sp = Object.keys(S.especes || {}).filter(hybRegister); h += item(`🧬 Espèces créées : ${sp.length}`, sp.length ? sp.map(t => esc(MOUNTS[t].name) + ' (' + esc(MOUNTS[t].hybrid.map(k => (MOUNTS[k] || {}).name || k).join(' × ')) + ')').join(' · ') : 'Aucune pour l’instant : lance ton premier élevage !'); }
@@ -177,27 +193,28 @@
   ACTS.elevage_ref = () => renderPanel();
   ACTS.elevage_sel = b => { const E = el(), u = +b.dataset.u; if (b.dataset.k === 'a') { E.sa = u; if (E.sb === u) E.sb = null; } else { E.sb = u; if (E.sa === u) E.sa = null; } persist(); renderPanel(); };
   ACTS.elevage_go = () => {
-    const E = el(); if (E.until) return; const a = findMount(E.sa), b = findMount(E.sb);
+    const E = el(); if (E.slots.length >= ELEV_MAX()) { toast(S.vip ? 'Tes 3 places d’élevage sont prises' : 'Ta place d’élevage est prise (3 places avec le VIP)', '#ff9a8b'); return; } const a = findMount(E.sa), b = findMount(E.sb);
     if (!a || !b || a.uid === b.uid) { toast('Choisis deux montures différentes', '#ff9a8b'); return; }
     if (!pay(ELEV_COST)) return;
-    E.a = a.uid; E.b = b.uid; E.until = Date.now() + ELEV_T; E.sa = E.sb = null;
+    E.slots.push({a: a.uid, b: b.uid, until: Date.now() + ELEV_T}); E.sa = E.sb = null;
     sfx('tame', 0.3); toast('🥚 L’élevage commence ! Reviens dans 30 minutes.', '#7ee0a1'); persist(); refresh();
   };
-  ACTS.elevage_get = () => {
-    const E = el(); if (!E.until || E.until > Date.now()) return;
-    const a = findMount(E.a), b = findMount(E.b);
-    const ta = a ? a.type : b ? b.type : null, tb = b ? b.type : ta; if (!ta) { S.elevage = {}; persist(); renderPanel(); return; }
+  ACTS.elevage_get = bt => {
+    const E = el(), i = bt && bt.dataset && bt.dataset.i != null ? +bt.dataset.i : E.slots.findIndex(x => x.until <= Date.now()), sl = E.slots[i]; if (!sl || sl.until > Date.now()) return;
+    const drop = () => { E.slots.splice(i, 1); };
+    const a = findMount(sl.a), b = findMount(sl.b);
+    const ta = a ? a.type : b ? b.type : null, tb = b ? b.type : ta; if (!ta) { drop(); persist(); renderPanel(); return; }
     const ba = baseOf(ta, true), bb = baseOf(tb, false), type = ba === bb ? ba : 'hyb_' + ba + '__' + bb, gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
-    if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); S.elevage = {}; persist(); refresh(); return; }
+    if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); drop(); persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast('Ton écurie est pleine : fais de la place d’abord', '#ff9a8b'); return; }
     const box = S.boxes[bi], baby = box[box.length - 1];
-    S.elevage = {}; sfx('special', 0.3);
+    drop(); sfx('special', 0.3);
     if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(`🧬 ${fresh ? 'Nouvelle espèce créée' : 'Bébé né'} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
     else toast(`🐣 Bébé né : ${mName(baby)} !`, '#ffc933');
     persist(); refresh(); achCheck();
   };
   CMDS['/elevage'] = () => openPanel('elevage');
-  CMDS['/elevageok'] = () => { if (!admin()) return; const E = el(); if (E.until) E.until = Date.now() - 1; persist(); openPanel('elevage'); log('Admin : l’élevage est terminé.', '#c9bfff'); };
+  CMDS['/elevageok'] = () => { if (!admin()) return; const E = el(); E.slots.forEach(x => { x.until = Date.now() - 1; }); persist(); openPanel('elevage'); log('Admin : les élevages sont terminés.', '#c9bfff'); };
   const ridingHybrid = () => { if (!S || !player.riding || !mountObj) return false; const m = findMount(S.selMount); return !!(m && m.mix); };
   HOOK.speed.push(() => ridingHybrid() ? 1.1 : 1);
 
@@ -332,7 +349,7 @@
   /* ================= Aide, activités, commandes ================= */
   HELP_EXTRA.push(item('🏦 Banque', 'Dépose ton argent chez le banquier des îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.'));
   HELP_EXTRA.push(item('🍽️ Restaurant', 'Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)'));
-  HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. (/elevage)'));
+  HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)'));
   HELP_EXTRA.push(item('💎 Gemmes', 'Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)'));
   HELP_EXTRA.push(item('⛏️ Métier de mineur', 'Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)'));
   HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier des îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !'));

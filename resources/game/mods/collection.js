@@ -567,4 +567,28 @@
   /* 2.167 : les admins peuvent offrir des cartes à collectionner et des jetons de fête (panneau Donner) */
   GIFT_KINDS.card = {label: '🃏 Carte à collectionner', max: 20, list: () => cards().map(x => [x.k, (ENEMIES[x.k] ? ENEMIES[x.k].name : x.k)]), name: k => '🃏 ' + (ENEMIES[k] ? ENEMIES[k].name : k), give: (k, n) => { const c = C(); c.cards[k] = (c.cards[k] || 0) + n; }};
   GIFT_KINDS.token = {label: '🎟️ Jetons de fête', max: 100, list: () => Object.entries(FETES).map(([k, f]) => [k, f.tokIco + ' ' + f.tok + ' (' + f.name + ')']), name: k => FETES[k] ? FETES[k].tokIco + ' ' + FETES[k].name : k, give: (k, n) => { if (!FETES[k]) return; const c = C(); c.tok = c.tok || {}; c.tok[k] = (c.tok[k] || 0) + n; }};
+
+  /* 2.169 : transformer une monture en compagnon (pour toujours : on ne peut pas revenir en arrière) */
+  function mountToPet(uid) {
+    const m = findMount(uid); if (!m) return;
+    mountResolve(m.type); const nm = (MOUNTS[m.type] || {}).name || m.type;
+    if (expList().some(x => x.uid === uid)) { toast('Cette monture est en expédition : attends son retour', '#ff9a8b'); return; }
+    if (!confirm(`Transformer ${nm}${m.gold ? ' doré' : ''} en compagnon ?\n\nIl te suivra et combattra à tes côtés, mais tu ne pourras PLUS le monter : un compagnon ne peut jamais redevenir une monture.`)) return;
+    let found = null; S.boxes.forEach(b => { const i = b.findIndex(x => x.uid === uid); if (i >= 0) found = b.splice(i, 1)[0]; }); if (!found) return;
+    if (player.riding && S.selMount === uid) setRiding(false);
+    if (S.selMount === uid) { const nx = allMounts()[0]; S.selMount = nx ? nx.m.uid : null; }
+    const home = (WORLDS[mountHome(found.type)] || {}).uni, nv = S.monturesNiv && S.monturesNiv[uid] ? S.monturesNiv[uid].niv || 1 : 1;
+    const pt = {uid: S.uid++, u: PET_UNI[home] ? home : 'origine', k: found.type, gold: found.gold ? 1 : 0, lvl: Math.max(1, Math.min(50, nv)), xp: 0};
+    pt.name = nm + (pt.gold ? ' doré' : '');
+    S.pets = S.pets || []; S.pets.push(pt); const L0 = petOnList(); if (L0.length < PET_MAX) L0.push(pt.uid);
+    S.stats = S.stats || {}; S.stats.m2pet = (S.stats.m2pet || 0) + 1;
+    sfx('special', 0.3); puff(player.pos.x, player.pos.z, 0xc9a8ff);
+    toast(`🐾 ${nm} est maintenant ton compagnon !`, '#ffc933'); persist(); refreshHud(true); if (panelOpen) renderPanel(); achCheck();
+  }
+  ACTS.m2pet = () => mountToPet(S.selMount);
+  CMDS['/encompagnon'] = () => { if (!findMount(S.selMount)) { log('Choisis d’abord une monture à l’écurie (B).', '#ff9a8b'); return; } mountToPet(S.selMount); };
+  HELP_EXTRA.push('<div class="item"><b>🐾 Monture → compagnon</b><small>À l’écurie (B), choisis une monture puis « En faire un compagnon » : elle te suit et se bat à tes côtés comme un compagnon, avec sa propre forme. Attention : c’est pour toujours, un compagnon ne redevient jamais une monture. (/encompagnon)</small></div>');
+  AIDE_EXTRA.push('🐾 Monture → compagnon (/encompagnon ou écurie B) : pour toujours, impossible de revenir en arrière');
+  CMD_EXTRA.push(['Transformer la monture choisie en compagnon', '/encompagnon', false]);
+  ACT_INFO['/encompagnon'] = ['collection', '🐾 Monture en compagnon', 'À l’écurie, une monture peut devenir ton compagnon : elle te suit et se bat avec toi. C’est pour toujours : un compagnon ne redevient jamais une monture.'];
 })();
