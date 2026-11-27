@@ -1993,13 +1993,19 @@ function makeHumanoid(c) {
   const eyeC = c.eyes || 0x1b1b2a, eyeE = c.eyes ? {basic: true} : undefined;
   const eL = B(0.11, 0.15, 0.04, eyeC, eyeE); eL.position.set(-0.17, 0.04, 0.37); head.add(eL);
   const eR = B(0.11, 0.15, 0.04, eyeC, eyeE); eR.position.set(0.17, 0.04, 0.37); head.add(eR);
-  const limb = (x, y, w, h, col) => { const p = new THREE.Group(); p.position.set(x, y, 0); const m = B(w, h, w, col); m.position.y = -h / 2; p.add(m); g.add(p); return p; };
+  /* 2.174 : chaque bras a un coude et chaque jambe un genou (la partie du haut dépasse un peu dans l'articulation : pas de trou quand ça plie) */
+  const limb = (x, y, w, h, col) => {
+    const p = new THREE.Group(); p.position.set(x, y, 0); const up = h / 2 + w / 2, m = B(w, up, w, col); m.position.y = -up / 2; p.add(m);
+    const j = new THREE.Group(); j.position.y = -h / 2; p.add(j); const lo = B(w * 0.96, h / 2, w * 0.96, col); lo.position.y = -h / 4; j.add(lo);
+    g.add(p); p.userData.joint = j; p.userData.low = lo; return p;
+  };
   const armL = limb(-0.6, 1.62, 0.26, 0.8, c.arms || c.skin), armR = limb(0.6, 1.62, 0.26, 0.8, c.arms || c.skin);
   const legL = limb(-0.22, 0.72, 0.32, 0.72, c.pants), legR = limb(0.22, 0.72, 0.32, 0.72, c.pants);
-  const hand = new THREE.Group(); hand.position.y = -0.8; armR.add(hand);
-  const handL = new THREE.Group(); handL.position.y = -0.8; armL.add(handL);
-  const fists = [armL, armR].map(a => { const fist = B(0.28, 0.22, 0.28, c.arms || c.skin); fist.position.y = -0.86; a.add(fist); return fist; });
-  return {g, armL, armR, legL, legR, hand, handL, torso, head, hair, fists, eyes: [eL, eR]};
+  const elbowL = armL.userData.joint, elbowR = armR.userData.joint, kneeL = legL.userData.joint, kneeR = legR.userData.joint;
+  const hand = new THREE.Group(); hand.position.y = -0.4; elbowR.add(hand);
+  const handL = new THREE.Group(); handL.position.y = -0.4; elbowL.add(handL);
+  const fists = [elbowL, elbowR].map(a => { const fist = B(0.28, 0.22, 0.28, c.arms || c.skin); fist.position.y = -0.46; a.add(fist); return fist; });
+  return {g, armL, armR, legL, legR, elbowL, elbowR, kneeL, kneeR, hand, handL, torso, head, hair, fists, eyes: [eL, eR]};
 }
 function walkAnim(h, t, amt) {
   const s = Math.sin(t * 10) * 0.7 * amt;
@@ -3367,7 +3373,7 @@ const playerBlob = blobShadow(playerGroup, 0.85); playerBlob.visible = ULTRA();
    TENUES DU JOUEUR SELON LE MONDE
    ========================================================= */
 P.g.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); // matières propres au joueur
-const PP = {torso: P.torso, head: P.head, hair: P.hair, arms: [P.armL.children[0], P.armR.children[0]], fists: P.fists, legs: [P.legL.children[0], P.legR.children[0]], eyes: P.eyes};
+const PP = {torso: P.torso, head: P.head, hair: P.hair, arms: [P.armL.children[0], P.armR.children[0], P.armL.userData.low, P.armR.userData.low], fists: P.fists, legs: [P.legL.children[0], P.legR.children[0], P.legL.userData.low, P.legR.userData.low], eyes: P.eyes};
 /* 2.45 : personnage de base personnalisable gratuitement — peau, cheveux, yeux (partout) ; t-shirt, pantalon, manches, mains (tenue de base) */
 const LOOK_DEF = {skin: 0xf5c99b, hair: 0x5a3a22, eyes: 0x1b1b2a, shirt: 0x7b6cff, pants: 0x2e3561, arms: null, gloves: null};
 const LOOK_KEYS = ['skin', 'hair', 'eyes', 'shirt', 'pants', 'arms', 'gloves'];
@@ -6144,30 +6150,39 @@ const EMOTES = {
 };
 const EMOTE_ALIAS = {}; Object.entries(EMOTES).forEach(([k, e]) => { EMOTE_ALIAS[k] = k; e.alias.forEach(a => EMOTE_ALIAS[a] = k); });
 /* 2.173 : emotes plus vivantes : la pose arrive en douceur (0,35 s), respiration, tête et buste qui suivent le rythme, rebonds et élan */
-const EMOTE_EXTRA = {}; /* 2.173 : poses d’emotes ajoutées par les modules (même forme que EMOTE_POSES) */
+/* 2.174 : emotes réalistes : coudes (eL, eR : x < 0 plie vers l'avant, z plie sur le côté) et genoux (kL, kR : x > 0 plie vers l'arrière),
+   les pieds restent au sol (le corps descend tout seul quand les genoux plient), gestes à vitesse humaine */
 const EMOTE_POSES = {
-  lie: (t, s, P) => { const br = s(t * 1.6) * 0.03; P.gx = -Math.PI / 2; P.lL.x = 0.05; P.lR.x = 0.12 + s(t * 0.5) * 0.06; P.aL.x = 0.15; P.aR.x = -0.4; P.aL.z = 0.25; P.aR.z = -0.9; P.T.x = br; P.H.x = 0.25 + br; P.H.y = s(t * 0.3) * 0.25; },
-  dance: (t, s, P) => { const b = s(t * 8), up = Math.abs(b), alt = s(t * 4); P.aL.x = -2.4 + b * 0.6; P.aR.x = -2.4 - b * 0.6; P.aL.z = 0.35 + alt * 0.25; P.aR.z = -0.35 + alt * 0.25; P.T.z = b * 0.18; P.T.y = alt * 0.25; P.H.z = -b * 0.15; P.H.x = -0.1 + up * 0.12; P.lL.x = Math.max(0, b) * 0.7; P.lR.x = Math.max(0, -b) * 0.7; P.lL.z = 0.1; P.lR.z = -0.1; P.y = Math.pow(up, 0.6) * 0.2; P.gz = alt * 0.05; },
-  dance2: (t, s, P) => { const beat = Math.floor(t * 1.75) % 2, b = s(t * 7), pt = 0.5 + 0.5 * s(t * 3.5); if (beat) { P.aR.x = -2.6; P.aR.z = -0.5 * pt; P.aL.x = -0.3; P.aL.z = 0.9; } else { P.aL.x = -2.6; P.aL.z = 0.5 * pt; P.aR.x = -0.3; P.aR.z = -0.9; } P.T.y = -b * 0.4; P.T.z = b * 0.1; P.H.y = b * 0.3; P.lL.z = 0.12 + b * 0.12; P.lR.z = -0.12 + b * 0.12; P.lL.x = Math.max(0, b) * 0.3; P.y = Math.abs(s(t * 14)) * 0.08; P.gz = b * 0.06; },
-  dance3: (t, s, P) => { const sp = Math.min(1, t / 1.2); P.aL.z = 1.35 + s(t * 6) * 0.15; P.aR.z = -1.35 + s(t * 6) * 0.15; P.aL.x = s(t * 6) * 0.3; P.aR.x = -s(t * 6) * 0.3; P.ry = t * (3 + sp * 6); P.y = Math.abs(s(t * 7)) * 0.22; P.lL.x = s(t * 14) * 0.45; P.lR.x = -s(t * 14) * 0.45; P.H.x = -0.2; P.gz = sp * 0.08; },
-  workout: (t, s, P) => { const j = (s(t * 7 - Math.PI / 2) + 1) / 2, land = Math.max(0, -s(t * 14)) * 0.15; P.aL.z = 0.2 + j * 2.7; P.aR.z = -0.2 - j * 2.7; P.lL.z = j * 0.38; P.lR.z = -j * 0.38; P.lL.x = P.lR.x = -land; P.y = j * 0.38 - land * 0.6; P.H.x = -0.08; P.T.x = land * 0.4; },
-  squat: (t, s, P) => { const q = (1 - Math.cos(t * 3.5)) / 2, br = s(t * 1.7) * 0.02; P.lL.x = P.lR.x = -q * 1.35; P.lL.z = q * 0.12; P.lR.z = -q * 0.12; P.aL.x = P.aR.x = -q * 1.55; P.aL.z = 0.08; P.aR.z = -0.08; P.y = -q * 0.47; P.T.x = q * 0.32 + br; P.H.x = -q * 0.25; },
-  wave: (t, s, P) => { const w = s(t * 9), sw = s(t * 2.2); P.aR.x = -2.75; P.aR.z = -0.35 + w * 0.5; P.aR.y = w * 0.15; P.aL.x = 0.05; P.aL.z = 0.12; P.T.z = -0.06 + sw * 0.03; P.T.y = 0.12; P.H.y = 0.2; P.H.z = 0.12 + w * 0.04; P.y = Math.abs(s(t * 4.5)) * 0.04; P.lR.z = -0.06; },
-  clap: (t, s, P) => { const c = Math.pow(Math.abs(s(t * 9)), 0.7), hop = Math.abs(s(t * 4.5)); P.aL.x = P.aR.x = -1.35 + hop * 0.15; P.aL.z = -0.12 - c * 0.5; P.aR.z = 0.12 + c * 0.5; P.T.x = 0.12; P.H.x = -0.12 - (1 - c) * 0.08; P.H.y = s(t * 1.5) * 0.18; P.y = hop * 0.06; },
-  sit: (t, s, P) => { const br = s(t * 1.6) * 0.03, look = s(t * 0.45); P.lL.x = P.lR.x = -1.5; P.lL.z = 0.14; P.lR.z = -0.14; P.aL.x = P.aR.x = -0.75; P.aL.z = -0.08; P.aR.z = 0.08; P.y = -0.62; P.T.x = 0.08 + br; P.H.y = look * 0.45; P.H.x = -0.05 + br; P.lR.x = -1.5 + Math.max(0, s(t * 3)) * 0.12; },
-  flex: (t, s, P) => { const ph = Math.floor(t / 2.4) % 2, f = s(t * 3) * 0.12, pump = Math.max(0, s(t * 6)) * 0.08; if (!ph) { P.aL.z = 1.5; P.aR.z = -1.5; P.aL.x = -1.3 + f; P.aR.x = -1.3 - f; P.T.x = -0.08 - pump; } else { P.aL.x = -0.9; P.aR.x = -0.9; P.aL.z = -0.55; P.aR.z = 0.55; P.T.x = 0.12 + pump; P.T.y = 0.25; } P.lL.z = 0.18; P.lR.z = -0.18; P.H.x = -0.12; P.y = -0.05 + pump * 0.3; },
-  salute: (t, s, P) => { const snap = Math.min(1, t / 0.25), over = snap < 1 ? 0 : Math.max(0, 0.18 - (t - 0.25) * 0.9) * s((t - 0.25) * 30); P.aR.x = -2.2 * snap + over; P.aR.z = 0.55; P.aR.y = 0.6; P.T.x = -0.08; P.H.x = -0.08; P.lL.z = 0.02; P.lR.z = -0.02; P.T.y = s(t * 1.6) * 0.01; P.y = 0.02; },
-  laugh: (t, s, P) => { const burst = 0.6 + 0.4 * Math.max(0, s(t * 1.3)), b = s(t * 18) * burst; P.T.x = 0.3 + b * 0.1; P.H.x = -0.45 + b * 0.12; P.H.z = s(t * 2.6) * 0.12; P.aL.x = -0.7; P.aL.z = -0.55; P.aR.x = -0.4 + Math.max(0, s(t * 2.6)) * -0.9; P.aR.z = 0.35; P.lL.x = -0.15; P.lR.x = -0.15; P.y = Math.abs(b) * 0.07 - 0.04; P.gz = s(t * 2.6) * 0.04; }
+  lie: (t, s, P) => { const br = s(t * 1.4) * 0.025; P.free = true; P.gx = -Math.PI / 2; P.lL.x = 0.02; P.lR.x = -0.35; P.kR.x = 0.7; P.aL.x = 0.1; P.aL.z = 0.3; P.aR.x = -0.2; P.aR.z = -0.25; P.eR.x = -1.6; P.T.x = br; P.H.x = 0.2 + br; P.H.y = s(t * 0.25) * 0.3; },
+  dance: (t, s, P) => { const b = s(t * 7.5), dip = (1 - Math.cos(t * 15)) / 2, sw = s(t * 3.75); P.aL.x = -0.75 + b * 0.45; P.aR.x = -0.75 - b * 0.45; P.eL.x = P.eR.x = -1.45; P.aL.z = 0.25; P.aR.z = -0.25; P.lL.x = P.lR.x = -0.22 * dip; P.kL.x = P.kR.x = 0.45 * dip; P.lL.z = 0.08; P.lR.z = -0.08; P.T.y = sw * 0.3; P.T.z = sw * 0.08; P.H.x = -0.08 * dip; P.H.z = -sw * 0.1; P.gz = sw * 0.04; },
+  dance2: (t, s, P) => { const beat = Math.floor(t * 1.6) % 2, b = s(t * 10), hip = s(t * 5); if (beat) { P.aR.x = -2.8; P.aR.z = -0.55; P.aL.x = 0.1; P.aL.z = 0.75; P.eL.z = -1.7; } else { P.aL.x = -2.8; P.aL.z = 0.55; P.aR.x = 0.1; P.aR.z = -0.75; P.eR.z = 1.7; } P.T.y = -hip * 0.3; P.T.z = hip * 0.08; P.H.y = hip * 0.2; P.lL.x = -Math.max(0, b) * 0.25; P.kL.x = Math.max(0, b) * 0.55; P.lR.x = -Math.max(0, -b) * 0.25; P.kR.x = Math.max(0, -b) * 0.55; P.gz = hip * 0.05; },
+  dance3: (t, s, P) => { const sp = Math.min(1, t / 1.5); P.ry = t * (2 + sp * 4); P.aL.z = 1.2; P.aR.z = -1.2; P.eL.z = 0.3; P.eR.z = -0.3; P.lR.x = -0.7; P.kR.x = 1.5; P.lR.z = -0.1; P.H.x = -0.15; P.T.x = 0.03; P.gz = 0.05 * sp; },
+  workout: (t, s, P) => { const j = (s(t * 6.3 - Math.PI / 2) + 1) / 2, land = Math.pow(Math.max(0, -s(t * 12.6)), 2); P.aL.z = 0.15 + j * 2.75; P.aR.z = -0.15 - j * 2.75; P.lL.z = j * 0.32; P.lR.z = -j * 0.32; P.lL.x = P.lR.x = -0.3 * land; P.kL.x = P.kR.x = 0.65 * land; P.free = true; P.y = j * 0.32 - land * 0.1; P.T.x = land * 0.15; P.H.x = -0.05; },
+  squat: (t, s, P) => { const q = (1 - Math.cos(t * 2.6)) / 2, br = s(t * 1.5) * 0.02; P.lL.x = P.lR.x = -1.35 * q; P.kL.x = P.kR.x = 1.95 * q; P.lL.z = 0.14 * q; P.lR.z = -0.14 * q; P.aL.x = P.aR.x = -1.5 * q; P.aL.z = 0.06; P.aR.z = -0.06; P.T.x = 0.38 * q + br; P.H.x = -0.32 * q; P.bz = -0.12 * q; },
+  wave: (t, s, P) => { const w = s(t * 8.5), sw = s(t * 1.8), up = Math.min(1, t / 0.4); P.aR.x = -0.35; P.aR.z = -2.15 * up; P.eR.z = 0.55 + w * 0.45; P.aL.x = 0.05; P.aL.z = 0.1; P.T.z = -0.05 + sw * 0.02; P.T.y = 0.1; P.H.y = 0.18; P.H.z = 0.08 + w * 0.03; P.lR.z = -0.05; P.kL.x = 0.05; },
+  clap: (t, s, P) => { const c = Math.pow(Math.abs(s(t * 8)), 0.6), hop = Math.abs(s(t * 4)); P.aL.x = P.aR.x = -1.15; P.eL.x = P.eR.x = -0.75; P.aL.z = -0.05 - c * 0.42; P.aR.z = 0.05 + c * 0.42; P.eL.z = -0.35; P.eR.z = 0.35; P.T.x = 0.1; P.H.x = -0.12; P.H.y = s(t * 1.3) * 0.15; P.kL.x = P.kR.x = 0.12 * hop; P.lL.x = P.lR.x = -0.06 * hop; },
+  sit: (t, s, P, lift) => { const br = s(t * 1.5) * 0.025, look = s(t * 0.4); P.free = true; if (lift) { P.lL.x = P.lR.x = -1.5; P.kL.x = P.kR.x = 1.5; P.lL.z = 0.08; P.lR.z = -0.08; P.kR.x = 1.5 - Math.max(0, s(t * 2.8)) * 0.25; P.aL.x = P.aR.x = -0.55; P.eL.x = P.eR.x = -0.9; P.y = -0.36; } else { P.lL.x = P.lR.x = -1.35; P.lL.z = 0.65; P.lR.z = -0.65; P.kL.x = P.kR.x = 2.4; P.aL.x = P.aR.x = -0.5; P.aL.z = 0.15; P.aR.z = -0.15; P.eL.x = P.eR.x = -0.6; P.y = -0.6; } P.T.x = 0.08 + br; P.H.y = look * 0.45; P.H.x = br; },
+  flex: (t, s, P) => { const ph = Math.floor(t / 2.6) % 2, f = s(t * 3) * 0.06, pump = Math.max(0, s(t * 5)) * 0.06; if (!ph) { P.aL.z = 1.45; P.aR.z = -1.45; P.aL.x = -0.15; P.aR.x = -0.15; P.eL.z = 1.7 + f; P.eR.z = -1.7 - f; P.T.x = -0.08 - pump; } else { P.aL.x = P.aR.x = -0.55; P.aL.z = 0.35; P.aR.z = -0.35; P.eL.x = P.eR.x = -1.2; P.eL.z = -0.9; P.eR.z = 0.9; P.T.x = 0.16 + pump; P.H.x = 0.1; } P.lL.z = 0.16; P.lR.z = -0.16; P.kL.x = P.kR.x = 0.18; P.lL.x = P.lR.x = -0.09; P.H.x -= 0.1; },
+  salute: (t, s, P) => { const snap = Math.min(1, t / 0.22), ov = snap < 1 ? 0 : Math.max(0, 0.12 - (t - 0.22) * 0.6) * s((t - 0.22) * 28); P.aR.x = -1.45 * snap; P.aR.z = -0.95 * snap; P.eR.x = -2.0 * snap + ov; P.eR.z = 0.35 * snap; P.T.x = -0.08; P.H.x = -0.06; P.lL.z = 0.02; P.lR.z = -0.02; P.T.y = s(t * 1.5) * 0.01; },
+  laugh: (t, s, P) => { const burst = 0.55 + 0.45 * Math.max(0, s(t * 1.2)), b = s(t * 16) * burst, slap = Math.max(0, s(t * 2.4)); P.T.x = -0.22 + b * 0.07; P.H.x = -0.4 + b * 0.1; P.H.z = s(t * 2.4) * 0.1; P.aL.x = -0.45; P.aL.z = -0.25; P.eL.x = -1.5; P.eL.z = -0.4; P.aR.x = -0.35 - slap * 0.35; P.eR.x = -0.3 - slap * 0.5; P.aR.z = -0.1; P.lL.x = P.lR.x = -0.15; P.kL.x = P.kR.x = 0.3 + Math.abs(b) * 0.1; P.gz = s(t * 2.4) * 0.03; }
 };
-function emotePose(h, k, t) {
+const EMOTE_EXTRA = {}; /* poses d'emotes ajoutées par les modules (même forme que EMOTE_POSES) */
+const LEG_UP = 0.36, LEG_LO = 0.36; /* cuisse et mollet */
+function jointsReset(h) { h._jb = false; [h.elbowL, h.elbowR, h.kneeL, h.kneeR].forEach(j => j && j.rotation.set(0, 0, 0)); }
+function emotePose(h, k, t, lift) {
   const aL = h.armL.rotation, aR = h.armR.rotation, lL = h.legL.rotation, lR = h.legR.rotation, T = h.torso ? h.torso.rotation : {x: 0, y: 0, z: 0, set() {}}, H = h.head ? h.head.rotation : {x: 0, y: 0, z: 0, set() {}};
-  aL.set(0, 0, 0); aR.set(0, 0, 0); lL.set(0, 0, 0); lR.set(0, 0, 0); T.set(0, 0, 0); H.set(0, 0, 0);
-  const P = {aL: {x: 0, y: 0, z: 0}, aR: {x: 0, y: 0, z: 0}, lL: {x: 0, y: 0, z: 0}, lR: {x: 0, y: 0, z: 0}, T: {x: 0, y: 0, z: 0}, H: {x: 0, y: 0, z: 0}, y: 0, ry: 0, gx: 0, gz: 0};
-  const fn = EMOTE_POSES[k] || (typeof EMOTE_EXTRA !== 'undefined' && EMOTE_EXTRA[k]);
-  if (fn) fn(t, Math.sin, P);
-  const u = Math.min(1, t / 0.35), e = u * u * (3 - 2 * u); /* la pose arrive en douceur */
-  [[aL, P.aL], [aR, P.aR], [lL, P.lL], [lR, P.lR], [T, P.T], [H, P.H]].forEach(([r, p]) => { r.x = p.x * e; r.y = p.y * e; r.z = p.z * e; });
-  h.g.position.y = P.y * e; h.g.rotation.set(P.gx * e, P.ry, P.gz * e);
+  const z3 = () => ({x: 0, y: 0, z: 0}), P = {aL: z3(), aR: z3(), lL: z3(), lR: z3(), T: z3(), H: z3(), eL: z3(), eR: z3(), kL: z3(), kR: z3(), y: 0, ry: 0, gx: 0, gz: 0, bz: 0, free: false};
+  const fn = EMOTE_POSES[k] || EMOTE_EXTRA[k];
+  if (fn) fn(t, Math.sin, P, lift);
+  const u = Math.min(1, t / 0.4), e = u * u * (3 - 2 * u); /* la pose arrive en douceur */
+  const J = [[aL, P.aL], [aR, P.aR], [lL, P.lL], [lR, P.lR], [T, P.T], [H, P.H]];
+  [[h.elbowL, P.eL], [h.elbowR, P.eR], [h.kneeL, P.kL], [h.kneeR, P.kR]].forEach(([j, p]) => { if (j) J.push([j.rotation, p]); });
+  J.forEach(([r, p]) => { r.x = p.x * e; r.y = p.y * e; r.z = p.z * e; });
+  h._jb = true;
+  /* les pieds restent au sol : le corps descend de ce que la jambe la plus tendue a perdu en hauteur */
+  let y = P.y;
+  if (!P.free) { const drop = (l, kk) => LEG_UP * (1 - Math.cos(l.x * e) * Math.cos(l.z * e)) + LEG_LO * (1 - Math.cos((l.x + kk.x) * e) * Math.cos(l.z * e)); y -= Math.min(drop(P.lL, P.kL), drop(P.lR, P.kR)) / Math.max(0.001, e); }
+  h.g.position.y = y * e; h.g.rotation.set(P.gx * e, P.ry, P.gz * e);
 }
 // 2.22 : s'asseoir sur un siège de la maison (chaise, canapé, pouf…) ou s'allonger sur un lit ; bouger pour se lever
 /* ===== 2.22 : billard jouable — vise en tirant vers l'arrière depuis la boule blanche, relâche pour frapper ===== */
@@ -6261,10 +6276,11 @@ function mpMakeHero(key, ssj, ar, lk, pk) {
     if (need) { if (S) S.ssj = prevSsj; outfitKey = null; if (prevKey) applyOutfit(prevKey); else { applyOutfit('base'); outfitKey = null; } }
     const pick = (n, par, cpar) => cpar.children[par.children.indexOf(n)];
     const h = {g, armL: pick(P.armL, P.g, g), armR: pick(P.armR, P.g, g), legL: pick(P.legL, P.g, g), legR: pick(P.legR, P.g, g), torso: pick(P.torso, P.g, g), head: pick(P.head, P.g, g)};
-    h.hand = pick(P.hand, P.armR, h.armR); h.handL = pick(P.handL, P.armL, h.armL);
+    h.elbowL = pick(P.elbowL, P.armL, h.armL); h.elbowR = pick(P.elbowR, P.armR, h.armR); h.kneeL = pick(P.kneeL, P.legL, h.legL); h.kneeR = pick(P.kneeR, P.legR, h.legR);
+    h.hand = pick(P.hand, P.elbowR, h.elbowR); h.handL = pick(P.handL, P.elbowL, h.elbowL);
     [h.hand, h.handL].forEach(x => { while (x.children.length) x.remove(x.children[0]); }); // pas l'arme du joueur local
     g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
-    [h.armL, h.armR, h.legL, h.legR, h.torso, h.head].forEach(x => x.rotation.set(0, 0, 0));
+    [h.armL, h.armR, h.legL, h.legR, h.torso, h.head, h.elbowL, h.elbowR, h.kneeL, h.kneeR].forEach(x => x && x.rotation.set(0, 0, 0));
     return h;
   } finally { running = r0; LOOK_OVR = null; }
 }
@@ -6411,7 +6427,7 @@ function mpFrame(dt) {
       if ((ud.kind === 'gun' || ud.kind === 'axe') && !attacking) h.armR.rotation.x = Math.min(h.armR.rotation.x, -0.45);
       if (ud.kind === 'book' && !attacking) h.armL.rotation.x = -1.0;
     }
-    if (R.p.em && EMOTES[R.p.em] && !moving && !R.mount && !attacking) { R.emT = (R.emT || 0) + dt; emotePose(h, R.p.em, R.emT); if (R.p.el) h.g.position.y += R.p.el; } else if (R.emT) { R.emT = 0; h.g.rotation.set(0, 0, 0); }
+    if (R.p.em && EMOTES[R.p.em] && !moving && !R.mount && !attacking) { R.emT = (R.emT || 0) + dt; emotePose(h, R.p.em, R.emT, R.p.el); if (R.p.el) h.g.position.y += R.p.el; } else if (R.emT) { R.emT = 0; h.g.rotation.set(0, 0, 0); jointsReset(h); }
     if (R.bubbleT > 0) { R.bubbleT -= dt; if (R.bubbleT <= 0) { R.bubble = ''; mpLabel(R); } }
   });
 }
@@ -14452,7 +14468,8 @@ function update(dt) {
   else if (!player.swim) { P.armR.rotation.x = lerp(P.armR.rotation.x, player.riding ? -0.6 : -0.3 + (moving ? Math.sin(time * 10) * 0.5 : 0), 0.3); P.torso.rotation.y = lerp(P.torso.rotation.y, 0, 0.3); P.torso.rotation.x = lerp(P.torso.rotation.x, 0, 0.3); P.g.position.z = lerp(P.g.position.z, 0, 0.3); P.head.rotation.x = 0; }
   if (!player.hug) poseWeapon(player.atkT < 1, player.atkT, player.atkStyle); else if (weaponMesh) weaponMesh.visible = false;
   if (player.swim && player.atkT >= 1 && weaponMesh) weaponMesh.visible = false; // l'arme est rangée pendant la nage
-  if (player.emote) { if (moving || player.atkT < 1 || player.riding || player.hug || player.dying) { player.emote = null; P.g.rotation.set(0, 0, 0); P.g.position.y = 0; } else { player.emote.t += dt; emotePose(P, player.emote.k, player.emote.t); if (player.emote.lift) P.g.position.y += player.emote.lift; } }
+  if (player.emote) { if (moving || player.atkT < 1 || player.riding || player.hug || player.dying) { player.emote = null; P.g.rotation.set(0, 0, 0); P.g.position.y = 0; jointsReset(P); } else { player.emote.t += dt; emotePose(P, player.emote.k, player.emote.t, player.emote.lift); if (player.emote.lift) P.g.position.y += player.emote.lift; } }
+  else if (P._jb) jointsReset(P);
   aura.visible = S.vip; if (S.vip) { aura.rotation.z = time; aura.material.opacity = 0.45 + Math.sin(time * 4) * 0.2; }
   // régénération
   player.combatT -= dt;
@@ -20397,9 +20414,10 @@ function startGame(user, save) {
   ['coeur', 'joie', 'pense'].forEach(k => { EMOTE_ALIAS[k] = k; EMOTES[k].alias.forEach(a => { EMOTE_ALIAS[a] = k; }); });
   /* 2.173 : poses plus vivantes, avec l’arrivée en douceur des autres emotes (EMOTE_EXTRA) */
   Object.assign(EMOTE_EXTRA, {
-    coeur: (t, s, P) => { const sw = s(t * 2.2), pulse = Math.max(0, s(t * 5)) * 0.08; P.aL.x = P.aR.x = -2.5 - pulse; P.aL.z = -0.55; P.aR.z = 0.55; P.T.z = sw * 0.08; P.H.z = sw * 0.1; P.H.x = -0.15; P.y = Math.abs(s(t * 2.2)) * 0.05; P.gz = sw * 0.04; },
-    joie: (t, s, P) => { const ph = (t * 1.6) % 1, air = ph < 0.55 ? Math.sin(ph / 0.55 * Math.PI) : 0, crouch = ph >= 0.55 ? Math.sin((ph - 0.55) / 0.45 * Math.PI) : 0; P.aL.z = 2.3 + air * 0.4; P.aR.z = -2.3 - air * 0.4; P.aL.x = P.aR.x = s(t * 12) * 0.15; P.lL.x = P.lR.x = -crouch * 0.6 + air * 0.25; P.y = air * 0.6 - crouch * 0.18; P.T.x = crouch * 0.2 - air * 0.08; P.H.x = -0.2 * air; },
-    pense: (t, s, P) => { const tap = Math.max(0, s(t * 5)) * 0.25; P.aR.x = -2.05; P.aR.z = 0.6; P.aL.x = -0.55; P.aL.z = -0.45; P.H.x = 0.2 + s(t * 1.5) * 0.05; P.H.y = s(t * 0.8) * 0.25; P.H.z = 0.12; P.T.x = 0.06; P.lR.x = -tap; P.lL.z = 0.05; }
+    /* 2.174 : avec coudes et genoux : cœur avec les mains au-dessus de la tête, saut de joie avec élan, main au menton */
+    coeur: (t, s, P) => { const sw = s(t * 2), pulse = Math.max(0, s(t * 4.5)) * 0.06; P.aL.x = P.aR.x = -2.35 - pulse; P.aL.z = 0.55; P.aR.z = -0.55; P.eL.z = -1.25; P.eR.z = 1.25; P.eL.x = P.eR.x = -0.3; P.T.z = sw * 0.06; P.H.z = sw * 0.08; P.H.x = -0.15; P.gz = sw * 0.03; },
+    joie: (t, s, P) => { const ph = (t * 1.3) % 1, air = ph < 0.5 ? Math.sin(ph / 0.5 * Math.PI) : 0, crouch = ph >= 0.5 ? Math.sin((ph - 0.5) / 0.5 * Math.PI) : 0; P.free = true; P.aL.z = 0.4 + air * 2.3 + crouch * 0.2; P.aR.z = -0.4 - air * 2.3 - crouch * 0.2; P.aL.x = P.aR.x = -0.3 * crouch; P.eL.z = P.eR.z = 0; P.lL.x = P.lR.x = -0.75 * crouch + air * 0.15; P.kL.x = P.kR.x = 1.3 * crouch + air * 0.35; P.y = air * 0.55 - crouch * 0.3; P.T.x = crouch * 0.3 - air * 0.06; P.H.x = -0.2 * air; },
+    pense: (t, s, P) => { const tap = Math.max(0, s(t * 4.5)) * 0.2; P.aR.x = -0.85; P.aR.z = 0.1; P.eR.x = -2.25; P.eR.z = 0.25; P.aL.x = -0.35; P.aL.z = -0.15; P.eL.x = -1.45; P.eL.z = -0.6; P.H.x = 0.2 + s(t * 1.4) * 0.04; P.H.y = s(t * 0.7) * 0.22; P.H.z = 0.1; P.T.x = 0.05; P.lR.x = -tap * 0.3; P.kR.x = tap * 0.5; }
   });
   const WHEEL = [['wave', '👋', __t('Saluer')], ['dance', '💃', __t('Danser')], ['laugh', '😂', __t('Rire')], ['clap', '👏', __t('Applaudir')], ['sit', '🪑', __t('S’asseoir')], ['coeur', '❤️', __t('Cœur')],
     ['joie', '🥳', __t('Joie')], ['dance3', '🌀', __t('Toupie')], ['flex', '💪', __t('Muscles')], ['pense', '🤔', __t('Réfléchir')], ['salute', '🫡', __t('Salut')], ['lie', '😴', __t('Dodo')]];

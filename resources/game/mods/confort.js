@@ -29,9 +29,10 @@
   ['coeur', 'joie', 'pense'].forEach(k => { EMOTE_ALIAS[k] = k; EMOTES[k].alias.forEach(a => { EMOTE_ALIAS[a] = k; }); });
   /* 2.173 : poses plus vivantes, avec l’arrivée en douceur des autres emotes (EMOTE_EXTRA) */
   Object.assign(EMOTE_EXTRA, {
-    coeur: (t, s, P) => { const sw = s(t * 2.2), pulse = Math.max(0, s(t * 5)) * 0.08; P.aL.x = P.aR.x = -2.5 - pulse; P.aL.z = -0.55; P.aR.z = 0.55; P.T.z = sw * 0.08; P.H.z = sw * 0.1; P.H.x = -0.15; P.y = Math.abs(s(t * 2.2)) * 0.05; P.gz = sw * 0.04; },
-    joie: (t, s, P) => { const ph = (t * 1.6) % 1, air = ph < 0.55 ? Math.sin(ph / 0.55 * Math.PI) : 0, crouch = ph >= 0.55 ? Math.sin((ph - 0.55) / 0.45 * Math.PI) : 0; P.aL.z = 2.3 + air * 0.4; P.aR.z = -2.3 - air * 0.4; P.aL.x = P.aR.x = s(t * 12) * 0.15; P.lL.x = P.lR.x = -crouch * 0.6 + air * 0.25; P.y = air * 0.6 - crouch * 0.18; P.T.x = crouch * 0.2 - air * 0.08; P.H.x = -0.2 * air; },
-    pense: (t, s, P) => { const tap = Math.max(0, s(t * 5)) * 0.25; P.aR.x = -2.05; P.aR.z = 0.6; P.aL.x = -0.55; P.aL.z = -0.45; P.H.x = 0.2 + s(t * 1.5) * 0.05; P.H.y = s(t * 0.8) * 0.25; P.H.z = 0.12; P.T.x = 0.06; P.lR.x = -tap; P.lL.z = 0.05; }
+    /* 2.174 : avec coudes et genoux : cœur avec les mains au-dessus de la tête, saut de joie avec élan, main au menton */
+    coeur: (t, s, P) => { const sw = s(t * 2), pulse = Math.max(0, s(t * 4.5)) * 0.06; P.aL.x = P.aR.x = -2.35 - pulse; P.aL.z = 0.55; P.aR.z = -0.55; P.eL.z = -1.25; P.eR.z = 1.25; P.eL.x = P.eR.x = -0.3; P.T.z = sw * 0.06; P.H.z = sw * 0.08; P.H.x = -0.15; P.gz = sw * 0.03; },
+    joie: (t, s, P) => { const ph = (t * 1.3) % 1, air = ph < 0.5 ? Math.sin(ph / 0.5 * Math.PI) : 0, crouch = ph >= 0.5 ? Math.sin((ph - 0.5) / 0.5 * Math.PI) : 0; P.free = true; P.aL.z = 0.4 + air * 2.3 + crouch * 0.2; P.aR.z = -0.4 - air * 2.3 - crouch * 0.2; P.aL.x = P.aR.x = -0.3 * crouch; P.eL.z = P.eR.z = 0; P.lL.x = P.lR.x = -0.75 * crouch + air * 0.15; P.kL.x = P.kR.x = 1.3 * crouch + air * 0.35; P.y = air * 0.55 - crouch * 0.3; P.T.x = crouch * 0.3 - air * 0.06; P.H.x = -0.2 * air; },
+    pense: (t, s, P) => { const tap = Math.max(0, s(t * 4.5)) * 0.2; P.aR.x = -0.85; P.aR.z = 0.1; P.eR.x = -2.25; P.eR.z = 0.25; P.aL.x = -0.35; P.aL.z = -0.15; P.eL.x = -1.45; P.eL.z = -0.6; P.H.x = 0.2 + s(t * 1.4) * 0.04; P.H.y = s(t * 0.7) * 0.22; P.H.z = 0.1; P.T.x = 0.05; P.lR.x = -tap * 0.3; P.kR.x = tap * 0.5; }
   });
   const WHEEL = [['wave', '👋', 'Saluer'], ['dance', '💃', 'Danser'], ['laugh', '😂', 'Rire'], ['clap', '👏', 'Applaudir'], ['sit', '🪑', 'S’asseoir'], ['coeur', '❤️', 'Cœur'],
     ['joie', '🥳', 'Joie'], ['dance3', '🌀', 'Toupie'], ['flex', '💪', 'Muscles'], ['pense', '🤔', 'Réfléchir'], ['salute', '🫡', 'Salut'], ['lie', '😴', 'Dodo']];
