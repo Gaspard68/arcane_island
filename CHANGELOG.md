@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.178.1](https://github.com/greggythefly/arcane_island/compare/v2.178.0...v2.178.1) (2026-11-27)
+
+### Corrections
+
+* le mannequin d'entraînement ne peut plus être apprivoisé ([32e62ba](https://github.com/greggythefly/arcane_island/commit/32e62baeb2e347a1578413001177d44c911b6510))
+
+### Technique
+
+* traduction anglaise de la note de version ([1383c88](https://github.com/greggythefly/arcane_island/commit/1383c8860e1be57730231495cb0084c446d91cbd))
+
 ## [2.178.0](https://github.com/greggythefly/arcane_island/compare/v2.177.0...v2.178.0) (2026-11-27)
 
 ### Nouveautés
