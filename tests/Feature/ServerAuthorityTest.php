@@ -270,6 +270,7 @@ class ServerAuthorityTest extends TestCase
         // texte, négatif : la valeur du serveur est gardée
         $this->save($a, ['gold' => 12.5, 'power' => 3, 'level' => 2, 'res' => ['bois' => 4]])->assertOk();
         $this->assertSame(4, Wallet::itemCount($this->id('Alice'), 'res', 'bois'));
+        $this->assertSame(0, Wallet::itemCount($this->id('Alice'), 'dragon', 'x')); // objet que le serveur ne sait pas compter
         $this->save($a, ['gold' => 'beaucoup', 'power' => -5, 'level' => 2], 1000)->assertStatus(409)->assertJsonPath('corrected', ['gold', 'power']);
         $this->assertSame(['gold' => 12.5, 'power' => 3, 'level' => 2], array_intersect_key($this->saved('Alice'), array_flip(['gold', 'power', 'level'])));
         // un gain trop grand est retiré
