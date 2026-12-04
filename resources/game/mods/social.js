@@ -93,7 +93,7 @@
     if (gold > S.gold) { toast(`Tu n’as que ${fmt(S.gold)} $`, '#ff9a8b'); return; }
     if (D.items.some(it => have(it.kind, it.key) < D.items.filter(x => x.kind === it.kind && x.key === it.key).reduce((a, x) => a + x.qty, 0))) { toast('Tu n’as plus certains objets', '#ff9a8b'); return; }
     M.busy = true;
-    api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items}).then(r => {
+    syncFirst().then(() => api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items})).then(r => {
       if (!r.ok) { fail(r); return; }
       S.gold -= gold; D.items.forEach(it => takeItem(it.kind, it.key, it.qty));
       persist(); refreshHud(true); sfx('coin', 0.2); toast(`📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
@@ -171,7 +171,7 @@
     if (!needAccount() || A.busy) return; const n = +b.dataset.n;
     if (S.gold < n) { toast(`Il te manque ${fmt(n - S.gold)} $`, '#ff9a8b'); sfx('error', 0.2); return; }
     A.busy = true;
-    api('POST', `/auctions/${+b.dataset.k}/bid`, {amount: n}).then(r => {
+    syncFirst().then(() => api('POST', `/auctions/${+b.dataset.k}/bid`, {amount: n})).then(r => {
       if (!r.ok) { fail(r); aucLoad(); return; }
       S.gold -= r.data.paid; persist(); refreshHud(true); sfx('coin', 0.2);
       toast(`🔨 Offre de ${fmt(r.data.paid)} $ faite ! Si quelqu’un propose plus, ton argent revient par courrier.`, '#7ee0a1');
