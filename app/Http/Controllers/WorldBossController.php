@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\GameEvents;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -133,6 +134,8 @@ class WorldBossController extends Controller
         $rank = $view['boss']['rank'];
         $save = json_decode((string) DB::table('game_saves')->where('user_id', $me->id)->value('data'), true);
         $level = (int) (is_array($save) ? ($save['level'] ?? 1) : 1);
+
+        Wallet::credit((int) $me->id, (float) self::gold($rank, $level));
 
         return response()->json(['gold' => self::gold($rank, $level), 'potions' => self::POTIONS, 'egg' => $rank <= 3, 'rank' => $rank] + $view);
     }

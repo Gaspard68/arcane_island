@@ -14,6 +14,7 @@ class GuildTest extends TestCase
     private function player(string $pseudo): string
     {
         $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->fund($pseudo); // le serveur vérifie l'argent et les objets avant un achat, une mise, un envoi
         $this->app['auth']->forgetGuards();
 
         return $token;
@@ -92,6 +93,8 @@ class GuildTest extends TestCase
         $this->as($a)->postJson('/api/guild/claim')->assertStatus(409); // objectif pas atteint
         for ($i = 0; $i < 4; $i++) {
             $this->as($a)->postJson('/api/guild/kills', ['n' => 500])->assertOk();
+            $this->as($a)->postJson('/api/guild/kills', ['n' => 500])->assertStatus(429); // un paquet toutes les 15 s au plus
+            $this->travel(16)->seconds();
         }
         $this->as($b)->postJson('/api/guild/kills', ['n' => 10])->assertOk()->assertJsonPath('guild.week_kills', 2010)->assertJsonPath('guild.done', true)->assertJsonPath('guild.claimable', true)
             ->assertJsonPath('guild.level', 3)->assertJsonPath('members.0.week_kills', 2000)->assertJsonPath('members.1.week_kills', 10);

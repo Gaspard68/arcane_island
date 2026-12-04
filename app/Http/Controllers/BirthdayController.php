@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Wallet;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -83,6 +84,7 @@ class BirthdayController extends Controller
         if (! $new) {
             return response()->json(['message' => 'Tu as déjà soufflé tes bougies cette année'] + $v, 409);
         }
+        Wallet::credit((int) $request->user()->id, (float) $v['gold']);
         if ($v['years'] >= 1) {
             NewsController::add($request->user(), 'anniversaire', '🎂 Le compte de '.$request->user()->pseudo.' fête ses '.$v['years'].' an'.($v['years'] > 1 ? 's' : '').' !');
         }

@@ -14,6 +14,7 @@ class MarketTest extends TestCase
     private function player(string $pseudo): string
     {
         $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->fund($pseudo); // le serveur vérifie l'argent et les objets avant un achat, une mise, un envoi
         $this->app['auth']->forgetGuards();
 
         return $token;

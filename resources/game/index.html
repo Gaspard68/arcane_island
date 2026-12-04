@@ -1829,13 +1829,21 @@ async function syncNow(force, keepalive) {
     if (r.status === 409 && r.data.save) {
       // une partie plus récente a été jouée sur un autre appareil : on la reprend
       S = r.data.save; S._t = r.data.saved_at; saveJSON(cacheKey(account), {save: S, t: S._t});
-      toast(__t('Ta partie a avancé sur un autre appareil : elle est rechargée'), '#ffc933'); startGame(account, S); return true;
+      toast(r.data.corrected ? r.data.message : __t('Ta partie a avancé sur un autre appareil : elle est rechargée'), '#ffc933'); startGame(account, S); return true;
     }
     if (r.status === 403 && r.data && r.data.banned) { kickedOut(r.data.message); return false; }
     if (r.status === 401) { kickedOut(__t('Ta connexion a été coupée (déconnecté par un admin, ou mot de passe changé sur un autre appareil). Reconnecte-toi pour continuer.')); return false; }
     SYNC.error = apiError(r.data); SYNC.dirty = true; return false;
   } catch (e) { SYNC.error = __t('Hors ligne : la partie sera envoyée dès que possible'); SYNC.dirty = true; setTimeout(scheduleSync, 15000); return false; }
   finally { SYNC.busy = false; if (panelOpen === 'account') renderPanel(); }
+}
+// sécurité : le serveur vérifie l'argent et les objets d'après la dernière sauvegarde reçue. Avant de payer, vendre ou miser,
+// on lui envoie donc la partie si elle a changé (à appeler AVANT de retirer quoi que ce soit de la partie)
+async function syncFirst() {
+  if (!online || !S || !session || SPEC_ON || !(SYNC.dirty || SYNC.timer)) return;
+  clearTimeout(SYNC.timer); SYNC.timer = null;
+  for (let i = 0; i < 30 && SYNC.busy; i++) await new Promise(res => setTimeout(res, 100));
+  try { await syncNow(true); } catch (e) {}
 }
 // envoie la partie quand on quitte ou cache la page
 document.addEventListener('visibilitychange', () => { if (document.hidden) { SYNC.hiddenAt = Date.now(); if (online && SYNC.dirty) syncNow(false, true); } else if (SYNC.hiddenAt && Date.now() - SYNC.hiddenAt > 20000) checkNewerElsewhere(); });
@@ -5707,6 +5715,7 @@ async function mkCloseStand(silent) {
 function openMarket(tab, focus) { MKT.tab = tab || MKT.tab; MKT.focus = focus || null; openPanel('market'); mkRefresh(); }
 async function mkSell() {
   if (MKT.busy) return;
+  await syncFirst();
   const sel = ($('#mkItem') || {}).value; if (!sel) return;
   const [kind, key, l] = sel.split('|'), lvl = +l, have = mkHave(kind, key, lvl);
   const qty = Math.floor(+($('#mkQty').value || 0)), gold = Math.floor(+($('#mkGold').value || 0)), power = Math.floor(+($('#mkPower').value || 0));
@@ -5729,6 +5738,7 @@ async function mkSell() {
 }
 async function mkBuy(id) {
   const l = MKT.listings.find(x => x.id === id); if (!l || MKT.busy) return;
+  await syncFirst();
   if (S.gold < l.gold || S.power < l.power) return toast(__tt`Pas assez : il faut ${mkPrice(l.gold, l.power)}`, '#ff9a8b');
   MKT.busy = true; S.gold -= l.gold; S.power -= l.power; // 2.75 : le prix est mis de côté pendant l'achat (il ne peut pas être dépensé ailleurs en même temps)
   const back = () => { S.gold += l.gold; S.power += l.power; };
@@ -6554,6 +6564,7 @@ async function mpArenaClaim() {
   MP.claiming = false;
 }
 async function mpArenaEnter() {
+  await syncFirst();
   const gold = Math.max(0, Math.floor(+($('#arGold').value || 0))), power = Math.max(0, Math.floor(+($('#arPower').value || 0)));
   const sel = ($('#arItem') || {}).value, qty = Math.max(1, Math.floor(+(($('#arQty') || {}).value || 1)));
   if (gold > S.gold || power > S.power) return toast(__t('Tu n’as pas assez pour cette mise'), '#ff9a8b');
@@ -6671,7 +6682,7 @@ async function mpBuyAtTable() {
     const r = await api('POST', `/mp/trade/${t.id}`, {gold: g, power: p, items: [], note: '', ask_gold: 0, ask_power: 0});
     if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
     if (JSON.stringify(r.data.trade.theirs) !== JSON.stringify(o)) { MP.trade = r.data.trade; toast(__t('Le vendeur vient de changer son offre : regarde-la à nouveau'), '#ffc933'); renderPanel(); return; } // 2.75
-    const r2 = await api('POST', `/mp/trade/${t.id}/ok`, {ok: true, rev: r.data.trade.rev});
+    await syncFirst(); const r2 = await api('POST', `/mp/trade/${t.id}/ok`, {ok: true, rev: r.data.trade.rev});
     if (r2.ok) { mpOnTrade(r2.data.trade); if (r2.data.trade.status !== 'done') toast(__t('Achat demandé : en attente'), '#ffc933'); } else toast(apiError(r2.data), '#ff9a8b');
   } catch (e) { toast(__t('Impossible de joindre le serveur'), '#ff9a8b'); }
   renderPanel();
@@ -6902,7 +6913,7 @@ function mpAct(a, b) {
   else if (a === 'trdel') { mpReadOffer(); MP.offer.items.splice(+b.dataset.i, 1); renderPanel(); }
   else if (a === 'troffer') mpSendOffer();
   else if (a === 'trbuy') { mpBuyAtTable(); return; }
-  else if (a === 'trok') { const t = MP.trade; if (!t) return; if (!t.my_ok && !mpOfferOk(t.mine)) { toast(__t('Tu n’as plus tout ce que tu proposes'), '#ff9a8b'); return; } api('POST', `/mp/trade/${t.id}/ok`, {ok: !t.my_ok, rev: t.rev}).then(r => { if (r.ok) mpOnTrade(r.data.trade); else { toast(apiError(r.data), '#ff9a8b'); if (r.data && r.data.trade) mpOnTrade(r.data.trade); } renderPanel(); }).catch(() => {}); } // 2.75 : on accepte l'offre qu'on a vue
+  else if (a === 'trok') { const t = MP.trade; if (!t) return; if (!t.my_ok && !mpOfferOk(t.mine)) { toast(__t('Tu n’as plus tout ce que tu proposes'), '#ff9a8b'); return; } syncFirst().then(() => api('POST', `/mp/trade/${t.id}/ok`, {ok: !t.my_ok, rev: t.rev})).then(r => { if (r.ok) mpOnTrade(r.data.trade); else { toast(apiError(r.data), '#ff9a8b'); if (r.data && r.data.trade) mpOnTrade(r.data.trade); } renderPanel(); }).catch(() => {}); } // 2.75 : on accepte l'offre qu'on a vue
 }
 // en changeant de monde : stand fermé en quittant le Commerce, combat abandonné en quittant l'Arène, visite terminée
 function mpAfterTravel(prev, target) {
@@ -16220,7 +16231,7 @@ async function guildAct(a, b) {
   if (a === 'gclaim') { const r = await api('POST', '/guild/claim'); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; } S.gold += r.data.gold || 0; persist(); refreshHud(true); toast(__tt`🏳️ Prime de la guilde : +${fmt(r.data.gold || 0)} $`, '#ffc933'); sfx('chest', 0.3); guildLoad(true); return; }
   if (a === 'gdeposit' || a === 'gwithdraw') {
     const n = Math.floor(+val('#gBank').replace(/\s/g, '')); if (!(n > 0)) { toast(__t('Montant invalide'), '#ff9a8b'); return; }
-    if (a === 'gdeposit') { if (S.gold < n) { toast(__t('Tu n’as pas assez d’argent'), '#ff9a8b'); return; } const d = await guildDo('POST', '/guild/bank', {deposit: n}); if (d) { S.gold -= n; persist(); refreshHud(true); toast(__tt`💰 ${fmt(n)} $ déposés dans le coffre de la guilde`, '#7ee0a1'); } }
+    if (a === 'gdeposit') { if (S.gold < n) { toast(__t('Tu n’as pas assez d’argent'), '#ff9a8b'); return; } await syncFirst(); const d = await guildDo('POST', '/guild/bank', {deposit: n}); if (d) { S.gold -= n; persist(); refreshHud(true); toast(__tt`💰 ${fmt(n)} $ déposés dans le coffre de la guilde`, '#7ee0a1'); } }
     else { const d = await guildDo('POST', '/guild/bank', {withdraw: n}); if (d) { S.gold += n; persist(); refreshHud(true); toast(__tt`💰 ${fmt(n)} $ retirés du coffre de la guilde`, '#7ee0a1'); } }
   }
 }
@@ -16715,7 +16726,7 @@ function startGame(user, save) {
     if (!needAccount() || T.busy) return; const n = +b.dataset.n;
     if (S.gold < n) { toast(__tt`Il te manque ${fmt(n - S.gold)} $`, '#ff9a8b'); sfx('error', 0.2); return; }
     T.busy = true;
-    api('POST', `/stalls/${+b.dataset.k}/buy`).then(r => {
+    syncFirst().then(() => api('POST', `/stalls/${+b.dataset.k}/buy`)).then(r => {
       if (!r.ok) { fail(r); standLoad(); return; }
       S.gold -= r.data.paid; am().achats++; persist(); refreshHud(true); sfx('coin', 0.2); achCheck();
       toast(__t('🛒 Acheté ! L’objet t’attend dans ton courrier (/courrier).'), '#7ee0a1');
@@ -29321,7 +29332,7 @@ function startGame(user, save) {
     if (gold > S.gold) { toast(__tt`Tu n’as que ${fmt(S.gold)} $`, '#ff9a8b'); return; }
     if (D.items.some(it => have(it.kind, it.key) < D.items.filter(x => x.kind === it.kind && x.key === it.key).reduce((a, x) => a + x.qty, 0))) { toast(__t('Tu n’as plus certains objets'), '#ff9a8b'); return; }
     M.busy = true;
-    api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items}).then(r => {
+    syncFirst().then(() => api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items})).then(r => {
       if (!r.ok) { fail(r); return; }
       S.gold -= gold; D.items.forEach(it => takeItem(it.kind, it.key, it.qty));
       persist(); refreshHud(true); sfx('coin', 0.2); toast(__tt`📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
@@ -29399,7 +29410,7 @@ function startGame(user, save) {
     if (!needAccount() || A.busy) return; const n = +b.dataset.n;
     if (S.gold < n) { toast(__tt`Il te manque ${fmt(n - S.gold)} $`, '#ff9a8b'); sfx('error', 0.2); return; }
     A.busy = true;
-    api('POST', `/auctions/${+b.dataset.k}/bid`, {amount: n}).then(r => {
+    syncFirst().then(() => api('POST', `/auctions/${+b.dataset.k}/bid`, {amount: n})).then(r => {
       if (!r.ok) { fail(r); aucLoad(); return; }
       S.gold -= r.data.paid; persist(); refreshHud(true); sfx('coin', 0.2);
       toast(__tt`🔨 Offre de ${fmt(r.data.paid)} $ faite ! Si quelqu’un propose plus, ton argent revient par courrier.`, '#7ee0a1');

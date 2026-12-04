@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -123,6 +124,8 @@ class InvasionController extends Controller
         if (! $ok) {
             return response()->json(['message' => 'Pas de récompense à récupérer'], 409);
         }
+
+        Wallet::credit((int) $me->id, (float) self::GOLD);
 
         return response()->json(['gold' => self::GOLD, 'potions' => self::POTIONS] + $this->view($inv, (int) $me->id, $now));
     }

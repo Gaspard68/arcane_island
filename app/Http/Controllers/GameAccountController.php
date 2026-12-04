@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\EmailCodes;
+use App\Support\SaveGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -45,7 +46,12 @@ class GameAccountController extends Controller
         ]);
 
         if (! empty($data['save'])) {
-            $user->gameSave()->create(['data' => $this->rawSave($request), 'saved_at' => $data['saved_at'] ?? 0]);
+            // partie apportée à l'inscription (invité, ancien compte de l'appareil) : vérifiée comme une sauvegarde
+            $save = json_decode($this->rawSave($request));
+            [$guard] = SaveGuard::check((int) $user->id, null, $save);
+            $user->gameSave()->make()->forceFill([
+                'data' => json_encode($save, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION), 'saved_at' => $data['saved_at'] ?? 0, 'guard' => $guard,
+            ])->save();
         }
         // l'email est relié quand le joueur tape le code reçu (onglet Compte)
         $mailError = $email ? EmailCodes::send($user, 'verify', $email) : null;
@@ -118,40 +124,61 @@ class GameAccountController extends Controller
         $data = $request->validate([
             'save' => ['required', 'array'],
             'saved_at' => ['required', 'integer', 'min:0'],
-            'force' => ['nullable', 'boolean'],
+            'force' => ['nullable', 'boolean'], // ignoré : voir plus bas
         ]);
         $raw = $this->rawSave($request);
 
         $user = $request->user();
-        $current = $user->gameSave()->first(); // toujours relire en base
         // 2.75 : une date dans le futur (horloge de l'appareil en avance) bloquerait les autres appareils : on la ramène à maintenant
         $nowMs = (int) floor(microtime(true) * 1000);
         $data['saved_at'] = min((int) $data['saved_at'], $nowMs + 60_000);
-        // 2.75 : partie réinitialisée par un admin : seul un jeu qui a repris CETTE remise à zéro peut la remplacer (même « forcé »)
-        if ($current) {
-            $cur = json_decode((string) $current->data, true);
-            if (is_array($cur) && isset($cur['_reset']) && (string) ($data['save']['_resetId'] ?? '') !== (string) $cur['_reset']) {
-                return response()->json(['message' => 'Ta partie a été réinitialisée par un admin', 'save' => $this->decode($current->data), 'saved_at' => $current->saved_at], 409);
+
+        return DB::transaction(function () use ($user, $data, $raw) {
+            $current = $user->gameSave()->lockForUpdate()->first(); // toujours relire en base, et une seule sauvegarde à la fois
+            // 2.75 : partie réinitialisée par un admin : seul un jeu qui a repris CETTE remise à zéro peut la remplacer
+            if ($current) {
+                $cur = json_decode((string) $current->data, true);
+                if (is_array($cur) && isset($cur['_reset']) && (string) ($data['save']['_resetId'] ?? '') !== (string) $cur['_reset']) {
+                    return response()->json(['message' => 'Ta partie a été réinitialisée par un admin', 'save' => $this->decode($current->data), 'saved_at' => $current->saved_at], 409);
+                }
             }
-        }
 
-        // Une sauvegarde plus récente existe déjà (envoyée depuis un autre appareil) : on la renvoie.
-        if ($current && $current->saved_at > $data['saved_at'] && empty($data['force'])) {
-            return response()->json([
-                'message' => 'Une sauvegarde plus récente existe',
-                'save' => $this->decode($current->data),
-                'saved_at' => $current->saved_at,
-            ], 409);
-        }
+            // Une sauvegarde plus récente existe déjà (envoyée depuis un autre appareil) : on la renvoie.
+            // Sécurité : « force » ne permet plus de remettre une vieille partie par-dessus la plus récente
+            // (sinon : mettre un objet en vente, puis recharger la partie d'avant pour le récupérer en double).
+            if ($current && $current->saved_at > $data['saved_at']) {
+                return response()->json([
+                    'message' => 'Une sauvegarde plus récente existe',
+                    'save' => $this->decode($current->data),
+                    'saved_at' => $current->saved_at,
+                ], 409);
+            }
 
-        $user->gameSave()->updateOrCreate([], ['data' => $raw, 'saved_at' => $data['saved_at']]);
-        // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
-        if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
-            $user->forceFill(['board_hidden_at' => null])->save();
-            Cache::forget('leaderboard.v1');
-        }
+            // le serveur ne croit plus le jeu sur parole pour l'argent, la force et le niveau
+            $save = json_decode($raw);
+            [$guard, $flags] = SaveGuard::check((int) $user->id, $current, $save);
+            if ($flags) {
+                $raw = json_encode($save, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+            }
+            $row = $current ?? $user->gameSave()->make();
+            $row->forceFill(['data' => $raw, 'saved_at' => $data['saved_at'], 'guard' => $guard])->save();
+            // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
+            if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
+                $user->forceFill(['board_hidden_at' => null])->save();
+                Cache::forget('leaderboard.v1');
+            }
+            if ($flags) {
+                // le jeu recharge la partie corrigée (sinon il renverrait sans fin les valeurs refusées)
+                return response()->json([
+                    'message' => 'Ta partie a été corrigée par le serveur : un gain était impossible.',
+                    'corrected' => array_column($flags, 'field'),
+                    'save' => $this->decode($raw),
+                    'saved_at' => $data['saved_at'],
+                ], 409);
+            }
 
-        return response()->json(['ok' => true, 'saved_at' => $data['saved_at']]);
+            return response()->json(['ok' => true, 'saved_at' => $data['saved_at']]);
+        });
     }
 
     public function logout(Request $request): JsonResponse
