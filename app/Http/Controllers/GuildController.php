@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\GameEvents;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -196,6 +198,10 @@ class GuildController extends Controller
         if (! $x) {
             return response()->json(['guild' => null]);
         }
+        // le jeu envoie ses monstres par paquets toutes les 20 s : pas plus d'un paquet toutes les 15 s (sinon la prime se gagne en boucle)
+        if (! Cache::add('guild-kills|'.$me->id, 1, 15)) {
+            return response()->json(['message' => 'Trop d’envois à la fois'], 429);
+        }
         $g = $x->guild;
         $w = self::week();
         $n = (int) $data['n'];
@@ -218,10 +224,12 @@ class GuildController extends Controller
         $g = $this->fresh($x->guild);
         $n = DB::table('guild_members')->where('guild_id', $g->id)->count();
         $w = self::week();
-        if ((int) $g->week_kills < self::goal($n) || (int) $x->member->claimed_week === $w) {
+        // marquée récupérée en une seule écriture : deux demandes en même temps ne donnent qu'une prime
+        if ((int) $g->week_kills < self::goal($n)
+            || ! DB::table('guild_members')->where('id', $x->member->id)->where(fn ($q) => $q->whereNull('claimed_week')->orWhere('claimed_week', '!=', $w))->update(['claimed_week' => $w])) {
             return response()->json(['message' => 'Pas de prime à récupérer pour l’instant'], 409);
         }
-        DB::table('guild_members')->where('id', $x->member->id)->update(['claimed_week' => $w]);
+        Wallet::credit((int) $request->user()->id, (float) self::PRIZE);
 
         return response()->json(['gold' => self::PRIZE]);
     }
@@ -236,15 +244,26 @@ class GuildController extends Controller
             return response()->json(['message' => 'Tu n’es dans aucune guilde'], 404);
         }
         if (! empty($data['deposit'])) {
-            DB::table('guilds')->where('id', $x->guild->id)->increment('bank', $data['deposit']);
+            $ok = DB::transaction(function () use ($me, $x, $data) {
+                if (! Wallet::spend((int) $me->id, (float) $data['deposit'])) {
+                    return false;
+                }
+                DB::table('guilds')->where('id', $x->guild->id)->increment('bank', $data['deposit']);
+
+                return true;
+            });
+            if (! $ok) {
+                return response()->json(['message' => Wallet::SHORT, 'wallet' => true], 409);
+            }
 
             return response()->json(['deposited' => (int) $data['deposit']] + $this->show($request)->getData(true));
         }
         $n = (int) ($data['withdraw'] ?? 0);
-        if ((int) $x->guild->owner_id !== (int) $me->id || $n < 1 || $n > (int) $x->guild->bank) {
+        // retiré en une seule écriture, dans la limite du coffre : deux retraits en même temps ne prennent pas deux fois le même argent
+        if ((int) $x->guild->owner_id !== (int) $me->id || $n < 1 || ! DB::table('guilds')->where('id', $x->guild->id)->where('bank', '>=', $n)->decrement('bank', $n)) {
             return response()->json(['message' => 'Retrait impossible (réservé au chef, dans la limite du coffre)'], 403);
         }
-        DB::table('guilds')->where('id', $x->guild->id)->decrement('bank', $n);
+        Wallet::credit((int) $me->id, (float) $n);
 
         return response()->json(['withdrawn' => $n] + $this->show($request)->getData(true));
     }

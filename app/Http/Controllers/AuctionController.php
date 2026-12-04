@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +83,9 @@ class AuctionController extends Controller
             return response()->json(['message' => 'Tu as déjà '.self::MAX_ACTIVE.' objets aux enchères'], 409);
         }
         $it = MailController::cleanItem($data);
+        if (MailController::missingItems((int) $me->id, [$it])) {
+            return response()->json(['message' => MailController::NO_ITEMS], 422);
+        }
         $id = DB::table('auctions')->insertGetId([
             'seller_id' => $me->id, 'seller_pseudo' => $me->pseudo, 'kind' => $it['kind'], 'key' => $it['key'], 'qty' => $it['qty'], 'label' => $it['label'],
             'start_price' => $data['price'], 'ends_at' => now()->addHours($data['hours']), 'created_at' => now(), 'updated_at' => now(),
@@ -108,6 +112,10 @@ class AuctionController extends Controller
             $min = self::minBid($a);
             if ($data['amount'] < $min) {
                 return [422, 'Il faut proposer au moins '.number_format($min, 0, ',', ' ').' $'];
+            }
+            // l'offre est payée pour de vrai (rendue par courrier si quelqu'un propose plus)
+            if (! Wallet::spend((int) $me->id, (float) $data['amount'])) {
+                return [409, Wallet::SHORT];
             }
             DB::table('auctions')->where('id', $id)->update(['bid' => $data['amount'], 'bidder_id' => $me->id, 'bidder_pseudo' => $me->pseudo, 'bids' => $a->bids + 1, 'updated_at' => now()]);
             DB::table('auction_bids')->insert(['auction_id' => $id, 'user_id' => $me->id, 'amount' => $data['amount'], 'created_at' => now(), 'updated_at' => now()]);

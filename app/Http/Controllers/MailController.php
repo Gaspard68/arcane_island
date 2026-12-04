@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,31 @@ class MailController extends Controller
     public const MAX_GOLD = 1_000_000_000_000;
 
     public const PER_HOUR = 30; // lettres envoyées par heure au plus, par joueur
+
+    public const NO_ITEMS = 'Tu n’as pas ces objets dans ta partie enregistrée. Attends quelques secondes et réessaie.';
+
+    /**
+     * Le joueur n'a pas (assez de) ces objets dans sa dernière sauvegarde ?
+     * Vérifié pour les objets que le serveur sait compter (potions, minerais) ; les autres restent déclarés par le jeu.
+     */
+    public static function missingItems(int $userId, array $items): bool
+    {
+        $need = [];
+        foreach ($items as $it) {
+            if (in_array($it['kind'], ['potion', 'ore'], true)) {
+                $k = $it['kind'].'|'.$it['key'];
+                $need[$k] = ($need[$k] ?? 0) + (int) $it['qty'];
+            }
+        }
+        foreach ($need as $k => $n) {
+            [$kind, $key] = explode('|', $k, 2);
+            if (Wallet::itemCount($userId, $kind, $key) < $n) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /** Règles de validation d'une liste d'objets. */
     public static function itemRules(string $prefix = 'items.*.'): array
@@ -98,7 +124,20 @@ class MailController extends Controller
         if (DB::table('mails')->where('from_user_id', $me->id)->where('created_at', '>', now()->subHour())->count() >= self::PER_HOUR) {
             return response()->json(['message' => 'Tu as envoyé beaucoup de lettres : attends un peu'], 429);
         }
-        $id = self::deliver((int) $to->id, (int) $me->id, $me->pseudo, $text, $gold, $items);
+        // le serveur vérifie ce qui part : l'argent est retiré de la sauvegarde de l'expéditeur, les objets suivis doivent y être
+        if (self::missingItems((int) $me->id, $items)) {
+            return response()->json(['message' => self::NO_ITEMS], 422);
+        }
+        $id = DB::transaction(function () use ($to, $me, $text, $gold, $items) {
+            if (! Wallet::spend((int) $me->id, $gold)) {
+                return null;
+            }
+
+            return self::deliver((int) $to->id, (int) $me->id, $me->pseudo, $text, $gold, $items);
+        });
+        if ($id === null) {
+            return response()->json(['message' => Wallet::SHORT, 'wallet' => true], 409);
+        }
 
         return response()->json(['ok' => true, 'id' => $id, 'to' => $to->pseudo], 201);
     }
@@ -129,6 +168,7 @@ class MailController extends Controller
         if (! $done) {
             return response()->json(['message' => 'Tu as déjà récupéré ce courrier'], 409);
         }
+        Wallet::credit((int) $request->user()->id, (float) $m->gold);
 
         return response()->json(['gold' => (int) $m->gold, 'items' => $m->items ? json_decode($m->items, true) : []]
             + $this->list($request->user())->getData(true));

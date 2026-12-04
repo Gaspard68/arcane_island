@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -369,6 +370,8 @@ class AdminController extends Controller
                 DB::table('admin_gifts')->whereIn('id', $gifts->pluck('id'))->update(['claimed_at' => now(), 'updated_at' => now()]);
             }
             $out = self::giftSum($gifts->where('take', false));
+            // ce qu'un admin donne est accepté par le garde-fou de la sauvegarde (argent, force, niveaux)
+            Wallet::credit((int) $me->id, (float) $out['gold'], (float) $out['power'], (float) collect($out['items'])->where('kind', 'level')->sum('qty'));
             $takes = $gifts->where('take', true);
             if ($takes->isNotEmpty()) {
                 $out['takes'] = self::giftSum($takes); // 2.72 : ce qu'un admin lui retire

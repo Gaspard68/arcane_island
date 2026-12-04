@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -38,6 +39,14 @@ class MultiplayerController extends Controller
 
     /** Îles arènes : chacune a ses propres combats. */
     public const ARENAS = ['arene', 'arene_marbre', 'arene_cristal'];
+
+    /** Vie d'un combattant pour le serveur : (100 + niveau × 25) comme dans le jeu, × cette marge (armures, bonus). */
+    public const ARENA_HP_MULT = 3;
+
+    /** Un coup enlève au plus 35 % de la vie (serveur) de la cible, et pas plus de 25 % par seconde : plus de mort en un coup truqué. */
+    public const ARENA_HIT_MAX_PCT = 35;
+
+    public const ARENA_DPS_MAX_PCT = 25;
 
     private const COMMERCE = 'commerce';
 
@@ -532,6 +541,8 @@ class MultiplayerController extends Controller
 
     public const BOSS_HIT_MAX = 3.0;        // au plus 3 % de sa vie par synchro et par joueur
 
+    public const BOSS_PCT_PER_SEC = 1.5;    // et au plus 1,5 % par seconde et par joueur (les synchros sont très fréquentes)
+
     /**
      * Le boss géant de la session : il apparaît toutes les 2 heures (heures paires de Paris), tous les joueurs de la session tapent
      * sur le même (vie commune en %). Chacun envoie ce qu'il lui a enlevé avec sa synchro.
@@ -573,14 +584,20 @@ class MultiplayerController extends Controller
                 if ($b->status !== 'on') {
                     return $b;
                 }
-                $done = min($hit, (float) $b->hp);
+                $row = DB::table('session_boss_hits')->where('boss_id', $b->id)->where('user_id', $me->id)->lockForUpdate()->first();
+                // dégâts déclarés par le jeu : bornés aussi dans le temps (sinon 3 % × 400 synchros par minute = boss vaincu seul en 10 s)
+                $nowMs = self::nowMs();
+                $since = $row && $row->hit_ms ? max(0, $nowMs - (int) $row->hit_ms) / 1000 : 2.0;
+                $done = min($hit, (float) $b->hp, self::BOSS_PCT_PER_SEC * min($since, 2.0));
+                if ($done <= 0) {
+                    return $b;
+                }
                 $hp = max(0.0, (float) $b->hp - $done);
                 DB::table('session_bosses')->where('id', $b->id)->update(['hp' => $hp, 'status' => $hp <= 0 ? 'won' : 'on', 'updated_at' => now()]);
-                $row = DB::table('session_boss_hits')->where('boss_id', $b->id)->where('user_id', $me->id)->first();
                 if ($row) {
-                    DB::table('session_boss_hits')->where('id', $row->id)->update(['pct' => (float) $row->pct + $done, 'updated_at' => now()]);
+                    DB::table('session_boss_hits')->where('id', $row->id)->update(['pct' => (float) $row->pct + $done, 'hit_ms' => $nowMs, 'updated_at' => now()]);
                 } else {
-                    DB::table('session_boss_hits')->insert(['boss_id' => $b->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'pct' => $done, 'created_at' => now(), 'updated_at' => now()]);
+                    DB::table('session_boss_hits')->insert(['boss_id' => $b->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'pct' => $done, 'hit_ms' => $nowMs, 'created_at' => now(), 'updated_at' => now()]);
                 }
 
                 return DB::table('session_bosses')->where('id', $b->id)->first();
@@ -762,6 +779,10 @@ class MultiplayerController extends Controller
                     $this->checkWinner($round);
                 } elseif ($round->status === 'waiting' && DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->count() >= 2) {
                     DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'fighting', 'starts_at' => $now + self::COUNTDOWN_MS, 'updated_at' => now()]);
+                    // la vie de chaque combattant est comptée par le serveur, d'après le niveau de sa sauvegarde
+                    foreach (DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->get() as $e) {
+                        DB::table('arena_entries')->where('id', $e->id)->update(['max_hp' => self::arenaMaxHp((int) $e->user_id), 'damage' => 0, 'hit_ms' => 0]);
+                    }
                 }
             });
             if (DB::table('arena_rounds')->where('id', $round->id)->value('status') !== $before) {
@@ -843,6 +864,14 @@ class MultiplayerController extends Controller
                 $id = DB::table('arena_rounds')->insertGetId(['session_id' => $s->id, 'world' => $world, 'status' => 'waiting', 'created_at' => now(), 'updated_at' => now()]);
                 $round = DB::table('arena_rounds')->find($id);
             }
+            // la mise est payée pour de vrai (rendue par le serveur si le combat est annulé)
+            $it = $stake['item'] ?? null;
+            if ($it && Wallet::itemCount((int) $me->id, $it['kind'], $it['key'], (int) ($it['level'] ?? 1)) < (int) $it['qty']) {
+                return response()->json(['message' => 'Tu n’as pas cet objet dans ta partie enregistrée. Attends quelques secondes et réessaie.'], 422);
+            }
+            if (! Wallet::spend((int) $me->id, (float) ($stake['gold'] ?? 0), (float) ($stake['power'] ?? 0))) {
+                return response()->json(['message' => Wallet::SHORT, 'wallet' => true], 409);
+            }
             DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'created_at' => now(), 'updated_at' => now()]);
             Realtime::pokeSession((int) $s->id, 'arena');
 
@@ -850,22 +879,63 @@ class MultiplayerController extends Controller
         });
     }
 
+    /** Vie d'un combattant pour le serveur, d'après le niveau de sa dernière sauvegarde. */
+    public static function arenaMaxHp(int $userId): int
+    {
+        $level = (int) (json_decode((string) DB::table('game_saves')->where('user_id', $userId)->value('data'), true)['level'] ?? 1);
+
+        return (int) ((100 + max(1, $level) * 25) * self::ARENA_HP_MULT);
+    }
+
+    /**
+     * Un coup dans l'arène. Les dégâts sont déclarés par l'attaquant, mais le serveur les borne (par coup et par seconde,
+     * selon la vie de la cible) et compte lui-même la vie de chacun : à 0, le combattant est éliminé,
+     * même si son jeu ne l'annonce pas (plus d'immortel qui refuse de mourir).
+     */
     public function arenaHit(Request $request): JsonResponse
     {
         $data = $request->validate(['to' => ['required', 'integer'], 'dmg' => ['required', 'integer', 'min:1', 'max:1000000000']]);
         $me = $request->user();
         $s = $this->sessionOf($me);
-        $round = $this->myRound($s->id, $me->id);
-        if (! $round || $round->status !== 'fighting' || self::nowMs() < $round->starts_at) {
-            return response()->json(['message' => 'Pas de combat en cours'], 409);
-        }
-        $both = DB::table('arena_entries')->where('round_id', $round->id)->whereIn('user_id', [$me->id, $data['to']])->where('alive', true)->whereNull('result')->count();
-        if ($both !== 2) {
-            return response()->json(['message' => 'Ce joueur ne combat pas'], 409);
-        }
-        $this->event($s->id, $data['to'], $me->id, 'hit', ['dmg' => $data['dmg'], 'by' => $me->pseudo]);
+        $now = self::nowMs();
 
-        return response()->json(['ok' => true]);
+        $res = DB::transaction(function () use ($me, $s, $data, $now) {
+            $round = $this->myRound($s->id, $me->id);
+            if (! $round || $round->status !== 'fighting' || $now < $round->starts_at) {
+                return [409, 'Pas de combat en cours'];
+            }
+            $round = DB::table('arena_rounds')->lockForUpdate()->find($round->id);
+            $entries = DB::table('arena_entries')->where('round_id', $round->id)->whereIn('user_id', [$me->id, $data['to']])->where('alive', true)->whereNull('result')->get()->keyBy('user_id');
+            if ((int) $data['to'] === (int) $me->id || $entries->count() !== 2) {
+                return [409, 'Ce joueur ne combat pas'];
+            }
+            $mine = $entries[$me->id];
+            $foe = $entries[$data['to']];
+            $max = (int) ($foe->max_hp ?: self::arenaMaxHp((int) $foe->user_id));
+            $since = max(0, $now - max((int) $mine->hit_ms, (int) $round->starts_at)) / 1000;
+            $allowed = (int) floor(min($max * self::ARENA_HIT_MAX_PCT / 100, $max * self::ARENA_DPS_MAX_PCT / 100 * $since));
+            if ($allowed < 1) {
+                return [429, 'Trop de coups à la fois'];
+            }
+            $dmg = min((int) $data['dmg'], $allowed);
+            $damage = (int) $foe->damage + $dmg;
+            DB::table('arena_entries')->where('id', $mine->id)->update(['hit_ms' => $now]);
+            DB::table('arena_entries')->where('id', $foe->id)->update(['damage' => $damage, 'max_hp' => $max] + ($damage >= $max ? ['alive' => false] : []));
+            if ($damage >= $max) {
+                $this->checkWinner($round);
+            }
+
+            return [200, $dmg, $damage >= $max];
+        });
+        if ($res[0] !== 200) {
+            return response()->json(['message' => $res[1]], $res[0]);
+        }
+        $this->event($s->id, $data['to'], $me->id, 'hit', ['dmg' => $res[1], 'by' => $me->pseudo]);
+        if ($res[2]) {
+            Realtime::pokeSession((int) $s->id, 'arena');
+        }
+
+        return response()->json(['ok' => true, 'dmg' => $res[1]]);
     }
 
     public function arenaDead(Request $request): JsonResponse
@@ -950,6 +1020,7 @@ class MultiplayerController extends Controller
                 }
             }
             DB::table('arena_entries')->whereIn('id', $mine->pluck('id'))->update(['claimed' => true]);
+            Wallet::credit((int) $me->id, (float) $gold, (float) $power);
 
             return response()->json(compact('gold', 'power', 'items', 'won', 'refunded'));
         });
@@ -1079,6 +1150,25 @@ class MultiplayerController extends Controller
                 }
             }
             if ($t->a_ok && $t->b_ok) {
+                // échange conclu : chacun paie pour de vrai l'argent et la force qu'il donne (sinon on pourrait offrir ce qu'on n'a pas)
+                $ao = $t->a_offer ? json_decode($t->a_offer, true) : [];
+                $bo = $t->b_offer ? json_decode($t->b_offer, true) : [];
+                $pay = fn ($o) => [(float) ($o['gold'] ?? 0), (float) ($o['power'] ?? 0)];
+                foreach (['a' => $ao, 'b' => $bo] as $side => $o) {
+                    [$g, $p] = $pay($o);
+                    $bal = Wallet::balance((int) $t->{$side.'_id'});
+                    if ($g > $bal['gold'] + 1e-6 || $p > $bal['power'] + 1e-6) {
+                        DB::table('mp_trades')->where('id', $id)->update([$side.'_ok' => false, 'updated_at' => now()]);
+                        Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');
+
+                        return response()->json(['message' => (int) $t->{$side.'_id'} === (int) $me->id ? Wallet::SHORT : 'L’autre joueur n’a pas (encore) ce qu’il propose : l’échange attend.', 'wallet' => true, 'trade' => $this->tradeView(DB::table('mp_trades')->find($id), $me)], 409);
+                    }
+                }
+                foreach (['a' => $ao, 'b' => $bo] as $side => $o) {
+                    [$g, $p] = $pay($o);
+                    throw_unless(Wallet::spend((int) $t->{$side.'_id'}, $g, $p), \RuntimeException::class, 'Échange : paiement impossible');
+                    Wallet::credit((int) $t->{($side === 'a' ? 'b' : 'a').'_id'}, $g, $p);
+                }
                 DB::table('mp_trades')->where('id', $id)->update(['status' => 'done', 'updated_at' => now()]);
                 $t = DB::table('mp_trades')->find($id);
             }

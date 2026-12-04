@@ -18,6 +18,7 @@ class MultiplayerTest extends TestCase
     private function player(string $pseudo): string
     {
         $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->fund($pseudo); // le serveur vérifie l'argent et les objets avant un achat, une mise, un envoi
         $this->app['auth']->forgetGuards();
 
         return $token;
@@ -703,10 +704,14 @@ class MultiplayerTest extends TestCase
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 101])->assertStatus(422);
         // au plus 3 % par synchro
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 50])->assertOk()->assertJsonPath('boss.hp', 97)->assertJsonPath('boss.mine', 3)->assertJsonPath('boss.rank', 1);
+        // et au plus 1,5 % par seconde (les synchros arrivent plusieurs fois par seconde)
+        $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 2])->assertJsonPath('boss.hp', 97)->assertJsonPath('boss.mine', 3);
+        $this->travel(2)->seconds();
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 2])->assertJsonPath('boss.hp', 95)->assertJsonPath('boss.mine', 5);
         $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 1.5])->assertJsonPath('boss.hp', 93.5)->assertJsonPath('boss.rank', 2)
             ->assertJsonPath('boss.top.0.pseudo', 'Alice')->assertJsonPath('boss.top.1.pseudo', 'Bob')->assertJsonPath('boss.fighters', 2);
         DB::table('session_bosses')->update(['hp' => 1]);
+        $this->travel(2)->seconds();
         $this->as($b)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 3])->assertJsonPath('boss.hp', 0)->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 2.5);
         $this->as($a)->postJson('/api/mp/sync', ['world' => 'hub_origine', 'boss_hit' => 3])->assertJsonPath('boss.status', 'won')->assertJsonPath('boss.mine', 5); // déjà vaincu : plus de coups
 

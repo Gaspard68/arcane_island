@@ -384,7 +384,7 @@ class AdminTest extends TestCase
         $bob = $this->player('Bob');
         for ($i = 0; $i < 30; $i++) {
             $lvl = 10 + $i;
-            $this->as($bob)->putJson('/api/save', ['save' => ['level' => $lvl], 'saved_at' => (int) floor(microtime(true) * 1000), 'force' => true])->assertOk();
+            $this->as($bob)->putJson('/api/save', ['save' => ['level' => $lvl], 'saved_at' => (int) floor(microtime(true) * 1000) + 2000])->assertOk();
             $this->as($g)->postJson('/api/admin/user/Bob/reset')->assertOk();
             $id = $this->as($bob)->getJson('/api/me')->json('save._reset');
             $this->assertIsInt($id);

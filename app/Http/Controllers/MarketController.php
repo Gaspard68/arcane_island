@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MarketListing;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,12 @@ class MarketController extends Controller
         if (! self::isPresent((int) $me->id, (int) $s->id)) {
             return response()->json(['message' => 'Ton stand n’existe que sur l’île du Commerce.'], 422);
         }
+        // le serveur vérifie que le vendeur a bien l'objet dans sa dernière sauvegarde (le jeu l'enlève de sa partie juste avant)
+        $level = $data['kind'] === 'weapon' ? ($data['level'] ?? 1) : 1;
+        $qty = $data['qty'];
+        if (Wallet::itemCount((int) $me->id, $data['kind'], $data['key'], $level) < $qty) {
+            return response()->json(['message' => 'Tu n’as pas cet objet (ou pas autant) dans ta partie enregistrée. Attends quelques secondes et réessaie.'], 422);
+        }
         if (MarketListing::where('seller_id', $me->id)->where('status', 'active')->count() >= self::MAX_ACTIVE) {
             return response()->json(['message' => 'Tu as déjà '.self::MAX_ACTIVE.' objets en vente : retires-en un d’abord.'], 422);
         }
@@ -93,8 +100,8 @@ class MarketController extends Controller
         $listing = new MarketListing([
             'kind' => $data['kind'],
             'item_key' => $data['key'],
-            'level' => $data['kind'] === 'weapon' ? ($data['level'] ?? 1) : 1,
-            'qty' => $data['qty'],
+            'level' => $level,
+            'qty' => $qty,
             'price_gold' => $data['gold'],
             'price_power' => $data['power'],
         ]);
@@ -117,6 +124,10 @@ class MarketController extends Controller
             }
             if ((int) $listing->seller_id === (int) $me->id) {
                 return response()->json(['message' => 'Tu ne peux pas acheter ton propre objet.'], 422);
+            }
+            // l'acheteur paie pour de vrai : le prix est retiré de sa sauvegarde côté serveur
+            if (! Wallet::spend((int) $me->id, (float) $listing->price_gold, (float) $listing->price_power)) {
+                return response()->json(['message' => Wallet::SHORT, 'wallet' => true], 409);
             }
             $listing->fill(['status' => 'sold', 'buyer_id' => $me->id, 'sold_at' => now()])->save();
             Realtime::pokeSession((int) $s->id, 'market');
@@ -153,6 +164,7 @@ class MarketController extends Controller
             $sold = MarketListing::with(['seller', 'buyer'])->where('seller_id', $me->id)
                 ->where('status', 'sold')->where('claimed', false)->lockForUpdate()->get();
             MarketListing::whereIn('id', $sold->pluck('id'))->update(['claimed' => true]);
+            Wallet::credit((int) $me->id, (float) $sold->sum('price_gold'), (float) $sold->sum('price_power'));
 
             return response()->json([
                 'sold' => $sold->map->toGame(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +121,8 @@ class GuildRaidController extends Controller
         if (! $ok) {
             return response()->json(['message' => 'Pas de récompense à récupérer'], 409);
         }
+
+        Wallet::credit((int) $request->user()->id, (float) self::GOLD);
 
         return response()->json(['gold' => self::GOLD, 'potions' => self::POTIONS, 'egg' => random_int(1, 100) <= self::EGG_CHANCE] + $this->view(DB::table('guild_raids')->find($raid->id), (int) $m->user_id));
     }

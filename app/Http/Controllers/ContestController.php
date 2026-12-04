@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -121,6 +122,10 @@ class ContestController extends Controller
             return response()->json(['message' => 'Pas de prix à récupérer pour ce concours'], 404);
         }
         $done = DB::table('contest_claims')->insertOrIgnore(['week' => self::week(1), 'category' => $p['category'], 'user_id' => $me, 'rank' => $p['rank'], 'prize' => $p['prize'], 'created_at' => now(), 'updated_at' => now()]);
+
+        if ($done) {
+            Wallet::credit((int) $request->user()->id, (float) $p['prize']);
+        }
 
         return response()->json(['gold' => $done ? $p['prize'] : 0, 'rank' => $p['rank']] + $this->show($request)->getData(true));
     }

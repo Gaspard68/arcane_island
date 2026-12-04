@@ -21,6 +21,7 @@ class EvenementsTest extends TestCase
         if ($level !== null) {
             $this->as($token)->putJson('/api/save', ['save' => ['level' => $level], 'saved_at' => 10])->assertOk();
         }
+        $this->fund($pseudo); // le serveur vérifie l'argent et les objets avant un achat, une mise, un envoi
         $this->app['auth']->forgetGuards();
 
         return $token;

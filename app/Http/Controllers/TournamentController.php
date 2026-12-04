@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Wallet;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -186,11 +187,13 @@ class TournamentController extends Controller
         $t = $this->tournament();
         $v = $t ? $this->view($t, (int) $me->id) : ['tournament' => null];
         $b = $v['tournament']['bracket'] ?? null;
-        if (! $b || ! $b['claimable']) {
+        // marqué récupéré en une seule écriture : deux demandes en même temps ne donnent qu'un prix
+        if (! $b || ! $b['claimable'] || ! DB::table('tournament_players')->where('tournament_id', $t->id)->where('user_id', $me->id)->where('claimed', false)->update(['claimed' => true, 'updated_at' => now()])) {
             return response()->json(['message' => 'Pas de prix à récupérer'] + $v, 409);
         }
-        DB::table('tournament_players')->where('tournament_id', $t->id)->where('user_id', $me->id)->update(['claimed' => true, 'updated_at' => now()]);
         $win = $b['place'] === 'champion';
+
+        Wallet::credit((int) $me->id, (float) ($win ? self::GOLD_WIN : self::GOLD_FINAL));
 
         return response()->json(['gold' => $win ? self::GOLD_WIN : self::GOLD_FINAL, 'title' => $win] + $this->view($t, (int) $me->id));
     }

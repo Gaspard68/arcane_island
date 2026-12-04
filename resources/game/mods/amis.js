@@ -111,7 +111,7 @@
     if (!needAccount() || T.busy) return; const n = +b.dataset.n;
     if (S.gold < n) { toast(`Il te manque ${fmt(n - S.gold)} $`, '#ff9a8b'); sfx('error', 0.2); return; }
     T.busy = true;
-    api('POST', `/stalls/${+b.dataset.k}/buy`).then(r => {
+    syncFirst().then(() => api('POST', `/stalls/${+b.dataset.k}/buy`)).then(r => {
       if (!r.ok) { fail(r); standLoad(); return; }
       S.gold -= r.data.paid; am().achats++; persist(); refreshHud(true); sfx('coin', 0.2); achCheck();
       toast('🛒 Acheté ! L’objet t’attend dans ton courrier (/courrier).', '#7ee0a1');
@@ -277,7 +277,10 @@
     item('📖 Livre d’or', 'Quand tu visites la maison d’un ami, laisse-lui un petit mot (/livredor). Chez toi, lis les mots de tes visiteurs et efface ceux que tu ne veux pas garder.'),
     item('🏆 Statues des légendes', 'Sur l’Île de départ, les 5 meilleurs joueurs ont leur statue dorée sur un podium (/legendes).')
   );
+  /* 2.179 : sécurité — le serveur vérifie l'argent, les objets et les dégâts */
+  HELP_EXTRA.push(item('🛡️ Partie protégée', 'Le serveur vérifie ton argent, ta force et ton niveau : un gain impossible (triche) est retiré de ta partie. Au marché, aux stands, aux enchères, au courrier, à la banque de guilde, aux tables d’échange et à l’arène, tu paies avec l’argent de ta partie enregistrée, et tu ne peux vendre que ce que tu as. Si on te dit « pas assez » juste après un gain, attends quelques secondes et réessaie.'));
   AIDE_EXTRA.push(
+    '🛡️ Partie protégée : le serveur vérifie ton argent et tes objets (si un achat est refusé juste après un gain, réessaie dans quelques secondes)',
     '👫 Amis (/amis, /ami Pseudo) : ajoute des amis, vois où ils jouent et rejoins-les',
     '🏪 Stand (/stand) : vends tes objets à prix fixe, même quand tu n’es pas là',
     '🤝 Parrainage (/parrainage) : un cadeau pour toi et ton filleul quand il arrive au niveau 10',
