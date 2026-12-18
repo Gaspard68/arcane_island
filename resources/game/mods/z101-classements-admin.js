@@ -47,7 +47,7 @@
     };
     if (ADM.users) go(); else admLoad().then(go);
   };
-  HELP_EXTRA.push('<div class="item"><b>🏆 Classements des comptes (admins)</b><small>Dans le tableau des comptes (/comptes), le bouton « 🏆 Classements » d’un joueur choisit sur quels panneaux il apparaît : les plus forts, les plus riches, les plus hauts niveaux, les statues des légendes, la Tour des épreuves, les courses, la régate et le concours de pêche. Raccourci : /classements Pseudo. Le propriétaire et les rois n’apparaissent jamais.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🏆 Classements des comptes (admins)</b><small>Dans le tableau des comptes (/comptes), le bouton « Infos » d’un joueur puis « 🏆 Choisir ses classements » choisit sur quels panneaux il apparaît : les plus forts, les plus riches, les plus hauts niveaux, les statues des légendes, la Tour des épreuves, les courses, la régate et le concours de pêche. Raccourci : /classements Pseudo. Le propriétaire et les rois n’apparaissent jamais.</small></div>');
   CMD_EXTRA.push(['Choisir les panneaux de classement d’un joueur', '/classements Pseudo', true]);
   ACTS.admboards_tog = b => {
     const k = b.dataset.k; ST.hidden = b.checked ? ST.hidden.filter(x => x !== k) : ST.hidden.concat(k); renderPanel();

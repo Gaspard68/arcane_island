@@ -133,7 +133,7 @@
       'Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.',
       'Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.',
       '/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.',
-      '/comptes ouvre le tableau de tous les comptes, avec des boutons pour tout faire sans taper.'
+      '/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent, force, armes, montures…) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…'
     ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes']]));
     list.push(C('🧭', 'Toutes les activités', null));
     list.push(C('📚', 'Toutes les fiches de l’aide', null));

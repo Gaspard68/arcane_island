@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d7f03493ee"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=f18c55c09c"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10499,15 +10499,10 @@ async function admLoad() {
   ADM.loading = true; ADM.err = ''; if (panelOpen === 'accounts') renderPanel();
   try { const [r, rg] = await Promise.all([api('GET', '/admin/users'), api('GET', '/admin/guests').catch(() => ({ok: false}))]); if (r.ok) { ADM.users = r.data.users; ADM.total = r.data.total; } else ADM.err = apiError(r.data); if (rg.ok) { ADM.guests = rg.data.guests; ADM.gTotal = rg.data.total; } } catch (e) { ADM.err = __t('Impossible de joindre le serveur.'); }
   ADM.loading = false; if (panelOpen === 'accounts') renderPanel();
+  if (ADM.info) admInfoLoad(ADM.info); /* 2.182 : la fiche Infos se met à jour aussi */
 }
-function admPanel() {
-  const ago = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? __t('à l’instant') : m < 60 ? __tt`il y a ${m} min` : m < 1440 ? __tt`il y a ${Math.round(m / 60)} h` : __tt`il y a ${Math.round(m / 1440)} j`; };
-  let h = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="admQ" placeholder="${ADM.tab === 'guests' ? __t('Chercher un numéro d’invité…') : __t('Chercher un pseudo…')}" value="${esc(ADM.q)}" oninput="ADM.q = this.value; renderPanel()" aria-label="Chercher un pseudo" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px"><button class="btn alt" data-act="admload">Actualiser</button></div>`;
-  if (ADM.err) return h + `<small style="color:#c22a3a">${esc(ADM.err)}</small>`;
-  if (!ADM.users) return h + '<small>Chargement…</small>';
-  // 2.66 : deux onglets séparés, pour que chaque tableau ait toute la place
-  const tabB = (k, label) => `<button class="btn ${ADM.tab === k ? 'violet' : 'alt'}" data-act="admtab" data-id="${k}" style="flex:1;min-height:40px">${label}</button>`;
-  h += `<div class="row" style="gap:8px">${tabB('users', `👤 Comptes (${ADM.total || 0})`)}${tabB('guests', __tt`👥 Invités (${ADM.gTotal || 0})`)}</div>`;
+function admFormsHtml() { /* 2.182 : les formulaires Offrir (animal, tenue, arme), aussi dans la fiche Infos */
+  let h = '';
   if (ADM.animal) { // 2.53 : offrir un animal
     const ms = Object.keys(MOUNTS).sort((a, b) => MOUNTS[a].name.localeCompare(MOUNTS[b].name, 'fr'));
     h += __tt`<div class="item" style="background:#eafbe9;border-width:3px"><b>🐾 Offrir un animal à ${esc(ADM.animal)}</b>
@@ -10538,6 +10533,55 @@ function admPanel() {
       </div><div class="row" style="gap:8px"><button class="btn green" data-act="admgivego">Envoyer</button><button class="btn alt" data-act="admgiveno">Annuler</button></div>
       <small>Le joueur la reçoit tout de suite s’il joue, sinon à sa prochaine connexion. Si son sac est plein, l’arme va dans le coffre de sa Base.</small></div>`;
   }
+  return h;
+}
+/* 2.182 : bouton Infos du tableau des comptes : une fiche avec les infos du compte et, en dessous, toutes les commandes utilisables sur ce joueur */
+async function admInfoLoad(p) {
+  if (ADM.info !== p) ADM.infoData = null;
+  ADM.info = p; ADM.infoErr = ''; if (panelOpen === 'accounts') renderPanel();
+  try { const r = await api('GET', `/admin/user/${encodeURIComponent(p)}`); if (ADM.info !== p) return; if (r.ok) ADM.infoData = r.data.user; else ADM.infoErr = apiError(r.data); } catch (e) { ADM.infoErr = __t('Impossible de joindre le serveur.'); }
+  if (panelOpen === 'accounts') renderPanel();
+}
+function admInfoHtml() {
+  const p = ADM.info, v = ADM.infoData;
+  let h = __tt`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="adminfoback">◀ Retour au tableau</button><button class="btn alt" data-act="adminfo" data-p="${esc(p)}">Actualiser</button></div>`;
+  if (ADM.infoErr) return h + `<small style="color:#c22a3a">${esc(ADM.infoErr)}</small>`;
+  if (!v) return h + '<small>Chargement…</small>';
+  const u0 = (ADM.users || []).find(x => x.pseudo === v.pseudo) || {}, U = Object.assign({}, u0, {pseudo: v.pseudo, id: u0.id || v.id, online: !!v.online, admin: !!v.admin, banned: !!v.banned}), s = v.save;
+  const wn = id => WORLDS[id] ? WORLDS[id].name : id || '?';
+  const L = (k, val) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><small>${k}</small><b style="text-align:right">${val}</b></div>`;
+  h += __tt`<div class="item" style="background:#f7f4ff;border-width:3px;gap:2px"><b style="font-size:20px">👤 ${esc(v.pseudo)}${U.root || U.king ? ' 👑' : U.admin ? ' 🛡️' : ''}</b><small>Compte n° ${v.id} · le mot de passe est chiffré : personne ne peut le lire, même un admin.</small>`
+    + L(__t('Statut'), v.online ? `🟢 En ligne (${esc(wn((v.world || '').split('@')[0]))})` : __t('Hors ligne'))
+    + L(__t('Rôle'), U.root ? __t('propriétaire') : U.king ? 'roi' : U.admin ? (v.admin_config ? __t('admin (d’office)') : 'admin') : 'joueur')
+    + L(__t('Créé le'), v.created_at ? fmtDate(v.created_at) : '?') + L(__t('Dernière activité'), v.last_seen ? fmtDate(v.last_seen) : 'inconnue')
+    + L(__t('Appareils connectés'), fmt(v.devices || 0)) + L(__t('Amis'), fmt(v.friends || 0))
+    + (v.banned ? L(__t('⛔ Banni'), `${v.banned_until === 'definitif' ? __t('définitivement') : __t('jusqu’au ') + fmtDate(v.banned_until)}${v.ban_reason ? ' · ' + esc(v.ban_reason) : ''}${v.banned_by ? __t(' · par ') + esc(v.banned_by) : ''}`) : '') + '</div>';
+  h += s ? __t('<div class="item" style="gap:2px"><b>🎮 Sa partie</b>') + L(__t('Niveau'), fmt(s.level || 1)) + L(__t('Argent'), fmtG(s.gold || 0) + ' $') + L(__t('Force'), fmt(s.power || 0)) + L('VIP', s.vip ? 'oui' : 'non') + L(__t('Île'), esc(wn(s.world)))
+      + L(__t('Armes sur lui'), fmt(s.weapons || 0)) + L(__t('Armes au coffre'), fmt(s.chest || 0)) + L(__t('Montures'), fmt(s.mounts || 0)) + L(__t('Au Sanctuaire'), fmt(s.sanct || 0)) + L(__t('Tenues'), fmt(s.outfits || 0)) + L(__t('Roi Titan vaincu'), `${fmt(s.boss_kills || 0)} fois`) + L(__t('Partie sauvegardée le'), s.saved_at ? fmtDate(s.saved_at) : '?') + '</div>'
+    : __t('<div class="item"><small>Aucune partie sauvegardée.</small></div>');
+  const me = U.pseudo === account, canOwn = IS_OWNER && !U.root && !me && (IS_ROOT || !U.king), pa = ` data-p="${esc(U.pseudo)}"`;
+  const B = (act, label, cls, extra) => `<button class="btn ${cls || 'alt'}" data-act="${act}"${pa}${extra || ''}>${label}</button>`;
+  const grp = (title, btns) => { const l = btns.filter(Boolean); return l.length ? `<div class="item" style="gap:6px"><b>${title}</b><div class="row" style="gap:6px;flex-wrap:wrap">${l.join('')}</div></div>` : ''; };
+  const friend = MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +U.id);
+  h += __t('<b style="display:block;margin-top:8px;font-size:17px">🛠️ Commandes utilisables sur ce joueur</b>');
+  h += admFormsHtml();
+  h += grp(__t('🎁 Donner et retirer'), [!me && B('admbk', __t('➕ Donner (argent, force, armes, tenues, animaux, objets…)'), 'green', ' data-k="give"'), canOwn && B('admbk', __t('➖ Retirer'), 'red', ' data-k="take"')]);
+  h += grp(__t('🧭 Aller le voir'), [!me && U.online && B('admtp', __t('⚡ Se téléporter sur lui'), 'violet'), !me && B('admjoin', U.online ? __t('Rejoindre sa session') : __t('Sa session'), 'green'), !me && !friend && `<button class="btn alt" data-act="admfriend" data-id="${U.id}"${pa}>+ Ami</button>`, canOwn && (U.online ? __tt`<button class="btn violet" data-act="admwatch" data-id="${U.id}"${pa}>👁️ Regarder (à travers ses yeux)</button>` : B('admlogin', __t('🔑 Se connecter à son compte'), 'violet'))]);
+  h += grp(__t('🏆 Classements'), [!(U.root || U.king) && B('admboards', (U.boards_hidden || []).length ? __tt`🏆 Classements (🙈 ${U.boards_hidden.length} cachés)` : __t('🏆 Choisir ses classements'))]);
+  h += grp(__t('🛡️ Sanctions'), [!U.admin && B('admkick', __t('🚪 Kick (le déconnecter)')), !U.admin && (U.banned ? B('admunban', __t('Débannir'), 'green') : B('admban', __t('⛔ Bannir'), 'red'))]);
+  h += grp(__t('⚙️ Droits et compte'), [!me && !U.admin && B('admsetadmin', __t('🛡️ Nommer admin')), IS_OWNER && !me && U.admin && !U.root && !U.king && !v.admin_config && B('admunadmin', __t('Retirer les droits admin'), 'red'), IS_ROOT && !U.root && B('admking', U.king ? __t('Retirer roi') : __t('👑 Faire roi'), U.king ? 'alt' : 'violet', ` data-k="${U.king ? 'off' : 'on'}"`), canOwn && B('admreset', __t('♻️ Réinitialiser sa partie'), 'red'), canOwn && B('admdel', __t('Supprimer le compte'), 'red')]);
+  return h;
+}
+function admPanel() {
+  if (ADM.info) return admInfoHtml(); /* 2.182 : la fiche Infos d’un joueur, avec ses commandes en dessous */
+  const ago = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? __t('à l’instant') : m < 60 ? __tt`il y a ${m} min` : m < 1440 ? __tt`il y a ${Math.round(m / 60)} h` : __tt`il y a ${Math.round(m / 1440)} j`; };
+  let h = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="admQ" placeholder="${ADM.tab === 'guests' ? __t('Chercher un numéro d’invité…') : __t('Chercher un pseudo…')}" value="${esc(ADM.q)}" oninput="ADM.q = this.value; renderPanel()" aria-label="Chercher un pseudo" style="flex:1;min-width:160px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px"><button class="btn alt" data-act="admload">Actualiser</button></div>`;
+  if (ADM.err) return h + `<small style="color:#c22a3a">${esc(ADM.err)}</small>`;
+  if (!ADM.users) return h + '<small>Chargement…</small>';
+  // 2.66 : deux onglets séparés, pour que chaque tableau ait toute la place
+  const tabB = (k, label) => `<button class="btn ${ADM.tab === k ? 'violet' : 'alt'}" data-act="admtab" data-id="${k}" style="flex:1;min-height:40px">${label}</button>`;
+  h += `<div class="row" style="gap:8px">${tabB('users', `👤 Comptes (${ADM.total || 0})`)}${tabB('guests', __tt`👥 Invités (${ADM.gTotal || 0})`)}</div>`;
+  h += admFormsHtml();
   if (ADM.tab === 'guests') return h + admGuestsHtml(ago);
   const q = norm(ADM.q), list = ADM.users.filter(u => !q || norm(u.pseudo).includes(q));
   const key = {pseudo: u => norm(u.pseudo), level: u => u.level, gold: u => u.gold, power: u => u.power, created: u => u.created_at || '', seen: u => (u.online ? '1' : '0') + (u.last_seen || ''), /* 2.40 : connectés tout en haut, puis du plus récent au plus ancien */ id: u => u.id}[ADM.sort] || (u => u.id);
@@ -10553,7 +10597,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? __t('définitivement') : __t('jusqu’au ') + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? __t('<b>propriétaire</b>') : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', __t('Infos'), u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? __t('Rejoindre') : __t('Session'), u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.root || u.king ? '' : b2('admboards', (u.boards_hidden || []).length ? __tt`🏆 Classements (🙈 ${u.boards_hidden.length})` : __t('🏆 Classements'), u)}${u.admin ? '' : b2('admkick', __t('Kick'), u) + (u.banned ? b2('admunban', __t('Débannir'), u, 'green') : b2('admban', __t('Bannir'), u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', __t('🔑 Se connecter'), u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', __t('♻️ Réinitialiser'), u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? __t('Retirer roi') : __t('👑 Faire roi'), u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admdel', __t('Supprimer'), u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', __t('Infos'), u)}${u.admin ? '' : u.banned ? b2('admunban', __t('Débannir'), u, 'green') : b2('admban', __t('Bannir'), u, 'red')}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += __t('<small>Aucun compte ne correspond.</small>');
   return h;
@@ -10568,7 +10612,7 @@ function admBkOpen(who, take) { ADM.bk = {who, take: !!take, list: [], kind: 'go
 function admBasketHtml() {
   const B = ADM.bk; if (!B) return __t('<small>Rien à afficher.</small>');
   const col = B.take ? '#fff0f0' : '#eafbe9', ip = 'height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px';
-  let h = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn alt" data-act="admopen">← Tableau</button><b style="font-size:17px">${B.take ? __t('➖ Retirer à') : __t('➕ Donner à')} ${esc(B.who)}</b></div>`;
+  let h = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn alt" data-act="admopen">${ADM.info ? __t('← Retour aux infos') : __t('← Tableau')}</button><b style="font-size:17px">${B.take ? __t('➖ Retirer à') : __t('➕ Donner à')} ${esc(B.who)}</b></div>`;
   h += __tt`<small>${B.take ? __t('Choisis ce que tu veux lui retirer, clique sur « + Ajouter » pour le mettre dans la liste, puis « Retirer tout ». On ne lui enlève jamais plus que ce qu’il a, et il garde toujours au moins le niveau 1 et une épée.') : __t('Choisis ce que tu veux lui donner, clique sur « + Ajouter » pour le mettre dans la liste, puis « Envoyer tout ».')} Il le reçoit tout de suite s’il joue, sinon à sa prochaine connexion.</small>`;
   h += `<div class="row" style="gap:6px;flex-wrap:wrap">${BK_KINDS.concat(B.take ? [] : Object.entries(GIFT_KINDS).map(([k, g]) => [k, g.label])).filter(([k]) => !(B.take && BK_NEW.includes(k))).map(([k, l]) => `<button class="btn ${B.kind === k ? 'violet' : 'alt'}" data-act="admbkkind" data-k="${k}" style="padding:4px 10px;font-size:13px;min-height:34px">${l}</button>`).join('')}</div>`;
   const sel = (opts, cur) => `<select id="bkKey" onchange="ADM.bk.key = this.value" style="${ip};flex:2;min-width:180px">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
@@ -11010,7 +11054,7 @@ function runCommand(raw) {
   if (/^\/(user|admin_user|ban_user|unban_user|kick_user|bandef|unadmin_user|deadmin_user|argent_user|donner_argent|donnerargent|force_user|donner_force|clear_compte)/.test(c) && !/^\/user\S/.test(c)) { adminCommand(c, parts); return; }
   if (c === '/king' || c === '/unking' || c === '/deking') { if (!online || !IS_ROOT) { log(__t('Commande réservée à Gaspard.'), '#ff9a8b'); return; } adminCommand(c === '/king' ? '/king' : '/unking', parts); return; }
   if (c === '/abandon' || c === '/renoncer' || c === '/abdiquer') { abdicate(); return; }
-  if (c === '/comptes' || c === '/accounts') { openAccounts(); return; }
+  if (c === '/comptes' || c === '/accounts') { ADM.info = null; openAccounts(); return; }
   if (c === '/regarder' || c === '/spectate' || c === '/spec') { // 2.50 : mode spectateur (rois)
     if (!online || !IS_OWNER) { log(__t('Commande réservée à Gaspard et aux rois.'), '#ff9a8b'); return; }
     if (!parts[1]) { if (SPEC.on) specStop(); else log(__t('Usage : /regarder Pseudo — regarde un joueur connecté jouer, à travers ses yeux (/regarder pour arrêter)'), '#ffc933'); return; }
@@ -11250,7 +11294,7 @@ function runCommand(raw) {
       L(__t('/oeuf (un œuf prêt à éclore) · /oeuf dore'));
       L(__t('/dore (le monstre le plus proche devient doré) · /tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)'));
       log('— Administration —', '#ffc933');
-      L(__t('« Pseudo » = le pseudo du joueur, collé après le _ (ex. /tp_Bob) · /comptes (tableau de tous les comptes) · /tp_Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux, avec SES monstres) · /user_Pseudo (infos du compte) · /admin_Pseudo · /ban_Pseudo durée · /bandef Pseudo · /unban_Pseudo · /kick_Pseudo · /argent_Pseudo montant · /force_Pseudo montant · /classements Pseudo (choisir sur quels panneaux de classement il apparaît)') + (IS_OWNER ? __t(' · /unadmin_Pseudo · /clear_compte Pseudo (supprime un compte)') : '') + (IS_ROOT ? __t(' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo') : __t(' · /abandon (redevenir un joueur normal)')));
+      L(__t('« Pseudo » = le pseudo du joueur, collé après le _ (ex. /tp_Bob) · /comptes (tableau de tous les comptes : le bouton Infos ouvre la fiche du joueur avec toutes les commandes utilisables sur lui) · /tp_Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux, avec SES monstres) · /user_Pseudo (infos du compte) · /admin_Pseudo · /ban_Pseudo durée · /bandef Pseudo · /unban_Pseudo · /kick_Pseudo · /argent_Pseudo montant · /force_Pseudo montant · /classements Pseudo (choisir sur quels panneaux de classement il apparaît)') + (IS_OWNER ? __t(' · /unadmin_Pseudo · /clear_compte Pseudo (supprime un compte)') : '') + (IS_ROOT ? __t(' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo') : __t(' · /abandon (redevenir un joueur normal)')));
     }
     HELP_LINES = out; openPanel('aide');
   }
@@ -13659,7 +13703,10 @@ function panelAct(b) {
     const msg = prompt('Message (facultatif) :', '') || ''; runCommand(`/argent_user ${b.dataset.p} ${amt.trim().replace(/\s+/g, '')} ${msg}`.trim()); setTimeout(admLoad, 1200); return; }
   else if (a === 'admfriend') { b.disabled = true; api('POST', '/mp/friends', {user: +b.dataset.id}).then(r => { toast(r.ok ? __tt`Demande d’ami envoyée à ${b.dataset.p}` : apiError(r.data), r.ok ? '#7ee0a1' : '#ff9a8b'); mpLoadFriends(); if (!r.ok) b.disabled = false; else b.textContent = __t('✓ Envoyée'); }).catch(() => { b.disabled = false; }); return; }
   else if (a === 'admsort') { const k = b.dataset.k; if (ADM.sort === k) ADM.dir = -ADM.dir; else { ADM.sort = k; ADM.dir = k === 'pseudo' || k === 'id' ? 1 : -1; } renderPanel(); return; }
-  else if (a === 'adminfo') { closePanel(); runCommand('/user ' + b.dataset.p); return; }
+  else if (a === 'adminfo') { ADM.give = null; ADM.outfit = null; ADM.animal = null; admInfoLoad(b.dataset.p); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; } /* 2.182 : la fiche Infos s’ouvre dans le tableau */
+  else if (a === 'adminfoback') { ADM.info = null; ADM.infoData = null; ADM.give = null; ADM.outfit = null; ADM.animal = null; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
+  else if (a === 'admsetadmin') { if (!confirm(__tt`Nommer ${b.dataset.p} admin ?`)) return; runCommand('/admin_user ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
+  else if (a === 'admunadmin') { if (!confirm(__tt`Retirer les droits admin de ${b.dataset.p} ?`)) return; runCommand('/unadmin_user ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'admkick') { runCommand('/kick_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admunban') { runCommand('/unban_user ' + b.dataset.p); setTimeout(admLoad, 900); return; }
   else if (a === 'admban') { const d = prompt(__tt`Bannir ${b.dataset.p} combien de temps ? (ex. 30s, 30m, 2h, 3j, 2sem, def = définitif)`, '1j'); if (!d) return; const r2 = prompt('Raison (facultatif) :', '') || ''; runCommand(`/ban_user ${b.dataset.p} ${d.trim()} ${r2}`.trim()); setTimeout(admLoad, 900); return; }
@@ -13668,7 +13715,7 @@ function panelAct(b) {
   else if (a === 'tuto') { closePanel(); setTimeout(tutoStart, 250); return; }
   else if (a === 'admwatch') { specStart(b.dataset.p, b.dataset.id); return; }
   else if (a === 'admlogin') { impLogin(b.dataset.p); return; }
-  else if (a === 'admking') { const k = /Faire/.test(b.textContent); if (k && !confirm(__tt`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
+  else if (a === 'admking') { const k = b.dataset.k ? b.dataset.k === 'on' : /Faire/.test(b.textContent); if (k && !confirm(__tt`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'abdicate') { runCommand('/abandon'); return; }
   else if (a === 'admdel') { runCommand('/clear_compte ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'cmdfill') { const inp = $('#cmdIn'); if (inp) { inp.value = b.dataset.cmd; inp.focus(); } return; }
@@ -42007,7 +42054,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     };
     if (ADM.users) go(); else admLoad().then(go);
   };
-  HELP_EXTRA.push(__t('<div class="item"><b>🏆 Classements des comptes (admins)</b><small>Dans le tableau des comptes (/comptes), le bouton « 🏆 Classements » d’un joueur choisit sur quels panneaux il apparaît : les plus forts, les plus riches, les plus hauts niveaux, les statues des légendes, la Tour des épreuves, les courses, la régate et le concours de pêche. Raccourci : /classements Pseudo. Le propriétaire et les rois n’apparaissent jamais.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🏆 Classements des comptes (admins)</b><small>Dans le tableau des comptes (/comptes), le bouton « Infos » d’un joueur puis « 🏆 Choisir ses classements » choisit sur quels panneaux il apparaît : les plus forts, les plus riches, les plus hauts niveaux, les statues des légendes, la Tour des épreuves, les courses, la régate et le concours de pêche. Raccourci : /classements Pseudo. Le propriétaire et les rois n’apparaissent jamais.</small></div>'));
   CMD_EXTRA.push([__t('Choisir les panneaux de classement d’un joueur'), '/classements Pseudo', true]);
   ACTS.admboards_tog = b => {
     const k = b.dataset.k; ST.hidden = b.checked ? ST.hidden.filter(x => x !== k) : ST.hidden.concat(k); renderPanel();
@@ -42387,7 +42434,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.'),
       __t('Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.'),
       __t('/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.'),
-      __t('/comptes ouvre le tableau de tous les comptes, avec des boutons pour tout faire sans taper.')
+      __t('/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent, force, armes, montures…) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…')
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
     list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
