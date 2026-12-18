@@ -1,6 +1,6 @@
 /* ===== 2.180 : monter à deux sur les grandes montures (bouton « Monter » de la carte de visite, /monte, /descends) =====
    Le joueur qui veut monter s'approche d'un joueur assis sur une grande monture (taille 1,3 et plus, ou le Dragon Ancien),
-   ouvre sa carte de visite (E) et clique sur « Monter » (ou tape /monter pseudo). Le propriétaire de la monture tape /monte pour le laisser monter :
+   clique sur le bouton « Monter » qui apparaît au-dessus de « Voir la carte de visite » (ou tape /monter pseudo). Le propriétaire de la monture tape /monte pour le laisser monter :
    il s'assoit derrière lui et se laisse porter.
    Pas de serveur : l'invitation passe par le canal des effets multijoueur (mpFx / mpFxIn, k = 'b102_ask' (je demande), 'b102_go' (oui), 'b102_off' (on descend)).
    Les autres joueurs voient le passager assis grâce à l'état multijoueur (MP_STATE) : « m2p » = le passager du propriétaire, « m2d » = le propriétaire du passager.
@@ -56,7 +56,7 @@
     const nm = arg.toLowerCase();
     Q.reqs = Q.reqs.filter(v => performance.now() - v.at < WAIT && MP.remotes.has(v.id));
     const v = nm ? Q.reqs.find(x => String(x.pseudo).toLowerCase() === nm) : Q.reqs[Q.reqs.length - 1];
-    if (!v) { toast(nm ? `${arg} ne t’a pas demandé à monter` : 'Personne ne demande à monter : le joueur doit s’approcher et cliquer sur « Monter » dans ta carte de visite', '#ff9a8b'); return; }
+    if (!v) { toast(nm ? `${arg} ne t’a pas demandé à monter` : 'Personne ne demande à monter : le joueur doit s’approcher de toi et cliquer sur « Monter »', '#ff9a8b'); return; }
     const R = MP.remotes.get(v.id); Q.reqs = Q.reqs.filter(x => x !== v);
     if (!R || Math.hypot(R.x - player.pos.x, R.z - player.pos.z) > REACH + 4) { toast(`${v.pseudo} est trop loin maintenant`, '#ff9a8b'); return; }
     Q.pass = v.id; Q.passMiss = 0;
@@ -187,9 +187,23 @@
   CMDS['/monte'] = rest => allow(rest);
   CMDS['/monter'] = rest => request(rest);
   CMDS['/descends'] = () => { if (Q.ride) leave(`Tu descends de la monture de ${Q.ride.pseudo}`); else if (Q.pass) dropPassenger(true); else toast('Tu n’es assis derrière personne', '#ff9a8b'); };
-  /* le bouton « Monter », en haut de la carte de visite d'un joueur assis sur une grande monture */
-  (window.B068_TOP = window.B068_TOP || []).push(c => c && !c.me && riderNear(c.pseudo) ? `<button class="btn green" data-act="b102_req" data-k="${esc(c.pseudo)}" style="width:100%;font-size:17px;margin-bottom:6px">` + '🐉 Monter' + '</button>' : '');
-  ACTS.b102_req = b => { closePanel(); request(b.dataset.k); };
+  /* le bouton « Monter », juste au-dessus de « Voir la carte de visite de… », près d'un joueur assis sur une grande monture */
+  const CARD = 2.6; /* même distance que la carte de visite (z068) */
+  const st = document.createElement('style');
+  st.textContent = '#b102Up{position:absolute;left:50%;bottom:214px;transform:translateX(-50%);display:none;cursor:pointer;pointer-events:auto;font-weight:700;font-size:15px;padding:7px 18px;background:#7ee0a1;border-radius:24px;white-space:nowrap;z-index:5}'
+    + 'body.touch #tstack > #b102Up{position:static;transform:none;align-self:flex-end;font-size:14px}';
+  document.head.appendChild(st);
+  const upBtn = document.createElement('div'); upBtn.id = 'b102Up'; upBtn.className = 'card'; upBtn.textContent = '🐉 Monter';
+  upBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (upBtn._p) request(upBtn._p); });
+  HOOK.tick.push(() => {
+    const pr = document.getElementById('prompt'); let who = null;
+    if (pr && pr.style.display !== 'none' && mpOn() && !voyage && !Q.ride && !player.riding && !panelOpen) {
+      let bd = CARD; MP.remotes.forEach(R => { if (!R.p || !R.root || R.root.visible === false) return; const d = Math.hypot(R.x - player.pos.x, R.z - player.pos.z); if (d < bd) { bd = d; who = R; } });
+      if (who && !(who.p.mt && isBig(who.p.mt) && !+who.p.m2p)) who = null; /* le plus proche (celui de la carte de visite) doit être sur une grande monture, sans passager */
+    }
+    if (who) { if (pr.parentNode && (upBtn.parentNode !== pr.parentNode || upBtn.nextSibling !== pr)) pr.parentNode.insertBefore(upBtn, pr); upBtn._p = who.p.pseudo; if (upBtn.style.display !== 'block') upBtn.style.display = 'block'; }
+    else if (upBtn.style.display !== 'none') { upBtn.style.display = 'none'; upBtn._p = null; }
+  });
   CMDS['/montetest'] = () => {
     if (!admin()) return;
     if (Q.test) { if (Q.test.g.parent) Q.test.g.parent.remove(Q.test.g); Q.test = null; log('Admin : passager de test retiré.', '#c9bfff'); return; }
@@ -198,9 +212,9 @@
     Q.test = {g, h}; testFrame(); log('Admin : un passager de test est assis derrière toi (/montetest pour le retirer).', '#c9bfff');
   };
 
-  ACT_INFO['/monte'] = ['joueurs', '🐉 Monter à deux', 'Approche-toi d’un joueur sur une grande monture, ouvre sa carte de visite (E) et clique sur « Monter ». Il tape /monte pour te laisser monter derrière lui.'];
-  HELP_EXTRA.push('<div class="item"><b>🐉 Monter à deux</b><small>On peut s’asseoir à deux sur une grande monture (Dragon, Griffon, Wyverne, Phénix, Raie, Requin, Pieuvre, Sphinx, Chameau, golems, Ent, Colosse, Titan, Dragon Ancien…). Celui qui veut monter s’approche du joueur sur sa monture, ouvre sa carte de visite (E) et clique sur « 🐉 Monter » (ou tape /monter pseudo). Le propriétaire de la monture tape alors /monte pour le laisser monter : il s’assoit derrière lui et part avec lui partout, même en volant vers une autre île. Pour descendre : sauter ou /descends. /monte stop fait descendre ton passager.</small></div>');
-  AIDE_EXTRA.push('🐉 Monter à deux (bouton « Monter » de la carte de visite ou /monter, puis /monte par le propriétaire, /descends, /monte stop) : s’asseoir derrière un joueur sur sa grande monture');
+  ACT_INFO['/monte'] = ['joueurs', '🐉 Monter à deux', 'Approche-toi d’un joueur sur une grande monture et clique sur le bouton « Monter » au-dessus de « Voir la carte de visite ». Il tape /monte pour te laisser monter derrière lui (ou non).'];
+  HELP_EXTRA.push('<div class="item"><b>🐉 Monter à deux</b><small>On peut s’asseoir à deux sur une grande monture (Dragon, Griffon, Wyverne, Phénix, Raie, Requin, Pieuvre, Sphinx, Chameau, golems, Ent, Colosse, Titan, Dragon Ancien…). Celui qui veut monter s’approche du joueur sur sa monture : un bouton « 🐉 Monter » apparaît au-dessus de « Voir la carte de visite ». Il clique dessus (ou tape /monter pseudo). Le propriétaire de la monture décide : s’il tape /monte, l’autre monte : il s’assoit derrière lui et part avec lui partout, même en volant vers une autre île. Pour descendre : sauter ou /descends. /monte stop fait descendre ton passager.</small></div>');
+  AIDE_EXTRA.push('🐉 Monter à deux (bouton « Monter » près du joueur ou /monter, puis /monte par le propriétaire, /descends, /monte stop) : s’asseoir derrière un joueur sur sa grande monture');
   ACTIVITIES.push(['🐉 Monter à deux', '/monte']);
   CMD_EXTRA.push(['Laisser monter le joueur qui le demande (grande monture)', '/monte', false], ['Demander à monter derrière un joueur', '/monter', false], ['Descendre de la monture d’un autre joueur', '/descends', false], ['Test : passager assis derrière toi', '/montetest', true]);
 })();
