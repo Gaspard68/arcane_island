@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.179.2](https://github.com/Gaspard68/arcane_island/compare/v2.179.1...v2.179.2) (2026-12-18)
+
+### Corrections
+
+* les monstres dorés qu’un admin fait apparaître restent dorés jusqu’à ce qu’on les batte ou qu’on les apprivoise, et les montures dorées s’affichent « doré » dans l’écurie ([11f2c7c](https://github.com/Gaspard68/arcane_island/commit/11f2c7c76e57ca4752a00e4d05a797fc4e1de2d3))
+
+### Technique
+
+* traduction anglaise de la note de version ([91ae37b](https://github.com/Gaspard68/arcane_island/commit/91ae37b28b0b9aed4f17e0de11aedb363717ea9b))
+
 ## [2.179.1](https://github.com/Gaspard68/arcane_island/compare/v2.179.0...v2.179.1) (2026-12-18)
 
 ### Corrections
