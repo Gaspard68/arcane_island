@@ -1,5 +1,19 @@
 # Historique des versions d'Arcane Island
 
+## [2.179.0](https://github.com/Gaspard68/arcane_island/compare/v2.178.2...v2.179.0) (2026-12-18)
+
+### Nouveautés
+
+* les admins choisissent, dans le tableau des comptes, sur quels panneaux de classement un joueur apparaît (bouton 🏆 Classements ou /classements Pseudo) ([c864e0b](https://github.com/Gaspard68/arcane_island/commit/c864e0b528a486bbe5ab1d86016b9e8795c977bf))
+
+### Corrections
+
+* un monstre doré qui attaque, apparu grâce à un admin, donne maintenant une monture normale quand on l’apprivoise ([82bc272](https://github.com/Gaspard68/arcane_island/commit/82bc272c4a04335b3796ce1063cd6900e742b3b1))
+
+### Technique
+
+* traduction anglaise de la note de version ([dc6af3d](https://github.com/Gaspard68/arcane_island/commit/dc6af3d3f682e3cdec92d66e48b1a72bc9501fee))
+
 ## [2.178.2](https://github.com/Gaspard68/arcane_island/compare/v2.178.1...v2.178.2) (2026-12-18)
 
 ### Corrections
