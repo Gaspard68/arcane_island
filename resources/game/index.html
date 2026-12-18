@@ -2017,10 +2017,22 @@ function makeHumanoid(c) {
   const fists = [elbowL, elbowR].map(a => { const fist = B(0.28, 0.22, 0.28, c.arms || c.skin); fist.position.y = -0.46; a.add(fist); return fist; });
   return {g, armL, armR, legL, legR, elbowL, elbowR, kneeL, kneeR, hand, handL, torso, head, hair, fists, eyes: [eL, eR]};
 }
+/* 2.185 : marche réaliste : on passe en douceur du repos à la marche, les genoux plient quand la jambe repasse devant, les coudes suivent le balancement des bras,
+   le corps est au plus haut quand la jambe est sous lui (et au plus bas quand les pas sont écartés) ; au repos, le personnage respire doucement */
 function walkAnim(h, t, amt) {
-  const s = Math.sin(t * 10) * 0.7 * amt;
-  h.legL.rotation.x = s; h.legR.rotation.x = -s; h.armL.rotation.x = -s * 0.8;
+  const target = amt || 0; h._ga = h._ga == null ? target : h._ga + (target - h._ga) * 0.2; const a = h._ga < 0.01 && !target ? 0 : h._ga;
+  const ph = t * 10, s = Math.sin(ph), c = Math.cos(ph);
+  h.legL.rotation.x = s * 0.62 * a; h.legR.rotation.x = -s * 0.62 * a; h.armL.rotation.x = -s * 0.6 * a + (1 - a) * Math.sin(t * 1.7) * 0.04;
+  if (h.kneeL) h.kneeL.rotation.x = a * (0.08 + 0.95 * Math.max(0, -c)); /* la jambe qui repasse devant plie le genou */
+  if (h.kneeR) h.kneeR.rotation.x = a * (0.08 + 0.95 * Math.max(0, c));
+  if (h.elbowL) h.elbowL.rotation.x = -a * (0.18 + 0.4 * Math.max(0, s)); /* le bras qui part devant plie le coude */
+  if (h.torso) { const ud = h.torso.userData; if (ud.y0 == null) { ud.y0 = h.torso.position.y; if (h.head) h.head.userData.y0 = h.head.position.y; }
+    const br = (1 - a) * Math.sin(t * 2.2) * 0.014; h.torso.position.y = ud.y0 + br; if (h.head && h.head.userData.y0 != null) h.head.position.y = h.head.userData.y0 + br * 1.2; }
 }
+/* hauteur du corps pendant la marche (au plus haut quand la jambe d'appui est sous lui) */
+const walkBob = (h, t) => (h._ga || 0) * 0.075 * (1 + Math.cos(t * 20)) / 2;
+/* genoux et coudes pour une position précise (saut, monture, vol…) */
+function limbJoints(h, kL, kR, eL) { if (h.kneeL) h.kneeL.rotation.x = kL; if (h.kneeR) h.kneeR.rotation.x = kR; if (eL != null && h.elbowL) h.elbowL.rotation.x = eL; }
 /* Armes tenues en main : chaque arme a sa prise (rotation du poignet au repos et pendant le coup) */
 function makeBoomMesh(color, glow) {
   const g = new THREE.Group(), m = M(color, glow ? {basic: true} : undefined);
@@ -6492,10 +6504,9 @@ function mpFrame(dt) {
     const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
     if (R.mount) { // à cheval : assis sur la selle, jambes écartées, la monture marche ou vole
       h.g.position.set(0, R.mount.seat, 0); R.mount.anim(time, moving, rfly);
-      h.legL.rotation.x = h.legR.rotation.x = -1.2; h.legL.rotation.z = 0.5; h.legR.rotation.z = -0.5; h.armL.rotation.x = -0.4; h.armL.rotation.z = h.armR.rotation.z = 0;
+      h.legL.rotation.x = h.legR.rotation.x = -1.2; h.legL.rotation.z = 0.5; h.legR.rotation.z = -0.5; h.armL.rotation.x = -0.4; h.armL.rotation.z = h.armR.rotation.z = 0; limbJoints(h, 1.25, 1.25, -0.5); h._ga = 0;
     } else {
-    h.g.position.set(0, moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0, 0);
-    walkAnim(h, time, moving ? 1 : 0); h.armL.rotation.z = h.armR.rotation.z = 0; h.legL.rotation.z = h.legR.rotation.z = 0;
+    walkAnim(h, time, moving ? 1 : 0); h.g.position.set(0, walkBob(h, time), 0); /* 2.185 : marche réaliste */ h.armL.rotation.z = h.armR.rotation.z = 0; h.legL.rotation.z = h.legR.rotation.z = 0;
     }
     const attacking = R.atkT < 1;
     if (attacking) { R.atkT = Math.min(1, R.atkT + dt / (ATK_DUR[R.st] || 0.3)); poseAttack(R.st, R.atkT, h, false); }
@@ -14673,9 +14684,11 @@ function update(dt) {
   playerGroup.position.y = (fly ? 1.2 + Math.sin(time * 2) * 0.25 : 0) + (player.jy || 0);
   playerGroup.rotation.y = player.rot;
   if (player.riding && mountObj.g.userData.dive > 0) { mountObj.g.userData.dive -= dt; }
-  if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = !player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : (mountObj.g.userData.dive > 0 ? Math.sin(Math.PI * mountObj.g.userData.dive / 0.5) * 0.4 : 0); /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; }
-  else if (player.soar) { player.flyTilt = true; P.g.rotation.x = moving ? 1.15 : 0.15; P.legL.rotation.x = 0.15; P.legR.rotation.x = 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.armR.rotation.x = moving ? -2.9 : -0.4; P.armL.rotation.x = moving ? 0.3 : -0.4; }
-  else if (!player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { P.legL.rotation.x = -0.7; P.legR.rotation.x = 0.35; P.legL.rotation.z = P.legR.rotation.z = 0; } // en l'air
+  if (player.riding) { mountObj.anim(time, moving && !(player.vy || 0), fly); mountObj.g.rotation.x = !player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05 ? clamp(-(player.vy || 0) * 0.035, -0.35, 0.35) : (mountObj.g.userData.dive > 0 ? Math.sin(Math.PI * mountObj.g.userData.dive / 0.5) * 0.4 : 0); /* la monture se cabre en montant, pique en descendant */ P.legL.rotation.x = P.legR.rotation.x = -1.2; P.legL.rotation.z = 0.5; P.legR.rotation.z = -0.5; P.armL.rotation.x = -0.4; limbJoints(P, 1.25, 1.25, -0.5); P._ga = 0; player.airT = 0; }
+  else if (player.soar) { player.flyTilt = true; P.g.rotation.x = moving ? 1.15 : 0.15; P.legL.rotation.x = 0.15; P.legR.rotation.x = 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.armR.rotation.x = moving ? -2.9 : -0.4; P.armL.rotation.x = moving ? 0.3 : -0.4; limbJoints(P, 0.25, 0.55, -0.2); P._ga = 0; player.airT = 0; }
+  else if (!player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.05) { /* 2.185 : en l'air : on monte genoux pliés, on redescend jambes tendues vers le sol */
+    const vy = player.vy || 0, up = clamp(vy / 8, 0, 1); player.airT = (player.airT || 0) + dt; P._ga = 0;
+    P.legL.rotation.x = -0.75 * (0.4 + 0.6 * up); P.legR.rotation.x = 0.15 + 0.2 * up; P.legL.rotation.z = P.legR.rotation.z = 0; limbJoints(P, 0.35 + 0.9 * up, 0.25 + 0.6 * up, -0.35 - 0.3 * up); P.armL.rotation.x = -0.5 - 0.5 * up; }
   else if (player.swim) { // nage réaliste (brasse) : glisse bras tendus, les bras s'écartent et tirent l'eau, reviennent sous la poitrine et repartent devant ; les jambes font un coup de grenouille ; la tête reste hors de l'eau en surface
     player.flyTilt = true; const under = (player.jy || 0) < -2.2, up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, active = moving || under;
     const tilt = moving ? (under ? 1.45 + (dn ? 0.35 : up ? -0.5 : 0) : 1.1) : under ? (dn ? 1.8 : up ? 0.5 : 1.0) : 0.12;
@@ -14688,12 +14701,16 @@ function update(dt) {
       P.g.position.y = (under ? 0 : 0.1 * Math.sin(u * Math.PI * 2)); P.g.position.z = 0.12 * (seg(u, 0.8, 0.95) - seg(u, 0.1, 0.3)); }
     else { const sp = time * 2.2; P.armL.rotation.x = -0.35 + Math.sin(sp) * 0.15; P.armR.rotation.x = -0.35 - Math.sin(sp) * 0.15; P.armL.rotation.z = 0.9 + Math.sin(sp * 1.3) * 0.35; P.armR.rotation.z = -(0.9 + Math.sin(sp * 1.3) * 0.35); // on brasse sur place
       P.legL.rotation.x = Math.sin(sp * 1.4) * 0.3; P.legR.rotation.x = -Math.sin(sp * 1.4) * 0.3; P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = Math.sin(time * 2) * 0.06; P.g.position.z = 0; }
+    if (active) { const u2 = swimPhase(), kb = Math.max(0, Math.min(1, (u2 - 0.5) / 0.25)) * (1 - Math.max(0, Math.min(1, (u2 - 0.8) / 0.12))); limbJoints(P, 1.1 * kb + 0.1, 1.1 * kb + 0.1, -0.25); } else limbJoints(P, 0.3, 0.3, -0.4); /* 2.185 : genoux du coup de grenouille */ P._ga = 0; player.airT = 0;
     if (P.head) P.head.rotation.x = -P.g.rotation.x * (under ? 0.45 : 0.85); // la tête regarde devant (hors de l'eau en surface)
     if (!under && moving && Math.random() < dt * 8) wxKick(player.pos.x, SWIM_Y + 0.5, player.pos.z, 0xdff2ff, 2, 1.8, 0.8, 9);
     if (!under && (player.swimSnd = (player.swimSnd || 0) - dt) <= 0 && moving) { player.swimSnd = 0.85 + Math.random() * 0.15; sfx('swimStroke', 0.3); wxRipple(player.pos.x, -0.72, player.pos.z); }
     if (under && (player.uwSnd = (player.uwSnd || 0) - dt) <= 0 && moving) { player.uwSnd = 1.1 + Math.random() * 0.2; sfx('uwStroke', 0.4); } /* 2.160 : sous l'eau : le bruit étouffé des mouvements */
     if (under && (player.uwBr = (player.uwBr || 3) - dt) <= 0) { player.uwBr = 3.5 + Math.random() * 3; sfx('uwBreath', 1); } }
-  else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.12 : 0; }
+  else { walkAnim(P, time, moving ? 1 : 0); P.legL.rotation.z = P.legR.rotation.z = 0; P.g.position.y = walkBob(P, time);
+    /* 2.185 : atterrissage : après un vrai saut, les genoux amortissent et le corps descend un instant */
+    if ((player.airT || 0) > 0.15) player.landT = 0.22; player.airT = 0;
+    if (player.landT > 0) { player.landT -= dt; const k = Math.sin(Math.PI * Math.max(0, player.landT) / 0.22); P.g.position.y -= 0.16 * k; limbJoints(P, (P.kneeL ? P.kneeL.rotation.x : 0) + 0.75 * k, (P.kneeR ? P.kneeR.rotation.x : 0) + 0.75 * k); P.legL.rotation.x -= 0.45 * k; P.legR.rotation.x -= 0.45 * k; } }
   player.atkT += dt / (player.atkDur || 0.28);
   if (player.pending) { player.pending.t -= dt; if (player.pending.t <= 0) { const fn = player.pending.fn; player.pending = null; fn(); } }
   if (player.hug) { P.armL.rotation.x = P.armR.rotation.x = -1.5; P.armL.rotation.z = -0.5; P.armR.rotation.z = 0.5; }
@@ -14760,8 +14777,16 @@ function update(dt) {
     const ed = Math.hypot(e.pos.x, e.pos.z), eL = edgeAt(e.pos.x, e.pos.z) - 1.5; if (ed > eL) { e.pos.x *= eL / ed; e.pos.z *= eL / ed; }
     if (e.lift > 0) { e.lift -= dt; const lm = e.liftMax || 0.6, u = Math.min(1, (lm - e.lift) / lm); e.pos.y = hAt(e.pos.x, e.pos.z) + Math.sin(u * Math.PI) * (e.liftH || 2.5); if (e.liftH) e.g.rotation.y += dt * 9 * Math.sin(u * Math.PI); /* il tourne dans la tornade */ if (e.lift <= 0) e.liftMax = e.liftH = 0; } else e.pos.y = hAt(e.pos.x, e.pos.z);
     e.anim(e.t, mv);
+    /* 2.185 : mouvements plus naturels : le monstre tourne en douceur (au lieu de pivoter d'un coup), se penche en avant quand il marche et sur le côté dans les virages, et recule la tête quand il est touché */
+    if (!(e.lift > 0)) { const tgt = e.g.rotation.y; if (e.yawW === undefined || Math.abs(tgt - e.yawW) > 1e-6) e.yawT = tgt;
+      const cur = e.yawW === undefined ? e.yawT : e.yawW, da = Math.atan2(Math.sin(e.yawT - cur), Math.cos(e.yawT - cur)), turn = da * Math.min(1, dt * 9);
+      e.yawW = cur + turn; e.g.rotation.y = e.yawW;
+      e.gait = (e.gait || 0) + ((mv ? 1 : 0) - (e.gait || 0)) * Math.min(1, dt * 5);
+      const roll = clamp(-turn / Math.max(dt, 0.001) * 0.03, -0.18, 0.18) * e.gait;
+      e.g.rotation.z += (roll - e.g.rotation.z) * Math.min(1, dt * 6);
+      e.g.rotation.x = 0.06 * e.gait - (e.flash > 0 ? e.flash * 0.9 : 0); }
     if (e.flash > 0) { e.flash -= dt; const s = e.def.size * (1 + e.flash * 0.8); e.g.scale.set(s, e.def.size * (1 - e.flash * 0.5), s); if (e.mats) { const k = Math.max(0, e.flash) * 5; e.mats.forEach(m => m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.15, m.userData.baseE.b + k * 0.15)); e.flashOn = true; } }
-    else { e.g.scale.setScalar(e.def.size); if (e.flashOn) { e.mats.forEach(m => m.emissive.copy(m.userData.baseE)); e.flashOn = false; } }
+    else { const s0 = e.def.size; e.g.scale.set(s0, s0 * (1 + (1 - (e.gait || 0)) * Math.sin(e.t * 2.4 + e.home.x) * 0.02), s0); /* 2.185 : à l'arrêt, il respire */ if (e.flashOn) { e.mats.forEach(m => m.emissive.copy(m.userData.baseE)); e.flashOn = false; } }
   }
   // minerais
   for (const h of harvest) { if (h.shake > 0) { h.shake -= dt; h.obj.rotation.z = h.rz + Math.sin(h.shake * 60) * 0.06; if (h.shake <= 0) h.obj.rotation.z = h.rz; } if (h.respawn > 0) { h.respawn -= dt; if (h.respawn <= 0) { h.obj.visible = true; h.col.r = h.r0; h.hp = h.max; if (h.extra) h.extra.visible = true; } } }
