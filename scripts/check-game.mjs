@@ -1,4 +1,5 @@
-// Vérifie que le JavaScript du jeu (les balises <script> sans src) se lit sans erreur de syntaxe,
+// Vérifie que le JavaScript du jeu (les balises <script> sans src) se lit sans erreur de syntaxe
+// (et que les données pour Google, en JSON, sont valides),
 // sans l'exécuter. Utilisé par la CI : `node scripts/check-game.mjs`.
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
@@ -11,7 +12,10 @@ export function inlineScripts(html) {
   let m;
   while ((m = re.exec(html))) {
     if (/\ssrc\s*=/.test(m[1] || '')) continue;
-    out.push({ line: html.slice(0, m.index).split('\n').length, code: m[2] });
+    const s = { line: html.slice(0, m.index).split('\n').length, code: m[2] };
+    /* données pour Google (type="application/ld+json") : du JSON, pas du JavaScript */
+    if (/\stype\s*=\s*["']?application\/ld\+json/i.test(m[1] || '')) s.json = true;
+    out.push(s);
   }
   return out;
 }
@@ -21,7 +25,8 @@ export function checkHtml(html, name = 'index.html') {
   const errors = [];
   for (const s of inlineScripts(html)) {
     try {
-      new Script(s.code, { filename: `${name}:${s.line}` });
+      if (s.json) JSON.parse(s.code);
+      else new Script(s.code, { filename: `${name}:${s.line}` });
     } catch (e) {
       errors.push(`${name} (script ligne ${s.line}) : ${e.message}`);
     }

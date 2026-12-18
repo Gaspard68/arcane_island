@@ -29,6 +29,12 @@ test('checkHtml : signale une erreur de syntaxe sans exécuter le code', () => {
   assert.match(errs[0], /^x\.html \(script ligne 1\) :/);
 });
 
+test('checkHtml : les données pour Google (ld+json) sont lues comme du JSON', () => {
+  assert.deepEqual(inlineScripts('<script type="application/ld+json">{"a":1}</script>'), [{ line: 1, code: '{"a":1}', json: true }]);
+  assert.deepEqual(checkHtml('<script type="application/ld+json">{"@type":"VideoGame"}</script>'), []);
+  assert.equal(checkHtml("<script type='application/ld+json'>{a:1}</script>").length, 1);
+});
+
 test('main : 0 si tout va bien, 1 sinon, 1 sans script', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cg-'));
   const ok = join(dir, 'ok.html'), bad = join(dir, 'bad.html'), none = join(dir, 'none.html');
