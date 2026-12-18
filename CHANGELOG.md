@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.189.0](https://github.com/Gaspard68/arcane_island/compare/v2.188.0...v2.189.0) (2026-12-18)
+
+### Nouveautés
+
+* les admins qui ont le VIP gardent l'auto-clic à volonté dans les arènes PvP ([5bc88e6](https://github.com/Gaspard68/arcane_island/commit/5bc88e6669ccc5111bbcbe9a0453d077f51996fa))
+
+### Technique
+
+* traduction anglaise de la note de version ([2df282d](https://github.com/Gaspard68/arcane_island/commit/2df282d66fce3db94e1f407cfaa0948cf186a9f2))
+
 ## [2.188.0](https://github.com/Gaspard68/arcane_island/compare/v2.187.0...v2.188.0) (2026-12-18)
 
 ### Nouveautés
