@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.183.0](https://github.com/Gaspard68/arcane_island/compare/v2.182.0...v2.183.0) (2026-12-18)
+
+### Nouveautés
+
+* la fiche Infos du tableau des comptes montre tout le joueur : argent et compte en banque, montures et compagnons (nom, niveau…), armes avec leurs niveaux, objets et minerais, tenues, touches du jeu, et toutes les données de sa partie ([c7a0cd6](https://github.com/Gaspard68/arcane_island/commit/c7a0cd6d90efcc490ba85ba41ca373dca53b1d39))
+
+### Technique
+
+* traduction anglaise de la note de version ([178347a](https://github.com/Gaspard68/arcane_island/commit/178347a1c918cd2836e399c10f0b66137dcbb823))
+
 ## [2.182.0](https://github.com/Gaspard68/arcane_island/compare/v2.181.0...v2.182.0) (2026-12-18)
 
 ### Nouveautés
