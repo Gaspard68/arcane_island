@@ -1,5 +1,19 @@
 # Historique des versions d'Arcane Island
 
+## [2.178.2](https://github.com/Gaspard68/arcane_island/compare/v2.178.1...v2.178.2) (2026-12-18)
+
+### Corrections
+
+* un roi qui se connecte au compte d'un joueur n'écrase plus sa partie avec la sienne ([65c8b99](https://github.com/Gaspard68/arcane_island/commit/65c8b99adcace33bdee1206a12dd037734c5cb4b))
+
+### Technique
+
+* cross-spawn en version 7.1.2 (corrigée et compatible avec les outils de publication) ([dc5ca11](https://github.com/Gaspard68/arcane_island/commit/dc5ca11a95ae5ebc104abaad1732348d5879c3d6))
+* cross-spawn mis à jour (faille critique dans les outils de publication) ([114558d](https://github.com/Gaspard68/arcane_island/commit/114558df165a1a32295a07b1c8ecd4f8d4e2e8a8))
+* le contrôle des outils de publication ne bloque plus qu’à partir de « critique » ([092a220](https://github.com/Gaspard68/arcane_island/commit/092a2201be427835cc47d0d90d3a0a51fd0e80ac))
+* mise à jour des dépendances PHP qui avaient des failles de sécurité ([022fa33](https://github.com/Gaspard68/arcane_island/commit/022fa33d2459841deed4e2e7f9c58e26ab862bbc))
+* traduction anglaise de la note de version ([3461cbf](https://github.com/Gaspard68/arcane_island/commit/3461cbfbc4e5e8f421337c68a533928d044d876a))
+
 ## [2.178.1](https://github.com/greggythefly/arcane_island/compare/v2.178.0...v2.178.1) (2026-11-27)
 
 ### Corrections
