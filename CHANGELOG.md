@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.184.0](https://github.com/Gaspard68/arcane_island/compare/v2.183.0...v2.184.0) (2026-12-18)
+
+### Nouveautés
+
+* fiche Infos des admins : « Toutes les données de sa partie » est expliqué en phrases simples (noms clairs, armes, montures et mondes par leur nom) · nouvelles commandes admins pour se donner la quantité qu’on veut de tout ce qui se compte : /karma +58, /karma -58, /argent =5000, /fer +100… et /quantites pour tout voir et changer d’un clic ([b375572](https://github.com/Gaspard68/arcane_island/commit/b375572e44716844b3757c0ac261754a68eb0028))
+
+### Technique
+
+* traduction anglaise de la note de version ([34c395f](https://github.com/Gaspard68/arcane_island/commit/34c395f912c6955faf236f8c3f80ff4e9566ad4f))
+
 ## [2.183.0](https://github.com/Gaspard68/arcane_island/compare/v2.182.0...v2.183.0) (2026-12-18)
 
 ### Nouveautés
