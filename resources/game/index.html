@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=ce32b44f75"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=71c76ba5b5"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -4785,7 +4785,7 @@ function applySpawn0(ev, by) {
     if (!best) return say(__t('Aucun monstre proche à dorer')); goldStart(best, Math.floor(srvNow() / GOLD.ms)); return true; }
   if (/^gm:/.test(what)) { // monstres dorés qui apparaissent
     const kind = what.slice(3); if (!ENEMIES[kind]) return say(__t('Impossible de faire apparaître ça ici')); /* 2.161 : tous les monstres, boss compris */
-    for (let i = 0; i < n; i++) { const e = spawnMonster(kind, false, r), a = i * 2.4, d = i ? 1.5 + (i % 5) * 0.4 : 0; e.pos.set(ev.x + Math.cos(a) * d, 0, ev.z + Math.sin(a) * d); e.pos.y = hAt(e.pos.x, e.pos.z); e.home.copy(e.pos); e.spawned = true; goldStart(e, Math.floor(srvNow() / GOLD.ms)); }
+    for (let i = 0; i < n; i++) { const e = spawnMonster(kind, false, r), a = i * 2.4, d = i ? 1.5 + (i % 5) * 0.4 : 0; e.pos.set(ev.x + Math.cos(a) * d, 0, ev.z + Math.sin(a) * d); e.pos.y = hAt(e.pos.x, e.pos.z); e.home.copy(e.pos); e.spawned = true; e.goldAdm = true; goldStart(e, Math.floor(srvNow() / GOLD.ms)); } /* 2.179 : il reste doré jusqu'à ce qu'on le batte ou l'apprivoise */
     return true; }
   if (/^gtame:/.test(what)) { /* 2.159 : animaux dorés paisibles : ils n'attaquent pas, s'apprivoisent (monture dorée) et s'enfuient au bout de 2 min */
     const kind = what.slice(6); if (!ENEMIES[kind] || !MOUNTS[kind] || ENEMIES[kind].boss) return say(__t('Impossible de faire apparaître ça ici'));
@@ -9923,6 +9923,7 @@ function equip() {
 }
 const mfx = () => (player.riding && mountObj && mountObj.def.fx) || {};
 function allMounts() { const out = []; S.boxes.forEach((b, bi) => b.forEach((m, i) => out.push({m, bi, i}))); return out; }
+const mountNm = m => m.gold ? __tt`✨ ${MOUNTS[m.type].name} doré` : MOUNTS[m.type].name; /* 2.179 : les montures dorées s'affichent « dorées » dans l'écurie */
 function findMount(uid) { for (const b of S.boxes) for (const m of b) if (m.uid === uid) return m; return null; }
 // sans VIP : seulement la moitié des boîtes
 const BOX_ALL = (n => n + (n % 2))(Math.ceil(Object.keys(MOUNTS).length / 6) + 4), BOX_BASE = BOX_ALL / 2, BOX_VIP = BOX_ALL - BOX_BASE;
@@ -12487,7 +12488,7 @@ function renderPanel() {
       h += __tt`<div class="box" style="${locked ? 'opacity:.5' : ''}"><b>Boîte ${bi + 1}${bi >= BOX_BASE ? ' (VIP)' : ''}</b> <small>${locked ? __t('tapez /vip pour la débloquer') : S.boxes[bi].length + ' / 6'}</small><div class="slots">`;
       for (let i = 0; i < 6; i++) {
         const m = S.boxes[bi][i];
-        if (m) { const c = '#' + new THREE.Color(ENEMIES[m.type].color).getHexString(); h += `<button class="mslot full ${S.selMount === m.uid ? 'sel' : ''}" data-act="selm" data-uid="${m.uid}" ${locked ? 'disabled' : ''}><i style="background:${c}"></i>${MOUNTS[m.type].name}</button>`; }
+        if (m) { const c = '#' + new THREE.Color(ENEMIES[m.type].color).getHexString(); h += `<button class="mslot full ${S.selMount === m.uid ? 'sel' : ''}" data-act="selm" data-uid="${m.uid}" ${locked ? 'disabled' : ''}><i style="background:${c}"></i>${mountNm(m)}</button>`; }
         else h += `<div class="mslot"></div>`;
       }
       h += '</div></div>';
@@ -12501,7 +12502,7 @@ function renderPanel() {
     const sm = findMount(S.selMount);
     if (sm && sellMountAsk === sm.uid) { const v = mountValue(sm.type); h += __tt`<div class="item" style="background:#fff7d6;border-width:3px"><b>Vendre ${MOUNTS[sm.type].name} ?</b><small>Tu reçois <b>${fmt(v.gold)} $</b>, <b>${v.bois} bois</b> et <b>${v.pierre} pierre</b>. La monture part pour toujours.</small>${canSell() ? '' : __t('<small style="color:#c22a3a">Vente possible seulement à la forge d’une île principale ou à la Base.</small>')}<div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="msell" ${canSell() ? '' : 'disabled'}>Vendre</button><button class="btn alt" data-act="msellno">Annuler</button></div></div>`; }
     if (sm) {
-      h += __tt`<div class="item"><b>Monture choisie : ${MOUNTS[sm.type].name}</b><small>${MOUNTS[sm.type].perk} · vitesse ×${MOUNTS[sm.type].speed}</small><small><b style="font-size:13px">Attaque spéciale (G)</b> — ${spDesc(sm.type)}</small><div class="row" style="flex-wrap:wrap"><button class="btn" data-act="ride">${player.riding ? __t('Descendre') : __t('Monter')}</button><button class="btn alt" data-act="relask">Relâcher…</button><button class="btn alt" data-act="msellask">Vendre…</button><button class="btn violet" data-act="m2pet">🐾 En faire un compagnon…</button></div></div>`;
+      h += __tt`<div class="item"><b>Monture choisie : ${mountNm(sm)}</b><small>${MOUNTS[sm.type].perk} · vitesse ×${MOUNTS[sm.type].speed}</small><small><b style="font-size:13px">Attaque spéciale (G)</b> — ${spDesc(sm.type)}</small><div class="row" style="flex-wrap:wrap"><button class="btn" data-act="ride">${player.riding ? __t('Descendre') : __t('Monter')}</button><button class="btn alt" data-act="relask">Relâcher…</button><button class="btn alt" data-act="msellask">Vendre…</button><button class="btn violet" data-act="m2pet">🐾 En faire un compagnon…</button></div></div>`;
       if (relAsk) {
         const home = WORLDS[mountHome(sm.type)].name;
         h += __tt`<div class="item" style="background:#fff7d6;border-width:3px"><b>Relâcher ${MOUNTS[sm.type].name} ?</b>`;
@@ -12932,7 +12933,7 @@ function renderPanel() {
     <div class="item"><b>🎣 Pêche</b><small>Achète une canne à pêche à la forge (outils, 60 $). Prends-la en main, mets-toi au bord de l’eau, vise l’eau et attaque pour lancer ta ligne. Ne bouge plus. Quand ça mord, une barre apparaît : appuie quand le trait est dans la zone verte (jaune = poisson parfait). 48 poissons (commun, rare, épique, légendaire, et parfois doré ✨) : chaque univers a les siens. Menu → Poissons (ou /poissons) : ta collection, vendre au marchand, ou cuisiner sur l’île Base ou une île principale pour un bonus de 5 minutes.</small></div>
     <div class="item"><b>🎯 Défis du jour</b><small>Menu → Défis du jour (ou /defis). Trois défis par jour, les mêmes pour tous et adaptés à ton niveau (monstres, minerais, arbres, câlins, mini-jeux, trésors, mini-boss, carnet). Ils changent à minuit. Réussis-en au moins un chaque jour pour faire avancer ta série : le 7e jour, grand coffre avec 25 000 $, une arme parfaite et plus de monstres dorés pendant 1 heure.</small></div>
     <div class="item"><b>📖 Carnet de chasse</b><small>Aide → Voir les monstres (ou /monstres). Un monstre jamais vaincu est une silhouette « ??? » avec un indice sur son monde ; bats-le pour découvrir sa carte. Les monstres trouvés sont en haut. Étoiles à 10, 50 et 200 victoires : +5, +10, +15 % de dégâts contre lui. Découvre tous les monstres d’un univers pour gagner de l’argent et un titre que les autres voient en multijoueur.</small></div>
-    <div class="item"><b>✨ Monstres dorés</b><small>Très rares : un monstre peut devenir doré et brillant (au même moment pour toute la session multijoueur). Il a deux fois plus de vie et s’enfuit au bout de 2 minutes. Bats-le pour beaucoup d’argent, des potions, des minerais et une carte dorée dans le carnet, ou fais-lui un câlin pour une monture dorée. Les admins peuvent aussi faire apparaître n’importe lequel des 236 monstres en doré (boss compris), des animaux dorés paisibles et des œufs posés par terre (panneau Apparition ou /spawn).</small></div>
+    <div class="item"><b>✨ Monstres dorés</b><small>Très rares : un monstre peut devenir doré et brillant (au même moment pour toute la session multijoueur). Il a deux fois plus de vie et s’enfuit au bout de 2 minutes. Bats-le pour beaucoup d’argent, des potions, des minerais et une carte dorée dans le carnet, ou fais-lui un câlin pour une monture dorée. Les admins peuvent aussi faire apparaître n’importe lequel des 236 monstres en doré (boss compris), des animaux dorés paisibles et des œufs posés par terre (panneau Apparition ou /spawn). Les monstres dorés qui attaquent, apparus grâce à un admin, restent dorés jusqu’à ce qu’on les batte ou qu’on les apprivoise, et donnent alors une monture dorée.</small></div>
     <div class="item"><b>Montures</b><small>Tous les monstres s’apprivoisent avec un câlin (même les boss, les mini-boss, les gardiens de la tour et, sous l’eau, les requins, méduses, raies, tortues, crabes, pieuvres et bancs de poissons) : approchez-vous, appuyez sur E (ou Action) et ne bougez plus pendant 1,6 s. Un coup reçu interrompt le câlin. Il faut d’abord avoir <b>vaincu ce monstre au moins une fois</b> (il est alors dans ton carnet de chasse) ; sinon un cadenas 🔒 s’affiche. C’est vrai aussi pour les animaux « paisibles ».</small></div>
     <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => __tt`${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés, atteint le niveau 200 et a vaincu 10 fois le Roi Titan. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
     h += HELP_EXTRA.join(''); /* 2.177 : les cartes d'aide des modules (elles n'étaient jamais affichées) */
@@ -13249,7 +13250,7 @@ function goldReward(e) {
 function goldCheck() {
   if (!running || !S || !W || W.arena || W.tower || voyage) return; const slot = Math.floor(srvNow() / GOLD.ms);
   for (const e of enemies) {
-    if (e.gold != null && e.gold !== slot) goldEnd(e, true); // 2 minutes passées : il s'enfuit (redevient normal)
+    if (e.gold != null && e.gold !== slot && !e.goldAdm) goldEnd(e, true); // 2 minutes passées : il s'enfuit (redevient normal) — sauf ceux qu'un admin a fait apparaître (2.179)
     if (e.gold != null || !goldOk(e) || e.goldTried === slot) continue;
     e.goldTried = slot; if (goldRoll(e, slot)) goldStart(e, slot);
   }
