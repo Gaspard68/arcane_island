@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.188.0](https://github.com/Gaspard68/arcane_island/compare/v2.187.0...v2.188.0) (2026-12-18)
+
+### Nouveautés
+
+* le bouton d'auto-clic passe au-dessus des autres interactions, et dans les arènes PvP l'auto-clic dure 1 minute, une fois par combat (prêt dès la sortie de l'arène) ([ddaf5fe](https://github.com/Gaspard68/arcane_island/commit/ddaf5fe16461862cdad4761af23d37334490a356))
+
+### Technique
+
+* traduction anglaise de la note de version ([84ea190](https://github.com/Gaspard68/arcane_island/commit/84ea1904ac843735114352a6a801606b4b258350))
+
 ## [2.187.0](https://github.com/Gaspard68/arcane_island/compare/v2.186.0...v2.187.0) (2026-12-18)
 
 ### Nouveautés
