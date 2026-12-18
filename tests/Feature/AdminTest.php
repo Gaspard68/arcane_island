@@ -44,7 +44,7 @@ class AdminTest extends TestCase
         $this->as($bob)->putJson('/api/save', ['save' => ['level' => 12, 'gold' => 500, 'weapons' => ['epee', 'arc']], 'saved_at' => 10])->assertOk();
         $this->as($bob)->getJson('/api/admin/user/Gaspard')->assertStatus(403); // pas admin
         $r = $this->as($g)->getJson('/api/admin/user/bob')->assertOk()
-            ->assertJsonPath('user.pseudo', 'Bob')->assertJsonPath('user.save.level', 12)->assertJsonPath('user.save.weapons', 2)->assertJsonPath('user.admin', false);
+            ->assertJsonPath('user.pseudo', 'Bob')->assertJsonPath('user.save.level', 12)->assertJsonPath('user.save.weapons', 2)->assertJsonPath('user.save.data.level', 12)->assertJsonPath('user.admin', false);
         $this->assertStringNotContainsString('secret1', $r->getContent());
         $this->assertArrayNotHasKey('password', $r->json('user'));
         $this->as($g)->getJson('/api/admin/user/Personne')->assertStatus(404);

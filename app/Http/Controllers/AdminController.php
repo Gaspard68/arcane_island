@@ -108,6 +108,7 @@ class AdminController extends Controller
                 'outfits' => is_array($s['outfits'] ?? null) ? count($s['outfits']) : 0,
                 'boss_kills' => $s['bossKills'] ?? 0,
                 'saved_at' => $save->saved_at,
+                'data' => $s, // 2.183 : toute la partie, pour la fiche Infos des admins (banque, compagnons, montures, objets…)
             ],
         ]]);
     }

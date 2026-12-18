@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=862c6a664a"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=baa95d2f21"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10535,6 +10535,48 @@ function admFormsHtml() { /* 2.182 : les formulaires Offrir (animal, tenue, arme
   }
   return h;
 }
+/* 2.183 : fiche Infos : toute la partie du joueur (banque, montures, compagnons, armes, objets, touches…) */
+function admFullHtml(D) {
+  const n = x => fmt(Math.floor(+x || 0)), row = 'border-top:1px dashed #d8d2f0;padding:4px 0';
+  const L = (k, val) => `<div style="display:flex;justify-content:space-between;gap:10px;${row}"><small>${k}</small><b style="text-align:right">${val}</b></div>`;
+  const card = (title, body, open) => `<details class="item" style="gap:4px"${open ? ' open' : ''}><summary style="cursor:pointer;font-weight:800">${title}</summary>${body}</details>`;
+  const extra = (o, skip) => { const x = Object.entries(o || {}).filter(([k, v]) => !skip.includes(k) && v !== null && typeof v !== 'object').map(([k, v]) => `${esc(k)} : ${esc(String(v))}`).join(' · '); return x ? ' · ' + x : ''; };
+  const list = o => Array.isArray(o) ? o : o && typeof o === 'object' ? Object.values(o) : [];
+  const bank = D.banque || {};
+  let h = card(__t('💰 Argent et banque'), L(__t('Argent sur lui'), fmtG(D.gold || 0) + ' $') + L(__t('Compte en banque'), fmtG(bank.solde || 0) + ' $') + L(__t('Total'), fmtG((+D.gold || 0) + (+bank.solde || 0)) + ' $') + L(__t('Force'), n(D.power)) + L(__t('Niveau'), n(D.level || 1)) + L(__t('Expérience'), n(D.xp)) + (D.title ? L(__t('Titre'), esc(String(D.title))) : ''), true);
+  /* montures : ses boîtes, le Sanctuaire et le coffre de la Base */
+  const mRow = (m, where) => { const M = MOUNTS[m.type] || {}; return `<div style="${row}"><b>${m.gold ? '✨ ' : ''}${esc(m.nick || m.name || M.name || m.type)}</b>${D.selMount === m.uid ? ' <small style="color:#1f8a4c">(choisie)</small>' : ''} <small>· ${esc(where)}${M.fly ? ' · vole' : ''}${m.lvl ? __tt` · niveau ${n(m.lvl)}` : ''}${extra(m, ['uid', 'type', 'gold', 'nick', 'name', 'lvl'])}</small></div>`; };
+  const ml = [];
+  list(D.boxes).forEach((b, bi) => list(b).forEach(m => { if (m && typeof m === 'object') ml.push(mRow(m, __tt`boîte ${bi + 1}`)); }));
+  list(D.sanct).forEach(m => { if (m && typeof m === 'object') ml.push(mRow(m, __t('Sanctuaire'))); });
+  list(D.chestMounts).forEach(m => { if (m && typeof m === 'object') ml.push(mRow(m, __t('coffre de la Base'))); });
+  h += card(__tt`🐴 Montures (${ml.length})`, ml.join('') || __t('<small>Aucune monture.</small>'));
+  /* compagnons */
+  const on = Array.isArray(D.petsOn) ? D.petsOn : D.petOn != null ? [D.petOn] : [], pets = list(D.pets).filter(p => p && typeof p === 'object');
+  h += card(__tt`🐾 Compagnons (${pets.length})`, pets.map(pt => __tt`<div style="${row}"><b>${pt.gold ? '✨ ' : ''}${esc(pt.name || pt.u || '?')}</b>${on.includes(pt.uid) ? __t(' <small style="color:#1f8a4c">(le suit)</small>') : ''} <small>· niveau ${n(pt.lvl || 1)} · ${n(pt.xp)} exp.${extra(pt, ['uid', 'u', 'gold', 'name', 'lvl', 'xp'])}</small></div>`).join('') || __t('<small>Aucun compagnon.</small>'));
+  /* armes : sur lui et au coffre, avec leurs niveaux */
+  const lv = st => Object.entries(st || {}).filter(([k, c]) => !isNaN(+k) && +c > 0).sort((a, b) => b[0] - a[0]).map(([k, c]) => `niv ${k}${+c > 1 ? ' × ' + c : ''}`).join(', ');
+  const wName = id => WEAPONS[id] ? WEAPONS[id].name : id;
+  const ws = list(D.weapons), ch = D.chest && typeof D.chest === 'object' ? Object.keys(D.chest) : [];
+  h += card(__tt`🗡️ Armes (${ws.length} sur lui, ${ch.length} au coffre)`, (ws.map(id => `<div style="${row}"><b>${esc(wName(id))}</b> <small>${lv((D.wstock || {})[id])}${(D.enchants || {})[id] ? ' · ✨ ' + esc(JSON.stringify(D.enchants[id])) : ''}</small></div>`).join('') + (ch.length ? __t('<b style="display:block;margin-top:6px">Au coffre</b>') + ch.map(id => `<div style="${row}"><b>${esc(wName(id))}</b> <small>${lv(D.chest[id])}</small></div>`).join('') : '')) || __t('<small>Aucune arme.</small>'));
+  /* objets, ressources, minerais, potions spéciales, œufs */
+  const bag = (o, name) => Object.entries(o || {}).filter(([, c]) => typeof c === 'number' && c > 0).map(([k, c]) => L(esc(name(k)), n(c))).join('');
+  const objs = bag(D.inv, k => k === 'potion' ? __t('Potions de soin') : k) + bag(D.res, k => resName(k)) + bag(D.ores, k => ORES[k] ? ORES[k].name : k) + bag(D.elixirs, k => typeof ELIXIRS !== 'undefined' && ELIXIRS[k] ? ELIXIRS[k].name : k) + (list(D.eggs).length ? L(__t('Œufs'), n(list(D.eggs).length)) : '');
+  h += card(__t('🎒 Objets, ressources et minerais'), objs || '<small>Rien.</small>');
+  /* tenues */
+  const outs = D.outfits && typeof D.outfits === 'object' ? Object.keys(D.outfits).filter(k => D.outfits[k]) : [];
+  h += card(__tt`👕 Tenues (${outs.length})`, (D.outfit ? L(__t('Portée'), esc(OUTFITS[D.outfit] ? OUTFITS[D.outfit].name : D.outfit)) : '') + `<small>${outs.map(k => esc(OUTFITS[k] ? OUTFITS[k].name : k)).join(' · ') || __t('Aucune tenue achetée.')}</small>`);
+  h += card(__t('⌨️ Touches du jeu'), admKeysHtml());
+  /* tout le reste, tel quel : chaque donnée de sa partie */
+  h += card(__tt`🗂️ Toutes les données de sa partie (${Object.keys(D).length})`, __t('<small>Chaque donnée sauvegardée, telle quelle. Touche une ligne pour l’ouvrir.</small>') + Object.keys(D).sort().map(k => { const j = JSON.stringify(D[k], null, 1) || 'null';
+    return j.length > 80 ? __tt`<details style="${row}"><summary style="cursor:pointer"><code>${esc(k)}</code> <small>(${j.length} caractères)</small></summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:260px;overflow:auto;margin:4px 0">${esc(j)}</pre></details>` : `<div style="${row};word-break:break-all"><code>${esc(k)}</code> <small>${esc(j)}</small></div>`; }).join(''));
+  return h;
+}
+/* 2.183 : quelle touche fait quoi (les touches sont les mêmes pour tous les joueurs) */
+function admKeysHtml() {
+  const K = [[__t('Z Q S D / W A S D / flèches'), __t('se déplacer')], [__t('Souris'), 'viser'], [__t('Clic gauche ou X'), 'attaquer'], [__t('Espace ou Maj'), __t('sauter, grimper sur les rochers')], ['1 à 5', __t('changer d’arme')], ['E', __t('parler, interagir, câlin pour apprivoiser, creuser')], ['R', __t('monter ou descendre de sa monture (ou fermer la fenêtre)')], ['G', __t('attaque spéciale (monture ou arme ★)')], ['F', 'voler'], ['H', __t('boire une potion')], ['K', 'roulade'], ['O', 'parade'], ['L', __t('sort combiné')], ['T', 'transformation (Goku, Vegeta)'], ['V', __t('vue à la 1re personne')], ['0', __t('roue des emotes')], ['M', __t('couper le son')], [__t('Entrée'), 'chat'], ['I', 'sac'], ['J', __t('quêtes')], ['B', __t('écurie')], ['C', 'commandes'], ['P', 'multijoueur'], [__t('Molette'), 'zoom'], [__t('Échap'), __t('fermer la fenêtre')]];
+  return __t('<small>Les touches sont les mêmes pour tous les joueurs (on ne peut pas les changer). Sur mobile : joystick à gauche et boutons à l’écran (Attaque, Saut, Action, Monture, Potion, Spécial, Parade, Roulade…).</small>') + K.map(([k, d]) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><kbd style="font-weight:800">${k}</kbd><small style="text-align:right">${d}</small></div>`).join('');
+}
 /* 2.182 : bouton Infos du tableau des comptes : une fiche avec les infos du compte et, en dessous, toutes les commandes utilisables sur ce joueur */
 async function admInfoLoad(p) {
   if (ADM.info !== p) ADM.infoData = null;
@@ -10559,6 +10601,7 @@ function admInfoHtml() {
   h += s ? __t('<div class="item" style="gap:2px"><b>🎮 Sa partie</b>') + L(__t('Niveau'), fmt(s.level || 1)) + L(__t('Argent'), fmtG(s.gold || 0) + ' $') + L(__t('Force'), fmt(s.power || 0)) + L('VIP', s.vip ? 'oui' : 'non') + L(__t('Île'), esc(wn(s.world)))
       + L(__t('Armes sur lui'), fmt(s.weapons || 0)) + L(__t('Armes au coffre'), fmt(s.chest || 0)) + L(__t('Montures'), fmt(s.mounts || 0)) + L(__t('Au Sanctuaire'), fmt(s.sanct || 0)) + L(__t('Tenues'), fmt(s.outfits || 0)) + L(__t('Roi Titan vaincu'), `${fmt(s.boss_kills || 0)} fois`) + L(__t('Partie sauvegardée le'), s.saved_at ? fmtDate(s.saved_at) : '?') + '</div>'
     : __t('<div class="item"><small>Aucune partie sauvegardée.</small></div>');
+  if (s && s.data) h += admFullHtml(s.data); /* 2.183 : toute la partie du joueur */
   const me = U.pseudo === account, canOwn = IS_OWNER && !U.root && !me && (IS_ROOT || !U.king), pa = ` data-p="${esc(U.pseudo)}"`;
   const B = (act, label, cls, extra) => `<button class="btn ${cls || 'alt'}" data-act="${act}"${pa}${extra || ''}>${label}</button>`;
   const grp = (title, btns) => { const l = btns.filter(Boolean); return l.length ? `<div class="item" style="gap:6px"><b>${title}</b><div class="row" style="gap:6px;flex-wrap:wrap">${l.join('')}</div></div>` : ''; };
@@ -42435,7 +42478,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.'),
       __t('Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.'),
       __t('/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.'),
-      __t('/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent, force, armes, montures…) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…')
+      __t('/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent et compte en banque, force, montures et compagnons avec leur nom et leur niveau, armes, objets, tenues, touches du jeu, et toutes les données de sa partie) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…')
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
     list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
