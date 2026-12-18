@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.179.5](https://github.com/Gaspard68/arcane_island/compare/v2.179.4...v2.179.5) (2026-12-18)
+
+### Corrections
+
+* le Dragon Ancien doré reste doré quand on monte dessus, pendant les voyages en vol et pour les autres joueurs ([3773ed6](https://github.com/Gaspard68/arcane_island/commit/3773ed60c99da4482917bb7b0f9d0cc0f562d69b))
+
+### Technique
+
+* traduction anglaise de la note de version ([13ca7e0](https://github.com/Gaspard68/arcane_island/commit/13ca7e010c8394013f3c9eef2f40e86801706416))
+
 ## [2.179.4](https://github.com/Gaspard68/arcane_island/compare/v2.179.3...v2.179.4) (2026-12-18)
 
 ### Corrections
