@@ -51,8 +51,13 @@
     let txt = '', bg = '';
     if (on && inArena() && !A().adm && !adm()) { const al = arLeft(); if (al > 0) { txt = `⚡ Auto-clic arène ${mmss(al)} · arrêter`; bg = '#7ee0a1'; } else if (fight()) { if (A().arRound === roundId()) { txt = '⚡ Auto-clic déjà utilisé dans ce combat'; bg = '#e4e7f3'; } else { txt = '⚡ Auto-clic (1 min, arène)'; bg = '#ffc933'; } } }
     else if (on) { const l = left(), w = wait(); if (l > 0) { txt = A().adm ? '⚡ Auto-clic à volonté · arrêter' : `⚡ Auto-clic ${mmss(l)} · arrêter`; bg = '#7ee0a1'; } else if (w > 0 && !adm()) { txt = `⏳ Auto-clic dans ${mmss(w)}`; bg = '#e4e7f3'; } else { txt = adm() ? '⚡ Auto-clic (à volonté)' : '⚡ Auto-clic (10 min)'; bg = '#ffc933'; } }
-    const key = txt + bg; if (key === last) return; last = key;
-    el.style.display = txt ? '' : 'none'; el.textContent = txt; el.style.background = bg;
+    /* 2.190 : barre de temps : le bouton se vide pendant l’auto-clic et se remplit pendant la recharge */
+    let pct = 100;
+    if (on && txt) { if (inArena() && !A().adm && !adm()) { const al = arLeft(); pct = al > 0 ? al / AR_DUR * 100 : 100; } else if (!A().adm) { const l = left(), w = wait(); pct = l > 0 ? l / DUR * 100 : w > 0 && !adm() ? 100 - w / CD * 100 : 100; } }
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    const key = txt + bg + pct; if (key === last) return; last = key;
+    const done = bg === '#e4e7f3' ? '#9fd0ff' : bg;
+    el.style.display = txt ? '' : 'none'; el.textContent = txt; el.style.background = pct >= 100 ? done : `linear-gradient(90deg, ${done} ${pct}%, #f3f1fb ${pct}%)`;
     el.setAttribute('aria-label', txt);
   }
   /* toujours au-dessus des autres boutons d’interaction (apprivoiser, carte de visite, monter, pêche…) */
@@ -84,12 +89,14 @@
     tk -= dt; if (tk <= 0) { tk = 0.5; chip(); if (!ia && A().until && left() <= 0 && A().endSaid !== A().until) { A().endSaid = A().until; log(`Auto-clic terminé. Il se recharge : prêt dans ${mmss(wait())} (heure réelle).`, '#ffc933'); } }
   });
 
+  /* 2.190 : touche N pour lancer ou arrêter l’auto-clic */
+  HOOK.key.push(k => { if (k !== 'n' || !S || !S.vip) return false; start(); return true; });
   CMDS['/autoclic'] = () => start();
   CMDS['/autoclick'] = CMDS['/autoclic'];
   CMDS['/autoclicstop'] = () => { if (left() > 0) stop(); };
 
-  HELP_EXTRA.push('<div class="item"><b>⚡ Auto-clic (VIP, /autoclic)</b><small>Avec le VIP activé, tape /autoclic (ou touche le bouton ⚡ au-dessus de la barre d’armes) : pendant 10 minutes, ton personnage attaque tout seul, comme si tu restais appuyé sur l’attaque. Ensuite, il faut attendre 30 minutes (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter avant la fin : la recharge commence alors tout de suite. Les admins qui ont le VIP l’utilisent à volonté : sans limite de temps et sans recharge. Dans les arènes PvP, c’est 1 minute, une seule fois par combat (les admins VIP gardent l’auto-clic à volonté) ; en sortant de l’arène, l’auto-clic de 10 minutes est prêt tout de suite.</small></div>');
-  AIDE_EXTRA.push('⚡ /autoclic (VIP) : attaquer tout seul pendant 10 minutes, puis 30 minutes de recharge (heure réelle) ; dans les arènes PvP : 1 minute, une fois par combat');
+  HELP_EXTRA.push('<div class="item"><b>⚡ Auto-clic (VIP, /autoclic)</b><small>Avec le VIP activé, appuie sur N, tape /autoclic ou touche le bouton ⚡ : pendant 10 minutes, ton personnage attaque tout seul et se tourne vers le monstre le plus proche. Le bouton ⚡ se vide pendant l’auto-clic et se remplit pendant la recharge. Ensuite, il faut attendre 30 minutes (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter avant la fin : la recharge commence alors tout de suite. Les admins qui ont le VIP l’utilisent à volonté : sans limite de temps et sans recharge. Dans les arènes PvP, c’est 1 minute, une seule fois par combat (les admins VIP gardent l’auto-clic à volonté) ; en sortant de l’arène, l’auto-clic de 10 minutes est prêt tout de suite.</small></div>');
+  AIDE_EXTRA.push('⚡ /autoclic ou touche N (VIP) : attaquer tout seul pendant 10 minutes, puis 30 minutes de recharge (heure réelle) ; dans les arènes PvP : 1 minute, une fois par combat');
   ACT_INFO['/autoclic'] = ['combat', '⚡ Auto-clic (VIP)', 'Ton personnage attaque tout seul pendant 10 minutes. Ensuite, 30 minutes de recharge (heure réelle).'];
-  CMD_EXTRA.push(['Auto-clic VIP : attaquer tout seul 10 min (recharge 30 min)', '/autoclic', false]);
+  CMD_EXTRA.push(['Auto-clic VIP (touche N) : attaquer tout seul 10 min (recharge 30 min)', '/autoclic', false]);
 })();
