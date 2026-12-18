@@ -1,7 +1,8 @@
-/* ===== 2.180 : monter à deux sur les grandes montures (/monte, /accepte ou /derriere, /descends) =====
-   Le propriétaire, assis sur une grande monture (taille 1,3 et plus, ou le Dragon Ancien), tape /monte : le joueur le plus proche
-   (ou celui qu'il nomme : /monte pseudo) reçoit l'invitation. S'il tape /accepte (ou /derriere), il s'assoit derrière lui et se laisse porter.
-   Pas de serveur : l'invitation passe par le canal des effets multijoueur (mpFx / mpFxIn, k = 'b102_ask', 'b102_go', 'b102_off').
+/* ===== 2.180 : monter à deux sur les grandes montures (bouton « Monter » de la carte de visite, /monte, /descends) =====
+   Le joueur qui veut monter s'approche d'un joueur assis sur une grande monture (taille 1,3 et plus, ou le Dragon Ancien),
+   ouvre sa carte de visite (E) et clique sur « Monter » (ou tape /monter pseudo). Le propriétaire de la monture tape /monte pour le laisser monter :
+   il s'assoit derrière lui et se laisse porter.
+   Pas de serveur : l'invitation passe par le canal des effets multijoueur (mpFx / mpFxIn, k = 'b102_ask' (je demande), 'b102_go' (oui), 'b102_off' (on descend)).
    Les autres joueurs voient le passager assis grâce à l'état multijoueur (MP_STATE) : « m2p » = le passager du propriétaire, « m2d » = le propriétaire du passager.
    Le passager suit aussi le propriétaire quand il s'envole vers une autre île (comme « Aller voir » dans Multijoueur). */
 (() => {
@@ -17,9 +18,8 @@
   const backOf = type => type === 'dragon_ancien' ? 1.3 : Math.max(0.6, Math.min(1.4, 0.5 * ((ENEMIES[type] && ENEMIES[type].size) || 1)));
   const myBig = () => player.riding && mountObj && isBig(mountObj.type);
   const pseudoOf = id => { const R = MP.remotes && MP.remotes.get(id); return (R && R.p && R.p.pseudo) || ((MP.players || []).find(p => +p.id === +id) || {}).pseudo || '?'; };
-  const mName = type => (MOUNTS[type] && MOUNTS[type].name) || 'monture';
-  /* Q.sent : mon invitation · Q.pass : mon passager (je suis le propriétaire) · Q.inv : l'invitation reçue · Q.ride : je suis assis derrière quelqu'un */
-  const Q = {sent: null, pass: null, passMiss: 0, inv: null, ride: null, test: null};
+  /* Q.sent : ma demande pour monter · Q.reqs : les demandes reçues (je suis le propriétaire) · Q.pass : mon passager · Q.ride : je suis assis derrière quelqu'un */
+  const Q = {sent: null, pass: null, passMiss: 0, reqs: [], ride: null, test: null};
 
   /* jambes de chaque côté de la monture, mains vers celui de devant */
   const sitPose = (h, attacking) => {
@@ -34,20 +34,34 @@
     return L.sort((a, b) => a.d - b.d);
   };
 
-  /* ----- le propriétaire : /monte ----- */
-  function invite(rest) {
+  /* ----- le passager : bouton « Monter » de la carte de visite (ou /monter pseudo) → il demande ----- */
+  /* le joueur assis sur une grande monture, tout près (pour le bouton de la carte de visite) */
+  const riderNear = pseudo => { const nm = String(pseudo || '').trim().toLowerCase(); return near().find(x => (!nm || String(x.pseudo).toLowerCase() === nm) && x.R.p.mt && isBig(x.R.p.mt)); };
+  function request(pseudo) {
+    if (!mpOn()) { toast('Il faut jouer en multijoueur (avec d’autres joueurs) pour monter à deux', '#ff9a8b'); return; }
+    if (Q.ride) { toast('Tu es déjà assis derrière quelqu’un : tape /descends d’abord', '#ff9a8b'); return; }
+    const tg = riderNear(pseudo);
+    if (!tg) { toast(pseudo ? `${pseudo} n’est pas sur une grande monture à côté de toi (${REACH} m)` : `Approche-toi d’un joueur assis sur une grande monture (${REACH} m)`, '#ff9a8b'); return; }
+    Q.sent = {id: tg.id, at: performance.now()};
+    mpFx({k: 'b102_ask', to: tg.id});
+    toast(`🐉 Tu demandes à ${tg.pseudo} de monter derrière lui… (il doit taper /monte)`, '#c9bfff'); sfx('click', 0.1);
+  }
+  /* ----- le propriétaire : /monte accepte la demande ----- */
+  function allow(rest) {
     const arg = String(rest || '').trim();
     if (/^(stop|non|descends?)$/i.test(arg)) { dropPassenger(true); return; }
     if (!mpOn()) { toast('Il faut jouer en multijoueur (avec d’autres joueurs) pour monter à deux', '#ff9a8b'); return; }
-    if (Q.ride) { toast('Tu es déjà assis derrière quelqu’un : tape /descends d’abord', '#ff9a8b'); return; }
     if (!myBig()) { toast(`Monte d’abord sur une grande monture. Grandes montures : ${bigNames().join(', ')}`, '#ff9a8b'); return; }
     if (Q.pass) { toast(`${pseudoOf(Q.pass)} est déjà assis derrière toi. Tape /monte stop pour le faire descendre`, '#ffc933'); return; }
-    const L = near(), nm = arg.toLowerCase();
-    const tg = nm ? L.find(x => String(x.pseudo).toLowerCase() === nm) : L[0];
-    if (!tg) { toast(nm ? `${arg} n’est pas assez près de toi (${REACH} m)` : `Personne n’est assez près de toi : approche-toi d’un joueur (${REACH} m)`, '#ff9a8b'); return; }
-    Q.sent = {id: tg.id, at: performance.now()};
-    mpFx({k: 'b102_ask', to: tg.id, e: mountObj.type});
-    toast(`🐉 Tu proposes à ${tg.pseudo} de monter derrière toi… (il doit taper /accepte)`, '#c9bfff'); sfx('click', 0.1);
+    const nm = arg.toLowerCase();
+    Q.reqs = Q.reqs.filter(v => performance.now() - v.at < WAIT && MP.remotes.has(v.id));
+    const v = nm ? Q.reqs.find(x => String(x.pseudo).toLowerCase() === nm) : Q.reqs[Q.reqs.length - 1];
+    if (!v) { toast(nm ? `${arg} ne t’a pas demandé à monter` : 'Personne ne demande à monter : le joueur doit s’approcher et cliquer sur « Monter » dans ta carte de visite', '#ff9a8b'); return; }
+    const R = MP.remotes.get(v.id); Q.reqs = Q.reqs.filter(x => x !== v);
+    if (!R || Math.hypot(R.x - player.pos.x, R.z - player.pos.z) > REACH + 4) { toast(`${v.pseudo} est trop loin maintenant`, '#ff9a8b'); return; }
+    Q.pass = v.id; Q.passMiss = 0;
+    mpFx({k: 'b102_go', to: v.id, e: mountObj.type});
+    log(`🐉 ${v.pseudo} s’assoit derrière toi ! Tu conduis. (/monte stop pour le faire descendre)`, '#c9bfff'); sfx('mount', 0.3);
   }
   function dropPassenger(say) {
     if (!Q.pass) { if (say) toast('Personne n’est assis derrière toi', '#ff9a8b'); return; }
@@ -55,20 +69,14 @@
     mpFx({k: 'b102_off', to: id});
     if (say) toast(`${pseudoOf(id)} descend de ta monture`, '#c9bfff');
   }
-
-  /* ----- le passager : /accepte ou /derriere ----- */
-  function accept() {
-    const v = Q.inv; Q.inv = null;
-    if (!v || performance.now() - v.at > WAIT) { toast('Personne ne t’a proposé de monter derrière lui (ou c’était il y a trop longtemps)', '#ff9a8b'); return; }
-    const R = MP.remotes.get(v.id);
-    if (!R || Math.hypot(R.x - player.pos.x, R.z - player.pos.z) > REACH + 4) { toast(`${v.pseudo} est trop loin maintenant`, '#ff9a8b'); return; }
+  /* le passager s'assoit quand le propriétaire a dit oui */
+  function sit(id, pseudo) {
     if (Q.pass) dropPassenger(false);
     if (player.riding) setRiding(false);
     if (player.soar) soarSet(false);
     player.emote = null;
-    Q.ride = {owner: v.id, pseudo: v.pseudo, at: performance.now(), miss: 0, tr: false};
-    mpFx({k: 'b102_go', to: v.id});
-    log(`🐉 Tu montes derrière ${v.pseudo} ! Il conduit. Saute ou tape /descends pour descendre.`, '#c9bfff'); sfx('mount', 0.3);
+    Q.ride = {owner: id, pseudo, at: performance.now(), miss: 0, tr: false};
+    log(`🐉 Tu montes derrière ${pseudo} ! Il conduit. Saute ou tape /descends pour descendre.`, '#c9bfff'); sfx('mount', 0.3);
   }
   function leave(msg, quiet) {
     const r = Q.ride; if (!r) return; Q.ride = null;
@@ -162,14 +170,12 @@
         if (d.to !== MP.me) return;
         const ps = (R.p && R.p.pseudo) || '?';
         if (d.k === 'b102_ask') {
-          if (!isBig(d.e)) return;
-          Q.inv = {id, pseudo: ps, type: d.e, at: performance.now()};
-          toast(`🐉 ${ps} te propose de monter derrière lui sur sa monture (${mName(d.e)}) ! Tape /accepte`, '#ffc933'); sfx('item', 0.2);
+          Q.reqs = Q.reqs.filter(v => v.id !== id && performance.now() - v.at < WAIT).concat([{id, pseudo: ps, at: performance.now()}]);
+          toast(myBig() ? `🐉 ${ps} veut monter derrière toi ! Tape /monte pour le laisser monter` : `🐉 ${ps} veut monter derrière toi : monte sur une grande monture puis tape /monte`, '#ffc933'); sfx('item', 0.2);
         } else if (d.k === 'b102_go') {
-          if (Q.sent && Q.sent.id === id && performance.now() - Q.sent.at < WAIT + 5000 && myBig()) {
-            Q.sent = null; Q.pass = id; Q.passMiss = 0;
-            log(`🐉 ${ps} s’assoit derrière toi ! Tu conduis. (/monte stop pour le faire descendre)`, '#c9bfff'); sfx('mount', 0.3);
-          } else mpFx({k: 'b102_off', to: id}); /* trop tard ou je suis descendu : il ne reste pas assis */
+          const R2 = MP.remotes.get(id);
+          if (Q.sent && Q.sent.id === id && performance.now() - Q.sent.at < WAIT + 5000 && !Q.ride && R2 && Math.hypot(R2.x - player.pos.x, R2.z - player.pos.z) <= REACH + 4) { Q.sent = null; sit(id, ps); }
+          else mpFx({k: 'b102_off', to: id}); /* trop tard ou trop loin : je ne monte pas */
         } else if (Q.pass === id) { Q.pass = null; Q.passMiss = 0; toast(`${ps} est descendu de ta monture`, '#c9bfff'); }
         else if (Q.ride && Q.ride.owner === id) leave(`${ps} t’a fait descendre de sa monture`, true);
         return;
@@ -178,12 +184,12 @@
     };
   }
 
-  CMDS['/monte'] = rest => invite(rest);
-  CMDS['/derriere'] = () => accept();
+  CMDS['/monte'] = rest => allow(rest);
+  CMDS['/monter'] = rest => request(rest);
   CMDS['/descends'] = () => { if (Q.ride) leave(`Tu descends de la monture de ${Q.ride.pseudo}`); else if (Q.pass) dropPassenger(true); else toast('Tu n’es assis derrière personne', '#ff9a8b'); };
-  /* /accepte sert aussi aux emotes à deux : une invitation à monter, récente, passe en premier */
-  const accept0 = CMDS['/accepte'];
-  CMDS['/accepte'] = rest => { if (Q.inv && performance.now() - Q.inv.at < WAIT) accept(); else if (accept0) accept0(rest); else accept(); };
+  /* le bouton « Monter », en haut de la carte de visite d'un joueur assis sur une grande monture */
+  (window.B068_TOP = window.B068_TOP || []).push(c => c && !c.me && riderNear(c.pseudo) ? `<button class="btn green" data-act="b102_req" data-k="${esc(c.pseudo)}" style="width:100%;font-size:17px;margin-bottom:6px">` + '🐉 Monter' + '</button>' : '');
+  ACTS.b102_req = b => { closePanel(); request(b.dataset.k); };
   CMDS['/montetest'] = () => {
     if (!admin()) return;
     if (Q.test) { if (Q.test.g.parent) Q.test.g.parent.remove(Q.test.g); Q.test = null; log('Admin : passager de test retiré.', '#c9bfff'); return; }
@@ -192,9 +198,9 @@
     Q.test = {g, h}; testFrame(); log('Admin : un passager de test est assis derrière toi (/montetest pour le retirer).', '#c9bfff');
   };
 
-  ACT_INFO['/monte'] = ['joueurs', '🐉 Monter à deux', 'Sur une grande monture, tape /monte : le joueur le plus proche peut s’asseoir derrière toi avec /accepte.'];
-  HELP_EXTRA.push('<div class="item"><b>🐉 Monter à deux</b><small>Sur une grande monture (Dragon, Griffon, Wyverne, Phénix, Raie, Requin, Pieuvre, Sphinx, Chameau, golems, Ent, Colosse, Titan, Dragon Ancien…), tape /monte (ou /monte pseudo) : le joueur le plus proche reçoit l’invitation. S’il tape /accepte (ou /derriere), il s’assoit derrière toi et tu l’emmènes partout, même en volant vers une autre île. Seul le propriétaire de la monture peut inviter. Pour descendre : sauter ou /descends. /monte stop fait descendre ton passager.</small></div>');
-  AIDE_EXTRA.push('🐉 Monter à deux (/monte, /accepte ou /derriere, /descends, /monte stop) : emmène un joueur derrière toi sur ta grande monture');
+  ACT_INFO['/monte'] = ['joueurs', '🐉 Monter à deux', 'Approche-toi d’un joueur sur une grande monture, ouvre sa carte de visite (E) et clique sur « Monter ». Il tape /monte pour te laisser monter derrière lui.'];
+  HELP_EXTRA.push('<div class="item"><b>🐉 Monter à deux</b><small>On peut s’asseoir à deux sur une grande monture (Dragon, Griffon, Wyverne, Phénix, Raie, Requin, Pieuvre, Sphinx, Chameau, golems, Ent, Colosse, Titan, Dragon Ancien…). Celui qui veut monter s’approche du joueur sur sa monture, ouvre sa carte de visite (E) et clique sur « 🐉 Monter » (ou tape /monter pseudo). Le propriétaire de la monture tape alors /monte pour le laisser monter : il s’assoit derrière lui et part avec lui partout, même en volant vers une autre île. Pour descendre : sauter ou /descends. /monte stop fait descendre ton passager.</small></div>');
+  AIDE_EXTRA.push('🐉 Monter à deux (bouton « Monter » de la carte de visite ou /monter, puis /monte par le propriétaire, /descends, /monte stop) : s’asseoir derrière un joueur sur sa grande monture');
   ACTIVITIES.push(['🐉 Monter à deux', '/monte']);
-  CMD_EXTRA.push(['Inviter un joueur derrière toi (grande monture)', '/monte', false], ['Monter derrière le joueur qui t’invite', '/derriere', false], ['Descendre de la monture d’un autre joueur', '/descends', false], ['Test : passager assis derrière toi', '/montetest', true]);
+  CMD_EXTRA.push(['Laisser monter le joueur qui le demande (grande monture)', '/monte', false], ['Demander à monter derrière un joueur', '/monter', false], ['Descendre de la monture d’un autre joueur', '/descends', false], ['Test : passager assis derrière toi', '/montetest', true]);
 })();

@@ -44,7 +44,9 @@
       const c = C.card;
       if (!c) return item(C.err || 'Chargement…', C.err ? 'Vérifie le pseudo (majuscules comprises).' : 'Un instant.');
       const g = c.guild ? `<b style="color:#c08a00">[${esc(String(c.guild.tag).slice(0, 5))}]</b>${c.guild.name ? ' ' + esc(c.guild.name) : ''}` : '<i>sans guilde</i>';
-      let h = `<div class="item" style="background:linear-gradient(135deg,#fff7d6,#e6f4ff);border-width:3px"><b style="font-size:20px">${c.online ? '🟢' : '⚪'} ${esc(c.pseudo)}${c.admin ? ' 🛡️' : ''}</b>`
+      /* 2.180 : boutons au-dessus de la carte, ajoutés par d'autres modules (ex. « Monter » derrière un joueur sur sa grande monture) */
+      let h = (window.B068_TOP || []).map(f => { try { return f(c) || ''; } catch (e) { return ''; } }).join('');
+      h += `<div class="item" style="background:linear-gradient(135deg,#fff7d6,#e6f4ff);border-width:3px"><b style="font-size:20px">${c.online ? '🟢' : '⚪'} ${esc(c.pseudo)}${c.admin ? ' 🛡️' : ''}</b>`
         + `<small style="font-size:14px">⭐ Niveau <b>${fmt(c.level)}</b>${c.title ? ` · 🏅 ${esc(c.title)}` : ''}<br>🏰 ${g}${c.world && typeof mpWorldName === 'function' ? `<br>📍 ${esc(mpWorldName(c.world))}` : ''}</small></div>`;
       const bs = (c.badges || []).map(badgeOf).join('');
       h += item('🎖️ Badges épinglés', bs || '<i>Aucun badge épinglé</i>');
