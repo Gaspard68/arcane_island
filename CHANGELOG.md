@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.179.4](https://github.com/Gaspard68/arcane_island/compare/v2.179.3...v2.179.4) (2026-12-18)
+
+### Corrections
+
+* un monstre rendu doré par un admin (« Monstre doré (le plus proche) » ou /dore) reste doré jusqu’à ce qu’on le batte ou qu’on l’apprivoise, et donne une monture dorée ([6caec4a](https://github.com/Gaspard68/arcane_island/commit/6caec4af5a674c2fa838f04fdc69fb67053c106b))
+
+### Technique
+
+* traduction anglaise de la note de version ([0e7bcef](https://github.com/Gaspard68/arcane_island/commit/0e7bcef75376a6bf1d5b95455f1e5b60f6b2e6c6))
+
 ## [2.179.3](https://github.com/Gaspard68/arcane_island/compare/v2.179.2...v2.179.3) (2026-12-18)
 
 ### Corrections
