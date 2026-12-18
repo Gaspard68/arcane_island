@@ -6467,7 +6467,7 @@ function remoteMount(R, type) {
   mountResolve(type); /* 2.168 : espèce créée par l'élevage d'un autre joueur */
   if (!type || !MOUNTS[type] || !ENEMIES[type]) return;
   let g, anim;
-  if (type === 'dragon_ancien') { const Dm = buildDragonModel(); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); }
+  if (type === 'dragon_ancien') { const Dm = buildDragonModel(); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); if (R.mgold) goldify(g); }
   else { const cr = makeCreature(ENEMIES[type]); cr.g.scale.multiplyScalar(1.05); g = cr.g; anim = cr.anim; if (R.mgold) goldify(g); }
   R.root.add(g);
   const seat = (HQ() && (g.userData.seat || SEAT_HD[ENEMIES[type].shape]) || MOUNTS[type].seat) * ENEMIES[type].size;
@@ -9941,7 +9941,7 @@ function setRiding(on) {
     if (mountBoxIndex(m.uid) >= boxCount()) { toast(__t('Cette monture est dans une boîte VIP verrouillée — tapez /vip')); P.g.position.y = 0; updateFlyBtn(); return; }
     if (m.type === 'dragon_ancien') { // le vrai modèle du Dragon Ancien, en plus petit
       const Dm = buildDragonModel(), g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g);
-      g.userData.dragon = Dm; mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type};
+      g.userData.dragon = Dm; if (m.gold) goldify(g); /* 2.179 : Dragon Ancien doré */ mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type, gold: !!m.gold};
     } else {
     const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g); if (m.gold) goldify(cr.g);
     mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type, gold: !!m.gold};
@@ -12156,6 +12156,7 @@ function vFlyMount(type) {
   const rig = new THREE.Group(); let g, anim, seat;
   if (type === 'dragon_ancien') { const D = buildDragonModel(); g = new THREE.Group(); D.root.scale.setScalar(DRAGON_MOUNT_SCALE); D.root.position.z = -0.6; g.add(D.root); anim = (t, mv, fl) => dragonMountAnim(D, t, mv, fl); seat = DRAGON_SEAT; }
   else { const def = ENEMIES[type], cr = makeCreature(def); g = cr.g; anim = cr.anim; seat = (g.userData.seat || SEAT_HD[def.shape] || (MOUNTS[type] && MOUNTS[type].seat) || 1.4) * def.size; }
+  { const sm = S && S.selMount != null ? findMount(S.selMount) : null; if (sm && sm.gold && sm.type === type) goldify(g); } /* 2.179 : la monture dorée reste dorée pendant le voyage */
   g.rotation.y = Math.PI / 2; rig.add(g); vRoot.add(rig); // face à +x, le sens du voyage
   const sz = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), span = Math.max(4, Math.min(30, Math.max(sz.x, sz.z) * 0.6, seat * 4));
   return {rig, g, anim, seat, span};
