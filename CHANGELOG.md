@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.182.0](https://github.com/Gaspard68/arcane_island/compare/v2.181.0...v2.182.0) (2026-12-18)
+
+### Nouveautés
+
+* tableau des comptes plus simple : chaque joueur n’a plus que les boutons Infos et Bannir. « Infos » ouvre sa fiche (en ligne, rôle, niveau, argent, armes, montures…) avec, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer ([c44be10](https://github.com/Gaspard68/arcane_island/commit/c44be102f33f1e6d2a2e59de9190155150a439b7))
+
+### Technique
+
+* traduction anglaise de la note de version ([c86b37c](https://github.com/Gaspard68/arcane_island/commit/c86b37ca6b33e060d81150a02fbed643a6fa6d6c))
+
 ## [2.181.0](https://github.com/Gaspard68/arcane_island/compare/v2.180.0...v2.181.0) (2026-12-18)
 
 ### Nouveautés
