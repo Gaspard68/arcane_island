@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=7de2176fc9"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a1cebcf566"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10293,7 +10293,7 @@ function combineBtns(id) {
 const keys = {};
 let mouse = {x: 0, y: 0, active: false, down: false}, chatOpen = false, panelOpen = null, mgOpen = false;
 const joy = {active: false, id: null, ox: 0, oy: 0, x: 0, y: 0};
-let atkHeld = false;
+let atkHeld = false, AUTO_ATTACK = false;
 window.addEventListener('keydown', e => {
   if (!running) return;
   if (FORGE.game && panelOpen === 'forge' && (e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.tagName === 'INPUT')) { e.preventDefault(); if (!e.repeat) fgStrike(); return; }
@@ -10556,7 +10556,7 @@ const SAVE_LABELS = {
   bacasable: __t('Bac à sable'), banque: __t('Banque'), billardBest: __t('Record au billard'), boatOwned: __t('Bateaux achetés'), boatStyle: __t('Style du bateau'), bossKills: __t('Roi Titan vaincu (nombre de fois)'), c2: 'Collection (module 2)', collec: __t('Collections'), combat: __t('Talents, classe et combat'), combat2: 'Combat (module 2)', combat3: 'Combat (module 3)', compa2: __t('Compagnons (module 2)'), confort: __t('Confort (emotes, réglages)'), cook: __t('Cuisine'), custom: __t('Personnalisation'), daily: __t('Défis du jour'), defense: __t('Défense'), donjon: __t('Donjon des Ombres'), dragonKills: __t('Dragons vaincus'), duels: __t('Duels'), eggs: __t('Œufs'), elevage: __t('Élevage'), elixirs: __t('Potions spéciales'), elx: __t('Potions spéciales en cours'), enquete: __t('Enquête de l’inspecteur'), epaves: __t('Épaves'), especes: __t('Espèces créées'), evenements: __t('Événements'), exped: __t('Expéditions des montures'), explo2: 'Exploration (module 2)', explo3: 'Exploration (module 3)',
   ferme: __t('Ferme'), fete: __t('Fêtes'), feteForce: __t('Fête forcée (admin)'), fish: __t('Poissons pêchés'), fishDone: __t('Poissons déjà découverts'), fishLog: __t('Carnet de pêche'), fishWeek: __t('Concours de pêche de la semaine'), fishWeekPrize: __t('Prix du concours de pêche'), fleche: __t('Flèche de guidage'), flyAll: __t('Vol avec toutes les montures (admin)'), forged: __t('Armes forgées'), frame: __t('Cadre de profil'), garden: __t('Potager'), gemmes: __t('Gemmes'), god: __t('Invincible (admin)'), goldBoost: __t('Bonus d’argent'), goldHunt: __t('Monstres dorés vaincus'), grottes: __t('Grottes secrètes'), groupe: __t('Jeux de groupe'), guestGiftsDone: __t('Cadeaux d’invité reçus'), histoire: __t('Histoire'), hunt: __t('Carnet de chasse (monstres vaincus)'), huntDone: __t('Récompenses du carnet de chasse'), huntInit: __t('Carnet de chasse initialisé (technique)'),
   infMana: __t('Mana infini (admin)'), invis: __t('Invisible (admin)'), karma: __t('Gentil ou bandit (karma)'), keepLook: __t('Garder son apparence'), labyrinthe: __t('Labyrinthe du jour'), lang: __t('Langue'), look: __t('Apparence'), maison: __t('Maison (intérieur)'), meteo: __t('Météo'), metiers: __t('Métiers'), mineur: __t('Métier de mineur'), miniKills: __t('Mini-boss vaincus'), minijeux2: 'Mini-jeux (module 2)', montEquip: __t('Équipement des montures'), monturesNiv: __t('Niveaux des montures'), packCount: __t('Paquets de cartes ouverts'), packDay: __t('Jour des paquets de cartes'), pets: __t('Compagnons'), petsOn: __t('Compagnons qui le suivent'), primes: __t('Tableau des primes'), profile: __t('Profil'), race: __t('Courses de montures'), recipes: __t('Recettes trouvées'), renaissance: __t('Renaissance'), reputation: __t('Réputation'), resto: __t('Restaurant'),
-  saison: __t('Saison'), sbDone: __t('Défis déjà faits'), social: __t('Social'), social2: 'Social (module 2)', speedX: __t('Vitesse (admin)'), ssj: __t('Transformation en cours'), stats: __t('Statistiques'), teintures: __t('Teintures'), temple: __t('Temple à énigmes'), timeMode: __t('Jour ou nuit forcé'), title: __t('Titre affiché'), tmap: __t('Carte au trésor'), tower: __t('Tour des épreuves'), tradesDone: __t('Échanges faits'), tutoDone: __t('Tutoriel terminé'), tutoPending: __t('Tutoriel à montrer'), vipOwned: __t('VIP acheté'), visites: __t('Visites'), look2: __t('Apparence'),
+  saison: __t('Saison'), sbDone: __t('Défis déjà faits'), social: __t('Social'), social2: 'Social (module 2)', speedX: __t('Vitesse (admin)'), ssj: __t('Transformation en cours'), stats: __t('Statistiques'), teintures: __t('Teintures'), temple: __t('Temple à énigmes'), timeMode: __t('Jour ou nuit forcé'), title: __t('Titre affiché'), tmap: __t('Carte au trésor'), tower: __t('Tour des épreuves'), tradesDone: __t('Échanges faits'), tutoDone: __t('Tutoriel terminé'), tutoPending: __t('Tutoriel à montrer'), vipOwned: __t('VIP acheté'), autoclic: 'Auto-clic (VIP)', visites: __t('Visites'), look2: __t('Apparence'),
   b001: __t('Combos de coups'), b002: __t('Esquive parfaite'), b003: __t('Ralenti du coup final'), b004: __t('Pièges'), b005: __t('Monstres malins'), b006: __t('Rival chasseur'), b007: __t('Boss à phases'), b008: __t('Mannequin d’entraînement'), b009: __t('Défi sans égratignure'), b010: __t('Escorte de marchand'), b011: __t('Escalade'), b012: __t('Tyrolienne'), b013: __t('Radeau'), b014: __t('Perles du lagon'), b015: __t('Bouteilles à la mer'), b016: __t('Ponts cassés'), b017: __t('Cascades secrètes'), b018: __t('Boussole magique'), b019: __t('Carnet de tampons'), b020: __t('Grande éruption'), b021: __t('Couture'), b022: __t('Poterie'), b023: __t('Menuiserie'), b024: __t('Boulangerie'), b025: __t('Fromagerie'), b026: __t('Pêche sur glace'), b027: __t('Champignons'), b028: __t('Presse à jus'), b029: __t('Bijouterie'), b030: __t('Recyclage'),
   b031: __t('Bassin à poissons'), b032: __t('Feu de cheminée'), b033: __t('Sapin à décorer'), b034: __t('Cabane dans l’arbre'), b035: __t('Piscine'), b036: __t('Trampoline'), b037: __t('Guirlandes de nuit'), b038: __t('Visiteurs'), b039: __t('Serre'), b040: __t('Mur de photos'), b041: __t('Toilettage des montures'), b043: __t('Compagnon qui parle'), b044: __t('Course de compagnons'), b045: __t('Sifflet'), b046: __t('Compagnon chercheur'), b047: __t('Paniers des compagnons'), b048: __t('Gardien de la maison'), b049: __t('Incubateur'), b050: __t('Carnet de santé'),
   b051: __t('Cache-cache'), b052: __t('Parachute'), b054: __t('Mini-golf'), b055: __t('Memory des boss'), b056: __t('Descente en luge'), b057: __t('Taquin des boss'), b058: __t('Piste de danse'), b059: __t('Morpion'), b060: 'Puissance 4', b061: __t('Messages au sol'), b062: __t('Anniversaire du compte'), b063: __t('Sondage du jour'), b064: __t('Défis entre amis'), b065: __t('Emotes à deux'), b066: __t('Feu de camp'), b067: __t('Petites annonces'), b068: __t('Carte de visite'), b069: __t('Fantômes des records'), b070: __t('Badges'),
@@ -11173,7 +11173,7 @@ function runCommand(raw) {
     // 1.85 : le VIP s'achète une fois 1 000 000 $ ; ensuite /vip l'active ou le désactive gratuitement
     if (!S.vipOwned) { if (S.gold < VIP_PRICE) { log(__tt`Le VIP coûte ${fmt(VIP_PRICE)} $ (une seule fois). Tu as ${fmtG(S.gold)} $.`, '#ff9a8b'); toast(`VIP : ${fmt(VIP_PRICE)} $ requis`, '#ff9a8b'); return; }
       S.gold = Math.round((S.gold - VIP_PRICE) * 100) / 100; S.vipOwned = true; sfx('level'); toast(__tt`VIP acheté ! (−${fmt(VIP_PRICE)} $) — tape /vip pour l’activer ou le désactiver`, '#ffc933'); refreshHud(true); }
-    S.vip = !S.vip; log(S.vip ? __t('Fonctions VIP activées : XP ×2, aura dorée, +') + BOX_VIP + __t(' boîtes (toutes les boîtes), voyage rapide.') : __t('Fonctions VIP désactivées.'), '#ffc933'); if (!S.vip) { log(__tt`Sans VIP : ${BOX_BASE} boîtes sur ${BOX_ALL} disponibles.`, '#c9cfe6'); if (S.boxes.slice(BOX_BASE).some(b => b.length)) log(__t('Les montures des boîtes VIP restent gardées, mais verrouillées.'), '#c9cfe6'); const bi = mountBoxIndex(S.selMount); if (bi >= BOX_BASE) { if (player.riding) setRiding(false); const nx = allMounts().find(x => x.bi < BOX_BASE); S.selMount = nx ? nx.m.uid : null; } } }
+    S.vip = !S.vip; log(S.vip ? __t('Fonctions VIP activées : XP ×2, aura dorée, +') + BOX_VIP + __t(' boîtes (toutes les boîtes), voyage rapide, auto-clic (/autoclic).') : __t('Fonctions VIP désactivées.'), '#ffc933'); if (!S.vip) { log(__tt`Sans VIP : ${BOX_BASE} boîtes sur ${BOX_ALL} disponibles.`, '#c9cfe6'); if (S.boxes.slice(BOX_BASE).some(b => b.length)) log(__t('Les montures des boîtes VIP restent gardées, mais verrouillées.'), '#c9cfe6'); const bi = mountBoxIndex(S.selMount); if (bi >= BOX_BASE) { if (player.riding) setRiding(false); const nx = allMounts().find(x => x.bi < BOX_BASE); S.selMount = nx ? nx.m.uid : null; } } }
   else if ((m = c.match(/^\/argent(\d+)$/))) { if (ok()) { S.gold += +m[1]; log(`+${fmt(+m[1])} $`, '#ffc933'); } }
   else if ((m = c.match(/^\/(?:enleverargent|retirerargent|argent-)(\d+)$/))) { if (ok()) { const n = Math.min(+m[1], S.gold); S.gold = Math.round((S.gold - n) * 100) / 100; log(__tt`−${fmt(n)} $ (il te reste ${fmtG(S.gold)} $)`, '#ffc933'); } }
   else if ((m = c.match(/^\/(?:enleverpower|retirerpower|enleverforce|retirerforce|enleverpouvoir|retirerpouvoir|power-)(\d+)$/))) { if (ok()) { const n = Math.min(+m[1], S.power); S.power -= n; log(__tt`−${fmt(n)} de force (il te reste ${fmt(S.power)})`, '#ff9a6b'); } }
@@ -14675,7 +14675,7 @@ function update(dt) {
     groundPlane.constant = -(player.jy || 0); if (ray.ray.intersectPlane(groundPlane, tmpV)) player.rot = Math.atan2(tmpV.x - player.pos.x, tmpV.z - player.pos.z);
   }
   updateHug(dt, moving); fishTick(dt, moving); petTick(dt, moving);
-  if (!busy && !player.hug && (atkHeld || mouse.down)) attack();
+  if (!busy && !player.hug && (atkHeld || mouse.down || AUTO_ATTACK)) attack(); /* 2.186 : AUTO_ATTACK = l’auto-clic des VIP */
   player.atkCd -= dt;
   // animation joueur
   const fly = player.riding && mountObj.def.fly;
@@ -16677,7 +16677,7 @@ function audioWatch(dt, moving) {
 }
 /* Répare une sauvegarde où un objet (tenues, coffre, maison…) serait revenu du serveur sous forme de liste []
    (ancien bug : ce qu'on y ajoutait, comme une tenue achetée, était perdu au rechargement). */
-const VIP_PRICE = 150000000; /* 2.178 : 150 millions */
+const VIP_PRICE = 20000000; /* 2.186 : 20 millions (avant 150 millions) */
 const SAVE_MAPS = ['tmap', 'elixirs', 'recipes', 'elx', 'race', 'sbDone', 'tower', 'ach', 'stats', 'garden', 'hunt', 'huntDone', 'goldHunt', 'daily', 'fish', 'fishLog', 'miniKills', 'forged', 'armors', 'armor', 'boatStyle', 'boatOwned', 'mgWins', 'outfits', 'chest', 'house', 'enchants', 'minigames', 'done', 'wild', 'treasures', 'houseLoot', 'inv', 'ores', 'res', 'wstock', 'quests', 'profile', 'look'];
 function fixSaveMaps(o) {
   SAVE_MAPS.forEach(k => { if (Array.isArray(o[k])) o[k] = Object.assign({}, o[k]); else if (o[k] === null) o[k] = {}; });
@@ -18054,7 +18054,7 @@ function startGame(user, save) {
     [__t('Combien de montures tiennent dans une boîte de l’Écurie ?'), '6', '2', '50'],
     [__t('Comment apprivoise-t-on un monstre ?'), __t('Avec un câlin (E), si on en a déjà vaincu un'), __t('En lui donnant de l’argent'), __t('En dormant à côté')],
     [__t('Que perds-tu quand tu tombes au combat ?'), __t('5 % de ton argent'), __t('Toutes tes armes'), __t('Tous tes niveaux')],
-    [__t('Combien coûte le VIP ?'), '150 000 000 $', '1 000 000 $', '100 $'],
+    [__t('Combien coûte le VIP ?'), '20 000 000 $', '1 000 000 $', '100 $'],
     [__t('Combien de défis du jour y a-t-il chaque jour ?'), '3', '1', '20'],
     [__t('Combien de temps un monstre doré reste-t-il avant de s’enfuir ?'), '2 minutes', '10 secondes', '2 jours'],
     [__t('Que gagnes-tu en faisant un câlin à un monstre doré ?'), __t('Une monture dorée'), __t('Une maison'), __t('Rien du tout')],
@@ -42541,6 +42541,13 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).'),
         __t('Le numéro de version et l’historique des nouveautés : /version.')
       ], [[__t('Compte'), '/compte'], [__t('Son'), '/son'], [__t('Version'), '/version']]),
+      C('⭐', __t('Le VIP'), [
+        __tt`Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
+        __t('Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.'),
+        __tt`<b>Toutes les boîtes de l’écurie</b> sont ouvertes (${BOX_VIP} boîtes de plus pour tes montures), le <b>Sanctuaire des montures</b> est gratuit et illimité, et tu peux faire <b>3 élevages</b> en même temps (au lieu d’1).`,
+        __t('<b>Auto-clic</b> (/autoclic, ou le bouton ⚡ au-dessus de la barre d’armes) : pendant <b>10 minutes</b>, ton personnage attaque tout seul. Ensuite, il faut attendre <b>30 minutes</b> (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter plus tôt.'),
+        __t('Si tu désactives le VIP, tu gardes tout : tes montures des boîtes VIP restent gardées, et tu les retrouves en le réactivant.')
+      ], [['VIP', '/vip'], [__t('Auto-clic'), '/autoclic']]),
       C('⌨️', __t('Commandes et recherche'), [
         __t('Le panneau <b>Commandes</b> (touche C) lance toutes les commandes d’un clic, avec une recherche.'),
         __t('Dans le chat, une commande commence par <b>/</b>. /aide donne la liste de toutes les commandes.'),
@@ -42594,7 +42601,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   CMDS['/tutocomplet'] = rest => open(rest);
   CMDS['/manuel'] = CMDS['/tutocomplet'];
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, le VIP, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>'));
   AIDE_EXTRA.push(__t('🎓 Tutoriel complet (/tutocomplet, ou /manuel) : tout le jeu expliqué chapitre par chapitre'));
   ACTIVITIES.push([__t('🎓 Tutoriel complet'), '/tutocomplet']);
   ACT_INFO['/tutocomplet'] = ['aventure', __t('🎓 Tutoriel complet'), __t('Tout le jeu expliqué, chapitre par chapitre, avec des boutons pour essayer chaque chose tout de suite. Aussi en haut de l’Aide.')];
@@ -42687,6 +42694,61 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 
   CMD_EXTRA.push([__t('Se donner ou s’enlever une quantité : /karma +58, /argent -500, /niveau =50…'), '/quantites', true]);
   AIDE_EXTRA.push(__t('🔢 Admins : /nom +N, /nom -N ou /nom =N pour se donner, s’enlever ou fixer la quantité de tout ce qui se compte (ex. /karma +58, /argent +5000, /fer +100) · /quantites pour tout voir et changer d’un clic'));
+})();
+
+</script>
+<script id="mod-z105-auto-clic">
+/* ===== Module 105 : Auto-clic des VIP (/autoclic) — attaque toute seule pendant 10 minutes, puis 30 minutes de recharge (heure réelle) ===== */
+(() => {
+  'use strict';
+
+  const DUR = 10 * 60 * 1000, CD = 30 * 60 * 1000;
+  SAVE_MAPS.push('autoclic');
+  const A = () => { if (!S.autoclic || typeof S.autoclic !== 'object') S.autoclic = {}; return S.autoclic; };
+  const now = () => srvNow();
+  const left = () => Math.max(0, (A().until || 0) - now()); /* temps d’auto-clic qui reste */
+  const wait = () => Math.max(0, (A().ready || 0) - now()); /* temps avant de pouvoir le relancer */
+  const mmss = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  function start() {
+    if (!S) return;
+    if (!S.vip) { log(S.vipOwned ? __t('L’auto-clic est réservé au VIP : tape /vip pour activer ton VIP.') : __tt`L’auto-clic est réservé au VIP (${fmt(VIP_PRICE)} $, une seule fois : /vip).`, '#ff9a8b'); return; }
+    if (left() > 0) { stop(); return; }
+    if (wait() > 0) { log(__tt`⏳ Auto-clic en recharge : encore ${mmss(wait())} (heure réelle).`, '#ffc933'); toast(__tt`⏳ Auto-clic : encore ${mmss(wait())}`, '#ffc933'); return; }
+    const t = now(); A().until = t + DUR; A().ready = t + DUR + CD;
+    log(__t('⚡ Auto-clic activé pour 10 minutes : tu attaques tout seul. Retape /autoclic pour l’arrêter.'), '#7ee0a1'); toast('⚡ Auto-clic : 10 minutes', '#7ee0a1'); sfx('level', 0.3);
+    try { persist(); } catch (e) { void e; }
+    chip();
+  }
+  /* arrêter avant la fin : la recharge de 30 minutes part de maintenant */
+  function stop() { const t = now(); A().until = t; A().ready = t + CD; AUTO_ATTACK = false; log(__tt`Auto-clic arrêté. Il sera prêt dans ${mmss(CD)}.`, '#ffc933'); try { persist(); } catch (e) { void e; } chip(); }
+
+  /* le petit bouton à l’écran (seulement pour les VIP) */
+  let el = null, last = '';
+  function chip() {
+    if (!el) { el = document.createElement('button'); el.id = 'b105chip'; el.type = 'button'; el.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;border:3px solid #1b1b2a;border-radius:999px;padding:5px 14px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 0 #1b1b2a;display:none'; el.addEventListener('click', ev => { ev.stopPropagation(); start(); }); document.body.appendChild(el); }
+    const on = S && S.vip && running;
+    let txt = '', bg = '';
+    if (on) { const l = left(), w = wait(); if (l > 0) { txt = __tt`⚡ Auto-clic ${mmss(l)} · arrêter`; bg = '#7ee0a1'; } else if (w > 0) { txt = __tt`⏳ Auto-clic dans ${mmss(w)}`; bg = '#e4e7f3'; } else { txt = '⚡ Auto-clic (10 min)'; bg = '#ffc933'; } }
+    const key = txt + bg; if (key === last) return; last = key;
+    el.style.display = txt ? '' : 'none'; el.textContent = txt; el.style.background = bg;
+    el.setAttribute('aria-label', txt);
+  }
+  let tk = 0;
+  HOOK.tick.push(dt => {
+    if (!S) return;
+    AUTO_ATTACK = !!(S.vip && left() > 0 && !player.dying);
+    tk -= dt; if (tk <= 0) { tk = 0.5; chip(); if (A().until && left() <= 0 && A().endSaid !== A().until) { A().endSaid = A().until; log(__tt`Auto-clic terminé. Il se recharge : prêt dans ${mmss(wait())} (heure réelle).`, '#ffc933'); } }
+  });
+
+  CMDS['/autoclic'] = () => start();
+  CMDS['/autoclick'] = CMDS['/autoclic'];
+  CMDS['/autoclicstop'] = () => { if (left() > 0) stop(); };
+
+  HELP_EXTRA.push(__t('<div class="item"><b>⚡ Auto-clic (VIP, /autoclic)</b><small>Avec le VIP activé, tape /autoclic (ou touche le bouton ⚡ au-dessus de la barre d’armes) : pendant 10 minutes, ton personnage attaque tout seul, comme si tu restais appuyé sur l’attaque. Ensuite, il faut attendre 30 minutes (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter avant la fin : la recharge commence alors tout de suite.</small></div>'));
+  AIDE_EXTRA.push(__t('⚡ /autoclic (VIP) : attaquer tout seul pendant 10 minutes, puis 30 minutes de recharge (heure réelle)'));
+  ACT_INFO['/autoclic'] = ['combat', '⚡ Auto-clic (VIP)', __t('Ton personnage attaque tout seul pendant 10 minutes. Ensuite, 30 minutes de recharge (heure réelle).')];
+  CMD_EXTRA.push([__t('Auto-clic VIP : attaquer tout seul 10 min (recharge 30 min)'), '/autoclic', false]);
 })();
 
 </script>

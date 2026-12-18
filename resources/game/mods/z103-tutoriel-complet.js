@@ -122,6 +122,13 @@
         'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',
         'Le numéro de version et l’historique des nouveautés : /version.'
       ], [['Compte', '/compte'], ['Son', '/son'], ['Version', '/version']]),
+      C('⭐', 'Le VIP', [
+        `Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
+        'Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.',
+        `<b>Toutes les boîtes de l’écurie</b> sont ouvertes (${BOX_VIP} boîtes de plus pour tes montures), le <b>Sanctuaire des montures</b> est gratuit et illimité, et tu peux faire <b>3 élevages</b> en même temps (au lieu d’1).`,
+        '<b>Auto-clic</b> (/autoclic, ou le bouton ⚡ au-dessus de la barre d’armes) : pendant <b>10 minutes</b>, ton personnage attaque tout seul. Ensuite, il faut attendre <b>30 minutes</b> (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter plus tôt.',
+        'Si tu désactives le VIP, tu gardes tout : tes montures des boîtes VIP restent gardées, et tu les retrouves en le réactivant.'
+      ], [['VIP', '/vip'], ['Auto-clic', '/autoclic']]),
       C('⌨️', 'Commandes et recherche', [
         'Le panneau <b>Commandes</b> (touche C) lance toutes les commandes d’un clic, avec une recherche.',
         'Dans le chat, une commande commence par <b>/</b>. /aide donne la liste de toutes les commandes.',
@@ -175,7 +182,7 @@
   CMDS['/tutocomplet'] = rest => open(rest);
   CMDS['/manuel'] = CMDS['/tutocomplet'];
 
-  HELP_EXTRA.push('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, le VIP, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>');
   AIDE_EXTRA.push('🎓 Tutoriel complet (/tutocomplet, ou /manuel) : tout le jeu expliqué chapitre par chapitre');
   ACTIVITIES.push(['🎓 Tutoriel complet', '/tutocomplet']);
   ACT_INFO['/tutocomplet'] = ['aventure', '🎓 Tutoriel complet', 'Tout le jeu expliqué, chapitre par chapitre, avec des boutons pour essayer chaque chose tout de suite. Aussi en haut de l’Aide.'];
