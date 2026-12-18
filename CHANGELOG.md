@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.185.0](https://github.com/Gaspard68/arcane_island/compare/v2.184.0...v2.185.0) (2026-12-18)
+
+### Nouveautés
+
+* animations plus réalistes : les personnages plient les genoux et les coudes en marchant, passent en douceur du repos à la marche, respirent à l’arrêt, plient les jambes en sautant et amortissent l’atterrissage ; les monstres tournent en douceur, se penchent en marchant et dans les virages, reculent quand on les touche et respirent à l’arrêt ([40808e1](https://github.com/Gaspard68/arcane_island/commit/40808e1fff3ea7c6e28c6c56290b694821de25b3))
+
+### Technique
+
+* traduction anglaise de la note de version ([3b7c233](https://github.com/Gaspard68/arcane_island/commit/3b7c233a6867c5fef88e3e60d389543fa7660382))
+
 ## [2.184.0](https://github.com/Gaspard68/arcane_island/compare/v2.183.0...v2.184.0) (2026-12-18)
 
 ### Nouveautés
