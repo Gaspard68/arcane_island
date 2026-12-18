@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.179.1](https://github.com/Gaspard68/arcane_island/compare/v2.179.0...v2.179.1) (2026-12-18)
+
+### Corrections
+
+* les monstres et animaux dorés apprivoisés restent dorés quand on monte dessus (même ceux apparus grâce à un admin) ([bd89ea8](https://github.com/Gaspard68/arcane_island/commit/bd89ea8ac053cd4e2adc070e317d2ecf1ff6e48f))
+
 ## [2.179.0](https://github.com/Gaspard68/arcane_island/compare/v2.178.2...v2.179.0) (2026-12-18)
 
 ### Nouveautés
