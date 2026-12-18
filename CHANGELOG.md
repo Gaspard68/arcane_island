@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.179.3](https://github.com/Gaspard68/arcane_island/compare/v2.179.2...v2.179.3) (2026-12-18)
+
+### Corrections
+
+* les animaux dorés paisibles qu’un admin fait apparaître restent dorés jusqu’à ce qu’on les apprivoise, et donnent donc une monture dorée ([5f396bb](https://github.com/Gaspard68/arcane_island/commit/5f396bbb28c397f3a5e0f87d073413e949d9b59a))
+
+### Technique
+
+* traduction anglaise de la note de version ([df4ba01](https://github.com/Gaspard68/arcane_island/commit/df4ba015c17a0c149590f81946e48b3999507f50))
+
 ## [2.179.2](https://github.com/Gaspard68/arcane_island/compare/v2.179.1...v2.179.2) (2026-12-18)
 
 ### Corrections
