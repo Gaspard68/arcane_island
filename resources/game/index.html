@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=ab7cb1f5a3"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=22a881d6e1"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -616,6 +616,7 @@ const MP_STATE = []; /* 2.171 : fonctions qui ajoutent des clés à l’état en
 function hookMul(k, ...a) { let m = 1; for (const f of HOOK[k]) { try { const v = f(...a); if (typeof v === 'number' && isFinite(v)) m *= v; } catch (e) { console.warn('module', k, e); } } return m; }
 function hookRun(k, ...a) { let r = false; for (const f of HOOK[k]) { try { if (f(...a) === true) r = true; } catch (e) { console.warn('module', k, e); } } return r; }
 const PANELS = {}, ACTS = {}, CMDS = {}, WORLD_BUILDERS = {}, HELP_EXTRA = [], TUTO_EXTRA = [], CMD_EXTRA = [], AIDE_EXTRA = [], ACTIVITIES = [];
+const CMD_PRE = []; /* 2.184 : fonctions des modules qui passent avant toutes les commandes (ex. /karma +58) : elles renvoient true si elles ont tout fait */
 /* 2.167 : objets que les admins peuvent offrir (panneau Donner) : GIFT_KINDS[type] = {label, list: () => [[clé, nom]], max, give(clé, n), name(clé)} */
 const GIFT_KINDS = {};
 /* 2.168 : espèces créées par les modules (ex. élevage) : MOUNT_RESOLVERS.push(type => …) enregistre MOUNTS[type] / ENEMIES[type] quand on en rencontre une inconnue */
@@ -10535,6 +10536,51 @@ function admFormsHtml() { /* 2.182 : les formulaires Offrir (animal, tenue, arme
   }
   return h;
 }
+/* 2.184 : « Toutes les données de sa partie » en phrases simples : chaque donnée a un nom clair, et les numéros (armes, montures, minerais, mondes…) sont remplacés par leur nom */
+const SAVE_LABELS = {
+  level: __t('Niveau'), xp: __t('Expérience'), gold: __t('Argent sur lui'), power: __t('Force'), hp: __t('Vie'), mana: __t('Mana'), weapons: __t('Armes sur lui'), wstock: __t('Niveaux de ses armes'), slot: __t('Case d’arme choisie'), enchants: __t('Enchantements des armes'), inv: __t('Sac (potions et objets)'), ores: __t('Minerais'), res: __t('Bois, pierre et ressources'),
+  boxes: __t('Boîtes de montures'), selMount: __t('Monture choisie'), quests: __t('Quêtes spéciales'), done: __t('Choses déjà faites'), minigames: __t('Mini-jeux réussis'), world: __t('Île où il se trouve'), cheats: __t('Commandes admins activées'), vip: 'VIP', uid: __t('Compteur de numéros (technique)'), unlockedCosmos: __t('Univers Cosmos débloqué'),
+  sanct: __t('Montures au Sanctuaire'), wild: __t('Montures relâchées'), chest: __t('Coffre d’armes'), house: __t('Étapes de la maison construites'), lvlBought: __t('Niveaux achetés'), outfits: __t('Tenues achetées'), sanctUntil: __t('Location du Sanctuaire jusqu’au'), chestMounts: __t('Montures dans le coffre'), chestPotions: __t('Potions dans le coffre'), mgWins: __t('Victoires aux mini-jeux'), treasures: __t('Trésors trouvés'), houseLoot: __t('Objets pris dans les maisons du village'),
+  _resetId: __t('Dernière réinitialisation (technique)'), _resetSelf: __t('Réinitialisation par lui-même (technique)'), _t: __t('Moment de la dernière sauvegarde'), ach: __t('Succès'), achInit: __t('Succès initialisés (technique)'), amis: __t('Meilleurs amis'), armor: __t('Armure portée'), armors: __t('Armures forgées'),
+  bacasable: __t('Bac à sable'), banque: __t('Banque'), billardBest: __t('Record au billard'), boatOwned: __t('Bateaux achetés'), boatStyle: __t('Style du bateau'), bossKills: __t('Roi Titan vaincu (nombre de fois)'), c2: 'Collection (module 2)', collec: __t('Collections'), combat: __t('Talents, classe et combat'), combat2: 'Combat (module 2)', combat3: 'Combat (module 3)', compa2: __t('Compagnons (module 2)'), confort: __t('Confort (emotes, réglages)'), cook: __t('Cuisine'), custom: __t('Personnalisation'), daily: __t('Défis du jour'), defense: __t('Défense'), donjon: __t('Donjon des Ombres'), dragonKills: __t('Dragons vaincus'), duels: __t('Duels'), eggs: __t('Œufs'), elevage: __t('Élevage'), elixirs: __t('Potions spéciales'), elx: __t('Potions spéciales en cours'), enquete: __t('Enquête de l’inspecteur'), epaves: __t('Épaves'), especes: __t('Espèces créées'), evenements: __t('Événements'), exped: __t('Expéditions des montures'), explo2: 'Exploration (module 2)', explo3: 'Exploration (module 3)',
+  ferme: __t('Ferme'), fete: __t('Fêtes'), feteForce: __t('Fête forcée (admin)'), fish: __t('Poissons pêchés'), fishDone: __t('Poissons déjà découverts'), fishLog: __t('Carnet de pêche'), fishWeek: __t('Concours de pêche de la semaine'), fishWeekPrize: __t('Prix du concours de pêche'), fleche: __t('Flèche de guidage'), flyAll: __t('Vol avec toutes les montures (admin)'), forged: __t('Armes forgées'), frame: __t('Cadre de profil'), garden: __t('Potager'), gemmes: __t('Gemmes'), god: __t('Invincible (admin)'), goldBoost: __t('Bonus d’argent'), goldHunt: __t('Monstres dorés vaincus'), grottes: __t('Grottes secrètes'), groupe: __t('Jeux de groupe'), guestGiftsDone: __t('Cadeaux d’invité reçus'), histoire: __t('Histoire'), hunt: __t('Carnet de chasse (monstres vaincus)'), huntDone: __t('Récompenses du carnet de chasse'), huntInit: __t('Carnet de chasse initialisé (technique)'),
+  infMana: __t('Mana infini (admin)'), invis: __t('Invisible (admin)'), karma: __t('Gentil ou bandit (karma)'), keepLook: __t('Garder son apparence'), labyrinthe: __t('Labyrinthe du jour'), lang: __t('Langue'), look: __t('Apparence'), maison: __t('Maison (intérieur)'), meteo: __t('Météo'), metiers: __t('Métiers'), mineur: __t('Métier de mineur'), miniKills: __t('Mini-boss vaincus'), minijeux2: 'Mini-jeux (module 2)', montEquip: __t('Équipement des montures'), monturesNiv: __t('Niveaux des montures'), packCount: __t('Paquets de cartes ouverts'), packDay: __t('Jour des paquets de cartes'), pets: __t('Compagnons'), petsOn: __t('Compagnons qui le suivent'), primes: __t('Tableau des primes'), profile: __t('Profil'), race: __t('Courses de montures'), recipes: __t('Recettes trouvées'), renaissance: __t('Renaissance'), reputation: __t('Réputation'), resto: __t('Restaurant'),
+  saison: __t('Saison'), sbDone: __t('Défis déjà faits'), social: __t('Social'), social2: 'Social (module 2)', speedX: __t('Vitesse (admin)'), ssj: __t('Transformation en cours'), stats: __t('Statistiques'), teintures: __t('Teintures'), temple: __t('Temple à énigmes'), timeMode: __t('Jour ou nuit forcé'), title: __t('Titre affiché'), tmap: __t('Carte au trésor'), tower: __t('Tour des épreuves'), tradesDone: __t('Échanges faits'), tutoDone: __t('Tutoriel terminé'), tutoPending: __t('Tutoriel à montrer'), vipOwned: __t('VIP acheté'), visites: __t('Visites'), look2: __t('Apparence'),
+  b001: __t('Combos de coups'), b002: __t('Esquive parfaite'), b003: __t('Ralenti du coup final'), b004: __t('Pièges'), b005: __t('Monstres malins'), b006: __t('Rival chasseur'), b007: __t('Boss à phases'), b008: __t('Mannequin d’entraînement'), b009: __t('Défi sans égratignure'), b010: __t('Escorte de marchand'), b011: __t('Escalade'), b012: __t('Tyrolienne'), b013: __t('Radeau'), b014: __t('Perles du lagon'), b015: __t('Bouteilles à la mer'), b016: __t('Ponts cassés'), b017: __t('Cascades secrètes'), b018: __t('Boussole magique'), b019: __t('Carnet de tampons'), b020: __t('Grande éruption'), b021: __t('Couture'), b022: __t('Poterie'), b023: __t('Menuiserie'), b024: __t('Boulangerie'), b025: __t('Fromagerie'), b026: __t('Pêche sur glace'), b027: __t('Champignons'), b028: __t('Presse à jus'), b029: __t('Bijouterie'), b030: __t('Recyclage'),
+  b031: __t('Bassin à poissons'), b032: __t('Feu de cheminée'), b033: __t('Sapin à décorer'), b034: __t('Cabane dans l’arbre'), b035: __t('Piscine'), b036: __t('Trampoline'), b037: __t('Guirlandes de nuit'), b038: __t('Visiteurs'), b039: __t('Serre'), b040: __t('Mur de photos'), b041: __t('Toilettage des montures'), b043: __t('Compagnon qui parle'), b044: __t('Course de compagnons'), b045: __t('Sifflet'), b046: __t('Compagnon chercheur'), b047: __t('Paniers des compagnons'), b048: __t('Gardien de la maison'), b049: __t('Incubateur'), b050: __t('Carnet de santé'),
+  b051: __t('Cache-cache'), b052: __t('Parachute'), b054: __t('Mini-golf'), b055: __t('Memory des boss'), b056: __t('Descente en luge'), b057: __t('Taquin des boss'), b058: __t('Piste de danse'), b059: __t('Morpion'), b060: 'Puissance 4', b061: __t('Messages au sol'), b062: __t('Anniversaire du compte'), b063: __t('Sondage du jour'), b064: __t('Défis entre amis'), b065: __t('Emotes à deux'), b066: __t('Feu de camp'), b067: __t('Petites annonces'), b068: __t('Carte de visite'), b069: __t('Fantômes des records'), b070: __t('Badges'),
+  b071: __t('Plumes d’oiseaux'), b072: __t('Timbres'), b073: __t('Figurines de boss'), b074: __t('Livre de cuisine'), b075: __t('Partitions'), b076: __t('Livres perdus'), b077: __t('Constellations'), b078: __t('Pièces anciennes'), b080: __t('Autographes'), b081: __t('Arc-en-ciel'), b082: __t('Baleines du ciel'), b083: __t('Marchand ambulant'), b084: __t('Éclipse'), b085: __t('Festival des lanternes'), b086: __t('Faible gravité'), b087: __t('Slimes géants'), b088: __t('Brouillard mystérieux'), b089: __t('Marée basse'), b090: __t('Aurores boréales'), b091: __t('Carnet de notes'), b092: __t('Tableau du jour'), b093: __t('Barre de favoris'), b094: __t('Interface sombre'), b095: __t('Taille du texte'), b096: __t('Quête épinglée'), b097: __t('Résumé de session'), b099: __t('Mode gaucher'), b100: __t('Vibrations')
+};
+/* les petits mots qu'on retrouve partout dans les données */
+const SAVE_SUB = {p: 'points', n: 'nombre', lvl: 'niveau', level: 'niveau', xp: __t('expérience'), day: 'jour', last: __t('dernière fois'), best: 'record', wins: 'victoires', solde: 'solde', stock: 'stock', done: __t('terminé'), on: __t('activé'), count: 'nombre', items: 'objets', titles: 'titres', wear: __t('porté'), score: 'score', total: 'total', kills: __t('monstres vaincus'), gold: __t('doré ou argent'), name: 'nom', type: __t('espèce'), u: 'univers', uid: __t('numéro'), streak: __t('série'), step: __t('étape'), owned: __t('possédé'), until: __t('jusqu’au'), t: 'moment', at: 'moment', ts: 'moment', date: 'date', cd: 'attente', rep: __t('réputation'), floor: __t('étage'), time: 'temps', record: 'record', lv: 'niveau', pts: 'points', nb: 'nombre', got: 'obtenu', seen: 'vu', found: __t('trouvé'), claimed: __t('récupéré'), active: 'actif', cls: 'classe', pinned: __t('épinglé'), list: 'liste', log: 'journal', hist: 'historique', fav: 'favoris', size: 'taille', mode: 'mode', v: 'valeur', k: __t('clé'), id: __t('numéro'), w: 'monde', world: 'monde', q: __t('quantité'), qty: __t('quantité'), max: 'maximum', min: 'minimum', sel: 'choisi', cur: 'en cours', next: 'prochain'};
+/* un identifiant du jeu (arme, monture, minerai, monde, tenue, monstre…) → son nom */
+function saveName(k) {
+  const s = String(k);
+  for (const T of [WEAPONS, MOUNTS, ORES, WORLDS, OUTFITS, ENEMIES]) if (T && T[s] && T[s].name) return T[s].name;
+  if (typeof ELIXIRS !== 'undefined' && ELIXIRS[s]) return ELIXIRS[s].name;
+  if (s === 'potion') return __t('potion de soin');
+  if (typeof RES_NAMES !== 'undefined' && RES_NAMES[s]) return RES_NAMES[s];
+  return SAVE_SUB[s] || SAVE_LABELS[s] || s;
+}
+function saveVal(v, depth) {
+  if (v === null || v === undefined) return __t('rien');
+  if (typeof v === 'boolean') return v ? __t('oui') : __t('non');
+  if (typeof v === 'number') return v > 1e12 && v < 4e12 ? fmtDate(new Date(v).toISOString()) : fmt(Math.round(v * 100) / 100);
+  if (typeof v === 'string') return /^\d{4}-\d\d-\d\dT/.test(v) ? fmtDate(v) : esc(saveName(v));
+  const ent = Array.isArray(v) ? v.map((x, i) => [String(i + 1), x]) : Object.entries(v);
+  if (!ent.length) return __t('vide');
+  if (depth >= 2) return __tt`${ent.length} élément${ent.length > 1 ? 's' : ''}`;
+  if (!Array.isArray(v) && ent.every(([, x]) => x === true || x === 1)) return ent.slice(0, 60).map(([k]) => esc(saveName(k))).join(', ') + (ent.length > 60 ? __tt` … et ${ent.length - 60} de plus` : ''); /* une liste de choses obtenues */
+  if (Array.isArray(v) && v.every(x => typeof x !== 'object' || x === null)) return v.slice(0, 40).map(x => saveVal(x, depth + 1)).join(', ') + (v.length > 40 ? __tt` … et ${v.length - 40} de plus` : '');
+  if (Array.isArray(v) && v.every(x => x && typeof x === 'object' && (x.name || x.type))) return v.slice(0, 40).map(x => esc(x.name || saveName(x.type)) + (x.lvl ? __tt` (niveau ${fmt(x.lvl)})` : '')).join(', ') + (v.length > 40 ? __tt` … et ${v.length - 40} de plus` : '');
+  return '<ul style="margin:2px 0 0 16px;padding:0">' + ent.slice(0, 60).map(([k, x]) => `<li><small>${Array.isArray(v) ? '' : esc(saveName(k)) + ' : '}${saveVal(x, depth + 1)}</small></li>`).join('') + (ent.length > 60 ? `<li><small>${__tt`… et ${ent.length - 60} de plus`}</small></li>` : '') + '</ul>';
+}
+function saveSay(k, v) {
+  if ((k === 'wstock' || k === 'chest') && v && typeof v === 'object' && !Array.isArray(v)) return `<b>${esc(SAVE_LABELS[k])}</b><ul style="margin:2px 0 0 16px;padding:0">${Object.entries(v).map(([id, st]) => `<li><small>${esc(saveName(id))} : ${Object.entries(st || {}).filter(([L, c]) => !isNaN(+L) && +c > 0).map(([L, c]) => __tt`niveau ${L}${+c > 1 ? ' × ' + c : ''}`).join(', ') || __t('aucune')}</small></li>`).join('')}</ul>`;
+  const lab = SAVE_LABELS[k] || saveName(k);
+  if (typeof v === 'object' && v !== null) { const nb = Array.isArray(v) ? v.length : Object.keys(v).length; return `<b>${esc(lab)}</b> <small>(${nb ? __tt`${nb} élément${nb > 1 ? 's' : ''}` : __t('vide')})</small>${nb ? saveVal(v, 0) : ''}`; }
+  return `<b>${esc(lab)}</b> : ${saveVal(v, 0)}`;
+}
 /* 2.183 : fiche Infos : toute la partie du joueur (banque, montures, compagnons, armes, objets, touches…) */
 function admFullHtml(D) {
   const n = x => fmt(Math.floor(+x || 0)), row = 'border-top:1px dashed #d8d2f0;padding:4px 0';
@@ -10568,8 +10614,7 @@ function admFullHtml(D) {
   h += card(__tt`👕 Tenues (${outs.length})`, (D.outfit ? L(__t('Portée'), esc(OUTFITS[D.outfit] ? OUTFITS[D.outfit].name : D.outfit)) : '') + `<small>${outs.map(k => esc(OUTFITS[k] ? OUTFITS[k].name : k)).join(' · ') || __t('Aucune tenue achetée.')}</small>`);
   h += card(__t('⌨️ Touches du jeu'), admKeysHtml());
   /* tout le reste, tel quel : chaque donnée de sa partie */
-  h += card(__tt`🗂️ Toutes les données de sa partie (${Object.keys(D).length})`, __t('<small>Chaque donnée sauvegardée, telle quelle. Touche une ligne pour l’ouvrir.</small>') + Object.keys(D).sort().map(k => { const j = JSON.stringify(D[k], null, 1) || 'null';
-    return j.length > 80 ? __tt`<details style="${row}"><summary style="cursor:pointer"><code>${esc(k)}</code> <small>(${j.length} caractères)</small></summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:260px;overflow:auto;margin:4px 0">${esc(j)}</pre></details>` : `<div style="${row};word-break:break-all"><code>${esc(k)}</code> <small>${esc(j)}</small></div>`; }).join(''));
+  h += card(__tt`🗂️ Toutes les données de sa partie (${Object.keys(D).length})`, __t('<small>Chaque donnée sauvegardée, expliquée en clair. Les numéros des armes, montures, minerais et mondes sont remplacés par leur nom.</small>') + Object.keys(D).sort((a, b) => (SAVE_LABELS[a] || a).localeCompare(SAVE_LABELS[b] || b, 'fr')).map(k => `<div style="${row}">${saveSay(k, D[k])}</div>`).join(''));
   return h;
 }
 /* 2.183 : quelle touche fait quoi (les touches sont les mêmes pour tous les joueurs) */
@@ -11091,6 +11136,7 @@ function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
   if (!t.startsWith('/')) { log(`${account || __t('Invité')} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log(__t('Chat : connexion au multijoueur en cours…'), '#9fb0d0'); return; }
   const parts = userCmd(t.split(/\s+/)), c = norm(parts[0]).replace(/:$/, ''), rest = parts.slice(1).join(' ');
+  try { if (CMD_PRE.some(f => f(parts))) return; } catch (e) { console.warn(e); }
   if (CMDS[c]) { try { CMDS[c](rest, parts); } catch (e) { console.warn(e); log(__t('Erreur dans cette commande'), '#ff9a8b'); } return; } /* 2.166 : commandes des modules */
   const ok = () => { if (!IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; } if (!S.cheats) { log(__t('Commandes admin désactivées. Tapez /activate.'), '#ff9a8b'); return false; } return true; };
   let m;
@@ -42479,6 +42525,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.'),
       __t('Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.'),
       __t('/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.'),
+      __t('Pour te donner la quantité que tu veux de tout ce qui se compte : <b>/karma +58</b> (ajoute), <b>/karma -58</b> (enlève) ou <b>/karma =58</b> (met exactement). Ça marche aussi avec /argent, /force, /niveau, /banque, /potions, les minerais (/fer +100), le bois… <b>/quantites</b> montre tout ce qui peut changer, avec des boutons.'),
       __t('/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent et compte en banque, force, montures et compagnons avec leur nom et leur niveau, armes, objets, tenues, touches du jeu, et toutes les données de sa partie) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…')
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
@@ -42525,6 +42572,94 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   ACTIVITIES.push([__t('🎓 Tutoriel complet'), '/tutocomplet']);
   ACT_INFO['/tutocomplet'] = ['aventure', __t('🎓 Tutoriel complet'), __t('Tout le jeu expliqué, chapitre par chapitre, avec des boutons pour essayer chaque chose tout de suite. Aussi en haut de l’Aide.')];
   CMD_EXTRA.push([__t('Tutoriel complet : tout le jeu expliqué'), '/tutocomplet', false]);
+})();
+
+</script>
+<script id="mod-z104-quantites">
+/* ===== Module 104 : Quantités (admins) — /karma +58, /karma -58, /argent =5000… : se donner ou s’enlever la quantité qu’on veut de tout ce qui se compte (/quantites pour la liste) ===== */
+(() => {
+  'use strict';
+
+  const box = k => { if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {}; return S[k]; };
+  const isNum = v => typeof v === 'number' && isFinite(v);
+
+  /* les quantités connues, avec leurs noms en français (plusieurs noms possibles) */
+  function known() {
+    const Q = {}, add = (names, label, get, set, min, max) => { const q = {label, get, set, min, max, cmd: names[0]}; names.forEach(n => { Q[norm(n).replace(/\s+/g, '')] = q; }); };
+    add(['argent', 'gold', 'dollars'], 'argent', () => S.gold || 0, v => { S.gold = v; }, 0);
+    add(['force', 'power'], 'force', () => S.power || 0, v => { S.power = v; }, 0);
+    add(['niveau', 'level', 'lvl'], 'niveau', () => S.level || 1, v => { S.level = v; }, 1);
+    add(['xp', 'experience'], __t('expérience'), () => S.xp || 0, v => { S.xp = v; }, 0);
+    add(['banque', 'bank'], __t('argent en banque'), () => (S.banque && S.banque.solde) || 0, v => { const B = box('banque'); B.solde = v; if (!B.last) B.last = srvNow(); }, 0);
+    add(['karma'], __t('points de karma'), () => (S.karma && S.karma.p) || 0, v => { box('karma').p = v; }, -100, 100);
+    add(['potions', 'potion'], __t('potions de soin'), () => (S.inv && S.inv.potion) || 0, v => { box('inv').potion = v; }, 0);
+    add(['potionscoffre'], __t('potions dans le coffre'), () => S.chestPotions || 0, v => { S.chestPotions = v; }, 0);
+    add(['vie', 'hp'], 'vie', () => S.hp || 0, v => { S.hp = v; }, 1);
+    add(['mana', 'ki'], 'mana', () => S.mana || 0, v => { S.mana = v; }, 0);
+    add(['niveauxachetes'], __t('niveaux achetés'), () => S.lvlBought || 0, v => { S.lvlBought = v; }, 0);
+    add(['roititan', 'bosskills'], __t('victoires contre le Roi Titan'), () => S.bossKills || 0, v => { S.bossKills = v; }, 0);
+    Object.keys(ORES).forEach(k => add([k, ORES[k].name], ORES[k].name, () => (S.ores && S.ores[k]) || 0, v => { box('ores')[k] = v; }, 0));
+    Object.keys(RES_NAMES).forEach(k => add([k, RES_NAMES[k]], RES_NAMES[k], () => (S.res && S.res[k]) || 0, v => { box('res')[k] = v; }, 0));
+    if (typeof ELIXIRS !== 'undefined') Object.keys(ELIXIRS).forEach(k => add([k, ELIXIRS[k].name], ELIXIRS[k].name, () => (S.elixirs && S.elixirs[k]) || 0, v => { box('elixirs')[k] = v; }, 0));
+    return Q;
+  }
+  /* sinon : n’importe quel nombre de la partie, par son nom (/bossKills +1) ou son chemin (/b014.perles +5) */
+  function byPath(name) {
+    const path = String(name).split('.').filter(Boolean); if (!path.length) return null;
+    let o = S; for (let i = 0; i < path.length - 1; i++) { o = o && typeof o === 'object' ? o[path[i]] : null; if (!o || typeof o !== 'object') return null; }
+    const last = path[path.length - 1]; if (!isNum(o[last])) return null;
+    return {label: path.map(p => (typeof SAVE_LABELS !== 'undefined' && SAVE_LABELS[p]) || p).join(' → '), get: () => o[last], set: v => { o[last] = v; }, cmd: path.join('.')};
+  }
+  function find(name) { return known()[norm(name).replace(/\s+/g, '')] || byPath(name); }
+
+  /* tous les nombres de la partie (3 niveaux de profondeur), pour la fenêtre /quantites */
+  function leaves() {
+    const out = [], seen = new Set(Object.values(known()).map(q => q.cmd));
+    const walk = (o, path, d) => Object.keys(o).forEach(k => { const v = o[k], p = path.concat(k); if (isNum(v) && !(v > 1e12)) out.push(p.join('.')); else if (v && typeof v === 'object' && !Array.isArray(v) && d < 3) walk(v, p, d + 1); });
+    walk(S, [], 1);
+    return out.filter(p => !seen.has(p) && !/^(gold$|power$|level$|xp$|banque\.solde$|karma\.p$|inv\.potion$|chestPotions$|lvlBought$|bossKills$|ores\.|res\.|elixirs\.|uid$|_|hp$|mana$)/.test(p));
+  }
+
+  const amount = s => { const m = String(s).toLowerCase().replace(',', '.').match(/^([+\-=])(\d+(?:\.\d+)?)([km]?)$/); if (!m) return null; return {op: m[1], n: +m[2] * (m[3] === 'k' ? 1000 : m[3] === 'm' ? 1e6 : 1)}; };
+  function apply(q, op, n) {
+    const before = +q.get() || 0;
+    let v = op === '=' ? n : op === '+' ? before + n : before - n;
+    if (q.min != null) v = Math.max(q.min, v); if (q.max != null) v = Math.min(q.max, v);
+    v = Math.round(v * 100) / 100; q.set(v);
+    try { persist(); refreshHud(true); } catch (e) { void e; }
+    const d = v - before;
+    log(`✓ ${q.label} : ${fmt(before)} → ${fmt(v)} (${d >= 0 ? '+' : ''}${fmt(d)})`, d >= 0 ? '#7ee0a1' : '#ffc933');
+    if (panelOpen === 'b104') renderPanel();
+  }
+
+  CMD_PRE.push(parts => {
+    if (parts.length !== 2 || !IS_ADMIN || !S) return false;
+    const a = amount(parts[1]); if (!a) return false;
+    const q = find(parts[0].slice(1)); if (!q) return false;
+    if (!S.cheats) { log(__t('Commandes admins désactivées. Tapez /activate.'), '#ff9a8b'); return true; }
+    apply(q, a.op, a.n); return true;
+  });
+
+  PANELS.b104 = {
+    title: () => __t('🔢 Quantités (admins)'),
+    html: () => {
+      if (!IS_ADMIN) return __t('<small>Réservé aux admins du jeu.</small>');
+      let h = __tt`<div class="item" style="background:#efeaff;border-width:3px"><b>Se donner ou s’enlever ce qu’on veut</b><small>Dans le chat : <b>/karma +58</b> ajoute 58 points de karma, <b>/karma -58</b> en enlève 58, <b>/karma =58</b> met exactement 58. Ça marche avec tout ce qui se compte : /argent +5000, /force +2k, /niveau +10, /banque +1m, /potions +20, /fer +100, /bois +500… Les boutons ci-dessous font pareil.${S.cheats ? '' : __t(' <b style="color:#c22a3a">Tape d’abord /activate.</b>')}</small></div>`;
+      const btns = c => ['-100', '-10', '-1', '+1', '+10', '+100'].map(x => `<button class="btn ${x[0] === '+' ? 'green' : 'alt'}" style="padding:2px 8px;font-size:12px;min-height:30px" data-act="b104_go" data-c="${esc(c)}" data-x="${x}">${x}</button>`).join('');
+      const row = (q, c) => `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px"><div style="flex:1;min-width:160px;display:flex;flex-direction:column"><b>${esc(q.label)} : ${fmt(+q.get() || 0)}</b><code style="font-size:11px;opacity:.7">/${esc(c)} +N</code></div>${btns(c)}</div>`;
+      const seen = new Set(), list = Object.values(known()).filter(q => !seen.has(q) && seen.add(q));
+      h += __t('<b>Les principales</b>') + list.map(q => row(q, q.cmd)).join('');
+      const more = leaves();
+      if (more.length) h += __tt`<b style="display:block;margin-top:8px">Tous les autres nombres de ta partie (${more.length})</b>` + more.map(p => { const q = byPath(p); return q ? row(q, p) : ''; }).join('');
+      return h;
+    }
+  };
+  ACTS.b104_go = b => { if (!S.cheats) { toast(__t('Tape d’abord /activate'), '#ff9a8b'); return; } const q = find(b.dataset.c), a = amount(b.dataset.x); if (q && a) apply(q, a.op, a.n); };
+  CMDS['/quantites'] = () => { if (!IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return; } openPanel('b104'); };
+  CMDS['/quantite'] = CMDS['/quantites'];
+
+  CMD_EXTRA.push([__t('Se donner ou s’enlever une quantité : /karma +58, /argent -500, /niveau =50…'), '/quantites', true]);
+  AIDE_EXTRA.push(__t('🔢 Admins : /nom +N, /nom -N ou /nom =N pour se donner, s’enlever ou fixer la quantité de tout ce qui se compte (ex. /karma +58, /argent +5000, /fer +100) · /quantites pour tout voir et changer d’un clic'));
 })();
 
 </script>
