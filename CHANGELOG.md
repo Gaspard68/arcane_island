@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.180.0](https://github.com/Gaspard68/arcane_island/compare/v2.179.5...v2.180.0) (2026-12-18)
+
+### Nouveautés
+
+* on peut monter à deux sur les grandes montures : approche-toi d'un joueur sur sa monture et clique sur « Monter », puis il tape /monte pour te laisser monter derrière lui ([7d8acce](https://github.com/Gaspard68/arcane_island/commit/7d8acce32427200c8b48fd10f4817a85643b4551))
+
+### Technique
+
+* traduction anglaise de la note de version ([da76843](https://github.com/Gaspard68/arcane_island/commit/da768435181d10ea834367192c16707c4310658b))
+
 ## [2.179.5](https://github.com/Gaspard68/arcane_island/compare/v2.179.4...v2.179.5) (2026-12-18)
 
 ### Corrections
