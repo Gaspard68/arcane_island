@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.187.0](https://github.com/Gaspard68/arcane_island/compare/v2.186.0...v2.187.0) (2026-12-18)
+
+### Nouveautés
+
+* les admins qui ont le VIP utilisent l'auto-clic à volonté (sans limite de temps ni recharge) ([ab99968](https://github.com/Gaspard68/arcane_island/commit/ab99968ff3f4790515117df8b27c9ffd0f199f9a))
+
+### Technique
+
+* traduction anglaise de la note de version ([fde54ae](https://github.com/Gaspard68/arcane_island/commit/fde54ae53fa8e86a39479c5827eae207c2472dd3))
+
 ## [2.186.0](https://github.com/Gaspard68/arcane_island/compare/v2.185.0...v2.186.0) (2026-12-18)
 
 ### Nouveautés
