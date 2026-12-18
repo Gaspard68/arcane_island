@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=de6c80f24b"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eda8dbd80e"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10917,7 +10917,7 @@ async function adminCommand(c, parts) {
   const glued = c.match(/^\/ban_user(.+)$/), args = (glued ? [glued[1]] : []).concat(parts.slice(1)).filter(Boolean), cmd = c.match(/^\/(unban_user|ban_user|unadmin_user|deadmin_user|admin_user|kick_user|bandef|argent_user|donner_argent|donnerargent|force_user|donner_force|clear_compte|unking|king|user)/)[1];
   try {
     if (cmd === 'user') {
-      const p = args[0]; if (!p) return say('Usage : /user Pseudo');
+      const p = args[0]; if (!p) return say(__t('Usage : /user_Pseudo — infos du compte. Ex. : /user_Bob'));
       const r = await api('GET', `/admin/user/${encodeURIComponent(p)}`); if (!r.ok) return err(r);
       const u = r.data.user, v = u.save;
       say(__tt`— Compte ${u.pseudo} (n° ${u.id}) —`, '#ffc933');
@@ -10933,14 +10933,14 @@ async function adminCommand(c, parts) {
     } else if (cmd === 'admin_user' || cmd === 'unadmin_user' || cmd === 'deadmin_user') {
       const p = args[0], off = cmd !== 'admin_user' || /^(off|non|retirer|0|false)$/.test(norm(args[1] || ''));
       if (off && !IS_OWNER) return say(__t('Seul Gaspard (ou un roi) peut retirer les droits admin.'), '#ff9a8b');
-      if (!p && off) return say(__t('Usage : /unadmin_user Pseudo (réservé à Gaspard)')); if (!p) return say(__t('Usage : /admin_user Pseudo (pour retirer les droits : /unadmin_user Pseudo, réservé à Gaspard)'));
+      if (!p && off) return say(__t('Usage : /unadmin_Pseudo (réservé à Gaspard). Ex. : /unadmin_Bob')); if (!p) return say(__t('Usage : /admin_Pseudo (pour retirer les droits : /unadmin_Pseudo, réservé à Gaspard). Ex. : /admin_Bob'));
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/admin`, {admin: !off}); if (!r.ok) return err(r);
       say(off ? __tt`${r.data.pseudo} n’est plus admin.` : __tt`${r.data.pseudo} est maintenant admin ✓`, '#7ee0a1');
     } else if (cmd === 'ban_user') {
       let minutes, pseudo = null; const reason = [];
       if (args.length >= 2 && banMinutes(args[1]) !== undefined) { pseudo = args[0]; minutes = banMinutes(args[1]); reason.push(...args.slice(2)); } // 2.75 : « /ban_user Pseudo durée » (même si le pseudo ressemble à une durée)
       else args.forEach(a => { const d = banMinutes(a); if (d !== undefined && minutes === undefined) minutes = d; else if (!pseudo) pseudo = a; else reason.push(a); });
-      if (!pseudo || minutes === undefined) return say(__t('Usage : /ban_user Pseudo durée [raison] — durée : 30s, 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_user Bob 2h triche'), '#ffc933');
+      if (!pseudo || minutes === undefined) return say(__t('Usage : /ban_Pseudo durée [raison] — durée : 30s, 30m, 2h, 3j, 2sem, 1mois ou def (définitif). Ex. : /ban_Bob 2h triche'), '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/ban`, {seconds: minutes == null ? undefined : Math.max(1, Math.round(minutes * 60)), reason: reason.join(' ') || undefined}); if (!r.ok) return err(r);
       say(__tt`${r.data.pseudo} est banni ${fmtDur(minutes)}${reason.length ? ' (raison : ' + reason.join(' ') + ')' : ''}. Il est déconnecté de tous ses appareils.`, '#ffc933');
     } else if (cmd === 'argent_user' || cmd === 'donner_argent' || cmd === 'donnerargent' || cmd === 'force_user' || cmd === 'donner_force') {
@@ -10950,7 +10950,7 @@ async function adminCommand(c, parts) {
       let gold = null, pseudo = null; const note = [];
       if (args.length >= 2 && amt(args[1]) != null) { pseudo = args[0]; gold = amt(args[1]); note.push(...args.slice(2)); } // 2.75 : « Pseudo montant » d'abord (même si le pseudo ressemble à un nombre)
       else args.forEach(a => { const v = amt(a); if (v != null && gold == null) gold = v; else if (!pseudo) pseudo = a; else note.push(a); });
-      if (!pseudo || !gold) return say(isPow ? __t('Usage : /force_user Pseudo montant [message] — ex. /force_user Bob 500 courage') : __t('Usage : /argent_user Pseudo montant [message] — ex. /argent_user Bob 5000 bravo (montant : 5000, 2k, 1m)'), '#ffc933');
+      if (!pseudo || !gold) return say(isPow ? __t('Usage : /force_Pseudo montant [message] — ex. /force_Bob 500 courage') : __t('Usage : /argent_Pseudo montant [message] — ex. /argent_Bob 5000 bravo (montant : 5000, 2k, 1m)'), '#ffc933');
       const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/money`, isPow ? {power: gold, note: note.join(' ') || undefined} : {gold, note: note.join(' ') || undefined}); if (!r.ok) return err(r);
       say(__tt`${isPow ? __tt`${fmt(r.data.power)} de force envoyés` : __tt`${fmt(r.data.gold)} $ envoyés`} à ${r.data.pseudo}${r.data.online ? __t(' : il les reçoit tout de suite.') : __t(' : il les recevra à sa prochaine connexion.')}`, '#7ee0a1');
     } else if (cmd === 'king' || cmd === 'unking') {
@@ -10965,16 +10965,16 @@ async function adminCommand(c, parts) {
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/delete`); if (!r.ok) return err(r);
       say(__tt`Le compte ${r.data.pseudo} est supprimé définitivement. Le pseudo est de nouveau libre.`, '#ffc933');
     } else if (cmd === 'kick_user') {
-      const p = args[0]; if (!p) return say('Usage : /kick_user Pseudo [raison]');
+      const p = args[0]; if (!p) return say(__t('Usage : /kick_Pseudo [raison]. Ex. : /kick_Bob'));
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/kick`, {reason: args.slice(1).join(' ') || undefined}); if (!r.ok) return err(r);
       say(__tt`${r.data.pseudo} est déconnecté${r.data.devices ? ` (${r.data.devices} appareil${r.data.devices > 1 ? 's' : ''})` : __t(' (il n’était pas connecté)')}. Il peut se reconnecter.`, '#ffc933');
     } else if (cmd === 'bandef') {
-      const p = args[0]; if (!p) return say(__t('Usage : /bandef Pseudo [raison] — ban définitif, levé seulement par un admin avec /unban_user'));
+      const p = args[0]; if (!p) return say(__t('Usage : /bandef Pseudo [raison] — ban définitif, levé seulement par un admin avec /unban_Pseudo'));
       const reason = args.slice(1).join(' ');
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/ban`, {reason: reason || undefined}); if (!r.ok) return err(r);
-      say(__tt`${r.data.pseudo} est banni définitivement${reason ? ' (raison : ' + reason + ')' : ''}. Seul un admin peut le débannir avec /unban_user.`, '#ffc933');
+      say(__tt`${r.data.pseudo} est banni définitivement${reason ? ' (raison : ' + reason + ')' : ''}. Seul un admin peut le débannir avec /unban_Pseudo.`, '#ffc933');
     } else if (cmd === 'unban_user') {
-      const p = args[0]; if (!p) return say('Usage : /unban_user Pseudo');
+      const p = args[0]; if (!p) return say(__t('Usage : /unban_Pseudo. Ex. : /unban_Bob'));
       const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/unban`); if (!r.ok) return err(r);
       say(r.data.was_banned ? __tt`${r.data.pseudo} est débanni ✓ (la durée restante est supprimée).` : __tt`${r.data.pseudo} n’était pas banni.`, '#7ee0a1');
     }
@@ -10993,10 +10993,17 @@ async function abdicate() {
     toast(__t('Tu es redevenu un joueur normal.'), '#c9bfff'); log(__t('Tu as abandonné tes pouvoirs : tu es redevenu un joueur normal (commandes admin désactivées).'), '#c9bfff');
   } catch (e) { log(__t('Impossible de joindre le serveur.'), '#ff9a8b'); }
 }
+/* 2.181 : dans les commandes, « user » veut dire le pseudo du joueur visé : /tp_Bob marche comme /tp_user Bob (l’ancienne écriture marche toujours) */
+function userCmd(p) {
+  const g = String(p[0] || '').match(/^\/(tp|admin|unadmin|deadmin|ban|unban|kick|argent|force|user)_(.*)$/i);
+  if (!g || /^user/i.test(g[2])) return p;
+  const k = g[1].toLowerCase();
+  return [k === 'user' ? '/user' : `/${k}_user`].concat(g[2] ? [g[2]] : [], p.slice(1));
+}
 function runCommand(raw) {
   const t = raw.trim(); log('> ' + t, '#c9cfe6');
   if (!t.startsWith('/')) { log(`${account || __t('Invité')} : ${t}`, '#ffffff'); if (MP.on) mpSay(t); else if (online) log(__t('Chat : connexion au multijoueur en cours…'), '#9fb0d0'); return; }
-  const parts = t.split(/\s+/), c = norm(parts[0]).replace(/:$/, ''), rest = parts.slice(1).join(' ');
+  const parts = userCmd(t.split(/\s+/)), c = norm(parts[0]).replace(/:$/, ''), rest = parts.slice(1).join(' ');
   if (CMDS[c]) { try { CMDS[c](rest, parts); } catch (e) { console.warn(e); log(__t('Erreur dans cette commande'), '#ff9a8b'); } return; } /* 2.166 : commandes des modules */
   const ok = () => { if (!IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; } if (!S.cheats) { log(__t('Commandes admin désactivées. Tapez /activate.'), '#ff9a8b'); return false; } return true; };
   let m;
@@ -11010,7 +11017,7 @@ function runCommand(raw) {
     api('GET', `/admin/user/${encodeURIComponent(parts[1])}`).then(r => { if (!r.ok) { log(apiError(r.data), '#ff9a8b'); return; } if (!r.data.user.online) { log(__tt`${r.data.user.pseudo} n’est pas connecté : utilise 🔑 Se connecter dans /comptes pour ouvrir son compte.`, '#ffc933'); return; } specStart(r.data.user.pseudo, r.data.user.id); }); return; }
   if (c === '/tp_user' || c === '/tpuser' || c === '/goto') { // 2.49 : se téléporter sur un joueur (admins)
     if (!online || !IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return; }
-    if (!parts[1]) { log(__t('Usage : /tp_user Pseudo — te téléporte sur le joueur (il doit être connecté)'), '#ffc933'); return; }
+    if (!parts[1]) { log(__t('Usage : /tp_Pseudo — te téléporte sur le joueur (il doit être connecté). Ex. : /tp_Bob'), '#ffc933'); return; }
     log(__tt`Téléportation vers ${parts[1]}…`, '#c9bfff'); admTp(parts[1]); return; }
   if (c === '/tuto' || c === '/tutoriel' || c === '/tutorial') { setTimeout(tutoStart, 100); return; }
   if (EMOTE_ALIAS[c.slice(1)]) { startEmote(EMOTE_ALIAS[c.slice(1)]); return; }
@@ -11243,7 +11250,7 @@ function runCommand(raw) {
       L(__t('/oeuf (un œuf prêt à éclore) · /oeuf dore'));
       L(__t('/dore (le monstre le plus proche devient doré) · /tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)'));
       log('— Administration —', '#ffc933');
-      L(__t('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux, avec SES monstres) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant · /classements Pseudo (choisir sur quels panneaux de classement il apparaît)') + (IS_OWNER ? __t(' · /unadmin_user · /clear_compte Pseudo (supprime un compte)') : '') + (IS_ROOT ? __t(' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo') : __t(' · /abandon (redevenir un joueur normal)')));
+      L(__t('« Pseudo » = le pseudo du joueur, collé après le _ (ex. /tp_Bob) · /comptes (tableau de tous les comptes) · /tp_Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux, avec SES monstres) · /user_Pseudo (infos du compte) · /admin_Pseudo · /ban_Pseudo durée · /bandef Pseudo · /unban_Pseudo · /kick_Pseudo · /argent_Pseudo montant · /force_Pseudo montant · /classements Pseudo (choisir sur quels panneaux de classement il apparaît)') + (IS_OWNER ? __t(' · /unadmin_Pseudo · /clear_compte Pseudo (supprime un compte)') : '') + (IS_ROOT ? __t(' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo') : __t(' · /abandon (redevenir un joueur normal)')));
     }
     HELP_LINES = out; openPanel('aide');
   }
@@ -12575,7 +12582,7 @@ function renderPanel() {
     const sec = (name, items, note) => { items = items.filter(Boolean); return items.length ? `<div class="sec"><h3>${name}</h3>${note ? `<small>${note}</small>` : ''}<div class="cmdgrid">${items.join('')}</div></div>` : ''; };
     if (IS_ADMIN) h += __tt`<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
     if (IS_ADMIN && !IS_ROOT) h += __tt`<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7d6"><b style="flex:1;min-width:180px">${IS_OWNER ? __t('👑 Tu es roi : tu as tous les pouvoirs de Gaspard.') : __t('🛡️ Tu es admin du jeu.')}</b><button class="btn alt" data-act="abdicate">Abandonner mes pouvoirs</button></div>`;
-    if (IS_ADMIN) h += sec(__t('Administration (admins seulement)'), [[__t('Infos d’un compte'), '/user '], [__t('Nommer un admin'), '/admin_user '], [__t('Bannir (durée : 30s, 30m, 2h, 3j, 2sem, def)'), '/ban_user '], [__t('Bannir définitivement'), '/bandef '], [__t('Débannir'), '/unban_user '], [__t('Déconnecter'), '/kick_user '], [__t('Se téléporter sur un joueur'), '/tp_user '], [__t('Donner de l’argent (ex. Bob 5000)'), '/argent_user '], [__t('Donner de la force (ex. Bob 500)'), '/force_user ']].concat(IS_OWNER ? [[__t('Retirer les droits admin'), '/unadmin_user '], [__t('Supprimer un compte'), '/clear_compte ']] : []).concat(IS_ROOT ? [[__t('👑 Nommer un roi (tous tes pouvoirs)'), '/king '], [__t('Retirer un roi'), '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.trim()} Pseudo</code></button>`), __t('Touche une commande, écris le pseudo (et la durée pour un ban) puis Entrée. Ex. : /ban_user Bob 2h triche'));
+    if (IS_ADMIN) h += sec(__t('Administration (admins seulement)'), [[__t('Infos d’un compte'), '/user_'], [__t('Nommer un admin'), '/admin_'], [__t('Bannir (durée : 30s, 30m, 2h, 3j, 2sem, def)'), '/ban_'], [__t('Bannir définitivement'), '/bandef '], [__t('Débannir'), '/unban_'], [__t('Déconnecter'), '/kick_'], [__t('Se téléporter sur un joueur'), '/tp_'], [__t('Donner de l’argent (ex. Bob 5000)'), '/argent_'], [__t('Donner de la force (ex. Bob 500)'), '/force_']].concat(IS_OWNER ? [[__t('Retirer les droits admin'), '/unadmin_'], [__t('Supprimer un compte'), '/clear_compte ']] : []).concat(IS_ROOT ? [[__t('👑 Nommer un roi (tous tes pouvoirs)'), '/king '], [__t('Retirer un roi'), '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.endsWith('_') ? cm + __t('Pseudo') : cm.trim() + __t(' Pseudo')}</code></button>`), __t('Touche une commande, écris le pseudo juste après (collé au _ s’il y en a un, et la durée pour un ban) puis Entrée. Ex. : /ban_Bob 2h triche'));
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? __tt`<b style="flex:1;min-width:180px">Commandes admin : ${S.cheats ? __t('<span style="color:#1f8a4c">activées</span>') : __t('<span style="color:#c22a3a">désactivées</span>')}</b>
       ${S.cheats ? c(__t('Désactiver'), '/desactivate', false, 'off') : c(__t('Activer'), '/activate', false, 'on')}` : __t('<b style="flex:1;min-width:180px">Commandes du joueur</b>')}
       ${c(!S.vipOwned ? __tt`Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? __t('VIP : activé') : __t('VIP : désactivé'), '/vip', false, S.vip ? 'on' : '')}</div>`;
@@ -12639,6 +12646,7 @@ function renderPanel() {
     title.textContent = __t('Aide : toutes les commandes');
     h += __tt`<button class="btn" data-act="bestiaire" style="align-self:flex-start;font-size:16px">🐾 Monstres : la carte de chaque monstre</button>`;
     h += `<button class="btn green" data-act="cmd" data-cmd="/activites" style="align-self:flex-start;font-size:16px">🧭 ${__t('Toutes les activités (comment ça marche)')}</button>`; /* 2.168 */
+    h += `<button class="btn green" data-act="cmd" data-cmd="/tutocomplet" style="align-self:flex-start;font-size:16px">📖 ${__t('Tutoriel complet : tout le jeu expliqué')}</button>`; /* 2.181 */
     h += __tt`<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('') + HELP_EXTRA.join(''); /* 2.166 : aide des modules */
   } else if (PANELS[panelOpen]) { /* 2.166 : fenêtres des modules */
     try { title.textContent = PANELS[panelOpen].title(); h += PANELS[panelOpen].html(); } catch (e) { console.warn(e); h += `<small>${__t('Erreur dans cette fenêtre')}</small>`; }
@@ -12878,6 +12886,7 @@ function renderPanel() {
     /* 2.177 : barre de recherche pour trouver une explication précise (compagnon, pêche, maison…) */
     h += `<div class="item" data-keep="1" style="background:#eafbe9;border-width:3px;gap:6px"><b>🔎 ${__t('Chercher dans l’aide')}</b><input id="helpQ" type="search" autocomplete="off" placeholder="${esc(__t('compagnon, pêche, maison, monture…'))}" value="${esc(HELP_Q)}" style="height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-family:inherit;font-size:15px"><small id="helpN"></small></div>`;
     h += __tt`<div class="item" data-keep="1" style="background:#efeaff;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">🎓 Tutoriel : les bases en une minute</b><button class="btn green" data-act="tuto">Revoir le tutoriel</button></div>`;
+    h += __tt`<div class="item" data-keep="1" style="background:#e3f6ff;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">📖 Tutoriel complet : tout le jeu expliqué, chapitre par chapitre</b><button class="btn green" data-act="cmd" data-cmd="/tutocomplet">Lire le tutoriel complet</button></div>`; /* 2.181 */
     h += __tt`<div class="item" data-keep="1" style="background:#fff7d6;border-width:3px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px"><b style="flex:1;min-width:180px">🐾 Monstres : la carte d’identité de chaque monstre</b><button class="btn" data-act="bestiaire">Voir les monstres</button></div>`;
     h += __tt`<div class="item"><b>PC</b><small>ZQSD / WASD / flèches : bouger · Flèche haut : aller vers la souris · Flèche bas : s’éloigner de la souris · Souris : viser · Clic ou X : attaquer · Espace ou Maj : sauter (monter sur les rochers) · 1–5 : armes · E : interagir / câlin pour apprivoiser · R : monture (ou fermer la fenêtre ouverte) · G : attaque spéciale de la monture · F : voler · H : potion · Entrée : chat · I / J / B : sac, quêtes, écurie · Molette : zoom</small></div>
     <div class="item"><b>Mobile</b><small>Joystick à gauche · Attaque (visée auto) · Action · Monture · Potion · Voler · Spécial (attaque de la monture) · bouton / pour le chat</small></div>
@@ -16535,7 +16544,7 @@ function tutoSteps() {
     {t: __t('🗺️ La carte'), d: __t('La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.'), hl: ['#mini']},
     {t: __t('😀 Les emotes'), d: T ? __t('Touche le bouton <b>😀</b> à gauche pour ouvrir la <b>roue des emotes</b> : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.') : __t('Appuie sur <b>0</b> (ou tape <b>/emotes</b>) pour ouvrir la <b>roue des emotes</b> : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient. Bouge pour arrêter.'), hl: T ? ['#confortWheel'] : []},
     {t: __t('📚 Tout le reste est dans l’Aide'), d: T ? __t('Il y a énormément de choses à faire : compagnons, pêche, maison, montures, mini-jeux, métiers… Tout est expliqué dans l’<b>Aide</b> (bouton <b>☰ Menu</b> → Aide), avec une <b>barre de recherche</b> : tape un mot comme « compagnon » ou « pêche » pour trouver tout de suite.') : __t('Il y a énormément de choses à faire : compagnons, pêche, maison, montures, mini-jeux, métiers… Tout est expliqué dans l’<b>Aide</b> (bouton <b>Aide</b> en haut à droite), avec une <b>barre de recherche</b> : tape un mot comme « compagnon » ou « pêche » pour trouver tout de suite.'), hl: T ? ['#bMenu'] : ['[data-open="help"]']},
-    {t: __t('🎉 À toi de jouer !'), d: __t('Tu peux revoir ce tutoriel à tout moment : <b>Aide → Revoir le tutoriel</b> (ou la commande <b>/tuto</b>). Bonne aventure !'), btn: __t('Terminer')}
+    {t: __t('🎉 À toi de jouer !'), d: __t('Tu peux revoir ce tutoriel à tout moment : <b>Aide → Revoir le tutoriel</b> (ou la commande <b>/tuto</b>). Pour tout savoir sur le jeu, lis le <b>tutoriel complet</b> : <b>Aide → Tutoriel complet</b> (ou <b>/tutocomplet</b>). Bonne aventure !'), btn: __t('Terminer')}
   ];
 }
 function tutoStart() {
@@ -42238,6 +42247,191 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   AIDE_EXTRA.push(__t('🐉 Monter à deux (bouton « Monter » près du joueur ou /monter, puis /monte par le propriétaire, /descends, /monte stop) : s’asseoir derrière un joueur sur sa grande monture'));
   ACTIVITIES.push([__t('🐉 Monter à deux'), '/monte']);
   CMD_EXTRA.push([__t('Laisser monter le joueur qui le demande (grande monture)'), '/monte', false], [__t('Demander à monter derrière un joueur'), '/monter', false], [__t('Descendre de la monture d’un autre joueur'), '/descends', false], [__t('Test : passager assis derrière toi'), '/montetest', true]);
+})();
+
+</script>
+<script id="mod-z103-tutoriel-complet">
+/* ===== Module 103 : Tutoriel complet (Aide → Tutoriel complet, ou /tutocomplet) — tout le jeu expliqué, chapitre par chapitre ===== */
+(() => {
+  'use strict';
+
+  const touch = () => typeof IS_TOUCH !== 'undefined' && IS_TOUCH;
+  const adm = () => typeof IS_ADMIN !== 'undefined' && IS_ADMIN;
+  const ST = {ch: -1}; /* -1 = le sommaire */
+
+  /* un chapitre : icône, titre, paragraphes, et des boutons pour essayer tout de suite */
+  const C = (ico, t, lines, go) => ({ico, t, lines, go: go || []});
+
+  function chapters() {
+    const T = touch();
+    const list = [
+      C('👋', __t('Bienvenue sur Arcane Island'), [
+        __t('Arcane Island est un jeu d’aventure : tu explores des îles et des mondes, tu combats des monstres avec des épées, des arcs et de la magie, tu apprivoises des montures, tu construis ta maison et tu joues avec tes amis.'),
+        __t('Ce tutoriel explique <b>tout le jeu</b>, chapitre par chapitre. Lis-les dans l’ordre ou choisis directement celui qui t’intéresse dans le sommaire. Les boutons verts en bas de chaque chapitre ouvrent la fenêtre dont on parle, pour essayer tout de suite.'),
+        __t('<b>Compte ou invité ?</b> En invité, tu joues tout de suite. Avec un <b>compte</b> (un pseudo et un mot de passe), ta partie est sauvegardée sur le serveur : tu la retrouves sur n’importe quel ordinateur, tablette ou téléphone, et tu peux jouer en multijoueur. Ajoute ton e-mail dans <b>Compte</b> pour recevoir un code si tu oublies ton mot de passe.'),
+        __t('Ta partie se sauvegarde toute seule. Tu n’as jamais besoin d’appuyer sur un bouton pour enregistrer.')
+      ], [[__t('Mon compte'), '/compte']]),
+      C('🕹️', __t('Se déplacer et regarder'), [
+        T ? __t('Le <b>joystick</b> en bas à gauche te fait marcher : pose ton pouce dessus et fais-le glisser. Le bouton <b>Saut</b> te fait sauter et grimper sur les rochers.') : __t('<b>Z Q S D</b>, <b>W A S D</b> ou les <b>flèches</b> pour marcher. La <b>souris</b> sert à viser. <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers. La <b>molette</b> rapproche ou éloigne la caméra.'),
+        __t('Touche <b>V</b> (ou le bouton « 1re personne » en haut à droite) pour voir par les yeux de ton personnage, et encore une fois pour revenir à la vue de haut.'),
+        __t('Dans l’eau, tu nages. Avec certaines montures, tu peux <b>voler</b> (touche F ou bouton Voler).'),
+        __t('La <b>mini-carte</b> en haut montre où tu es (flèche blanche), les monstres (points rouges), les personnages (points verts), les autres joueurs (points bleus), les portails (carrés violets) et les mini-jeux cachés (étoile dorée). Touche-la pour l’ouvrir en grand : tant que la grande carte est ouverte, les monstres ne peuvent pas te toucher.')
+      ]),
+      C('⚔️', __t('Combattre'), [
+        T ? __t('Le bouton <b>Attaque</b> frappe le monstre le plus proche (la visée est automatique).') : __t('<b>Clic gauche</b> (ou X) pour attaquer vers la souris.'),
+        T ? __t('Touche une arme dans la barre du bas pour la prendre en main.') : __t('Les touches <b>1 à 5</b> (ou un clic sur la barre du bas) changent d’arme.'),
+        __t('<b>Roulade</b> (touche K ou bouton Roulade) : tu es intouchable pendant un court instant. <b>Parade</b> (touche O ou bouton Parade) : un bouclier qui bloque les coups.'),
+        __t('<b>Attaque spéciale</b> (touche G ou bouton Spécial) : celle de ta monture, ou celle de ton arme si elle a une ★. <b>Sort</b> (touche L) : un sort fait de 2 éléments que tu choisis avec /sorts (feu, glace, foudre, vent, terre).'),
+        __t('Certains monstres sont des <b>élites</b> (plus forts, avec un pouvoir) ou <b>dorés</b> (très rares, beaucoup de récompenses, ils s’enfuient au bout de 2 minutes). Les <b>boss</b> gardent la fin des mondes.'),
+        __t('Chaque monstre vaincu te donne de l’expérience, de l’argent et de la force. Il entre aussi dans ton <b>carnet de chasse</b> (/monstres).')
+      ], [[__t('Sorts combinés'), '/sorts'], [__t('Carnet des monstres'), '/monstres']]),
+      C('❤️', __t('Vie, mana et soins'), [
+        __t('Tu as une barre de <b>vie</b> et une barre de <b>mana</b> (aussi appelée ki). Les sorts, les transformations et certaines armes utilisent du mana.'),
+        T ? __t('Le bouton <b>Potion</b> boit une potion de soin.') : __t('La touche <b>H</b> boit une potion de soin.'),
+        __t('Tes potions sont dans /potions. <b>Dormir</b> dans un lit (maisons du village, ou ta maison une fois la porte construite) remet ta vie et ton mana au maximum. Monter de niveau aussi.'),
+        __t('Chaque île demande sa <b>tenue</b> (combinaison spatiale dans l’espace, plongée sous l’eau, armure ignifugée dans les volcans…). Sans elle, tu perds de la vie chaque seconde.')
+      ], [[__t('Mes potions'), '/potions']]),
+      C('⭐', __t('Niveaux, force et talents'), [
+        __t('Bats des monstres pour remplir ta barre d’<b>expérience</b>. À chaque niveau, une animation dorée l’annonce. Il n’y a pas de niveau maximum.'),
+        __t('La <b>force</b> augmente tes dégâts. Chaque monstre vaincu donne autant de force que son niveau ; vendre une arme ou une potion en donne aussi.'),
+        __t('Dégâts d’un coup = dégâts de l’arme + niveau × 0,1 + force × 0,05.'),
+        __t('<b>Talents</b> (/talents) : 1 point par niveau à placer dans Force, Vie, Vitesse, Mana ou Critique. <b>Classe</b> (/classe) : Guerrier (plus de vie), Mage (plus de mana) ou Archer (armes à distance).'),
+        __t('On peut aussi <b>acheter des niveaux</b> avec de l’argent (onglet Compte ou /acheterniveau).')
+      ], [[__t('Talents'), '/talents'], [__t('Classe'), '/classe']]),
+      C('🗡️', __t('Armes, forge et enchantements'), [
+        __t('Le <b>Forgeron</b> vend des armes (épées, haches, arcs, bâtons magiques…) et des outils : pioche, hache, pelle, canne à pêche. Chaque univers a sa forge et ses armes.'),
+        __t('Une arme monte de niveau quand tu <b>combines</b> plusieurs exemplaires (/combiner). L’arme que tu tiens gagne aussi de l’expérience à chaque monstre vaincu (/armes).'),
+        __t('L’<b>Enchanteresse</b> ajoute des enchantements à tes armes. Tu peux aussi sertir des <b>gemmes</b> (/gemmes) : feu, gel, dégâts, argent ou mana.'),
+        __t('Range les armes que tu n’utilises pas dans le <b>coffre</b> (sur la Base, puis dans ta maison). Vends celles en trop à la forge (/vendre) : argent, force, bois et pierre.'),
+        __t('Certaines armes rares ne se trouvent que dans des <b>trésors cachés</b> (creuse avec une pelle et E), sur les boss ou en récompense de quête.')
+      ], [[__t('Mes armes'), '/armes'], [__t('Vendre'), '/vendre']]),
+      C('👕', __t('Tenues, profil et transformations'), [
+        __t('La tenue de base est gratuite. Les autres coûtent 250 $ (les personnages spéciaux 1 000 $) : panneau <b>Profil et tenues</b> ou /tenues. Chaque tenue spéciale vient avec son arme.'),
+        __t('Clique sur ta photo en haut à gauche (ou /profil) pour choisir ta photo, son cadrage et sa couleur de fond.'),
+        __t('Avec la tenue de Goku ou de Vegeta, la touche <b>T</b> (ou le bouton ⚡) te transforme : plus de dégâts et de vitesse, mais ça consomme du mana.')
+      ], [[__t('Tenues'), '/tenues'], [__t('Profil'), '/profil']]),
+      C('🐴', __t('Montures'), [
+        __t('<b>Tous les monstres s’apprivoisent</b>, même les boss : approche-toi, appuie sur <b>E</b> (ou Action) et ne bouge plus pendant 1,6 seconde. Il faut d’abord avoir vaincu ce monstre une fois (sinon un cadenas 🔒 s’affiche).'),
+        __t('Ton <b>écurie</b> (touche B ou /ecurie) range tes montures. La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).'),
+        __t('Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce.'),
+        __t('Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.')
+      ], [[__t('Écurie'), '/ecurie'], [__t('Expéditions'), '/expeditions'], [__t('Élevage'), '/elevage']]),
+      C('🐾', __t('Compagnons'), [
+        __t('Les <b>œufs</b> se trouvent dans les coffres au trésor, sur les monstres dorés et dans les récompenses des défis. Un œuf éclot en marchant.'),
+        __t('Jusqu’à <b>3 compagnons</b> te suivent (bouton « L’emmener »), attaquent les monstres près de toi et te font gagner plus d’argent. Ils montent de niveau quand vous battez des monstres ensemble : au niveau 25, ils évoluent.'),
+        __t('Ton compagnon peut aussi affronter celui d’un dresseur au tour par tour (/combatcompagnon).')
+      ], [[__t('Compagnons'), '/compagnons']]),
+      C('🗺️', __t('Îles, mondes et voyages'), [
+        __t('Tu commences sur l’<b>Île de départ</b>, sans danger, avec les grandes attractions (musée, donjon, banque, statues des légendes…). Juste à côté, <b>Havrebrume</b> a la druidesse, le forgeron, l’enchanteresse, l’écurie, les portails et le port.'),
+        __t('Les <b>portails</b> de chaque île principale mènent à ses mondes, remplis de monstres. Plus un monde est loin, plus il est dur : certains demandent un niveau minimum.'),
+        __t('Au <b>port</b>, le capitaine t’emmène en <b>bateau</b> vers les autres îles (univers sous l’eau, dans les nuages, dans l’espace…). Bouton « Passer » ou Échap pour sauter le voyage.'),
+        __t('Les <b>pierres de téléportation</b> bleues t’emmènent tout de suite dans un monde déjà visité (/teleport). /mondes donne la liste de tous les lieux.'),
+        __t('L’île <b>Base</b> est ton chez-toi : ta maison, une forêt, une mine et le coffre d’armes.')
+      ], [[__t('Bateau'), '/bateau'], [__t('Téléportation'), '/teleport'], [__t('Liste des mondes'), '/mondes']]),
+      C('📜', __t('Quêtes et objectifs'), [
+        __t('La <b>Druidesse</b> donne des quêtes spéciales. Tes quêtes en cours sont dans le panneau Quêtes (touche J). Tu peux en épingler une à l’écran avec /epingle.'),
+        __t('Les <b>défis du jour</b> (/defis) : 3 défis qui changent à minuit. Réussis-en un chaque jour : le 7e jour, un grand coffre.'),
+        __t('Le <b>tableau des primes</b> (/primes) : 3 monstres recherchés chaque jour.'),
+        __t('Les <b>succès</b> (/succes) récompensent tes exploits en bronze, argent et or, avec des titres et des cadres de profil.')
+      ], [[__t('Défis du jour'), '/defis'], [__t('Primes'), '/primes'], [__t('Succès'), '/succes']]),
+      C('⛏️', __t('Récolter et métiers'), [
+        __t('Frappe les <b>arbres</b> avec une hache pour le bois, les <b>rochers</b> avec une pioche pour la pierre, et les <b>filons</b> de minerai pour les minerais (plus un minerai est rare, plus il faut de coups). Tout repousse.'),
+        __t('<b>Pêche</b> : prends une canne à pêche, vise l’eau et attaque. Quand ça mord, appuie quand le trait est dans la zone verte. Ta collection : /poissons.'),
+        __t('<b>Potager</b> (/jardin) : plante des graines, elles poussent même quand tu ne joues pas. <b>Alchimie</b> (/alchimie) : mélange 3 ingrédients pour des potions spéciales.'),
+        __t('Il y a aussi des métiers comme mineur, couture, poterie, menuiserie, boulangerie… : tu les trouves tous dans la fenêtre <b>Activités</b>.')
+      ], [[__t('Poissons'), '/poissons'], [__t('Potager'), '/jardin'], [__t('Alchimie'), '/alchimie']]),
+      C('🏠', __t('Ta maison'), [
+        __t('Sur l’île Base, le <b>chantier</b> (/maison) construit ta maison en 8 étapes avec du bois, de la pierre, des minerais et de l’argent.'),
+        __t('Une fois la porte construite, entre : 5 pièces (salon, cuisine, chambre, salle de bain, atelier). Le chevalet « Décorer » change les couleurs et les meubles.'),
+        __t('Dans ta maison : ton lit pour dormir, ton coffre d’armes et le chaudron d’alchimie. Tes amis peuvent venir la visiter.')
+      ], [[__t('Ma maison'), '/maison']]),
+      C('💰', __t('Argent et commerce'), [
+        __t('Tu gagnes de l’argent en battant des monstres, en vendant tes objets (/vendre), avec les primes, les défis, les mini-jeux et les trésors.'),
+        __t('La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.'),
+        __t('Sur l’<b>Île du Commerce</b> : installe-toi à un stand pour vendre à tout le monde, ou à une table pour échanger avec un joueur.'),
+        __t('L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier) envoie de l’argent ou des objets à un joueur, même s’il n’est pas connecté.')
+      ], [[__t('Banque'), '/banque'], [__t('Enchères'), '/encheres'], [__t('Courrier'), '/courrier']]),
+      C('👥', __t('Multijoueur et amis'), [
+        __t('Avec un compte, le bouton <b>Multijoueur</b> (touche P) te met dans une <b>session</b> (25 joueurs maximum). Partage son code pour inviter tes amis, ou rejoins une autre session avec un code.'),
+        T ? __t('Le bouton <b>/</b> ouvre le chat pour parler aux autres.') : __t('La touche <b>Entrée</b> ouvre le chat pour parler aux autres.'),
+        __t('Tout le monde voit le même monde et la même météo, mais <b>chacun a ses propres monstres</b> : personne ne te vole tes combats.'),
+        __t('Ajoute des <b>amis</b> avec leur pseudo, crée ou rejoins une <b>guilde</b> (/guilde), lance un <b>duel</b> amical (/duel Pseudo) ou combats sur l’île Arène.'),
+        __t('La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.')
+      ], [[__t('Guilde'), '/guilde'], [__t('Emotes'), '/emotes']]),
+      C('🌦️', __t('Temps, météo et événements'), [
+        __t('Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.'),
+        __t('La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.'),
+        __t('Toutes les 2 heures (0 h, 2 h, 4 h…), un <b>boss géant</b> attaque les îles principales pendant 10 minutes : tape /boss pour savoir quand il revient.'),
+        __t('D’autres événements arrivent tout seuls : invasions, monstres dorés, pluie de météorites, fêtes (Halloween, Noël…), tournois.')
+      ], [[__t('Boss géant'), '/boss'], [__t('Météo'), '/meteo']]),
+      C('🎮', __t('Mini-jeux et défis'), [
+        __t('Des <b>mini-jeux cachés</b> sont dans les mondes (une étoile dorée sur la mini-carte). Le Grimoire du Néant récompense ceux qui les réussissent tous.'),
+        __t('La <b>tour des épreuves</b> (/tour), le <b>donjon des Ombres</b> (/donjon), le <b>donjon infini</b> (/infini), le labyrinthe et le temple du jour, les courses de montures (/course)…'),
+        __t('La fenêtre <b>Activités</b> (/activites) montre toutes les activités du jeu, chacune avec son explication et un bouton pour l’ouvrir.')
+      ], [[__t('Activités'), '/activites'], [__t('Tour'), '/tour'], [__t('Donjon'), '/donjon']]),
+      C('⚙️', __t('Réglages'), [
+        __t('Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.'),
+        __t('Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.'),
+        __t('Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).'),
+        __t('Le numéro de version et l’historique des nouveautés : /version.')
+      ], [[__t('Compte'), '/compte'], [__t('Son'), '/son'], [__t('Version'), '/version']]),
+      C('⌨️', __t('Commandes et recherche'), [
+        __t('Le panneau <b>Commandes</b> (touche C) lance toutes les commandes d’un clic, avec une recherche.'),
+        __t('Dans le chat, une commande commence par <b>/</b>. /aide donne la liste de toutes les commandes.'),
+        __t('<b>/cherche</b> suivi d’un mot trouve une activité, une arme, un monstre, une monture ou une île. Dans l’Aide, la barre de recherche trouve l’explication que tu veux.'),
+        __t('Tu peux revoir le petit tutoriel du début avec /tuto, et ce tutoriel complet avec /tutocomplet.')
+      ], [[__t('Commandes'), '/commandes'], [__t('Recherche'), '/cherche']])
+    ];
+    if (adm()) list.push(C('🛡️', __t('Commandes admins'), [
+      __t('Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.'),
+      __t('Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.'),
+      __t('/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.'),
+      __t('/comptes ouvre le tableau de tous les comptes, avec des boutons pour tout faire sans taper.')
+    ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes']]));
+    list.push(C('🧭', __t('Toutes les activités'), null));
+    list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
+    return list;
+  }
+
+  /* les deux derniers chapitres sont remplis tout seuls : tout ce que les modules ajoutent y apparaît */
+  function activities() {
+    const rows = [], seen = new Set();
+    try { Object.entries(ACT_INFO).forEach(([cmd, v]) => { seen.add(cmd); rows.push([v[1], v[2], cmd]); }); } catch (e) { void e; }
+    ACTIVITIES.forEach(([l, c]) => { if (!seen.has(c)) { seen.add(c); rows.push([l, '', c]); } });
+    return __tt`<small>${rows.length} activités. Le bouton ouvre l’activité.</small>` + rows.map(([nm, d, cmd]) => `<div class="item" style="gap:4px"><b>${esc(nm)}</b>${d ? `<small>${esc(d)}</small>` : ''}<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><code style="font-size:11px;opacity:.7">${esc(cmd)}</code><button class="btn alt" style="padding:3px 10px;font-size:12px" data-act="cmd" data-cmd="${esc(cmd)}">Ouvrir</button></div></div>`).join('');
+  }
+  const helpCards = () => __tt`<small>Toutes les explications détaillées de l’aide.</small>` + HELP_EXTRA.join('');
+
+  function sommaire(list) {
+    return __tt`<div class="item" style="background:#efeaff;border-width:3px"><b style="font-size:18px">🎓 Le tutoriel complet</b><small>Tout le jeu expliqué en ${list.length} chapitres. Touche un chapitre pour le lire.</small></div><div class="bgrid">`
+      + list.map((ch, i) => `<button class="btn alt" data-act="b103_go" data-id="${i}" style="text-align:left;font-size:15px">${ch.ico} ${i + 1}. ${esc(ch.t)}</button>`).join('') + '</div>'
+      + __tt`<button class="btn green" data-act="b103_go" data-id="0" style="align-self:flex-start">Commencer au chapitre 1 ▶</button>`;
+  }
+  function chapter(list, i) {
+    const ch = list[i], n = list.length;
+    let h = `<div class="item" style="flex-direction:row;align-items:center;gap:12px;background:#f7f4ff;border-width:3px"><div style="font-size:40px;line-height:1">${ch.ico}</div><div style="display:flex;flex-direction:column"><small>Chapitre ${i + 1} / ${n}</small><b style="font-size:20px">${esc(ch.t)}</b></div></div>`;
+    if (ch.lines) h += ch.lines.map(x => `<div class="item"><small style="font-size:15px;line-height:1.5">${x}</small></div>`).join('');
+    else h += i === n - 1 ? helpCards() : activities();
+    if (ch.go.length) h += `<div class="row" style="gap:6px;flex-wrap:wrap"><small style="align-self:center">Essayer :</small>${ch.go.map(([l, c]) => `<button class="btn green" data-act="cmd" data-cmd="${esc(c)}">${esc(l)}</button>`).join('')}</div>`;
+    h += __tt`<div class="row" style="gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px"><button class="btn alt" data-act="b103_go" data-id="${i - 1}" ${i === 0 ? 'disabled' : ''}>◀ Précédent</button><button class="btn alt" data-act="b103_go" data-id="-1">📖 Sommaire</button>${i < n - 1 ? __tt`<button class="btn green" data-act="b103_go" data-id="${i + 1}">Suivant ▶</button>` : __t('<button class="btn green" data-act="b103_go" data-id="-1">✓ Terminé</button>')}</div>`;
+    return h;
+  }
+
+  PANELS.b103 = {
+    title: () => __t('🎓 Tutoriel complet'),
+    html: () => { const list = chapters(); if (ST.ch >= list.length) ST.ch = -1; return ST.ch < 0 ? sommaire(list) : chapter(list, ST.ch); }
+  };
+  ACTS.b103_go = b => { ST.ch = Math.max(-1, parseInt(b.dataset.id, 10) || 0); renderPanel(); const pb = document.getElementById('panelBody'); if (pb) pb.scrollTop = 0; };
+  function open(arg) { const n = parseInt(arg, 10); ST.ch = n > 0 ? n - 1 : -1; openPanel('b103'); }
+
+  CMDS['/tutocomplet'] = rest => open(rest);
+  CMDS['/manuel'] = CMDS['/tutocomplet'];
+
+  HELP_EXTRA.push(__t('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>'));
+  AIDE_EXTRA.push(__t('🎓 Tutoriel complet (/tutocomplet, ou /manuel) : tout le jeu expliqué chapitre par chapitre'));
+  ACTIVITIES.push([__t('🎓 Tutoriel complet'), '/tutocomplet']);
+  ACT_INFO['/tutocomplet'] = ['aventure', __t('🎓 Tutoriel complet'), __t('Tout le jeu expliqué, chapitre par chapitre, avec des boutons pour essayer chaque chose tout de suite. Aussi en haut de l’Aide.')];
+  CMD_EXTRA.push([__t('Tutoriel complet : tout le jeu expliqué'), '/tutocomplet', false]);
 })();
 
 </script>

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Commandes d'administration du jeu (/user, /admin_user, /ban_user, /unban_user).
+ * Commandes d'administration du jeu (/user_Pseudo, /admin_Pseudo, /ban_Pseudo, /unban_Pseudo ; « Pseudo » = le pseudo du joueur visé).
  * Réservées aux admins : c'est le serveur qui vérifie, pas le jeu.
  */
 class AdminController extends Controller
@@ -112,7 +112,7 @@ class AdminController extends Controller
         ]]);
     }
 
-    /** /admin_user : nommer (ou retirer) un admin. */
+    /** /admin_Pseudo : nommer (ou retirer) un admin. */
     public function setAdmin(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
@@ -141,7 +141,7 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'admin' => $u->isAdmin()]);
     }
 
-    /** /ban_user : bannir pour une durée (en minutes) ou définitivement (minutes absent). Le joueur est déconnecté tout de suite. */
+    /** /ban_Pseudo : bannir pour une durée (en minutes) ou définitivement (minutes absent). Le joueur est déconnecté tout de suite. */
     public function ban(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
@@ -166,7 +166,7 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'message' => GameAccountController::banMessage($u)]);
     }
 
-    /** /kick_user : déconnecter quelqu'un de tous ses appareils (il peut se reconnecter tout de suite). */
+    /** /kick_Pseudo : déconnecter quelqu'un de tous ses appareils (il peut se reconnecter tout de suite). */
     public function kick(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
@@ -185,7 +185,7 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'devices' => $devices]);
     }
 
-    /** /argent_user : envoyer de l'argent à un joueur (il le reçoit tout de suite s'il joue, sinon à sa prochaine connexion). */
+    /** /argent_Pseudo : envoyer de l'argent à un joueur (il le reçoit tout de suite s'il joue, sinon à sa prochaine connexion). */
     public function giveMoney(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
@@ -560,7 +560,7 @@ class AdminController extends Controller
         DB::table('mp_presence')->where('user_id', $u->id)->delete();
     }
 
-    /** /unban_user : lever le bannissement (la durée restante est supprimée). */
+    /** /unban_Pseudo : lever le bannissement (la durée restante est supprimée). */
     public function unban(Request $request, string $pseudo): JsonResponse
     {
         $this->mustBeAdmin($request);

@@ -1,0 +1,182 @@
+/* ===== Module 103 : Tutoriel complet (Aide → Tutoriel complet, ou /tutocomplet) — tout le jeu expliqué, chapitre par chapitre ===== */
+(() => {
+  'use strict';
+
+  const touch = () => typeof IS_TOUCH !== 'undefined' && IS_TOUCH;
+  const adm = () => typeof IS_ADMIN !== 'undefined' && IS_ADMIN;
+  const ST = {ch: -1}; /* -1 = le sommaire */
+
+  /* un chapitre : icône, titre, paragraphes, et des boutons pour essayer tout de suite */
+  const C = (ico, t, lines, go) => ({ico, t, lines, go: go || []});
+
+  function chapters() {
+    const T = touch();
+    const list = [
+      C('👋', 'Bienvenue sur Arcane Island', [
+        'Arcane Island est un jeu d’aventure : tu explores des îles et des mondes, tu combats des monstres avec des épées, des arcs et de la magie, tu apprivoises des montures, tu construis ta maison et tu joues avec tes amis.',
+        'Ce tutoriel explique <b>tout le jeu</b>, chapitre par chapitre. Lis-les dans l’ordre ou choisis directement celui qui t’intéresse dans le sommaire. Les boutons verts en bas de chaque chapitre ouvrent la fenêtre dont on parle, pour essayer tout de suite.',
+        '<b>Compte ou invité ?</b> En invité, tu joues tout de suite. Avec un <b>compte</b> (un pseudo et un mot de passe), ta partie est sauvegardée sur le serveur : tu la retrouves sur n’importe quel ordinateur, tablette ou téléphone, et tu peux jouer en multijoueur. Ajoute ton e-mail dans <b>Compte</b> pour recevoir un code si tu oublies ton mot de passe.',
+        'Ta partie se sauvegarde toute seule. Tu n’as jamais besoin d’appuyer sur un bouton pour enregistrer.'
+      ], [['Mon compte', '/compte']]),
+      C('🕹️', 'Se déplacer et regarder', [
+        T ? 'Le <b>joystick</b> en bas à gauche te fait marcher : pose ton pouce dessus et fais-le glisser. Le bouton <b>Saut</b> te fait sauter et grimper sur les rochers.' : '<b>Z Q S D</b>, <b>W A S D</b> ou les <b>flèches</b> pour marcher. La <b>souris</b> sert à viser. <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers. La <b>molette</b> rapproche ou éloigne la caméra.',
+        'Touche <b>V</b> (ou le bouton « 1re personne » en haut à droite) pour voir par les yeux de ton personnage, et encore une fois pour revenir à la vue de haut.',
+        'Dans l’eau, tu nages. Avec certaines montures, tu peux <b>voler</b> (touche F ou bouton Voler).',
+        'La <b>mini-carte</b> en haut montre où tu es (flèche blanche), les monstres (points rouges), les personnages (points verts), les autres joueurs (points bleus), les portails (carrés violets) et les mini-jeux cachés (étoile dorée). Touche-la pour l’ouvrir en grand : tant que la grande carte est ouverte, les monstres ne peuvent pas te toucher.'
+      ]),
+      C('⚔️', 'Combattre', [
+        T ? 'Le bouton <b>Attaque</b> frappe le monstre le plus proche (la visée est automatique).' : '<b>Clic gauche</b> (ou X) pour attaquer vers la souris.',
+        T ? 'Touche une arme dans la barre du bas pour la prendre en main.' : 'Les touches <b>1 à 5</b> (ou un clic sur la barre du bas) changent d’arme.',
+        '<b>Roulade</b> (touche K ou bouton Roulade) : tu es intouchable pendant un court instant. <b>Parade</b> (touche O ou bouton Parade) : un bouclier qui bloque les coups.',
+        '<b>Attaque spéciale</b> (touche G ou bouton Spécial) : celle de ta monture, ou celle de ton arme si elle a une ★. <b>Sort</b> (touche L) : un sort fait de 2 éléments que tu choisis avec /sorts (feu, glace, foudre, vent, terre).',
+        'Certains monstres sont des <b>élites</b> (plus forts, avec un pouvoir) ou <b>dorés</b> (très rares, beaucoup de récompenses, ils s’enfuient au bout de 2 minutes). Les <b>boss</b> gardent la fin des mondes.',
+        'Chaque monstre vaincu te donne de l’expérience, de l’argent et de la force. Il entre aussi dans ton <b>carnet de chasse</b> (/monstres).'
+      ], [['Sorts combinés', '/sorts'], ['Carnet des monstres', '/monstres']]),
+      C('❤️', 'Vie, mana et soins', [
+        'Tu as une barre de <b>vie</b> et une barre de <b>mana</b> (aussi appelée ki). Les sorts, les transformations et certaines armes utilisent du mana.',
+        T ? 'Le bouton <b>Potion</b> boit une potion de soin.' : 'La touche <b>H</b> boit une potion de soin.',
+        'Tes potions sont dans /potions. <b>Dormir</b> dans un lit (maisons du village, ou ta maison une fois la porte construite) remet ta vie et ton mana au maximum. Monter de niveau aussi.',
+        'Chaque île demande sa <b>tenue</b> (combinaison spatiale dans l’espace, plongée sous l’eau, armure ignifugée dans les volcans…). Sans elle, tu perds de la vie chaque seconde.'
+      ], [['Mes potions', '/potions']]),
+      C('⭐', 'Niveaux, force et talents', [
+        'Bats des monstres pour remplir ta barre d’<b>expérience</b>. À chaque niveau, une animation dorée l’annonce. Il n’y a pas de niveau maximum.',
+        'La <b>force</b> augmente tes dégâts. Chaque monstre vaincu donne autant de force que son niveau ; vendre une arme ou une potion en donne aussi.',
+        'Dégâts d’un coup = dégâts de l’arme + niveau × 0,1 + force × 0,05.',
+        '<b>Talents</b> (/talents) : 1 point par niveau à placer dans Force, Vie, Vitesse, Mana ou Critique. <b>Classe</b> (/classe) : Guerrier (plus de vie), Mage (plus de mana) ou Archer (armes à distance).',
+        'On peut aussi <b>acheter des niveaux</b> avec de l’argent (onglet Compte ou /acheterniveau).'
+      ], [['Talents', '/talents'], ['Classe', '/classe']]),
+      C('🗡️', 'Armes, forge et enchantements', [
+        'Le <b>Forgeron</b> vend des armes (épées, haches, arcs, bâtons magiques…) et des outils : pioche, hache, pelle, canne à pêche. Chaque univers a sa forge et ses armes.',
+        'Une arme monte de niveau quand tu <b>combines</b> plusieurs exemplaires (/combiner). L’arme que tu tiens gagne aussi de l’expérience à chaque monstre vaincu (/armes).',
+        'L’<b>Enchanteresse</b> ajoute des enchantements à tes armes. Tu peux aussi sertir des <b>gemmes</b> (/gemmes) : feu, gel, dégâts, argent ou mana.',
+        'Range les armes que tu n’utilises pas dans le <b>coffre</b> (sur la Base, puis dans ta maison). Vends celles en trop à la forge (/vendre) : argent, force, bois et pierre.',
+        'Certaines armes rares ne se trouvent que dans des <b>trésors cachés</b> (creuse avec une pelle et E), sur les boss ou en récompense de quête.'
+      ], [['Mes armes', '/armes'], ['Vendre', '/vendre']]),
+      C('👕', 'Tenues, profil et transformations', [
+        'La tenue de base est gratuite. Les autres coûtent 250 $ (les personnages spéciaux 1 000 $) : panneau <b>Profil et tenues</b> ou /tenues. Chaque tenue spéciale vient avec son arme.',
+        'Clique sur ta photo en haut à gauche (ou /profil) pour choisir ta photo, son cadrage et sa couleur de fond.',
+        'Avec la tenue de Goku ou de Vegeta, la touche <b>T</b> (ou le bouton ⚡) te transforme : plus de dégâts et de vitesse, mais ça consomme du mana.'
+      ], [['Tenues', '/tenues'], ['Profil', '/profil']]),
+      C('🐴', 'Montures', [
+        '<b>Tous les monstres s’apprivoisent</b>, même les boss : approche-toi, appuie sur <b>E</b> (ou Action) et ne bouge plus pendant 1,6 seconde. Il faut d’abord avoir vaincu ce monstre une fois (sinon un cadenas 🔒 s’affiche).',
+        'Ton <b>écurie</b> (touche B ou /ecurie) range tes montures. La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).',
+        'Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce.',
+        'Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.'
+      ], [['Écurie', '/ecurie'], ['Expéditions', '/expeditions'], ['Élevage', '/elevage']]),
+      C('🐾', 'Compagnons', [
+        'Les <b>œufs</b> se trouvent dans les coffres au trésor, sur les monstres dorés et dans les récompenses des défis. Un œuf éclot en marchant.',
+        'Jusqu’à <b>3 compagnons</b> te suivent (bouton « L’emmener »), attaquent les monstres près de toi et te font gagner plus d’argent. Ils montent de niveau quand vous battez des monstres ensemble : au niveau 25, ils évoluent.',
+        'Ton compagnon peut aussi affronter celui d’un dresseur au tour par tour (/combatcompagnon).'
+      ], [['Compagnons', '/compagnons']]),
+      C('🗺️', 'Îles, mondes et voyages', [
+        'Tu commences sur l’<b>Île de départ</b>, sans danger, avec les grandes attractions (musée, donjon, banque, statues des légendes…). Juste à côté, <b>Havrebrume</b> a la druidesse, le forgeron, l’enchanteresse, l’écurie, les portails et le port.',
+        'Les <b>portails</b> de chaque île principale mènent à ses mondes, remplis de monstres. Plus un monde est loin, plus il est dur : certains demandent un niveau minimum.',
+        'Au <b>port</b>, le capitaine t’emmène en <b>bateau</b> vers les autres îles (univers sous l’eau, dans les nuages, dans l’espace…). Bouton « Passer » ou Échap pour sauter le voyage.',
+        'Les <b>pierres de téléportation</b> bleues t’emmènent tout de suite dans un monde déjà visité (/teleport). /mondes donne la liste de tous les lieux.',
+        'L’île <b>Base</b> est ton chez-toi : ta maison, une forêt, une mine et le coffre d’armes.'
+      ], [['Bateau', '/bateau'], ['Téléportation', '/teleport'], ['Liste des mondes', '/mondes']]),
+      C('📜', 'Quêtes et objectifs', [
+        'La <b>Druidesse</b> donne des quêtes spéciales. Tes quêtes en cours sont dans le panneau Quêtes (touche J). Tu peux en épingler une à l’écran avec /epingle.',
+        'Les <b>défis du jour</b> (/defis) : 3 défis qui changent à minuit. Réussis-en un chaque jour : le 7e jour, un grand coffre.',
+        'Le <b>tableau des primes</b> (/primes) : 3 monstres recherchés chaque jour.',
+        'Les <b>succès</b> (/succes) récompensent tes exploits en bronze, argent et or, avec des titres et des cadres de profil.'
+      ], [['Défis du jour', '/defis'], ['Primes', '/primes'], ['Succès', '/succes']]),
+      C('⛏️', 'Récolter et métiers', [
+        'Frappe les <b>arbres</b> avec une hache pour le bois, les <b>rochers</b> avec une pioche pour la pierre, et les <b>filons</b> de minerai pour les minerais (plus un minerai est rare, plus il faut de coups). Tout repousse.',
+        '<b>Pêche</b> : prends une canne à pêche, vise l’eau et attaque. Quand ça mord, appuie quand le trait est dans la zone verte. Ta collection : /poissons.',
+        '<b>Potager</b> (/jardin) : plante des graines, elles poussent même quand tu ne joues pas. <b>Alchimie</b> (/alchimie) : mélange 3 ingrédients pour des potions spéciales.',
+        'Il y a aussi des métiers comme mineur, couture, poterie, menuiserie, boulangerie… : tu les trouves tous dans la fenêtre <b>Activités</b>.'
+      ], [['Poissons', '/poissons'], ['Potager', '/jardin'], ['Alchimie', '/alchimie']]),
+      C('🏠', 'Ta maison', [
+        'Sur l’île Base, le <b>chantier</b> (/maison) construit ta maison en 8 étapes avec du bois, de la pierre, des minerais et de l’argent.',
+        'Une fois la porte construite, entre : 5 pièces (salon, cuisine, chambre, salle de bain, atelier). Le chevalet « Décorer » change les couleurs et les meubles.',
+        'Dans ta maison : ton lit pour dormir, ton coffre d’armes et le chaudron d’alchimie. Tes amis peuvent venir la visiter.'
+      ], [['Ma maison', '/maison']]),
+      C('💰', 'Argent et commerce', [
+        'Tu gagnes de l’argent en battant des monstres, en vendant tes objets (/vendre), avec les primes, les défis, les mini-jeux et les trésors.',
+        'La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.',
+        'Sur l’<b>Île du Commerce</b> : installe-toi à un stand pour vendre à tout le monde, ou à une table pour échanger avec un joueur.',
+        'L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier) envoie de l’argent ou des objets à un joueur, même s’il n’est pas connecté.'
+      ], [['Banque', '/banque'], ['Enchères', '/encheres'], ['Courrier', '/courrier']]),
+      C('👥', 'Multijoueur et amis', [
+        'Avec un compte, le bouton <b>Multijoueur</b> (touche P) te met dans une <b>session</b> (25 joueurs maximum). Partage son code pour inviter tes amis, ou rejoins une autre session avec un code.',
+        T ? 'Le bouton <b>/</b> ouvre le chat pour parler aux autres.' : 'La touche <b>Entrée</b> ouvre le chat pour parler aux autres.',
+        'Tout le monde voit le même monde et la même météo, mais <b>chacun a ses propres monstres</b> : personne ne te vole tes combats.',
+        'Ajoute des <b>amis</b> avec leur pseudo, crée ou rejoins une <b>guilde</b> (/guilde), lance un <b>duel</b> amical (/duel Pseudo) ou combats sur l’île Arène.',
+        'La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.'
+      ], [['Guilde', '/guilde'], ['Emotes', '/emotes']]),
+      C('🌦️', 'Temps, météo et événements', [
+        'Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.',
+        'La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.',
+        'Toutes les 2 heures (0 h, 2 h, 4 h…), un <b>boss géant</b> attaque les îles principales pendant 10 minutes : tape /boss pour savoir quand il revient.',
+        'D’autres événements arrivent tout seuls : invasions, monstres dorés, pluie de météorites, fêtes (Halloween, Noël…), tournois.'
+      ], [['Boss géant', '/boss'], ['Météo', '/meteo']]),
+      C('🎮', 'Mini-jeux et défis', [
+        'Des <b>mini-jeux cachés</b> sont dans les mondes (une étoile dorée sur la mini-carte). Le Grimoire du Néant récompense ceux qui les réussissent tous.',
+        'La <b>tour des épreuves</b> (/tour), le <b>donjon des Ombres</b> (/donjon), le <b>donjon infini</b> (/infini), le labyrinthe et le temple du jour, les courses de montures (/course)…',
+        'La fenêtre <b>Activités</b> (/activites) montre toutes les activités du jeu, chacune avec son explication et un bouton pour l’ouvrir.'
+      ], [['Activités', '/activites'], ['Tour', '/tour'], ['Donjon', '/donjon']]),
+      C('⚙️', 'Réglages', [
+        'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
+        'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
+        'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',
+        'Le numéro de version et l’historique des nouveautés : /version.'
+      ], [['Compte', '/compte'], ['Son', '/son'], ['Version', '/version']]),
+      C('⌨️', 'Commandes et recherche', [
+        'Le panneau <b>Commandes</b> (touche C) lance toutes les commandes d’un clic, avec une recherche.',
+        'Dans le chat, une commande commence par <b>/</b>. /aide donne la liste de toutes les commandes.',
+        '<b>/cherche</b> suivi d’un mot trouve une activité, une arme, un monstre, une monture ou une île. Dans l’Aide, la barre de recherche trouve l’explication que tu veux.',
+        'Tu peux revoir le petit tutoriel du début avec /tuto, et ce tutoriel complet avec /tutocomplet.'
+      ], [['Commandes', '/commandes'], ['Recherche', '/cherche']])
+    ];
+    if (adm()) list.push(C('🛡️', 'Commandes admins', [
+      'Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.',
+      'Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.',
+      '/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.',
+      '/comptes ouvre le tableau de tous les comptes, avec des boutons pour tout faire sans taper.'
+    ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes']]));
+    list.push(C('🧭', 'Toutes les activités', null));
+    list.push(C('📚', 'Toutes les fiches de l’aide', null));
+    return list;
+  }
+
+  /* les deux derniers chapitres sont remplis tout seuls : tout ce que les modules ajoutent y apparaît */
+  function activities() {
+    const rows = [], seen = new Set();
+    try { Object.entries(ACT_INFO).forEach(([cmd, v]) => { seen.add(cmd); rows.push([v[1], v[2], cmd]); }); } catch (e) { void e; }
+    ACTIVITIES.forEach(([l, c]) => { if (!seen.has(c)) { seen.add(c); rows.push([l, '', c]); } });
+    return `<small>${rows.length} activités. Le bouton ouvre l’activité.</small>` + rows.map(([nm, d, cmd]) => `<div class="item" style="gap:4px"><b>${esc(nm)}</b>${d ? `<small>${esc(d)}</small>` : ''}<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><code style="font-size:11px;opacity:.7">${esc(cmd)}</code><button class="btn alt" style="padding:3px 10px;font-size:12px" data-act="cmd" data-cmd="${esc(cmd)}">Ouvrir</button></div></div>`).join('');
+  }
+  const helpCards = () => `<small>Toutes les explications détaillées de l’aide.</small>` + HELP_EXTRA.join('');
+
+  function sommaire(list) {
+    return `<div class="item" style="background:#efeaff;border-width:3px"><b style="font-size:18px">🎓 Le tutoriel complet</b><small>Tout le jeu expliqué en ${list.length} chapitres. Touche un chapitre pour le lire.</small></div><div class="bgrid">`
+      + list.map((ch, i) => `<button class="btn alt" data-act="b103_go" data-id="${i}" style="text-align:left;font-size:15px">${ch.ico} ${i + 1}. ${esc(ch.t)}</button>`).join('') + '</div>'
+      + `<button class="btn green" data-act="b103_go" data-id="0" style="align-self:flex-start">Commencer au chapitre 1 ▶</button>`;
+  }
+  function chapter(list, i) {
+    const ch = list[i], n = list.length;
+    let h = `<div class="item" style="flex-direction:row;align-items:center;gap:12px;background:#f7f4ff;border-width:3px"><div style="font-size:40px;line-height:1">${ch.ico}</div><div style="display:flex;flex-direction:column"><small>Chapitre ${i + 1} / ${n}</small><b style="font-size:20px">${esc(ch.t)}</b></div></div>`;
+    if (ch.lines) h += ch.lines.map(x => `<div class="item"><small style="font-size:15px;line-height:1.5">${x}</small></div>`).join('');
+    else h += i === n - 1 ? helpCards() : activities();
+    if (ch.go.length) h += `<div class="row" style="gap:6px;flex-wrap:wrap"><small style="align-self:center">Essayer :</small>${ch.go.map(([l, c]) => `<button class="btn green" data-act="cmd" data-cmd="${esc(c)}">${esc(l)}</button>`).join('')}</div>`;
+    h += `<div class="row" style="gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px"><button class="btn alt" data-act="b103_go" data-id="${i - 1}" ${i === 0 ? 'disabled' : ''}>◀ Précédent</button><button class="btn alt" data-act="b103_go" data-id="-1">📖 Sommaire</button>${i < n - 1 ? `<button class="btn green" data-act="b103_go" data-id="${i + 1}">Suivant ▶</button>` : '<button class="btn green" data-act="b103_go" data-id="-1">✓ Terminé</button>'}</div>`;
+    return h;
+  }
+
+  PANELS.b103 = {
+    title: () => '🎓 Tutoriel complet',
+    html: () => { const list = chapters(); if (ST.ch >= list.length) ST.ch = -1; return ST.ch < 0 ? sommaire(list) : chapter(list, ST.ch); }
+  };
+  ACTS.b103_go = b => { ST.ch = Math.max(-1, parseInt(b.dataset.id, 10) || 0); renderPanel(); const pb = document.getElementById('panelBody'); if (pb) pb.scrollTop = 0; };
+  function open(arg) { const n = parseInt(arg, 10); ST.ch = n > 0 ? n - 1 : -1; openPanel('b103'); }
+
+  CMDS['/tutocomplet'] = rest => open(rest);
+  CMDS['/manuel'] = CMDS['/tutocomplet'];
+
+  HELP_EXTRA.push('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>');
+  AIDE_EXTRA.push('🎓 Tutoriel complet (/tutocomplet, ou /manuel) : tout le jeu expliqué chapitre par chapitre');
+  ACTIVITIES.push(['🎓 Tutoriel complet', '/tutocomplet']);
+  ACT_INFO['/tutocomplet'] = ['aventure', '🎓 Tutoriel complet', 'Tout le jeu expliqué, chapitre par chapitre, avec des boutons pour essayer chaque chose tout de suite. Aussi en haut de l’Aide.'];
+  CMD_EXTRA.push(['Tutoriel complet : tout le jeu expliqué', '/tutocomplet', false]);
+})();

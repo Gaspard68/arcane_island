@@ -55,7 +55,7 @@ class User extends Authenticatable
         return $this->isRoot() || (bool) $this->is_king;
     }
 
-    /** Admin du jeu : choisi avec /admin_user, ou listé dans ADMIN_PSEUDOS (config Forge), ou roi. */
+    /** Admin du jeu : choisi avec /admin_Pseudo, ou listé dans ADMIN_PSEUDOS (config Forge), ou roi. */
     public function isAdmin(): bool
     {
         if ($this->is_admin || $this->is_king) {
