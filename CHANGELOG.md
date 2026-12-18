@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.181.0](https://github.com/Gaspard68/arcane_island/compare/v2.180.0...v2.181.0) (2026-12-18)
+
+### Nouveautés
+
+* tutoriel complet dans l’Aide (tout le jeu expliqué en chapitres, aussi avec /tutocomplet) · dans les commandes admins, « user » est remplacé par le pseudo du joueur : /tp_Bob, /ban_Bob 2h, /argent_Bob 5000… ([706d302](https://github.com/Gaspard68/arcane_island/commit/706d3026d5b1e59e31f0a5c02f59bc818e9baa46))
+
+### Technique
+
+* traduction anglaise de la note de version ([286926a](https://github.com/Gaspard68/arcane_island/commit/286926ab760c12d4b2d773435d902e8e91ff7c7f))
+
 ## [2.180.0](https://github.com/Gaspard68/arcane_island/compare/v2.179.5...v2.180.0) (2026-12-18)
 
 ### Nouveautés
