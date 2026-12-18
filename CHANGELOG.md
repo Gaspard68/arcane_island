@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.186.0](https://github.com/Gaspard68/arcane_island/compare/v2.185.0...v2.186.0) (2026-12-18)
+
+### Nouveautés
+
+* VIP : nouvel auto-clic (/autoclic ou le bouton ⚡ au-dessus de la barre d’armes) qui attaque tout seul pendant 10 minutes, puis 30 minutes de recharge en heure réelle · le VIP coûte maintenant 20 000 000 $ (au lieu de 150 000 000 $) · nouveau chapitre « Le VIP » dans le tutoriel complet ([319a411](https://github.com/Gaspard68/arcane_island/commit/319a4116502940c44223cf0b8c53224656c9763e))
+
+### Technique
+
+* traduction anglaise de la note de version ([7dc75f2](https://github.com/Gaspard68/arcane_island/commit/7dc75f2e91428dd12cf0a04d916b6a17b063b710))
+
 ## [2.185.0](https://github.com/Gaspard68/arcane_island/compare/v2.184.0...v2.185.0) (2026-12-18)
 
 ### Nouveautés
