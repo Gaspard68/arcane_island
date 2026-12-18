@@ -126,7 +126,7 @@
         `Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
         'Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.',
         `<b>Toutes les boîtes de l’écurie</b> sont ouvertes (${BOX_VIP} boîtes de plus pour tes montures), le <b>Sanctuaire des montures</b> est gratuit et illimité, et tu peux faire <b>3 élevages</b> en même temps (au lieu d’1).`,
-        '<b>Auto-clic</b> (/autoclic, ou le bouton ⚡ au-dessus de la barre d’armes) : pendant <b>10 minutes</b>, ton personnage attaque tout seul. Ensuite, il faut attendre <b>30 minutes</b> (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter plus tôt.',
+        '<b>Auto-clic</b> (/autoclic, ou le bouton ⚡ au-dessus de la barre d’armes) : pendant <b>10 minutes</b>, ton personnage attaque tout seul. Ensuite, il faut attendre <b>30 minutes</b> (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter plus tôt. Les admins qui ont le VIP l’utilisent à volonté (sans limite de temps ni recharge).',
         'Si tu désactives le VIP, tu gardes tout : tes montures des boîtes VIP restent gardées, et tu les retrouves en le réactivant.'
       ], [['VIP', '/vip'], ['Auto-clic', '/autoclic']]),
       C('⌨️', 'Commandes et recherche', [
