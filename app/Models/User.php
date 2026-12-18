@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Http\Controllers\LeaderboardController;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -32,7 +33,14 @@ class User extends Authenticatable
             'is_admin' => 'boolean',
             'is_king' => 'boolean',
             'banned_until' => 'datetime',
+            'board_hide' => 'array',
         ];
+    }
+
+    /** Panneaux de classement où ce compte n'apparaît pas : tous s'il est caché jusqu'à sa réinitialisation (board_hidden_at), sinon ceux choisis par un admin. */
+    public function hiddenBoards(): array
+    {
+        return $this->board_hidden_at ? LeaderboardController::BOARDS : array_values(array_intersect(LeaderboardController::BOARDS, $this->board_hide ?? []));
     }
 
     /** Gaspard lui-même (le propriétaire du jeu) : lui seul nomme ou retire les rois. */

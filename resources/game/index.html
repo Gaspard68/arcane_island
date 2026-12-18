@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d1c9c4967f"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=241a57d427"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10551,7 +10551,7 @@ function admPanel() {
       <td style="padding:6px">${u.level || '—'}</td><td style="padding:6px;white-space:nowrap">${fmtG(u.gold || 0)} $</td><td style="padding:6px">${fmt(u.power || 0)}</td>
       <td style="padding:6px;white-space:nowrap">${u.online ? '<b style="color:#1f8a4c">🟢 en ligne</b>' : ago(u.last_seen)}</td><td style="padding:6px;white-space:nowrap">${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
       <td style="padding:6px;white-space:nowrap">${u.banned ? `<b style="color:#c22a3a">⛔ banni ${u.banned_until === 'definitif' ? __t('définitivement') : __t('jusqu’au ') + new Date(u.banned_until).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'})}</b>` : u.root ? __t('<b>propriétaire</b>') : u.king ? '<b style="color:#b07a00">roi</b>' : u.admin ? 'admin' : 'joueur'}</td>
-      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', __t('Infos'), u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? __t('Rejoindre') : __t('Session'), u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.admin ? '' : b2('admkick', __t('Kick'), u) + (u.banned ? b2('admunban', __t('Débannir'), u, 'green') : b2('admban', __t('Bannir'), u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', __t('🔑 Se connecter'), u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', __t('♻️ Réinitialiser'), u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? __t('Retirer roi') : __t('👑 Faire roi'), u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admdel', __t('Supprimer'), u, 'red') : ''}</div></td></tr>`).join('')
+      <td style="padding:6px"><div style="display:flex;gap:4px;flex-wrap:nowrap">${b2('adminfo', __t('Infos'), u)}${u.pseudo !== account && u.online ? b2('admtp', '⚡ TP', u, 'violet') : ''}${u.pseudo !== account ? `<button class="btn green" data-act="admbk" data-k="give" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➕ Donner</button>` + (IS_OWNER && !u.root && (IS_ROOT || !u.king) ? `<button class="btn red" data-act="admbk" data-k="take" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">➖ Retirer</button>` : '') : ''}${u.pseudo !== account ? b2('admjoin', u.online ? __t('Rejoindre') : __t('Session'), u, 'green') + (MP.friends && MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming).some(f => +f.user === +u.id) ? '' : `<button class="btn alt" data-act="admfriend" data-id="${u.id}" data-p="${esc(u.pseudo)}" style="padding:2px 8px;font-size:12px;min-height:30px">+ Ami</button>`) : ''}${u.root || u.king ? '' : b2('admboards', (u.boards_hidden || []).length ? __tt`🏆 Classements (🙈 ${u.boards_hidden.length})` : __t('🏆 Classements'), u)}${u.admin ? '' : b2('admkick', __t('Kick'), u) + (u.banned ? b2('admunban', __t('Débannir'), u, 'green') : b2('admban', __t('Bannir'), u, 'red'))}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? (u.online ? `<button class="btn violet" data-act="admwatch" data-p="${esc(u.pseudo)}" data-id="${u.id}" style="padding:2px 8px;font-size:12px;min-height:30px">👁️ Regarder</button>` : b2('admlogin', __t('🔑 Se connecter'), u, 'violet')) : ''}${IS_OWNER && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admreset', __t('♻️ Réinitialiser'), u, 'red') : ''}${IS_ROOT && !u.root ? b2('admking', u.king ? __t('Retirer roi') : __t('👑 Faire roi'), u, u.king ? 'alt' : 'violet') : ''}${gasp && !u.root && u.pseudo !== account && (IS_ROOT || !u.king) ? b2('admdel', __t('Supprimer'), u, 'red') : ''}</div></td></tr>`).join('')
     + `</tbody></table></div>`;
   if (!list.length) h += __t('<small>Aucun compte ne correspond.</small>');
   return h;
@@ -11241,7 +11241,7 @@ function runCommand(raw) {
       L(__t('/oeuf (un œuf prêt à éclore) · /oeuf dore'));
       L(__t('/dore (le monstre le plus proche devient doré) · /tp <monde> (ex. /tp pixel) · /boss · /dragon · /soin · /enchant piratage · /grimoire (Grimoire du Néant)'));
       log('— Administration —', '#ffc933');
-      L(__t('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux, avec SES monstres) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant') + (IS_OWNER ? __t(' · /unadmin_user · /clear_compte Pseudo (supprime un compte)') : '') + (IS_ROOT ? __t(' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo') : __t(' · /abandon (redevenir un joueur normal)')));
+      L(__t('/comptes (tableau de tous les comptes) · /tp_user Pseudo (se téléporter sur un joueur) · /regarder Pseudo (rois : le voir jouer à travers ses yeux, avec SES monstres) · /user · /admin_user · /ban_user · /bandef · /unban_user · /kick_user · /argent_user Pseudo montant · /force_user Pseudo montant · /classements Pseudo (choisir sur quels panneaux de classement il apparaît)') + (IS_OWNER ? __t(' · /unadmin_user · /clear_compte Pseudo (supprime un compte)') : '') + (IS_ROOT ? __t(' · /king Pseudo (lui donne tous tes pouvoirs) · /unking Pseudo') : __t(' · /abandon (redevenir un joueur normal)')));
     }
     HELP_LINES = out; openPanel('aide');
   }
@@ -41930,6 +41930,77 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   HELP_EXTRA.push(__t('<div class="item"><b>📳 Vibrations</b><small>Compte → Vibrations (ou /vibrations oui / non) : ton téléphone vibre quand tu frappes un monstre, plus fort quand tu es touché, et (si tu veux) quand tu appuies sur les boutons. Douces ou fortes. Ça ne marche pas sur iPhone ni sur ordinateur.</small></div>'));
   AIDE_EXTRA.push(__t('📳 Vibrations (/vibrations ou Compte) : le téléphone vibre en combat'));
   CMD_EXTRA.push([__t('Vibrations (oui / non)'), '/vibrations', false], [__t('Test : faire vibrer le téléphone'), '/vibretest', true]);
+})();
+
+</script>
+<script id="mod-z101-classements-admin">
+/* ===== 2.179 : tableau des comptes (admins) → « 🏆 Classements » : choisir sur quels panneaux de classement un compte apparaît ===== */
+(() => {
+  'use strict';
+
+  /* les panneaux de classement (et les statues des légendes) : mêmes noms que LeaderboardController::BOARDS côté serveur */
+  const BOARDS = [
+    ['power', __t('💪 Les plus forts (Île de départ)')],
+    ['gold', __t('💰 Les plus riches (Île de départ)')],
+    ['level', __t('⭐ Les plus hauts niveaux (Île de départ)')],
+    ['legends', __t('🗿 Statues des légendes')],
+    ['tower', __t('🗼 Tour des épreuves')],
+    ['race_sol', __t('🏇 Course de montures au sol')],
+    ['race_ciel', __t('🦅 Course de montures dans le ciel')],
+    ['race_bateau', __t('🚤 Régate')],
+    ['fish_week', __t('🎣 Concours de pêche de la semaine')]
+  ];
+  const ST = {who: '', hidden: [], busy: false};
+  const user = p => (ADM.users || []).find(u => u.pseudo === p);
+
+  PANELS.admboards = {title: () => __tt`🏆 Classements de ${ST.who}`, html: () => {
+    const u = user(ST.who);
+    let h = __tt`<small>Coche les panneaux où <b>${esc(ST.who)}</b> apparaît. Décoche ceux où il ne doit pas apparaître, puis « Enregistrer ».</small>`;
+    if (u && u.banned) h += __t('<small style="color:#c22a3a">Ce compte est banni : il n’apparaît nulle part tant qu’il est banni.</small>');
+    h += '<div style="display:flex;flex-direction:column;gap:6px">' + BOARDS.map(([k, label]) => {
+      const on = !ST.hidden.includes(k);
+      return `<label class="item" style="flex-direction:row;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;background:${on ? '#eafbe9' : '#fff0f0'}"><input type="checkbox" data-act="admboards_tog" data-k="${k}" ${on ? 'checked' : ''} style="width:22px;height:22px"><span style="flex:1">${label}</span><small>${on ? __t('affiché') : __t('caché')}</small></label>`;
+    }).join('') + '</div>';
+    h += __tt`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="admboards_all" data-k="1">Tout afficher</button><button class="btn alt" data-act="admboards_all" data-k="0">Tout cacher</button></div>`;
+    h += __tt`<div class="row" style="gap:8px"><button class="btn green" data-act="admboards_save" ${ST.busy ? 'disabled' : ''} style="flex:1">💾 Enregistrer</button><button class="btn alt" data-act="admboards_back">Retour</button></div>`;
+    return h;
+  }};
+
+  function edit(u) {
+    ST.who = u.pseudo; ST.hidden = Array.isArray(u.boards_hidden) ? u.boards_hidden.slice() : []; ST.busy = false;
+    openPanel('admboards');
+  }
+  ACTS.admboards = b => { const u = user(b.dataset.p); if (u) edit(u); };
+  /* /classements Pseudo : ouvre directement la fenêtre pour ce compte (sans pseudo : le tableau des comptes) */
+  CMDS['/classements'] = (rest, parts) => {
+    if (!online || !IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return; }
+    const p = (parts[1] || '').trim(); if (!p) { openAccounts(); return; }
+    const go = () => {
+      const u = (ADM.users || []).find(x => x.pseudo.toLowerCase() === p.toLowerCase());
+      if (!u) { log(__tt`Aucun joueur avec le pseudo « ${p} ».`, '#ff9a8b'); return; }
+      if (u.root || u.king) { log(__t('Le propriétaire et les rois ne sont jamais dans les classements.'), '#ff9a8b'); return; }
+      edit(u);
+    };
+    if (ADM.users) go(); else admLoad().then(go);
+  };
+  HELP_EXTRA.push(__t('<div class="item"><b>🏆 Classements des comptes (admins)</b><small>Dans le tableau des comptes (/comptes), le bouton « 🏆 Classements » d’un joueur choisit sur quels panneaux il apparaît : les plus forts, les plus riches, les plus hauts niveaux, les statues des légendes, la Tour des épreuves, les courses, la régate et le concours de pêche. Raccourci : /classements Pseudo. Le propriétaire et les rois n’apparaissent jamais.</small></div>'));
+  CMD_EXTRA.push([__t('Choisir les panneaux de classement d’un joueur'), '/classements Pseudo', true]);
+  ACTS.admboards_tog = b => {
+    const k = b.dataset.k; ST.hidden = b.checked ? ST.hidden.filter(x => x !== k) : ST.hidden.concat(k); renderPanel();
+  };
+  ACTS.admboards_all = b => { ST.hidden = b.dataset.k === '1' ? [] : BOARDS.map(x => x[0]); renderPanel(); };
+  ACTS.admboards_back = () => openPanel('accounts');
+  ACTS.admboards_save = async () => {
+    if (ST.busy) return; ST.busy = true; renderPanel();
+    try {
+      const r = await api('POST', '/admin/user/' + encodeURIComponent(ST.who) + '/boards', {hidden: ST.hidden});
+      if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); ST.busy = false; renderPanel(); return; }
+      const u = user(ST.who); if (u) u.boards_hidden = r.data.boards_hidden;
+      const n = r.data.boards_hidden.length;
+      toast(n ? __tt`${r.data.pseudo} est caché de ${n} panneau(x) de classement` : __tt`${r.data.pseudo} apparaît sur tous les panneaux de classement`, '#7ee0a1');
+      ST.busy = false; openPanel('accounts');
+    } catch (e) { toast(__t('Impossible de joindre le serveur.'), '#ff9a8b'); ST.busy = false; renderPanel(); }
+  };
 })();
 
 </script>

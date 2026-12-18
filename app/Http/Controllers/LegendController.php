@@ -22,13 +22,14 @@ class LegendController extends Controller
         $data = Cache::remember('legends.v1', 60, function () {
             $hidden = User::query()->where('is_king', true)->orWhere('pseudo', config('services.game.owner'))
                 ->orWhere(fn ($q) => $q->whereNotNull('banned_until')->where('banned_until', '>', now()))->orWhereNotNull('board_hidden_at')->pluck('id')->all();
+            $part = LeaderboardController::partlyHidden(); // 2.179 : comptes qu'un admin a cachés des statues
             $rows = [];
             DB::table('game_saves')->join('users', 'users.id', '=', 'game_saves.user_id')
-                ->whereNotIn('users.id', $hidden ?: [0])->select('users.pseudo', 'game_saves.data')
-                ->orderBy('game_saves.id')->chunk(200, function ($chunk) use (&$rows) {
+                ->whereNotIn('users.id', $hidden ?: [0])->select('users.id', 'users.pseudo', 'game_saves.data')
+                ->orderBy('game_saves.id')->chunk(200, function ($chunk) use (&$rows, $part) {
                     foreach ($chunk as $r) {
                         $s = json_decode($r->data, true);
-                        if (! is_array($s)) {
+                        if (! is_array($s) || in_array('legends', $part[$r->id] ?? [], true)) {
                             continue;
                         }
                         $look = [];

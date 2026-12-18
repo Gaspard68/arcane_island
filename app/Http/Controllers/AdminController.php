@@ -44,10 +44,28 @@ class AdminController extends Controller
                 'gold' => (float) ($s['gold'] ?? 0),
                 'power' => (int) ($s['power'] ?? 0),
                 'vip' => (bool) ($s['vip'] ?? false),
+                'boards_hidden' => $u->hiddenBoards(), // 2.179 : panneaux de classement où il n'apparaît pas
             ];
         });
 
         return response()->json(['users' => $rows, 'total' => User::count()]);
+    }
+
+    /** 2.179 : choisir sur quels panneaux de classement (et statues des légendes) un compte apparaît — admins du tableau des comptes */
+    public function setBoards(Request $request, string $pseudo): JsonResponse
+    {
+        $this->mustBeAdmin($request);
+        $data = $request->validate(['hidden' => ['present', 'array'], 'hidden.*' => ['string', 'in:'.implode(',', LeaderboardController::BOARDS)]]);
+        $u = $this->find($pseudo);
+        if ($u->isOwner()) {
+            return response()->json(['message' => 'Le propriétaire et les rois ne sont jamais dans les classements.'], 422);
+        }
+        $hidden = array_values(array_intersect(LeaderboardController::BOARDS, $data['hidden']));
+        $u->forceFill(['board_hide' => $hidden ?: null, 'board_hidden_at' => null])->save(); // le choix de l'admin remplace « caché jusqu'à la réinitialisation »
+        Cache::forget('leaderboard.v1');
+        Cache::forget('legends.v1');
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'boards_hidden' => $u->hiddenBoards()]);
     }
 
     /** /user : toutes les infos d'un compte (le mot de passe est chiffré, il ne peut pas être affiché). */

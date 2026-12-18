@@ -211,6 +211,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/ban', [AdminController::class, 'ban']);
         Route::post('/unban', [AdminController::class, 'unban']);
         Route::post('/kick', [AdminController::class, 'kick']);
+        Route::post('/boards', [AdminController::class, 'setBoards']); // 2.179 : panneaux de classement où il apparaît
         Route::post('/money', [AdminController::class, 'giveMoney']); // argent et/ou force
         Route::post('/delete', [AdminController::class, 'destroyAccount']);
         Route::post('/king', [AdminController::class, 'setKing']); // Gaspard seulement
