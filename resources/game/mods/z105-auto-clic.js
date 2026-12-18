@@ -1,4 +1,5 @@
-/* ===== Module 105 : Auto-clic des VIP (/autoclic) — attaque toute seule pendant 10 minutes, puis 30 minutes de recharge (heure réelle) ===== */
+/* ===== Module 105 : Auto-clic des VIP (/autoclic) — attaque toute seule pendant 10 minutes, puis 30 minutes de recharge (heure réelle)
+   Dans les arènes PvP : 1 minute, une seule fois par combat ; en sortant de l’arène, l’auto-clic de 10 minutes est prêt tout de suite ===== */
 (() => {
   'use strict';
 
@@ -9,17 +10,33 @@
   const left = () => Math.max(0, (A().until || 0) - now()); /* temps d’auto-clic qui reste */
   const wait = () => Math.max(0, (A().ready || 0) - now()); /* temps avant de pouvoir le relancer */
   const adm = () => typeof IS_ADMIN !== 'undefined' && IS_ADMIN; /* les admins VIP : à volonté, sans limite ni recharge */
+  const AR_DUR = 60 * 1000; /* arène PvP : 1 minute par combat */
+  const inArena = () => !!(typeof W !== 'undefined' && W && W.arena);
+  const fight = () => { try { return mpInFight(); } catch (e) { return false; } };
+  const roundId = () => { try { const rd = mpRound(); return rd ? rd.id : 0; } catch (e) { return 0; } };
+  const arLeft = () => fight() && A().arRound === roundId() ? Math.max(0, (A().arUntil || 0) - now()) : 0;
   const mmss = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   function start() {
     if (!S) return;
     if (!S.vip) { log(S.vipOwned ? 'L’auto-clic est réservé au VIP : tape /vip pour activer ton VIP.' : `L’auto-clic est réservé au VIP (${fmt(VIP_PRICE)} $, une seule fois : /vip).`, '#ff9a8b'); return; }
+    if (inArena()) { arStart(); return; }
     if (left() > 0) { stop(); return; }
     if (wait() > 0 && !adm()) { log(`⏳ Auto-clic en recharge : encore ${mmss(wait())} (heure réelle).`, '#ffc933'); toast(`⏳ Auto-clic : encore ${mmss(wait())}`, '#ffc933'); return; }
     const t = now();
     if (adm()) { A().until = t + 1000 * 24 * 3600 * 1000; A().ready = 0; A().adm = 1; log('⚡ Auto-clic activé (admin : à volonté, sans limite de temps ni recharge). Retape /autoclic pour l’arrêter.', '#7ee0a1'); toast('⚡ Auto-clic : à volonté', '#7ee0a1'); try { persist(); } catch (e) { void e; } chip(); return; }
     A().until = t + DUR; A().ready = t + DUR + CD; A().adm = 0;
     log('⚡ Auto-clic activé pour 10 minutes : tu attaques tout seul. Retape /autoclic pour l’arrêter.', '#7ee0a1'); toast('⚡ Auto-clic : 10 minutes', '#7ee0a1'); sfx('level', 0.3);
+    try { persist(); } catch (e) { void e; }
+    chip();
+  }
+  /* arène PvP : 1 minute, une seule fois par combat (pour tout le monde, admins compris) */
+  function arStart() {
+    if (arLeft() > 0) { A().arUntil = now(); AUTO_ATTACK = false; log('Auto-clic arrêté. Tu l’as déjà utilisé dans ce combat.', '#ffc933'); try { persist(); } catch (e) { void e; } chip(); return; }
+    if (!fight()) { log('Dans l’arène, l’auto-clic ne marche que pendant un combat : 1 minute, une seule fois par combat.', '#ffc933'); toast('⚡ Auto-clic : seulement en combat', '#ffc933'); return; }
+    if (A().arRound === roundId()) { log('Tu as déjà utilisé l’auto-clic dans ce combat (1 fois par combat).', '#ff9a8b'); toast('⚡ Auto-clic déjà utilisé dans ce combat', '#ff9a8b'); return; }
+    A().arRound = roundId(); A().arUntil = now() + AR_DUR;
+    log('⚡ Auto-clic d’arène : 1 minute, une seule fois dans ce combat.', '#7ee0a1'); toast('⚡ Auto-clic : 1 minute', '#7ee0a1'); sfx('level', 0.3);
     try { persist(); } catch (e) { void e; }
     chip();
   }
@@ -32,24 +49,47 @@
     if (!el) { el = document.createElement('button'); el.id = 'b105chip'; el.type = 'button'; el.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;border:3px solid #1b1b2a;border-radius:999px;padding:5px 14px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 0 #1b1b2a;display:none'; el.addEventListener('click', ev => { ev.stopPropagation(); start(); }); document.body.appendChild(el); }
     const on = S && S.vip && running;
     let txt = '', bg = '';
-    if (on) { const l = left(), w = wait(); if (l > 0) { txt = A().adm ? '⚡ Auto-clic à volonté · arrêter' : `⚡ Auto-clic ${mmss(l)} · arrêter`; bg = '#7ee0a1'; } else if (w > 0 && !adm()) { txt = `⏳ Auto-clic dans ${mmss(w)}`; bg = '#e4e7f3'; } else { txt = adm() ? '⚡ Auto-clic (à volonté)' : '⚡ Auto-clic (10 min)'; bg = '#ffc933'; } }
+    if (on && inArena()) { const al = arLeft(); if (al > 0) { txt = `⚡ Auto-clic arène ${mmss(al)} · arrêter`; bg = '#7ee0a1'; } else if (fight()) { if (A().arRound === roundId()) { txt = '⚡ Auto-clic déjà utilisé dans ce combat'; bg = '#e4e7f3'; } else { txt = '⚡ Auto-clic (1 min, arène)'; bg = '#ffc933'; } } }
+    else if (on) { const l = left(), w = wait(); if (l > 0) { txt = A().adm ? '⚡ Auto-clic à volonté · arrêter' : `⚡ Auto-clic ${mmss(l)} · arrêter`; bg = '#7ee0a1'; } else if (w > 0 && !adm()) { txt = `⏳ Auto-clic dans ${mmss(w)}`; bg = '#e4e7f3'; } else { txt = adm() ? '⚡ Auto-clic (à volonté)' : '⚡ Auto-clic (10 min)'; bg = '#ffc933'; } }
     const key = txt + bg; if (key === last) return; last = key;
     el.style.display = txt ? '' : 'none'; el.textContent = txt; el.style.background = bg;
     el.setAttribute('aria-label', txt);
   }
-  let tk = 0;
+  /* toujours au-dessus des autres boutons d’interaction (apprivoiser, carte de visite, monter, pêche…) */
+  const ABOVE = ['#prompt', '#b102Up', '#fishBar', '.card.pe']; /* .card.pe : seulement les cartes de mini-jeu posées en bas (position fixe), pas la barre d’armes ni le tuto */
+  function place() {
+    if (!el || el.style.display === 'none') return;
+    const ts = IS_TOUCH && document.getElementById('tstack'), pr = document.getElementById('prompt');
+    if (ts && pr && pr.parentNode === ts) { if (el.nextSibling !== pr) ts.insertBefore(el, pr); return; } /* mobile : juste au-dessus de l’invite d’action, dans la colonne du milieu */
+    if (el.parentNode !== document.body) document.body.appendChild(el);
+    const h = el.offsetHeight || 34, rs = [];
+    ABOVE.forEach(s => document.querySelectorAll(s).forEach(n => { if (n === el || (s === '.card.pe' && (getComputedStyle(n).position !== 'fixed' || ['hotbar', 'stats', 'tuto'].includes(n.id)))) return; const r = n.getBoundingClientRect(); if (r.height && r.right > innerWidth * 0.3 && r.left < innerWidth * 0.7 && r.bottom > innerHeight * 0.35) rs.push(r); }));
+    let top = innerHeight - 150;
+    for (let k = 0; k < 6; k++) { let moved = false; rs.forEach(r => { if (r.top < top + 2 && r.bottom > top - h - 4) { top = r.top - 6; moved = true; } }); if (!moved) break; } /* on monte au-dessus de tout ce qui gêne */
+    const b = Math.round(Math.max(150, innerHeight - top)) + 'px'; if (el.style.bottom !== b) el.style.bottom = b;
+  }
+  let tk = 0, wasArena = null;
   HOOK.tick.push(dt => {
     if (!S) return;
-    AUTO_ATTACK = !!(S.vip && left() > 0 && !player.dying);
-    tk -= dt; if (tk <= 0) { tk = 0.5; chip(); if (A().until && left() <= 0 && A().endSaid !== A().until) { A().endSaid = A().until; log(`Auto-clic terminé. Il se recharge : prêt dans ${mmss(wait())} (heure réelle).`, '#ffc933'); } }
+    const ia = inArena();
+    if (wasArena !== null && ia !== wasArena && S.vip) {
+      if (ia) { if (left() > 0 && !A().adm) { A().until = now(); A().endSaid = A().until; A().ready = 0; log('L’auto-clic de 10 minutes s’arrête dans l’arène : ici, c’est 1 minute par combat.', '#ffc933'); } }
+      else { if (!A().adm) { A().until = 0; A().ready = 0; } A().arUntil = 0; log('Tu sors de l’arène : ton auto-clic de 10 minutes est prêt (/autoclic).', '#7ee0a1'); }
+      try { persist(); } catch (e) { void e; }
+      last = ''; chip();
+    }
+    wasArena = ia;
+    AUTO_ATTACK = !!(S.vip && !player.dying && (ia ? arLeft() > 0 : left() > 0));
+    place();
+    tk -= dt; if (tk <= 0) { tk = 0.5; chip(); if (!ia && A().until && left() <= 0 && A().endSaid !== A().until) { A().endSaid = A().until; log(`Auto-clic terminé. Il se recharge : prêt dans ${mmss(wait())} (heure réelle).`, '#ffc933'); } }
   });
 
   CMDS['/autoclic'] = () => start();
   CMDS['/autoclick'] = CMDS['/autoclic'];
   CMDS['/autoclicstop'] = () => { if (left() > 0) stop(); };
 
-  HELP_EXTRA.push('<div class="item"><b>⚡ Auto-clic (VIP, /autoclic)</b><small>Avec le VIP activé, tape /autoclic (ou touche le bouton ⚡ au-dessus de la barre d’armes) : pendant 10 minutes, ton personnage attaque tout seul, comme si tu restais appuyé sur l’attaque. Ensuite, il faut attendre 30 minutes (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter avant la fin : la recharge commence alors tout de suite. Les admins qui ont le VIP l’utilisent à volonté : sans limite de temps et sans recharge.</small></div>');
-  AIDE_EXTRA.push('⚡ /autoclic (VIP) : attaquer tout seul pendant 10 minutes, puis 30 minutes de recharge (heure réelle)');
+  HELP_EXTRA.push('<div class="item"><b>⚡ Auto-clic (VIP, /autoclic)</b><small>Avec le VIP activé, tape /autoclic (ou touche le bouton ⚡ au-dessus de la barre d’armes) : pendant 10 minutes, ton personnage attaque tout seul, comme si tu restais appuyé sur l’attaque. Ensuite, il faut attendre 30 minutes (heure réelle, même si tu ne joues pas) pour le relancer. Retape /autoclic pour l’arrêter avant la fin : la recharge commence alors tout de suite. Les admins qui ont le VIP l’utilisent à volonté : sans limite de temps et sans recharge. Dans les arènes PvP, c’est pour tout le monde 1 minute, une seule fois par combat ; en sortant de l’arène, l’auto-clic de 10 minutes est prêt tout de suite.</small></div>');
+  AIDE_EXTRA.push('⚡ /autoclic (VIP) : attaquer tout seul pendant 10 minutes, puis 30 minutes de recharge (heure réelle) ; dans les arènes PvP : 1 minute, une fois par combat');
   ACT_INFO['/autoclic'] = ['combat', '⚡ Auto-clic (VIP)', 'Ton personnage attaque tout seul pendant 10 minutes. Ensuite, 30 minutes de recharge (heure réelle).'];
   CMD_EXTRA.push(['Auto-clic VIP : attaquer tout seul 10 min (recharge 30 min)', '/autoclic', false]);
 })();
