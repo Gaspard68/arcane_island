@@ -1720,7 +1720,8 @@ function impBanner() {
 }
 async function impReturn() {
   const back = loadJSON(IMP_KEY, null); if (!back) return;
-  try { if (typeof mpStop === 'function') mpStop(); await syncNow(true); } catch (e) {}
+  try { if (typeof mpStop === 'function') mpStop(); for (let k = 0; k < 40 && SYNC.busy; k++) await new Promise(r => setTimeout(r, 100)); await syncNow(true); } catch (e) {}
+  await syncHalt(); /* plus rien n'est envoyé : la partie du joueur ne peut pas aller sur le compte du roi */
   try { await api('POST', '/logout'); } catch (e) {} // le jeton « admin » est supprimé
   setSession(back.token, back.pseudo); try { localStorage.removeItem(IMP_KEY); } catch (e) {}
   location.reload();
@@ -1731,7 +1732,8 @@ async function impLogin(pseudo) {
   if (!confirm(__tt`Te connecter au compte de ${pseudo} ? Tu joueras avec sa partie (tout ce que tu fais est sauvegardé sur son compte). Un bouton te permettra de revenir sur ton compte.`)) return;
   const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/login`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
   if (r.data.online && !confirm(__tt`${r.data.pseudo} est en train de jouer. Si vous jouez tous les deux en même temps, vos sauvegardes peuvent s’écraser. Continuer ?`)) { try { await fetch('/api/logout', {method: 'POST', headers: {Authorization: /*fr*/'Bearer ' + r.data.token, Accept: 'application/json'}}); } catch (e) {} return; }
-  try { if (typeof mpStop === 'function') mpStop(); await syncNow(true); } catch (e) {}
+  try { if (typeof mpStop === 'function') mpStop(); for (let k = 0; k < 40 && SYNC.busy; k++) await new Promise(r => setTimeout(r, 100)); await syncNow(true); } catch (e) {}
+  await syncHalt(); /* plus rien n'est envoyé : la partie du roi ne peut pas écraser celle du joueur */
   saveJSON(IMP_KEY, {token: session.token, pseudo: session.pseudo, as: r.data.pseudo});
   setSession(r.data.token, r.data.pseudo); location.reload();
 }
@@ -1819,8 +1821,15 @@ function newestSave(serverSave, serverT, pseudo) {
   return {save: serverSave || null, fromCache: false};
 }
 function scheduleSync() { if (!online) return; SYNC.dirty = true; if (!SYNC.timer) SYNC.timer = setTimeout(() => { SYNC.timer = null; syncNow(); }, 4000); }
+/* 2.178 : la partie en mémoire n'est envoyée qu'au compte auquel elle appartient (un roi qui passe sur le compte d'un joueur ne doit jamais y envoyer sa propre partie) */
+const sameAccount = () => !!(session && account && String(session.pseudo).toLowerCase() === String(account).toLowerCase());
+/* arrête tout envoi de la partie en cours avant de changer de compte (attend la fin d'un envoi déjà parti) */
+async function syncHalt() {
+  for (let k = 0; k < 40 && SYNC.busy; k++) await new Promise(r => setTimeout(r, 100));
+  online = false; clearTimeout(SYNC.timer); SYNC.timer = null; SYNC.dirty = false;
+}
 async function syncNow(force, keepalive) {
-  if (!online || !S || !session || SPEC_ON) return false;
+  if (!online || !S || !session || SPEC_ON || !sameAccount()) return false;
   if (SYNC.busy && !keepalive) { scheduleSync(); return false; }
   SYNC.busy = true; SYNC.dirty = false;
   try {
