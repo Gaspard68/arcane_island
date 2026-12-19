@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\AdminLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -68,6 +69,24 @@ class AnnonceJournalTest extends TestCase
         $this->as($k)->getJson('/api/admin/journal')->assertOk();
     }
 
+    public function test_journal_garde_les_2000_dernieres_lignes_et_coupe_les_details_trop_longs(): void
+    {
+        $this->player('Gaspard');
+        $g = User::where('pseudo', 'Gaspard')->first();
+        $rows = [];
+        for ($i = 0; $i < AdminLog::KEEP; $i++) {
+            $rows[] = ['actor_id' => $g->id, 'actor' => 'Gaspard', 'action' => 'kick', 'target' => 'X', 'details' => null, 'created_at' => now()];
+        }
+        foreach (array_chunk($rows, 400) as $chunk) {
+            DB::table('admin_logs')->insert($chunk);
+        }
+        AdminLog::add($g, 'annonce', null, ['texte' => str_repeat('a', 1500)]);
+        $this->assertSame(AdminLog::KEEP, DB::table('admin_logs')->count());
+        $last = DB::table('admin_logs')->orderByDesc('id')->first();
+        $this->assertStringEndsWith('…', $last->details);
+        $this->assertSame(1001, mb_strlen($last->details));
+    }
+
     public function test_historique_des_combats_d_arene(): void
     {
         $a = $this->player('Alice');
@@ -80,8 +99,13 @@ class AnnonceJournalTest extends TestCase
             ['round_id' => $r, 'user_id' => $ua->id, 'pseudo' => 'Alice', 'stake' => json_encode(['gold' => 100]), 'alive' => true, 'result' => 'win', 'created_at' => now(), 'updated_at' => now()],
             ['round_id' => $r, 'user_id' => $ub->id, 'pseudo' => 'Bob', 'stake' => json_encode(['gold' => 50, 'power' => 5]), 'alive' => false, 'result' => 'lose', 'created_at' => now(), 'updated_at' => now()],
         ]);
+        $r2 = DB::table('arena_rounds')->insertGetId(['session_id' => $s, 'status' => 'cancelled', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('arena_entries')->insert(['round_id' => $r2, 'user_id' => $ua->id, 'pseudo' => 'Alice', 'stake' => json_encode(['gold' => 10]), 'alive' => true, 'result' => 'refund', 'created_at' => now(), 'updated_at' => now()]);
         $f = $this->as($a)->getJson('/api/mp/arena/history')->assertOk()->json('fights');
-        $this->assertCount(1, $f);
+        $this->assertCount(2, $f);
+        $this->assertSame('refund', $f[0]['result']);
+        $this->assertSame(0, $f[0]['pot']['gold']); // une mise rendue n'est plus dans le pot
+        array_shift($f);
         $this->assertSame('win', $f[0]['result']);
         $this->assertSame(['Bob'], $f[0]['opponents']);
         $this->assertSame(150, $f[0]['pot']['gold']);
