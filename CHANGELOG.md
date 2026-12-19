@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.196.0](https://github.com/Gaspard68/arcane_island/compare/v2.195.2...v2.196.0) (2026-12-19)
+
+### Nouveautés
+
+* monstres nocturnes et barre de recherche dans « Faire apparaître », et droits de chaque joueur dans sa fiche Infos (vendre, acheter, donner, miser, échanger, tchat : autorisé ou interdit) ([23d5719](https://github.com/Gaspard68/arcane_island/commit/23d5719f7e6db2afa91fe4011f676ec4631d7e0b))
+
+### Technique
+
+* le tchat des autres joueurs n’est pas touché par les droits retirés ([7745f61](https://github.com/Gaspard68/arcane_island/commit/7745f617144e83f6eb84ba9c0449d14a11ea1cdd))
+* traduction anglaise de la note de version ([cfddfee](https://github.com/Gaspard68/arcane_island/commit/cfddfee6157643e086d2ef98c04f5019982d9521))
+
 ## [2.195.2](https://github.com/Gaspard68/arcane_island/compare/v2.195.1...v2.195.2) (2026-12-19)
 
 ### Corrections
