@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=e4fd792d95"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=490c641a57"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -42695,7 +42695,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.'),
       __t('L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.'),
       __t('<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » permet aussi de choisir quels objets il ne peut pas vendre, acheter, donner, miser ou échanger (un objet précis ou tout un type, avec une recherche).'),
-      __t('<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat, son message ne s’affiche pas et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.'),
+      __t('<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat ou dans une lettre du courrier, son message ne s’affiche pas (la lettre n’est pas envoyée) et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.'),
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
     list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
@@ -43388,10 +43388,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   }
   const sel = (id, cur) => { const [n, u] = split(cur); return __tt`<input id="${id}n" type="number" min="1" step="1" value="${n}" title="Durée" style="width:70px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><select id="${id}" style="height:34px;border:2px solid var(--ink);border-radius:8px">${UNITS.map(([v, l]) => `<option value="${v}"${cur != null && u === v ? ' selected' : ''}>${l}</option>`).join('')}<option value=""${cur == null ? ' selected' : ''}>Définitif</option></select>`; };
   PANELS.b111 = {
-    title: () => __t('🚫 Mots interdits du tchat'),
+    title: () => __t('🚫 Mots interdits (tchat et courrier)'),
     html: () => {
       if (!IS_OWNER) return __t('<small>Réservé aux rois.</small>');
-      let h = __t('<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban (n’importe laquelle : 10 secondes, 30 secondes, 5 mois, 2 ans… ou « Définitif »), puis « Interdire ». Si un joueur l’écrit dans le tchat (ou le tchat de guilde), son message <b>ne s’affiche pas</b> et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Les commandes (qui commencent par /) ne sont jamais vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>')
+      let h = __t('<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban (n’importe laquelle : 10 secondes, 30 secondes, 5 mois, 2 ans… ou « Définitif »), puis « Interdire ». Si un joueur l’écrit dans le tchat, le tchat de guilde ou une lettre du courrier, son message <b>ne s’affiche pas</b> (la lettre n’est pas envoyée) et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Dans le tchat, les commandes (qui commencent par /) ne sont pas vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>')
         + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="b111w" maxlength="100" placeholder="Mot ou phrase à interdire" style="flex:1;min-width:160px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 8px">${sel('b111d', 3600)}<button class="btn red" data-act="b111_add">🚫 Interdire</button></div></div>`;
       if (M.err) h += `<small style="color:#c22a3a">${esc(M.err)}</small>`;
       if (!M.list) return h + '<small>Chargement…</small>';
@@ -43412,8 +43412,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   CMDS['/motinterdit'] = CMDS['/motsinterdits'];
 
   CMD_EXTRA.push([__t('Statistiques des joueurs (admins)'), '/statsjoueurs', true]);
-  CMD_EXTRA.push([__t('Mots interdits du tchat (rois)'), '/motsinterdits', true]);
-  AIDE_EXTRA.push(__t('📊 Admins : /statsjoueurs (ou l’onglet « Stats » du tableau des comptes) : joueurs connectés en même temps, records, comptes · 🚫 Rois : /motsinterdits (mots du tchat qui font bannir)'));
+  CMD_EXTRA.push([__t('Mots interdits du tchat et du courrier (rois)'), '/motsinterdits', true]);
+  AIDE_EXTRA.push(__t('📊 Admins : /statsjoueurs (ou l’onglet « Stats » du tableau des comptes) : joueurs connectés en même temps, records, comptes · 🚫 Rois : /motsinterdits (mots du tchat et du courrier qui font bannir)'));
 })();
 
 </script>

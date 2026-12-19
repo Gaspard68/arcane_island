@@ -54,10 +54,10 @@
   }
   const sel = (id, cur) => { const [n, u] = split(cur); return `<input id="${id}n" type="number" min="1" step="1" value="${n}" title="Durée" style="width:70px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><select id="${id}" style="height:34px;border:2px solid var(--ink);border-radius:8px">${UNITS.map(([v, l]) => `<option value="${v}"${cur != null && u === v ? ' selected' : ''}>${l}</option>`).join('')}<option value=""${cur == null ? ' selected' : ''}>Définitif</option></select>`; };
   PANELS.b111 = {
-    title: () => '🚫 Mots interdits du tchat',
+    title: () => '🚫 Mots interdits (tchat et courrier)',
     html: () => {
       if (!IS_OWNER) return '<small>Réservé aux rois.</small>';
-      let h = '<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban (n’importe laquelle : 10 secondes, 30 secondes, 5 mois, 2 ans… ou « Définitif »), puis « Interdire ». Si un joueur l’écrit dans le tchat (ou le tchat de guilde), son message <b>ne s’affiche pas</b> et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Les commandes (qui commencent par /) ne sont jamais vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>'
+      let h = '<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban (n’importe laquelle : 10 secondes, 30 secondes, 5 mois, 2 ans… ou « Définitif »), puis « Interdire ». Si un joueur l’écrit dans le tchat, le tchat de guilde ou une lettre du courrier, son message <b>ne s’affiche pas</b> (la lettre n’est pas envoyée) et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Dans le tchat, les commandes (qui commencent par /) ne sont pas vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>'
         + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="b111w" maxlength="100" placeholder="Mot ou phrase à interdire" style="flex:1;min-width:160px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 8px">${sel('b111d', 3600)}<button class="btn red" data-act="b111_add">🚫 Interdire</button></div></div>`;
       if (M.err) h += `<small style="color:#c22a3a">${esc(M.err)}</small>`;
       if (!M.list) return h + '<small>Chargement…</small>';
@@ -78,6 +78,6 @@
   CMDS['/motinterdit'] = CMDS['/motsinterdits'];
 
   CMD_EXTRA.push(['Statistiques des joueurs (admins)', '/statsjoueurs', true]);
-  CMD_EXTRA.push(['Mots interdits du tchat (rois)', '/motsinterdits', true]);
-  AIDE_EXTRA.push('📊 Admins : /statsjoueurs (ou l’onglet « Stats » du tableau des comptes) : joueurs connectés en même temps, records, comptes · 🚫 Rois : /motsinterdits (mots du tchat qui font bannir)');
+  CMD_EXTRA.push(['Mots interdits du tchat et du courrier (rois)', '/motsinterdits', true]);
+  AIDE_EXTRA.push('📊 Admins : /statsjoueurs (ou l’onglet « Stats » du tableau des comptes) : joueurs connectés en même temps, records, comptes · 🚫 Rois : /motsinterdits (mots du tchat et du courrier qui font bannir)');
 })();

@@ -92,6 +92,22 @@ class MotsInterditsTest extends TestCase
         $this->assertSame('zut alors', ChatFilterController::norm('  Zut, alors !'));
     }
 
+    public function test_les_mots_interdits_comptent_aussi_dans_les_lettres(): void
+    {
+        $g = $this->player('Gaspard');
+        $eve = $this->player('Eve');
+        $this->player('Fred');
+        DB::table('banned_words')->insert(['word' => 'nul', 'seconds' => 600, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()]);
+        $this->as($g)->postJson('/api/mail', ['to' => 'Fred', 'text' => 'T’es nul'])->assertStatus(422)->assertJsonPath('message', 'Lettre bloquée : il contient un mot interdit (« nul »). Tu es admin : pas de ban.');
+        $this->as($eve)->postJson('/api/mail', ['to' => 'Fred', 'text' => 'nullement fâchée'])->assertCreated(); // pas le mot entier
+        $this->as($eve)->postJson('/api/mail', ['to' => 'Fred', 'text' => '/nul'])->assertStatus(403); // dans une lettre, même ce qui commence par « / » est vérifié
+        $u = User::where('pseudo', 'Eve')->first();
+        $this->assertTrue($u->isBanned());
+        $this->assertSame('Filtre du courrier', $u->banned_by);
+        $this->assertStringContainsString('dans une lettre', $u->ban_reason);
+        $this->assertSame(1, DB::table('mails')->count()); // la lettre interdite n'est pas arrivée
+    }
+
     public function test_duree_libre_en_secondes(): void
     {
         $g = $this->player('Gaspard');

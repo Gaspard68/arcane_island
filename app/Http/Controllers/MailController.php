@@ -102,6 +102,9 @@ class MailController extends Controller
         if ($text === '' && $gold === 0 && ! $items) {
             return response()->json(['message' => 'Ta lettre est vide'], 422);
         }
+        if ($text !== '' && ($stop = ChatFilterController::check($me, $text, 'lettre'))) {
+            return $stop; // 2.201 : les mots interdits comptent aussi dans les lettres
+        }
         if (DB::table('mails')->where('from_user_id', $me->id)->where('created_at', '>', now()->subHour())->count() >= self::PER_HOUR) {
             return response()->json(['message' => 'Tu as envoyé beaucoup de lettres : attends un peu'], 429);
         }

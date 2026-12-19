@@ -28,9 +28,9 @@ class ChatFilterController extends Controller
      * Vérifier un message du tchat. Rien à redire : null. Sinon, la réponse à renvoyer (message bloqué, auteur banni).
      * S'il y a plusieurs mots interdits, on prend le ban le plus long.
      */
-    public static function check(User $u, string $text): ?JsonResponse
+    public static function check(User $u, string $text, string $where = 'tchat'): ?JsonResponse
     {
-        if (str_starts_with(ltrim($text), '/')) {
+        if ($where === 'tchat' && str_starts_with(ltrim($text), '/')) {
             return null;
         }
         $t = ' '.self::norm($text).' ';
@@ -49,17 +49,17 @@ class ChatFilterController extends Controller
         }
         DB::table('banned_words')->where('id', $hit->id)->increment('hits');
         if ($u->isAdmin()) {
-            return response()->json(['message' => 'Message bloqué : il contient un mot interdit (« '.$hit->word.' »). Tu es admin : pas de ban.', 'blocked' => true], 422);
+            return response()->json(['message' => ($where === 'lettre' ? 'Lettre bloquée' : 'Message bloqué').' : il contient un mot interdit (« '.$hit->word.' »). Tu es admin : pas de ban.', 'blocked' => true], 422);
         }
         $u->banned_until = $hit->seconds === null ? now()->setDate(9999, 12, 31) : now()->addSeconds((int) $hit->seconds);
-        $u->ban_reason = 'Mot interdit dans le tchat : « '.$hit->word.' »';
-        $u->banned_by = 'Filtre du tchat';
+        $u->ban_reason = 'Mot interdit '.($where === 'lettre' ? 'dans une lettre' : 'dans le tchat').' : « '.$hit->word.' »'; // 2.201 : aussi le courrier
+        $u->banned_by = $where === 'lettre' ? 'Filtre du courrier' : 'Filtre du tchat';
         $u->save();
         $msg = GameAccountController::banMessage($u);
         Realtime::player($u->id, 'kicked', ['message' => $msg]);
         $u->tokens()->delete();
         DB::table('mp_presence')->where('user_id', $u->id)->delete();
-        AdminLog::add($u, 'mot_interdit', $u->pseudo, ['mot' => $hit->word, 'seconds' => $hit->seconds, 'message' => mb_substr($text, 0, 200)]);
+        AdminLog::add($u, 'mot_interdit', $u->pseudo, ['mot' => $hit->word, 'seconds' => $hit->seconds, 'message' => mb_substr($text, 0, 200), 'ou' => $where]);
 
         return response()->json(['message' => $msg, 'banned' => true], 403);
     }
