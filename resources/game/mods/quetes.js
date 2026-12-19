@@ -308,7 +308,7 @@
   const KS = {enc: null, encDef: null, wg: null, guards: [], shopWg: null, mobs: [], chaseT: 0, smokeUntil: 0};
 
   function encPlace() {
-    if (!playable() || KS.enc) return;
+    if (!playable() || KS.enc || (typeof SPEC_ON !== 'undefined' && SPEC_ON)) return; /* 2.200 : un roi qui observe voit l’habitant du joueur observé, pas le sien */
     const k = K(); if (k.n >= ENC_MAX) return;
     const def = ENC[Math.floor(Math.random() * ENC.length)];
     const p = freePlace('enc:' + Math.random(), 8, Math.max(12, Math.min(R - 6, 30)));
@@ -519,9 +519,19 @@
   /* =========================================================
      Branchements au jeu
      ========================================================= */
+  /* 2.200 : mode observer : le joueur regardé envoie son habitant ❗ (qui, où) ; le roi voit le même, au même endroit */
+  const SPX = {n: null, key: ''};
+  if (HOOK.specOut) HOOK.specOut.push(o => { if (KS.enc && KS.encDef && KS.enc.wg === worldGroup) o.enc = [KS.encDef.id, +KS.enc.it.pos.x.toFixed(1), +KS.enc.it.pos.z.toFixed(1)]; });
+  if (HOOK.specIn) HOOK.specIn.push(sx => {
+    const def = sx && Array.isArray(sx.enc) ? ENC.find(d => d.id === sx.enc[0]) : null, key = def ? sx.enc.join(',') + '@' + worldId : '';
+    if (key === SPX.key && (!SPX.n || SPX.n.wg === worldGroup)) return; SPX.key = key;
+    if (SPX.n) { npcDrop(SPX.n); SPX.n = null; }
+    if (sx !== null && KS.enc) { npcDrop(KS.enc); KS.enc = null; KS.encDef = null; } /* pendant l’observation, on cache le sien */
+    if (def) SPX.n = npc(+sx.enc[1] || 0, +sx.enc[2] || 0, def.c, '❗ ' + def.name, () => toast('C’est l’habitant que voit le joueur observé : il doit lui parler lui-même.', '#c9bfff'), 'Habitant du joueur observé');
+  });
   HOOK.world.push(() => {
     if (!S || !W) return;
-    KS.enc = null; KS.encDef = null; KS.mobs = [];
+    KS.enc = null; KS.encDef = null; KS.mobs = []; SPX.n = null; SPX.key = '';
     if (worldId === ENQ_WORLD) { try { E(); enqPlace(); } catch (e) { console.warn('enquete', e); } }
     if (attrHere()) { try { hubPlace(); } catch (e) { console.warn('karma hub', e); } }
     try { if (Math.random() < 0.5) encPlace(); } catch (e) { console.warn('karma rencontre', e); }
