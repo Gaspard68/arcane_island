@@ -68,7 +68,7 @@
   const ACTIONS = {
     giveMoney: '💰 a donné ou retiré', giveGuest: '🎁 a donné ou retiré (invité)', ban: '⛔ a banni', unban: '✅ a débanni', kick: '👢 a déconnecté',
     setAdmin: '🛡️ a changé les droits admin de', setKing: '👑 a changé le titre de roi de', destroyAccount: '🗑️ a supprimé le compte de', resetPlayer: '🔄 a réinitialisé',
-    guestReset: '🔄 a réinitialisé', guestSetSave: '💾 a modifié la partie de', loginAs: '🔑 s’est connecté au compte de', setBoards: '🏆 a changé les classements de', setPerms: '🔒 a changé les droits de', setItemPerms: '🎒 a changé les objets interdits de',
+    guestReset: '🔄 a réinitialisé', guestSetSave: '💾 a modifié la partie de', loginAs: '🔑 s’est connecté au compte de', setBoards: '🏆 a changé les classements de', setPerms: '🔒 a changé les droits de', setItemPerms: '🎒 a changé les objets interdits de', setLoginNotice: '✉️ a écrit un message de connexion pour',
     abdicate: '👋 a renoncé à ses pouvoirs', rejoindre: '🚪 a rejoint la session de', teleporter: '✨ s’est téléporté sur', annonce: '📢 a envoyé une annonce', annonce_stop: '📢 a arrêté l’annonce'
   };
   const DETAIL = {key: 'droit', allowed: 'autorisé', act: 'action', item: 'objet', gold: 'argent', power: 'force', take: 'retirer', note: 'note', minutes: 'minutes', seconds: 'secondes', reason: 'raison', admin: 'admin', king: 'roi', texte: 'texte', de: 'de la part', items: 'objets', boards: 'classements'};

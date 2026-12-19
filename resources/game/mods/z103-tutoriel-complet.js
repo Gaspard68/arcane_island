@@ -72,7 +72,7 @@
       C('🐴', 'Montures', [
         '<b>Tous les monstres s’apprivoisent</b>, même les boss : approche-toi, appuie sur <b>E</b> (ou Action) et ne bouge plus pendant 1,6 seconde. Il faut d’abord avoir vaincu ce monstre une fois (sinon un cadenas 🔒 s’affiche).',
         'Ton <b>écurie</b> (touche B ou /ecurie) range tes montures, avec leur <b>niveau</b> sous leur nom (elles montent de niveau quand tu les montes, /montures). La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).',
-        'Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce.',
+        'Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce (tu choisis à quoi ressemblera le bébé). La monture choisie est tout en haut de l’écurie : « 📦 Ranger dans une autre boîte » la déplace dans la boîte que tu veux.',
         'Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.'
       ], [['Écurie', '/ecurie'], ['Expéditions', '/expeditions'], ['Élevage', '/elevage']]),
       C('🐾', 'Compagnons', [
@@ -166,6 +166,7 @@
       '<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.',
       'L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.',
       '<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » permet aussi de choisir quels objets il ne peut pas vendre, acheter, donner, miser ou échanger (un objet précis ou tout un type, avec une recherche).',
+      '<b>Message à la prochaine connexion</b> : dans la fiche Infos d’un joueur, écris un message et touche « Envoyer ». La prochaine fois qu’il essaie de se connecter (ou rouvre le jeu), la connexion est bloquée une seule fois et ton message s’affiche, comme pour un joueur banni. Ensuite, il se connecte normalement. Tu peux changer ou annuler le message tant qu’il ne l’a pas vu.',
       '<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat ou dans une lettre du courrier, son message ne s’affiche pas (la lettre n’est pas envoyée) et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.',
     ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes'], ['Annonce', '/annoncetous']]));
     list.push(C('🧭', 'Toutes les activités', null));

@@ -165,12 +165,21 @@
   function hybAll() { if (!S) return; const L = [].concat(...(S.boxes || []), S.sanct || [], S.chestMounts || []); L.forEach(m => m && m.type && hybRegister(m.type)); Object.keys(S.especes || {}).forEach(hybRegister); }
   HOOK.start.push(hybAll);
   const baseOf = (t, first) => { const pp = hybParts(t); return pp ? pp[first ? 0 : 1] : t; };
+  /* 2.204 : on choisit à quoi ressemble le bébé : forme et couleurs de l'un ou l'autre parent */
+  const LOOKS = {ab: ['Forme du parent 1, couleurs du parent 2', '🧬'], ba: ['Forme du parent 2, couleurs du parent 1', '🧬'], aa: ['Tout comme le parent 1', '1️⃣'], bb: ['Tout comme le parent 2', '2️⃣']};
+  function babyType(a, b, look) {
+    if (!a && !b) return null; if (!a) a = b; if (!b) b = a;
+    if (look === 'aa') return a.type; if (look === 'bb') return b.type;
+    const [x, y] = look === 'ba' ? [b, a] : [a, b], s = baseOf(x.type, true), c = baseOf(y.type, false);
+    return s === c ? s : 'hyb_' + s + '__' + c;
+  }
+  const lookPic = t => { try { return (typeof BESTI !== 'undefined' && BESTI.img[t]) || (typeof bestiShot === 'function' && ENEMIES[t] ? bestiShot(t) : ''); } catch (e) { return ''; } };
   const mName = m => m ? (hybRegister(m.type), `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? ' ✨doré' : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}${hybParts(m.type) ? ' 🧬' : ''}`) : '?';
   PANELS.elevage = {
     title: () => '🐣 Élevage de montures',
     html: () => {
       const E = el(), now = Date.now();
-      let h = item('Comment ça marche', `Choisis deux montures d’espèces différentes, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé d’une <b>toute nouvelle espèce</b> 🧬 naît ! Il a la forme du parent 1 et les couleurs du parent 2, un nom fait des deux, <b>les pouvoirs des deux parents</b> réunis et un peu plus de vitesse. Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
+      let h = item('Comment ça marche', `Choisis deux montures d’espèces différentes, paye ${fmt(ELEV_COST)} $ et attends 30 minutes : un bébé d’une <b>toute nouvelle espèce</b> 🧬 naît ! Tu choisis à quoi il ressemble : un mélange (la forme d’un parent et les couleurs de l’autre), avec un nom fait des deux, <b>les pouvoirs des deux parents</b> réunis et un peu plus de vitesse, ou tout comme l’un des deux parents. Si un parent est doré : 25 % de chance d’avoir un bébé doré. Les parents restent avec toi.`);
       const max = ELEV_MAX(), used = E.slots.length;
       h += item(`🏠 Places d’élevage : ${used} / ${max}`, S.vip ? 'VIP : tu peux faire 3 élevages en même temps.' : 'Tu peux faire 1 élevage à la fois (3 en même temps avec le VIP).');
       E.slots.forEach((sl, i) => {
@@ -183,7 +192,12 @@
       const all = allMounts();
       if (all.length < 2) return h + item('Il te faut au moins 2 montures', 'Apprivoise des montures dans les îles.');
       { const sp = Object.keys(S.especes || {}).filter(hybRegister); h += item(`🧬 Espèces créées : ${sp.length}`, sp.length ? sp.map(t => esc(MOUNTS[t].name) + ' (' + esc(MOUNTS[t].hybrid.map(k => (MOUNTS[k] || {}).name || k).join(' × ')) + ')').join(' · ') : 'Aucune pour l’instant : lance ton premier élevage !'); }
-      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const ba = baseOf(a0.type, true), bb = baseOf(b0.type, false), t = ba === bb ? ba : 'hyb_' + ba + '__' + bb; if (ba !== bb && hybRegister(t)) h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b> · vitesse ×${MOUNTS[t].speed}${MOUNTS[t].fly ? ' · vole' : ''}<br>${esc(MOUNTS[t].perk)}`); else if (ba === bb) h += item('🔮 Le bébé sera…', 'de la même espèce que ses parents (choisis deux espèces différentes pour en créer une nouvelle).'); } }
+      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) {
+        const look = LOOKS[E.look] ? E.look : 'ab';
+        h += `<div class="item"><b>🎨 À quoi ressemblera le bébé ?</b><small>Touche le modèle que tu veux.</small><div class="bgrid" style="margin-top:6px">` + (() => { const seen = new Set(); return Object.keys(LOOKS).map(k => { const tt = babyType(a0, b0, k); if (!tt || seen.has(tt) || !(hybRegister(tt) || MOUNTS[tt])) return ''; seen.add(tt); const pic = lookPic(tt);
+          return `<button class="btn ${k === look ? 'green' : 'alt'}" data-act="elevage_look" data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px">${pic ? `<img src="${pic}" alt="" style="width:84px;height:84px">` : `<span style="font-size:30px">${LOOKS[k][1]}</span>`}<b>${esc((MOUNTS[tt] || {}).name || tt)}</b><small>${LOOKS[k][0]}</small></button>`; }).join(''); })() + '</div></div>';
+      } }
+      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${MOUNTS[t].speed}${MOUNTS[t].fly ? ' · vole' : ''}<br>${esc(MOUNTS[t].perk || '')}`); } }
       h += item(`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
       if (E.sa != null && E.sb != null && E.sa !== E.sb && findMount(E.sa) && findMount(E.sb)) h += btn('elevage_go', `Lancer l’élevage (${fmt(ELEV_COST)} $)`, '', 'green');
       h += '<div class="bgrid">' + all.slice(0, 60).map(({m}) => `<div class="item"><b>${esc(mName(m))}</b><div class="row" style="gap:6px;flex-wrap:wrap">${btn('elevage_sel', 'Parent 1', ` data-k="a" data-u="${m.uid}"`, E.sa === m.uid ? 'green' : 'alt')}${btn('elevage_sel', 'Parent 2', ` data-k="b" data-u="${m.uid}"`, E.sb === m.uid ? 'green' : 'alt')}</div></div>`).join('') + '</div>';
@@ -191,20 +205,23 @@
     }
   };
   ACTS.elevage_ref = () => renderPanel();
+  ACTS.elevage_look = b => { const E = el(); if (!LOOKS[b.dataset.k]) return; E.look = b.dataset.k; persist(); const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; };
   ACTS.elevage_sel = b => { const E = el(), u = +b.dataset.u; if (b.dataset.k === 'a') { E.sa = u; if (E.sb === u) E.sb = null; } else { E.sb = u; if (E.sa === u) E.sa = null; } persist(); renderPanel(); };
   ACTS.elevage_go = () => {
     const E = el(); if (E.slots.length >= ELEV_MAX()) { toast(S.vip ? 'Tes 3 places d’élevage sont prises' : 'Ta place d’élevage est prise (3 places avec le VIP)', '#ff9a8b'); return; } const a = findMount(E.sa), b = findMount(E.sb);
     if (!a || !b || a.uid === b.uid) { toast('Choisis deux montures différentes', '#ff9a8b'); return; }
     if (!pay(ELEV_COST)) return;
-    E.slots.push({a: a.uid, b: b.uid, until: Date.now() + ELEV_T}); E.sa = E.sb = null;
+    E.slots.push({a: a.uid, b: b.uid, look: LOOKS[E.look] ? E.look : 'ab', ta: a.type, tb: b.type, until: Date.now() + ELEV_T}); E.sa = E.sb = null;
     sfx('tame', 0.3); toast('🥚 L’élevage commence ! Reviens dans 30 minutes.', '#7ee0a1'); persist(); refresh();
   };
   ACTS.elevage_get = bt => {
     const E = el(), i = bt && bt.dataset && bt.dataset.i != null ? +bt.dataset.i : E.slots.findIndex(x => x.until <= Date.now()), sl = E.slots[i]; if (!sl || sl.until > Date.now()) return;
     const drop = () => { E.slots.splice(i, 1); };
     const a = findMount(sl.a), b = findMount(sl.b);
-    const ta = a ? a.type : b ? b.type : null, tb = b ? b.type : ta; if (!ta) { drop(); persist(); renderPanel(); return; }
-    const ba = baseOf(ta, true), bb = baseOf(tb, false), type = ba === bb ? ba : 'hyb_' + ba + '__' + bb, gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
+    /* 2.204 : le modèle choisi au départ ; si un parent est parti entre-temps, on se sert de son espèce gardée */
+    const pa = a || (sl.ta ? {type: sl.ta} : null), pb = b || (sl.tb ? {type: sl.tb} : null);
+    const type = babyType(pa, pb, sl.look || 'ab'); if (!type) { drop(); persist(); renderPanel(); return; }
+    const gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
     if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); drop(); persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast('Ton écurie est pleine : fais de la place d’abord', '#ff9a8b'); return; }
     const box = S.boxes[bi], baby = box[box.length - 1];
@@ -349,7 +366,7 @@
   /* ================= Aide, activités, commandes ================= */
   HELP_EXTRA.push(item('🏦 Banque', 'Dépose ton argent chez le banquier de l’Île de départ (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.'));
   HELP_EXTRA.push(item('🍽️ Restaurant', 'Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)'));
-  HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)'));
+  HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Tu choisis à quoi il ressemblera (forme et couleurs de l’un ou l’autre parent, ou tout comme l’un des deux), avec une photo de chaque modèle. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)'));
   HELP_EXTRA.push(item('💎 Gemmes', 'Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)'));
   HELP_EXTRA.push(item('⛏️ Métier de mineur', 'Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)'));
   HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !'));

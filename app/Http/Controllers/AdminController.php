@@ -122,6 +122,8 @@ class AdminController extends Controller
             'world' => $online ? $presence->world : null,
             'blocked' => Perms::blocked($u), // 2.196 : ce qu'un admin lui a interdit
             'blocked_items' => (object) Perms::blockedItems($u), // 2.197 : objets interdits par action
+            'login_notice' => $u->login_notice, // 2.204 : message qui bloque sa prochaine connexion
+            'login_notice_by' => $u->login_notice_by,
             'friends' => DB::table('friendships')->where(fn ($q) => $q->where('user_id', $u->id)->orWhere('friend_id', $u->id))->where('status', 'accepted')->count(),
             'save' => $s === null ? null : [
                 'level' => $s['level'] ?? null,
@@ -183,6 +185,21 @@ class AdminController extends Controller
         $u->forceFill(['blocked_items' => $all ?: null])->save();
 
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'blocked_items' => Perms::blockedItems($u)]);
+    }
+
+    /** 2.204 : message qui bloque la prochaine tentative de connexion du joueur, le temps de s'afficher (vide = on l'annule). */
+    public function setLoginNotice(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $data = $request->validate(['message' => ['nullable', 'string', 'max:500']]);
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id) {
+            return response()->json(['message' => 'Tu ne peux pas bloquer ta propre connexion.'], 422);
+        }
+        $msg = trim($data['message'] ?? '') ?: null;
+        $u->forceFill(['login_notice' => $msg, 'login_notice_by' => $msg ? $me->pseudo : null])->save();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'login_notice' => $msg]);
     }
 
     /** /admin_Pseudo : nommer (ou retirer) un admin. */

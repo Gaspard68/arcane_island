@@ -72,6 +72,9 @@ class GameAccountController extends Controller
         if ($user->isBanned()) {
             return response()->json(['message' => self::banMessage($user), 'banned' => true], 403);
         }
+        if ($notice = self::takeNotice($user)) {
+            return response()->json(['message' => $notice, 'notice' => true], 403);
+        }
 
         return $this->session($user);
     }
@@ -85,6 +88,12 @@ class GameAccountController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
+        // 2.204 : connexion automatique (jeu rouvert) : le message d'un admin la bloque aussi une fois
+        $token = $user->currentAccessToken();
+        $asAdmin = $token && isset($token->name) && str_starts_with((string) $token->name, 'admin:');
+        if (! $asAdmin && ($notice = self::takeNotice($user))) {
+            return response()->json(['message' => $notice, 'notice' => true], 403);
+        }
         $save = $user->gameSave()->first();
 
         return response()->json([
@@ -103,6 +112,18 @@ class GameAccountController extends Controller
         $pending = DB::table('email_codes')->where('user_id', $user->id)->where('purpose', 'verify')->where('expires_at', '>', now())->value('email');
 
         return ['email' => $user->email_verified_at ? $user->email : null, 'email_pending' => $pending];
+    }
+
+    /** 2.204 : le message d'un admin bloque UNE tentative de connexion, puis s'efface. */
+    public static function takeNotice(User $user): ?string
+    {
+        $msg = $user->login_notice;
+        if (! $msg) {
+            return null;
+        }
+        $user->forceFill(['login_notice' => null, 'login_notice_by' => null])->save();
+
+        return $msg;
     }
 
     /** Message affiché à un joueur banni qui essaie de se connecter. */

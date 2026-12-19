@@ -227,6 +227,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/unban', [AdminController::class, 'unban']);
         Route::post('/kick', [AdminController::class, 'kick']);
         Route::post('/perms', [AdminController::class, 'setPerms']); // 2.196 : vendre, donner, miser… autorisé ou non
+        Route::post('/notice', [AdminController::class, 'setLoginNotice']); // 2.204 : message qui bloque une connexion
         Route::post('/perms/items', [AdminController::class, 'setItemPerms']); // 2.197 : objets interdits par action
         Route::post('/boards', [AdminController::class, 'setBoards']); // 2.179 : panneaux de classement où il apparaît
         Route::post('/money', [AdminController::class, 'giveMoney']); // argent et/ou force
