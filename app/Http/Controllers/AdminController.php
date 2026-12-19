@@ -23,7 +23,7 @@ class AdminController extends Controller
     /** 2.191 : chaque action réussie d'un admin (POST) est écrite dans le journal lu par les rois. */
     public function callAction($method, $parameters)
     {
-        $res = parent::callAction($method, $parameters);
+        $res = $this->{$method}(...array_values($parameters)); // le contrôleur de base de Laravel n'a pas de callAction
         $req = request();
         $me = $req->user();
         if ($me && $req->isMethod('post') && ! in_array($method, self::NOT_LOGGED, true) && $res instanceof JsonResponse && $res->getStatusCode() < 300) {
