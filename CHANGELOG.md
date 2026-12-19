@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.202.2](https://github.com/Gaspard68/arcane_island/compare/v2.202.1...v2.202.2) (2026-12-19)
+
+### Corrections
+
+* la date « Vu » du tableau des comptes ne disparaît plus après un kick, un ban, une déconnexion ou un changement de mot de passe (elle est gardée sur le compte du joueur) ([b1225ce](https://github.com/Gaspard68/arcane_island/commit/b1225cef44ff6d1cb69a433923e9f500ad4c9ca6))
+
+### Technique
+
+* traduction anglaise de la note de version ([3dd4bf1](https://github.com/Gaspard68/arcane_island/commit/3dd4bf1e0fb0bb15f2fd4d47fce188f4c80f4cdc))
+
 ## [2.202.1](https://github.com/Gaspard68/arcane_island/compare/v2.202.0...v2.202.1) (2026-12-19)
 
 ### Corrections
