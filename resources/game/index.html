@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=cba3a5237b"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eefac73caa"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -176,6 +176,8 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 .mslot{min-height:64px;border:2px dashed var(--ink);border-radius:10px;background:#fff;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:2px;text-align:center;font-family:inherit;color:var(--ink)}
 .mslot.full{border-style:solid}
 .mslot.sel{background:var(--gold)}
+.mslot.full:not([disabled]){touch-action:none;cursor:grab}.mslot.drop{outline:3px solid #4fa8ff;outline-offset:1px;background:#e3f1ff}.mslot.dragging{opacity:.35}
+#mslotGhost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.08);box-shadow:0 6px 18px #0005;opacity:.95}
 .mslot i{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);display:block}
 #fade{position:fixed;inset:0;background:#1d2340;opacity:0;pointer-events:none;transition:opacity .4s;z-index:30;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:700;overflow:hidden}
 #fade .tbg{position:absolute;inset:0}
@@ -12724,8 +12726,6 @@ function renderPanel() {
     if (sm && sellMountAsk === sm.uid) { const v = mountValue(sm.type); h += __tt`<div class="item" style="background:#fff7d6;border-width:3px"><b>Vendre ${MOUNTS[sm.type].name} ?</b><small>Tu reçois <b>${fmt(v.gold)} $</b>, <b>${v.bois} bois</b> et <b>${v.pierre} pierre</b>. La monture part pour toujours.</small>${canSell() ? '' : __t('<small style="color:#c22a3a">Vente possible seulement à la forge d’une île principale ou à la Base.</small>')}<div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="msell" ${canSell() ? '' : 'disabled'}>Vendre</button><button class="btn alt" data-act="msellno">Annuler</button></div></div>`; }
     if (sm) {
       h += __tt`<div class="item"><b>Monture choisie : ${mountNm(sm)} · niv ${mountNiv(sm)}</b><small>${MOUNTS[sm.type].perk} · vitesse ×${MOUNTS[sm.type].speed}</small><small><b style="font-size:13px">Attaque spéciale (G)</b> — ${spDesc(sm.type)}</small><div class="row" style="flex-wrap:wrap"><button class="btn" data-act="ride">${player.riding ? __t('Descendre') : __t('Monter')}</button><button class="btn alt" data-act="relask">Relâcher…</button><button class="btn alt" data-act="msellask">Vendre…</button><button class="btn violet" data-act="m2pet">🐾 En faire un compagnon…</button></div></div>`;
-      { const cur = allMounts().find(o => o.m.uid === sm.uid), opts = []; for (let bi = 0; bi < boxCount(); bi++) if (cur && bi !== cur.bi && S.boxes[bi].length < 6) opts.push(bi); /* 2.204 : la ranger dans une autre boîte */
-        if (cur) h += __tt`<div class="item"><b>📦 Ranger dans une autre boîte</b><small>Elle est dans la boîte ${cur.bi + 1}.</small><div class="row" style="flex-wrap:wrap;gap:6px">${opts.length ? opts.map(bi => `<button class="btn alt" data-act="mvbox" data-bi="${bi}" style="padding:4px 10px">${__tt`Boîte ${bi + 1}`} (${S.boxes[bi].length} / 6)</button>`).join('') : __t('<small>Toutes les autres boîtes ouvertes sont pleines.</small>')}</div></div>`; }
       if (relAsk) {
         const home = WORLDS[mountHome(sm.type)].name;
         h += __tt`<div class="item" style="background:#fff7d6;border-width:3px"><b>Relâcher ${MOUNTS[sm.type].name} ?</b>`;
@@ -12734,15 +12734,15 @@ function renderPanel() {
       }
     }
     { const L = expList(), back = L.filter(x => expLeft(x) <= 0).length; h += __tt`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="cmd" data-cmd="/expeditions">🗺️ Expéditions (${L.length} / ${EXP_MAX}${back ? __tt` · ${back} de retour !` : ''})</button><button class="btn alt" data-act="cmd" data-cmd="/course">🏁 Courses de montures</button></div>`; }
-    h += __tt`<small>Apprivoiser : approchez n’importe quel monstre et faites-lui un câlin (touche E, ou le bouton vert sur mobile), sans bouger pendant 1,6 s. Chaque monstre devient une monture avec son pouvoir. Choisissez une monture puis appuyez sur R pour monter.</small>`;
+    h += __tt`<small>Apprivoiser : approchez n’importe quel monstre et faites-lui un câlin (touche E, ou le bouton vert sur mobile), sans bouger pendant 1,6 s. Chaque monstre devient une monture avec son pouvoir. Choisissez une monture puis appuyez sur R pour monter. <b>Faites glisser une monture</b> sur une autre case pour la changer de place (sur une case prise, les deux échangent).</small>`;
     h += __tt`<small><b>${boxCount()} boîtes sur ${BOX_ALL} disponibles</b> (${boxCount() * 6} places, ${allMounts().length} montures). ${S.vip ? __t('VIP : toutes les boîtes sont ouvertes.') : __tt`Sans VIP, seule la moitié des boîtes est ouverte : /vip débloque les ${BOX_VIP} autres.`}</small>`;
     for (let bi = 0; bi < BOX_ALL; bi++) {
       const locked = bi >= boxCount();
       h += __tt`<div class="box" style="${locked ? 'opacity:.5' : ''}"><b>Boîte ${bi + 1}${bi >= BOX_BASE ? ' (VIP)' : ''}</b> <small>${locked ? __t('tapez /vip pour la débloquer') : S.boxes[bi].length + ' / 6'}</small><div class="slots">`;
       for (let i = 0; i < 6; i++) {
         const m = S.boxes[bi][i];
-        if (m) { const c = '#' + new THREE.Color(ENEMIES[m.type].color).getHexString(); h += `<button class="mslot full ${S.selMount === m.uid ? 'sel' : ''}" data-act="selm" data-uid="${m.uid}" ${locked ? 'disabled' : ''}><i style="background:${c}"></i>${mountNm(m)}<small style="font-size:10px;font-weight:600">${__tt`Niv ${mountNiv(m)}`}</small></button>`; } /* 2.203 : son niveau sous son nom */
-        else h += `<div class="mslot"></div>`;
+        if (m) { const c = '#' + new THREE.Color(ENEMIES[m.type].color).getHexString(); h += `<button class="mslot full ${S.selMount === m.uid ? 'sel' : ''}" data-act="selm" data-uid="${m.uid}" data-bi="${bi}" data-i="${i}" ${locked ? 'disabled' : ''}><i style="background:${c}"></i>${mountNm(m)}<small style="font-size:10px;font-weight:600">${__tt`Niv ${mountNiv(m)}`}</small></button>`; } /* 2.203 : son niveau sous son nom */
+        else h += `<div class="mslot"${locked ? '' : ` data-bi="${bi}" data-i="${i}"`}></div>`; /* 2.205 : on peut y glisser une monture */
       }
       h += '</div></div>';
     }
@@ -13778,7 +13778,6 @@ function panelAct(b) {
   else if (a === 'opensanctrent') { openPanel('sanctrent'); return; }
   else if (a === 'gosanct') { travel('sanctuaire', 'dock', __t('Sanctuaire des Montures')); return; }
   else if (a === 'selm') { relAsk = false; S.selMount = +b.dataset.uid; if (player.riding) setRiding(true); }
-  else if (a === 'mvbox') { const cur = allMounts().find(o => o.m.uid === S.selMount), to = +b.dataset.bi; if (cur && to !== cur.bi && to >= 0 && to < boxCount() && S.boxes[to].length < 6) { S.boxes[to].push(S.boxes[cur.bi].splice(cur.i, 1)[0]); toast(__tt`📦 ${mountNm(cur.m)} rangée dans la boîte ${to + 1}`, '#7ee0a1'); persist(); } } /* 2.204 */
   else if (a === 'ride') { setRiding(!player.riding); }
   else if (a === 'equip') { const i = +b.dataset.i; if (i < HAND_MAX) { S.slot = i; equip(); } else swapHand(i, S.slot < handCount() ? S.slot : 0); }
   else if (a === 'tohand') { swapHand(+b.dataset.i, +b.dataset.h); }
@@ -42667,7 +42666,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       C('🐴', __t('Montures'), [
         __t('<b>Tous les monstres s’apprivoisent</b>, même les boss : approche-toi, appuie sur <b>E</b> (ou Action) et ne bouge plus pendant 1,6 seconde. Il faut d’abord avoir vaincu ce monstre une fois (sinon un cadenas 🔒 s’affiche).'),
         __t('Ton <b>écurie</b> (touche B ou /ecurie) range tes montures, avec leur <b>niveau</b> sous leur nom (elles montent de niveau quand tu les montes, /montures). La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).'),
-        __t('Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce (tu choisis à quoi ressemblera le bébé). La monture choisie est tout en haut de l’écurie : « 📦 Ranger dans une autre boîte » la déplace dans la boîte que tu veux.'),
+        __t('Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce.'),
+        __t('<b>Utiliser l’écurie</b> : touche une monture pour la choisir. Elle s’affiche tout en haut (« Monture choisie »), avec son niveau, son pouvoir et les boutons Monter, Relâcher, Vendre… <b>Pour la changer de place</b>, appuie dessus et fais-la glisser (à la souris ou au doigt) jusqu’à la case que tu veux, puis lâche-la : sur une case vide, elle y va ; sur une case déjà prise, les deux montures échangent leur place. Si tu glisses près du haut ou du bas de la fenêtre, les boîtes défilent toutes seules.'),
+        __t('<b>Élevage</b> (/elevage) : touche « Parent 1 » sur une monture et « Parent 2 » sur une autre. Une photo de chaque bébé possible s’affiche : la forme du parent 1 avec les couleurs du parent 2, l’inverse, ou tout comme l’un des deux parents. Touche celui que tu veux, puis « Lancer l’élevage » (5 000 $). 30 minutes plus tard, touche « Récupérer le bébé ».'),
         __t('Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.')
       ], [[__t('Écurie'), '/ecurie'], [__t('Expéditions'), '/expeditions'], [__t('Élevage'), '/elevage']]),
       C('🐾', __t('Compagnons'), [
@@ -43753,6 +43754,61 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     } catch (e) { toast(__t('Impossible de joindre le serveur.'), '#ff9a8b'); }
     busy = false; if (panelOpen === 'accounts') { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
   };
+})();
+
+</script>
+<script id="mod-z115-ecurie-glisser">
+/* ===== Module 115 : 🐴 Écurie : glisser une monture vers une autre case (2.205)
+   On appuie sur une monture, on la fait glisser (souris ou doigt) et on la lâche sur une case :
+   - case vide : la monture y va (dans cette boîte) ;
+   - case déjà prise : les deux montures échangent leur place.
+   Un simple clic (sans glisser) choisit toujours la monture, comme avant. ===== */
+(() => {
+  'use strict';
+  let D = null, block = false;
+  const slotAt = (x, y) => { const el = document.elementFromPoint(x, y); const s = el && el.closest && el.closest('#panelBody .mslot[data-bi]'); return s || null; };
+  const clearDrop = () => document.querySelectorAll('#panelBody .mslot.drop').forEach(s => s.classList.remove('drop'));
+
+  /* déplacer la monture (bi, i) vers la case (tb, ti) : échange si la case est prise */
+  window.stableMove = (bi, i, tb, ti) => {
+    if (!S || !S.boxes || bi === tb && i === ti) return false;
+    const n = typeof boxCount === 'function' ? boxCount() : S.boxes.length;
+    if (tb < 0 || tb >= n || bi < 0 || bi >= n) return false;
+    const A = S.boxes[bi], B = S.boxes[tb], m = A && A[i]; if (!m || !B) return false;
+    const o = B[ti];
+    if (o) { A[i] = o; B[ti] = m; toast(`🔄 ${mountNm(m)} ↔ ${mountNm(o)}`, '#7ee0a1'); }
+    else if (bi === tb) { A.splice(i, 1); A.push(m); } // case vide de la même boîte : elle passe à la fin
+    else { if (B.length >= 6) return false; A.splice(i, 1); B.push(m); toast(__tt`📦 ${mountNm(m)} → boîte ${tb + 1}`, '#7ee0a1'); }
+    persist(); return true;
+  };
+
+  document.addEventListener('pointerdown', e => {
+    if (panelOpen !== 'stable' || e.button > 0) return;
+    const s = e.target.closest && e.target.closest('#panelBody .mslot.full[data-bi]'); if (!s || s.disabled) return;
+    D = {s, x: e.clientX, y: e.clientY, bi: +s.dataset.bi, i: +s.dataset.i, on: false, id: e.pointerId};
+  });
+  document.addEventListener('pointermove', e => {
+    if (!D || e.pointerId !== D.id) return;
+    if (!D.on) {
+      if (Math.hypot(e.clientX - D.x, e.clientY - D.y) < 8) return;
+      D.on = true; const r = D.s.getBoundingClientRect(), g = D.s.cloneNode(true); g.id = 'mslotGhost'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; document.body.appendChild(g); D.g = g; D.s.classList.add('dragging');
+    }
+    e.preventDefault();
+    D.g.style.left = e.clientX + 'px'; D.g.style.top = e.clientY + 'px';
+    clearDrop(); const t = slotAt(e.clientX, e.clientY); if (t && t !== D.s) t.classList.add('drop');
+    // près du haut ou du bas de la fenêtre : on fait défiler les boîtes
+    const pb = $('#panelBody'); if (pb) { const r = pb.getBoundingClientRect(); D.scroll = e.clientY < r.top + 50 ? -12 : e.clientY > r.bottom - 50 ? 12 : 0; if (D.scroll && !D.timer) D.timer = setInterval(() => { if (D && D.scroll) pb.scrollTop += D.scroll; }, 30); }
+  }, {passive: false});
+  const end = e => {
+    if (!D || e.pointerId !== D.id) return; const d = D; D = null; clearInterval(d.timer);
+    if (!d.on) return;
+    if (d.g) d.g.remove(); d.s.classList.remove('dragging'); clearDrop();
+    block = true; setTimeout(() => { block = false; }, 0); // pas de « choisir la monture » à la fin d'un glisser
+    const t = e.type === 'pointerup' ? slotAt(e.clientX, e.clientY) : null;
+    if (t && t !== d.s && stableMove(d.bi, d.i, +t.dataset.bi, +t.dataset.i)) { sfx('click', 0.05); const pb = $('#panelBody'), sc = pb ? pb.scrollTop : 0; renderPanel(); if (pb) pb.scrollTop = sc; }
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  document.addEventListener('click', e => { if (block) { e.stopPropagation(); e.preventDefault(); block = false; } }, true);
 })();
 
 </script>
