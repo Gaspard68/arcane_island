@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.199.2](https://github.com/Gaspard68/arcane_island/compare/v2.199.1...v2.199.2) (2026-12-19)
+
+### Corrections
+
+* un animal nocturne apprivoisé reste nocturne : « 🌙 … nocturne » dans l’écurie et l’aura violette quand on le monte (aussi pour les autres joueurs et en voyage) ([3fadeac](https://github.com/Gaspard68/arcane_island/commit/3fadeacf0c2ec8b444c167bf7f9c672ad7e10aa4))
+
+### Technique
+
+* traduction anglaise de la note de version ([28871af](https://github.com/Gaspard68/arcane_island/commit/28871afa58d44efc557550d4f67feb8003eec44e))
+
 ## [2.199.1](https://github.com/Gaspard68/arcane_island/compare/v2.199.0...v2.199.1) (2026-12-19)
 
 ### Corrections
