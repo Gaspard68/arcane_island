@@ -66,6 +66,7 @@
       C('🐾', 'Compagnons', [
         'Les <b>œufs</b> se trouvent dans les coffres au trésor, sur les monstres dorés et dans les récompenses des défis. Un œuf éclot en marchant.',
         'Jusqu’à <b>3 compagnons</b> te suivent (bouton « L’emmener »), attaquent les monstres près de toi et te font gagner plus d’argent. Ils montent de niveau quand vous battez des monstres ensemble : au niveau 25, ils évoluent.',
+        'Ils apprennent une <b>capacité tous les 10 niveaux</b> : niveau 10 ❤️ soin, niveau 20 🧪 potions trouvées, niveau 30 ❄️ Gel (immobilise un monstre), niveau 40 🛡️ Bouclier (moins de dégâts reçus), niveau 50 🔥 Rage (une énorme attaque).',
         'Ton compagnon peut aussi affronter celui d’un dresseur au tour par tour (/combatcompagnon).'
       ], [['Compagnons', '/compagnons']]),
       C('🗺️', 'Îles, mondes et voyages', [
@@ -85,8 +86,9 @@
         'Frappe les <b>arbres</b> avec une hache pour le bois, les <b>rochers</b> avec une pioche pour la pierre, et les <b>filons</b> de minerai pour les minerais (plus un minerai est rare, plus il faut de coups). Tout repousse.',
         '<b>Pêche</b> : prends une canne à pêche, vise l’eau et attaque. Quand ça mord, appuie quand le trait est dans la zone verte. Ta collection : /poissons.',
         '<b>Potager</b> (/jardin) : plante des graines, elles poussent même quand tu ne joues pas. <b>Alchimie</b> (/alchimie) : mélange 3 ingrédients pour des potions spéciales.',
-        'Il y a aussi des métiers comme mineur, couture, poterie, menuiserie, boulangerie… : tu les trouves tous dans la fenêtre <b>Activités</b>.'
-      ], [['Poissons', '/poissons'], ['Potager', '/jardin'], ['Alchimie', '/alchimie']]),
+        'Il y a aussi des métiers comme mineur, couture, poterie, menuiserie, boulangerie… : tu les trouves tous dans la fenêtre <b>Activités</b>.',
+        'Le <b>livre de recettes</b> (/cuisine) mélange poissons et récoltes pour des plats à bonus de 10 à 15 minutes : vie qui remonte, vitesse, expérience, dégâts, protection, argent.',
+      ], [['Poissons', '/poissons'], ['Potager', '/jardin'], ['Alchimie', '/alchimie'], ['Recettes', '/cuisine']]),
       C('🏠', 'Ta maison', [
         'Sur l’île Base, le <b>chantier</b> (/maison) construit ta maison en 8 étapes avec du bois, de la pierre, des minerais et de l’argent.',
         'Une fois la porte construite, entre : 5 pièces (salon, cuisine, chambre, salle de bain, atelier). Le chevalet « Décorer » change les couleurs et les meubles.',
@@ -121,8 +123,10 @@
         'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
         'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
         'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',
+        'Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : la liste des boutons est dans /manette.',
+        'Toutes tes <b>statistiques</b> (temps de jeu, monstres, boss, argent gagné, distance…) : /stats.',
         'Le numéro de version et l’historique des nouveautés : /version.'
-      ], [['Compte', '/compte'], ['Son', '/son'], ['Version', '/version']]),
+      ], [['Compte', '/compte'], ['Son', '/son'], ['Manette', '/manette'], ['Statistiques', '/stats'], ['Version', '/version']]),
       C('⭐', 'Le VIP', [
         `Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
         'Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.',

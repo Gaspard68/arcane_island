@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=7d16300f0e"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=1767d44e77"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -13190,7 +13190,7 @@ function petTick(dt, moving) {
   if (heal) { PET.healT -= dt; if (PET.healT <= 0) { PET.healT = 10; if (S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.02); refreshHud(); } } }
 }
 function petLevelUp(pt, quiet) {
-  while (pt.lvl < 50 && pt.xp >= petNeed(pt.lvl)) { pt.xp -= petNeed(pt.lvl); pt.lvl++; if (!quiet) { toast(__tt`🐾 ${pt.name} passe au niveau ${pt.lvl} !${pt.lvl === 10 ? __t(' Il te soigne maintenant un peu.') : pt.lvl === 20 ? __t(' Il trouve parfois des potions.') : pt.lvl === 25 ? __t(' Il évolue : plus grand et plus fort !') : ''}`, '#c9bfff'); if (pt.lvl === 25) sfx('level'); } }
+  while (pt.lvl < 50 && pt.xp >= petNeed(pt.lvl)) { pt.xp -= petNeed(pt.lvl); pt.lvl++; if (!quiet) { toast(__tt`🐾 ${pt.name} passe au niveau ${pt.lvl} !${pt.lvl === 10 ? __t(' Il te soigne maintenant un peu.') : pt.lvl === 20 ? __t(' Il trouve parfois des potions.') : pt.lvl === 30 ? __t(' Il apprend ❄️ Gel : il immobilise un monstre de temps en temps.') : pt.lvl === 40 ? __t(' Il apprend 🛡️ Bouclier : tu reçois moins de dégâts.') : pt.lvl === 50 ? __t(' Il apprend 🔥 Rage : une énorme attaque de temps en temps.') : pt.lvl === 25 ? __t(' Il évolue : plus grand et plus fort !') : ''}`, '#c9bfff'); if (pt.lvl === 25) sfx('level'); } }
 }
 function petKill(e) {
   if (e.tame) return; const L = petsCur(); if (!L.length) return;
@@ -13203,7 +13203,7 @@ function petHtml() {
   h += __tt`<div class="item"><b>🥚 Tes œufs (${eggs.length} / 9)</b>` + (eggs.length ? `<div class="bgrid">` + eggs.map((eg, i) => { const ready = eg.steps >= eg.need, pc = Math.round(eg.steps / eg.need * 100); return `<div class="item" style="gap:4px;padding:8px${eg.gold ? ';background:#fff1c4;border-color:#e0a800' : ''}"><b>${eg.gold ? __t('✨ Œuf doré') : __t('🥚 Œuf')} · ${esc(UNIVERSES[eg.u] ? UNIVERSES[eg.u].name.replace(/^Univers /, '') : eg.u)}</b><div style="height:8px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${ready ? '#3fbf7a' : '#7b6cff'}"></i></div>${ready ? __tt`<button class="btn green" data-act="egghatch" data-k="${i}">Faire éclore</button>` : __tt`<small>Marche encore ${Math.ceil(eg.need - eg.steps)} pas</small>`}</div>`; }).join('') + '</div>' : __t('<small>Pas d’œuf pour l’instant : ouvre des coffres au trésor !</small>')) + '</div>';
   h += __tt`<div class="item"><b>🐾 Tes compagnons (${pets.length}) · ${petOnList().length} / ${PET_MAX} avec toi</b><small>Tu peux emmener jusqu’à ${PET_MAX} compagnons en même temps : ils attaquent tous et gagnent tous de l’expérience.</small>` + (pets.length ? `<div class="bgrid">` + pets.map(pt => { const on = petOnList().includes(pt.uid), evo = petEvo(pt), pc = pt.lvl >= 50 ? 100 : Math.round(pt.xp / petNeed(pt.lvl) * 100);
     return __tt`<div class="item" style="gap:4px;padding:8px${on ? ';border-width:3px;border-color:#7b6cff' : ''}${pt.gold ? ';background:#fff1c4' : ''}"><b>${pt.gold ? '✨ ' : '🐾 '}${esc(pt.name)}</b><small>${esc(petSpecies(pt).name)}${evo ? __t(' · évolué') : ''} · niveau ${pt.lvl}</small><div style="height:8px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#7b6cff"></i></div>`
-      + __tt`<small>Attaque ${Math.round((4 + pt.lvl * 2) * (evo ? 1.5 : 1) * (pt.gold ? 1.3 : 1))} · +10 % d’argent${pt.lvl >= 10 ? ' · soin' : __t(' · 🔒 niv 10 : soin')}${pt.lvl >= 20 ? __t(' · potions') : __t(' · 🔒 niv 20 : potions')}${evo ? '' : __t(' · 🔒 niv 25 : évolution')}</small>`
+      + __tt`<small>Attaque ${Math.round((4 + pt.lvl * 2) * (evo ? 1.5 : 1) * (pt.gold ? 1.3 : 1))} · +10 % d’argent${pt.lvl >= 10 ? ' · soin' : __t(' · 🔒 niv 10 : soin')}${pt.lvl >= 20 ? __t(' · potions') : __t(' · 🔒 niv 20 : potions')}${evo ? '' : __t(' · 🔒 niv 25 : évolution')}${pt.lvl >= 30 ? __t(' · ❄️ gel') : __t(' · 🔒 niv 30 : gel')}${pt.lvl >= 40 ? __t(' · 🛡️ bouclier') : __t(' · 🔒 niv 40 : bouclier')}${pt.lvl >= 50 ? __t(' · 🔥 rage') : __t(' · 🔒 niv 50 : rage')}</small>`
       + `<button class="btn ${on ? 'green' : 'alt'}" data-act="petpick" data-k="${pt.uid}">${on ? __t('✓ Il te suit (le ranger)') : __tt`L’emmener (${petOnList().length} / ${PET_MAX})`}</button><div class="row" style="gap:4px"><input id="petName${pt.uid}" value="${esc(pt.name)}" maxlength="20" style="flex:1;min-width:0;height:32px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><button class="btn alt" style="padding:3px 8px;font-size:12px" data-act="petname" data-k="${pt.uid}">Renommer</button></div></div>`; }).join('') + '</div>' : __t('<small>Fais éclore un œuf pour avoir ton premier compagnon.</small>')) + '</div>';
   return h;
 }
@@ -13293,7 +13293,7 @@ function fishCook(k) {
 function fishHtml() {
   const log = (S && S.fishLog) || {}, inv = (S && S.fish) || {}, all = Object.keys(FISH_DB), got = all.filter(k => log[k] && log[k].n).length;
   let h = __tt`<small>Achète une <b>canne à pêche</b> à la forge (60 $), prends-la en main, vise l’eau au bord d’une île et attaque pour lancer ta ligne. Quand ça mord, ${IS_TOUCH ? 'touche' : 'clique'} quand le trait est dans le vert (jaune : poisson parfait). Ne bouge pas pendant que tu pêches. Chaque univers a ses poissons ; les épiques et légendaires se pêchent partout. Très rarement, un poisson est doré ✨.</small>`;
-  if (S && S.cook && S.cook.until > srvNow()) h += __tt`<div class="item" style="background:#eafbe9"><b>🍳 Plat actif : ${esc(Object.values(COOK).find(c => c[0] === S.cook.k)[1])}</b><small>Encore ${Math.ceil((S.cook.until - srvNow()) / 60000)} min</small></div>`;
+  if (S && S.cook && S.cook.until > srvNow()) h += __tt`<div class="item" style="background:#eafbe9"><b>🍳 Plat actif : ${esc(S.cook.txt || (Object.values(COOK).find(c => c[0] === S.cook.k) || [0, S.cook.k])[1])}</b><small>Encore ${Math.ceil((S.cook.until - srvNow()) / 60000)} min</small></div>`;
   if (MERCH.on === 'poissonnier') h += __tt`<div class="item" style="background:#e8f3ff"><b>🐟 Poissonnier</b><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span>Canne à pêche${S.weapons.includes('canne') ? __t(' <small>(tu en as une)</small>') : ''}</span><button class="btn" data-act="merchbuy" data-k="w:canne" data-n="1">${fmt(WEAPONS.canne.price)} $</button></div><small>Il rachète tous tes poissons ci-dessous.</small></div>`;
   const invK = Object.keys(inv).filter(k => inv[k] > 0 && FISH_DB[k.replace('*', '')]);
   h += __tt`<div class="item" style="gap:6px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>🧺 Ton panier : ${invK.reduce((s, k) => s + inv[k], 0)} poisson(s)</b>${invK.length ? __tt`<button class="btn" data-act="fishsell">Tout vendre (${fmt(invK.reduce((s, k) => s + fishPrice(k, k.endsWith('*')) * inv[k], 0))} $)</button>` : ''}</div>`
@@ -42499,6 +42499,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       C('🐾', __t('Compagnons'), [
         __t('Les <b>œufs</b> se trouvent dans les coffres au trésor, sur les monstres dorés et dans les récompenses des défis. Un œuf éclot en marchant.'),
         __t('Jusqu’à <b>3 compagnons</b> te suivent (bouton « L’emmener »), attaquent les monstres près de toi et te font gagner plus d’argent. Ils montent de niveau quand vous battez des monstres ensemble : au niveau 25, ils évoluent.'),
+        __t('Ils apprennent une <b>capacité tous les 10 niveaux</b> : niveau 10 ❤️ soin, niveau 20 🧪 potions trouvées, niveau 30 ❄️ Gel (immobilise un monstre), niveau 40 🛡️ Bouclier (moins de dégâts reçus), niveau 50 🔥 Rage (une énorme attaque).'),
         __t('Ton compagnon peut aussi affronter celui d’un dresseur au tour par tour (/combatcompagnon).')
       ], [[__t('Compagnons'), '/compagnons']]),
       C('🗺️', __t('Îles, mondes et voyages'), [
@@ -42518,8 +42519,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Frappe les <b>arbres</b> avec une hache pour le bois, les <b>rochers</b> avec une pioche pour la pierre, et les <b>filons</b> de minerai pour les minerais (plus un minerai est rare, plus il faut de coups). Tout repousse.'),
         __t('<b>Pêche</b> : prends une canne à pêche, vise l’eau et attaque. Quand ça mord, appuie quand le trait est dans la zone verte. Ta collection : /poissons.'),
         __t('<b>Potager</b> (/jardin) : plante des graines, elles poussent même quand tu ne joues pas. <b>Alchimie</b> (/alchimie) : mélange 3 ingrédients pour des potions spéciales.'),
-        __t('Il y a aussi des métiers comme mineur, couture, poterie, menuiserie, boulangerie… : tu les trouves tous dans la fenêtre <b>Activités</b>.')
-      ], [[__t('Poissons'), '/poissons'], [__t('Potager'), '/jardin'], [__t('Alchimie'), '/alchimie']]),
+        __t('Il y a aussi des métiers comme mineur, couture, poterie, menuiserie, boulangerie… : tu les trouves tous dans la fenêtre <b>Activités</b>.'),
+        __t('Le <b>livre de recettes</b> (/cuisine) mélange poissons et récoltes pour des plats à bonus de 10 à 15 minutes : vie qui remonte, vitesse, expérience, dégâts, protection, argent.'),
+      ], [[__t('Poissons'), '/poissons'], [__t('Potager'), '/jardin'], [__t('Alchimie'), '/alchimie'], [__t('Recettes'), '/cuisine']]),
       C('🏠', __t('Ta maison'), [
         __t('Sur l’île Base, le <b>chantier</b> (/maison) construit ta maison en 8 étapes avec du bois, de la pierre, des minerais et de l’argent.'),
         __t('Une fois la porte construite, entre : 5 pièces (salon, cuisine, chambre, salle de bain, atelier). Le chevalet « Décorer » change les couleurs et les meubles.'),
@@ -42554,8 +42556,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.'),
         __t('Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.'),
         __t('Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).'),
+        __t('Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : la liste des boutons est dans /manette.'),
+        __t('Toutes tes <b>statistiques</b> (temps de jeu, monstres, boss, argent gagné, distance…) : /stats.'),
         __t('Le numéro de version et l’historique des nouveautés : /version.')
-      ], [[__t('Compte'), '/compte'], [__t('Son'), '/son'], [__t('Version'), '/version']]),
+      ], [[__t('Compte'), '/compte'], [__t('Son'), '/son'], [__t('Manette'), '/manette'], [__t('Statistiques'), '/stats'], [__t('Version'), '/version']]),
       C('⭐', __t('Le VIP'), [
         __tt`Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
         __t('Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.'),
@@ -42961,6 +42965,252 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   CMD_EXTRA.push([__t('Annonce à tous les joueurs (de la part des admins)'), '/annonceadmins', true]);
   CMD_EXTRA.push([__t('Journal des actions admin (rois)'), '/journaladmin', true]);
   AIDE_EXTRA.push(__t('📢 Admins : /annonce message (de la part du jeu), /annonceadmins message (de la part des admins), /annoncestop · 📜 Rois : /journaladmin (tout ce que les admins ont fait)'));
+})();
+
+</script>
+<script id="mod-z107-statistiques">
+/* ===== Module 107 : page de statistiques (/stats) — tout ce que tu as fait depuis le début ===== */
+(() => {
+  'use strict';
+
+  SAVE_MAPS.push('b107');
+  const T = () => { if (!S.b107 || typeof S.b107 !== 'object') S.b107 = {}; const t = S.b107; t.kinds = t.kinds && typeof t.kinds === 'object' ? t.kinds : {}; return t; };
+  const inc = (k, n) => { const t = T(); t[k] = (t[k] || 0) + (n || 1); };
+  if (typeof SAVE_LABELS !== 'undefined') SAVE_LABELS.b107 = 'Statistiques (/stats)';
+
+  /* ce qu'on compte : temps de jeu, distance, morts, argent gagné, dégâts reçus, monstres par espèce, boss, niveau max */
+  let lastX = null, lastZ = null, lastGold = null, wasDying = false, acc = 0;
+  HOOK.tick.push(dt => {
+    if (!S || !running) return;
+    const t = T();
+    if (dt > 0 && dt < 1) { acc += dt; if (acc >= 1) { t.time = (t.time || 0) + Math.floor(acc); acc -= Math.floor(acc); } }
+    if (lastX !== null) { const d = Math.hypot(player.pos.x - lastX, player.pos.z - lastZ); if (d > 0 && d < 6) t.dist = (t.dist || 0) + d; }
+    lastX = player.pos.x; lastZ = player.pos.z;
+    if (lastGold !== null && S.gold > lastGold && S.gold - lastGold < 1e12) t.goldIn = (t.goldIn || 0) + (S.gold - lastGold);
+    lastGold = S.gold;
+    if (player.dying && !wasDying) t.deaths = (t.deaths || 0) + 1;
+    wasDying = !!player.dying;
+    if ((S.level || 1) > (t.maxLvl || 0)) t.maxLvl = S.level || 1;
+  });
+  HOOK.world.push(() => { lastX = null; lastGold = null; inc('travels'); });
+  HOOK.hurt.push(dmg => { if (dmg > 0 && isFinite(dmg)) inc('dmgIn', Math.round(dmg)); return 1; });
+  HOOK.kill.push(e => {
+    if (!e || e.tame) return false;
+    inc('kills');
+    const nm = (e.def && e.def.name) || e.name || '?'; const k = T().kinds; k[nm] = (k[nm] || 0) + 1;
+    if (e.def && e.def.boss) inc('bosses');
+    if (e.gold != null) inc('golden');
+    return false;
+  });
+
+  const dur = s => { s = Math.floor(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${fmt(h)} h ${String(m).padStart(2, '0')} min` : `${m} min`; };
+  const km = m => (m || 0) >= 1000 ? `${((m || 0) / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m || 0)} m`;
+  const st = k => (S.stats && S.stats[k]) || 0;
+
+  PANELS.b107 = {
+    title: () => __t('📊 Mes statistiques'),
+    html: () => {
+      if (!S) return '';
+      const t = T();
+      const L = (ico, k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><small>${ico} ${k}</small><b style="text-align:right">${v}</b></div>`;
+      const card = (title, rows) => `<div class="item" style="gap:2px"><b>${title}</b>${rows}</div>`;
+      let h = __t('<small>Tout ce que tu as fait depuis le début. Le temps de jeu, la distance, les morts, l’argent gagné et les monstres par espèce sont comptés depuis la version 2.191.</small>');
+      h += card(__t('🎮 Ta partie'), L('⏱️', __t('Temps de jeu'), dur(t.time)) + L('⭐', __t('Niveau'), __tt`${fmt(S.level || 1)} (le plus haut : ${fmt(Math.max(t.maxLvl || 0, S.level || 1))})`) + L('👣', __t('Distance parcourue'), km(t.dist)) + L('⛵', __t('Voyages vers une autre île'), fmt(t.travels || 0)) + L('💀', __t('Morts'), fmt(t.deaths || 0)));
+      h += card(__t('⚔️ Combat'), L('👾', __t('Monstres vaincus'), fmt(Math.max(t.kills || 0, st('kill')))) + L('🐉', __t('Boss vaincus'), fmt(t.bosses || 0)) + L('🟡', __t('Monstres dorés vaincus'), fmt(t.golden || 0)) + L('👹', __t('Mini-boss vaincus'), fmt(st('miniboss'))) + L('💥', __t('Dégâts reçus'), fmt(t.dmgIn || 0)) + L('🏟️', __t('Combats d’arène'), fmt(st('arena'))));
+      h += card(__t('💰 Argent'), L('💵', __t('Argent gagné au total'), fmtG(t.goldIn || 0) + ' $') + L('👛', __t('Argent sur toi'), fmtG(S.gold || 0) + ' $') + L('🏦', __t('Compte en banque'), fmtG((S.banque && S.banque.solde) || 0) + ' $'));
+      h += card(__t('🌿 Activités'), L('🎣', __t('Poissons pêchés'), fmt(st('fish'))) + L('✨', __t('Poissons rares'), fmt(st('fishrare'))) + L('⛏️', __t('Minerais récoltés'), fmt(st('ore'))) + L('🪵', __t('Bois coupé'), fmt(st('wood'))) + L('🐴', __t('Monstres apprivoisés'), fmt(st('tame'))) + L('💎', __t('Trésors trouvés'), fmt(st('treasure'))) + L('🎲', __t('Mini-jeux joués'), fmt(st('mg'))) + L('🧭', __t('Lieux découverts'), fmt(st('discover'))) + L('🔥', __t('Meilleure série de jours'), fmt(st('bestStreak'))));
+      const kinds = Object.entries(t.kinds || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      if (kinds.length) h += card(__t('🏅 Monstres que tu as le plus vaincus'), kinds.map(([n, c], i) => L(['🥇', '🥈', '🥉'][i] || '▫️', esc(n), fmt(c))).join(''));
+      return h;
+    }
+  };
+  CMDS['/stats'] = () => openPanel('b107');
+  CMDS['/statistiques'] = CMDS['/stats'];
+  CMDS['/messtats'] = CMDS['/stats'];
+
+  HELP_EXTRA.push(__t('<div class="item"><b>📊 Mes statistiques (/stats)</b><small>Temps de jeu, distance parcourue, morts, monstres et boss vaincus, argent gagné au total, poissons, minerais, trésors… et le classement des monstres que tu as le plus vaincus.</small></div>'));
+  AIDE_EXTRA.push(__t('📊 /stats : toutes tes statistiques (temps de jeu, monstres, boss, argent gagné, distance…)'));
+  ACTIVITIES.push([__t('📊 Mes statistiques'), '/stats']);
+  ACT_INFO['/stats'] = ['joueurs', __t('📊 Mes statistiques'), __t('Temps de jeu, monstres et boss vaincus, argent gagné, distance parcourue, morts…')];
+  CMD_EXTRA.push([__t('Mes statistiques'), '/stats', false]);
+})();
+
+</script>
+<script id="mod-z108-recettes">
+/* ===== Module 108 : livre de recettes (/cuisine) — mélange poissons et récoltes du potager pour des plats plus forts et plus longs ===== */
+(() => {
+  'use strict';
+
+  /* ingrédients : récoltes du potager (S.garden.crops) et poissons (S.fish) par rareté : c commun, r rare, e épique, l légendaire */
+  const FISHN = {c: __t('poisson commun'), r: __t('poisson rare'), e: __t('poisson épique'), l: __t('poisson légendaire')};
+  const RECIPES = [
+    {k: 'soupe', ico: '🍲', name: __t('Soupe de carottes'), need: {carotte: 3}, kind: 'regen', min: 10, txt: __t('❤️ toute ta vie tout de suite, puis +1 % de vie par seconde pendant 10 min')},
+    {k: 'salade', ico: '🥗', name: __t('Salade de fraises'), need: {fraise: 3}, kind: 'vite', min: 15, txt: __t('👟 +20 % de vitesse pendant 15 min')},
+    {k: 'grille', ico: '🐟', name: __t('Poisson grillé aux herbes'), need: {f_c: 1, herbe: 1}, kind: 'xp', min: 10, txt: __t('⭐ +30 % d’expérience pendant 10 min')},
+    {k: 'tarte', ico: '🥧', name: __t('Tarte à la citrouille'), need: {citrouille: 2, fraise: 1}, kind: 'force', min: 15, txt: __t('⚔️ +25 % de dégâts pendant 15 min')},
+    {k: 'sushi', ico: '🍣', name: __t('Plateau de sushis'), need: {f_r: 2}, kind: 'armure', min: 10, txt: __t('🛡️ −30 % de dégâts reçus pendant 10 min')},
+    {k: 'bento', ico: '🍱', name: __t('Bento du pêcheur'), need: {f_c: 3, carotte: 1}, kind: 'minerai', min: 10, txt: __t('⛏️ minerais en double pendant 10 min')},
+    {k: 'festin', ico: '🌸', name: __t('Festin de lune'), need: {lune: 1, f_r: 1, citrouille: 1}, kind: 'or', min: 10, txt: __t('💰 +50 % d’argent sur les monstres pendant 10 min')},
+    {k: 'royal', ico: '👑', name: __t('Plat du roi'), need: {f_e: 1, lune: 1, herbe: 2}, kind: 'royal', min: 10, txt: __t('👑 +25 % de dégâts, +30 % d’expérience et −20 % de dégâts reçus pendant 10 min')}
+  ];
+  const on = k => !!(S && S.cook && S.cook.until > srvNow() && (S.cook.k === k || (S.cook.k === 'royal' && ['force', 'xp', 'armure'].includes(k))));
+  /* les effets des nouveaux plats (vitesse, dégâts et minerais passent déjà par le jeu : cookOn) */
+  HOOK.xp.push(() => on('xp') ? 1.3 : 1);
+  HOOK.gold.push(() => on('or') ? 1.5 : 1);
+  HOOK.hurt.push(() => on('armure') ? (S.cook.k === 'royal' ? 0.8 : 0.7) : 1);
+  HOOK.hit.push(() => S && S.cook && S.cook.k === 'royal' && S.cook.until > srvNow() ? 1.25 : 1); /* le Plat du roi : dégâts (cookOn('force') ne le voit pas) */
+  let rt = 0;
+  HOOK.tick.push(dt => { if (!S || !on('regen') || player.dying) return; rt += dt; if (rt >= 1) { rt = 0; if (S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.01); refreshHud(); } } });
+
+  const crops = () => { try { return gardenS().crops; } catch (e) { return {}; } };
+  const fishOf = r => Object.keys(S.fish || {}).filter(k => { const F = FISH_DB[k.replace('*', '')]; return F && F.rar === r && S.fish[k] > 0; }).sort((a, b) => (a.endsWith('*') ? 1 : 0) - (b.endsWith('*') ? 1 : 0)); /* les poissons dorés en dernier */
+  const have = ing => ing.startsWith('f_') ? fishOf(ing.slice(2)).reduce((n, k) => n + S.fish[k], 0) : (crops()[ing] || 0);
+  const ingName = ing => ing.startsWith('f_') ? FISHN[ing.slice(2)] : (CROPS[ing] ? `${CROPS[ing].ico} ${CROPS[ing].name}` : ing);
+  const canCook = R => Object.entries(R.need).every(([i, n]) => have(i) >= n);
+  const placeOk = () => !!(W && (W.market || W.baseIsle || W.hub || W.depart));
+
+  function cook(k) {
+    const R = RECIPES.find(r => r.k === k); if (!R || !S) return;
+    if (!placeOk()) { toast(__t('On cuisine au feu de camp : Île du Commerce, île Base ou île principale'), '#ff9a8b'); return; }
+    if (!canCook(R)) { toast(__t('Il te manque des ingrédients'), '#ff9a8b'); return; }
+    Object.entries(R.need).forEach(([i, n]) => {
+      if (i.startsWith('f_')) { let left = n; for (const fk of fishOf(i.slice(2))) { const t = Math.min(left, S.fish[fk]); S.fish[fk] -= t; if (!S.fish[fk]) delete S.fish[fk]; left -= t; if (!left) break; } }
+      else { const C = crops(); C[i] -= n; if (!C[i]) delete C[i]; }
+    });
+    if (R.kind === 'regen') S.hp = maxHp();
+    S.cook = {k: R.kind, until: srvNow() + R.min * 60000, txt: `${R.ico} ${R.name} : ${R.txt}`};
+    S.b108 = S.b108 || {}; S.b108[k] = (S.b108[k] || 0) + 1;
+    toast(__tt`${R.ico} ${R.name} cuisiné : ${R.txt}`, '#7ee0a1'); sfx('level', 0.25);
+    refreshHud(true); persist(); renderPanel();
+  }
+  SAVE_MAPS.push('b108');
+  if (typeof SAVE_LABELS !== 'undefined') SAVE_LABELS.b108 = __t('Recettes cuisinées');
+
+  PANELS.b108 = {
+    title: () => __t('🍳 Livre de recettes'),
+    html: () => {
+      if (!S) return '';
+      let h = __t('<small>Mélange tes <b>récoltes du potager</b> (/jardin) et tes <b>poissons</b> (/poissons) pour des plats plus forts et plus longs que les ingrédients seuls. Un seul plat marche à la fois : le nouveau remplace l’ancien. On cuisine au feu de camp : Île du Commerce, île Base ou île principale.</small>');
+      if (S.cook && S.cook.until > srvNow()) h += __tt`<div class="item" style="background:#eafbe9"><b>🍽️ Plat actif : ${esc(S.cook.txt || S.cook.k)}</b><small>Encore ${Math.ceil((S.cook.until - srvNow()) / 60000)} min</small></div>`;
+      if (!placeOk()) h += __t('<div class="item" style="background:#fff3e0"><small>🔥 Ici, il n’y a pas de feu de camp : va sur l’Île du Commerce, l’île Base ou une île principale pour cuisiner.</small></div>');
+      h += RECIPES.map(R => {
+        const ok = canCook(R), made = (S.b108 && S.b108[R.k]) || 0;
+        const ings = Object.entries(R.need).map(([i, n]) => { const hv = have(i); return `<span style="color:${hv >= n ? '#1f8a4c' : '#c22a3a'}">${n} × ${esc(ingName(i))} (${fmt(hv)})</span>`; }).join(' · ');
+        return `<div class="item" style="gap:3px"><b>${R.ico} ${esc(R.name)}${made ? __tt` <small style="opacity:.6">· cuisiné ${fmt(made)} fois</small>` : ''}</b><small>${esc(R.txt)}</small><small>${ings}</small><div><button class="btn ${ok ? 'green' : 'alt'}" data-act="b108_cook" data-k="${R.k}"${ok ? '' : ' disabled'}>🍳 Cuisiner</button></div></div>`;
+      }).join('');
+      return h + __t('<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="cmd" data-cmd="/jardin">🥕 Potager</button><button class="btn alt" data-act="cmd" data-cmd="/poissons">🐟 Poissons</button></div>');
+    }
+  };
+  ACTS.b108_cook = b => cook(b.dataset.k);
+  CMDS['/cuisine'] = () => openPanel('b108');
+  CMDS['/recettes'] = CMDS['/cuisine'];
+  CMDS['/cuisiner'] = CMDS['/cuisine'];
+
+  HELP_EXTRA.push(__t('<div class="item"><b>🍳 Livre de recettes (/cuisine)</b><small>Mélange tes récoltes du potager et tes poissons pour des plats plus forts et plus longs : soupe de carottes (vie qui remonte toute seule), salade de fraises (vitesse), poisson grillé (expérience), tarte à la citrouille (dégâts), sushis (moins de dégâts reçus), bento (minerais en double), festin de lune (plus d’argent) et le Plat du roi (un peu de tout). Un seul plat à la fois, au feu de camp.</small></div>'));
+  AIDE_EXTRA.push(__t('🍳 /cuisine : livre de recettes (poissons + récoltes = plats à bonus de 10 à 15 minutes)'));
+  ACTIVITIES.push([__t('🍳 Livre de recettes'), '/cuisine']);
+  ACT_INFO['/cuisine'] = ['combat', __t('🍳 Livre de recettes'), __t('Mélange poissons et récoltes du potager pour des plats à bonus : vie, vitesse, expérience, dégâts, protection, argent.')];
+  CMD_EXTRA.push([__t('Livre de recettes (cuisine)'), '/cuisine', false]);
+})();
+
+</script>
+<script id="mod-z109-capacites-compagnons">
+/* ===== Module 109 : capacités des compagnons — une tous les 10 niveaux
+   niv 10 : soin et niv 20 : potions (déjà dans le jeu) · niv 30 : ❄️ Gel · niv 40 : 🛡️ Bouclier · niv 50 : 🔥 Rage ===== */
+(() => {
+  'use strict';
+
+  const pets = () => { try { return petsCur(); } catch (e) { return []; } };
+  const objOf = pt => (PET.objs || []).find(o => o.uid === pt.uid);
+  /* la cible : le monstre le plus proche qui se bat contre toi, à 9 mètres au plus */
+  function target() {
+    let best = null, bd = 9;
+    for (const e of enemies) { if (e.dead || e.tame || e.released) continue; const d = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d < bd && (e.aggro || player.combatT > 0)) { bd = d; best = e; } }
+    return best;
+  }
+  const C = {gel: 4, rage: 6};
+  HOOK.tick.push(dt => {
+    if (!S || !running || player.dying) return;
+    const L = pets(); if (!L.length) return;
+    const top = Math.max(...L.map(pt => pt.lvl || 1));
+    /* ❄️ Gel (niv 30) : toutes les 8 s, un monstre est immobilisé 2 s */
+    if (top >= 30) { C.gel -= dt; if (C.gel <= 0) { const e = target(); if (e) { C.gel = 8; e.root = Math.max(e.root || 0, 2); dmgNum(e.pos, '❄️', '#9fdcff', 2.2); sparks(new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), 0x9fdcff, 10, 0.6); } else C.gel = 1; } }
+    /* 🔥 Rage (niv 50) : toutes les 12 s, chaque compagnon niveau 50 frappe 5 fois plus fort */
+    if (top >= 50) { C.rage -= dt; if (C.rage <= 0) { const e = target(); if (e) { C.rage = 12;
+      L.filter(pt => pt.lvl >= 50).forEach(pt => { const dmg = Math.round((4 + pt.lvl * 2) * (pt.lvl >= 25 ? 1.5 : 1) * (pt.gold ? 1.3 : 1) * 5); e.hp -= dmg; e.flash = 0.15; e.flashOn = true; e.aggro = true; dmgNum(e.pos, `🔥 ${dmg}`, '#ff8a3d', 2.6); const o = objOf(pt); sparks(new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), 0xff8a3d, 14, 1.2); if (o) sparks(o.g.position.clone().setY(o.g.position.y + 0.6), 0xffc933, 6, 0.6); });
+      sfx('heavy', 0.12); } else C.rage = 1; } }
+  });
+  /* 🛡️ Bouclier (niv 40) : −10 % de dégâts reçus par compagnon niveau 40 qui te suit (−25 % au plus) */
+  HOOK.hurt.push(() => { const n = pets().filter(pt => pt.lvl >= 40).length; return n ? Math.max(0.75, 1 - 0.1 * n) : 1; });
+
+  HELP_EXTRA.push(__t('<div class="item"><b>🐾 Capacités des compagnons</b><small>Tes compagnons apprennent une capacité tous les 10 niveaux : niveau 10 ❤️ soin (un peu de vie toutes les 10 s), niveau 20 🧪 ils trouvent des potions, niveau 30 ❄️ Gel (un monstre immobilisé 2 s, toutes les 8 s), niveau 40 🛡️ Bouclier (−10 % de dégâts reçus par compagnon, −25 % au plus), niveau 50 🔥 Rage (une attaque 5 fois plus forte toutes les 12 s). Au niveau 25, ils évoluent aussi.</small></div>'));
+  AIDE_EXTRA.push(__t('🐾 Compagnons : une capacité tous les 10 niveaux (10 soin, 20 potions, 30 gel, 40 bouclier, 50 rage)'));
+})();
+
+</script>
+<script id="mod-z110-manette">
+/* ===== Module 110 : jouer à la manette (Xbox, PlayStation, ou toute manette « standard » branchée à l’ordinateur) =====
+   Joystick gauche : se déplacer · A / Croix : sauter · X / Carré et RT / R2 : attaquer · B / Rond : roulade (ou fermer la fenêtre)
+   Y / Triangle : interagir · LB / L1 : potion · RB / R1 : attaque spéciale · LT / L2 : parade · Select : monture · Start : fermer
+   Clic du joystick gauche : voler · clic du joystick droit : auto-clic (VIP) · croix : ↑ vue · ↓ emotes · ← → changer d’arme */
+(() => {
+  'use strict';
+
+  if (!navigator.getGamepads) return;
+  const DEAD = 0.22;
+  const MAP = {0: ' ', 1: 'k', 3: 'e', 4: 'h', 5: 'g', 6: 'o', 8: 'r', 9: 'escape', 10: 'f', 11: 'n', 12: 'v', 13: '0'};
+  const prev = {};
+  let usingJoy = false, seen = false;
+  const key = (k, down) => { try { window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {key: k === ' ' ? ' ' : k === 'escape' ? 'Escape' : k, bubbles: true})); } catch (e) { void e; } };
+  const pressed = b => !!b && (b.pressed || b.value > 0.5);
+
+  window.addEventListener('gamepadconnected', e => { if (!seen) { seen = true; try { toast(__tt`🎮 Manette branchée : ${String(e.gamepad.id || 'manette').slice(0, 40)} (aide : /manette)`, '#7ee0a1'); } catch (er) { void er; } } });
+
+  let raf = 0;
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = Array.from(pads || []).find(p => p && p.connected);
+    if (!gp) { if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay);
+    /* déplacement : on ne touche pas au joystick tactile s'il est utilisé */
+    if (!joy.active || joy.id === 'pad') {
+      if (m > DEAD && running && !panelOpen) { const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; joy.active = true; joy.id = 'pad'; joy.x = ax * k; joy.y = ay * k; usingJoy = true; try { mouse.active = false; } catch (e) { void e; } }
+      else if (usingJoy) { joy.active = false; joy.x = joy.y = 0; joy.id = null; usingJoy = false; }
+    }
+    /* boutons */
+    gp.buttons.forEach((b, i) => {
+      const p = pressed(b); if (p === !!prev[i]) return; prev[i] = p;
+      if (p) try { mouse.active = false; } catch (e) { void e; }
+      if (i === 2 || i === 7) { atkHeld = p && running && !panelOpen; return; } /* attaque */
+      if (i === 14 || i === 15) { if (p && running && !panelOpen && S) { const n = handCount(); if (n > 0) { const s = ((S.slot || 0) + (i === 15 ? 1 : n - 1)) % n; key(String(s + 1), true); key(String(s + 1), false); } } return; }
+      let k = MAP[i]; if (!k) return;
+      if (i === 1 && panelOpen) k = 'escape'; /* B / Rond ferme la fenêtre ouverte */
+      key(k, p);
+    });
+  }
+  window.addEventListener('gamepadconnected', () => { if (!raf) loop(); });
+  try { if (Array.from(navigator.getGamepads() || []).some(p => p)) loop(); } catch (e) { void e; }
+
+  PANELS.b110 = {
+    title: () => __t('🎮 Jouer à la manette'),
+    html: () => {
+      const L = (b, d) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><kbd style="font-weight:800">${b}</kbd><small style="text-align:right">${d}</small></div>`;
+      let ok = false; try { ok = Array.from(navigator.getGamepads() || []).some(p => p && p.connected); } catch (e) { void e; }
+      return __tt`<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? __t('🎮 Une manette est branchée') : __t('Aucune manette détectée')}</b><small>Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.</small></div><div class="item" style="gap:0">`
+        + L(__t('Joystick gauche'), __t('se déplacer')) + L('A / Croix', 'sauter') + L(__t('X / Carré ou RT / R2'), 'attaquer (maintenu : en boucle)') + L('B / Rond', __t('roulade (fenêtre ouverte : la fermer)')) + L('Y / Triangle', __t('parler, interagir, câlin pour apprivoiser'))
+        + L('LB / L1', __t('boire une potion')) + L('RB / R1', __t('attaque spéciale')) + L('LT / L2', 'parade') + L('Select / Share', __t('monter ou descendre de sa monture')) + L('Start / Options', __t('fermer la fenêtre'))
+        + L(__t('Clic joystick gauche'), 'voler') + L(__t('Clic joystick droit'), 'auto-clic (VIP)') + L('Croix ↑', __t('changer de vue')) + L('Croix ↓', __t('roue des emotes')) + L('Croix ← →', __t('arme précédente / suivante')) + __t('</div><small>À la manette, tu vises tout seul le monstre le plus proche quand tu attaques.</small>');
+    }
+  };
+  CMDS['/manette'] = () => openPanel('b110');
+  CMDS['/gamepad'] = CMDS['/manette'];
+
+  HELP_EXTRA.push(__t('<div class="item"><b>🎮 Jouer à la manette (/manette)</b><small>Branche une manette Xbox ou PlayStation à l’ordinateur : joystick gauche pour bouger, A pour sauter, X ou RT pour attaquer, Y pour interagir, B pour la roulade, LB potion, RB attaque spéciale, LT parade… La liste complète : /manette.</small></div>'));
+  AIDE_EXTRA.push(__t('🎮 /manette : jouer avec une manette Xbox ou PlayStation (liste des boutons)'));
+  ACTIVITIES.push([__t('🎮 Jouer à la manette'), '/manette']);
+  ACT_INFO['/manette'] = ['jeux', __t('🎮 Jouer à la manette'), __t('Branche une manette Xbox ou PlayStation à l’ordinateur et joue sans clavier.')];
+  CMD_EXTRA.push([__t('Jouer à la manette (liste des boutons)'), '/manette', false]);
 })();
 
 </script>
