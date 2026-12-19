@@ -118,8 +118,9 @@
         'Tout le monde voit le même monde et la même météo, mais <b>chacun a ses propres monstres</b> : personne ne te vole tes combats.',
         'Ajoute des <b>amis</b> avec leur pseudo, crée ou rejoins une <b>guilde</b> (/guilde), lance un <b>duel</b> amical (/duel Pseudo) ou combats sur l’île Arène.',
         'La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.',
+        '<b>Voir ta session en direct</b> (/direct, ou le bouton « En direct » du Multijoueur) : une carte où les autres joueurs de ta session bougent en temps réel, monde par monde, avec ce que fait chacun, sa vie et sa distance.',
         'Tes derniers <b>combats d’arène</b> (gagnés, perdus, contre qui et ce qui était en jeu) : /historiquearene.',
-      ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene']]),
+      ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene'], ['En direct', '/direct']]),
       C('🌦️', 'Temps, météo et événements', [
         'Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.',
         'La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.',
