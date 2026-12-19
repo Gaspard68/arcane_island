@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.192.0](https://github.com/Gaspard68/arcane_island/compare/v2.191.1...v2.192.0) (2026-12-19)
+
+### Nouveautés
+
+* onglet « Stats » des joueurs pour les admins (connectés en même temps, records, comptes) et mots interdits du tchat pour les rois (message caché et ban de la durée choisie) ([9d07fc3](https://github.com/Gaspard68/arcane_island/commit/9d07fc39bc25138fab15721cf0a036bbd2e29cfa))
+
+### Technique
+
+* la tâche du record de joueurs connectés est planifiée ([2d92e21](https://github.com/Gaspard68/arcane_island/commit/2d92e21e476c900a4a36fd69fd6da76a7609995c))
+* le record de comptes connectés monte ([b4e122c](https://github.com/Gaspard68/arcane_island/commit/b4e122cae44926903e125b9f2c338bb84d1d78c2))
+* traduction anglaise de la note de version ([9626985](https://github.com/Gaspard68/arcane_island/commit/9626985e0bfe557e1f74fbe39322e424e1de92a9))
+
 ## [2.191.1](https://github.com/Gaspard68/arcane_island/compare/v2.191.0...v2.191.1) (2026-12-19)
 
 ### Corrections
