@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.205.2](https://github.com/Gaspard68/arcane_island/compare/v2.205.1...v2.205.2) (2026-12-19)
+
+### Corrections
+
+* sur téléphone, les noms des monstres et des personnages ne passent plus par-dessus l'interface, les titres des fenêtres ne sont plus écrasés, et l'alerte de tenue n'est plus cachée par la roue des émotions ([90787d4](https://github.com/Gaspard68/arcane_island/commit/90787d49878998ed791c40c9829234dcdb639879))
+
+### Technique
+
+* traduction anglaise de la note de version ([0f3f30a](https://github.com/Gaspard68/arcane_island/commit/0f3f30a9cae7ad8798a5eb82f0f63e6c80e59cf2))
+
 ## [2.205.1](https://github.com/Gaspard68/arcane_island/compare/v2.205.0...v2.205.1) (2026-12-19)
 
 ### Corrections
