@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=438a9e67e9"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=76d28ffc72"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -5946,7 +5946,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; const sx = specSxOut(); if (sx) st.sx = sx; }
@@ -6104,7 +6104,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -6502,12 +6502,13 @@ function mpBubble(pseudo, text) { MP.remotes.forEach(R => { if (R.p && R.p.pseud
 // 1.91 : monture des autres joueurs (même modèle et même hauteur de selle que pour soi)
 function remoteMount(R, type) {
   if (R.mount) { R.root.remove(R.mount.g); R.mount = null; }
-  R.mtype = type || null; R.mgold = !!(R.p && R.p.mg);
+  R.mtype = type || null; R.mgold = !!(R.p && R.p.mg); R.mnuit = !!(R.p && R.p.mq);
   mountResolve(type); /* 2.168 : espèce créée par l'élevage d'un autre joueur */
   if (!type || !MOUNTS[type] || !ENEMIES[type]) return;
   let g, anim;
   if (type === 'dragon_ancien') { const Dm = buildDragonModel(); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); if (R.mgold) goldify(g); }
   else { const cr = makeCreature(ENEMIES[type]); cr.g.scale.multiplyScalar(1.05); g = cr.g; anim = cr.anim; if (R.mgold) goldify(g); }
+  if (R.mnuit) nightAura(g, type);
   R.root.add(g);
   const seat = (HQ() && (g.userData.seat || SEAT_HD[ENEMIES[type].shape]) || MOUNTS[type].seat) * ENEMIES[type].size;
   R.mount = {g, anim, def: MOUNTS[type], type, seat};
@@ -6519,7 +6520,7 @@ function mpFrame(dt) {
     if (!R.p) return;
     R.x += (R.tx - R.x) * k; R.z += (R.tz - R.z) * k;
     let dr = R.trot - R.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); R.rot += dr * k;
-    if ((R.p.mt || null) !== (R.mtype || null) || !!R.p.mg !== !!R.mgold) remoteMount(R, R.p.mt || null);
+    if ((R.p.mt || null) !== (R.mtype || null) || !!R.p.mg !== !!R.mgold || !!R.p.mq !== !!R.mnuit) remoteMount(R, R.p.mt || null);
     if ((R.p.pt || null) !== (R.ptKey || null)) remotePet(R, R.p.pt || null);
     if (R.pet) { R.pet.g.position.y = R.pet.fly ? 1.1 + Math.sin(time * 2.4) * 0.2 : 0; try { R.pet.anim(time, Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m, R.pet.fly); } catch (e) { void e; } }
     const rfly = !!(R.mount && R.mount.def.fly);
@@ -9962,7 +9963,9 @@ function equip() {
 }
 const mfx = () => (player.riding && mountObj && mountObj.def.fx) || {};
 function allMounts() { const out = []; S.boxes.forEach((b, bi) => b.forEach((m, i) => out.push({m, bi, i}))); return out; }
-const mountNm = m => m.gold ? __tt`✨ ${MOUNTS[m.type].name} doré` : MOUNTS[m.type].name; /* 2.179 : les montures dorées s'affichent « dorées » dans l'écurie */
+const mountNm = m => (m.gold ? '✨ ' : '') + (m.nuit ? '🌙 ' : '') + MOUNTS[m.type].name + (m.gold ? __t(' doré') : '') + (m.nuit ? __t(' nocturne') : ''); /* 2.200 : « nocturne » aussi */
+/* 2.200 : une monture nocturne garde l'aura violette des animaux de la nuit */
+function nightAura(g, type) { const d = ENEMIES[type] || {}, sp = glowSprite(0x7b4ad1, 2.2 * Math.max(1, d.size || 1)); sp.position.y = (d.h || 1) * 0.72 * 0.6; sp.material.opacity = 0.45; g.add(sp); return sp; } /* 2.179 : les montures dorées s'affichent « dorées » dans l'écurie */
 function findMount(uid) { for (const b of S.boxes) for (const m of b) if (m.uid === uid) return m; return null; }
 // sans VIP : seulement la moitié des boîtes
 const BOX_ALL = (n => n + (n % 2))(Math.ceil(Object.keys(MOUNTS).length / 6) + 4), BOX_BASE = BOX_ALL / 2, BOX_VIP = BOX_ALL - BOX_BASE;
@@ -9980,10 +9983,10 @@ function setRiding(on) {
     if (mountBoxIndex(m.uid) >= boxCount()) { toast(__t('Cette monture est dans une boîte VIP verrouillée — tapez /vip')); P.g.position.y = 0; updateFlyBtn(); return; }
     if (m.type === 'dragon_ancien') { // le vrai modèle du Dragon Ancien, en plus petit
       const Dm = buildDragonModel(), g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE); Dm.root.position.z = -0.6; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g);
-      g.userData.dragon = Dm; if (m.gold) goldify(g); /* 2.179 : Dragon Ancien doré */ mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type, gold: !!m.gold};
+      g.userData.dragon = Dm; if (m.gold) goldify(g); if (m.nuit) nightAura(g, m.type); /* 2.179 : Dragon Ancien doré */ mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: MOUNTS[m.type], type: m.type, gold: !!m.gold, nuit: !!m.nuit};
     } else {
-    const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g); if (m.gold) goldify(cr.g);
-    mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type, gold: !!m.gold};
+    const cr = makeCreature(ENEMIES[m.type]); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g); if (m.gold) goldify(cr.g); if (m.nuit) nightAura(cr.g, m.type);
+    mountObj = {g: cr.g, anim: cr.anim, def: MOUNTS[m.type], type: m.type, gold: !!m.gold, nuit: !!m.nuit};
     }
     player.riding = true;
   }
@@ -10117,10 +10120,10 @@ function chestTakeMount(uid) {
   const m = S.chestMounts.splice(i, 1)[0]; S.boxes[bi].push(m); if (!S.selMount) S.selMount = m.uid;
   toast(__tt`${MOUNTS[m.type].name} revient dans la boîte ${bi + 1}`, '#7ee0a1'); persist();
 }
-function addMount(type, gold) {
+function addMount(type, gold, nuit) {
   for (let bi = 0; bi < boxCount(); bi++) {
     if (S.boxes[bi].length < 6) {
-      const m = {uid: S.uid++, type}; if (gold) m.gold = 1; S.boxes[bi].push(m);
+      const m = {uid: S.uid++, type}; if (gold) m.gold = 1; if (nuit) m.nuit = 1; /* 2.200 : animal de la nuit */ S.boxes[bi].push(m);
       if (!S.selMount) S.selMount = m.uid;
       return bi;
     }
@@ -10629,7 +10632,7 @@ function admFullHtml(D) {
   const bank = D.banque || {};
   let h = card(__t('💰 Argent et banque'), L(__t('Argent sur lui'), fmtG(D.gold || 0) + ' $') + L(__t('Compte en banque'), fmtG(bank.solde || 0) + ' $') + L(__t('Total'), fmtG((+D.gold || 0) + (+bank.solde || 0)) + ' $') + L(__t('Force'), n(D.power)) + L(__t('Niveau'), n(D.level || 1)) + L(__t('Expérience'), n(D.xp)) + (D.title ? L(__t('Titre'), esc(String(D.title))) : ''), true);
   /* montures : ses boîtes, le Sanctuaire et le coffre de la Base */
-  const mRow = (m, where) => { const M = MOUNTS[m.type] || {}; return `<div style="${row}"><b>${m.gold ? '✨ ' : ''}${esc(m.nick || m.name || M.name || m.type)}</b>${D.selMount === m.uid ? ' <small style="color:#1f8a4c">(choisie)</small>' : ''} <small>· ${esc(where)}${M.fly ? ' · vole' : ''}${m.lvl ? __tt` · niveau ${n(m.lvl)}` : ''}${extra(m, ['uid', 'type', 'gold', 'nick', 'name', 'lvl'])}</small></div>`; };
+  const mRow = (m, where) => { const M = MOUNTS[m.type] || {}; return `<div style="${row}"><b>${m.gold ? '✨ ' : ''}${m.nuit ? '🌙 ' : ''}${esc(m.nick || m.name || M.name || m.type)}${m.nuit ? __t(' nocturne') : ''}</b>${D.selMount === m.uid ? ' <small style="color:#1f8a4c">(choisie)</small>' : ''} <small>· ${esc(where)}${M.fly ? ' · vole' : ''}${m.lvl ? __tt` · niveau ${n(m.lvl)}` : ''}${extra(m, ['uid', 'type', 'gold', 'nick', 'name', 'lvl'])}</small></div>`; };
   const ml = [];
   list(D.boxes).forEach((b, bi) => list(b).forEach(m => { if (m && typeof m === 'object') ml.push(mRow(m, __tt`boîte ${bi + 1}`)); }));
   list(D.sanct).forEach(m => { if (m && typeof m === 'object') ml.push(mRow(m, __t('Sanctuaire'))); });
@@ -11967,7 +11970,7 @@ function updateHug(dt, moving) {
 function tame(e) {
   if (e.dead) return;
   if (e.D && S.gold < DRAGON_TAME_PRICE) { toast(__tt`Il faut ${fmt(DRAGON_TAME_PRICE)} $ pour apprivoiser le Dragon Ancien`, '#ff9a8b'); return; }
-  const wasGold = e.gold != null || !!(e.g && e.g.userData.goldPairs), bi = addMount(e.kind, wasGold); /* 2.196 : aussi les monstres toujours dorés (Nomade doré…) */
+  const wasGold = e.gold != null || !!(e.g && e.g.userData.goldPairs), bi = addMount(e.kind, wasGold, !!e.nuit); /* 2.196 : aussi les monstres toujours dorés (Nomade doré…) */
   if (bi >= 0 && e.released) forgetWild(e);
   if (bi >= 0 && wasGold) { goldFound(e.kind); goldEnd(e, false); }
   if (bi >= 0) dailyEv('tame', 1);
@@ -11975,7 +11978,7 @@ function tame(e) {
   if (e.D) { S.gold = Math.round((S.gold - DRAGON_TAME_PRICE) * 100) / 100; drgCleanup(e); refreshHud(true); toast(__tt`Dragon Ancien apprivoisé ! (−${fmt(DRAGON_TAME_PRICE)} $) Il réapparaîtra sur l’île dans 45 s`, '#ffc933'); }
   e.dead = true; e.deathT = 0.01; e.respawn = e.spawned ? 1e9 : e.D || e.def.boss ? 45 : e.def.miniboss ? 120 : 20; e.label.el.style.display = 'none'; e.g.visible = false;
   dmgNum(e.pos, '♥♥♥', '#ff6b8a', e.D ? 18 : 2.5);
-  toast(__tt`Nouvelle monture${wasGold ? __t(' dorée ✨') : ''} : ${MOUNTS[e.kind].name} ! (boîte ${bi + 1})`, '#ffc933');
+  toast(__tt`Nouvelle monture${wasGold ? __t(' dorée ✨') : ''}${e.nuit ? __t(' nocturne 🌙') : ''} : ${MOUNTS[e.kind].name} ! (boîte ${bi + 1})`, '#ffc933');
   persist();
 }
 /* =========================================================
@@ -12344,7 +12347,7 @@ function vFlyMount(type) {
   const rig = new THREE.Group(); let g, anim, seat;
   if (type === 'dragon_ancien') { const D = buildDragonModel(); g = new THREE.Group(); D.root.scale.setScalar(DRAGON_MOUNT_SCALE); D.root.position.z = -0.6; g.add(D.root); anim = (t, mv, fl) => dragonMountAnim(D, t, mv, fl); seat = DRAGON_SEAT; }
   else { const def = ENEMIES[type], cr = makeCreature(def); g = cr.g; anim = cr.anim; seat = (g.userData.seat || SEAT_HD[def.shape] || (MOUNTS[type] && MOUNTS[type].seat) || 1.4) * def.size; }
-  { const sm = S && S.selMount != null ? findMount(S.selMount) : null; if (sm && sm.gold && sm.type === type) goldify(g); } /* 2.179 : la monture dorée reste dorée pendant le voyage */
+  { const sm = S && S.selMount != null ? findMount(S.selMount) : null; if (sm && sm.gold && sm.type === type) goldify(g); if (sm && sm.nuit && sm.type === type) nightAura(g, type); } /* 2.179 : la monture dorée reste dorée pendant le voyage */
   g.rotation.y = Math.PI / 2; rig.add(g); vRoot.add(rig); // face à +x, le sens du voyage
   const sz = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), span = Math.max(4, Math.min(30, Math.max(sz.x, sz.z) * 0.6, seat * 4));
   return {rig, g, anim, seat, span};
