@@ -95,11 +95,11 @@ class MotsInterditsTest extends TestCase
     public function test_duree_libre_en_secondes(): void
     {
         $g = $this->player('Gaspard');
-        $this->player('Dan');
+        $dan = $this->player('Dan');
         $this->as($g)->postJson('/api/admin/mots', ['word' => 'mince', 'seconds' => 10])->assertCreated()->assertJsonPath('words.0.seconds', 10);
         $this->as($g)->postJson('/api/admin/mots', ['word' => 'flute', 'seconds' => 3155760001])->assertStatus(422);
-        $this->as(User::where('pseudo', 'Dan')->first())->postJson('/api/mp/hello')->assertOk();
-        $this->as(User::where('pseudo', 'Dan')->first())->postJson('/api/mp/chat', ['text' => 'Mince !'])->assertStatus(403);
+        $this->as($dan)->postJson('/api/mp/hello')->assertOk();
+        $this->as($dan)->postJson('/api/mp/chat', ['text' => 'Mince !'])->assertStatus(403);
         $until = User::where('pseudo', 'Dan')->first()->banned_until;
         $this->assertTrue($until->lessThanOrEqualTo(now()->addSeconds(11)) && $until->greaterThan(now()->addSeconds(8)));
     }
