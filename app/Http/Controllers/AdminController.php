@@ -35,6 +35,14 @@ class AdminController extends Controller
         return $res;
     }
 
+    /** 2.203 : « Vu » : la plus récente entre ses connexions ouvertes et la date gardée sur son compte (qui reste après un kick ou un ban). */
+    private static function lastSeen(mixed $fromTokens, User $u): ?string
+    {
+        $dates = array_filter([$fromTokens ? Carbon::parse($fromTokens) : null, $u->last_seen_at]);
+
+        return $dates ? max($dates)->toIso8601String() : null;
+    }
+
     /** Tableau de tous les comptes (admins seulement) : pseudo, niveau, argent, force, en ligne, admin, banni… */
     public function index(Request $request): JsonResponse
     {
@@ -51,7 +59,7 @@ class AdminController extends Controller
                 'id' => $u->id,
                 'pseudo' => $u->pseudo,
                 'created_at' => $u->created_at?->toIso8601String(),
-                'last_seen' => $seen->get($u->id),
+                'last_seen' => self::lastSeen($seen->get($u->id), $u),
                 'online' => $online->has($u->id),
                 'world' => $online->get($u->id),
                 'admin' => $u->isAdmin(),
@@ -102,7 +110,7 @@ class AdminController extends Controller
             'id' => $u->id,
             'pseudo' => $u->pseudo,
             'created_at' => $u->created_at?->toIso8601String(),
-            'last_seen' => $u->tokens()->max('last_used_at'),
+            'last_seen' => self::lastSeen($u->tokens()->where('name', 'not like', 'admin:%')->max('last_used_at'), $u),
             'devices' => $u->tokens()->count(),
             'admin' => $u->isAdmin(),
             'admin_config' => $u->isAdmin() && ! $u->is_admin,
