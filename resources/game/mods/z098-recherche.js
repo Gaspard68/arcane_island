@@ -12,7 +12,7 @@
   let IDX = null;
   function build() {
     const out = [], seenCmd = new Set();
-    const add = (type, ico, name, txt, cmd) => out.push({type, ico, name: strip(name), txt: strip(txt), cmd: cmd || null, k: norm(strip(name) + ' ' + strip(txt) + ' ' + (cmd || ''))});
+    const add = (type, ico, name, txt, cmd) => { const o = {type, ico, name: strip(name), txt: strip(txt), cmd: cmd || null, k: norm(strip(name) + ' ' + strip(txt) + ' ' + (cmd || ''))}; out.push(o); return o; }; /* on rend l’entrée (pas la longueur de la liste) pour pouvoir lui ajouter .id, .kind… */
     try { Object.entries(ACT_INFO).forEach(([cmd, v]) => { seenCmd.add(cmd); add('Activité', '🎯', v[1], v[2], cmd); }); } catch (e) { void e; }
     ACTIVITIES.forEach(([l, c]) => { if (!seenCmd.has(c)) { seenCmd.add(c); add('Activité', '🎯', l, '', c); } });
     CMD_EXTRA.forEach(([l, c, adm]) => { if (adm && !(typeof IS_ADMIN !== 'undefined' && IS_ADMIN)) return; const cc = String(c).trim(); if (seenCmd.has(cc)) return; seenCmd.add(cc); add(adm ? 'Commande admin' : 'Commande', '⌨️', l, cc, /\s/.test(cc) ? null : cc); });

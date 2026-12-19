@@ -54,7 +54,6 @@
     }
   };
   CMDS['/stats'] = () => openPanel('b107');
-  CMDS['/statistiques'] = CMDS['/stats'];
   CMDS['/messtats'] = CMDS['/stats'];
 
   HELP_EXTRA.push('<div class="item"><b>📊 Mes statistiques (/stats)</b><small>Temps de jeu, distance parcourue, morts, monstres et boss vaincus, argent gagné au total, poissons, minerais, trésors… et le classement des monstres que tu as le plus vaincus.</small></div>');

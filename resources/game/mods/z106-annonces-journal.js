@@ -34,7 +34,7 @@
   async function send(text, sender, minutes) {
     if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; }
     text = String(text || '').trim();
-    if (text.length < 2) { log('Écris ton message : /annonce Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins).', '#ffc933'); return; }
+    if (text.length < 2) { log('Écris ton message : /annoncejeu Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins).', '#ffc933'); return; }
     try {
       const r = await api('POST', '/admin/annonce', {text: text.slice(0, 200), sender, minutes: minutes || 5});
       if (r.ok) { log(`📢 Annonce envoyée à tous les joueurs (de la part ${sender === 'admins' ? 'des admins' : 'du jeu'}).`, '#7ee0a1'); seen = 0; poll(); } else log(apiError(r.data), '#ff9a8b');
@@ -57,10 +57,12 @@
   };
   ACTS.b106_send = b => { const t = document.getElementById('b106txt'), m = document.getElementById('b106min'); send(t && t.value, b.dataset.s, m ? +m.value : 5); if (t) t.value = ''; };
   ACTS.b106_stop = () => stopAnnounce();
-  CMDS['/annonce'] = rest => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; } if (!rest.trim()) { openPanel('b106'); return; } send(rest, 'jeu'); };
+  /* /annonce et /annonces ouvrent déjà les petites annonces (z067) : ici, /annoncejeu et /annonceadmins */
+  CMDS['/annoncejeu'] = rest => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; } if (!rest.trim()) { openPanel('b106'); return; } send(rest, 'jeu'); };
   CMDS['/annonceadmins'] = rest => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; } if (!rest.trim()) { openPanel('b106'); return; } send(rest, 'admins'); };
   CMDS['/annonceadmin'] = CMDS['/annonceadmins'];
   CMDS['/annoncestop'] = () => stopAnnounce();
+  CMDS['/annoncetous'] = () => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; } openPanel('b106'); };
 
   /* ---------- journal des actions admin (Gaspard et les rois) ---------- */
   const ACTIONS = {
@@ -135,8 +137,8 @@
   ACTIVITIES.push(['⚔️ Mes combats d’arène', '/historiquearene']);
   ACT_INFO['/historiquearene'] = ['combat', '⚔️ Mes combats d’arène', 'Tes 30 derniers combats entre joueurs : contre qui, gagné ou perdu, et ce qui était en jeu.'];
   CMD_EXTRA.push(['Mes derniers combats d’arène', '/historiquearene', false]);
-  CMD_EXTRA.push(['Annonce à tous les joueurs (de la part du jeu)', '/annonce', true]);
+  CMD_EXTRA.push(['Annonce à tous les joueurs (de la part du jeu)', '/annoncejeu', true]);
   CMD_EXTRA.push(['Annonce à tous les joueurs (de la part des admins)', '/annonceadmins', true]);
   CMD_EXTRA.push(['Journal des actions admin (rois)', '/journaladmin', true]);
-  AIDE_EXTRA.push('📢 Admins : /annonce message (de la part du jeu), /annonceadmins message (de la part des admins), /annoncestop · 📜 Rois : /journaladmin (tout ce que les admins ont fait)');
+  AIDE_EXTRA.push('📢 Admins : /annoncejeu message (de la part du jeu), /annonceadmins message (de la part des admins), /annoncetous (fenêtre), /annoncestop · 📜 Rois : /journaladmin (tout ce que les admins ont fait)');
 })();

@@ -443,12 +443,12 @@
       }).join('') + '</div></div>';
       const seeds = Object.entries(m.seeds).filter(([k, n]) => n > 0 && FLOWERS[k]);
       h += `<div class="item"><b>🌱 Tes graines</b>` + (seeds.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">` + seeds.map(([k, n]) => btn('maison_flplant', k, `Planter ${FLOWERS[k].name} ×${n}`, 'green')).join('') + '</div>' : '<small>Aucune graine : achètes-en ci-dessous.</small>') + '</div>';
-      h += `<div class="item"><b>🛒 Acheter des graines</b><div class="row" style="gap:6px;flex-wrap:wrap">` + Object.entries(FLOWERS).filter(([, F]) => FL_RAR[F.r].price > 0).map(([k, F]) => btn('maison_flbuy', k, `<span style="color:${FL_RAR[F.r].col}">●</span> ${F.name} (${fmt(FL_RAR[F.r].price)} $)`, 'alt')).join('') + '</div></div>';
+      h += `<div class="item"><b>🛒 Acheter des graines</b><div class="row" style="gap:6px;flex-wrap:wrap">` + Object.entries(FLOWERS).filter(([, F]) => FL_RAR[F.r].price > 0).map(([k, F]) => btn('maison_seedbuy', k, `<span style="color:${FL_RAR[F.r].col}">●</span> ${F.name} (${fmt(FL_RAR[F.r].price)} $)`, 'alt')).join('') + '</div></div>';
       h += `<div class="item"><b>📖 Herbier</b><div class="row" style="gap:6px;flex-wrap:wrap">` + Object.entries(FLOWERS).map(([k, F]) => `<span class="btn ${m.herb[k] ? '' : 'alt'}" style="cursor:default;${m.herb[k] ? '' : 'opacity:.5'}"><span style="color:${FL_RAR[F.r].col}">●</span> ${m.herb[k] ? F.name + ' ×' + m.herb[k] : '???'}</span>`).join('') + '</div></div>';
       return h;
     }
   };
-  ACTS.maison_flbuy = b => {
+  ACTS.maison_seedbuy = b => { /* 2.192 : avant, ce nom écrasait le bouton « Construire » des étages */
     const k = b.dataset.k, F = FLOWERS[k]; if (!F || !FL_RAR[F.r].price) return;
     if (!pay(FL_RAR[F.r].price, 'cette graine')) return; giveSeed(k, 1); toast(`🌱 Graine achetée : ${F.name}`, '#7ee081'); renderPanel();
   };
