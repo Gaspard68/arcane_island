@@ -40,7 +40,8 @@
 
   /* ================= 16. COURRIER ================= */
   const M = {mails: [], unread: 0, loaded: false, busy: false, tab: 'boite', draft: {to: '', text: '', gold: '', items: []}, known: -1, open: 0};
-  const mailSet = d => { M.mails = d.mails || []; M.unread = d.unread || 0; M.loaded = true; if (d.last > so().lastMail) so().lastMail = d.last; };
+  const mailBtn = () => { const b = document.getElementById('bMail'); if (b) b.textContent = '📬 ' + __t('Courrier') + (M.unread ? ` (${M.unread})` : ''); }; /* 2.200 : le bouton du menu montre les lettres non lues */
+  const mailSet = d => { M.mails = d.mails || []; M.unread = d.unread || 0; M.loaded = true; if (d.last > so().lastMail) so().lastMail = d.last; mailBtn(); };
   function mailLoad(quiet) {
     if (!(online && account)) return;
     api('GET', '/mail').then(r => {

@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=799020d483"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=9b561d8715"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -314,7 +314,7 @@ body.touch #menuBtns .mgrp > b{font-size:12px;color:var(--muted);letter-spacing:
 body.touch #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:40px;width:100%;text-align:left;overflow-wrap:anywhere}
 body:not(.touch) #menuBtns .mgrp{display:contents}body:not(.touch) #menuBtns .mgrp > b,body:not(.touch) #menuBtns [data-open="activites"]{display:none}
 body:not(.touch) #topBar{display:none}
-body:not(.touch) #menuBtns [data-open="bag"]{order:1}body:not(.touch) #menuBtns [data-open="quests"]{order:2}body:not(.touch) #menuBtns [data-open="stable"]{order:3}body:not(.touch) #menuBtns [data-open="cmds"]{order:4}body:not(.touch) #bSpawn{order:5}body:not(.touch) #menuBtns [data-open="account"]{order:6}body:not(.touch) #menuBtns [data-open="defis"]{order:7}body:not(.touch) #menuBtns [data-open="poissons"]{order:8}body:not(.touch) #menuBtns [data-open="pets"]{order:9}body:not(.touch) #menuBtns [data-open="help"]{order:10}body:not(.touch) #bMp{order:11}body:not(.touch) #bView{order:12}body:not(.touch) #bChatVis{order:13}body:not(.touch) #soundBtn{order:14}body:not(.touch) #logout{order:15}
+body:not(.touch) #menuBtns [data-open="bag"]{order:1}body:not(.touch) #menuBtns [data-open="quests"]{order:2}body:not(.touch) #menuBtns [data-open="stable"]{order:3}body:not(.touch) #menuBtns [data-open="cmds"]{order:4}body:not(.touch) #bSpawn{order:5}body:not(.touch) #menuBtns [data-open="account"]{order:6}body:not(.touch) #menuBtns [data-open="defis"]{order:7}body:not(.touch) #menuBtns [data-open="poissons"]{order:8}body:not(.touch) #menuBtns [data-open="pets"]{order:9}body:not(.touch) #menuBtns [data-open="help"]{order:10}body:not(.touch) #bMp{order:11}body:not(.touch) #bMail{order:11}body:not(.touch) #bView{order:12}body:not(.touch) #bChatVis{order:13}body:not(.touch) #soundBtn{order:14}body:not(.touch) #logout{order:15}
 #topBar{display:flex;gap:6px;align-items:center}
 #quickBtns{display:flex;gap:6px}
 #quickBtns .btn{font-size:13px;padding:6px 10px;min-height:42px}
@@ -505,6 +505,7 @@ body.tablet #hotbar{left:8px;transform:scale(.82);transform-origin:bottom left;m
       </div>
       <div class="mgrp"><b>Joueurs</b>
         <button class="btn green" id="bMp">Multijoueur (P)</button>
+        <button class="btn alt" id="bMail" title="Écrire à un joueur et lire tes lettres">📬 Courrier</button>
         <button class="btn alt" id="bChatVis" title="Afficher ou masquer la zone de tchat (les messages)">💬 Tchat : visible</button>
       </div>
       <div class="mgrp"><b>Réglages</b>
@@ -12573,6 +12574,7 @@ function closePanel() { if (REMOTE_EXEC) return; MERCH.on = null; const pb0 = do
 $('#panelClose').onclick = closePanel;
 $('#panelWrap').addEventListener('click', e => { if (e.target.id === 'panelWrap') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open));
+$('#bMail').onclick = () => { const c = CMDS['/courrier']; if (c) c(''); else toast(__t('Le courrier n’est pas disponible'), '#ff9a8b'); }; /* 2.200 : bouton Courrier dans le menu */
 $('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = viewBtnText();
 $('#bSpawn').onclick = () => { if (IS_ADMIN) openPanel('spawn'); }; document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'spawnQ' && panelOpen === 'spawn') { PANEL_SPAWN_Q = ev.target.value; const pos = ev.target.selectionStart; renderPanel(); const i2 = document.getElementById('spawnQ'); if (i2) { i2.focus(); try { i2.setSelectionRange(pos, pos); } catch (e) {} } } }); // recherche de monstres $('#bMp').onclick = () => openMpPanel(); $('#bView').onclick = () => toggleView(); $('#bView').textContent = viewBtnText();
 function costHtml(price, ore) {
@@ -16783,7 +16785,7 @@ function tutoSteps() {
     {t: __t('⚔️ Attaquer'), d: T ? __t('Touche le bouton <b>Attaque</b> : tu vises automatiquement le monstre le plus proche.') : __t('<b>Clic gauche</b> (ou la touche <b>X</b>) pour attaquer dans la direction de la souris.'), hl: T ? ['#bAtk'] : [], goal: __t('Donne un coup'), done: () => TUTO.atk},
     {t: __t('🗡️ Tes armes'), d: __tt`Ta barre d’armes est en bas. ${T ? __t('Touche une arme') : __t('Appuie sur <b>1 à 5</b> (ou clique une arme)')} pour la prendre en main. La <b>Forge</b> vend d’autres armes : épées, arcs, bâtons magiques… Le <b>H</b> rouge, c’est ta potion de soin${T ? __t(' (bouton Potion)') : ' (touche H)'}.`, hl: ['#hotbar']},
     {t: __t('🧙 Les personnages'), d: __tt`${__t('Approche-toi')} des personnages de la place et ${T ? __t('touche le <b>bouton vert</b> qui apparaît') : __t('appuie sur <b>E</b>')} pour leur parler : le <b>Forgeron</b> (armes), l’<b>Enchanteresse</b> (enchantements), la <b>Druidesse</b> (quêtes spéciales) et l’<b>Écurie</b> (montures).`, hl: T ? ['#bAct'] : []},
-    {t: __t('📋 Le menu'), d: T ? __t('Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Défis du jour</b>, tes <b>Poissons</b>, tes <b>Compagnons</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.') : __t('En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Défis du jour</b>, <b>Poissons</b>, <b>Compagnons</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.'), hl: T ? ['#bMenu'] : ['#menuBtns']},
+    {t: __t('📋 Le menu'), d: T ? __t('Le bouton <b>☰ Menu</b> ouvre ton <b>Sac</b>, tes <b>Quêtes</b>, l’<b>Écurie</b>, les <b>Défis du jour</b>, tes <b>Poissons</b>, tes <b>Compagnons</b>, le <b>Courrier</b>, les <b>Commandes</b>, ton <b>Compte</b> et l’<b>Aide</b>.') : __t('En haut à droite : <b>Sac (I)</b>, <b>Quêtes (J)</b>, <b>Écurie (B)</b>, <b>Défis du jour</b>, <b>Poissons</b>, <b>Compagnons</b>, <b>📬 Courrier</b>, <b>Commandes (C)</b>, <b>Compte</b> et <b>Aide</b>.'), hl: T ? ['#bMenu'] : ['#menuBtns']},
     {t: __t('🗺️ La carte'), d: __t('La <b>mini-carte</b> montre où tu es (flèche blanche), les monstres (rouge), les personnages (vert) et les portails (violet). Touche-la pour ouvrir la <b>grande carte</b>.'), hl: ['#mini']},
     {t: __t('😀 Les emotes'), d: T ? __t('Touche le bouton <b>😀</b> à gauche pour ouvrir la <b>roue des emotes</b> : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.') : __t('Appuie sur <b>0</b> (ou tape <b>/emotes</b>) pour ouvrir la <b>roue des emotes</b> : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient. Bouge pour arrêter.'), hl: T ? ['#confortWheel'] : []},
     {t: __t('📚 Tout le reste est dans l’Aide'), d: T ? __t('Il y a énormément de choses à faire : compagnons, pêche, maison, montures, mini-jeux, métiers… Tout est expliqué dans l’<b>Aide</b> (bouton <b>☰ Menu</b> → Aide), avec une <b>barre de recherche</b> : tape un mot comme « compagnon » ou « pêche » pour trouver tout de suite.') : __t('Il y a énormément de choses à faire : compagnons, pêche, maison, montures, mini-jeux, métiers… Tout est expliqué dans l’<b>Aide</b> (bouton <b>Aide</b> en haut à droite), avec une <b>barre de recherche</b> : tape un mot comme « compagnon » ou « pêche » pour trouver tout de suite.'), hl: T ? ['#bMenu'] : ['[data-open="help"]']},
@@ -29548,7 +29550,8 @@ function startGame(user, save) {
 
   /* ================= 16. COURRIER ================= */
   const M = {mails: [], unread: 0, loaded: false, busy: false, tab: 'boite', draft: {to: '', text: '', gold: '', items: []}, known: -1, open: 0};
-  const mailSet = d => { M.mails = d.mails || []; M.unread = d.unread || 0; M.loaded = true; if (d.last > so().lastMail) so().lastMail = d.last; };
+  const mailBtn = () => { const b = document.getElementById('bMail'); if (b) b.textContent = '📬 ' + __t('Courrier') + (M.unread ? ` (${M.unread})` : ''); }; /* 2.200 : le bouton du menu montre les lettres non lues */
+  const mailSet = d => { M.mails = d.mails || []; M.unread = d.unread || 0; M.loaded = true; if (d.last > so().lastMail) so().lastMail = d.last; mailBtn(); };
   function mailLoad(quiet) {
     if (!(online && account)) return;
     api('GET', '/mail').then(r => {
