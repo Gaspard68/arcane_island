@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.195.2](https://github.com/Gaspard68/arcane_island/compare/v2.195.1...v2.195.2) (2026-12-19)
+
+### Corrections
+
+* le Nomade doré (et tout monstre toujours doré) donne bien une monture dorée quand on l’apprivoise ([0604f54](https://github.com/Gaspard68/arcane_island/commit/0604f545ad7771d572df7dd629505803238d3bc8))
+
+### Technique
+
+* traduction anglaise de la note de version ([413b440](https://github.com/Gaspard68/arcane_island/commit/413b440049fa7491affa41dbb71f67cd424158ef))
+
 ## [2.195.1](https://github.com/Gaspard68/arcane_island/compare/v2.195.0...v2.195.1) (2026-12-19)
 
 ### Corrections
