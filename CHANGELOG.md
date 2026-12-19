@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.191.1](https://github.com/Gaspard68/arcane_island/compare/v2.191.0...v2.191.1) (2026-12-19)
+
+### Corrections
+
+* la recherche ne plante plus, le bouton « Construire » des étages de la maison remarche, /annonce rouvre les petites annonces et /statistiques les stats des compagnons, et le jeu ne se bloque plus sur l'île du circuit ([eca2927](https://github.com/Gaspard68/arcane_island/commit/eca2927ac618cd4c5f455d80a391107eb5bea9be))
+
+### Technique
+
+* traduction anglaise de la note de version ([7c756e8](https://github.com/Gaspard68/arcane_island/commit/7c756e8e9bd6c5eba8081d0a48432d337638624c))
+
 ## [2.191.0](https://github.com/Gaspard68/arcane_island/compare/v2.190.0...v2.191.0) (2026-12-19)
 
 ### Nouveautés
