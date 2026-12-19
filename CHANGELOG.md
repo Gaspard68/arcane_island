@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.203.0](https://github.com/Gaspard68/arcane_island/compare/v2.202.2...v2.203.0) (2026-12-19)
+
+### Nouveautés
+
+* les compagnons se vendent, s’échangent, se donnent par courrier et se misent à l’arène comme les montures, et les deux gardent leur niveau (doré et nocturne aussi) ; le niveau des montures est affiché sous leur nom dans l’écurie ([03bae1f](https://github.com/Gaspard68/arcane_island/commit/03bae1fe6ef9ab3600c03e88cacbc8f6b809788a))
+
+### Technique
+
+* traduction anglaise de la note de version ([ac45c55](https://github.com/Gaspard68/arcane_island/commit/ac45c55a15c26c7abd45942ed6aa411b154f062e))
+
 ## [2.202.2](https://github.com/Gaspard68/arcane_island/compare/v2.202.1...v2.202.2) (2026-12-19)
 
 ### Corrections
