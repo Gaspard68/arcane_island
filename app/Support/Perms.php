@@ -24,7 +24,7 @@ class Perms
     /** Clé d'objet sans la variante dorée ni le détail après « * » (ex. fish:saumon*3 → fish:saumon). */
     public static function itemId(string $kind, string $key): string
     {
-        return $kind.':'.preg_replace('/_dore$/', '', explode('*', $key)[0]);
+        return $kind.':'.preg_replace('/_dore$/', '', preg_replace('/_nuit$/', '', explode('*', $key)[0])); // 2.203 : aussi les animaux nocturnes
     }
 
     /** @return array<string, list<string>> */

@@ -369,7 +369,7 @@ class MultiplayerTest extends TestCase
         $this->sync($a, 'arene');
         $this->sync($b, 'arene');
         // Alice mise seulement un animal (la quantité est ramenée à 1), Bob mise de l'argent
-        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 0, 'power' => 0, 'item' => ['kind' => 'mount', 'key' => 'loup', 'qty' => 5]]])->assertCreated();
+        $this->as($a)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 0, 'power' => 0, 'item' => ['kind' => 'mount', 'key' => 'loup', 'level' => 7, 'qty' => 5]]])->assertCreated();
         $this->as($b)->postJson('/api/mp/arena/enter', ['stake' => ['gold' => 80, 'power' => 0, 'item' => ['kind' => 'mount', 'key' => 'dragon', 'qty' => 1]]])->assertCreated();
         $this->sync($a, 'arene')->assertJsonPath('arena.round.pot.mounts', 2)->assertJsonPath('arena.round.pot.items', 0);
         DB::table('arena_rounds')->update(['starts_at' => 0]);
@@ -378,6 +378,7 @@ class MultiplayerTest extends TestCase
         $c = $this->as($b)->postJson('/api/mp/arena/claim')->assertJsonPath('gold', 80)->json('items');
         $this->assertEqualsCanonicalizing(['loup', 'dragon'], array_column($c, 'key'));
         $this->assertSame([1, 1], array_column($c, 'qty'));
+        $this->assertSame(7, collect($c)->firstWhere('key', 'loup')['level']); // 2.203 : la monture garde son niveau
     }
 
     public function test_arene_deconnexion_chacun_recupere_sa_mise(): void

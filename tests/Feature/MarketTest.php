@@ -93,6 +93,21 @@ class MarketTest extends TestCase
         $this->as($vendeur)->postJson('/api/market/claim')->assertJsonPath('gold', 2000);
     }
 
+    /** 2.203 : montures et compagnons gardent leur niveau (et doré, nocturne) */
+    public function test_vendre_un_compagnon_et_une_monture_avec_leur_niveau(): void
+    {
+        $vendeur = $this->player('Vendeur');
+        $acheteur = $this->player('Acheteur');
+        $code = $this->as($vendeur)->postJson('/api/mp/hello')->json('session.code');
+        $this->as($acheteur)->postJson('/api/mp/join', ['code' => $code])->assertOk();
+        $this->at($vendeur, 'commerce');
+        $pet = $this->as($vendeur)->postJson('/api/market', ['kind' => 'pet', 'key' => 'origine_dore', 'level' => 43, 'qty' => 1, 'gold' => 9000, 'power' => 0])->assertCreated()->json('listing.id');
+        $this->as($vendeur)->postJson('/api/market', ['kind' => 'mount', 'key' => 'loup_dore_nuit', 'level' => 12, 'qty' => 1, 'gold' => 5000, 'power' => 0])->assertCreated();
+        $this->at($acheteur, 'commerce');
+        $this->as($acheteur)->postJson("/api/market/{$pet}/buy")->assertOk()->assertJsonPath('listing.kind', 'pet')->assertJsonPath('listing.level', 43)->assertJsonPath('listing.key', 'origine_dore');
+        $this->as($acheteur)->getJson('/api/market')->assertJsonPath('listings.0.key', 'loup_dore_nuit')->assertJsonPath('listings.0.level', 12);
+    }
+
     public function test_le_stand_disparait_si_le_vendeur_change_d_ile_ou_de_session(): void
     {
         $vendeur = $this->player('Vendeur');

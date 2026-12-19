@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class MailController extends Controller
 {
     /** Types d'objets qu'on peut envoyer ou mettre aux enchères (le jeu sait les retirer et les donner). */
-    public const KINDS = ['potion', 'mpotion', 'ore', 'fish', 'egg', 'card'];
+    public const KINDS = ['potion', 'mpotion', 'ore', 'fish', 'egg', 'card', 'mount', 'pet']; // 2.203 : montures et compagnons (clé « espèce*niveau »)
 
     public const MAX_GOLD = 1_000_000_000_000;
 

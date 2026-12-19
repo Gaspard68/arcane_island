@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class MarketController extends Controller
 {
-    private const KINDS = ['weapon', 'ore', 'res', 'potion', 'mount'];
+    private const KINDS = ['weapon', 'ore', 'res', 'potion', 'mount', 'pet']; // 2.203 : compagnons aussi
 
     private const MAX_ACTIVE = 20;
 
@@ -100,7 +100,7 @@ class MarketController extends Controller
         $listing = new MarketListing([
             'kind' => $data['kind'],
             'item_key' => $data['key'],
-            'level' => $data['kind'] === 'weapon' ? ($data['level'] ?? 1) : 1,
+            'level' => in_array($data['kind'], ['weapon', 'mount', 'pet'], true) ? ($data['level'] ?? 1) : 1, // 2.203 : montures et compagnons gardent leur niveau
             'qty' => $data['qty'],
             'price_gold' => $data['gold'],
             'price_power' => $data['power'],

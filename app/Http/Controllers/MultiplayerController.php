@@ -825,7 +825,7 @@ class MultiplayerController extends Controller
             'stake.gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'stake.power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'stake.item' => ['nullable', 'array'],
-            'stake.item.kind' => ['required_with:stake.item', 'in:weapon,ore,res,potion,mount'],
+            'stake.item.kind' => ['required_with:stake.item', 'in:weapon,ore,res,potion,mount,pet'],
             'stake.item.key' => ['required_with:stake.item', 'regex:/^[a-z0-9_]{1,40}$/'],
             'stake.item.level' => ['nullable', 'integer', 'min:1', 'max:50'],
             'stake.item.qty' => ['required_with:stake.item', 'integer', 'min:1', 'max:100000'],
@@ -840,9 +840,8 @@ class MultiplayerController extends Controller
             return response()->json(['message' => 'Il faut être sur l’île Arène.'], 422);
         }
         $stake = $data['stake'];
-        if (! empty($stake['item']) && $stake['item']['kind'] === 'mount') {
-            $stake['item']['qty'] = 1; // un animal à la fois
-            $stake['item']['level'] = 1;
+        if (! empty($stake['item']) && in_array($stake['item']['kind'], ['mount', 'pet'], true)) {
+            $stake['item']['qty'] = 1; // un animal à la fois (2.203 : il garde son niveau)
         }
         if (($stake['gold'] ?? 0) + ($stake['power'] ?? 0) <= 0 && empty($stake['item'])) {
             return response()->json(['message' => 'Mise quelque chose pour entrer (argent, force ou un objet).'], 422);
@@ -1091,7 +1090,7 @@ class MultiplayerController extends Controller
             'gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'items' => ['nullable', 'array', 'max:12'],
-            'items.*.kind' => ['required', 'in:weapon,ore,res,potion,mount'],
+            'items.*.kind' => ['required', 'in:weapon,ore,res,potion,mount,pet'],
             'items.*.key' => ['required', 'regex:/^[a-z0-9_]{1,40}$/'],
             'items.*.level' => ['nullable', 'integer', 'min:1', 'max:50'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100000'],

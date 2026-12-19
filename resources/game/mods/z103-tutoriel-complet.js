@@ -71,7 +71,7 @@
       ], [['Tenues', '/tenues'], ['Profil', '/profil']]),
       C('🐴', 'Montures', [
         '<b>Tous les monstres s’apprivoisent</b>, même les boss : approche-toi, appuie sur <b>E</b> (ou Action) et ne bouge plus pendant 1,6 seconde. Il faut d’abord avoir vaincu ce monstre une fois (sinon un cadenas 🔒 s’affiche).',
-        'Ton <b>écurie</b> (touche B ou /ecurie) range tes montures. La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).',
+        'Ton <b>écurie</b> (touche B ou /ecurie) range tes montures, avec leur <b>niveau</b> sous leur nom (elles montent de niveau quand tu les montes, /montures). La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).',
         'Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce.',
         'Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.'
       ], [['Écurie', '/ecurie'], ['Expéditions', '/expeditions'], ['Élevage', '/elevage']]),
@@ -111,6 +111,7 @@
         'Tu gagnes de l’argent en battant des monstres, en vendant tes objets (/vendre), avec les primes, les défis, les mini-jeux et les trésors.',
         'La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.',
         'Sur l’<b>Île du Commerce</b> : installe-toi à un stand pour vendre à tout le monde, ou à une table pour échanger avec un joueur.',
+        'Tes <b>montures</b> et tes <b>compagnons</b> peuvent aussi être vendus (stand, enchères), échangés, donnés par courrier ou misés à l’arène : ils gardent leur <b>niveau</b> (un compagnon niveau 43 arrive niveau 43), et dorés ou nocturnes restent pareils. La selle et l’armure d’une monture restent chez toi.',
         'L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier ou le bouton 📬 Courrier du menu) envoie une lettre, de l’argent ou des objets à un joueur, même s’il n’est pas connecté. L’onglet <b>📤 Envoyés</b> (/envoyes) montre tes lettres envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.'
       ], [['Banque', '/banque'], ['Enchères', '/encheres'], ['Courrier', '/courrier'], ['Envoyés', '/envoyes']]),
       C('👥', 'Multijoueur et amis', [

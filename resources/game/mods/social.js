@@ -24,6 +24,13 @@
     take: (k, n) => { const fk = /_dore$/.test(k) ? gk(k) + '*' : k; S.fish[fk] -= n; if (S.fish[fk] <= 0) delete S.fish[fk]; }};
   KINDS.egg = {ico: '🥚', list: () => { const c = {}; (S.eggs || []).forEach(e => { const k = e.u + (e.gold ? '_dore' : ''); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(key => ({key, n: c[key]})); },
     take: (k, n) => { for (let i = 0; i < n; i++) { const j = S.eggs.findIndex(e => e.u + (e.gold ? '_dore' : '') === k); if (j >= 0) S.eggs.splice(j, 1); } }};
+  /* 2.203 : montures et compagnons, avec leur niveau : clé « espèce(_dore)(_nuit)*niveau » */
+  const splitLv = k => { const i = String(k).lastIndexOf('*'); return i < 0 ? [String(k), 1] : [String(k).slice(0, i), Math.max(1, +String(k).slice(i + 1) || 1)]; };
+  const groupLv = (list, keyOf, lvOf) => { const c = {}; list.forEach(x => { const k = keyOf(x) + '*' + lvOf(x); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(key => ({key, n: c[key]})); };
+  KINDS.mount = {ico: '🐾', list: () => groupLv(allMounts().filter(o => MOUNTS[o.m.type]).map(o => o.m), mountKey, mountNiv),
+    take: (k, n) => { const [vk, lv] = splitLv(k); mkTake('mount', vk, lv, n); }, give: (k, n) => { const [vk, lv] = splitLv(k); mkGive('mount', vk, lv, n); }, name: k => { const [vk, lv] = splitLv(k); return mkName('mount', vk, lv); }};
+  KINDS.pet = {ico: '🐶', list: () => groupLv(S.pets || [], petKey, petLv),
+    take: (k, n) => { const [vk, lv] = splitLv(k); mkTake('pet', vk, lv, n); }, give: (k, n) => { const [vk, lv] = splitLv(k); mkGive('pet', vk, lv, n); }, name: k => { const [vk, lv] = splitLv(k); return mkName('pet', vk, lv); }};
   const kindOf = kind => KINDS[kind];
   const itName = (kind, key) => { const K = kindOf(kind); return K && K.name ? K.name(key) : mkName(kind, key, 1); };
   const itIco = kind => (kindOf(kind) || {}).ico || '🎁';
@@ -34,7 +41,7 @@
   const itemTxt = it => `${itIco(it.kind)} ${esc(it.label || itName(it.kind, it.key))} ×${fmt(it.qty)}`;
   /* une grille pour choisir un objet : data-k = kind|key */
   const pickGrid = (act, chosen) => {
-    const L = myItems(); if (!L.length) return item('Rien à choisir', 'Tu n’as pas de potions, minerais, poissons ou œufs.');
+    const L = myItems(); if (!L.length) return item('Rien à choisir', 'Tu n’as pas de potions, minerais, poissons, œufs, montures ou compagnons.');
     return `<div class="bgrid">${L.map(x => btn(act, `${itIco(x.kind)} ${esc(itName(x.kind, x.key))} (${fmt(x.n)})`, ` data-k="${x.kind}|${esc(x.key)}"`, chosen === x.kind + '|' + x.key ? 'green' : 'alt')).join('')}</div>`;
   };
 
@@ -383,7 +390,7 @@
 
   /* ================= Aide, activités, tutoriel ================= */
   HELP_EXTRA.push(
-    '<div class="item"><b>📬 Courrier</b><small>Écris une lettre à n’importe quel joueur, même s’il n’est pas connecté (/courrier). Tu peux joindre de l’argent, des potions, des minerais, des poissons ou des œufs. Il clique sur « Récupérer » pour les recevoir. L’onglet « 📤 Envoyés » (/envoyes) montre tes lettres déjà envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.</small></div>',
+    '<div class="item"><b>📬 Courrier</b><small>Écris une lettre à n’importe quel joueur, même s’il n’est pas connecté (/courrier). Tu peux joindre de l’argent, des potions, des minerais, des poissons, des œufs, des montures ou des compagnons (ils gardent leur niveau). Il clique sur « Récupérer » pour les recevoir. L’onglet « 📤 Envoyés » (/envoyes) montre tes lettres déjà envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.</small></div>',
     '<div class="item"><b>🔨 Hôtel des ventes</b><small>Mets un objet aux enchères pour 1 h, 6 h ou 24 h (/encheres). Chaque offre doit être au moins 5 % plus haute. Si on te dépasse, ton argent revient par courrier. À la fin, l’objet et l’argent arrivent par courrier.</small></div>',
     '<div class="item"><b>🏆 Concours de la semaine</b><small>Vote pour la plus belle maison quand tu visites la base d’un ami, et pour le plus beau compagnon (/concours). Les 3 premiers gagnent 25 000, 15 000 et 10 000 $ la semaine suivante.</small></div>',
     '<div class="item"><b>⚔️ Duels amicaux</b><small>Défie un joueur de ta session (/duel Pseudo). Tapez-vous dessus : une barre de vie spéciale descend. Le premier à 0 % perd, mais personne ne perd rien !</small></div>'

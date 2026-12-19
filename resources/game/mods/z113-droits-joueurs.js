@@ -33,7 +33,7 @@
   const ITEM_ACTS = ['vendre', 'acheter', 'donner', 'miser', 'echanger'];
   const VERB = {vendre: 'vendre', acheter: 'acheter', donner: 'donner', miser: 'miser', echanger: 'échanger'};
   let OPEN = null, Q = '', CAT = null;
-  const KIND_NAMES = () => ({weapon: __t('⚔️ Armes'), ore: __t('⛏️ Minerais'), res: __t('🪵 Ressources'), potion: __t('🧪 Potions de soin'), mpotion: __t('🔮 Potions de mana'), mount: __t('🐾 Animaux'), fish: __t('🐟 Poissons'), egg: __t('🥚 Œufs'), card: __t('🃏 Cartes')});
+  const KIND_NAMES = () => ({weapon: __t('⚔️ Armes'), ore: __t('⛏️ Minerais'), res: __t('🪵 Ressources'), potion: __t('🧪 Potions de soin'), mpotion: __t('🔮 Potions de mana'), mount: __t('🐾 Animaux'), pet: __t('🐶 Compagnons'), fish: __t('🐟 Poissons'), egg: __t('🥚 Œufs'), card: __t('🃏 Cartes')});
   function catalog() {
     if (CAT) return CAT;
     const out = [], add = (kind, key, name) => out.push({id: kind + ':' + key, kind, name: String(name || key)});
@@ -44,6 +44,7 @@
     try { ['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)).forEach(id => { const n = resName(id); add('res', id, n.charAt(0).toUpperCase() + n.slice(1)); }); } catch (e) {}
     add('potion', 'potion', __t('Potion de soin')); add('mpotion', 'mpotion', __t('Potion de mana'));
     try { Object.entries(MOUNTS).forEach(([id, m]) => add('mount', id, m.name)); } catch (e) {}
+    try { Object.entries(PET_UNI).forEach(([id, p]) => add('pet', id, p[1])); } catch (e) {} /* 2.203 */
     try { Object.entries(FISH_DB).forEach(([id, f]) => add('fish', id, f.name)); } catch (e) {}
     try { Object.entries(UNIVERSES).forEach(([id, u]) => add('egg', id, __tt`Œuf (${u.name})`)); } catch (e) {}
     return (CAT = out);

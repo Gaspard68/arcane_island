@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\MailController;
+use App\Support\Perms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -25,6 +26,15 @@ class CourrierEnvoyesTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         return $this->flushHeaders()->withToken($token);
+    }
+
+    public function test_envoyer_un_compagnon_et_une_monture_par_courrier(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $this->as($a)->postJson('/api/mail', ['to' => 'Bob', 'items' => [['kind' => 'pet', 'key' => 'origine_dore*43', 'qty' => 1, 'label' => 'compagnon niv 43'], ['kind' => 'mount', 'key' => 'loup_nuit*12', 'qty' => 1]]])->assertCreated();
+        $this->as($b)->getJson('/api/mail')->assertJsonPath('mails.0.items.0.key', 'origine_dore*43')->assertJsonPath('mails.0.items.1.key', 'loup_nuit*12');
+        $this->assertSame('mount:loup', Perms::itemId('mount', 'loup_dore_nuit*12'));
     }
 
     public function test_les_lettres_envoyees_et_leur_etat(): void
