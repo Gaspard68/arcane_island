@@ -5,6 +5,10 @@
   const touch = () => typeof IS_TOUCH !== 'undefined' && IS_TOUCH;
   const adm = () => typeof IS_ADMIN !== 'undefined' && IS_ADMIN;
   const ST = {ch: -1}; /* -1 = le sommaire */
+  /* où on en est : le dernier chapitre ouvert et les chapitres déjà lus (gardés sur cet appareil, par leur titre) */
+  const MEM = 'arcane_tuto_complet';
+  const mem = () => { try { const m = JSON.parse(localStorage.getItem(MEM) || '{}'); return {last: m.last || '', read: Array.isArray(m.read) ? m.read : []}; } catch (e) { return {last: '', read: []}; } };
+  const remember = t => { try { const m = mem(); m.last = t; if (!m.read.includes(t)) m.read.push(t); localStorage.setItem(MEM, JSON.stringify(m)); } catch (e) { void e; } };
 
   /* un chapitre : icône, titre, paragraphes, et des boutons pour essayer tout de suite */
   const C = (ico, t, lines, go) => ({ico, t, lines, go: go || []});
@@ -14,7 +18,7 @@
     const list = [
       C('👋', 'Bienvenue sur Arcane Island', [
         'Arcane Island est un jeu d’aventure : tu explores des îles et des mondes, tu combats des monstres avec des épées, des arcs et de la magie, tu apprivoises des montures, tu construis ta maison et tu joues avec tes amis.',
-        'Ce tutoriel explique <b>tout le jeu</b>, chapitre par chapitre. Lis-les dans l’ordre ou choisis directement celui qui t’intéresse dans le sommaire. Les boutons verts en bas de chaque chapitre ouvrent la fenêtre dont on parle, pour essayer tout de suite.',
+        'Ce tutoriel explique <b>tout le jeu</b>, chapitre par chapitre. Lis-les dans l’ordre ou choisis directement celui qui t’intéresse dans le sommaire. Le jeu retient le chapitre où tu t’es arrêté : en rouvrant le tutoriel, le bouton « ▶ Reprendre où j’en étais » t’y ramène, et les chapitres déjà lus ont un ✓. Les boutons verts en bas de chaque chapitre ouvrent la fenêtre dont on parle, pour essayer tout de suite.',
         '<b>Compte ou invité ?</b> En invité, tu joues tout de suite. Avec un <b>compte</b> (un pseudo et un mot de passe), ta partie est sauvegardée sur le serveur : tu la retrouves sur n’importe quel ordinateur, tablette ou téléphone, et tu peux jouer en multijoueur. Ajoute ton e-mail dans <b>Compte</b> pour recevoir un code si tu oublies ton mot de passe.',
         'Ta partie se sauvegarde toute seule. Tu n’as jamais besoin d’appuyer sur un bouton pour enregistrer.'
       ], [['Mon compte', '/compte']]),
@@ -24,12 +28,20 @@
         'Dans l’eau, tu nages. Avec certaines montures, tu peux <b>voler</b> (touche F ou bouton Voler).',
         'La <b>mini-carte</b> en haut montre où tu es (flèche blanche), les monstres (points rouges), les personnages (points verts), les autres joueurs (points bleus), les portails (carrés violets) et les mini-jeux cachés (étoile dorée). Touche-la pour l’ouvrir en grand : tant que la grande carte est ouverte, les monstres ne peuvent pas te toucher.'
       ]),
+      C('🎮', 'Jouer à la manette', [
+        'Sur <b>ordinateur</b>, tu peux jouer avec une manette <b>Xbox</b>, <b>PlayStation</b> ou une autre manette compatible.',
+        '<b>Pour la brancher</b> : relie-la à l’ordinateur avec son câble USB, ou connecte-la en Bluetooth dans les réglages de l’ordinateur (Windows : Paramètres → Bluetooth et appareils → Ajouter un appareil ; sur la manette, maintiens le bouton d’appairage jusqu’à ce que la lumière clignote).',
+        'Ouvre ensuite le jeu et <b>appuie sur n’importe quel bouton</b> de la manette : le navigateur ne la montre au jeu qu’après un premier appui. Un message « 🎮 Manette branchée » apparaît alors. Le clavier et la souris marchent toujours en même temps.',
+        '<b>Les boutons</b> : joystick gauche = se déplacer · A / Croix = sauter · X / Carré ou RT / R2 = attaquer (maintenu : en boucle) · B / Rond = roulade (ou fermer une fenêtre) · Y / Triangle = parler, interagir, câlin pour apprivoiser · LB / L1 = boire une potion · RB / R1 = attaque spéciale · LT / L2 = parade · Select / Share = monter ou descendre de ta monture · Start / Options = fermer la fenêtre · clic du joystick gauche = voler · clic du joystick droit = auto-clic (VIP) · croix ↑ = changer de vue · croix ↓ = roue des emotes · croix ← → = arme précédente ou suivante.',
+        '<b>Ça ne marche pas ?</b> Appuie sur un bouton de la manette, vérifie qu’elle est bien allumée et connectée à l’ordinateur, puis recharge la page. Utilise Chrome, Edge ou Firefox à jour. Sur téléphone et tablette, joue plutôt avec l’écran tactile.'
+      ], [['Boutons de la manette', '/manette']]),
       C('⚔️', 'Combattre', [
         T ? 'Le bouton <b>Attaque</b> frappe le monstre le plus proche (la visée est automatique).' : '<b>Clic gauche</b> (ou X) pour attaquer vers la souris.',
         T ? 'Touche une arme dans la barre du bas pour la prendre en main.' : 'Les touches <b>1 à 5</b> (ou un clic sur la barre du bas) changent d’arme.',
         '<b>Roulade</b> (touche K ou bouton Roulade) : tu es intouchable pendant un court instant. <b>Parade</b> (touche O ou bouton Parade) : un bouclier qui bloque les coups.',
         '<b>Attaque spéciale</b> (touche G ou bouton Spécial) : celle de ta monture, ou celle de ton arme si elle a une ★. <b>Sort</b> (touche L) : un sort fait de 2 éléments que tu choisis avec /sorts (feu, glace, foudre, vent, terre).',
         'Certains monstres sont des <b>élites</b> (plus forts, avec un pouvoir) ou <b>dorés</b> (très rares, beaucoup de récompenses, ils s’enfuient au bout de 2 minutes). Les <b>boss</b> gardent la fin des mondes.',
+        'Avec le <b>VIP</b>, l’<b>auto-clic</b> (touche <b>N</b>, /autoclic ou le bouton ⚡) attaque tout seul pendant 5 minutes en visant le monstre le plus proche, puis se recharge en 30 minutes. Tout est expliqué dans le chapitre « Le VIP ».',
         'Chaque monstre vaincu te donne de l’expérience, de l’argent et de la force. Il entre aussi dans ton <b>carnet de chasse</b> (/monstres).'
       ], [['Sorts combinés', '/sorts'], ['Carnet des monstres', '/monstres']]),
       C('❤️', 'Vie, mana et soins', [
@@ -123,7 +135,7 @@
         'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
         'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
         'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',
-        'Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : la liste des boutons est dans /manette.',
+        'Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : comment la brancher et à quoi sert chaque bouton, tout est dans le chapitre « Jouer à la manette » (et /manette).',
         'Toutes tes <b>statistiques</b> (temps de jeu, monstres, boss, argent gagné, distance…) : /stats.',
         'Le numéro de version et l’historique des nouveautés : /version.'
       ], [['Compte', '/compte'], ['Son', '/son'], ['Manette', '/manette'], ['Statistiques', '/stats'], ['Version', '/version']]),
@@ -167,12 +179,15 @@
   const helpCards = () => `<small>Toutes les explications détaillées de l’aide.</small>` + HELP_EXTRA.join('');
 
   function sommaire(list) {
-    return `<div class="item" style="background:#efeaff;border-width:3px"><b style="font-size:18px">🎓 Le tutoriel complet</b><small>Tout le jeu expliqué en ${list.length} chapitres. Touche un chapitre pour le lire.</small></div><div class="bgrid">`
-      + list.map((ch, i) => `<button class="btn alt" data-act="b103_go" data-id="${i}" style="text-align:left;font-size:15px">${ch.ico} ${i + 1}. ${esc(ch.t)}</button>`).join('') + '</div>'
-      + `<button class="btn green" data-act="b103_go" data-id="0" style="align-self:flex-start">Commencer au chapitre 1 ▶</button>`;
+    const m = mem(), li = list.findIndex(c => c.t === m.last), nRead = list.filter(c => m.read.includes(c.t)).length;
+    let h = `<div class="item" style="background:#efeaff;border-width:3px"><b style="font-size:18px">🎓 Le tutoriel complet</b><small>Tout le jeu expliqué en ${list.length} chapitres. Touche un chapitre pour le lire.${nRead ? ` Tu en as déjà lu <b>${nRead}</b> (✓).` : ''}</small></div>`;
+    if (li >= 0) h += `<button class="btn green" data-act="b103_go" data-id="${li}" style="font-size:16px">▶ Reprendre où j’en étais : chapitre ${li + 1}, ${esc(list[li].t)}</button>`;
+    h += '<div class="bgrid">' + list.map((ch, i) => `<button class="btn alt" data-act="b103_go" data-id="${i}" style="text-align:left;font-size:15px">${m.read.includes(ch.t) ? '✓ ' : ''}${ch.ico} ${i + 1}. ${esc(ch.t)}</button>`).join('') + '</div>';
+    return h + `<button class="btn ${li >= 0 ? 'alt' : 'green'}" data-act="b103_go" data-id="0" style="align-self:flex-start">Commencer au chapitre 1 ▶</button>`;
   }
   function chapter(list, i) {
     const ch = list[i], n = list.length;
+    remember(ch.t);
     let h = `<div class="item" style="flex-direction:row;align-items:center;gap:12px;background:#f7f4ff;border-width:3px"><div style="font-size:40px;line-height:1">${ch.ico}</div><div style="display:flex;flex-direction:column"><small>Chapitre ${i + 1} / ${n}</small><b style="font-size:20px">${esc(ch.t)}</b></div></div>`;
     if (ch.lines) h += ch.lines.map(x => `<div class="item"><small style="font-size:15px;line-height:1.5">${x}</small></div>`).join('');
     else h += i === n - 1 ? helpCards() : activities();
@@ -191,7 +206,7 @@
   CMDS['/tutocomplet'] = rest => open(rest);
   CMDS['/manuel'] = CMDS['/tutocomplet'];
 
-  HELP_EXTRA.push('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, le VIP, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🎓 Tutoriel complet (/tutocomplet)</b><small>Tout le jeu expliqué chapitre par chapitre : se déplacer, jouer à la manette, combattre, vie et mana, niveaux et talents, armes, tenues, montures, compagnons, îles et voyages, quêtes, métiers, maison, argent, multijoueur, météo et événements, mini-jeux, réglages, le VIP, commandes, puis la liste de toutes les activités et de toutes les fiches de l’aide. Ouvre-le en haut de l’Aide, ou tape /tutocomplet (ou /tutocomplet 5 pour aller au chapitre 5).</small></div>');
   AIDE_EXTRA.push('🎓 Tutoriel complet (/tutocomplet, ou /manuel) : tout le jeu expliqué chapitre par chapitre');
   ACTIVITIES.push(['🎓 Tutoriel complet', '/tutocomplet']);
   ACT_INFO['/tutocomplet'] = ['aventure', '🎓 Tutoriel complet', 'Tout le jeu expliqué, chapitre par chapitre, avec des boutons pour essayer chaque chose tout de suite. Aussi en haut de l’Aide.'];
