@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.205.1](https://github.com/Gaspard68/arcane_island/compare/v2.205.0...v2.205.1) (2026-12-19)
+
+### Corrections
+
+* dans l'écurie, les boîtes défilent à la bonne vitesse quand on glisse une monture près du bord, même sur un téléphone lent ([1e01050](https://github.com/Gaspard68/arcane_island/commit/1e0105082e4c13f60407a6bf260cac6ad7a79e57))
+
+### Technique
+
+* traduction anglaise de la note de version ([5fd148a](https://github.com/Gaspard68/arcane_island/commit/5fd148adfcb994845ee34c5bdc80e7f7ca34a5f3))
+
 ## [2.205.0](https://github.com/Gaspard68/arcane_island/compare/v2.204.0...v2.205.0) (2026-12-19)
 
 ### Nouveautés
