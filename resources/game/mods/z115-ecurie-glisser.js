@@ -37,7 +37,7 @@
     D.g.style.left = e.clientX + 'px'; D.g.style.top = e.clientY + 'px';
     clearDrop(); const t = slotAt(e.clientX, e.clientY); if (t && t !== D.s) t.classList.add('drop');
     // près du haut ou du bas de la fenêtre : on fait défiler les boîtes
-    const pb = $('#panelBody'); if (pb) { const r = pb.getBoundingClientRect(); D.scroll = e.clientY < r.top + 50 ? -12 : e.clientY > r.bottom - 50 ? 12 : 0; if (D.scroll && !D.timer) D.timer = setInterval(() => { if (D && D.scroll) pb.scrollTop += D.scroll; }, 30); }
+    const pb = $('#panelBody'); if (pb) { const r = pb.getBoundingClientRect(); D.scroll = e.clientY < r.top + 50 ? -12 : e.clientY > r.bottom - 50 ? 12 : 0; if (D.scroll && !D.timer) { let last = performance.now(); D.timer = setInterval(() => { const now = performance.now(), dt = Math.min(500, now - last); last = now; if (D && D.scroll) pb.scrollTop += D.scroll * dt / 30; }, 30); } } // vitesse réglée sur le temps, même si le jeu rame
   }, {passive: false});
   const end = e => {
     if (!D || e.pointerId !== D.id) return; const d = D; D = null; clearInterval(d.timer);
