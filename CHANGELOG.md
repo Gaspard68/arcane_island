@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.204.0](https://github.com/Gaspard68/arcane_island/compare/v2.203.0...v2.204.0) (2026-12-19)
+
+### Nouveautés
+
+* écurie avec la monture choisie tout en haut et rangement dans une autre boîte, élevage où l'on choisit à quoi ressemble le bébé, message d'admin qui bloque une connexion ([d3382c7](https://github.com/Gaspard68/arcane_island/commit/d3382c7cab55f18d1f6539aaf60915ddc0f43350))
+
+### Technique
+
+* traduction anglaise de la note de version ([35b9da4](https://github.com/Gaspard68/arcane_island/commit/35b9da420d495e6b72d98620565231448bedeb47))
+
 ## [2.203.0](https://github.com/Gaspard68/arcane_island/compare/v2.202.2...v2.203.0) (2026-12-19)
 
 ### Nouveautés
