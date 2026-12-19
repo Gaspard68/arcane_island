@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
 use App\Http\Controllers\BirthdayController;
@@ -43,6 +44,7 @@ Route::post('/guest/live', [GuestController::class, 'live'])->middleware('thrott
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware('throttle:board');
 Route::get('/legends', [LegendController::class, 'index'])->middleware('throttle:board'); // 2.170 : les invités voient aussi les statues
 Route::get('/nouvelles', [NewsController::class, 'index'])->middleware('throttle:board'); // journal du serveur : public
+Route::get('/annonce', [AnnouncementController::class, 'show'])->middleware('throttle:weather'); // 2.191 : annonce des admins à tous (lue toutes les 20 s)
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -191,6 +193,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::delete('/account/email', [EmailController::class, 'remove'])->middleware('throttle:account');
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
+    Route::post('/admin/annonce', [AnnouncementController::class, 'store'])->middleware('throttle:admin'); // 2.191 : annonce à tous les joueurs
+    Route::post('/admin/annonce/stop', [AnnouncementController::class, 'stop'])->middleware('throttle:admin');
+    Route::get('/admin/journal', [AnnouncementController::class, 'journal'])->middleware('throttle:admin'); // 2.191 : journal des actions admin (rois)
     Route::get('/admin/guests', [AdminController::class, 'guests'])->middleware('throttle:admin'); // tableau des invités
     Route::post('/admin/guests/{n}/gift', [AdminController::class, 'giveGuest'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : cadeau à un invité
     Route::get('/admin/guests/{n}/save', [AdminController::class, 'guestSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : ouvrir sa partie
@@ -246,6 +251,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
             Route::post('/arena/dead', [MultiplayerController::class, 'arenaDead']);
             Route::post('/arena/leave', [MultiplayerController::class, 'arenaLeaveRoute']);
             Route::post('/arena/claim', [MultiplayerController::class, 'arenaClaim']);
+            Route::get('/arena/history', [MultiplayerController::class, 'arenaHistory']); // 2.191 : mes derniers combats d'arène
             Route::post('/trade/{id}', [MultiplayerController::class, 'tradeOffer'])->whereNumber('id');
             Route::post('/trade/{id}/ok', [MultiplayerController::class, 'tradeOk'])->whereNumber('id');
             Route::post('/trade/{id}/applied', [MultiplayerController::class, 'tradeApplied'])->whereNumber('id');

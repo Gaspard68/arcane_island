@@ -103,8 +103,9 @@
         T ? 'Le bouton <b>/</b> ouvre le chat pour parler aux autres.' : 'La touche <b>Entrée</b> ouvre le chat pour parler aux autres.',
         'Tout le monde voit le même monde et la même météo, mais <b>chacun a ses propres monstres</b> : personne ne te vole tes combats.',
         'Ajoute des <b>amis</b> avec leur pseudo, crée ou rejoins une <b>guilde</b> (/guilde), lance un <b>duel</b> amical (/duel Pseudo) ou combats sur l’île Arène.',
-        'La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.'
-      ], [['Guilde', '/guilde'], ['Emotes', '/emotes']]),
+        'La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.',
+        'Tes derniers <b>combats d’arène</b> (gagnés, perdus, contre qui et ce qui était en jeu) : /historiquearene.',
+      ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene']]),
       C('🌦️', 'Temps, météo et événements', [
         'Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.',
         'La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.',
@@ -141,8 +142,10 @@
       'Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.',
       '/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.',
       'Pour te donner la quantité que tu veux de tout ce qui se compte : <b>/karma +58</b> (ajoute), <b>/karma -58</b> (enlève) ou <b>/karma =58</b> (met exactement). Ça marche aussi avec /argent, /force, /niveau, /banque, /potions, les minerais (/fer +100), le bois… <b>/quantites</b> montre tout ce qui peut changer, avec des boutons.',
-      '/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent et compte en banque, force, montures et compagnons avec leur nom et leur niveau, armes, objets, tenues, touches du jeu, et toutes les données de sa partie) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…'
-    ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes']]));
+      '/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent et compte en banque, force, montures et compagnons avec leur nom et leur niveau, armes, objets, tenues, touches du jeu, et toutes les données de sa partie) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…',
+      '<b>Annonce à tous les joueurs</b> : /annonce Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins). Le message s’affiche en grand sur l’écran de tout le monde. /annonce seul ouvre une fenêtre pour choisir. /annoncestop l’arrête.',
+      '<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.',
+    ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes'], ['Annonce', '/annonce']]));
     list.push(C('🧭', 'Toutes les activités', null));
     list.push(C('📚', 'Toutes les fiches de l’aide', null));
     return list;

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AdminLog;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -391,6 +392,9 @@ class MultiplayerController extends Controller
         abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
         $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
         abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        if ($u->id !== $me->id) {
+            AdminLog::add($me, 'rejoindre', $u->pseudo); // 2.191 : journal des actions admin
+        }
         if ($u->id === $me->id) {
             return response()->json(['message' => 'C’est toi !'], 422);
         }
@@ -417,6 +421,9 @@ class MultiplayerController extends Controller
         abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
         $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
         abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        if ($u->id !== $me->id) {
+            AdminLog::add($me, 'teleporter', $u->pseudo); // 2.191 : journal des actions admin
+        }
         if ($u->id === $me->id) {
             return response()->json(['message' => 'C’est toi !'], 422);
         }
@@ -917,6 +924,48 @@ class MultiplayerController extends Controller
     }
 
     /** Gains de l'arène : mise rendue (combat annulé ou quitté avant le début) ou toutes les mises (victoire). */
+    /** 2.191 : historique de mes 30 derniers combats d'arène terminés : adversaires, gagné ou perdu, mise et gain. */
+    public function arenaHistory(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $mine = DB::table('arena_entries')->join('arena_rounds', 'arena_rounds.id', '=', 'arena_entries.round_id')
+            ->where('arena_entries.user_id', $me->id)->whereIn('arena_rounds.status', ['done', 'cancelled'])
+            ->orderByDesc('arena_entries.id')->limit(30)
+            ->get(['arena_entries.round_id', 'arena_entries.result', 'arena_entries.stake', 'arena_rounds.status', 'arena_rounds.winner_id', 'arena_rounds.updated_at']);
+        $ids = $mine->pluck('round_id')->all();
+        $all = $ids ? DB::table('arena_entries')->whereIn('round_id', $ids)->get(['round_id', 'user_id', 'pseudo', 'stake', 'result'])->groupBy('round_id') : collect();
+        $sum = function ($rows) {
+            $pot = ['gold' => 0, 'power' => 0, 'items' => 0];
+            foreach ($rows as $e) {
+                if ($e->result === 'refund') {
+                    continue;
+                }
+                $st = json_decode($e->stake, true) ?: [];
+                $pot['gold'] += (int) ($st['gold'] ?? 0);
+                $pot['power'] += (int) ($st['power'] ?? 0);
+                $pot['items'] += isset($st['item']) ? 1 : 0;
+            }
+
+            return $pot;
+        };
+        $out = $mine->map(function ($m) use ($all, $sum, $me) {
+            $rows = $all->get($m->round_id, collect());
+            $st = json_decode($m->stake, true) ?: [];
+
+            return [
+                'id' => (int) $m->round_id,
+                'at' => $m->updated_at,
+                'result' => $m->status === 'cancelled' || $m->result === 'refund' ? 'refund' : ($m->result ?: 'lose'),
+                'winner' => $m->winner_id ? ($rows->firstWhere('user_id', $m->winner_id)->pseudo ?? null) : null,
+                'opponents' => $rows->where('user_id', '!=', $me->id)->pluck('pseudo')->values(),
+                'stake' => ['gold' => (int) ($st['gold'] ?? 0), 'power' => (int) ($st['power'] ?? 0), 'item' => $st['item'] ?? null],
+                'pot' => $sum($rows),
+            ];
+        });
+
+        return response()->json(['fights' => $out]);
+    }
+
     public function arenaClaim(Request $request): JsonResponse
     {
         $me = $request->user();

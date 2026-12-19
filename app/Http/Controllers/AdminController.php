@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AdminLog;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,23 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminController extends Controller
 {
+    /** 2.191 : actions qu'on n'écrit pas dans le journal (trop fréquentes, ou faites par un simple joueur) */
+    private const NOT_LOGGED = ['claimGifts', 'remote', 'guestRemote', 'guestLive', 'guestWatch'];
+
+    /** 2.191 : chaque action réussie d'un admin (POST) est écrite dans le journal lu par les rois. */
+    public function callAction($method, $parameters)
+    {
+        $res = parent::callAction($method, $parameters);
+        $req = request();
+        $me = $req->user();
+        if ($me && $req->isMethod('post') && ! in_array($method, self::NOT_LOGGED, true) && $res instanceof JsonResponse && $res->getStatusCode() < 300) {
+            $target = $req->route('pseudo') ?? ($req->route('n') !== null ? 'Invité #'.$req->route('n') : null);
+            AdminLog::add($me, $method, $target, $req->except(['save', 'password', 'token']));
+        }
+
+        return $res;
+    }
+
     /** Tableau de tous les comptes (admins seulement) : pseudo, niveau, argent, force, en ligne, admin, banni… */
     public function index(Request $request): JsonResponse
     {
