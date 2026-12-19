@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.202.1](https://github.com/Gaspard68/arcane_island/compare/v2.202.0...v2.202.1) (2026-12-19)
+
+### Corrections
+
+* le jeu apparaît mieux dans les recherches Google ([88f42a6](https://github.com/Gaspard68/arcane_island/commit/88f42a608c94adc9462ce6a74608a82113da7e6a))
+
+### Technique
+
+* fichier de validation Google Search Console ([a7d060b](https://github.com/Gaspard68/arcane_island/commit/a7d060b80d31223203bf10a4c9abe0c02343e3ab))
+* traduction anglaise de la note de version ([02d06d2](https://github.com/Gaspard68/arcane_island/commit/02d06d26b8673333e7626895bae159ea89c8c958))
+
 ## [2.202.0](https://github.com/Gaspard68/arcane_island/compare/v2.201.0...v2.202.0) (2026-12-19)
 
 ### Nouveautés
