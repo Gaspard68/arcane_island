@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.197.0](https://github.com/Gaspard68/arcane_island/compare/v2.196.0...v2.197.0) (2026-12-19)
+
+### Nouveautés
+
+* les portails spéciaux et les personnages spéciaux (Maître des jeux, Donjon des Ombres, banquier, teinturier, primes, montgolfière, grottes…) sont seulement sur l’Île de départ ; les îles principales gardent forgeron, enchanteur, quêtes, écurie, port, postier et pierre de téléportation ([38ce810](https://github.com/Gaspard68/arcane_island/commit/38ce81008dec3fa806493a1170126b5b3a6a84b0))
+
+### Technique
+
+* traduction anglaise de la note de version ([d46d0bc](https://github.com/Gaspard68/arcane_island/commit/d46d0bc036bc1970ef859ef9f01865cf986823a5))
+
 ## [2.196.0](https://github.com/Gaspard68/arcane_island/compare/v2.195.2...v2.196.0) (2026-12-19)
 
 ### Nouveautés
