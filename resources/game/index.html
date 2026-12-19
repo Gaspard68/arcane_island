@@ -11939,7 +11939,7 @@ function updateHug(dt, moving) {
 function tame(e) {
   if (e.dead) return;
   if (e.D && S.gold < DRAGON_TAME_PRICE) { toast(__tt`Il faut ${fmt(DRAGON_TAME_PRICE)} $ pour apprivoiser le Dragon Ancien`, '#ff9a8b'); return; }
-  const wasGold = e.gold != null, bi = addMount(e.kind, wasGold);
+  const wasGold = e.gold != null || !!(e.g && e.g.userData.goldPairs), bi = addMount(e.kind, wasGold); /* 2.196 : aussi les monstres toujours dorés (Nomade doré…) */
   if (bi >= 0 && e.released) forgetWild(e);
   if (bi >= 0 && wasGold) { goldFound(e.kind); goldEnd(e, false); }
   if (bi >= 0) dailyEv('tame', 1);
