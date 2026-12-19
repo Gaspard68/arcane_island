@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.195.0](https://github.com/Gaspard68/arcane_island/compare/v2.194.0...v2.195.0) (2026-12-19)
+
+### Nouveautés
+
+* voir en direct les déplacements des joueurs de ta session (/direct ou le bouton du Multijoueur) : une carte par monde où leurs points bougent en temps réel, et ce que fait chacun ([92dbfd1](https://github.com/Gaspard68/arcane_island/commit/92dbfd1bbcb5888954b9f6f8044b3c0d764cc843))
+
+### Technique
+
+* traduction anglaise de la note de version ([278ae49](https://github.com/Gaspard68/arcane_island/commit/278ae49d9e32201f3acfed2fa82c14a59c09f6dd))
+
 ## [2.194.0](https://github.com/Gaspard68/arcane_island/compare/v2.193.1...v2.194.0) (2026-12-19)
 
 ### Nouveautés
