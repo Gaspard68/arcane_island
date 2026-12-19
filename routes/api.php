@@ -98,6 +98,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/mail/{id}/read', [MailController::class, 'read'])->whereNumber('id');
         Route::post('/mail/{id}/claim', [MailController::class, 'claim'])->whereNumber('id');
         Route::post('/mail/{id}/delete', [MailController::class, 'destroy'])->whereNumber('id');
+        Route::get('/mail/sent', [MailController::class, 'sent']); // 2.201 : lettres envoyées et leur état
+        Route::post('/mail/{id}/hide', [MailController::class, 'hideSent'])->whereNumber('id');
         Route::get('/auctions', [AuctionController::class, 'index']);
         Route::post('/auctions', [AuctionController::class, 'store']);
         Route::post('/auctions/{id}/bid', [AuctionController::class, 'bid'])->whereNumber('id');

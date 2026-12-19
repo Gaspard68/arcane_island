@@ -111,8 +111,8 @@
         'Tu gagnes de l’argent en battant des monstres, en vendant tes objets (/vendre), avec les primes, les défis, les mini-jeux et les trésors.',
         'La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.',
         'Sur l’<b>Île du Commerce</b> : installe-toi à un stand pour vendre à tout le monde, ou à une table pour échanger avec un joueur.',
-        'L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier) envoie de l’argent ou des objets à un joueur, même s’il n’est pas connecté.'
-      ], [['Banque', '/banque'], ['Enchères', '/encheres'], ['Courrier', '/courrier']]),
+        'L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier ou le bouton 📬 Courrier du menu) envoie une lettre, de l’argent ou des objets à un joueur, même s’il n’est pas connecté. L’onglet <b>📤 Envoyés</b> (/envoyes) montre tes lettres envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.'
+      ], [['Banque', '/banque'], ['Enchères', '/encheres'], ['Courrier', '/courrier'], ['Envoyés', '/envoyes']]),
       C('👥', 'Multijoueur et amis', [
         'Avec un compte, le bouton <b>Multijoueur</b> (touche P) te met dans une <b>session</b> (25 joueurs maximum). Partage son code pour inviter tes amis, ou rejoins une autre session avec un code.',
         T ? 'Le bouton <b>/</b> ouvre le chat pour parler aux autres.' : 'La touche <b>Entrée</b> ouvre le chat pour parler aux autres.',

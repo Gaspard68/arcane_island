@@ -59,11 +59,11 @@ class MailController extends Controller
 
     private function list(User $me): JsonResponse
     {
-        $mails = DB::table('mails')->where('user_id', $me->id)->orderByDesc('id')->limit(50)->get();
+        $mails = DB::table('mails')->where('user_id', $me->id)->whereNull('deleted_at')->orderByDesc('id')->limit(50)->get();
 
         return response()->json([
             'mails' => $mails->map(fn ($m) => self::toGame($m))->values(),
-            'unread' => DB::table('mails')->where('user_id', $me->id)->whereNull('read_at')->count(),
+            'unread' => DB::table('mails')->where('user_id', $me->id)->whereNull('deleted_at')->whereNull('read_at')->count(),
             'last' => (int) ($mails->first()->id ?? 0),
         ]);
     }
@@ -112,7 +112,7 @@ class MailController extends Controller
 
     private function mine(Request $request, int $id): ?object
     {
-        return DB::table('mails')->where('id', $id)->where('user_id', $request->user()->id)->first();
+        return DB::table('mails')->where('id', $id)->where('user_id', $request->user()->id)->whereNull('deleted_at')->first();
     }
 
     public function read(Request $request, int $id): JsonResponse
@@ -151,8 +151,40 @@ class MailController extends Controller
         if ($m->claimed_at === null && ($m->gold > 0 || $m->items)) {
             return response()->json(['message' => 'Récupère d’abord ce qu’il contient'], 409);
         }
-        DB::table('mails')->where('id', $id)->delete();
+        if ($m->from_user_id === null) {
+            DB::table('mails')->where('id', $id)->delete(); // courrier du jeu : personne ne l'attend dans « Envoyés »
+        } else {
+            DB::table('mails')->where('id', $id)->update(['deleted_at' => now()]); // 2.201 : celui qui l'a envoyé voit qu'elle a été jetée
+        }
 
         return $this->list($request->user());
+    }
+
+    /** 2.201 : « Envoyés » : mes 50 dernières lettres, avec leur état (pas encore lue, lue, cadeau récupéré, jetée). */
+    public function sent(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $rows = DB::table('mails')->leftJoin('users', 'users.id', '=', 'mails.user_id')
+            ->where('mails.from_user_id', $me->id)->whereNull('mails.sender_hidden_at')
+            ->orderByDesc('mails.id')->limit(50)
+            ->get(['mails.*', 'users.pseudo as to_pseudo']);
+
+        return response()->json(['sent' => $rows->map(fn ($m) => [
+            'id' => (int) $m->id, 'to' => $m->to_pseudo ?? '?', 'text' => $m->text, 'gold' => (int) $m->gold,
+            'items' => $m->items ? json_decode($m->items, true) : [], 'at' => $m->created_at,
+            'read' => $m->read_at !== null, 'read_at' => $m->read_at, 'claimed' => $m->claimed_at !== null, 'claimed_at' => $m->claimed_at,
+            'deleted' => $m->deleted_at !== null,
+        ])->values()]);
+    }
+
+    /** 2.201 : effacer une lettre de mes « Envoyés » (elle reste chez celui qui l'a reçue). */
+    public function hideSent(Request $request, int $id): JsonResponse
+    {
+        $done = DB::table('mails')->where('id', $id)->where('from_user_id', $request->user()->id)->whereNull('sender_hidden_at')->update(['sender_hidden_at' => now()]);
+        if (! $done) {
+            return response()->json(['message' => 'Courrier introuvable'], 404);
+        }
+
+        return $this->sent($request);
     }
 }

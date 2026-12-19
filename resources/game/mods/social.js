@@ -56,7 +56,8 @@
     title: () => `📬 Courrier${M.unread ? ` (${M.unread})` : ''}`,
     html: () => {
       if (!(online && account)) return item('Il faut un compte', 'Le courrier marche avec un compte en ligne : connecte-toi pour écrire à tes amis.');
-      let h = row(btn('social_mtab', '📥 Ma boîte', ' data-k="boite"', M.tab === 'boite' ? '' : 'alt') + btn('social_mtab', '✏️ Écrire', ' data-k="ecrire"', M.tab === 'ecrire' ? '' : 'alt'));
+      let h = row(btn('social_mtab', '📥 Ma boîte', ' data-k="boite"', M.tab === 'boite' ? '' : 'alt') + btn('social_mtab', '📤 Envoyés', ' data-k="envoyes"', M.tab === 'envoyes' ? '' : 'alt') + btn('social_mtab', '✏️ Écrire', ' data-k="ecrire"', M.tab === 'ecrire' ? '' : 'alt'));
+      if (M.tab === 'envoyes') return h + sentHtml();
       if (M.tab === 'ecrire') {
         const D = M.draft;
         h += item('Écrire une lettre', 'Ton ami la recevra même s’il n’est pas connecté. Tu peux ajouter de l’argent et des objets (5 au maximum).');
@@ -79,7 +80,29 @@
       }).join('');
     }
   };
-  ACTS.social_mtab = b => { keepDraft(); M.tab = b.dataset.k; if (M.tab === 'boite') mailLoad(); renderPanel(); };
+  ACTS.social_mtab = b => { keepDraft(); M.tab = b.dataset.k; if (M.tab === 'boite') mailLoad(); if (M.tab === 'envoyes') sentLoad(); renderPanel(); };
+  /* 2.201 : « Envoyés » : mes lettres déjà envoyées et leur état (pas encore lue, lue, cadeau récupéré, jetée) */
+  const SENT = {list: [], loaded: false};
+  const when = s => { const d = new Date(String(s || '').replace(' ', 'T') + (/[zZ+]/.test(String(s || '').slice(10)) ? '' : 'Z')); return isNaN(d) ? '' : d.toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
+  function sentLoad() { if (!(online && account)) return; api('GET', '/mail/sent').then(r => { if (!r.ok) return; SENT.list = r.data.sent || []; SENT.loaded = true; refresh('social_courrier'); }).catch(() => {}); }
+  function sentState(m) {
+    const full = m.gold > 0 || (m.items || []).length > 0, out = [];
+    out.push(m.read ? `👁️ Lue${m.read_at ? ' le ' + when(m.read_at) : ''}` : '📪 Pas encore lue');
+    if (full) out.push(m.claimed ? `🎁 Cadeau récupéré${m.claimed_at ? ' le ' + when(m.claimed_at) : ''}` : '🎁 Cadeau pas encore récupéré');
+    if (m.deleted) out.push('🗑️ Jetée par ' + m.to);
+    return out.join(' · ');
+  }
+  function sentHtml() {
+    if (!SENT.loaded) return item('Chargement…', 'Un instant.');
+    if (!SENT.list.length) return item('Tu n’as encore rien envoyé', 'Tes lettres envoyées s’affichent ici, avec leur état : pas encore lue, lue, cadeau récupéré…');
+    return SENT.list.map(m => {
+      const stuff = (m.gold ? `💰 ${fmt(m.gold)} $` : '') + (m.items || []).map(it => ' · ' + itemTxt(it)).join('');
+      const bg = m.deleted ? '#f1f1f1' : m.read ? '#eafbe9' : '#fff7d6';
+      return `<div class="item" style="background:${bg}"><b>📤 À ${esc(m.to)}</b><small>${esc(m.text || '(sans texte)')}${stuff ? '<br>' + stuff : ''}<br>Envoyée le ${when(m.at)}<br><b>${sentState(m)}</b></small>`
+        + row(btn('social_mreply', '✏️ Réécrire', ` data-k="${esc(m.to)}"`, 'alt') + btn('social_mhide', '🗑️ Effacer', ` data-k="${m.id}"`, 'red')) + '</div>';
+    }).join('');
+  }
+  ACTS.social_mhide = b => api('POST', `/mail/${+b.dataset.k}/hide`).then(r => { if (r.ok) { SENT.list = r.data.sent || []; renderPanel(); } else fail(r); }).catch(net);
   ACTS.social_mpick = b => {
     keepDraft(); const [kind, key] = b.dataset.k.split('|'), q = Math.max(1, Math.floor(+val('socQty') || 1)), D = M.draft;
     const already = D.items.filter(x => x.kind === kind && x.key === key).reduce((a, x) => a + x.qty, 0);
@@ -98,7 +121,7 @@
       if (!r.ok) { fail(r); return; }
       S.gold -= gold; D.items.forEach(it => takeItem(it.kind, it.key, it.qty));
       persist(); refreshHud(true); sfx('coin', 0.2); toast(`📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
-      M.draft = {to: '', text: '', gold: '', items: []}; M.tab = 'boite'; mailLoad(); renderPanel();
+      M.draft = {to: '', text: '', gold: '', items: []}; M.tab = 'envoyes'; mailLoad(); sentLoad(); renderPanel(); /* 2.201 : on voit tout de suite la lettre dans « Envoyés » */
     }).catch(net).finally(() => { M.busy = false; });
   };
   ACTS.social_mread = b => { const id = +b.dataset.k; M.open = id; api('POST', `/mail/${id}/read`).then(r => { if (r.ok) { mailSet(r.data); renderPanel(); } }).catch(net); };
@@ -116,6 +139,7 @@
   const openMail = to => { if (!needAccount()) return; if (to) { M.tab = 'ecrire'; M.draft.to = to; } openPanel('social_courrier'); mailLoad(); };
   CMDS['/courrier'] = rest => openMail((rest || '').trim());
   CMDS['/lettre'] = rest => openMail((rest || '').trim());
+  CMDS['/envoyes'] = () => { if (!needAccount()) return; M.tab = 'envoyes'; openPanel('social_courrier'); sentLoad(); mailLoad(); }; /* 2.201 */
 
   /* ================= 22. HÔTEL DES VENTES ================= */
   const A = {auctions: [], mine: [], bids: [], tab: 'tout', q: '', busy: false, sel: '', loaded: false, hours: 6};
@@ -359,19 +383,20 @@
 
   /* ================= Aide, activités, tutoriel ================= */
   HELP_EXTRA.push(
-    '<div class="item"><b>📬 Courrier</b><small>Écris une lettre à n’importe quel joueur, même s’il n’est pas connecté (/courrier). Tu peux joindre de l’argent, des potions, des minerais, des poissons ou des œufs. Il clique sur « Récupérer » pour les recevoir.</small></div>',
+    '<div class="item"><b>📬 Courrier</b><small>Écris une lettre à n’importe quel joueur, même s’il n’est pas connecté (/courrier). Tu peux joindre de l’argent, des potions, des minerais, des poissons ou des œufs. Il clique sur « Récupérer » pour les recevoir. L’onglet « 📤 Envoyés » (/envoyes) montre tes lettres déjà envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.</small></div>',
     '<div class="item"><b>🔨 Hôtel des ventes</b><small>Mets un objet aux enchères pour 1 h, 6 h ou 24 h (/encheres). Chaque offre doit être au moins 5 % plus haute. Si on te dépasse, ton argent revient par courrier. À la fin, l’objet et l’argent arrivent par courrier.</small></div>',
     '<div class="item"><b>🏆 Concours de la semaine</b><small>Vote pour la plus belle maison quand tu visites la base d’un ami, et pour le plus beau compagnon (/concours). Les 3 premiers gagnent 25 000, 15 000 et 10 000 $ la semaine suivante.</small></div>',
     '<div class="item"><b>⚔️ Duels amicaux</b><small>Défie un joueur de ta session (/duel Pseudo). Tapez-vous dessus : une barre de vie spéciale descend. Le premier à 0 % perd, mais personne ne perd rien !</small></div>'
   );
   AIDE_EXTRA.push(
     '📬 Courrier (/courrier Pseudo) : envoie une lettre, de l’argent et des objets à un joueur',
+    '📤 Envoyés (/envoyes) : tes lettres déjà envoyées et leur état (lue, pas lue, cadeau récupéré, jetée)',
     '🔨 Hôtel des ventes (/encheres) : vends et achète des objets aux enchères',
     '🏆 Concours (/concours, /votemaison) : vote pour les plus belles maisons et les plus beaux compagnons',
     '⚔️ Duel amical (/duel Pseudo) : défie un joueur de ta session, sans rien perdre'
   );
   ACTIVITIES.push(['📬 Courrier', '/courrier'], ['🔨 Hôtel des ventes', '/encheres'], ['🏆 Concours', '/concours'], ['⚔️ Duel amical', '/duel']);
-  CMD_EXTRA.push(['Courrier', '/courrier', false], ['Hôtel des ventes', '/encheres', false], ['Concours de la semaine', '/concours', false], ['Voter pour la maison visitée', '/votemaison', false], ['Duel amical', '/duel Pseudo', false],
+  CMD_EXTRA.push(['Courrier', '/courrier', false], ['Lettres envoyées', '/envoyes', false], ['Hôtel des ventes', '/encheres', false], ['Concours de la semaine', '/concours', false], ['Voter pour la maison visitée', '/votemaison', false], ['Duel amical', '/duel Pseudo', false],
     ['Objets de test (courrier, enchères)', '/socialtest', true]);
   TUTO_EXTRA.push({t: '📬 Courrier et enchères', d: 'Avec un compte, tu peux écrire à tes amis (/courrier), vendre aux enchères (/encheres), voter aux concours (/concours) et faire des duels amicaux (/duel).'});
   ACH.push({id: 'duelliste', name: 'Duelliste', what: 'duels amicaux gagnés', t: [1, 10, 50], title: 'Duelliste', get: () => S.duels || 0});
