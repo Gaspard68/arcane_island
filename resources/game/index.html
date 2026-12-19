@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a9a1d73bf7"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=b764efaa2a"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -5281,7 +5281,7 @@ WORLDS.ile_depart = {name: __t('Île de départ'), uni: 'origine', depart: true,
 /* L’Île de départ accueille les attractions qui étaient sur Havrebrume (musée, statues, banque, donjon, primes, enquête…).
    Havrebrume ne garde que le forgeron, l’enchanteresse, la druidesse, l’écurie, ses portails et son port. L’île a grandi (rayon 64) et reste ronde. */
 const attrIsle = id => id === 'hub_origine' && WORLDS.ile_depart ? 'ile_depart' : id; /* l’île qui porte les attractions de cette île principale */
-const attrHere = (id = worldId) => { const w = WORLDS[id]; return !!w && (!!w.depart || (!!w.hub && attrIsle(id) === id)); }; /* y a-t-il ici les attractions des îles principales ? */
+const attrHere = (id = worldId) => { const w = WORLDS[id]; return !!w && !!w.depart; }; /* 2.197 : les attractions (portails spéciaux et personnages spéciaux) sont seulement sur l’Île de départ ; les îles principales gardent forgeron, enchanteur, quêtes, écurie, port et pierre de téléportation */
 /* emplacements fixes sur l’Île de départ : la place des panneaux au centre, l’allée jusqu’au port (x = 0) reste libre,
    les services le long de l’allée, les aventures au nord-ouest, les explorations au nord-est, le musée à l’ouest, l’enquête à l’est */
 const DEP_SPOTS = {
@@ -16612,12 +16612,12 @@ const ACT_INFO = {
   '/tour': ['combat', __t('🏰 Tour des épreuves'), __t('Sur l’Île du Commerce : 3 vagues de monstres par étage avant la fin du chrono, un gardien tous les 10 étages. Grimpe le plus haut possible.')],
   '/boss': ['combat', __t('💀 Boss géant'), __t('Toutes les 2 heures (0 h, 2 h, 4 h…), un boss géant attaque les îles principales pendant 10 minutes. 10 000 $ pour chaque joueur qui l’a combattu.')],
   '/donjon': ['combat', __t('🏰 Donjon des Ombres'), __t('Entre par l’arche sombre de l’Île de départ ou d’une autre île principale, va à l’autel et lance le donjon : 5 salles de monstres puis un boss, en 6 minutes. Plus de récompense si tes amis sont avec toi.')],
-  '/primes': ['combat', __t('📜 Tableau des primes'), __t('Chaque jour, 3 monstres recherchés : bats-les le nombre de fois demandé, puis récupère ta prime ici ou au tableau en bois de l’Île de départ et des autres îles principales.')],
+  '/primes': ['combat', __t('📜 Tableau des primes'), __t('Chaque jour, 3 monstres recherchés : bats-les le nombre de fois demandé, puis récupère ta prime ici ou au tableau en bois de l’Île de départ.')],
   '/defis': ['combat', __t('🎯 Défis du jour'), __t('3 défis par jour (battre des monstres, pêcher, récolter…). Réussis-en un chaque jour pour faire avancer ta série : le 7e jour, un grand coffre.')],
   '/carte': ['aventure', __t('🗺️ Carte au trésor'), __t('Trouve 4 morceaux de carte (monstres, pêche, coffres). La carte complète montre un X dans un monde : va sur le X et appuie sur E pour creuser.')],
   '/teleport': ['aventure', __t('🔮 Téléportation'), __t('Les pierres à runes bleues (îles principales, Base, mondes) t’emmènent tout de suite dans un monde déjà visité. 100 $ le voyage, gratuit vers la Base.')],
   '/temple': ['aventure', __t('🏛️ Temple à énigmes'), __t('Une fois par jour : marche sur les dalles dans l’ordre des runes, règle les 3 leviers, et la porte dorée s’ouvre sur un coffre. Aussi par le bateau.')],
-  '/labyrinthe': ['aventure', __t('🌿 Labyrinthe du jour'), __t('Un nouveau labyrinthe chaque jour (arche de haies sur l’Île de départ et les autres îles principales). Trouve le coffre au centre ; bonus si tu y arrives en moins de 2 minutes.')],
+  '/labyrinthe': ['aventure', __t('🌿 Labyrinthe du jour'), __t('Un nouveau labyrinthe chaque jour (arche de haies sur l’Île de départ). Trouve le coffre au centre ; bonus si tu y arrives en moins de 2 minutes.')],
   '/expeditions': ['aventure', __t('🗺️ Expéditions'), __t('Envoie jusqu’à 4 montures dans leur monde, de 30 min à 4 h : elles reviennent avec de l’argent, des minerais et parfois un œuf, même si tu ne joues pas.')],
   '/guilde': ['joueurs', __t('🏳️ Guilde'), __t('Avec un compte : crée ou rejoins une guilde. Sigle au-dessus de la tête, tchat, coffre commun, et une prime de 20 000 $ si vous atteignez l’objectif de la semaine.')],
   '/courrier': ['joueurs', __t('📬 Courrier'), __t('Écris à un joueur, même s’il n’est pas connecté, et joins-lui de l’argent ou des objets. Tes lettres reçues arrivent ici : appuie sur Récupérer.')],
@@ -16625,7 +16625,7 @@ const ACT_INFO = {
   '/concours': ['joueurs', __t('🏆 Concours'), __t('Chaque semaine : vote pour la plus belle maison (en visitant un ami) et pour le plus beau compagnon. Les 3 premiers gagnent un prix.')],
   '/duel': ['joueurs', __t('⚔️ Duel amical'), __t('Défie un joueur de ta session avec /duel Pseudo. Tapez-vous dessus : le premier à 0 % perd. Personne ne perd rien de vrai.')],
   '/course': ['joueurs', __t('🏁 Courses de montures'), __t('À l’Hippodrome des Vents (bateau) : passe dans les 12 anneaux le plus vite possible, au sol ou dans le ciel. Classement des records.')],
-  '/banque': ['argent', __t('🏦 Banque'), __t('Dépose ton argent : il rapporte 1 % par jour. Le banquier est sur l’Île de départ et les autres îles principales.')],
+  '/banque': ['argent', __t('🏦 Banque'), __t('Dépose ton argent : il rapporte 1 % par jour. Le banquier est sur l’Île de départ.')],
   '/restaurant': ['argent', __t('🍽️ Restaurant'), __t('Sur l’Île du Commerce : cuisine avec tes légumes du potager et tes poissons pour servir les clients. Plus tu sers, plus ta réputation monte.')],
   '/jardin': ['argent', __t('🌱 Potager'), __t('Sur l’Île du Commerce : plante des graines, elles poussent même quand tu ne joues pas. Vends ou cuisine tes récoltes.')],
   '/elevage': ['argent', __t('🐣 Élevage'), __t('Choisis 2 montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents et leurs pouvoirs réunis. 1 élevage à la fois, 3 en même temps pour les VIP.')],
@@ -17339,7 +17339,7 @@ function startGame(user, save) {
     const what = DJ.pause > 0 ? __t('Salle suivante dans ') + Math.ceil(DJ.pause) + ' s' : DJ.room > 5 ? __t('👑 Boss') : __t('Salle ') + DJ.room + ' / 5';
     hud('🏰 ' + what + ' · <span style="color:' + (t <= 30 ? '#ff8a8a' : '#ffe27a') + '">⏱️ ' + mmss(t) + '</span> · ' + DJ.mobs.length + ' 👾' + (b ? ' · 👥 +' + Math.round(b * 100) + ' %' : ''), '#b48cff');
   }
-  /* entrée du donjon sur l’Île de départ et les autres îles principales : une arche sombre */
+  /* entrée du donjon sur l’Île de départ : une arche sombre */
   function djArch() {
     const p = (W.depart && depSpot('donjon')) || freeNear([[-21, -4], [-20, 7], [-23, -13], [-17, 15], [-25, 2], [-15, -20]]), x = p.x, z = p.z;
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.lookAt(0, g.position.y, 0); worldGroup.add(g);
@@ -17610,8 +17610,8 @@ function startGame(user, save) {
   });
   HOOK.tick.push(dt => { if (!S) return; djTick(dt); mtTick(dt); });
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🏰 Donjon des Ombres (/donjon)</b><small>Passe par l’arche sombre sur l’Île de départ et les autres îles principales. 5 salles de monstres de ton niveau puis un boss géant, en 6 minutes. Le coffre (toutes les 30 min) donne de l’argent, des potions et parfois un œuf. Chaque ami dans le donjon en même temps que toi : +25 % (max +75 %).</small></div>'));
-  HELP_EXTRA.push(__t('<div class="item"><b>📜 Tableau des primes (/primes)</b><small>Chaque jour, 3 monstres sont recherchés. Bats-en le bon nombre, puis récupère ta récompense au tableau en bois de l’Île de départ et des autres îles principales.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🏰 Donjon des Ombres (/donjon)</b><small>Passe par l’arche sombre sur l’Île de départ. 5 salles de monstres de ton niveau puis un boss géant, en 6 minutes. Le coffre (toutes les 30 min) donne de l’argent, des potions et parfois un œuf. Chaque ami dans le donjon en même temps que toi : +25 % (max +75 %).</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>📜 Tableau des primes (/primes)</b><small>Chaque jour, 3 monstres sont recherchés. Bats-en le bon nombre, puis récupère ta récompense au tableau en bois de l’Île de départ.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>🕳️ Grottes secrètes</b><small>Chaque monde avec des monstres cache une grotte (une arche de rochers). Dedans : des monstres 20 % plus forts et un trésor (une fois par jour et par grotte) avec de l’argent, des minerais du monde et parfois un œuf.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>☄️ Pluie de météorites</b><small>Dans les mondes avec des monstres, une météorite tombe environ tous les quarts d’heure. Va la miner (3 fois la touche E) : argent, 15 minerais et de l’expérience !</small></div>'));
   AIDE_EXTRA.push(__t('🏰 Donjon des Ombres (/donjon) : 5 salles, un boss et un coffre, plus riche à plusieurs'));
@@ -17622,7 +17622,7 @@ function startGame(user, save) {
   CMD_EXTRA.push([__t('Donjon des Ombres'), '/donjon', false], [__t('Tableau des primes'), '/primes', false],
     [__t('Donjon : vider la salle et recharger le coffre'), '/donjonok', true],
     [__t('Remplir les primes'), '/primeok', true], [__t('Aller dans la grotte secrète du monde'), '/grotte', true], [__t('Faire tomber une météorite'), '/meteorite', true]);
-  TUTO_EXTRA.push({t: __t('🏰 Aventures'), d: __t('Sur l’Île de départ et les autres îles principales, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !')});
+  TUTO_EXTRA.push({t: __t('🏰 Aventures'), d: __t('Sur l’Île de départ, entre dans le Donjon des Ombres (arche sombre) et regarde le tableau des primes. Dans les mondes, cherche les grottes secrètes et les météorites !')});
   ACH.push({id: 'aventure_donjon', name: __t('Explorateur de donjons'), what: __t('donjons terminés'), t: [1, 10, 50], title: __t('Maître des donjons'), get: () => (S && S.donjon && S.donjon.clears) || 0});
 })();
 
@@ -17925,7 +17925,7 @@ function startGame(user, save) {
     html: () => {
       const f = feteCur(), c = C();
       let h = __tt`<small>Calendrier (heure de Paris) : 🎃 Halloween du 15 octobre au 5 novembre · 🎄 Noël du 1er décembre au 6 janvier · 🏮 Nouvel An lunaire du 25 janvier au 15 février · 🐣 Pâques du 20 mars au 25 avril · 🏖️ Fête de l’été du 21 juin au 15 juillet.</small>`;
-      if (!f) return h + __tt`<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur l’Île de départ et les autres îles principales, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
+      if (!f) return h + __tt`<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur l’Île de départ, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
       const F = FETES[f], tk = c.tok[f] || 0;
       h += __tt`<div class="item"><b>${F.ico} C’est ${F.name} !</b><small>Sur les îles principales, un monstre sur dix est déguisé (« ${F.mobIco} ${F.mob} ») : bats-le pour gagner des ${F.tok} ${F.tokIco}. Échange-les auprès de ${F.npc}.</small><b>Tu as ${tk} ${F.tok} ${F.tokIco}</b></div><div class="bgrid">`;
       FSHOP.forEach(it => { const owned = it.once && c.feteTitle[f]; h += `<div class="item" style="gap:4px;padding:8px"><b>${esc(it.id === 'titre' ? __tt`Titre « ${F.title} »` : it.name)}</b><small>${it.cost} ${F.tok} ${F.tokIco}</small>${owned ? __t('<small>✓ Déjà gagné</small>') : __tt`<button class="btn ${tk >= it.cost ? 'green' : 'alt'}" data-act="collection_fbuy" data-k="${it.id}">Échanger</button>`}</div>`; });
@@ -18167,7 +18167,7 @@ function startGame(user, save) {
   HOOK.kill.push(e => feteKill(e));
   HOOK.start.push(() => {
     const f = feteCur(); if (!f) return; const F = FETES[f];
-    setTimeout(() => toast(__tt`${F.ico} C’est ${F.name} ! Décorations sur l’Île de départ et les autres îles principales, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
+    setTimeout(() => toast(__tt`${F.ico} C’est ${F.name} ! Décorations sur l’Île de départ, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
   });
 
   /* =========================================================
@@ -18177,7 +18177,7 @@ function startGame(user, save) {
     __t('<div class="item"><b>🃏 Cartes à collectionner</b><small>/album ou la Marchande de cartes de l’Île du Commerce : un paquet de 5 cartes de monstres coûte 1 500 $. 60 cartes (commune, rare, épique, légendaire). Une rareté ou un univers complet rapporte de l’argent, l’album entier 100 000 $ et un titre. Les doubles se vendent 200 $, ou s’envoient à un ami avec le courrier (/courrier) quand il le permet.</small></div>'),
     __t('<div class="item"><b>🏆 Trophées de la maison</b><small>Titan, Dragon Ancien, mini-boss, boss géants, étages de la Tour, trésors des cartes : chaque grand exploit pose un trophée sur l’étagère du salon de ta maison. Liste avec /trophees (et tes succès avec /succes).</small></div>'),
     __t('<div class="item"><b>🏛️ Musée d’Arcane</b><small>Sur l’Île de départ, parle au Conservateur (/musee). 4 ailes : poissons rares, minerais (10 de chaque), œufs de 5 univers et trésors (monture dorée, compagnon doré, Lame du Titan…). Un don quitte ton inventaire. Chaque aile complète : 20 000 $ et un titre.</small></div>'),
-    __t('<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur l’Île de départ et les autres îles principales, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>'),
+    __t('<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur l’Île de départ, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>'),
     __t('<div class="item"><b>🐾 Combats de compagnons</b><small>/combatcompagnon : ton compagnon contre celui d’un dresseur, tour par tour : attaque, spéciale (×2, puis 1 tour de recharge), défense (le prochain coup fait moitié moins mal) et soin (+30 %, 2 fois). Victoire : 1 000 $ + 100 $ par niveau (10 fois par jour) et de l’expérience.</small></div>'),
     __t('<div class="item"><b>📜 Quiz du Sage</b><small>/quiz : 5 questions par jour sur le jeu. Chaque bonne réponse rapporte 500 $ + 20 $ par niveau, et un sans-faute donne un gros bonus.</small></div>')
   );
@@ -21956,12 +21956,12 @@ function startGame(user, save) {
   HOOK.start.push(() => { try { bankAccrue(); } catch (e) {} });
 
   /* ================= Aide, activités, commandes ================= */
-  HELP_EXTRA.push(item(__t('🏦 Banque'), __t('Dépose ton argent chez le banquier de l’Île de départ ou des autres îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.')));
+  HELP_EXTRA.push(item(__t('🏦 Banque'), __t('Dépose ton argent chez le banquier de l’Île de départ (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.')));
   HELP_EXTRA.push(item(__t('🍽️ Restaurant'), __t('Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)')));
   HELP_EXTRA.push(item(__t('🐣 Élevage de montures'), __t('Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)')));
   HELP_EXTRA.push(item(__t('💎 Gemmes'), __t('Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)')));
   HELP_EXTRA.push(item(__t('⛏️ Métier de mineur'), __t('Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)')));
-  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier de l’Île de départ ou des autres îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
+  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
   AIDE_EXTRA.push(__t('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour'));
   AIDE_EXTRA.push(__t('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce'));
   AIDE_EXTRA.push(__t('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce, avec les pouvoirs des deux'));
@@ -22780,7 +22780,7 @@ function startGame(user, save) {
     __t('<div class="item"><b>🏴‍☠️ Épaves sous-marines</b><small>Dans chaque monde avec la mer, un vieux bateau a coulé au fond. Plonge (Option/Alt ou ▼), trouve l’épave et ouvre son coffre (E) : beaucoup d’argent, un poisson rare, parfois un œuf. Un coffre par monde et par jour.</small></div>'),
     __t('<div class="item"><b>🏛️ Temple des Énigmes</b><small>Va au temple (bateau ou /temple). Lis les runes sur le mur et marche sur les grandes dalles ☀️🌙⭐🔥 dans le bon ordre. Ensuite, règle les 3 leviers comme les symboles au-dessus de la porte dorée. Le coffre t’attend derrière ! Une nouvelle énigme chaque jour.</small></div>'),
     __t('<div class="item"><b>🧭 Flèche de quête</b><small>Une flèche dorée au-dessus de ta tête montre ton objectif : le X de ta carte au trésor, ou le monstre le plus proche de tes quêtes. /fleche pour la cacher ou la remontrer.</small></div>'),
-    __t('<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur l’Île de départ ou une autre île principale (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>')
+    __t('<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur l’Île de départ (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>')
   );
   AIDE_EXTRA.push(
     __t('🔮 Téléportation (/teleport) : voyage vers un lieu déjà visité, 100 $ (gratuit vers la Base)'),
@@ -23990,7 +23990,7 @@ function startGame(user, save) {
   HOOK.speed.push(() => (worldId === 'explo3_ciel' ? 0.55 : 1));
   function balBoard() {
     if (worldId === 'explo3_ciel') { openPanel('explo3_bal'); return; }
-    if (!W || !(attrHere() || W.baseIsle)) { toast(__t('🎈 La montgolfière t’attend sur l’Île de départ, les autres îles principales et ta Base, près du port.'), '#9fdcff'); return; }
+    if (!W || !(attrHere() || W.baseIsle)) { toast(__t('🎈 La montgolfière t’attend sur l’Île de départ et ta Base, près du port.'), '#9fdcff'); return; }
     if (player.dying || (typeof voyage !== 'undefined' && voyage)) { toast(__t('Pas maintenant !'), '#ff9a8b'); return; }
     if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { toast(__t('🌪️ Impossible de décoller dans la tornade !'), '#ff9a8b'); return; }
     saveRet(); BAL.alt = PAD_TOP + 3; BAL.t = 0;
@@ -24004,7 +24004,7 @@ function startGame(user, save) {
       let h = __tt`<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de l’archipel. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : __t('Maj')} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
       if (worldId === 'explo3_ciel') h += __t('<div class="item"><b>Atterrir</b><small>Descends sur une île pour y aller (il faut le bon niveau), descends sur la plateforme du centre pour revenir d’où tu viens, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>');
       else if (W && (attrHere() || W.baseIsle)) h += __t('<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>');
-      else h += __t('<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port.</small></div>');
+      else h += __t('<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ et ta Base, près du port.</small></div>');
       return h;
     }
   };
@@ -24135,14 +24135,14 @@ function startGame(user, save) {
 
   ACT_INFO['/miroir'] = ['aventure', __t('🪞 Monde miroir'), __t('Un miroir magique (sur ta Base et sur l’Île de départ) t’emmène dans une copie de ta Base, aux couleurs inversées et en pleine nuit. Monstres plus forts, mais plus d’or, et 4 coffres rares par jour.')];
   ACT_INFO['/voyagetemps'] = ['aventure', __t('⏳ Voyage dans le temps'), __t('Le vieux portail de l’Île de départ t’emmène 1000 ans en arrière : château, chevaliers, quête en 5 étapes et Dragon ancien. Premier voyage 20 000 $, ensuite gratuit.')];
-  ACT_INFO['/montgolfiere'] = ['aventure', __t('🎈 Montgolfière'), __t('Monte dans la montgolfière (Île de départ, autres îles principales et Base) et vole doucement au-dessus de l’archipel. Descends sur une île pour y aller, et attrape les coffres cachés dans les nuages (nouveaux chaque jour).')];
-  ACT_INFO['/grottes'] = ['aventure', __t('🔦 Grottes obscures'), __t('Une entrée de grotte sur l’Île de départ et sur chaque autre île principale. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.')];
+  ACT_INFO['/montgolfiere'] = ['aventure', __t('🎈 Montgolfière'), __t('Monte dans la montgolfière (Île de départ et Base) et vole doucement au-dessus de l’archipel. Descends sur une île pour y aller, et attrape les coffres cachés dans les nuages (nouveaux chaque jour).')];
+  ACT_INFO['/grottes'] = ['aventure', __t('🔦 Grottes obscures'), __t('Une entrée de grotte sur l’Île de départ. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.')];
   ACTIVITIES.push([__t('🪞 Monde miroir'), '/miroir'], [__t('⏳ Voyage dans le temps'), '/voyagetemps'], [__t('🎈 Montgolfière'), '/montgolfiere'], [__t('🔦 Grottes obscures'), '/grottes']);
   HELP_EXTRA.push(
     __t('<div class="item"><b>🪞 Monde miroir</b><small>Touche le miroir magique sur ta Base ou sur l’Île de départ (ou tape /miroir). Tu arrives dans une copie de ta Base : couleurs inversées, nuit éternelle. Les monstres du miroir sont 50 % plus forts mais donnent 2 fois plus d’or. 4 coffres rares à trouver, une fois par jour chacun. Pour revenir, reprends le miroir près du port.</small></div>'),
     __t('<div class="item"><b>⏳ Voyage dans le temps</b><small>Sur l’Île de départ, touche le vieux portail de pierre (ou /voyagetemps). Le premier voyage coûte 20 000 $ (on te demande de confirmer), ensuite c’est gratuit. Il y a 1000 ans : château, village de bois, chevaliers, monstres anciens plus forts. Parle aux habitants pour suivre la quête en 5 étapes et bats le Dragon ancien. Récompense : l’Épée du roi Arthème et l’armure du chevalier ancien, uniques ! Retour par le portail au sud.</small></div>'),
-    __t('<div class="item"><b>🎈 Montgolfière</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pose-toi sur une île pour y aller (il faut le bon niveau), ou sur la plateforme du centre pour revenir d’où tu viens.</small></div>'),
-    __t('<div class="item"><b>🔦 Grottes obscures</b><small>L’Île de départ et chaque autre île principale ont une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>')
+    __t('<div class="item"><b>🎈 Montgolfière</b><small>Sur l’Île de départ et ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pose-toi sur une île pour y aller (il faut le bon niveau), ou sur la plateforme du centre pour revenir d’où tu viens.</small></div>'),
+    __t('<div class="item"><b>🔦 Grottes obscures</b><small>L’Île de départ a une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>')
   );
   AIDE_EXTRA.push(
     __t('🪞 Monde miroir (/miroir) : ta Base à l’envers, la nuit, monstres plus forts et 4 coffres rares par jour'),
@@ -24158,7 +24158,7 @@ function startGame(user, save) {
     [__t('Montgolfière : coffres remplis + décoller (test)'), '/montgolfiereok', true],
     [__t('Grottes : aller à un minerai (test)'), '/grottesok', true]
   );
-  TUTO_EXTRA.push({t: __t('🎈 Montgolfière et grottes'), d: __t('Près du port de l’Île de départ et des autres îles principales, une montgolfière t’attend pour voler jusqu’aux autres îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !')});
+  TUTO_EXTRA.push({t: __t('🎈 Montgolfière et grottes'), d: __t('Près du port de l’Île de départ, une montgolfière t’attend pour voler jusqu’aux autres îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !')});
   ACH.push(
     {id: 'explo3_temps', name: __t('Voyageur du temps'), what: __t('étapes de la quête d’il y a 1000 ans'), t: [1, 3, 5], title: __t('Héros d’autrefois'), get: () => (S && S.explo3 && S.explo3.tq ? S.explo3.tq.q || 0 : 0)},
     {id: 'explo3_coffres', name: __t('Chasseur de coffres'), what: __t('coffres du miroir et des nuages'), t: [1, 15, 60], title: __t('Pilleur de nuages'), get: () => (S && S.explo3 ? ((S.explo3.mir && S.explo3.mir.n) || 0) + ((S.explo3.bal && S.explo3.bal.n) || 0) : 0)}
@@ -27068,7 +27068,7 @@ function startGame(user, save) {
   PANELS.metiers_livraisons = {
     title: () => __t('📦 Livraisons'),
     html: () => {
-      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = attrHere(here);
+      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = attrHere(here) || !!(WORLDS[here] && WORLDS[here].hub && attrIsle(here) === here); /* 2.197 : le postier reste sur chaque île principale (livraisons) */
       let h = item(__tt`Livraisons aujourd’hui : ${L.n} / ${LIV_DAY} · ${fmt(L.total)} colis livré(s)`, __t('Sur l’Île de départ et les autres îles principales, le postier te confie des colis à apporter sur une autre de ces îles avant la fin du temps. Plus l’île est loin, plus ça rapporte ! Va voir le postier de l’île d’arrivée pour livrer.'));
       if (L.active.length) h += __t('<b>Tes colis</b><div class="bgrid">') + L.active.map((a, i) => __tt`<div class="item"><b>📦 ${esc(a.what)} pour ${esc(a.who2)}</b><small>À livrer sur : ${esc(wName(a.to))} · encore ${mins(a.until - now)} · ${fmt(a.gold)} $</small>${a.to === here || (IS_ADMIN && S.cheats) ? btn('metiers_liv_give', __t('Livrer'), ` data-k="${i}"`, 'green') : ''}</div>`).join('') + '</div>';
       if (!onHub) h += item(__t('📍 Va voir le postier'), __t('Le postier t’attend sur l’Île de départ et sur chaque autre île principale.'));
@@ -27097,7 +27097,7 @@ function startGame(user, save) {
     try {
       const Wd = WORLDS[id]; if (!S || !Wd) return;
       if (Wd.baseIsle && !(typeof MP !== 'undefined' && MP.visit)) { rucheAccrue(); buildHives(); buildShop(); }
-      if (attrHere(id)) {
+      if (attrHere(id) || (Wd.hub && attrIsle(id) === id)) {
         const rand = rng(strHash(id + ':postier') || 17), p = (Wd.depart && depSpot('postier')) || freeSpot(rand, 7, Math.max(9, R - 8), [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}]);
         makeNPC(p.x, p.z, {skin: 0xf2c49b, shirt: 0xffc933, pants: 0x2f5fa8, hair: 0x5a3a22, hat: 0x2f5fa8}, __t('📦 Postier'), () => openPanel('metiers_livraisons'), __t('Prendre ou livrer un colis'));
       }
@@ -28445,7 +28445,7 @@ function startGame(user, save) {
      ========================================================= */
   PANELS.minijeux2 = {title: () => __t('🎮 Salle de jeux'), html: () => {
     const D = M();
-    let h = __tt`<small>Le <b>Maître des jeux</b> t’attend sur l’Île de départ et les autres îles principales. Chaque jeu garde ton <b>record</b>, et tu gagnes de l’argent selon ton score pendant <b>${CAP} parties par jeu et par jour</b>.</small><div class="bgrid">`;
+    let h = __tt`<small>Le <b>Maître des jeux</b> t’attend sur l’Île de départ. Chaque jeu garde ton <b>record</b>, et tu gagnes de l’argent selon ton score pendant <b>${CAP} parties par jeu et par jour</b>.</small><div class="bgrid">`;
     Object.entries(GAMES).forEach(([id, g]) => {
       const left = CAP - (D.paid[id] | 0);
       h += __tt`<div class="item"><b>${g.name}</b><small>${g.how}</small><small>🏆 Record : <b>${fmtScore(g, D.best[id])}</b> · 💰 récompenses aujourd’hui : ${Math.max(0, left)} / ${CAP}</small><button class="btn green" style="align-self:flex-start" data-act="minijeux2_go" data-k="${id}">Jouer</button></div>`;
@@ -28475,19 +28475,19 @@ function startGame(user, save) {
   ACH.push({id: 'mj2_golf', name: __t('Golfeur d’Arcane'), what: __t('parcours de golf finis au par ou mieux'), t: [1, 5, 25], title: __t('As du green'), get: () => (S && S.minijeux2 && S.minijeux2.golfPar) | 0});
 
   /* ---------- aide, activités, commandes, tutoriel ---------- */
-  HELP_EXTRA.push(__t('<div class="item"><b>🎮 Salle de jeux</b><small>Parle au Maître des jeux sur l’Île de départ ou une autre île principale (ou tape /salledejeux) : golf, bowling de slimes, puzzle de cristaux, memory des monstres, tir à l’arc, jeu de rythme, dames contre le Vieux Sage et luge sur la glace. Chaque jeu garde ton record et rapporte de l’argent selon ton score, 3 fois par jeu et par jour. Ça marche à la souris, au clavier et au doigt.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🎮 Salle de jeux</b><small>Parle au Maître des jeux sur l’Île de départ (ou tape /salledejeux) : golf, bowling de slimes, puzzle de cristaux, memory des monstres, tir à l’arc, jeu de rythme, dames contre le Vieux Sage et luge sur la glace. Chaque jeu garde ton record et rapporte de l’argent selon ton score, 3 fois par jeu et par jour. Ça marche à la souris, au clavier et au doigt.</small></div>'));
   AIDE_EXTRA.push(__t('🎮 Salle de jeux (/salledejeux) : 8 mini-jeux avec records et récompenses du jour'));
   Object.values(GAMES).forEach(g => AIDE_EXTRA.push(`${g.name} (${g.cmd}) : ${g.how}`));
   ACTIVITIES.push([__t('🎮 Salle de jeux'), '/salledejeux']);
   Object.values(GAMES).forEach(g => ACTIVITIES.push([g.name, g.cmd]));
   if (typeof ACT_INFO !== 'undefined') {
-    ACT_INFO['/salledejeux'] = ['jeux', __t('🎮 Salle de jeux'), __t('Le Maître des jeux de l’Île de départ et des autres îles principales propose 8 mini-jeux. Bats tes records et gagne de l’argent, 3 parties récompensées par jeu et par jour.')];
+    ACT_INFO['/salledejeux'] = ['jeux', __t('🎮 Salle de jeux'), __t('Le Maître des jeux de l’Île de départ propose 8 mini-jeux. Bats tes records et gagne de l’argent, 3 parties récompensées par jeu et par jour.')];
     Object.values(GAMES).forEach(g => { ACT_INFO[g.cmd] = ['jeux', g.name, g.how]; });
   }
   CMD_EXTRA.push([__t('Salle de jeux (8 mini-jeux)'), '/salledejeux', false]);
   Object.values(GAMES).forEach(g => CMD_EXTRA.push([g.name, g.cmd, false]));
   CMD_EXTRA.push([__t('Salle de jeux : remettre les récompenses du jour'), '/jeuxreset', true], [__t('Salle de jeux : effacer les records'), '/jeuxrecords', true]);
-  TUTO_EXTRA.push({t: __t('🎮 Salle de jeux'), d: __t('Sur l’Île de départ et les autres îles principales, le Maître des jeux propose 8 mini-jeux : golf, bowling, cristaux, memory, tir à l’arc, rythme, dames et luge. Tape /salledejeux pour les voir.')});
+  TUTO_EXTRA.push({t: __t('🎮 Salle de jeux'), d: __t('Sur l’Île de départ, le Maître des jeux propose 8 mini-jeux : golf, bowling, cristaux, memory, tir à l’arc, rythme, dames et luge. Tape /salledejeux pour les voir.')});
 })();
 
 </script>
@@ -28987,8 +28987,8 @@ function startGame(user, save) {
       + '<div style="position:absolute;top:-4px;left:calc(' + pct + '% - 4px);width:8px;height:26px;border-radius:4px;background:#fff;border:2px solid #222"></div></div>'
       + __t('<div class="row" style="justify-content:space-between"><small>🔴 Bandit −100</small><small>⚪ 0</small><small>Héros +100 💙</small></div>')
       + __t('<small>Pendant ton exploration, des habitants avec un <b>❗</b> ont besoin de toi (') + (k.n || 0) + '/' + ENC_MAX + __t(' rencontres aujourd’hui). Choisis : aider (karma +) ou en profiter (karma −). Tu peux toujours changer de camp !</small></div>');
-    h += __t('<div class="item" style="border-left:4px solid #2f7fd9"><b>💙 Côté héros (karma 30+)</b><small>Les gardes te saluent, la <b>⭐ Boutique des héros</b> (sur l’Île de départ et les autres îles principales) te vend des potions et des objets qui brillent, et tu gagnes des titres bleus.</small></div>');
-    h += __t('<div class="item" style="border-left:4px solid #c0392b"><b>🔴 Côté bandit (karma −30 ou moins)</b><small>Le <b>marchand de l’ombre</b> se cache dans une tente sombre au bord de l’Île de départ et des autres îles principales. Tu peux <b>faire les poches</b> des habitants (toutes les 3 minutes)… mais parfois les <b>gardes te poursuivent</b> !</small>')
+    h += __t('<div class="item" style="border-left:4px solid #2f7fd9"><b>💙 Côté héros (karma 30+)</b><small>Les gardes te saluent, la <b>⭐ Boutique des héros</b> (sur l’Île de départ) te vend des potions et des objets qui brillent, et tu gagnes des titres bleus.</small></div>');
+    h += __t('<div class="item" style="border-left:4px solid #c0392b"><b>🔴 Côté bandit (karma −30 ou moins)</b><small>Le <b>marchand de l’ombre</b> se cache dans une tente sombre au bord de l’Île de départ. Tu peux <b>faire les poches</b> des habitants (toutes les 3 minutes)… mais parfois les <b>gardes te poursuivent</b> !</small>')
       + (s === 'bandit' ? __t('<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn red" data-act="karma_poche">🤫 Faire les poches (habitant tout près)</button><button class="btn alt" data-act="karma_smoke" ') + ((k.smoke || 0) > 0 ? '' : 'disabled') + __t('>💨 Bombe fumigène (') + (k.smoke || 0) + ')</button></div>' : '') + '</div>';
     const own = Object.keys(COS).filter(id => k.items[id]);
     if (own.length) h += __t('<div class="item"><b>✨ Tes objets qui brillent</b><div class="row" style="gap:6px;flex-wrap:wrap">') + own.map(id => '<button class="btn ' + (k.wear[id] ? '' : 'alt') + '" style="padding:4px 10px" data-act="karma_wear" data-k="' + id + '">' + COS[id] + (k.wear[id] ? ' ✔' : '') + '</button>').join('') + '</div></div>';
@@ -29065,7 +29065,7 @@ function startGame(user, save) {
   ACT_INFO['/enquete'] = ['aventure', __t('🕵️ Enquête du détective'), __t('Chaque jour, un objet est volé sur l’Île de départ. Questionne 5 habitants, trouve 3 indices, puis accuse le bon coupable pour gagner de l’argent et des titres de détective.')];
   ACT_INFO['/karma'] = ['aventure', __t('⚖️ Gentil ou bandit'), __t('Aide (ou embête) les habitants marqués d’un ❗ pendant tes explorations. Héros : boutique et saluts des gardes. Bandit : marchand de l’ombre et vols… mais gare aux gardes !')];
   HELP_EXTRA.push(__t('<div class="item"><b>🕵️ Enquête du détective (/enquete)</b><small>Sur l’Île de départ, l’Inspecteur Loupe te confie une affaire chaque jour (un objet volé). Questionne les 5 habitants (ils te disent leurs bottes ou sandales, la couleur de leurs habits, leurs cheveux et la poussière qu’ils laissent), trouve les 3 indices 🔍 qui brillent sur l’île, puis accuse le coupable. Bonne réponse : de l’argent, de l’expérience et des titres (Apprenti détective, Détective, Grand détective). Mauvaise réponse : l’affaire est ratée jusqu’à demain.</small></div>'));
-  HELP_EXTRA.push(__t('<div class="item"><b>⚖️ Gentil ou bandit (/karma)</b><small>Ton karma va de −100 (bandit) à +100 (héros). Quelques fois par jour, un habitant avec un ❗ apparaît pendant ton exploration (bourse perdue, marchand en panne, chat perdu…) : aide-le (karma +) ou profite de lui (karma −, plus d’argent). Héros (30+) : les gardes te saluent, Boutique des héros (potions, objets qui brillent), titres bleus. Bandit (−30 ou moins) : marchand de l’ombre caché au bord de l’Île de départ et des autres îles principales, faire les poches (/poches, toutes les 3 minutes), titres rouges… mais des gardes te poursuivent parfois (jamais sur l’Île de départ, où rien ne fait mal) ! Tu peux changer de camp quand tu veux.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>⚖️ Gentil ou bandit (/karma)</b><small>Ton karma va de −100 (bandit) à +100 (héros). Quelques fois par jour, un habitant avec un ❗ apparaît pendant ton exploration (bourse perdue, marchand en panne, chat perdu…) : aide-le (karma +) ou profite de lui (karma −, plus d’argent). Héros (30+) : les gardes te saluent, Boutique des héros (potions, objets qui brillent), titres bleus. Bandit (−30 ou moins) : marchand de l’ombre caché au bord de l’Île de départ, faire les poches (/poches, toutes les 3 minutes), titres rouges… mais des gardes te poursuivent parfois (jamais sur l’Île de départ, où rien ne fait mal) ! Tu peux changer de camp quand tu veux.</small></div>'));
   AIDE_EXTRA.push(__t('🕵️ Enquête (/enquete) : trouve le voleur du jour sur l’Île de départ avec 3 indices'));
   AIDE_EXTRA.push(__t('⚖️ Gentil ou bandit (/karma, /poches) : tes choix font de toi un héros ou un bandit'));
   ACTIVITIES.push([__t('🕵️ Enquête du détective'), '/enquete'], [__t('⚖️ Gentil ou bandit'), '/karma']);
@@ -30933,9 +30933,9 @@ function startGame(user, save) {
   });
   HOOK.start.push(() => { R0.on = false; hud(); });
 
-  /* ---------- le PNJ, dans chaque ville d’univers ---------- */
+  /* ---------- le PNJ, sur l’Île de départ ---------- */
   HOOK.world.push(id => {
-    if (!W || !W.hub || W.interior) return;
+    if (!W || !W.depart || W.interior) return; /* 2.197 : seulement sur l’Île de départ */
     const p = freeSpot(rng(strHash('b006:' + id) % 2147483000 + 3), 6, Math.max(8, R - 5), [{x: 0, z: 0, r: 5}, {x: 0, z: R - 4, r: 6}]);
     makeNPC(p.x, p.z, {skin: 0xd9a77a, shirt: 0x6b4a2e, pants: 0x3a3022, hair: 0x2a1a10, hat: 0x3f6b3a}, '🏹 ' + NAME, () => openPanel('b006_rival'), __t('Parler au chasseur rival (touche E)'));
   });
@@ -30960,7 +30960,7 @@ function startGame(user, save) {
   CMDS['/rivalok'] = () => { if (!adm()) return; if (!R0.on) { ST().next = 0; start(); } R0.me = R0.him + 1; R0.t = 0.01; log(__t('Admin : défi du rival gagné.'), '#c9bfff'); };
   CMDS['/rivalvite'] = () => { if (!adm()) return; ST().next = 0; persist(); log(__t('Admin : Rok est de nouveau prêt.'), '#c9bfff'); };
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🏹 Rival chasseur (/rival)</b><small>Rok le Chasseur t’attend dans les villes. Défi : battre plus de monstres que lui en 2 minutes. Gagne pour une récompense ; il devient plus rapide à chaque victoire. Un défi toutes les 5 minutes.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🏹 Rival chasseur (/rival)</b><small>Rok le Chasseur t’attend sur l’Île de départ. Défi : battre plus de monstres que lui en 2 minutes. Gagne pour une récompense ; il devient plus rapide à chaque victoire. Un défi toutes les 5 minutes.</small></div>'));
   AIDE_EXTRA.push(__t('🏹 Rival chasseur (/rival) : bats plus de monstres que Rok en 2 minutes'));
   ACT_INFO['/rival'] = ['combat', __t('🏹 Rival chasseur'), __t('Rok te défie : qui bat le plus de monstres en 2 minutes ? Gagne pour de l’argent et de l’expérience.')];
   ACTIVITIES.push([__t('🏹 Rival chasseur'), '/rival']);

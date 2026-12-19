@@ -604,7 +604,7 @@
   HOOK.speed.push(() => (worldId === 'explo3_ciel' ? 0.55 : 1));
   function balBoard() {
     if (worldId === 'explo3_ciel') { openPanel('explo3_bal'); return; }
-    if (!W || !(attrHere() || W.baseIsle)) { toast('🎈 La montgolfière t’attend sur l’Île de départ, les autres îles principales et ta Base, près du port.', '#9fdcff'); return; }
+    if (!W || !(attrHere() || W.baseIsle)) { toast('🎈 La montgolfière t’attend sur l’Île de départ et ta Base, près du port.', '#9fdcff'); return; }
     if (player.dying || (typeof voyage !== 'undefined' && voyage)) { toast('Pas maintenant !', '#ff9a8b'); return; }
     if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { toast('🌪️ Impossible de décoller dans la tornade !', '#ff9a8b'); return; }
     saveRet(); BAL.alt = PAD_TOP + 3; BAL.t = 0;
@@ -618,7 +618,7 @@
       let h = `<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de l’archipel. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : 'Maj'} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
       if (worldId === 'explo3_ciel') h += '<div class="item"><b>Atterrir</b><small>Descends sur une île pour y aller (il faut le bon niveau), descends sur la plateforme du centre pour revenir d’où tu viens, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>';
       else if (W && (attrHere() || W.baseIsle)) h += '<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>';
-      else h += '<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port.</small></div>';
+      else h += '<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ et ta Base, près du port.</small></div>';
       return h;
     }
   };
@@ -749,14 +749,14 @@
 
   ACT_INFO['/miroir'] = ['aventure', '🪞 Monde miroir', 'Un miroir magique (sur ta Base et sur l’Île de départ) t’emmène dans une copie de ta Base, aux couleurs inversées et en pleine nuit. Monstres plus forts, mais plus d’or, et 4 coffres rares par jour.'];
   ACT_INFO['/voyagetemps'] = ['aventure', '⏳ Voyage dans le temps', 'Le vieux portail de l’Île de départ t’emmène 1000 ans en arrière : château, chevaliers, quête en 5 étapes et Dragon ancien. Premier voyage 20 000 $, ensuite gratuit.'];
-  ACT_INFO['/montgolfiere'] = ['aventure', '🎈 Montgolfière', 'Monte dans la montgolfière (Île de départ, autres îles principales et Base) et vole doucement au-dessus de l’archipel. Descends sur une île pour y aller, et attrape les coffres cachés dans les nuages (nouveaux chaque jour).'];
-  ACT_INFO['/grottes'] = ['aventure', '🔦 Grottes obscures', 'Une entrée de grotte sur l’Île de départ et sur chaque autre île principale. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.'];
+  ACT_INFO['/montgolfiere'] = ['aventure', '🎈 Montgolfière', 'Monte dans la montgolfière (Île de départ et Base) et vole doucement au-dessus de l’archipel. Descends sur une île pour y aller, et attrape les coffres cachés dans les nuages (nouveaux chaque jour).'];
+  ACT_INFO['/grottes'] = ['aventure', '🔦 Grottes obscures', 'Une entrée de grotte sur l’Île de départ. Dans le noir, ta torche t’éclaire : mine les minerais lumineux (×1,5) et bats les chauves-souris.'];
   ACTIVITIES.push(['🪞 Monde miroir', '/miroir'], ['⏳ Voyage dans le temps', '/voyagetemps'], ['🎈 Montgolfière', '/montgolfiere'], ['🔦 Grottes obscures', '/grottes']);
   HELP_EXTRA.push(
     '<div class="item"><b>🪞 Monde miroir</b><small>Touche le miroir magique sur ta Base ou sur l’Île de départ (ou tape /miroir). Tu arrives dans une copie de ta Base : couleurs inversées, nuit éternelle. Les monstres du miroir sont 50 % plus forts mais donnent 2 fois plus d’or. 4 coffres rares à trouver, une fois par jour chacun. Pour revenir, reprends le miroir près du port.</small></div>',
     '<div class="item"><b>⏳ Voyage dans le temps</b><small>Sur l’Île de départ, touche le vieux portail de pierre (ou /voyagetemps). Le premier voyage coûte 20 000 $ (on te demande de confirmer), ensuite c’est gratuit. Il y a 1000 ans : château, village de bois, chevaliers, monstres anciens plus forts. Parle aux habitants pour suivre la quête en 5 étapes et bats le Dragon ancien. Récompense : l’Épée du roi Arthème et l’armure du chevalier ancien, uniques ! Retour par le portail au sud.</small></div>',
-    '<div class="item"><b>🎈 Montgolfière</b><small>Sur l’Île de départ, les autres îles principales et ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pose-toi sur une île pour y aller (il faut le bon niveau), ou sur la plateforme du centre pour revenir d’où tu viens.</small></div>',
-    '<div class="item"><b>🔦 Grottes obscures</b><small>L’Île de départ et chaque autre île principale ont une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>'
+    '<div class="item"><b>🎈 Montgolfière</b><small>Sur l’Île de départ et ta Base, près du port, monte dans la montgolfière (gratuit). Elle vole doucement : dirige-toi, monte avec Maj (▲) et descends avec Alt (▼). Touche les coffres posés sur les nuages (de nouveaux chaque jour). Pose-toi sur une île pour y aller (il faut le bon niveau), ou sur la plateforme du centre pour revenir d’où tu viens.</small></div>',
+    '<div class="item"><b>🔦 Grottes obscures</b><small>L’Île de départ a une entrée de grotte (ou /grottes). Il fait tout noir : ta torche éclaire autour de toi. Mine les minerais qui brillent (ils en donnent 1,5 fois plus) et attention aux chauves-souris ! Ressors par la sortie, au sud.</small></div>'
   );
   AIDE_EXTRA.push(
     '🪞 Monde miroir (/miroir) : ta Base à l’envers, la nuit, monstres plus forts et 4 coffres rares par jour',
@@ -772,7 +772,7 @@
     ['Montgolfière : coffres remplis + décoller (test)', '/montgolfiereok', true],
     ['Grottes : aller à un minerai (test)', '/grottesok', true]
   );
-  TUTO_EXTRA.push({t: '🎈 Montgolfière et grottes', d: 'Près du port de l’Île de départ et des autres îles principales, une montgolfière t’attend pour voler jusqu’aux autres îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !'});
+  TUTO_EXTRA.push({t: '🎈 Montgolfière et grottes', d: 'Près du port de l’Île de départ, une montgolfière t’attend pour voler jusqu’aux autres îles et attraper des coffres dans les nuages. Et cherche l’entrée des grottes obscures : ta torche t’y éclairera !'});
   ACH.push(
     {id: 'explo3_temps', name: 'Voyageur du temps', what: 'étapes de la quête d’il y a 1000 ans', t: [1, 3, 5], title: 'Héros d’autrefois', get: () => (S && S.explo3 && S.explo3.tq ? S.explo3.tq.q || 0 : 0)},
     {id: 'explo3_coffres', name: 'Chasseur de coffres', what: 'coffres du miroir et des nuages', t: [1, 15, 60], title: 'Pilleur de nuages', get: () => (S && S.explo3 ? ((S.explo3.mir && S.explo3.mir.n) || 0) + ((S.explo3.bal && S.explo3.bal.n) || 0) : 0)}

@@ -295,7 +295,7 @@
     html: () => {
       const f = feteCur(), c = C();
       let h = `<small>Calendrier (heure de Paris) : 🎃 Halloween du 15 octobre au 5 novembre · 🎄 Noël du 1er décembre au 6 janvier · 🏮 Nouvel An lunaire du 25 janvier au 15 février · 🐣 Pâques du 20 mars au 25 avril · 🏖️ Fête de l’été du 21 juin au 15 juillet.</small>`;
-      if (!f) return h + `<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur l’Île de départ et les autres îles principales, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
+      if (!f) return h + `<div class="item"><b>Pas de fête en ce moment</b><small>Reviens pendant une fête : décorations sur l’Île de départ, monstres déguisés qui donnent des jetons, et une boutique spéciale.</small></div>` + titlesHtml();
       const F = FETES[f], tk = c.tok[f] || 0;
       h += `<div class="item"><b>${F.ico} C’est ${F.name} !</b><small>Sur les îles principales, un monstre sur dix est déguisé (« ${F.mobIco} ${F.mob} ») : bats-le pour gagner des ${F.tok} ${F.tokIco}. Échange-les auprès de ${F.npc}.</small><b>Tu as ${tk} ${F.tok} ${F.tokIco}</b></div><div class="bgrid">`;
       FSHOP.forEach(it => { const owned = it.once && c.feteTitle[f]; h += `<div class="item" style="gap:4px;padding:8px"><b>${esc(it.id === 'titre' ? `Titre « ${F.title} »` : it.name)}</b><small>${it.cost} ${F.tok} ${F.tokIco}</small>${owned ? '<small>✓ Déjà gagné</small>' : `<button class="btn ${tk >= it.cost ? 'green' : 'alt'}" data-act="collection_fbuy" data-k="${it.id}">Échanger</button>`}</div>`; });
@@ -537,7 +537,7 @@
   HOOK.kill.push(e => feteKill(e));
   HOOK.start.push(() => {
     const f = feteCur(); if (!f) return; const F = FETES[f];
-    setTimeout(() => toast(`${F.ico} C’est ${F.name} ! Décorations sur l’Île de départ et les autres îles principales, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
+    setTimeout(() => toast(`${F.ico} C’est ${F.name} ! Décorations sur l’Île de départ, monstres déguisés et ${F.tok} ${F.tokIco} à échanger (/fete)`, '#ffd84a'), 2500);
   });
 
   /* =========================================================
@@ -547,7 +547,7 @@
     '<div class="item"><b>🃏 Cartes à collectionner</b><small>/album ou la Marchande de cartes de l’Île du Commerce : un paquet de 5 cartes de monstres coûte 1 500 $. 60 cartes (commune, rare, épique, légendaire). Une rareté ou un univers complet rapporte de l’argent, l’album entier 100 000 $ et un titre. Les doubles se vendent 200 $, ou s’envoient à un ami avec le courrier (/courrier) quand il le permet.</small></div>',
     '<div class="item"><b>🏆 Trophées de la maison</b><small>Titan, Dragon Ancien, mini-boss, boss géants, étages de la Tour, trésors des cartes : chaque grand exploit pose un trophée sur l’étagère du salon de ta maison. Liste avec /trophees (et tes succès avec /succes).</small></div>',
     '<div class="item"><b>🏛️ Musée d’Arcane</b><small>Sur l’Île de départ, parle au Conservateur (/musee). 4 ailes : poissons rares, minerais (10 de chaque), œufs de 5 univers et trésors (monture dorée, compagnon doré, Lame du Titan…). Un don quitte ton inventaire. Chaque aile complète : 20 000 $ et un titre.</small></div>',
-    '<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur l’Île de départ et les autres îles principales, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>',
+    '<div class="item"><b>🎉 Fêtes de saison</b><small>Halloween, Noël, Nouvel An lunaire, Pâques et Fête de l’été (vraies dates). Pendant une fête : décorations sur l’Île de départ, un monstre sur dix déguisé qui donne des jetons, et un PNJ qui les échange contre de l’argent, des potions, des œufs et un titre (/fete).</small></div>',
     '<div class="item"><b>🐾 Combats de compagnons</b><small>/combatcompagnon : ton compagnon contre celui d’un dresseur, tour par tour : attaque, spéciale (×2, puis 1 tour de recharge), défense (le prochain coup fait moitié moins mal) et soin (+30 %, 2 fois). Victoire : 1 000 $ + 100 $ par niveau (10 fois par jour) et de l’expérience.</small></div>',
     '<div class="item"><b>📜 Quiz du Sage</b><small>/quiz : 5 questions par jour sur le jeu. Chaque bonne réponse rapporte 500 $ + 20 $ par niveau, et un sans-faute donne un gros bonus.</small></div>'
   );

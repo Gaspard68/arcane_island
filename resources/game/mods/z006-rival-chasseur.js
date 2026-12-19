@@ -66,9 +66,9 @@
   });
   HOOK.start.push(() => { R0.on = false; hud(); });
 
-  /* ---------- le PNJ, dans chaque ville d’univers ---------- */
+  /* ---------- le PNJ, sur l’Île de départ ---------- */
   HOOK.world.push(id => {
-    if (!W || !W.hub || W.interior) return;
+    if (!W || !W.depart || W.interior) return; /* 2.197 : seulement sur l’Île de départ */
     const p = freeSpot(rng(strHash('b006:' + id) % 2147483000 + 3), 6, Math.max(8, R - 5), [{x: 0, z: 0, r: 5}, {x: 0, z: R - 4, r: 6}]);
     makeNPC(p.x, p.z, {skin: 0xd9a77a, shirt: 0x6b4a2e, pants: 0x3a3022, hair: 0x2a1a10, hat: 0x3f6b3a}, '🏹 ' + NAME, () => openPanel('b006_rival'), 'Parler au chasseur rival (touche E)');
   });
@@ -93,7 +93,7 @@
   CMDS['/rivalok'] = () => { if (!adm()) return; if (!R0.on) { ST().next = 0; start(); } R0.me = R0.him + 1; R0.t = 0.01; log('Admin : défi du rival gagné.', '#c9bfff'); };
   CMDS['/rivalvite'] = () => { if (!adm()) return; ST().next = 0; persist(); log('Admin : Rok est de nouveau prêt.', '#c9bfff'); };
 
-  HELP_EXTRA.push('<div class="item"><b>🏹 Rival chasseur (/rival)</b><small>Rok le Chasseur t’attend dans les villes. Défi : battre plus de monstres que lui en 2 minutes. Gagne pour une récompense ; il devient plus rapide à chaque victoire. Un défi toutes les 5 minutes.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🏹 Rival chasseur (/rival)</b><small>Rok le Chasseur t’attend sur l’Île de départ. Défi : battre plus de monstres que lui en 2 minutes. Gagne pour une récompense ; il devient plus rapide à chaque victoire. Un défi toutes les 5 minutes.</small></div>');
   AIDE_EXTRA.push('🏹 Rival chasseur (/rival) : bats plus de monstres que Rok en 2 minutes');
   ACT_INFO['/rival'] = ['combat', '🏹 Rival chasseur', 'Rok te défie : qui bat le plus de monstres en 2 minutes ? Gagne pour de l’argent et de l’expérience.'];
   ACTIVITIES.push(['🏹 Rival chasseur', '/rival']);

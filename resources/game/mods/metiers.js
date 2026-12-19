@@ -366,7 +366,7 @@
   PANELS.metiers_livraisons = {
     title: () => '📦 Livraisons',
     html: () => {
-      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = attrHere(here);
+      livExpire(); const L = livReset(), now = srvNow(), here = worldId, onHub = attrHere(here) || !!(WORLDS[here] && WORLDS[here].hub && attrIsle(here) === here); /* 2.197 : le postier reste sur chaque île principale (livraisons) */
       let h = item(`Livraisons aujourd’hui : ${L.n} / ${LIV_DAY} · ${fmt(L.total)} colis livré(s)`, 'Sur l’Île de départ et les autres îles principales, le postier te confie des colis à apporter sur une autre de ces îles avant la fin du temps. Plus l’île est loin, plus ça rapporte ! Va voir le postier de l’île d’arrivée pour livrer.');
       if (L.active.length) h += '<b>Tes colis</b><div class="bgrid">' + L.active.map((a, i) => `<div class="item"><b>📦 ${esc(a.what)} pour ${esc(a.who2)}</b><small>À livrer sur : ${esc(wName(a.to))} · encore ${mins(a.until - now)} · ${fmt(a.gold)} $</small>${a.to === here || (IS_ADMIN && S.cheats) ? btn('metiers_liv_give', 'Livrer', ` data-k="${i}"`, 'green') : ''}</div>`).join('') + '</div>';
       if (!onHub) h += item('📍 Va voir le postier', 'Le postier t’attend sur l’Île de départ et sur chaque autre île principale.');
@@ -395,7 +395,7 @@
     try {
       const Wd = WORLDS[id]; if (!S || !Wd) return;
       if (Wd.baseIsle && !(typeof MP !== 'undefined' && MP.visit)) { rucheAccrue(); buildHives(); buildShop(); }
-      if (attrHere(id)) {
+      if (attrHere(id) || (Wd.hub && attrIsle(id) === id)) {
         const rand = rng(strHash(id + ':postier') || 17), p = (Wd.depart && depSpot('postier')) || freeSpot(rand, 7, Math.max(9, R - 8), [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 6}]);
         makeNPC(p.x, p.z, {skin: 0xf2c49b, shirt: 0xffc933, pants: 0x2f5fa8, hair: 0x5a3a22, hat: 0x2f5fa8}, '📦 Postier', () => openPanel('metiers_livraisons'), 'Prendre ou livrer un colis');
       }

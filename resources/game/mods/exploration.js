@@ -449,7 +449,7 @@
     '<div class="item"><b>🏴‍☠️ Épaves sous-marines</b><small>Dans chaque monde avec la mer, un vieux bateau a coulé au fond. Plonge (Option/Alt ou ▼), trouve l’épave et ouvre son coffre (E) : beaucoup d’argent, un poisson rare, parfois un œuf. Un coffre par monde et par jour.</small></div>',
     '<div class="item"><b>🏛️ Temple des Énigmes</b><small>Va au temple (bateau ou /temple). Lis les runes sur le mur et marche sur les grandes dalles ☀️🌙⭐🔥 dans le bon ordre. Ensuite, règle les 3 leviers comme les symboles au-dessus de la porte dorée. Le coffre t’attend derrière ! Une nouvelle énigme chaque jour.</small></div>',
     '<div class="item"><b>🧭 Flèche de quête</b><small>Une flèche dorée au-dessus de ta tête montre ton objectif : le X de ta carte au trésor, ou le monstre le plus proche de tes quêtes. /fleche pour la cacher ou la remontrer.</small></div>',
-    '<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur l’Île de départ ou une autre île principale (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>'
+    '<div class="item"><b>🌿 Labyrinthe du jour</b><small>Passe sous l’arche de haies sur l’Île de départ (ou /labyrinthe). Trouve le coffre au centre : un nouveau labyrinthe chaque jour ! Bonus si tu y arrives en moins de 2 minutes.</small></div>'
   );
   AIDE_EXTRA.push(
     '🔮 Téléportation (/teleport) : voyage vers un lieu déjà visité, 100 $ (gratuit vers la Base)',

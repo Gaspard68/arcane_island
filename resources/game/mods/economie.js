@@ -347,12 +347,12 @@
   HOOK.start.push(() => { try { bankAccrue(); } catch (e) {} });
 
   /* ================= Aide, activités, commandes ================= */
-  HELP_EXTRA.push(item('🏦 Banque', 'Dépose ton argent chez le banquier de l’Île de départ ou des autres îles principales (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.'));
+  HELP_EXTRA.push(item('🏦 Banque', 'Dépose ton argent chez le banquier de l’Île de départ (ou /banque) : il gagne 1 % par jour réel, jusqu’à +1 000 000 $ par jour.'));
   HELP_EXTRA.push(item('🍽️ Restaurant', 'Sur l’Île du Commerce, le chef te donne des commandes de clients. Cuisine avec ton potager et tes poissons : ça rapporte 2 à 3 fois plus que les vendre ! (/restaurant)'));
   HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)'));
   HELP_EXTRA.push(item('💎 Gemmes', 'Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)'));
   HELP_EXTRA.push(item('⛏️ Métier de mineur', 'Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)'));
-  HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier de l’Île de départ ou des autres îles principales (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !'));
+  HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !'));
   AIDE_EXTRA.push('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour');
   AIDE_EXTRA.push('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce');
   AIDE_EXTRA.push('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce, avec les pouvoirs des deux');

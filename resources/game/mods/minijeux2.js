@@ -784,7 +784,7 @@
      ========================================================= */
   PANELS.minijeux2 = {title: () => '🎮 Salle de jeux', html: () => {
     const D = M();
-    let h = `<small>Le <b>Maître des jeux</b> t’attend sur l’Île de départ et les autres îles principales. Chaque jeu garde ton <b>record</b>, et tu gagnes de l’argent selon ton score pendant <b>${CAP} parties par jeu et par jour</b>.</small><div class="bgrid">`;
+    let h = `<small>Le <b>Maître des jeux</b> t’attend sur l’Île de départ. Chaque jeu garde ton <b>record</b>, et tu gagnes de l’argent selon ton score pendant <b>${CAP} parties par jeu et par jour</b>.</small><div class="bgrid">`;
     Object.entries(GAMES).forEach(([id, g]) => {
       const left = CAP - (D.paid[id] | 0);
       h += `<div class="item"><b>${g.name}</b><small>${g.how}</small><small>🏆 Record : <b>${fmtScore(g, D.best[id])}</b> · 💰 récompenses aujourd’hui : ${Math.max(0, left)} / ${CAP}</small><button class="btn green" style="align-self:flex-start" data-act="minijeux2_go" data-k="${id}">Jouer</button></div>`;
@@ -814,17 +814,17 @@
   ACH.push({id: 'mj2_golf', name: 'Golfeur d’Arcane', what: 'parcours de golf finis au par ou mieux', t: [1, 5, 25], title: 'As du green', get: () => (S && S.minijeux2 && S.minijeux2.golfPar) | 0});
 
   /* ---------- aide, activités, commandes, tutoriel ---------- */
-  HELP_EXTRA.push('<div class="item"><b>🎮 Salle de jeux</b><small>Parle au Maître des jeux sur l’Île de départ ou une autre île principale (ou tape /salledejeux) : golf, bowling de slimes, puzzle de cristaux, memory des monstres, tir à l’arc, jeu de rythme, dames contre le Vieux Sage et luge sur la glace. Chaque jeu garde ton record et rapporte de l’argent selon ton score, 3 fois par jeu et par jour. Ça marche à la souris, au clavier et au doigt.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🎮 Salle de jeux</b><small>Parle au Maître des jeux sur l’Île de départ (ou tape /salledejeux) : golf, bowling de slimes, puzzle de cristaux, memory des monstres, tir à l’arc, jeu de rythme, dames contre le Vieux Sage et luge sur la glace. Chaque jeu garde ton record et rapporte de l’argent selon ton score, 3 fois par jeu et par jour. Ça marche à la souris, au clavier et au doigt.</small></div>');
   AIDE_EXTRA.push('🎮 Salle de jeux (/salledejeux) : 8 mini-jeux avec records et récompenses du jour');
   Object.values(GAMES).forEach(g => AIDE_EXTRA.push(`${g.name} (${g.cmd}) : ${g.how}`));
   ACTIVITIES.push(['🎮 Salle de jeux', '/salledejeux']);
   Object.values(GAMES).forEach(g => ACTIVITIES.push([g.name, g.cmd]));
   if (typeof ACT_INFO !== 'undefined') {
-    ACT_INFO['/salledejeux'] = ['jeux', '🎮 Salle de jeux', 'Le Maître des jeux de l’Île de départ et des autres îles principales propose 8 mini-jeux. Bats tes records et gagne de l’argent, 3 parties récompensées par jeu et par jour.'];
+    ACT_INFO['/salledejeux'] = ['jeux', '🎮 Salle de jeux', 'Le Maître des jeux de l’Île de départ propose 8 mini-jeux. Bats tes records et gagne de l’argent, 3 parties récompensées par jeu et par jour.'];
     Object.values(GAMES).forEach(g => { ACT_INFO[g.cmd] = ['jeux', g.name, g.how]; });
   }
   CMD_EXTRA.push(['Salle de jeux (8 mini-jeux)', '/salledejeux', false]);
   Object.values(GAMES).forEach(g => CMD_EXTRA.push([g.name, g.cmd, false]));
   CMD_EXTRA.push(['Salle de jeux : remettre les récompenses du jour', '/jeuxreset', true], ['Salle de jeux : effacer les records', '/jeuxrecords', true]);
-  TUTO_EXTRA.push({t: '🎮 Salle de jeux', d: 'Sur l’Île de départ et les autres îles principales, le Maître des jeux propose 8 mini-jeux : golf, bowling, cristaux, memory, tir à l’arc, rythme, dames et luge. Tape /salledejeux pour les voir.'});
+  TUTO_EXTRA.push({t: '🎮 Salle de jeux', d: 'Sur l’Île de départ, le Maître des jeux propose 8 mini-jeux : golf, bowling, cristaux, memory, tir à l’arc, rythme, dames et luge. Tape /salledejeux pour les voir.'});
 })();
