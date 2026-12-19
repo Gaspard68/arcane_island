@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.205.0](https://github.com/Gaspard68/arcane_island/compare/v2.204.0...v2.205.0) (2026-12-19)
+
+### Nouveautés
+
+* dans l'écurie, on fait glisser une monture vers une autre case pour la changer de place (les deux échangent si la case est prise) ([c550fc4](https://github.com/Gaspard68/arcane_island/commit/c550fc42562eeb982c689c3949fb729ce0e02fbd))
+
+### Technique
+
+* traduction anglaise de la note de version ([61c1eff](https://github.com/Gaspard68/arcane_island/commit/61c1effc509b9578484b3e26406fc312d78cb9f2))
+
 ## [2.204.0](https://github.com/Gaspard68/arcane_island/compare/v2.203.0...v2.204.0) (2026-12-19)
 
 ### Nouveautés
