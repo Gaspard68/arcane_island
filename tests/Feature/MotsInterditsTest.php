@@ -35,13 +35,13 @@ class MotsInterditsTest extends TestCase
         $adm = $this->player('Modo');
         User::where('pseudo', 'Modo')->update(['is_admin' => true]);
         $this->as($adm)->getJson('/api/admin/mots')->assertStatus(403); // un simple admin : non
-        $this->as($adm)->postJson('/api/admin/mots', ['word' => 'nul', 'minutes' => 10])->assertStatus(403);
-        $this->as($g)->postJson('/api/admin/mots', ['word' => '  Gros   Mot ', 'minutes' => 60])->assertCreated()->assertJsonPath('words.0.word', 'Gros Mot');
+        $this->as($adm)->postJson('/api/admin/mots', ['word' => 'nul', 'seconds' => 600])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/mots', ['word' => '  Gros   Mot ', 'seconds' => 3600])->assertCreated()->assertJsonPath('words.0.word', 'Gros Mot');
         $this->as($g)->postJson('/api/admin/mots', ['word' => '?!'])->assertStatus(422); // pas une lettre
         // le même mot (accents et majuscules compris) change seulement de durée
-        $this->as($g)->postJson('/api/admin/mots', ['word' => 'gros mot'])->assertCreated()->assertJsonCount(1, 'words')->assertJsonPath('words.0.minutes', null);
+        $this->as($g)->postJson('/api/admin/mots', ['word' => 'gros mot'])->assertCreated()->assertJsonCount(1, 'words')->assertJsonPath('words.0.seconds', null);
         $id = DB::table('banned_words')->value('id');
-        $this->as($g)->postJson("/api/admin/mots/$id", ['active' => false, 'minutes' => 30])->assertOk()->assertJsonPath('words.0.active', false)->assertJsonPath('words.0.minutes', 30);
+        $this->as($g)->postJson("/api/admin/mots/$id", ['active' => false, 'seconds' => 1800])->assertOk()->assertJsonPath('words.0.active', false)->assertJsonPath('words.0.seconds', 1800);
         $this->as($g)->postJson('/api/admin/mots/999', ['active' => true])->assertStatus(404);
         $this->as($g)->postJson("/api/admin/mots/$id/delete")->assertOk()->assertJsonCount(0, 'words');
         $this->as($g)->postJson("/api/admin/mots/$id/delete")->assertStatus(404);
@@ -53,11 +53,11 @@ class MotsInterditsTest extends TestCase
         $this->player('Gaspard');
         $bob = $this->player('Bob');
         DB::table('banned_words')->insert([
-            ['word' => 'crétin', 'minutes' => 60, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
-            ['word' => 'très gros mot', 'minutes' => null, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
-            ['word' => 'banane', 'minutes' => 5, 'active' => false, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
-            ['word' => 'idiot', 'minutes' => 120, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
-            ['word' => '!!!', 'minutes' => 1, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()], // sans lettre : ignoré
+            ['word' => 'crétin', 'seconds' => 3600, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
+            ['word' => 'très gros mot', 'seconds' => null, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
+            ['word' => 'banane', 'seconds' => 300, 'active' => false, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
+            ['word' => 'idiot', 'seconds' => 7200, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()],
+            ['word' => '!!!', 'seconds' => 60, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()], // sans lettre : ignoré
         ]);
         $this->as($bob)->postJson('/api/mp/hello')->assertOk();
         $this->as($bob)->postJson('/api/mp/chat', ['text' => 'J’aime la BANANE'])->assertCreated(); // mot autorisé pour le moment
@@ -85,11 +85,23 @@ class MotsInterditsTest extends TestCase
     public function test_un_admin_est_bloque_sans_ban(): void
     {
         $g = $this->player('Gaspard');
-        DB::table('banned_words')->insert(['word' => 'zut', 'minutes' => 10, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('banned_words')->insert(['word' => 'zut', 'seconds' => 600, 'active' => true, 'created_by' => 'Gaspard', 'created_at' => now(), 'updated_at' => now()]);
         $this->as($g)->postJson('/api/mp/hello')->assertOk();
         $this->as($g)->postJson('/api/mp/chat', ['text' => 'Zut alors'])->assertStatus(422)->assertJsonPath('blocked', true);
         $this->assertFalse(User::where('pseudo', 'Gaspard')->first()->isBanned());
         $this->assertSame('zut alors', ChatFilterController::norm('  Zut, alors !'));
+    }
+
+    public function test_duree_libre_en_secondes(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->player('Dan');
+        $this->as($g)->postJson('/api/admin/mots', ['word' => 'mince', 'seconds' => 10])->assertCreated()->assertJsonPath('words.0.seconds', 10);
+        $this->as($g)->postJson('/api/admin/mots', ['word' => 'flute', 'seconds' => 3155760001])->assertStatus(422);
+        $this->as(User::where('pseudo', 'Dan')->first())->postJson('/api/mp/hello')->assertOk();
+        $this->as(User::where('pseudo', 'Dan')->first())->postJson('/api/mp/chat', ['text' => 'Mince !'])->assertStatus(403);
+        $until = User::where('pseudo', 'Dan')->first()->banned_until;
+        $this->assertTrue($until->lessThanOrEqualTo(now()->addSeconds(11)) && $until->greaterThan(now()->addSeconds(8)));
     }
 
     public function test_statistiques_des_joueurs(): void

@@ -42,33 +42,36 @@
   CMDS['/statsjoueurs'] = () => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; } ADM.info = null; ADM.tab = 'stats'; openAccounts(); window.admStatsLoad(); };
 
   /* ---------- 🚫 Mots interdits (rois) ---------- */
-  const DUR = [[1, '1 minute'], [10, '10 minutes'], [60, '1 heure'], [360, '6 heures'], [1440, '1 jour'], [4320, '3 jours'], [10080, '1 semaine'], [43200, '1 mois'], ['', 'Définitif']];
-  const durTxt = m => m == null ? 'définitif' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60 * 10) / 10} h` : m < 10080 ? `${Math.round(m / 1440 * 10) / 10} j` : m < 43200 ? `${Math.round(m / 10080 * 10) / 10} sem` : `${Math.round(m / 43200 * 10) / 10} mois`;
+  /* durée libre : un nombre + une unité (secondes … années), ou définitif ; le serveur la garde en secondes */
+  const UNITS = [[1, 'seconde(s)', 's'], [60, 'minute(s)', 'min'], [3600, 'heure(s)', 'h'], [86400, 'jour(s)', 'j'], [604800, 'semaine(s)', 'sem'], [2592000, 'mois', 'mois'], [31557600, 'année(s)', 'an']];
+  const split = s => { if (s == null) return [1, 0]; for (let i = UNITS.length - 1; i >= 0; i--) if (s % UNITS[i][0] === 0) return [s / UNITS[i][0], UNITS[i][0]]; return [s, 1]; };
+  const durTxt = s => { if (s == null) return 'définitif'; const [n, u] = split(s); const U = UNITS.find(x => x[0] === u); return `${fmt(n)} ${U[2]}`; };
   const M = {list: null, err: ''};
   async function call(method, url, body) {
     M.err = '';
     try { const r = await api(method, url, body); if (r.ok) M.list = r.data.words || []; else M.err = apiError(r.data); } catch (e) { M.err = 'Impossible de joindre le serveur.'; }
     if (panelOpen === 'b111') renderPanel();
   }
-  const sel = (id, cur) => `<select id="${id}" style="height:34px;border:2px solid var(--ink);border-radius:8px">${DUR.map(([v, l]) => `<option value="${v}"${String(cur ?? '') === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  const sel = (id, cur) => { const [n, u] = split(cur); return `<input id="${id}n" type="number" min="1" step="1" value="${n}" title="Durée" style="width:70px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 6px"><select id="${id}" style="height:34px;border:2px solid var(--ink);border-radius:8px">${UNITS.map(([v, l]) => `<option value="${v}"${cur != null && u === v ? ' selected' : ''}>${l}</option>`).join('')}<option value=""${cur == null ? ' selected' : ''}>Définitif</option></select>`; };
   PANELS.b111 = {
     title: () => '🚫 Mots interdits du tchat',
     html: () => {
       if (!IS_OWNER) return '<small>Réservé aux rois.</small>';
-      let h = '<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban, puis « Interdire ». Si un joueur l’écrit dans le tchat (ou le tchat de guilde), son message <b>ne s’affiche pas</b> et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Les commandes (qui commencent par /) ne sont jamais vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>'
-        + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="b111w" maxlength="100" placeholder="Mot ou phrase à interdire" style="flex:1;min-width:160px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 8px">${sel('b111d', 60)}<button class="btn red" data-act="b111_add">🚫 Interdire</button></div></div>`;
+      let h = '<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban (n’importe laquelle : 10 secondes, 30 secondes, 5 mois, 2 ans… ou « Définitif »), puis « Interdire ». Si un joueur l’écrit dans le tchat (ou le tchat de guilde), son message <b>ne s’affiche pas</b> et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Les commandes (qui commencent par /) ne sont jamais vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>'
+        + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="b111w" maxlength="100" placeholder="Mot ou phrase à interdire" style="flex:1;min-width:160px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 8px">${sel('b111d', 3600)}<button class="btn red" data-act="b111_add">🚫 Interdire</button></div></div>`;
       if (M.err) h += `<small style="color:#c22a3a">${esc(M.err)}</small>`;
       if (!M.list) return h + '<small>Chargement…</small>';
       if (!M.list.length) return h + '<div class="item"><small>Aucun mot dans la liste pour le moment.</small></div>';
       const on = M.list.filter(w => w.active).length;
       h += `<small><b>${on}</b> interdit${on > 1 ? 's' : ''} · <b>${M.list.length - on}</b> autorisé${M.list.length - on > 1 ? 's' : ''} pour le moment</small>`;
-      return h + M.list.map(w => `<div class="item" style="gap:4px;${w.active ? 'background:#fff0f0' : 'opacity:.75'}"><b>${w.active ? '🚫' : '✅'} « ${esc(w.word)} »</b><small>${w.active ? 'Interdit' : 'Autorisé pour le moment'} · ban : <b>${durTxt(w.minutes)}</b> · bloqué ${fmt(w.hits)} fois · ajouté par ${esc(w.by)}</small>`
-        + `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${sel('b111d' + w.id, w.minutes)}<button class="btn alt" data-act="b111_dur" data-k="${w.id}">Changer la durée</button><button class="btn ${w.active ? 'green' : 'red'}" data-act="b111_tog" data-k="${w.id}" data-on="${w.active ? 0 : 1}">${w.active ? '✅ Autoriser' : '🚫 Interdire'}</button><button class="btn alt" data-act="b111_del" data-k="${w.id}">🗑️ Enlever</button></div></div>`).join('');
+      return h + M.list.map(w => `<div class="item" style="gap:4px;${w.active ? 'background:#fff0f0' : 'opacity:.75'}"><b>${w.active ? '🚫' : '✅'} « ${esc(w.word)} »</b><small>${w.active ? 'Interdit' : 'Autorisé pour le moment'} · ban : <b>${durTxt(w.seconds)}</b> · bloqué ${fmt(w.hits)} fois · ajouté par ${esc(w.by)}</small>`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${sel('b111d' + w.id, w.seconds)}<button class="btn alt" data-act="b111_dur" data-k="${w.id}">Changer la durée</button><button class="btn ${w.active ? 'green' : 'red'}" data-act="b111_tog" data-k="${w.id}" data-on="${w.active ? 0 : 1}">${w.active ? '✅ Autoriser' : '🚫 Interdire'}</button><button class="btn alt" data-act="b111_del" data-k="${w.id}">🗑️ Enlever</button></div></div>`).join('');
     }
   };
-  const minOf = id => { const s = document.getElementById(id); const v = s ? s.value : ''; return v === '' ? null : +v; };
-  ACTS.b111_add = () => { const i = document.getElementById('b111w'); const w = i ? i.value.trim() : ''; if (!w) { toast('Écris un mot ou une phrase', '#ff9a8b'); return; } call('POST', '/admin/mots', {word: w, minutes: minOf('b111d')}).then(() => { if (!M.err) toast(`🚫 « ${w} » est interdit`, '#7ee0a1'); }); if (i) i.value = ''; };
-  ACTS.b111_dur = b => call('POST', `/admin/mots/${+b.dataset.k}`, {minutes: minOf('b111d' + b.dataset.k)});
+  /* undefined = durée pas valide (le message est déjà affiché) */
+  const secOf = id => { const s = document.getElementById(id), n = document.getElementById(id + 'n'); const u = s ? s.value : ''; if (u === '') return null; const k = n ? Math.floor(+n.value) : 0; if (!(k >= 1)) { toast('Écris une durée d’au moins 1', '#ff9a8b'); return undefined; } const v = k * +u; if (v > 3155760000) { toast('100 ans au maximum (ou choisis « Définitif »)', '#ff9a8b'); return undefined; } return v; };
+  ACTS.b111_add = () => { const i = document.getElementById('b111w'); const w = i ? i.value.trim() : ''; if (!w) { toast('Écris un mot ou une phrase', '#ff9a8b'); return; } const sec = secOf('b111d'); if (sec === undefined) return; call('POST', '/admin/mots', {word: w, seconds: sec}).then(() => { if (!M.err) toast(`🚫 « ${w} » est interdit`, '#7ee0a1'); }); if (i) i.value = ''; };
+  ACTS.b111_dur = b => { const sec = secOf('b111d' + b.dataset.k); if (sec !== undefined) call('POST', `/admin/mots/${+b.dataset.k}`, {seconds: sec}); };
   ACTS.b111_tog = b => call('POST', `/admin/mots/${+b.dataset.k}`, {active: b.dataset.on === '1'});
   ACTS.b111_del = b => call('POST', `/admin/mots/${+b.dataset.k}/delete`);
   CMDS['/motsinterdits'] = () => { if (!IS_OWNER) { log('Les mots interdits sont réservés aux rois.', '#ff9a8b'); return; } M.list = null; openPanel('b111'); call('GET', '/admin/mots'); };

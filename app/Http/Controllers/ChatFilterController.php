@@ -40,7 +40,7 @@ class ChatFilterController extends Controller
             if ($n === '' || ! str_contains($t, ' '.$n.' ')) {
                 continue;
             }
-            if (! $hit || $w->minutes === null || ($hit->minutes !== null && $w->minutes > $hit->minutes)) {
+            if (! $hit || $w->seconds === null || ($hit->seconds !== null && $w->seconds > $hit->seconds)) {
                 $hit = $w;
             }
         }
@@ -51,7 +51,7 @@ class ChatFilterController extends Controller
         if ($u->isAdmin()) {
             return response()->json(['message' => 'Message bloqué : il contient un mot interdit (« '.$hit->word.' »). Tu es admin : pas de ban.', 'blocked' => true], 422);
         }
-        $u->banned_until = $hit->minutes === null ? now()->setDate(9999, 12, 31) : now()->addMinutes($hit->minutes);
+        $u->banned_until = $hit->seconds === null ? now()->setDate(9999, 12, 31) : now()->addSeconds((int) $hit->seconds);
         $u->ban_reason = 'Mot interdit dans le tchat : « '.$hit->word.' »';
         $u->banned_by = 'Filtre du tchat';
         $u->save();
@@ -59,7 +59,7 @@ class ChatFilterController extends Controller
         Realtime::player($u->id, 'kicked', ['message' => $msg]);
         $u->tokens()->delete();
         DB::table('mp_presence')->where('user_id', $u->id)->delete();
-        AdminLog::add($u, 'mot_interdit', $u->pseudo, ['mot' => $hit->word, 'minutes' => $hit->minutes, 'message' => mb_substr($text, 0, 200)]);
+        AdminLog::add($u, 'mot_interdit', $u->pseudo, ['mot' => $hit->word, 'seconds' => $hit->seconds, 'message' => mb_substr($text, 0, 200)]);
 
         return response()->json(['message' => $msg, 'banned' => true], 403);
     }
@@ -78,7 +78,7 @@ class ChatFilterController extends Controller
         $this->owner($request);
 
         return response()->json(['words' => DB::table('banned_words')->orderBy('word')->get()->map(fn ($w) => [
-            'id' => (int) $w->id, 'word' => $w->word, 'minutes' => $w->minutes === null ? null : (int) $w->minutes,
+            'id' => (int) $w->id, 'word' => $w->word, 'seconds' => $w->seconds === null ? null : (int) $w->seconds,
             'active' => (bool) $w->active, 'by' => $w->created_by, 'hits' => (int) $w->hits,
         ])]);
     }
@@ -89,7 +89,7 @@ class ChatFilterController extends Controller
         $me = $this->owner($request);
         $data = $request->validate([
             'word' => ['required', 'string', 'max:100'],
-            'minutes' => ['nullable', 'integer', 'min:1', 'max:5256000'],
+            'seconds' => ['nullable', 'integer', 'min:1', 'max:3155760000'],
         ]);
         $word = trim(preg_replace('/\s+/u', ' ', $data['word']));
         if (self::norm($word) === '') {
@@ -97,11 +97,11 @@ class ChatFilterController extends Controller
         }
         $same = DB::table('banned_words')->get()->first(fn ($w) => self::norm($w->word) === self::norm($word));
         if ($same) {
-            DB::table('banned_words')->where('id', $same->id)->update(['minutes' => $data['minutes'] ?? null, 'active' => true, 'updated_at' => now()]);
+            DB::table('banned_words')->where('id', $same->id)->update(['seconds' => $data['seconds'] ?? null, 'active' => true, 'updated_at' => now()]);
         } else {
-            DB::table('banned_words')->insert(['word' => $word, 'minutes' => $data['minutes'] ?? null, 'active' => true, 'created_by' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('banned_words')->insert(['word' => $word, 'seconds' => $data['seconds'] ?? null, 'active' => true, 'created_by' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
         }
-        AdminLog::add($me, 'mot_ajoute', null, ['mot' => $word, 'minutes' => $data['minutes'] ?? null]);
+        AdminLog::add($me, 'mot_ajoute', null, ['mot' => $word, 'seconds' => $data['seconds'] ?? null]);
 
         return $this->index($request)->setStatusCode(201);
     }
@@ -112,7 +112,7 @@ class ChatFilterController extends Controller
         $me = $this->owner($request);
         $data = $request->validate([
             'active' => ['sometimes', 'boolean'],
-            'minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5256000'],
+            'seconds' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:3155760000'],
         ]);
         $w = DB::table('banned_words')->where('id', $id)->first() ?? abort(404, 'Mot introuvable.');
         DB::table('banned_words')->where('id', $id)->update($data + ['updated_at' => now()]);
