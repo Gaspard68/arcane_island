@@ -831,6 +831,9 @@ class MultiplayerController extends Controller
             'stake.item.qty' => ['required_with:stake.item', 'integer', 'min:1', 'max:100000'],
         ]);
         $me = $request->user();
+        if (! empty($data['stake']['item']) && ($stop = Perms::denyItems($me, 'miser', [$data['stake']['item']]))) {
+            return $stop;
+        }
         $s = $this->sessionOf($me);
         $p = $this->presenceOf($me->id);
         if (! $p || ! self::isArena($p->world) || (int) $p->session_id !== (int) $s->id) {
@@ -1097,6 +1100,9 @@ class MultiplayerController extends Controller
             'ask_power' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
         ]);
         $me = $request->user();
+        if ($stop = Perms::denyItems($me, 'echanger', $data['items'] ?? [])) {
+            return $stop;
+        }
 
         // 2.75 : verrou, et seulement si l'échange est encore ouvert (sinon on changerait un échange déjà conclu)
         return DB::transaction(function () use ($me, $id, $data) {

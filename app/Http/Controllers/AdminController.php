@@ -113,6 +113,7 @@ class AdminController extends Controller
             'online' => $online,
             'world' => $online ? $presence->world : null,
             'blocked' => Perms::blocked($u), // 2.196 : ce qu'un admin lui a interdit
+            'blocked_items' => (object) Perms::blockedItems($u), // 2.197 : objets interdits par action
             'friends' => DB::table('friendships')->where(fn ($q) => $q->where('user_id', $u->id)->orWhere('friend_id', $u->id))->where('status', 'accepted')->count(),
             'save' => $s === null ? null : [
                 'level' => $s['level'] ?? null,
@@ -149,6 +150,31 @@ class AdminController extends Controller
         $u->forceFill(['blocked' => $list ?: null])->save();
 
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'blocked' => Perms::blocked($u)]);
+    }
+
+    /** 2.197 : autoriser ou interdire un objet précis (ou tout un type, « kind:* ») pour une action. */
+    public function setItemPerms(Request $request, string $pseudo): JsonResponse
+    {
+        $this->mustBeAdmin($request);
+        $data = $request->validate([
+            'act' => ['required', 'string', 'in:'.implode(',', array_keys(Perms::ITEM_ACTIONS))],
+            'item' => ['required', 'string', 'regex:/^[a-z]{1,12}:([a-z0-9_-]{1,40}|\*)$/'],
+            'allowed' => ['required', 'boolean'],
+        ]);
+        $u = $this->find($pseudo);
+        if ($u->isAdmin()) {
+            return response()->json(['message' => 'On ne peut pas retirer de droits à un admin.'], 422);
+        }
+        $all = Perms::blockedItems($u);
+        $list = array_values(array_diff($all[$data['act']] ?? [], [$data['item']]));
+        if (! $data['allowed']) {
+            $list[] = $data['item'];
+        }
+        $all[$data['act']] = $list;
+        $all = array_filter($all);
+        $u->forceFill(['blocked_items' => $all ?: null])->save();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'blocked_items' => Perms::blockedItems($u)]);
     }
 
     /** /admin_Pseudo : nommer (ou retirer) un admin. */

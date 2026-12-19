@@ -35,6 +35,7 @@ class User extends Authenticatable
             'banned_until' => 'datetime',
             'board_hide' => 'array',
             'blocked' => 'array',
+            'blocked_items' => 'array', // 2.197 : objets interdits par action
         ];
     }
 

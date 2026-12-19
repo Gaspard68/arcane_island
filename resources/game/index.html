@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=e3c0e1f1a4"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a4ab2a4dc3"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -42623,7 +42623,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('<b>Annonce à tous les joueurs</b> : /annoncejeu Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins). Le message s’affiche en grand sur l’écran de tout le monde. /annoncetous ouvre une fenêtre pour choisir. /annoncestop l’arrête.'),
       __t('<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.'),
       __t('L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.'),
-      __t('<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat.'),
+      __t('<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » permet aussi de choisir quels objets il ne peut pas vendre, acheter, donner, miser ou échanger (un objet précis ou tout un type, avec une recherche).'),
       __t('<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat, son message ne s’affiche pas et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.'),
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
@@ -42940,10 +42940,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   const ACTIONS = {
     giveMoney: __t('💰 a donné ou retiré'), giveGuest: __t('🎁 a donné ou retiré (invité)'), ban: '⛔ a banni', unban: __t('✅ a débanni'), kick: __t('👢 a déconnecté'),
     setAdmin: __t('🛡️ a changé les droits admin de'), setKing: __t('👑 a changé le titre de roi de'), destroyAccount: __t('🗑️ a supprimé le compte de'), resetPlayer: __t('🔄 a réinitialisé'),
-    guestReset: __t('🔄 a réinitialisé'), guestSetSave: __t('💾 a modifié la partie de'), loginAs: __t('🔑 s’est connecté au compte de'), setBoards: __t('🏆 a changé les classements de'), setPerms: __t('🔒 a changé les droits de'),
+    guestReset: __t('🔄 a réinitialisé'), guestSetSave: __t('💾 a modifié la partie de'), loginAs: __t('🔑 s’est connecté au compte de'), setBoards: __t('🏆 a changé les classements de'), setPerms: __t('🔒 a changé les droits de'), setItemPerms: __t('🎒 a changé les objets interdits de'),
     abdicate: __t('👋 a renoncé à ses pouvoirs'), rejoindre: __t('🚪 a rejoint la session de'), teleporter: __t('✨ s’est téléporté sur'), annonce: __t('📢 a envoyé une annonce'), annonce_stop: __t('📢 a arrêté l’annonce')
   };
-  const DETAIL = {key: 'droit', allowed: __t('autorisé'), gold: 'argent', power: 'force', take: 'retirer', note: 'note', minutes: 'minutes', seconds: 'secondes', reason: 'raison', admin: 'admin', king: 'roi', texte: 'texte', de: __t('de la part'), items: 'objets', boards: 'classements'};
+  const DETAIL = {key: 'droit', allowed: __t('autorisé'), act: 'action', item: 'objet', gold: 'argent', power: 'force', take: 'retirer', note: 'note', minutes: 'minutes', seconds: 'secondes', reason: 'raison', admin: 'admin', king: 'roi', texte: 'texte', de: __t('de la part'), items: 'objets', boards: 'classements'};
   function detailTxt(d) {
     if (!d) return '';
     if (typeof d !== 'object') return esc(String(d));
@@ -43497,8 +43497,67 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const bl = v.blocked || [];
     const n = bl.length;
     return __tt`<div class="item" style="gap:6px;${n ? 'background:#fff0f0' : ''}"><b>🔒 Ce qu’il a le droit de faire${n ? ` (${n} interdit${n > 1 ? 's' : ''})` : ''}</b><small>Touche un droit pour l’autoriser ou l’interdire. C’est le serveur qui bloque : s’il essaie quand même, un message lui dit qu’un admin le lui a retiré.</small>`
-      + PERMS.map(([k, nm, d]) => { const off = bl.includes(k); return `<div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span><b>${nm}</b> <small>(${d})</small></span><button class="btn ${off ? 'red' : 'green'}" data-act="admperm" data-p="${esc(v.pseudo)}" data-k="${k}" data-on="${off ? 1 : 0}" ${busy.has(k) ? 'disabled' : ''} style="min-width:130px">${off ? __t('🚫 Interdit') : __t('✅ Autorisé')}</button></div>`; }).join('')
+      + PERMS.map(([k, nm, d]) => {
+        const off = bl.includes(k), items = ITEM_ACTS.includes(k), ni = ((v.blocked_items || {})[k] || []).length;
+        let row = `<div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span><b>${nm}</b> <small>(${d})</small></span><span class="row" style="gap:6px">`
+          + (items && !off ? `<button class="btn ${ni ? 'violet' : 'alt'}" data-act="admitemopen" data-k="${k}" style="min-width:110px">🎒 Objets${ni ? ` (${ni} interdit${ni > 1 ? 's' : ''})` : ''} ${OPEN === k ? '▲' : '▼'}</button>` : '')
+          + `<button class="btn ${off ? 'red' : 'green'}" data-act="admperm" data-p="${esc(v.pseudo)}" data-k="${k}" data-on="${off ? 1 : 0}" ${busy.has(k) ? 'disabled' : ''} style="min-width:130px">${off ? __t('🚫 Interdit') : __t('✅ Autorisé')}</button></span></div>`;
+        if (items && !off && OPEN === k) row += pickerHtml(v, k);
+        return row;
+      }).join('')
       + '</div>';
+  };
+
+  /* ---------- 2.197 : choisir les objets qu'il peut (ou pas) vendre, acheter, donner, miser, échanger ---------- */
+  const ITEM_ACTS = ['vendre', 'acheter', 'donner', 'miser', 'echanger'];
+  const VERB = {vendre: 'vendre', acheter: 'acheter', donner: 'donner', miser: 'miser', echanger: __t('échanger')};
+  let OPEN = null, Q = '', CAT = null;
+  const KIND_NAMES = () => ({weapon: __t('⚔️ Armes'), ore: __t('⛏️ Minerais'), res: __t('🪵 Ressources'), potion: __t('🧪 Potions de soin'), mpotion: __t('🔮 Potions de mana'), mount: __t('🐾 Animaux'), fish: __t('🐟 Poissons'), egg: __t('🥚 Œufs'), card: __t('🃏 Cartes')});
+  function catalog() {
+    if (CAT) return CAT;
+    const out = [], add = (kind, key, name) => out.push({id: kind + ':' + key, kind, name: String(name || key)});
+    const K = KIND_NAMES();
+    Object.keys(K).forEach(kind => add(kind, '*', __tt`Tout le type : ${K[kind]}`));
+    try { Object.entries(WEAPONS).forEach(([id, w]) => { if (w && w.type !== 'book' && !w.forged && !w.outfitWeapon) add('weapon', id, w.name); }); } catch (e) {}
+    try { Object.entries(ORES).forEach(([id, o]) => add('ore', id, o.name)); } catch (e) {}
+    try { ['bois', 'pierre', 'cristalmine'].concat(Object.keys(WOODS)).forEach(id => { const n = resName(id); add('res', id, n.charAt(0).toUpperCase() + n.slice(1)); }); } catch (e) {}
+    add('potion', 'potion', __t('Potion de soin')); add('mpotion', 'mpotion', __t('Potion de mana'));
+    try { Object.entries(MOUNTS).forEach(([id, m]) => add('mount', id, m.name)); } catch (e) {}
+    try { Object.entries(FISH_DB).forEach(([id, f]) => add('fish', id, f.name)); } catch (e) {}
+    try { Object.entries(UNIVERSES).forEach(([id, u]) => add('egg', id, __tt`Œuf (${u.name})`)); } catch (e) {}
+    return (CAT = out);
+  }
+  const fit = (it, q) => !q || norm(it.name + ' ' + it.id).includes(q);
+  function pickerHtml(v, act) {
+    const bl = (v.blocked_items || {})[act] || [], K = KIND_NAMES(), q = norm(Q), all = catalog();
+    const btn = it => { const off = bl.includes(it.id); return `<button class="btn ${off ? 'red' : 'alt'}" data-act="admitem" data-p="${esc(v.pseudo)}" data-a="${act}" data-i="${esc(it.id)}" data-on="${off ? 1 : 0}" data-n="${esc(norm(it.name + ' ' + it.id))}" style="font-size:12px;padding:4px 8px;${fit(it, q) ? '' : 'display:none'}">${off ? '🚫 ' : ''}${esc(it.name)}</button>`; };
+    const banned = bl.map(id => all.find(x => x.id === id) || {id, name: id});
+    let h = __tt`<div style="border:2px dashed #c9bfff;border-radius:10px;padding:8px;margin:2px 0 6px;display:flex;flex-direction:column;gap:6px"><small>Touche un objet pour l’interdire (🚫) ou l’autoriser à nouveau. « Tout le type » bloque tous les objets de ce type. Il pourra toujours ${VERB[act]} les autres objets.</small>`;
+    if (banned.length) h += __tt`<b>🚫 Interdits pour « ${VERB[act]} » (${banned.length})</b><div class="row" style="flex-wrap:wrap;gap:4px">${banned.map(it => `<button class="btn red" data-act="admitem" data-p="${esc(v.pseudo)}" data-a="${act}" data-i="${esc(it.id)}" data-on="1" style="font-size:12px;padding:4px 8px">🚫 ${esc(it.name)} ✖</button>`).join('')}</div>`;
+    h += `<input id="admItemQ" placeholder="🔍 Chercher un objet (ex. épée, fer, loup)…" value="${esc(Q)}" style="width:100%;box-sizing:border-box"><div id="admItemList" style="max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:6px">`;
+    Object.keys(K).forEach(kind => { const list = all.filter(it => it.kind === kind); h += `<div data-kind="${kind}"><b style="font-size:13px">${K[kind]}</b><div class="row" style="flex-wrap:wrap;gap:4px;margin-top:3px">${list.map(btn).join('')}</div></div>`; });
+    return h + '</div></div>';
+  }
+  function filterDom() {
+    const box = document.getElementById('admItemList'); if (!box) return; const q = norm(Q);
+    box.querySelectorAll('[data-kind]').forEach(g => { let n = 0; g.querySelectorAll('button[data-n]').forEach(b => { const ok = !q || b.dataset.n.includes(q); b.style.display = ok ? '' : 'none'; if (ok) n++; }); g.style.display = n ? '' : 'none'; });
+  }
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'admItemQ') { Q = e.target.value; filterDom(); } });
+  ACTS.admitemopen = b => { const k = b.dataset.k; OPEN = OPEN === k ? null : k; Q = ''; if (panelOpen === 'accounts') renderPanel(); };
+  const ibusy = new Set();
+  ACTS.admitem = async b => {
+    const p = b.dataset.p, act = b.dataset.a, id = b.dataset.i, allow = b.dataset.on === '1', key = act + '|' + id;
+    if (ibusy.has(key)) return; ibusy.add(key); b.disabled = true;
+    try {
+      const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/perms/items`, {act, item: id, allowed: allow});
+      if (r.ok) {
+        if (ADM.infoData && ADM.infoData.pseudo === r.data.pseudo) ADM.infoData.blocked_items = r.data.blocked_items || {};
+        const it = catalog().find(x => x.id === id), nm = it ? it.name : id;
+        toast(allow ? __tt`✅ ${p} peut de nouveau ${VERB[act]} : ${nm}` : __tt`🚫 ${p} ne peut plus ${VERB[act]} : ${nm}`, allow ? '#7ee0a1' : '#ff9a8b');
+      } else toast(apiError(r.data), '#ff9a8b');
+    } catch (e) { toast(__t('Impossible de joindre le serveur.'), '#ff9a8b'); }
+    ibusy.delete(key);
+    if (panelOpen === 'accounts') { const sc = document.getElementById('admItemList'), top = sc ? sc.scrollTop : 0; renderPanel(); const s2 = document.getElementById('admItemList'); if (s2) s2.scrollTop = top; }
   };
 
   ACTS.admperm = async b => {
@@ -43515,7 +43574,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     busy.delete(k); if (panelOpen === 'accounts') renderPanel();
   };
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🔒 Droits d’un joueur (admins)</b><small>Dans le tableau des comptes, ouvre « Infos » sur un joueur : la partie « Ce qu’il a le droit de faire » permet d’autoriser ou d’interdire, pour lui seul, de vendre, d’acheter, de donner, de miser dans les combats, d’échanger et d’écrire dans le tchat. C’est le serveur qui bloque.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🔒 Droits d’un joueur (admins)</b><small>Dans le tableau des comptes, ouvre « Infos » sur un joueur : la partie « Ce qu’il a le droit de faire » permet d’autoriser ou d’interdire, pour lui seul, de vendre, d’acheter, de donner, de miser dans les combats, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » à côté de vendre, acheter, donner, miser et échanger permet aussi de choisir des objets précis (ou tout un type d’objets) qu’il n’a pas le droit d’utiliser pour ça, avec une recherche. C’est le serveur qui bloque.</small></div>'));
 })();
 
 </script>

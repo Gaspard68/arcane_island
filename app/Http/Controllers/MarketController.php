@@ -84,6 +84,9 @@ class MarketController extends Controller
             'gold' => ['required', 'integer', 'min:0', 'max:'.self::MAX_PRICE],
             'power' => ['required', 'integer', 'min:0', 'max:'.self::MAX_PRICE],
         ], ['kind.in' => 'Objet impossible à vendre']);
+        if ($stop = Perms::denyItems($request->user(), 'vendre', [$data])) {
+            return $stop;
+        }
 
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
@@ -115,6 +118,10 @@ class MarketController extends Controller
             return $stop;
         }
         $me = $request->user();
+        $seen = MarketListing::find($id);
+        if ($seen && ($stop = Perms::denyItems($me, 'acheter', [['kind' => $seen->kind, 'key' => $seen->item_key]]))) {
+            return $stop;
+        }
         $s = app(MultiplayerController::class)->sessionOf($me);
 
         return DB::transaction(function () use ($me, $id, $s) {

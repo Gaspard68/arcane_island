@@ -86,6 +86,9 @@ class MailController extends Controller
             'items' => ['nullable', 'array', 'max:5'],
         ] + self::itemRules());
         $me = $request->user();
+        if ($stop = Perms::denyItems($me, 'donner', $data['items'] ?? [])) {
+            return $stop;
+        }
         $to = User::where('pseudo', trim($data['to']))->first();
         if (! $to) {
             return response()->json(['message' => 'Aucun joueur ne s’appelle comme ça'], 404);

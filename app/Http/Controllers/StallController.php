@@ -48,6 +48,9 @@ class StallController extends Controller
         }
         $data = $request->validate(['price' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD]] + MailController::itemRules(''));
         $me = $request->user();
+        if ($stop = Perms::denyItems($me, 'vendre', [$data])) {
+            return $stop;
+        }
         if (DB::table('stalls')->where('seller_id', $me->id)->whereNull('sold_at')->whereNull('closed_at')->count() >= self::MAX) {
             return response()->json(['message' => 'Ton stand est plein ('.self::MAX.' objets au maximum)'], 409);
         }
@@ -67,6 +70,10 @@ class StallController extends Controller
             return $stop;
         }
         $me = $request->user();
+        $seen = DB::table('stalls')->where('id', $id)->first();
+        if ($seen && ($stop = Perms::denyItems($me, 'acheter', [(array) $seen]))) {
+            return $stop;
+        }
         $res = DB::transaction(function () use ($id, $me) {
             $s = DB::table('stalls')->where('id', $id)->lockForUpdate()->first();
             if (! $s || $s->sold_at !== null || $s->closed_at !== null) {

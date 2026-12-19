@@ -82,6 +82,9 @@ class AuctionController extends Controller
             'hours' => ['required', 'integer', 'in:'.implode(',', self::HOURS)],
         ] + MailController::itemRules(''));
         $me = $request->user();
+        if ($stop = Perms::denyItems($me, 'vendre', [$data])) {
+            return $stop;
+        }
         if (DB::table('auctions')->where('seller_id', $me->id)->whereNull('settled_at')->where('ends_at', '>', now())->count() >= self::MAX_ACTIVE) {
             return response()->json(['message' => 'Tu as déjà '.self::MAX_ACTIVE.' objets aux enchères'], 409);
         }
@@ -101,6 +104,10 @@ class AuctionController extends Controller
         }
         $data = $request->validate(['amount' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD]]);
         $me = $request->user();
+        $seen = DB::table('auctions')->where('id', $id)->first();
+        if ($seen && ($stop = Perms::denyItems($me, 'acheter', [(array) $seen]))) {
+            return $stop;
+        }
         $res = DB::transaction(function () use ($id, $me, $data) {
             $a = DB::table('auctions')->where('id', $id)->lockForUpdate()->first();
             if (! $a || $a->settled_at !== null || now()->greaterThanOrEqualTo($a->ends_at)) {

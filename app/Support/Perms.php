@@ -18,6 +18,52 @@ class Perms
         'tchat' => ['Écrire dans le tchat', 'écrire dans le tchat'],
     ];
 
+    /** 2.197 : actions où un admin peut interdire des objets précis => verbe pour le message. */
+    public const ITEM_ACTIONS = ['vendre' => 'vendre', 'acheter' => 'acheter', 'donner' => 'donner', 'miser' => 'miser', 'echanger' => 'échanger'];
+
+    /** Clé d'objet sans la variante dorée ni le détail après « * » (ex. fish:saumon*3 → fish:saumon). */
+    public static function itemId(string $kind, string $key): string
+    {
+        return $kind.':'.preg_replace('/_dore$/', '', explode('*', $key)[0]);
+    }
+
+    /** @return array<string, list<string>> */
+    public static function blockedItems(User $u): array
+    {
+        $out = [];
+        foreach ((array) ($u->blocked_items ?? []) as $act => $list) {
+            if (isset(self::ITEM_ACTIONS[$act]) && is_array($list) && $list) {
+                $out[$act] = array_values(array_unique(array_filter($list, 'is_string')));
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * null si tous ces objets sont permis pour cette action, sinon la réponse 403.
+     *
+     * @param  iterable<array{kind?: mixed, key?: mixed, label?: mixed}>  $items
+     */
+    public static function denyItems(?User $u, string $act, iterable $items): ?JsonResponse
+    {
+        $list = $u ? (self::blockedItems($u)[$act] ?? []) : [];
+        if (! $list) {
+            return null;
+        }
+        foreach ($items as $it) {
+            $kind = (string) ($it['kind'] ?? '');
+            $key = (string) ($it['key'] ?? '');
+            if (in_array($kind.':*', $list, true) || in_array(self::itemId($kind, $key), $list, true)) {
+                $label = trim((string) ($it['label'] ?? '')) ?: $key;
+
+                return response()->json(['message' => '🔒 Un admin t’a interdit de '.self::ITEM_ACTIONS[$act].' cet objet : '.$label.'.', 'blocked' => $act, 'item' => $kind.':'.$key], 403);
+            }
+        }
+
+        return null;
+    }
+
     /** @return list<string> */
     public static function blocked(User $u): array
     {
