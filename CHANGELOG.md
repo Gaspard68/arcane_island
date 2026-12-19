@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.194.0](https://github.com/Gaspard68/arcane_island/compare/v2.193.1...v2.194.0) (2026-12-19)
+
+### Nouveautés
+
+* tutoriel complet à jour (nouveau chapitre « Jouer à la manette » avec comment la brancher, auto-clic) et bouton « Reprendre où j’en étais » avec les chapitres déjà lus cochés ([beb84a2](https://github.com/Gaspard68/arcane_island/commit/beb84a2554cbb0b1ef9652554ff4ac86e7913f8a))
+
+### Technique
+
+* traduction anglaise de la note de version ([38eee3c](https://github.com/Gaspard68/arcane_island/commit/38eee3cce69f7536ecffac87d1240f4d6eff0dca))
+
 ## [2.193.1](https://github.com/Gaspard68/arcane_island/compare/v2.193.0...v2.193.1) (2026-12-19)
 
 ### Corrections
