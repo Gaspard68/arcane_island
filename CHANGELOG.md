@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.195.1](https://github.com/Gaspard68/arcane_island/compare/v2.195.0...v2.195.1) (2026-12-19)
+
+### Corrections
+
+* un monstre doré apparu la nuit reste bien doré, et les monstres de la nuit sont marqués « nocturne » avec les mêmes couleurs que lorsqu’on les apprivoise (plus de version assombrie) ([f115019](https://github.com/Gaspard68/arcane_island/commit/f115019f5a2b0a5d62eb08c0b023c65bccad5008))
+
+### Technique
+
+* traduction anglaise de la note de version ([851bce6](https://github.com/Gaspard68/arcane_island/commit/851bce67e2f5c13d300720c02154808fb9a3665e))
+
 ## [2.195.0](https://github.com/Gaspard68/arcane_island/compare/v2.194.0...v2.195.0) (2026-12-19)
 
 ### Nouveautés
