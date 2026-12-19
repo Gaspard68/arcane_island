@@ -1,5 +1,21 @@
 # Historique des versions d'Arcane Island
 
+## [2.191.0](https://github.com/Gaspard68/arcane_island/compare/v2.190.0...v2.191.0) (2026-12-19)
+
+### Nouveautés
+
+* annonce à tous les joueurs (de la part du jeu ou des admins), journal des actions admin pour les rois et historique des combats d'arène ([44e716d](https://github.com/Gaspard68/arcane_island/commit/44e716ddab104dddf9ec4fed191688766bb77f58))
+* statistiques (/stats), livre de recettes (/cuisine), capacités des compagnons aux niveaux 30, 40 et 50, et jeu à la manette (/manette) ([72bd5a8](https://github.com/Gaspard68/arcane_island/commit/72bd5a8974d15c873068748868549f94af318d66))
+
+### Corrections
+
+* journal des actions admin : appel correct de l'action ([47a8156](https://github.com/Gaspard68/arcane_island/commit/47a8156fdeda718e17ce26742bb81afa1e6b2620))
+
+### Technique
+
+* couverture du journal admin et de l'historique d'arène ([3c1ad80](https://github.com/Gaspard68/arcane_island/commit/3c1ad80598c0489a5defaf576d4c3f35e452cf51))
+* traduction anglaise de la note de version ([3a89699](https://github.com/Gaspard68/arcane_island/commit/3a89699cd99df39fa0e3cd53fe8d5f435409d972))
+
 ## [2.190.0](https://github.com/Gaspard68/arcane_island/compare/v2.189.0...v2.190.0) (2026-12-19)
 
 ### Nouveautés
