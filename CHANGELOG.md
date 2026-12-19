@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.200.0](https://github.com/Gaspard68/arcane_island/compare/v2.199.2...v2.200.0) (2026-12-19)
+
+### Nouveautés
+
+* bouton « 📬 Courrier » dans le menu, avec le nombre de lettres non lues ([7564c99](https://github.com/Gaspard68/arcane_island/commit/7564c997d79832c94f158427694f484faf6f8f8f))
+
+### Technique
+
+* traduction anglaise de la note de version ([2d7dabb](https://github.com/Gaspard68/arcane_island/commit/2d7dabb38f459aa1749bde3f840f0e256b9827a6))
+
 ## [2.199.2](https://github.com/Gaspard68/arcane_island/compare/v2.199.1...v2.199.2) (2026-12-19)
 
 ### Corrections
