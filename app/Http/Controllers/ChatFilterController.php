@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Support\AdminLog;
+use App\Support\PlayerStats;
+use App\Support\Realtime;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * 2.192 : les mots interdits du tchat (choisis par Gaspard et les rois) et les statistiques des joueurs (admins).
+ * Un message qui contient un mot interdit n'est pas affiché, et son auteur est banni pour la durée choisie pour ce mot.
+ * Les commandes (qui commencent par /) ne sont jamais vérifiées.
+ */
+class ChatFilterController extends Controller
+{
+    /** Minuscules, sans accents, seulement lettres et chiffres séparés par une espace. */
+    public static function norm(string $s): string
+    {
+        return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower(Str::ascii($s))));
+    }
+
+    /**
+     * Vérifier un message du tchat. Rien à redire : null. Sinon, la réponse à renvoyer (message bloqué, auteur banni).
+     * S'il y a plusieurs mots interdits, on prend le ban le plus long.
+     */
+    public static function check(User $u, string $text): ?JsonResponse
+    {
+        if (str_starts_with(ltrim($text), '/')) {
+            return null;
+        }
+        $t = ' '.self::norm($text).' ';
+        $hit = null;
+        foreach (DB::table('banned_words')->where('active', true)->get() as $w) {
+            $n = self::norm($w->word);
+            if ($n === '' || ! str_contains($t, ' '.$n.' ')) {
+                continue;
+            }
+            if (! $hit || $w->minutes === null || ($hit->minutes !== null && $w->minutes > $hit->minutes)) {
+                $hit = $w;
+            }
+        }
+        if (! $hit) {
+            return null;
+        }
+        DB::table('banned_words')->where('id', $hit->id)->increment('hits');
+        if ($u->isAdmin()) {
+            return response()->json(['message' => 'Message bloqué : il contient un mot interdit (« '.$hit->word.' »). Tu es admin : pas de ban.', 'blocked' => true], 422);
+        }
+        $u->banned_until = $hit->minutes === null ? now()->setDate(9999, 12, 31) : now()->addMinutes($hit->minutes);
+        $u->ban_reason = 'Mot interdit dans le tchat : « '.$hit->word.' »';
+        $u->banned_by = 'Filtre du tchat';
+        $u->save();
+        $msg = GameAccountController::banMessage($u);
+        Realtime::player($u->id, 'kicked', ['message' => $msg]);
+        $u->tokens()->delete();
+        DB::table('mp_presence')->where('user_id', $u->id)->delete();
+        AdminLog::add($u, 'mot_interdit', $u->pseudo, ['mot' => $hit->word, 'minutes' => $hit->minutes, 'message' => mb_substr($text, 0, 200)]);
+
+        return response()->json(['message' => $msg, 'banned' => true], 403);
+    }
+
+    private function owner(Request $request): User
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isOwner(), 403, 'Réservé aux rois.');
+
+        return $me;
+    }
+
+    /** La liste des mots (rois). */
+    public function index(Request $request): JsonResponse
+    {
+        $this->owner($request);
+
+        return response()->json(['words' => DB::table('banned_words')->orderBy('word')->get()->map(fn ($w) => [
+            'id' => (int) $w->id, 'word' => $w->word, 'minutes' => $w->minutes === null ? null : (int) $w->minutes,
+            'active' => (bool) $w->active, 'by' => $w->created_by, 'hits' => (int) $w->hits,
+        ])]);
+    }
+
+    /** Ajouter un mot ou une phrase (ou changer sa durée s'il existe déjà). */
+    public function store(Request $request): JsonResponse
+    {
+        $me = $this->owner($request);
+        $data = $request->validate([
+            'word' => ['required', 'string', 'max:100'],
+            'minutes' => ['nullable', 'integer', 'min:1', 'max:5256000'],
+        ]);
+        $word = trim(preg_replace('/\s+/u', ' ', $data['word']));
+        if (self::norm($word) === '') {
+            return response()->json(['message' => 'Écris au moins une lettre ou un chiffre.'], 422);
+        }
+        $same = DB::table('banned_words')->get()->first(fn ($w) => self::norm($w->word) === self::norm($word));
+        if ($same) {
+            DB::table('banned_words')->where('id', $same->id)->update(['minutes' => $data['minutes'] ?? null, 'active' => true, 'updated_at' => now()]);
+        } else {
+            DB::table('banned_words')->insert(['word' => $word, 'minutes' => $data['minutes'] ?? null, 'active' => true, 'created_by' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        AdminLog::add($me, 'mot_ajoute', null, ['mot' => $word, 'minutes' => $data['minutes'] ?? null]);
+
+        return $this->index($request)->setStatusCode(201);
+    }
+
+    /** Interdire ou autoriser un mot, ou changer la durée de son ban. */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $me = $this->owner($request);
+        $data = $request->validate([
+            'active' => ['sometimes', 'boolean'],
+            'minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5256000'],
+        ]);
+        $w = DB::table('banned_words')->where('id', $id)->first() ?? abort(404, 'Mot introuvable.');
+        DB::table('banned_words')->where('id', $id)->update($data + ['updated_at' => now()]);
+        AdminLog::add($me, 'mot_change', null, ['mot' => $w->word] + $data);
+
+        return $this->index($request);
+    }
+
+    /** Enlever un mot de la liste. */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $me = $this->owner($request);
+        $w = DB::table('banned_words')->where('id', $id)->first() ?? abort(404, 'Mot introuvable.');
+        DB::table('banned_words')->where('id', $id)->delete();
+        AdminLog::add($me, 'mot_enleve', null, ['mot' => $w->word]);
+
+        return $this->index($request);
+    }
+
+    /** Statistiques des joueurs (admins) : connectés maintenant, records, comptes, activité. */
+    public function stats(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+        $now = PlayerStats::sample();
+        $today = now('Europe/Paris')->startOfDay()->utc();
+        $tokens = fn ($since) => DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('last_used_at', '>=', $since)->distinct()->count('tokenable_id');
+        $best = DB::table('online_peaks')->orderByDesc('total')->orderBy('day')->first();
+        $bestAcc = DB::table('online_peaks')->orderByDesc('accounts')->orderBy('day')->first();
+        $worlds = DB::table('mp_presence')->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)
+            ->selectRaw('world, count(*) as n')->groupBy('world')->orderByDesc('n')->limit(8)->pluck('n', 'world');
+
+        return response()->json([
+            'now' => $now,
+            'sessions' => DB::table('mp_presence')->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->distinct()->count('session_id'),
+            'worlds' => $worlds,
+            'today' => DB::table('online_peaks')->where('day', now('Europe/Paris')->toDateString())->first(),
+            'best' => $best,
+            'best_accounts' => $bestAcc,
+            'days' => DB::table('online_peaks')->orderByDesc('day')->limit(14)->get(),
+            'accounts' => [
+                'total' => User::count(),
+                'new_today' => User::where('created_at', '>=', $today)->count(),
+                'new_7' => User::where('created_at', '>=', now()->subDays(7))->count(),
+                'new_30' => User::where('created_at', '>=', now()->subDays(30))->count(),
+                'active_today' => $tokens($today),
+                'active_7' => $tokens(now()->subDays(7)),
+                'active_30' => $tokens(now()->subDays(30)),
+                'banned' => User::where('banned_until', '>', now())->count(),
+                'admins' => User::where(fn ($q) => $q->where('is_admin', true)->orWhere('is_king', true))->count(),
+            ],
+            'guests' => [
+                'total' => DB::table('guests')->count(),
+                'active_today' => DB::table('guests')->where('last_seen_at', '>=', $today)->count(),
+            ],
+            'chat_today' => DB::table('mp_messages')->where('created_at', '>=', $today)->count(),
+            'words' => DB::table('banned_words')->where('active', true)->count(),
+        ]);
+    }
+}

@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=212ffe90f1"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c1321fdb29"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -6523,7 +6523,7 @@ function mpFrame(dt) {
   });
 }
 /* ---- chat ---- */
-function mpSay(text) { api('POST', '/mp/chat', {text: text.slice(0, 200)}).catch(() => toast(__t('Message non envoyé (connexion)'), '#ff9a8b')); }
+function mpSay(text) { api('POST', '/mp/chat', {text: text.slice(0, 200)}).then(r => { if (r && !r.ok) { const m = apiError(r.data); toast(m, '#ff9a8b'); log(m, '#ff9a8b'); } }).catch(() => toast(__t('Message non envoyé (connexion)'), '#ff9a8b')); } /* 2.192 : on dit pourquoi un message est refusé (mot interdit…) */
 /* ---- arène : combats entre joueurs avec mises ---- */
 const mpRound = () => MP.arena && MP.arena.round;
 const mpInFight = () => { const rd = mpRound(); return !!(MP.on && W && W.arena && rd && rd.status === 'fighting' && rd.me && rd.me.entered && rd.me.alive && performance.now() >= MP.startAt); };
@@ -10679,7 +10679,8 @@ function admPanel() {
   if (!ADM.users) return h + '<small>Chargement…</small>';
   // 2.66 : deux onglets séparés, pour que chaque tableau ait toute la place
   const tabB = (k, label) => `<button class="btn ${ADM.tab === k ? 'violet' : 'alt'}" data-act="admtab" data-id="${k}" style="flex:1;min-height:40px">${label}</button>`;
-  h += `<div class="row" style="gap:8px">${tabB('users', `👤 Comptes (${ADM.total || 0})`)}${tabB('guests', __tt`👥 Invités (${ADM.gTotal || 0})`)}</div>`;
+  h += `<div class="row" style="gap:8px">${tabB('users', `👤 Comptes (${ADM.total || 0})`)}${tabB('guests', __tt`👥 Invités (${ADM.gTotal || 0})`)}${tabB('stats', __t('📊 Stats'))}</div>`;
+  if (ADM.tab === 'stats') return h + (typeof admStatsHtml === 'function' ? admStatsHtml() : ''); /* 2.192 : statistiques des joueurs */
   h += admFormsHtml();
   if (ADM.tab === 'guests') return h + admGuestsHtml(ago);
   const q = norm(ADM.q), list = ADM.users.filter(u => !q || norm(u.pseudo).includes(q));
@@ -12734,6 +12735,7 @@ function renderPanel() {
     if (IS_ADMIN) h += __tt`<button class="btn violet" data-act="admopen" style="align-self:flex-start">👥 Tableau de tous les comptes</button>`;
     if (IS_ADMIN && !IS_ROOT) h += __tt`<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7d6"><b style="flex:1;min-width:180px">${IS_OWNER ? __t('👑 Tu es roi : tu as tous les pouvoirs de Gaspard.') : __t('🛡️ Tu es admin du jeu.')}</b><button class="btn alt" data-act="abdicate">Abandonner mes pouvoirs</button></div>`;
     if (IS_ADMIN) h += sec(__t('Administration (admins seulement)'), [[__t('Infos d’un compte'), '/user_'], [__t('Nommer un admin'), '/admin_'], [__t('Bannir (durée : 30s, 30m, 2h, 3j, 2sem, def)'), '/ban_'], [__t('Bannir définitivement'), '/bandef '], [__t('Débannir'), '/unban_'], [__t('Déconnecter'), '/kick_'], [__t('Se téléporter sur un joueur'), '/tp_'], [__t('Donner de l’argent (ex. Bob 5000)'), '/argent_'], [__t('Donner de la force (ex. Bob 500)'), '/force_']].concat(IS_OWNER ? [[__t('Retirer les droits admin'), '/unadmin_'], [__t('Supprimer un compte'), '/clear_compte ']] : []).concat(IS_ROOT ? [[__t('👑 Nommer un roi (tous tes pouvoirs)'), '/king '], [__t('Retirer un roi'), '/unking ']] : []).map(([l, cm]) => `<button class="cmd" data-act="cmdfill" data-cmd="${cm}"><b>${l}</b><code>${cm.endsWith('_') ? cm + __t('Pseudo') : cm.trim() + __t(' Pseudo')}</code></button>`), __t('Touche une commande, écris le pseudo juste après (collé au _ s’il y en a un, et la durée pour un ban) puis Entrée. Ex. : /ban_Bob 2h triche'));
+    if (IS_OWNER) h += sec(__t('👑 Commandes des rois'), [[__t('🚫 Mots interdits du tchat'), '/motsinterdits'], [__t('📜 Journal des actions admin'), '/journaladmin'], [__t('📊 Statistiques des joueurs'), '/statsjoueurs']].map(([l, cm]) => `<button class="cmd" data-act="cmd" data-cmd="${cm}"><b>${l}</b><code>${cm}</code></button>`)); /* 2.192 */
     h += `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px">${IS_ADMIN ? __tt`<b style="flex:1;min-width:180px">Commandes admin : ${S.cheats ? __t('<span style="color:#1f8a4c">activées</span>') : __t('<span style="color:#c22a3a">désactivées</span>')}</b>
       ${S.cheats ? c(__t('Désactiver'), '/desactivate', false, 'off') : c(__t('Activer'), '/activate', false, 'on')}` : __t('<b style="flex:1;min-width:180px">Commandes du joueur</b>')}
       ${c(!S.vipOwned ? __tt`Acheter le VIP (${fmt(VIP_PRICE)} $)` : S.vip ? __t('VIP : activé') : __t('VIP : désactivé'), '/vip', false, S.vip ? 'on' : '')}</div>`;
@@ -13792,7 +13794,7 @@ function panelAct(b) {
   else if (a === 'admbkdel') { if (ADM.bk) ADM.bk.list.splice(+id, 1); renderPanel(); return; }
   else if (a === 'admbkclear') { if (ADM.bk) ADM.bk.list = []; renderPanel(); return; }
   else if (a === 'admbksend') { admBkSend(b); return; }
-  else if (a === 'admtab') { ADM.tab = id === 'guests' ? 'guests' : 'users'; renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
+  else if (a === 'admtab') { ADM.tab = id === 'guests' || id === 'stats' ? id : 'users'; if (id === 'stats' && typeof admStatsLoad === 'function') admStatsLoad(); renderPanel(); const pb = $('#panelBody'); if (pb) pb.scrollTop = 0; return; }
   else if (a === 'admguestwatch') { specStartGuest(+b.dataset.id); return; }
   else if (a === 'admguestreset') {
     const n = +b.dataset.id; if (!confirm(__tt`Réinitialiser la partie de l’Invité #${n} ? Il repartira de zéro (niveau 1, Île de départ, tutoriel). C’est définitif.`)) return;
@@ -42584,6 +42586,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent et compte en banque, force, montures et compagnons avec leur nom et leur niveau, armes, objets, tenues, touches du jeu, et toutes les données de sa partie) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…'),
       __t('<b>Annonce à tous les joueurs</b> : /annoncejeu Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins). Le message s’affiche en grand sur l’écran de tout le monde. /annoncetous ouvre une fenêtre pour choisir. /annoncestop l’arrête.'),
       __t('<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.'),
+      __t('L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.'),
+      __t('<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban. Si un joueur l’écrit dans le tchat, son message ne s’affiche pas et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.'),
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
     list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
@@ -43213,6 +43217,89 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   ACTIVITIES.push([__t('🎮 Jouer à la manette'), '/manette']);
   ACT_INFO['/manette'] = ['jeux', __t('🎮 Jouer à la manette'), __t('Branche une manette Xbox ou PlayStation à l’ordinateur et joue sans clavier.')];
   CMD_EXTRA.push([__t('Jouer à la manette (liste des boutons)'), '/manette', false]);
+})();
+
+</script>
+<script id="mod-z111-stats-mots-interdits">
+/* ===== Module 111 : statistiques des joueurs (onglet « 📊 Stats » du tableau des comptes, admins)
+   et mots interdits du tchat (/motsinterdits, rois) ===== */
+(() => {
+  'use strict';
+
+  /* ---------- 📊 Stats (admins) ---------- */
+  const ST = {d: null, err: '', at: 0};
+  window.admStatsLoad = async () => {
+    ST.err = ''; if (panelOpen === 'accounts') renderPanel();
+    try { const r = await api('GET', '/admin/stats'); if (r.ok) { ST.d = r.data; ST.at = Date.now(); } else ST.err = apiError(r.data); } catch (e) { ST.err = __t('Impossible de joindre le serveur.'); }
+    if (panelOpen === 'accounts' && ADM.tab === 'stats') renderPanel();
+  };
+  const hhmm = iso => { if (!iso) return ''; try { return new Date(String(iso).replace(' ', 'T') + (/Z|\+/.test(String(iso)) ? '' : 'Z')).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}); } catch (e) { return ''; } };
+  const dayTxt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}); } catch (e) { return d; } };
+  window.admStatsHtml = () => {
+    let h = __t('<div class="row" style="gap:8px"><button class="btn alt" data-act="b111_sload">🔄 Actualiser les stats</button></div>');
+    if (ST.err) return h + `<small style="color:#c22a3a">${esc(ST.err)}</small>`;
+    const d = ST.d; if (!d) return h + '<small>Chargement…</small>';
+    const L = (k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><small>${k}</small><b style="text-align:right">${v}</b></div>`;
+    const card = (t, rows) => `<div class="item" style="gap:2px"><b>${t}</b>${rows}</div>`;
+    const big = (n, t, col) => `<div style="flex:1;min-width:110px;text-align:center;padding:8px;border:3px solid #1d2340;border-radius:12px;background:${col}"><div style="font-size:26px;font-weight:900">${fmt(n)}</div><small>${t}</small></div>`;
+    h += `<div class="row" style="gap:8px;flex-wrap:wrap">${big(d.now.accounts, __t('👤 comptes connectés'), '#eafbe9')}${big(d.now.guests, __t('👥 invités connectés'), '#eef6ff')}${big(d.now.total, __t('🌍 joueurs en tout'), '#fff7d6')}</div>`;
+    const t = d.today || {}, b = d.best || {}, ba = d.best_accounts || {};
+    h += card(__t('🏆 Records de joueurs connectés en même temps'),
+      L(__t('Aujourd’hui (comptes + invités)'), `${fmt(t.total || 0)}${t.total_at ? __t(' à ') + hhmm(t.total_at) : ''}`)
+      + L(__t('Aujourd’hui (comptes seulement)'), `${fmt(t.accounts || 0)}${t.accounts_at ? __t(' à ') + hhmm(t.accounts_at) : ''}`)
+      + L(__t('Record de tous les temps (comptes + invités)'), b.day ? `${fmt(b.total)} · ${dayTxt(b.day)}` : '—')
+      + L(__t('Record de tous les temps (comptes seulement)'), ba.day ? `${fmt(ba.accounts)} · ${dayTxt(ba.day)}` : '—'));
+    const days = (d.days || []).slice().reverse(), mx = Math.max(1, ...days.map(x => +x.total || 0));
+    if (days.length) h += __tt`<div class="item" style="gap:4px"><b>📈 Record de chaque jour (14 derniers jours)</b><div style="display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:6px">${days.map(x => `<div title="${esc(dayTxt(x.day))} : ${fmt(x.total)} joueurs (${fmt(x.accounts)} comptes)" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><small style="font-size:10px">${fmt(x.total)}</small><div style="width:100%;height:${Math.max(3, Math.round((+x.total || 0) / mx * 90))}px;background:#7b6cff;border-radius:4px 4px 0 0"></div><small style="font-size:9px;white-space:nowrap">${esc(String(x.day).slice(8, 10) + '/' + String(x.day).slice(5, 7))}</small></div>`).join('')}</div></div>`;
+    const a = d.accounts || {};
+    h += card(__t('👤 Comptes'), L(__t('Comptes en tout'), fmt(a.total)) + L(__t('Nouveaux aujourd’hui'), fmt(a.new_today)) + L(__t('Nouveaux sur 7 jours'), fmt(a.new_7)) + L(__t('Nouveaux sur 30 jours'), fmt(a.new_30))
+      + L(__t('Ont joué aujourd’hui'), fmt(a.active_today)) + L(__t('Ont joué sur 7 jours'), fmt(a.active_7)) + L(__t('Ont joué sur 30 jours'), fmt(a.active_30)) + L(__t('Bannis en ce moment'), fmt(a.banned)) + L(__t('Admins et rois'), fmt(a.admins)));
+    const g = d.guests || {};
+    h += card(__t('👥 Invités'), L(__t('Invités en tout'), fmt(g.total)) + L(__t('Ont joué aujourd’hui'), fmt(g.active_today)));
+    const ws = Object.entries(d.worlds || {});
+    h += card(__t('🌍 En ce moment'), L(__t('Sessions multijoueur occupées'), fmt(d.sessions || 0)) + L(__t('Messages du tchat aujourd’hui'), fmt(d.chat_today || 0)) + L(__t('Mots interdits actifs'), fmt(d.words || 0))
+      + (ws.length ? ws.map(([w, n]) => L(`📍 ${esc(WORLDS[w.split('@')[0]] ? WORLDS[w.split('@')[0]].name : w)}`, `${fmt(n)} joueur${n > 1 ? 's' : ''}`)).join('') : ''));
+    return h + __tt`<small style="opacity:.6">Mis à jour à ${new Date(ST.at).toLocaleTimeString('fr-FR')}. Le record est noté toutes les minutes par le serveur.</small>`;
+  };
+  ACTS.b111_sload = () => window.admStatsLoad();
+  CMDS['/statsjoueurs'] = () => { if (!IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return; } ADM.info = null; ADM.tab = 'stats'; openAccounts(); window.admStatsLoad(); };
+
+  /* ---------- 🚫 Mots interdits (rois) ---------- */
+  const DUR = [[1, '1 minute'], [10, '10 minutes'], [60, '1 heure'], [360, '6 heures'], [1440, __t('1 jour')], [4320, '3 jours'], [10080, '1 semaine'], [43200, '1 mois'], ['', __t('Définitif')]];
+  const durTxt = m => m == null ? __t('définitif') : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60 * 10) / 10} h` : m < 10080 ? `${Math.round(m / 1440 * 10) / 10} j` : m < 43200 ? `${Math.round(m / 10080 * 10) / 10} sem` : `${Math.round(m / 43200 * 10) / 10} mois`;
+  const M = {list: null, err: ''};
+  async function call(method, url, body) {
+    M.err = '';
+    try { const r = await api(method, url, body); if (r.ok) M.list = r.data.words || []; else M.err = apiError(r.data); } catch (e) { M.err = __t('Impossible de joindre le serveur.'); }
+    if (panelOpen === 'b111') renderPanel();
+  }
+  const sel = (id, cur) => `<select id="${id}" style="height:34px;border:2px solid var(--ink);border-radius:8px">${DUR.map(([v, l]) => `<option value="${v}"${String(cur ?? '') === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  PANELS.b111 = {
+    title: () => __t('🚫 Mots interdits du tchat'),
+    html: () => {
+      if (!IS_OWNER) return __t('<small>Réservé aux rois.</small>');
+      let h = __t('<div class="item"><small>Écris un mot ou une phrase, choisis la durée du ban, puis « Interdire ». Si un joueur l’écrit dans le tchat (ou le tchat de guilde), son message <b>ne s’affiche pas</b> et il est <b>banni</b> pour cette durée. Les majuscules et les accents ne comptent pas, et seul le mot entier compte (« chat » n’interdit pas « château »). Les commandes (qui commencent par /) ne sont jamais vérifiées. Un admin qui l’écrit est seulement bloqué, sans ban.</small>')
+        + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="b111w" maxlength="100" placeholder="Mot ou phrase à interdire" style="flex:1;min-width:160px;height:34px;border:2px solid var(--ink);border-radius:8px;padding:0 8px">${sel('b111d', 60)}<button class="btn red" data-act="b111_add">🚫 Interdire</button></div></div>`;
+      if (M.err) h += `<small style="color:#c22a3a">${esc(M.err)}</small>`;
+      if (!M.list) return h + '<small>Chargement…</small>';
+      if (!M.list.length) return h + __t('<div class="item"><small>Aucun mot dans la liste pour le moment.</small></div>');
+      const on = M.list.filter(w => w.active).length;
+      h += __tt`<small><b>${on}</b> interdit${on > 1 ? 's' : ''} · <b>${M.list.length - on}</b> autorisé${M.list.length - on > 1 ? 's' : ''} pour le moment</small>`;
+      return h + M.list.map(w => __tt`<div class="item" style="gap:4px;${w.active ? 'background:#fff0f0' : 'opacity:.75'}"><b>${w.active ? '🚫' : '✅'} « ${esc(w.word)} »</b><small>${w.active ? __t('Interdit') : __t('Autorisé pour le moment')} · ban : <b>${durTxt(w.minutes)}</b> · bloqué ${fmt(w.hits)} fois · ajouté par ${esc(w.by)}</small>`
+        + __tt`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${sel('b111d' + w.id, w.minutes)}<button class="btn alt" data-act="b111_dur" data-k="${w.id}">Changer la durée</button><button class="btn ${w.active ? 'green' : 'red'}" data-act="b111_tog" data-k="${w.id}" data-on="${w.active ? 0 : 1}">${w.active ? __t('✅ Autoriser') : __t('🚫 Interdire')}</button><button class="btn alt" data-act="b111_del" data-k="${w.id}">🗑️ Enlever</button></div></div>`).join('');
+    }
+  };
+  const minOf = id => { const s = document.getElementById(id); const v = s ? s.value : ''; return v === '' ? null : +v; };
+  ACTS.b111_add = () => { const i = document.getElementById('b111w'); const w = i ? i.value.trim() : ''; if (!w) { toast(__t('Écris un mot ou une phrase'), '#ff9a8b'); return; } call('POST', '/admin/mots', {word: w, minutes: minOf('b111d')}).then(() => { if (!M.err) toast(__tt`🚫 « ${w} » est interdit`, '#7ee0a1'); }); if (i) i.value = ''; };
+  ACTS.b111_dur = b => call('POST', `/admin/mots/${+b.dataset.k}`, {minutes: minOf('b111d' + b.dataset.k)});
+  ACTS.b111_tog = b => call('POST', `/admin/mots/${+b.dataset.k}`, {active: b.dataset.on === '1'});
+  ACTS.b111_del = b => call('POST', `/admin/mots/${+b.dataset.k}/delete`);
+  CMDS['/motsinterdits'] = () => { if (!IS_OWNER) { log(__t('Les mots interdits sont réservés aux rois.'), '#ff9a8b'); return; } M.list = null; openPanel('b111'); call('GET', '/admin/mots'); };
+  CMDS['/motinterdit'] = CMDS['/motsinterdits'];
+
+  CMD_EXTRA.push([__t('Statistiques des joueurs (admins)'), '/statsjoueurs', true]);
+  CMD_EXTRA.push([__t('Mots interdits du tchat (rois)'), '/motsinterdits', true]);
+  AIDE_EXTRA.push(__t('📊 Admins : /statsjoueurs (ou l’onglet « Stats » du tableau des comptes) : joueurs connectés en même temps, records, comptes · 🚫 Rois : /motsinterdits (mots du tchat qui font bannir)'));
 })();
 
 </script>

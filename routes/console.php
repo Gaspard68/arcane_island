@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\GameEvents;
+use App\Support\PlayerStats;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -31,3 +32,6 @@ Schedule::call(fn () => GameEvents::emptySessions())->name('sessions-vides')->ev
 
 // le ménage des vieilles données
 Schedule::call(fn () => GameEvents::cleanup())->name('menage')->everyFiveMinutes()->withoutOverlapping(10);
+
+// 2.192 : record de joueurs connectés en même temps (bouton « Stats » des admins)
+Schedule::call(fn () => PlayerStats::sample())->name('joueurs-connectes')->everyMinute()->withoutOverlapping(2);

@@ -182,6 +182,9 @@ class GuildController extends Controller
         if (! $x || $text === '') {
             return response()->json(['message' => $x ? 'Message vide' : 'Tu n’es dans aucune guilde'], $x ? 422 : 404);
         }
+        if ($stop = ChatFilterController::check($me, $text)) {
+            return $stop; // 2.192 : mot interdit
+        }
         DB::table('guild_messages')->insert(['guild_id' => $x->guild->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'text' => $text, 'created_at' => now(), 'updated_at' => now()]);
 
         return $this->show($request)->setStatusCode(201);

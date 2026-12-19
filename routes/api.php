@@ -5,6 +5,7 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
 use App\Http\Controllers\BirthdayController;
+use App\Http\Controllers\ChatFilterController;
 use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\DuelController;
@@ -196,6 +197,13 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/admin/annonce', [AnnouncementController::class, 'store'])->middleware('throttle:admin'); // 2.191 : annonce à tous les joueurs
     Route::post('/admin/annonce/stop', [AnnouncementController::class, 'stop'])->middleware('throttle:admin');
     Route::get('/admin/journal', [AnnouncementController::class, 'journal'])->middleware('throttle:admin'); // 2.191 : journal des actions admin (rois)
+    Route::get('/admin/stats', [ChatFilterController::class, 'stats'])->middleware('throttle:admin'); // 2.192 : statistiques des joueurs (admins)
+    Route::middleware('throttle:admin')->group(function () { // 2.192 : mots interdits du tchat (rois)
+        Route::get('/admin/mots', [ChatFilterController::class, 'index']);
+        Route::post('/admin/mots', [ChatFilterController::class, 'store']);
+        Route::post('/admin/mots/{id}', [ChatFilterController::class, 'update'])->whereNumber('id');
+        Route::post('/admin/mots/{id}/delete', [ChatFilterController::class, 'destroy'])->whereNumber('id');
+    });
     Route::get('/admin/guests', [AdminController::class, 'guests'])->middleware('throttle:admin'); // tableau des invités
     Route::post('/admin/guests/{n}/gift', [AdminController::class, 'giveGuest'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : cadeau à un invité
     Route::get('/admin/guests/{n}/save', [AdminController::class, 'guestSave'])->whereNumber('n')->middleware('throttle:admin'); // 2.64 : ouvrir sa partie

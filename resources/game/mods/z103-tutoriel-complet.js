@@ -149,6 +149,8 @@
       '/comptes ouvre le tableau de tous les comptes. Chaque joueur n’a que deux boutons : <b>Bannir</b> et <b>Infos</b>. « Infos » ouvre sa fiche (en ligne ou non, rôle, dates, niveau, argent et compte en banque, force, montures et compagnons avec leur nom et leur niveau, armes, objets, tenues, touches du jeu, et toutes les données de sa partie) et, en dessous, toutes les commandes utilisables sur lui : donner, retirer, se téléporter, rejoindre sa session, regarder, classements, kick, bannir, nommer admin, réinitialiser, supprimer…',
       '<b>Annonce à tous les joueurs</b> : /annoncejeu Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins). Le message s’affiche en grand sur l’écran de tout le monde. /annoncetous ouvre une fenêtre pour choisir. /annoncestop l’arrête.',
       '<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.',
+      'L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.',
+      '<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban. Si un joueur l’écrit dans le tchat, son message ne s’affiche pas et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.',
     ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes'], ['Annonce', '/annoncetous']]));
     list.push(C('🧭', 'Toutes les activités', null));
     list.push(C('📚', 'Toutes les fiches de l’aide', null));

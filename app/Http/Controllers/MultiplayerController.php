@@ -655,6 +655,9 @@ class MultiplayerController extends Controller
         if ($text === '') {
             return response()->json(['message' => 'Message vide'], 422);
         }
+        if ($stop = ChatFilterController::check($me, $text)) {
+            return $stop; // 2.192 : mot interdit : le message n'est pas affiché, l'auteur est banni
+        }
         $id = DB::table('mp_messages')->insertGetId(['session_id' => $s->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'text' => $text, 'created_at' => now(), 'updated_at' => now()]);
         Realtime::session((int) $s->id, 'chat', ['id' => $id, 'pseudo' => $me->pseudo, 'text' => $text, 'uid' => (int) $me->id]);
 
