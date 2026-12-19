@@ -47,7 +47,7 @@ class GameEventsTest extends TestCase
     {
         $events = collect(app(Schedule::class)->events());
         $this->assertSame(['duels-et-jeux-de-groupe', 'boss-de-session', 'encheres-finies', 'invasions', 'boss-de-la-semaine', 'tournoi-de-la-semaine',
-            'guildes-nouvelle-semaine', 'raids-de-guilde', 'sessions-vides', 'menage'], $events->pluck('description')->all());
+            'guildes-nouvelle-semaine', 'raids-de-guilde', 'sessions-vides', 'menage', 'joueurs-connectes'], $events->pluck('description')->all());
         $events->each(fn ($e) => $e->run($this->app));
         $this->assertSame(2, DB::table('world_bosses')->count());
         $this->assertSame(2, DB::table('tournaments')->count());
