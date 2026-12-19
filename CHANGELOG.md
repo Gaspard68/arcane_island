@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.199.0](https://github.com/Gaspard68/arcane_island/compare/v2.198.0...v2.199.0) (2026-12-19)
+
+### Nouveautés
+
+* le tutoriel complet explique que les portails et personnages spéciaux sont sur l’Île de départ ([527422b](https://github.com/Gaspard68/arcane_island/commit/527422bfff06b27eca960763abdfa19a0dc6f022))
+
+### Technique
+
+* traduction anglaise de la note de version ([5bfa245](https://github.com/Gaspard68/arcane_island/commit/5bfa245999b1ec86913664f7546f16d0f0e2739c))
+
 ## [2.198.0](https://github.com/Gaspard68/arcane_island/compare/v2.197.0...v2.198.0) (2026-12-19)
 
 ### Nouveautés
