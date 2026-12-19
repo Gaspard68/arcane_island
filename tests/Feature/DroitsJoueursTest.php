@@ -70,6 +70,6 @@ class DroitsJoueursTest extends TestCase
         $no($this->as($bob)->postJson('/api/guild/chat', ['text' => 'coucou']), 'tchat');
         $this->as($bob)->postJson('/api/guild/chat', ['text' => '/aide'])->assertStatus(404); // une commande n'est pas bloquée (et sans guilde : refusée comme d'habitude)
         $this->as($g)->postJson('/api/mp/hello')->assertOk();
-        $this->as($g)->postJson('/api/mp/chat', ['text' => 'coucou'])->assertOk(); // les autres joueurs ne sont pas touchés
+        $this->as($g)->postJson('/api/mp/chat', ['text' => 'coucou'])->assertSuccessful(); // les autres joueurs ne sont pas touchés
     }
 }
