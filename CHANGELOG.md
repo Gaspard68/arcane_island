@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.190.0](https://github.com/Gaspard68/arcane_island/compare/v2.189.0...v2.190.0) (2026-12-19)
+
+### Nouveautés
+
+* auto-clic avec la touche N, visée automatique du monstre le plus proche et barre de temps sur le bouton ⚡ ([5943763](https://github.com/Gaspard68/arcane_island/commit/59437631f8ae01836867012967462d2935fb2536))
+
+### Technique
+
+* traduction anglaise de la note de version ([4ff4c42](https://github.com/Gaspard68/arcane_island/commit/4ff4c424d0826a6f2091778ff773c0bda0d77571))
+
 ## [2.189.0](https://github.com/Gaspard68/arcane_island/compare/v2.188.0...v2.189.0) (2026-12-18)
 
 ### Nouveautés
