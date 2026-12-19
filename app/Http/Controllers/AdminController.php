@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\Perms;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -111,6 +112,7 @@ class AdminController extends Controller
             'banned_by' => $u->isBanned() ? $u->banned_by : null,
             'online' => $online,
             'world' => $online ? $presence->world : null,
+            'blocked' => Perms::blocked($u), // 2.196 : ce qu'un admin lui a interdit
             'friends' => DB::table('friendships')->where(fn ($q) => $q->where('user_id', $u->id)->orWhere('friend_id', $u->id))->where('status', 'accepted')->count(),
             'save' => $s === null ? null : [
                 'level' => $s['level'] ?? null,
@@ -129,6 +131,24 @@ class AdminController extends Controller
                 'data' => $s, // 2.183 : toute la partie, pour la fiche Infos des admins (banque, compagnons, montures, objets…)
             ],
         ]]);
+    }
+
+    /** 2.196 : autoriser ou interdire à un joueur de vendre, acheter, donner, miser, échanger ou écrire dans le tchat. */
+    public function setPerms(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->mustBeAdmin($request);
+        $data = $request->validate(['key' => ['required', 'string', 'in:'.implode(',', array_keys(Perms::LIST))], 'allowed' => ['required', 'boolean']]);
+        $u = $this->find($pseudo);
+        if ($u->isAdmin()) {
+            return response()->json(['message' => 'On ne peut pas retirer de droits à un admin.'], 422);
+        }
+        $list = array_values(array_diff(Perms::blocked($u), [$data['key']]));
+        if (! $data['allowed']) {
+            $list[] = $data['key'];
+        }
+        $u->forceFill(['blocked' => $list ?: null])->save();
+
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'blocked' => Perms::blocked($u)]);
     }
 
     /** /admin_Pseudo : nommer (ou retirer) un admin. */

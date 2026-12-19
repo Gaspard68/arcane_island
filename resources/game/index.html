@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a9bec4767d"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=09256727f5"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -4761,7 +4761,7 @@ function homeLvl(kind) {
 }
 function spawnMonster(kind, tame, r) { const keep = W.lvl; W.lvl = homeLvl(kind); try { spawnEnemy(kind, tame, r); } finally { if (keep === undefined) delete W.lvl; else W.lvl = keep; } const e = enemies[enemies.length - 1]; if (kind === 'dragon_ancien') makeDragon(e); return e; }
 function spawnLabel(what) { const [p0, k] = what.includes(':') ? what.split(':') : ['', what];
-  if (p0 === 'm' || p0 === 'tame') return ENEMIES[k] ? ENEMIES[k].name : k; if (p0 === 'gm') return '✨ ' + (ENEMIES[k] ? ENEMIES[k].name : k) + __t(' doré'); if (p0 === 'gtame') return '✨ ' + (ENEMIES[k] ? ENEMIES[k].name : k) + __t(' doré paisible');
+  if (p0 === 'm' || p0 === 'tame') return ENEMIES[k] ? ENEMIES[k].name : k; if (p0 === 'gm') return '✨ ' + (ENEMIES[k] ? ENEMIES[k].name : k) + __t(' doré'); if (p0 === 'gtame') return '✨ ' + (ENEMIES[k] ? ENEMIES[k].name : k) + __t(' doré paisible'); if (p0 === 'nm') return '🌙 ' + (ENEMIES[k] ? ENEMIES[k].name : k) + __t(' nocturne');
   if (p0 === 'oeuf' || p0 === 'oeufd') return `${p0 === 'oeufd' ? __t('✨ œuf doré') : __t('🥚 œuf')}${k === 'hasard' ? '' : ' (' + (UNIVERSES[k] ? UNIVERSES[k].name : k) + ')'}`; if (p0 === 'mb') return __t('👑 mini-boss ') + (WORLDS[k] ? WORLDS[k].name : k); if (p0 === 'ore') return __t('filon de ') + (ORES[k] ? ORES[k].name : k);
   if (p0 === 'pnjf') { const f = SPAWN_NPCF.find(x => x[0] === what); return f ? f[1] : 'PNJ'; }
   if (p0 === 'pnjm') { const m = SPAWN_MERCH.find(x => x[0] === what); return m ? m[1] : 'marchand'; }
@@ -4799,6 +4799,10 @@ function applySpawn0(ev, by) {
   if (/^gm:/.test(what)) { // monstres dorés qui apparaissent
     const kind = what.slice(3); if (!ENEMIES[kind]) return say(__t('Impossible de faire apparaître ça ici')); /* 2.161 : tous les monstres, boss compris */
     for (let i = 0; i < n; i++) { const e = spawnMonster(kind, false, r), a = i * 2.4, d = i ? 1.5 + (i % 5) * 0.4 : 0; e.pos.set(ev.x + Math.cos(a) * d, 0, ev.z + Math.sin(a) * d); e.pos.y = hAt(e.pos.x, e.pos.z); e.home.copy(e.pos); e.spawned = true; e.goldAdm = true; goldStart(e, Math.floor(srvNow() / GOLD.ms)); } /* 2.179 : il reste doré jusqu'à ce qu'on le batte ou l'apprivoise */
+    return true; }
+  if (/^nm:/.test(what)) { /* 2.196 : monstres nocturnes */
+    const kind = what.slice(3); if (!ENEMIES[kind] || ENEMIES[kind].boss || typeof window.c2NightMake !== 'function') return say(__t('Impossible de faire apparaître ça ici'));
+    for (let i = 0; i < n; i++) { const e = spawnMonster(kind, false, r), a = i * 2.4, d = i ? 1.5 + (i % 5) * 0.4 : 0; e.pos.set(ev.x + Math.cos(a) * d, 0, ev.z + Math.sin(a) * d); e.pos.y = hAt(e.pos.x, e.pos.z); e.home.copy(e.pos); e.spawned = true; window.c2NightMake(e); e.nuitAdm = true; }
     return true; }
   if (/^gtame:/.test(what)) { /* 2.159 : animaux dorés paisibles : ils n'attaquent pas et s'apprivoisent (monture dorée) ; 2.179 : ils restent dorés jusqu'à ce qu'on les apprivoise */
     const kind = what.slice(6); if (!ENEMIES[kind] || !MOUNTS[kind] || ENEMIES[kind].boss) return say(__t('Impossible de faire apparaître ça ici'));
@@ -10669,6 +10673,7 @@ function admInfoHtml() {
   h += grp(__t('🧭 Aller le voir'), [!me && U.online && B('admtp', __t('⚡ Se téléporter sur lui'), 'violet'), !me && B('admjoin', U.online ? __t('Rejoindre sa session') : __t('Sa session'), 'green'), !me && !friend && `<button class="btn alt" data-act="admfriend" data-id="${U.id}"${pa}>+ Ami</button>`, canOwn && (U.online ? __tt`<button class="btn violet" data-act="admwatch" data-id="${U.id}"${pa}>👁️ Regarder (à travers ses yeux)</button>` : B('admlogin', __t('🔑 Se connecter à son compte'), 'violet'))]);
   h += grp(__t('🏆 Classements'), [!(U.root || U.king) && B('admboards', (U.boards_hidden || []).length ? __tt`🏆 Classements (🙈 ${U.boards_hidden.length} cachés)` : __t('🏆 Choisir ses classements'))]);
   h += grp(__t('🛡️ Sanctions'), [!U.admin && B('admkick', __t('🚪 Kick (le déconnecter)')), !U.admin && (U.banned ? B('admunban', __t('Débannir'), 'green') : B('admban', __t('⛔ Bannir'), 'red'))]);
+  if (typeof admPermsHtml === 'function') h += admPermsHtml(v, U); /* 2.196 : ce qu'il a le droit de faire */
   h += grp(__t('⚙️ Droits et compte'), [!me && !U.admin && B('admsetadmin', __t('🛡️ Nommer admin')), IS_OWNER && !me && U.admin && !U.root && !U.king && !v.admin_config && B('admunadmin', __t('Retirer les droits admin'), 'red'), IS_ROOT && !U.root && B('admking', U.king ? __t('Retirer roi') : __t('👑 Faire roi'), U.king ? 'alt' : 'violet', ` data-k="${U.king ? 'off' : 'on'}"`), canOwn && B('admreset', __t('♻️ Réinitialiser sa partie'), 'red'), canOwn && B('admdel', __t('Supprimer le compte'), 'red')]);
   return h;
 }
@@ -12551,6 +12556,17 @@ function costHtml(price, ore) {
 }
 function canPay(price, ore) { if (S.gold < price) return false; if (ore) for (const [k, n] of Object.entries(ore)) if ((S.ores[k] || 0) < n) return false; return true; }
 function pay(price, ore) { S.gold -= price; if (ore) for (const [k, n] of Object.entries(ore)) S.ores[k] -= n; }
+/* 2.196 : la recherche du menu « Faire apparaître » cache les boutons qui ne correspondent pas (dans toutes les sections) */
+function spawnFilterDom(q) {
+  const body = document.getElementById('panelBody'); if (!body || !q) return; let n = 0;
+  body.querySelectorAll('.item').forEach(it => {
+    if (it.querySelector('#spawnQ')) return;
+    let any = false; const title = norm((it.querySelector('b') || {}).textContent || '');
+    it.querySelectorAll('button').forEach(b => { if (b.dataset.act === 'spawnn') return; const ok = norm(b.textContent).includes(q) || norm(b.dataset.k || '').includes(q) || title.includes(q); b.style.display = ok ? '' : 'none'; if (ok) { any = true; n++; } });
+    if (!it.querySelector('[data-act="spawnn"]')) it.style.display = any ? '' : 'none';
+  });
+  const c = document.getElementById('spawnQn'); if (c) c.textContent = n ? __tt`${n} résultat${n > 1 ? 's' : ''}` : __t('Aucun résultat : essaie un autre nom.');
+}
 function renderPanel() {
   const body = $('#panelBody'), title = $('#panelTitle'), uni = W.uni;
   let h = '';
@@ -12597,6 +12613,7 @@ function renderPanel() {
     title.textContent = __t('✨ Faire apparaître (admins)');
     if (!IS_ADMIN) { h += __t('<small>Réservé aux admins.</small>'); } else {
       const nb = PANEL_SPAWN_N || 1, q = norm(PANEL_SPAWN_Q || ''), here = [...new Set([...(W.enemies || []), ...Object.keys(W.extra || {})])].filter(k => ENEMIES[k]);
+      h += __tt`<div class="item" style="border-width:3px;background:#efeaff"><label for="spawnQ"><b>🔎 Chercher dans tout le menu</b></label><input id="spawnQ" placeholder="Nom d’un monstre, d’un PNJ, d’un minerai, d’un phénomène…" value="${esc(PANEL_SPAWN_Q || '')}" autocomplete="off" style="width:100%;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px;margin-top:6px"><small id="spawnQn">${q ? '' : __t('Tape un nom : seuls les boutons qui correspondent restent affichés.')}</small></div>`;
       h += __tt`<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi, pour tous les joueurs du monde. Les monstres créés ici ne reviennent pas après leur mort. Commandes : /spawn loup 5 · /despawn</small><div class="row" style="margin-top:6px"><button class="btn red" data-act="despawn">🧹 Tout faire disparaître</button></div></div>`;
       h += __tt`<div class="item"><b>Phénomènes</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_FX.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>${__t('🧭 Nouveautés (seulement chez toi)')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[['☄️ ' + __t('Météorite'), '/meteorite'], ['⭐ ' + __t('Monstre élite (le plus proche)'), '/elite'], ['🗺️ ' + __t('Carte au trésor complète'), '/cartecomplete'], ['🏰 ' + __t('Donjon : vider la salle'), '/donjonok'], ['🎯 ' + __t('Primes réussies'), '/primeok'], ['🏛️ ' + __t('Résoudre le temple'), '/templeok']].map(([l, c2]) => `<button class="btn alt" data-act="cmd" data-cmd="${c2}">${l}</button>`).join('')}</div><small>${__t('Ces boutons agissent seulement dans ta partie (ils ne sont pas envoyés aux autres joueurs).')}</small></div>`;
@@ -12614,9 +12631,10 @@ function renderPanel() {
       if (here.length) h += __tt`<div class="item"><b>Monstres de ce monde</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${here.map(k => `<button class="btn alt" data-act="spawn" data-k="m:${k}">${esc(ENEMIES[k].name)}</button>`).join('')}</div></div>`;
       if (here.length) h += __tt`<div class="item"><b>✨ Monstres dorés de ce monde</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${here.filter(k => !ENEMIES[k].boss).map(k => __tt`<button class="btn alt" data-act="spawn" data-k="gm:${k}">✨ ${esc(ENEMIES[k].name)} doré</button>`).join('')}</div><small>Ils s’enfuient au bout de 2 minutes. Le bouton « Monstre doré (le plus proche) » dore un monstre déjà là.</small></div>`;
       const all = Object.keys(ENEMIES).filter(k => !/^mb_/.test(k) && (!q || norm(ENEMIES[k].name).includes(q) || k.includes(q))), mbs = Object.keys(WORLDS).filter(id => WORLDS[id].enemies && (!q || norm(WORLDS[id].name).includes(q) || 'mini-boss'.includes(q))), tames = Object.keys(MOUNTS).filter(k => ENEMIES[k] && (!q || norm(ENEMIES[k].name).includes(q)));
-      h += __tt`<div class="item"><label for="spawnQ"><b>Chercher (monstres, mini-boss, montures) : ${all.length} monstres</b></label><input id="spawnQ" placeholder="Chercher par nom…" value="${esc(PANEL_SPAWN_Q || '')}" autocomplete="off" style="width:100%;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px;margin:6px 0">
+      h += __tt`<div class="item"><b>Tous les monstres : ${all.length}${q ? __t(' trouvés') : ''}</b>
         <div class="row" style="flex-wrap:wrap;gap:6px">${all.slice(0, 60).map(k => `<button class="btn alt" data-act="spawn" data-k="m:${k}">${esc(ENEMIES[k].name)}</button>`).join('')}</div>${all.length > 60 ? __t('<small>… tape un nom pour trouver les autres</small>') : ''}
         <b style="display:block;margin-top:8px">✨ Tous les monstres en doré (${all.length}${q ? __t(' trouvés') : ''})</b><div class="row" style="flex-wrap:wrap;gap:6px;max-height:340px;overflow:auto">${all.map(k => `<button class="btn alt" style="background:#fff1c4;border-color:#e0a800" data-act="spawn" data-k="gm:${k}">✨ ${esc(ENEMIES[k].name)}${ENEMIES[k].boss ? ' 👑' : ''}</button>`).join('')}</div><small>Deux fois plus de vie, beaucoup d’argent, un œuf et une carte dorée dans le carnet ; ils s’enfuient au bout de 2 minutes.</small>
+        <b style="display:block;margin-top:8px">🌙 Tous les monstres en nocturne (${all.filter(k => !ENEMIES[k].boss && !ENEMIES[k].miniboss).length}${q ? __t(' trouvés') : ''})</b><div class="row" style="flex-wrap:wrap;gap:6px;max-height:340px;overflow:auto">${all.filter(k => !ENEMIES[k].boss && !ENEMIES[k].miniboss).map(k => `<button class="btn alt" style="background:#ece3ff;border-color:#7b4ad1" data-act="spawn" data-k="nm:${k}">🌙 ${esc(ENEMIES[k].name)} nocturne</button>`).join('')}</div><small>Comme les monstres de la nuit : deux fois plus de vie, plus forts, récompenses ×3, avec une aura violette. Ceux qu’on fait apparaître ici restent même le jour.</small>
         <b style="display:block;margin-top:8px">Mini-boss de chaque monde (${mbs.length})</b><div class="row" style="flex-wrap:wrap;gap:6px">${mbs.slice(0, 40).map(id => `<button class="btn alt" data-act="spawn" data-k="mb:${id}">👑 ${esc(WORLDS[id].name)}</button>`).join('')}</div>
         <b style="display:block;margin-top:8px">Montures sauvages à apprivoiser (${tames.length})</b><div class="row" style="flex-wrap:wrap;gap:6px">${tames.slice(0, 40).map(k => `<button class="btn alt" data-act="spawn" data-k="tame:${k}">🐾 ${esc(ENEMIES[k].name)}</button>`).join('')}</div>
         <b style="display:block;margin-top:8px">✨ Animaux dorés paisibles (${tames.filter(k => !ENEMIES[k].boss).length})</b><div class="row" style="flex-wrap:wrap;gap:6px">${tames.filter(k => !ENEMIES[k].boss).slice(0, 40).map(k => `<button class="btn alt" data-act="spawn" data-k="gtame:${k}">✨ ${esc(ENEMIES[k].name)}</button>`).join('')}</div></div>`;
@@ -13104,6 +13122,7 @@ function renderPanel() {
   }
   body.innerHTML = h;
   if (panelOpen === 'cmds' && cmdFilter) applyCmdFilter();
+  if (panelOpen === 'spawn' && PANEL_SPAWN_Q) spawnFilterDom(norm(PANEL_SPAWN_Q)); /* 2.196 : la recherche filtre tout le menu */
   if (panelOpen === 'bestiaire') { if (BESTI.sel) bestiLive(); else { bestiFilter(); bestiThumbs(); } }
 }
 /* ===== Monstres (2.123) : la carte d'identité de chaque monstre, pour tout le monde (Aide → Monstres, ou /monstres) ===== */
@@ -18628,7 +18647,7 @@ function startGame(user, save) {
   }
   function nightTick(dt) {
     NT.t -= dt; if (NT.t > 0) return; NT.t = 20;
-    const alive = enemies.filter(e => e.nuit && !e.dead);
+    const alive = enemies.filter(e => e.nuit && !e.dead && !e.nuitAdm); /* ceux qu’un admin fait apparaître restent le jour */
     if (night() < 0.2) { alive.forEach(e => { puff(e.pos.x, e.pos.z, 0x2a1446); enemySilentDeath(e, 1e9); }); return; }
     if (night() > 0.6 && alive.length < 2 && Math.random() < 0.35) nightSpawn(false);
   }
@@ -42602,6 +42621,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('<b>Annonce à tous les joueurs</b> : /annoncejeu Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins). Le message s’affiche en grand sur l’écran de tout le monde. /annoncetous ouvre une fenêtre pour choisir. /annoncestop l’arrête.'),
       __t('<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.'),
       __t('L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.'),
+      __t('<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat.'),
       __t('<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat, son message ne s’affiche pas et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.'),
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
@@ -42918,10 +42938,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   const ACTIONS = {
     giveMoney: __t('💰 a donné ou retiré'), giveGuest: __t('🎁 a donné ou retiré (invité)'), ban: '⛔ a banni', unban: __t('✅ a débanni'), kick: __t('👢 a déconnecté'),
     setAdmin: __t('🛡️ a changé les droits admin de'), setKing: __t('👑 a changé le titre de roi de'), destroyAccount: __t('🗑️ a supprimé le compte de'), resetPlayer: __t('🔄 a réinitialisé'),
-    guestReset: __t('🔄 a réinitialisé'), guestSetSave: __t('💾 a modifié la partie de'), loginAs: __t('🔑 s’est connecté au compte de'), setBoards: __t('🏆 a changé les classements de'),
+    guestReset: __t('🔄 a réinitialisé'), guestSetSave: __t('💾 a modifié la partie de'), loginAs: __t('🔑 s’est connecté au compte de'), setBoards: __t('🏆 a changé les classements de'), setPerms: __t('🔒 a changé les droits de'),
     abdicate: __t('👋 a renoncé à ses pouvoirs'), rejoindre: __t('🚪 a rejoint la session de'), teleporter: __t('✨ s’est téléporté sur'), annonce: __t('📢 a envoyé une annonce'), annonce_stop: __t('📢 a arrêté l’annonce')
   };
-  const DETAIL = {gold: 'argent', power: 'force', take: 'retirer', note: 'note', minutes: 'minutes', seconds: 'secondes', reason: 'raison', admin: 'admin', king: 'roi', texte: 'texte', de: __t('de la part'), items: 'objets', boards: 'classements'};
+  const DETAIL = {key: 'droit', allowed: __t('autorisé'), gold: 'argent', power: 'force', take: 'retirer', note: 'note', minutes: 'minutes', seconds: 'secondes', reason: 'raison', admin: 'admin', king: 'roi', texte: 'texte', de: __t('de la part'), items: 'objets', boards: 'classements'};
   function detailTxt(d) {
     if (!d) return '';
     if (typeof d !== 'object') return esc(String(d));
@@ -43451,6 +43471,49 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   ACTIVITIES.push([__t('👀 Session en direct'), '/direct']);
   ACT_INFO['/direct'] = ['joueurs', __t('👀 Session en direct'), __t('Une carte où les autres joueurs de ta session bougent en temps réel, avec ce que fait chacun.')];
   CMD_EXTRA.push([__t('Voir les joueurs de ta session en direct'), '/direct', false]);
+})();
+
+</script>
+<script id="mod-z113-droits-joueurs">
+/* ===== Module 113 : 🔒 Ce qu'un joueur a le droit de faire (fiche Infos du tableau des comptes, admins)
+   Vendre, acheter, donner, miser en combat, échanger, écrire dans le tchat : autorisé ou interdit, joueur par joueur.
+   C'est le serveur qui bloque : même avec un jeu modifié, le joueur ne peut pas le faire. ===== */
+(() => {
+  'use strict';
+  const PERMS = [
+    ['vendre', __t('💰 Vendre'), __t('marché, stand, enchères')],
+    ['acheter', __t('🛒 Acheter'), __t('marché, stand, enchères')],
+    ['donner', __t('🎁 Donner'), __t('argent et objets par courrier, banque de guilde')],
+    ['miser', __t('⚔️ Miser en combat'), __t('mises dans l’arène')],
+    ['echanger', __t('🤝 Échanger'), __t('échanges avec un joueur')],
+    ['tchat', __t('💬 Tchat'), __t('écrire dans le tchat (les commandes restent permises)')]
+  ];
+  const busy = new Set();
+
+  window.admPermsHtml = (v, U) => {
+    if (!v || U.admin) return '';
+    const bl = v.blocked || [];
+    const n = bl.length;
+    return __tt`<div class="item" style="gap:6px;${n ? 'background:#fff0f0' : ''}"><b>🔒 Ce qu’il a le droit de faire${n ? ` (${n} interdit${n > 1 ? 's' : ''})` : ''}</b><small>Touche un droit pour l’autoriser ou l’interdire. C’est le serveur qui bloque : s’il essaie quand même, un message lui dit qu’un admin le lui a retiré.</small>`
+      + PERMS.map(([k, nm, d]) => { const off = bl.includes(k); return `<div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span><b>${nm}</b> <small>(${d})</small></span><button class="btn ${off ? 'red' : 'green'}" data-act="admperm" data-p="${esc(v.pseudo)}" data-k="${k}" data-on="${off ? 1 : 0}" ${busy.has(k) ? 'disabled' : ''} style="min-width:130px">${off ? __t('🚫 Interdit') : __t('✅ Autorisé')}</button></div>`; }).join('')
+      + '</div>';
+  };
+
+  ACTS.admperm = async b => {
+    const k = b.dataset.k, p = b.dataset.p, allow = b.dataset.on === '1';
+    if (busy.has(k)) return; busy.add(k); b.disabled = true;
+    try {
+      const r = await api('POST', `/admin/user/${encodeURIComponent(p)}/perms`, {key: k, allowed: allow});
+      if (r.ok) {
+        if (ADM.infoData && ADM.infoData.pseudo === r.data.pseudo) ADM.infoData.blocked = r.data.blocked || [];
+        const nm = (PERMS.find(x => x[0] === k) || [k, k])[1];
+        toast(allow ? __tt`✅ ${p} peut de nouveau : ${nm}` : __tt`🚫 ${p} ne peut plus : ${nm}`, allow ? '#7ee0a1' : '#ff9a8b');
+      } else toast(apiError(r.data), '#ff9a8b');
+    } catch (e) { toast(__t('Impossible de joindre le serveur.'), '#ff9a8b'); }
+    busy.delete(k); if (panelOpen === 'accounts') renderPanel();
+  };
+
+  HELP_EXTRA.push(__t('<div class="item"><b>🔒 Droits d’un joueur (admins)</b><small>Dans le tableau des comptes, ouvre « Infos » sur un joueur : la partie « Ce qu’il a le droit de faire » permet d’autoriser ou d’interdire, pour lui seul, de vendre, d’acheter, de donner, de miser dans les combats, d’échanger et d’écrire dans le tchat. C’est le serveur qui bloque.</small></div>'));
 })();
 
 </script>

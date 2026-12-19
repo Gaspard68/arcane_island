@@ -419,7 +419,7 @@
   }
   function nightTick(dt) {
     NT.t -= dt; if (NT.t > 0) return; NT.t = 20;
-    const alive = enemies.filter(e => e.nuit && !e.dead);
+    const alive = enemies.filter(e => e.nuit && !e.dead && !e.nuitAdm); /* ceux qu’un admin fait apparaître restent le jour */
     if (night() < 0.2) { alive.forEach(e => { puff(e.pos.x, e.pos.z, 0x2a1446); enemySilentDeath(e, 1e9); }); return; }
     if (night() > 0.6 && alive.length < 2 && Math.random() < 0.35) nightSpawn(false);
   }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\Perms;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -648,6 +649,9 @@ class MultiplayerController extends Controller
 
     public function chat(Request $request): JsonResponse
     {
+        if (! str_starts_with(ltrim((string) $request->input('text', '')), '/') && ($stop = Perms::deny($request->user(), 'tchat'))) {
+            return $stop;
+        }
         $data = $request->validate(['text' => ['required', 'string', 'max:200']]);
         $me = $request->user();
         $s = $this->sessionOf($me);
@@ -813,6 +817,9 @@ class MultiplayerController extends Controller
 
     public function arenaEnter(Request $request): JsonResponse
     {
+        if (((int) $request->input('stake.gold', 0) > 0 || (int) $request->input('stake.power', 0) > 0 || ! empty($request->input('stake.item'))) && ($stop = Perms::deny($request->user(), 'miser'))) {
+            return $stop;
+        }
         $data = $request->validate([
             'stake' => ['required', 'array'],
             'stake.gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
@@ -1074,6 +1081,9 @@ class MultiplayerController extends Controller
 
     public function tradeOffer(Request $request, int $id): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'echanger')) {
+            return $stop;
+        }
         $data = $request->validate([
             'gold' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'power' => ['required', 'integer', 'min:0', 'max:1000000000000'],
@@ -1105,6 +1115,9 @@ class MultiplayerController extends Controller
 
     public function tradeOk(Request $request, int $id): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'echanger')) {
+            return $stop;
+        }
         $data = $request->validate(['ok' => ['required', 'boolean'], 'rev' => ['nullable', 'integer']]);
         $me = $request->user();
 

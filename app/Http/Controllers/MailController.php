@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Perms;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,9 @@ class MailController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if (((int) $request->input('gold', 0) > 0 || ! empty($request->input('items'))) && ($stop = Perms::deny($request->user(), 'donner'))) {
+            return $stop;
+        }
         $data = $request->validate([
             'to' => ['required', 'string', 'max:40'],
             'text' => ['nullable', 'string', 'max:200'],

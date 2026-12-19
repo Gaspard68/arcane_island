@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketListing;
+use App\Support\Perms;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,6 +73,9 @@ class MarketController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'vendre')) {
+            return $stop;
+        }
         $data = $request->validate([
             'kind' => ['required', 'string', 'in:'.implode(',', self::KINDS)],
             'key' => ['required', 'string', 'regex:/^[a-z0-9_]{1,40}$/'],
@@ -107,6 +111,9 @@ class MarketController extends Controller
 
     public function buy(Request $request, int $id): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'acheter')) {
+            return $stop;
+        }
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
 

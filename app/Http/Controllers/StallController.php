@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Perms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,9 @@ class StallController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'vendre')) {
+            return $stop;
+        }
         $data = $request->validate(['price' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD]] + MailController::itemRules(''));
         $me = $request->user();
         if (DB::table('stalls')->where('seller_id', $me->id)->whereNull('sold_at')->whereNull('closed_at')->count() >= self::MAX) {
@@ -59,6 +63,9 @@ class StallController extends Controller
     /** Acheter : l'objet arrive par courrier (le jeu retire le prix de l'argent du joueur quand c'est réussi). */
     public function buy(Request $request, int $id): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'acheter')) {
+            return $stop;
+        }
         $me = $request->user();
         $res = DB::transaction(function () use ($id, $me) {
             $s = DB::table('stalls')->where('id', $id)->lockForUpdate()->first();

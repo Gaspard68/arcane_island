@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Perms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,9 @@ class AuctionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'vendre')) {
+            return $stop;
+        }
         $data = $request->validate([
             'price' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD],
             'hours' => ['required', 'integer', 'in:'.implode(',', self::HOURS)],
@@ -92,6 +96,9 @@ class AuctionController extends Controller
 
     public function bid(Request $request, int $id): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'acheter')) {
+            return $stop;
+        }
         $data = $request->validate(['amount' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD]]);
         $me = $request->user();
         $res = DB::transaction(function () use ($id, $me, $data) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\GameEvents;
+use App\Support\Perms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -175,6 +176,9 @@ class GuildController extends Controller
 
     public function chat(Request $request): JsonResponse
     {
+        if (! str_starts_with(ltrim((string) $request->input('text', '')), '/') && ($stop = Perms::deny($request->user(), 'tchat'))) {
+            return $stop;
+        }
         $data = $request->validate(['text' => ['required', 'string', 'max:200']]);
         $me = $request->user();
         $x = $this->mine($me);
@@ -232,6 +236,9 @@ class GuildController extends Controller
     /** Coffre commun : chacun peut y déposer de l'argent ; seul le chef peut en retirer. */
     public function bank(Request $request): JsonResponse
     {
+        if (((int) $request->input('deposit', 0) > 0) && ($stop = Perms::deny($request->user(), 'donner'))) {
+            return $stop;
+        }
         $data = $request->validate(['deposit' => ['nullable', 'integer', 'min:1', 'max:1000000000'], 'withdraw' => ['nullable', 'integer', 'min:1', 'max:1000000000']]);
         $me = $request->user();
         $x = $this->mine($me);

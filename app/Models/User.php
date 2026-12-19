@@ -34,6 +34,7 @@ class User extends Authenticatable
             'is_king' => 'boolean',
             'banned_until' => 'datetime',
             'board_hide' => 'array',
+            'blocked' => 'array',
         ];
     }
 
