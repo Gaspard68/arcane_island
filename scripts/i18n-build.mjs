@@ -107,7 +107,7 @@ export function build() {
   const parts = []; let last = 0;
   const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi; let m;
   while ((m = re.exec(html))) {
-    if (/\ssrc\s*=|id="i18n-loader"/.test(m[1] || '')) continue;
+    if (/\ssrc\s*=|id="i18n-loader"|application\/ld\+json/.test(m[1] || '')) continue; /* ld+json : données pour Google, à laisser telles quelles */
     const codeStart = m.index + m[0].indexOf('>') + 1, code = m[2];
     const r = transform(code); r.keys.forEach(k => all.add(k)); wrapped += r.n;
     parts.push(html.slice(last, codeStart), r.code); last = codeStart + code.length;
