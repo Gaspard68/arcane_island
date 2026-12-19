@@ -84,6 +84,7 @@
       C('🗺️', 'Îles, mondes et voyages', [
         'Tu commences sur l’<b>Île de départ</b>, sans danger, avec les grandes attractions (musée, donjon, banque, statues des légendes…). Juste à côté, <b>Havrebrume</b> a la druidesse, le forgeron, l’enchanteresse, l’écurie, les portails et le port.',
         'Les <b>portails</b> de chaque île principale mènent à ses mondes, remplis de monstres. Plus un monde est loin, plus il est dur : certains demandent un niveau minimum.',
+        'Les <b>portails spéciaux</b> (Donjon des Ombres, miroir magique, vieux portail, labyrinthe, grottes…) et les <b>personnages spéciaux</b> (Maître des jeux, banquier, teinturier, primes, montgolfière, Rok le Chasseur…) sont tous sur l’<b>Île de départ</b>. Chaque île principale garde son forgeron, son enchanteur, ses quêtes, son écurie, son capitaine, son postier et sa pierre de téléportation.',
         'Au <b>port</b>, le capitaine t’emmène en <b>bateau</b> vers les autres îles (univers sous l’eau, dans les nuages, dans l’espace…). Bouton « Passer » ou Échap pour sauter le voyage.',
         'Les <b>pierres de téléportation</b> bleues t’emmènent tout de suite dans un monde déjà visité (/teleport). /mondes donne la liste de tous les lieux.',
         'L’île <b>Base</b> est ton chez-toi : ta maison, une forêt, une mine et le coffre d’armes.'
