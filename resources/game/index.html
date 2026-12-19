@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=ba5b28b515"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=8a0d303eeb"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -18607,20 +18607,14 @@ function startGame(user, save) {
   const NT = {t: 8};
   function nightMake(e) {
     e.nuit = true; e.spawned = true;
-    const base = e.def; e.def = Object.assign({}, base, {name: '🌙 ' + base.name + __t(' de la nuit')});
+    /* 2.196 : marqué « nocturne », avec les mêmes couleurs que l'animal une fois apprivoisé (plus d'assombrissement) : seule une aura violette le signale */
+    const base = e.def; e.def = Object.assign({}, base, {name: '🌙 ' + base.name + __t(' nocturne')});
     e.maxHp = Math.round(e.maxHp * 2); e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.3); e.level += 3;
-    const map = new Map(), dark = new THREE.Color(0x2a1446);
-    e.g.traverse(o => {
-      if (!o.isMesh || !o.material) return;
-      const one = m => { if (!map.has(m)) { const c2 = m.clone(); if (c2.color) c2.color.multiplyScalar(0.35).lerp(dark, 0.35); if (c2.emissive) c2.emissive.setHex(0x1a0830); map.set(m, c2); } return map.get(m); };
-      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
-    });
-    if (e.mats) e.mats = e.mats.map(m => map.get(m) || m);
     const h = (base.h || 1) * 0.72;
-    [-1, 1].forEach(k => { const s = glowSprite(0xff3d5a, 0.35); s.position.set(k * 0.16, h, 0.42); e.g.add(s); });
     const aura = glowSprite(0x7b4ad1, 2.2); aura.position.y = h * 0.6; aura.material.opacity = 0.45; e.g.add(aura);
     updateEnemyLabel(e); if (e.nmEl) e.nmEl.style.color = '#c9a8ff';
   }
+  window.c2NightMake = nightMake; /* pour les vérifications (tous les monstres en version nocturne) */
   function nightSpawn(force) {
     if (!outdoorOk() || !W.enemies) return null;
     const L = W.enemies.filter(k => ENEMIES[k] && !ENEMIES[k].boss && !ENEMIES[k].miniboss); if (!L.length) return null;
@@ -18656,7 +18650,7 @@ function startGame(user, save) {
     html: () => {
       const c = C(), L = kinds().filter(k => !ENEMIES[k].boss && !ENEMIES[k].miniboss), got = L.filter(k => c.nuit[k]);
       const nt = night() > 0.6;
-      let h = __tt`<div class="item"><b>${nt ? __t('🌙 C’est la nuit : ils rôdent !') : __t('☀️ C’est le jour : ils dorment…')}</b><small>La nuit, des monstres sombres aux yeux qui brillent apparaissent dans les mondes. Ils sont plus forts mais donnent 3 fois plus d’argent et d’expérience. Chaque nouvelle sorte vaincue : ${fmt(2000 + lv() * 40)} $. Ils disparaissent au lever du jour.</small></div>`;
+      let h = __tt`<div class="item"><b>${nt ? __t('🌙 C’est la nuit : ils rôdent !') : __t('☀️ C’est le jour : ils dorment…')}</b><small>La nuit, des monstres <b>nocturnes</b> (marqués « 🌙 … nocturne », entourés d’une aura violette) apparaissent dans les mondes, avec les mêmes couleurs que lorsqu’on les apprivoise. Ils sont plus forts mais donnent 3 fois plus d’argent et d’expérience. Chaque nouvelle sorte vaincue : ${fmt(2000 + lv() * 40)} $. Ils disparaissent au lever du jour.</small></div>`;
       h += __tt`<div class="item"><b>Bestiaire de la nuit : ${got.length} / ${L.length}</b>${bar(got.length / L.length * 100, '#7b4ad1')}<div class="row" style="gap:6px;flex-wrap:wrap">`;
       h += got.length ? got.map(k => `<span class="btn alt" style="padding:3px 8px;cursor:default">🌙 ${esc(ENEMIES[k].name)} × ${c.nuit[k]}</span>`).join('') : __t('<small>Aucun pour l’instant.</small>');
       h += '</div></div>';
@@ -18690,7 +18684,7 @@ function startGame(user, save) {
     __t('<div class="item"><b>🐚 Fossiles et coquillages</b><small>De petits tas de sable se cachent au bord des îles, sur la plage. Appuie sur E pour creuser : coquillages et fossiles à collectionner (/fossiles).</small></div>'),
     __t('<div class="item"><b>📸 Défis photo</b><small>Chaque jour, 3 défis : photographier un monstre, un lieu, un monstre doré. Ouvre le mode photo (Y), vise bien, prends la photo (/defisphoto).</small></div>'),
     __t('<div class="item"><b>🎁 Calendrier de connexion</b><small>Un cadeau chaque jour où tu joues, de plus en plus gros. Le jour 28 : le grand cadeau ! (/calendrier)</small></div>'),
-    __t('<div class="item"><b>🌙 Monstres de la nuit</b><small>La nuit, des monstres sombres aux yeux brillants apparaissent. Plus forts, mais 3 fois plus de récompenses (/monstresnuit).</small></div>')
+    __t('<div class="item"><b>🌙 Monstres de la nuit</b><small>La nuit, des monstres nocturnes (marqués « 🌙 … nocturne », avec une aura violette) apparaissent. Plus forts, mais 3 fois plus de récompenses (/monstresnuit).</small></div>')
   );
   AIDE_EXTRA.push(
     __t('🌿 Herbier (/herbier) : cueille avec E les plantes qui brillent dans les mondes'),
@@ -18699,7 +18693,7 @@ function startGame(user, save) {
     __t('🐚 Fossiles (/fossiles) : creuse avec E les petits tas de sable sur les plages'),
     __t('📸 Défis photo (/defisphoto) : 3 photos à prendre chaque jour avec le mode photo (Y)'),
     __t('🎁 Calendrier (/calendrier) : un cadeau par jour de jeu, grand cadeau au jour 28'),
-    __t('🌙 Monstres de la nuit (/monstresnuit) : monstres sombres la nuit, récompenses ×3')
+    __t('🌙 Monstres de la nuit (/monstresnuit) : monstres nocturnes la nuit, récompenses ×3')
   );
   ACTIVITIES.push([__t('🌿 Herbier'), '/herbier'], [__t('🦋 Insectes'), '/insectes'], [__t('⭐ Maîtrise'), '/maitrise'], [__t('🐚 Fossiles'), '/fossiles'], [__t('📸 Défis photo'), '/defisphoto'], [__t('🎁 Calendrier'), '/calendrier'], [__t('🌙 Monstres de la nuit'), '/monstresnuit']);
   CMD_EXTRA.push(
@@ -18714,7 +18708,7 @@ function startGame(user, save) {
   ACT_INFO['/fossiles'] = ['collection', __t('🐚 Fossiles et coquillages'), __t('Creuse avec E les petits tas de sable au bord des îles pour trouver coquillages et fossiles.')];
   ACT_INFO['/defisphoto'] = ['collection', __t('📸 Défis photo'), __t('Chaque jour, 3 photos à prendre avec le mode photo (Y) : un monstre, un lieu, un monstre doré.')];
   ACT_INFO['/calendrier'] = ['collection', __t('🎁 Calendrier de connexion'), __t('Un cadeau chaque jour où tu joues. Les cadeaux grossissent jusqu’au grand cadeau du jour 28.')];
-  ACT_INFO['/monstresnuit'] = ['collection', __t('🌙 Monstres de la nuit'), __t('La nuit, des monstres sombres apparaissent : plus forts, mais 3 fois plus de récompenses.')];
+  ACT_INFO['/monstresnuit'] = ['collection', __t('🌙 Monstres de la nuit'), __t('La nuit, des monstres nocturnes (marqués « nocturne ») apparaissent : plus forts, mais 3 fois plus de récompenses.')];
   TUTO_EXTRA.push({t: __t('🌿 Herbier, insectes et fossiles'), d: __t('En te promenant, cherche les plantes qui brillent (/herbier), les insectes qui volent (/insectes, avec un filet) et les petits tas de sable sur les plages (/fossiles). Appuie sur E pour les ramasser. Et ouvre ton cadeau du jour dans /calendrier !')});
   ACH.push(
     {id: 'c2_herb', name: __t('Botaniste'), what: __t('plantes différentes'), t: [5, 15, 30], title: __t('Botaniste'), get: () => { const c = C(); return c ? Object.keys(c.herb).filter(k => c.herb[k] > 0).length : 0; }},
