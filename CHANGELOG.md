@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.199.1](https://github.com/Gaspard68/arcane_island/compare/v2.199.0...v2.199.1) (2026-12-19)
+
+### Corrections
+
+* quand un roi observe un joueur, il voit exactement ses monstres (au même endroit, dorés et nocturnes compris, même ceux qu’il n’a pas), son habitant ❗ du karma au bon endroit et sa transformation tout de suite ([64851f1](https://github.com/Gaspard68/arcane_island/commit/64851f121278f1b0ddb5337796a7f09bededde82))
+
+### Technique
+
+* traduction anglaise de la note de version ([ed25dd2](https://github.com/Gaspard68/arcane_island/commit/ed25dd23c3f2ca20762ddbc1c4a02da628efd315))
+
 ## [2.199.0](https://github.com/Gaspard68/arcane_island/compare/v2.198.0...v2.199.0) (2026-12-19)
 
 ### Nouveautés
