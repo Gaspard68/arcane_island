@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.193.1](https://github.com/Gaspard68/arcane_island/compare/v2.193.0...v2.193.1) (2026-12-19)
+
+### Corrections
+
+* le bouton ⚡ de l’auto-clic reste derrière les fenêtres ouvertes au lieu de passer devant ([cb85ac4](https://github.com/Gaspard68/arcane_island/commit/cb85ac414130035b3cd0bd7d275b95fd3c392d2e))
+
+### Technique
+
+* traduction anglaise de la note de version ([51a8f0c](https://github.com/Gaspard68/arcane_island/commit/51a8f0cd0ecdbfa0eae38653074f0baf65151984))
+
 ## [2.193.0](https://github.com/Gaspard68/arcane_island/compare/v2.192.0...v2.193.0) (2026-12-19)
 
 ### Nouveautés
