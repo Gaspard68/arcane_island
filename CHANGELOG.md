@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.202.0](https://github.com/Gaspard68/arcane_island/compare/v2.201.0...v2.202.0) (2026-12-19)
+
+### Nouveautés
+
+* les mots interdits comptent aussi dans les lettres du courrier : la lettre n’est pas envoyée et son auteur est banni, comme dans le tchat ([d8f6d06](https://github.com/Gaspard68/arcane_island/commit/d8f6d06a6ee01270336e40d94f2c5355dcddb112))
+
+### Technique
+
+* traduction anglaise de la note de version ([62269dc](https://github.com/Gaspard68/arcane_island/commit/62269dc0ff06d15f1aacac4d16275405207b70af))
+
 ## [2.201.0](https://github.com/Gaspard68/arcane_island/compare/v2.200.0...v2.201.0) (2026-12-19)
 
 ### Nouveautés
