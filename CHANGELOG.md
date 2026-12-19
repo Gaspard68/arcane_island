@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.201.0](https://github.com/Gaspard68/arcane_island/compare/v2.200.0...v2.201.0) (2026-12-19)
+
+### Nouveautés
+
+* onglet « 📤 Envoyés » dans le courrier (ou /envoyes) : tes lettres déjà envoyées et leur état (pas encore lue, lue, cadeau récupéré, jetée) ([3c3e846](https://github.com/Gaspard68/arcane_island/commit/3c3e8463d31d06d471725f5e39fb05064ec6b4b3))
+
+### Technique
+
+* traduction anglaise de la note de version ([32edbc1](https://github.com/Gaspard68/arcane_island/commit/32edbc1b9596c03a3ec69035ce24cb44b720cd54))
+
 ## [2.200.0](https://github.com/Gaspard68/arcane_island/compare/v2.199.2...v2.200.0) (2026-12-19)
 
 ### Nouveautés
