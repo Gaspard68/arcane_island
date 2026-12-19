@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.198.0](https://github.com/Gaspard68/arcane_island/compare/v2.197.0...v2.198.0) (2026-12-19)
+
+### Nouveautés
+
+* dans la fiche Infos d’un joueur, le bouton « 🎒 Objets » permet de choisir quels objets (ou tout un type) il ne peut pas vendre, acheter, donner, miser ou échanger, avec une recherche ; c’est le serveur qui bloque ([6c0b709](https://github.com/Gaspard68/arcane_island/commit/6c0b709bfeed6d10b93eb122773124da3f42bccc))
+
+### Technique
+
+* traduction anglaise de la note de version ([3f9f2be](https://github.com/Gaspard68/arcane_island/commit/3f9f2be53d30552b811f79f456c54e511b4f56b3))
+
 ## [2.197.0](https://github.com/Gaspard68/arcane_island/compare/v2.196.0...v2.197.0) (2026-12-19)
 
 ### Nouveautés
