@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.193.0](https://github.com/Gaspard68/arcane_island/compare/v2.192.0...v2.193.0) (2026-12-19)
+
+### Nouveautés
+
+* l’auto-clic VIP dure maintenant 5 minutes (recharge toujours 30 minutes) et la durée du ban des mots interdits se choisit librement (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif) ([5b78d61](https://github.com/Gaspard68/arcane_island/commit/5b78d61f4b31b946704b83e28f5de064196262c3))
+
+### Technique
+
+* ban de 10 secondes pour un mot interdit ([a606de3](https://github.com/Gaspard68/arcane_island/commit/a606de39fe0f14eb7e0996e1ff48b713d9f238c1))
+* traduction anglaise de la note de version ([9a2a840](https://github.com/Gaspard68/arcane_island/commit/9a2a8401e0cdc915e29dfbd8ad7a05b669ff1ed5))
+
 ## [2.192.0](https://github.com/Gaspard68/arcane_island/compare/v2.191.1...v2.192.0) (2026-12-19)
 
 ### Nouveautés
