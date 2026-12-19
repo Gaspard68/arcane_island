@@ -116,7 +116,10 @@ class MotsInterditsTest extends TestCase
         $this->assertSame(3, (int) $row->guests);
         $this->assertSame(1, (int) $row->accounts);
         $this->as($bob)->postJson('/api/mp/sync', ['world' => 'plaines', 'state' => ['x' => 1]])->assertOk();
+        $this->as($g)->postJson('/api/mp/hello')->assertOk();
+        $this->as($g)->postJson('/api/mp/sync', ['world' => 'plaines', 'state' => ['x' => 1]])->assertOk();
         PlayerStats::sample();
-        $this->assertSame(4, (int) DB::table('online_peaks')->value('total'));
+        $this->assertSame(5, (int) DB::table('online_peaks')->value('total'));
+        $this->assertSame(2, (int) DB::table('online_peaks')->value('accounts')); // le record de comptes monte aussi
     }
 }
