@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.217.0](https://github.com/Gaspard68/arcane_island/compare/v2.216.1...v2.217.0) (2026-12-20)
+
+### Nouveautés
+
+* manette : chaque bouton au choix (comme les touches du PC), joystick droit pour regarder à gauche, à droite, en haut et en bas, fenêtres au joystick et à la croix, réglages et vibrations ; roulade dans l’eau corrigée (elle ne ramène plus au rivage) ([a1ac946](https://github.com/Gaspard68/arcane_island/commit/a1ac946883409d3174d99a1013510a6e2f10b196))
+
+### Technique
+
+* traduction anglaise de la note de version ([ea05a29](https://github.com/Gaspard68/arcane_island/commit/ea05a290274d8dcdc3f77805dae7f5270efa8ecd))
+* version du fichier de traduction anglaise ([e20ea1a](https://github.com/Gaspard68/arcane_island/commit/e20ea1ae42976b82d71210379d9e7a7371c03d9b))
+
 ## [2.216.1](https://github.com/Gaspard68/arcane_island/compare/v2.216.0...v2.216.1) (2026-12-20)
 
 ### Corrections
