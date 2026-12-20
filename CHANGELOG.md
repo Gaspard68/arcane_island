@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.210.0](https://github.com/Gaspard68/arcane_island/compare/v2.209.0...v2.210.0) (2026-12-20)
+
+### Nouveautés
+
+* maison et quêtes : compagnons qui se promènent dans ta maison, atelier de peinture (tableau au mur), quête du jour faite pour toi et habitants qui se souviennent de toi ([fe4455a](https://github.com/Gaspard68/arcane_island/commit/fe4455a8d8edd57a069c648cd9874e945b3ce771))
+
+### Technique
+
+* traduction anglaise de la note de version ([4b50555](https://github.com/Gaspard68/arcane_island/commit/4b5055521c708c31eda0e33e3afb43166c712d3b))
+
 ## [2.209.0](https://github.com/Gaspard68/arcane_island/compare/v2.208.0...v2.209.0) (2026-12-20)
 
 ### Nouveautés
