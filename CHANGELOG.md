@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.226.0](https://github.com/Gaspard68/arcane_island/compare/v2.225.0...v2.226.0) (2026-12-20)
+
+### Nouveautés
+
+* notifications : la liste est la même sur tous tes appareils, « Ouvrir » mène à la page où tu récupères la chose (cadeau du jour, œuf, prêt…) et disparaît une fois ouverte ; tuto complet : chaque activité du jeu avec comment faire, rangées par sorte ([800182f](https://github.com/Gaspard68/arcane_island/commit/800182f788049715262357e701415a9437852573))
+
+### Technique
+
+* traduction anglaise de la note de version ([9d2661f](https://github.com/Gaspard68/arcane_island/commit/9d2661f5dc4d6c047ac98bf148414e1e9b186dde))
+* version du fichier de traduction anglaise ([e7a6c91](https://github.com/Gaspard68/arcane_island/commit/e7a6c91cc079d5fdbc47af79ebc0f37716ece31d))
+
 ## [2.225.0](https://github.com/Gaspard68/arcane_island/compare/v2.224.0...v2.225.0) (2026-12-20)
 
 ### Nouveautés
