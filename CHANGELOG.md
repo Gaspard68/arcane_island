@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.220.0](https://github.com/Gaspard68/arcane_island/compare/v2.219.0...v2.220.0) (2026-12-20)
+
+### Nouveautés
+
+* élevage : un bébé en forme de dragon (dragon, hydre, wyverne, gargouille, Dragon Ancien…) peut avoir 1, 2 ou 3 têtes, des ailes et des cornes au choix (aucune, petites, normales, grandes), en gardant le choix de l’attaque spéciale entre les deux parents ([4b40985](https://github.com/Gaspard68/arcane_island/commit/4b40985ed5e229c0bd73eb6eb638e7522e79dce3))
+
+### Technique
+
+* traduction anglaise de la note de version ([88347d4](https://github.com/Gaspard68/arcane_island/commit/88347d45a072266ad5674e0c393756787b096f50))
+* version du fichier de traduction anglaise ([fae300c](https://github.com/Gaspard68/arcane_island/commit/fae300cdae4a9af65d7b151f43f5cf2b55776391))
+
 ## [2.219.0](https://github.com/Gaspard68/arcane_island/compare/v2.218.2...v2.219.0) (2026-12-20)
 
 ### Nouveautés
