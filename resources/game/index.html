@@ -249,7 +249,9 @@ body.voyaging #hud, body.voyaging .lbl, body.voyaging #envWarn{visibility:hidden
 #voySkip{position:absolute;right:16px;top:calc(7vh + 14px);pointer-events:auto}
 @media (max-width:600px){#voyTop{top:calc(7vh + 62px)}#voyTitle{font-size:16px}}
 #login{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#3aa8e6;padding:16px;overflow:auto}
-#loginCard{width:min(420px,100%);padding:22px;display:flex;flex-direction:column;gap:14px}
+#loginCard{width:min(420px,100%);padding:22px;display:flex;flex-direction:column;gap:14px;margin:auto} /* 2.206 : centré sans couper le haut sur un petit écran à l'horizontale */
+#login{align-items:flex-start}
+@media (max-height:500px){body.touch #tstack > :not(#chat):not(#prompt){font-size:12px!important;padding:5px 9px!important;line-height:1.25}}
 #loginCard h1{margin:0;font-size:44px;text-align:center;line-height:1}
 #loginCard p{margin:0;text-align:center;color:var(--muted)}
 .tabs{display:flex;gap:6px}
@@ -450,7 +452,10 @@ body.phone #bMenu::before{content:'☰';font-size:24px;line-height:1}
 body.phone #topr{display:grid;grid-template-columns:auto auto;align-items:start;justify-items:end;column-gap:8px;row-gap:6px}
 body.phone #topBar{grid-column:1;grid-row:1}
 body.phone #mini{grid-column:2;grid-row:1 / 3}
-body.phone #clock{grid-column:2;grid-row:3;justify-self:center}
+body.phone #clock{grid-column:1 / 3;grid-row:3;justify-self:end} /* 2.206 : l'heure prend toute la largeur, la colonne de la carte reste étroite */
+@media (max-width:380px){body.phone #mini{width:64px;height:64px}body.phone:not(.statsOpen) #stats{min-width:0;width:calc(100vw - 144px);box-sizing:border-box}}
+@media (min-height:501px){body.phone #topBar{margin-bottom:54px}} /* place du bouton du tchat sous le Menu, au-dessus de l'heure */
+@media (max-height:500px){#panelHead{padding:6px 12px}#panelHead h2{font-size:17px}#panelClose{padding:4px 12px}}
 body.phone #bChat{left:auto;right:100px;top:64px;width:48px!important;height:48px}
 body.tablet #quickBtns [data-open="stable"]{display:none}
 body.tablet #mbtns{transform:scale(1.15);transform-origin:bottom right}
@@ -662,17 +667,35 @@ function touchLayout() {
   if ((landNow || chatting) && chat && chat.parentNode !== st.parentNode) st.parentNode.appendChild(chat); // à l'horizontale (ou en écrivant), le chat est à part
   const r = id => { const e = document.getElementById(id); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; };
   const land = innerHeight <= 500, stats = r('stats'), topr = r('topr'), btns = [...document.querySelectorAll('#mbtns button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
-  const top = Math.max(stats ? stats.bottom : 0, land || !topr ? 0 : topr.bottom) + 6;
+  let wheelBottom = 0;
+  { /* 2.206 : la roue des émotions 😀 n'est plus au milieu à gauche (sous le tchat) : elle va sous le bouton du tchat (horizontale) ou sous l'heure (verticale) */
+    const w = document.getElementById('confortWheel'), bce = document.getElementById('bChat'), clk = r('clock'), bm = r('bMenu');
+    if (w && getComputedStyle(w).display !== 'none' && !document.body.classList.contains('b099_on') && document.body.classList.contains('phone')) {
+      const ws = w.offsetWidth || 44; let x, y;
+      if (land) { const c = bce ? bce.getBoundingClientRect() : bm; x = c ? c.left + (c.width - ws) / 2 : innerWidth - 60; y = (c ? c.bottom : 60) + 6; }
+      else { x = innerWidth - 8 - ws; y = (clk ? clk.bottom : topr ? topr.bottom : 120) + 6; wheelBottom = y + ws; }
+      w.style.setProperty('left', Math.round(x) + 'px', 'important'); w.style.setProperty('right', 'auto', 'important'); w.style.setProperty('top', Math.round(y) + 'px', 'important');
+    } else if (w) { w.style.removeProperty('left'); w.style.removeProperty('right'); w.style.removeProperty('top'); if (w.style.left === '') w.style.left = '10px'; if (!w.style.top) w.style.top = '44%'; }
+  }
+  const top = Math.max(stats ? stats.bottom : 0, land || !topr ? 0 : topr.bottom, wheelBottom) + 6;
   const btnTop = btns.length ? Math.min(...btns.map(b => b.top)) : innerHeight - 100;
   st.style.setProperty('--st-top', top + 'px'); document.documentElement.style.setProperty('--st-top', top + 'px');
   const hb = r('hotbar'); // à l'horizontale, tout s'arrête au-dessus de la barre d'outils
-  st.style.setProperty('--st-bottom', (land ? (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) : Math.max(8, innerHeight - btnTop + 6)) + 'px');
-  if (land && chat && !chatting) { chat.style.top = top + 'px'; chat.style.bottom = Math.max(142, hb ? innerHeight - hb.top + 6 : 8) + 'px'; } // 2.65 : laisse la place au joystick en bas à gauche
+  const jb0 = document.getElementById('joyBase'), jbt = jb0 && jb0.style.display !== 'none' ? jb0.getBoundingClientRect() : null; /* 2.206 : à la verticale, les messages s'arrêtent aussi au-dessus du joystick */
+  st.style.setProperty('--st-bottom', (land ? (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) : Math.max(8, innerHeight - Math.min(btnTop, jbt && jbt.height ? jbt.top : innerHeight) + 6)) + 'px');
+  if (land && chat && !chatting) { chat.style.top = top + 'px'; const jbr = document.getElementById('joyBase'), jr = jbr && jbr.style.display !== 'none' ? jbr.getBoundingClientRect() : null; chat.style.bottom = Math.max(142, hb ? innerHeight - hb.top + 6 : 8, jr && jr.height ? innerHeight - jr.top + 6 : 0) + 'px'; } /* 2.206 : le tchat s'arrête au-dessus du joystick */ // 2.65 : laisse la place au joystick en bas à gauche
   else if (chat) { chat.style.top = ''; chat.style.bottom = ''; }
+  { // 2.206 : sur téléphone, le bouton du tchat va juste sous le bouton Menu (avant, il passait sur l'heure ou sur la fiche du joueur)
+    const bm = r('bMenu'), bce = document.getElementById('bChat');
+    if (bce && document.body.classList.contains('phone') && bm) { if (land) { bce.style.left = Math.round(bm.left - bce.offsetWidth - 8) + 'px'; bce.style.top = Math.round(bm.top) + 'px'; } else { bce.style.left = Math.round(bm.left + (bm.width - bce.offsetWidth) / 2) + 'px'; bce.style.top = Math.round(bm.bottom + 6) + 'px'; } bce.style.right = 'auto'; }
+    else if (bce) { bce.style.left = ''; bce.style.top = ''; bce.style.right = ''; }
+  }
   if (land) {
     const cb = r('bChat'), btnLeft = btns.length ? Math.min(...btns.map(b => b.left)) : innerWidth - 230;
-    st.style.setProperty('--st-left', ((cb ? cb.right : stats ? stats.right : 200) + 8) + 'px');
-    st.style.setProperty('--st-right', (innerWidth - Math.min(topr ? topr.left : innerWidth - 100, btnLeft) + 8) + 'px');
+    const chr = chat && !chatting ? chat.getBoundingClientRect() : null;
+    const leftEdge = Math.max(stats ? stats.right : 200, cb && cb.right < innerWidth / 2 ? cb.right : 0, chr && chr.width ? chr.right : 0); /* 2.206 : le bouton du tchat est à droite sur téléphone : on ne s'en sert plus pour le bord gauche */
+    st.style.setProperty('--st-left', (leftEdge + 8) + 'px');
+    st.style.setProperty('--st-right', (innerWidth - Math.min(topr ? topr.left : innerWidth - 100, cb && cb.left > innerWidth / 2 ? cb.left : innerWidth, btnLeft) + 8) + 'px');
   }
 }
 addEventListener('resize', touchLayout); addEventListener('orientationchange', () => setTimeout(touchLayout, 300));
