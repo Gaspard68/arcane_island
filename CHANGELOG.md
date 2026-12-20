@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.228.0](https://github.com/Gaspard68/arcane_island/compare/v2.227.0...v2.228.0) (2026-12-20)
+
+### Nouveautés
+
+* boutons qui ne se superposent plus, maison plus grande avec des bonus pour toujours, tuto et touches mis à jour ([66a9672](https://github.com/Gaspard68/arcane_island/commit/66a9672e713ae8b49c76a9c16a735593760597e9))
+
+### Technique
+
+* traduction anglaise de la note de version ([a28311f](https://github.com/Gaspard68/arcane_island/commit/a28311f7fb00790cf196a1cd9011035b8a95fc3a))
+* version du fichier de traduction anglaise ([47b67c6](https://github.com/Gaspard68/arcane_island/commit/47b67c63202c2355aa0ac98e77d32c728d49e67c))
+
 ## [2.227.0](https://github.com/Gaspard68/arcane_island/compare/v2.226.0...v2.227.0) (2026-12-20)
 
 ### Nouveautés
