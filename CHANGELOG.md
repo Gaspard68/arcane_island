@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.208.0](https://github.com/Gaspard68/arcane_island/compare/v2.207.0...v2.208.0) (2026-12-20)
+
+### Nouveautés
+
+* le monde : brouillard sur la carte et points de vue 🔭, grimper aux arbres, volcan sous-marin avec poissons de lave, trous de ver 🌀 et repères 📍 sur la carte ([611b137](https://github.com/Gaspard68/arcane_island/commit/611b137757b871ccf816cd08202e0f57f58eff32))
+
+### Technique
+
+* traduction anglaise de la note de version ([b99aaf2](https://github.com/Gaspard68/arcane_island/commit/b99aaf227088705155617a5b13f9e460d0abb003))
+
 ## [2.207.0](https://github.com/Gaspard68/arcane_island/compare/v2.206.0...v2.207.0) (2026-12-20)
 
 ### Nouveautés
