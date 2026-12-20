@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.221.2](https://github.com/Gaspard68/arcane_island/compare/v2.221.1...v2.221.2) (2026-12-20)
+
+### Corrections
+
+* notifications sur le téléphone : l’envoi est accepté par Google et Apple, l’admin voit si un téléphone l’a refusée, et « De la part de… » n’est plus affiché ([aab0552](https://github.com/Gaspard68/arcane_island/commit/aab055236feab42192332988cf2e9739424c1204))
+
+### Technique
+
+* traduction anglaise de la note de version ([bec096d](https://github.com/Gaspard68/arcane_island/commit/bec096d7c30b29256995a9f22ac045373bba5ec2))
+* traduction anglaise de la note de version ([a93a271](https://github.com/Gaspard68/arcane_island/commit/a93a271c26338a7822918c8058e82cebb250da74))
+
 ## [2.221.1](https://github.com/Gaspard68/arcane_island/compare/v2.221.0...v2.221.1) (2026-12-20)
 
 ### Corrections
