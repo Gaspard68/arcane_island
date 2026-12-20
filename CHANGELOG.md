@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.227.0](https://github.com/Gaspard68/arcane_island/compare/v2.226.0...v2.227.0) (2026-12-20)
+
+### Nouveautés
+
+* sur téléphone, le bouton ⚡ auto-clic est sous l’heure ; tuto complet : nouveau chapitre sur la carte (chaque marque et les repères 📍), un chapitre « à quoi sert chaque fenêtre du menu », et les activités rangées en 7 chapitres ; bouton ❔ Légende sur la grande carte ([1dc1357](https://github.com/Gaspard68/arcane_island/commit/1dc1357b9668e10aaf95632bf24d9165d940132e))
+
+### Technique
+
+* traduction anglaise de la note de version ([e68281c](https://github.com/Gaspard68/arcane_island/commit/e68281c01959d31c8f18fc2eb42a3b64dad7bf96))
+* version du fichier de traduction anglaise ([28044eb](https://github.com/Gaspard68/arcane_island/commit/28044eb8a941c4d3b7c4cab4aee167b7952c8ed5))
+
 ## [2.226.0](https://github.com/Gaspard68/arcane_island/compare/v2.225.0...v2.226.0) (2026-12-20)
 
 ### Nouveautés
