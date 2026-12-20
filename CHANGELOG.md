@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.224.0](https://github.com/Gaspard68/arcane_island/compare/v2.223.0...v2.224.0) (2026-12-20)
+
+### Nouveautés
+
+* prêts entre joueurs : c’est maintenant le prêteur qui choisit la date limite de remboursement (jour et heure, entre 1 heure et 60 jours), à partir de laquelle les intérêts commencent ([b04cf39](https://github.com/Gaspard68/arcane_island/commit/b04cf3929f0d1ccd8e513768309752c11ca6aa3a))
+
+### Technique
+
+* traduction anglaise de la note de version ([488517d](https://github.com/Gaspard68/arcane_island/commit/488517de3bfb10a37cae41541b975ed9a7ffe81b))
+* version du fichier de traduction anglaise ([8aea810](https://github.com/Gaspard68/arcane_island/commit/8aea810abd7e21015b016fc838fc0b278169d517))
+
 ## [2.223.0](https://github.com/Gaspard68/arcane_island/compare/v2.222.0...v2.223.0) (2026-12-20)
 
 ### Nouveautés
