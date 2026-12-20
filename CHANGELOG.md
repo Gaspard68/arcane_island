@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.209.0](https://github.com/Gaspard68/arcane_island/compare/v2.208.0...v2.209.0) (2026-12-20)
+
+### Nouveautés
+
+* entre joueurs : statut (en ligne, occupé, ne pas déranger), messages rapides, signaler un joueur, prix moyens du marché, prêts avec intérêts de retard et coffre partagé entre amis ([23c0503](https://github.com/Gaspard68/arcane_island/commit/23c0503e458e18d8ebca158d9a381fd20698c2ea))
+
+### Technique
+
+* traduction anglaise de la note de version ([9d8414e](https://github.com/Gaspard68/arcane_island/commit/9d8414e64771df8411c24914647649939e377927))
+
 ## [2.208.0](https://github.com/Gaspard68/arcane_island/compare/v2.207.0...v2.208.0) (2026-12-20)
 
 ### Nouveautés
