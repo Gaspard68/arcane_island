@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d7c1ad5611"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=231ddd5b95"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -45866,7 +45866,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const o = document.createElement('div'); o.id = 'notif124'; o.setAttribute('role', 'alertdialog');
     const col = /^#[0-9a-f]{6}$/i.test(n.color || '') ? n.color : '#7c5cff'; o.style.setProperty('--nc', col);
     o.innerHTML = `<div class="box"><div style="font-size:44px">${esc(n.emoji || '🔔')}</div><h2>${esc(n.title || __t('Notification'))}</h2><p>${esc(n.text || '')}</p>`
-      + `<small>${esc(__tt`De la part de ${n.by || __t('un admin')}`)}</small><button class="btn" id="notif124ok" style="background:${col};color:#fff">${esc(__t('OK'))}</button></div>`;
+      + `<button class="btn" id="notif124ok" style="background:${col};color:#fff">${esc(__t('OK'))}</button></div>`;
     document.body.appendChild(o); sfx('special', 0.4);
     $id('notif124ok').onclick = () => { o.remove(); if (online && n.id) api('POST', `/notifications/${n.id}/vue`).catch(() => {}); setTimeout(nextNotif, 200); };
   }
@@ -46115,7 +46115,12 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     keepN(); const p = b.dataset.p, text = MOD.nText.trim();
     if (!text) { toast(__t('Écris le message de la notification.'), '#ff9a8b'); return; }
     const r = await call('POST', `/admin/user/${encodeURIComponent(p)}/notification`, {text, title: MOD.nTitle.trim() || null, emoji: MOD.nEmo || '🔔', color: MOD.nCol || '#7c5cff'}, __tt`🔔 Notification envoyée à ${p}`, p);
-    if (r) { MOD.nText = ''; MOD.nTitle = ''; }
+    if (r) {
+      MOD.nText = ''; MOD.nTitle = '';
+      const d = r.data || {}, errs = d.push_errors || [];
+      if (errs.length) toast(__tt`📱 Téléphone : envoyée sur ${+d.pushed || 0} appareil(s), refusée sur ${errs.length} (code ${errs.join(', ')})`, '#ffc857');
+      else if (+d.pushed) toast(__tt`📱 Envoyée aussi sur ${+d.pushed} téléphone(s) ou ordinateur(s)`, '#7ee081');
+    }
   };
   ACTS.m124warn = b => {
     const p = b.dataset.p, reason = (($id('m124wr') || {}).value || '').trim();
