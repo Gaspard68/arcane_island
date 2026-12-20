@@ -175,6 +175,31 @@
   }
   const lookPic = t => { try { return (typeof BESTI !== 'undefined' && BESTI.img[t]) || (typeof bestiShot === 'function' && ENEMIES[t] ? bestiShot(t) : ''); } catch (e) { return ''; } };
   const mName = m => m ? (hybRegister(m.type), `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? ' ✨doré' : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}${hybParts(m.type) ? ' 🧬' : ''}`) : '?';
+  /* 2.218 : encore plus de choix : couleur du corps, couleur des détails et taille du bébé (m.lk, 3 caractères, voir lookDef) */
+  const cust = () => { const E = el(); return typeof E.cust === 'string' && E.cust.length === 3 ? E.cust : '000'; };
+  const setCust = (i, ch) => { const c = cust().split(''); c[i] = ch; el().cust = c.join(''); };
+  const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
+  function custPic(t, lk) {
+    if (typeof bestiShot !== 'function' || !ENEMIES[t]) return '';
+    if (!lookOk(lk)) return lookPic(t);
+    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
+  }
+  function custHtml(t) {
+    if (!t || !(hybRegister(t) || MOUNTS[t]) || !ENEMIES[t]) return '';
+    const lk = cust(), d = ENEMIES[t], pic = custPic(t, lk), sz = lookSize(lk);
+    const sw = (i, k) => { const cur = lk[i] === k.toString(36), col = k ? hex(LOOK_PAL[k]) : null;
+      return `<button class="btn alt" data-act="elevage_cust" data-i="${i}" data-v="${k.toString(36)}" title="${k ? col : 'Comme l’espèce'}" style="min-width:0;width:34px;height:34px;padding:0;${col ? `background:${col};` : `background:linear-gradient(135deg,${hex(i ? (d.accent != null ? d.accent : d.color) : d.color)} 50%,#fff 50%);`}${cur ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}">${k ? '' : '↺'}</button>`; };
+    const row = i => `<div class="row" style="flex-wrap:wrap;gap:5px;margin:4px 0 8px">${LOOK_PAL.map((_, k) => sw(i, k)).join('')}</div>`;
+    return `<div class="item"><b>🖌️ Encore plus de choix</b><small>Choisis toi-même la couleur du corps, la couleur des détails et la taille. ↺ = comme l’espèce. Ça se voit sur ta monture, par les autres joueurs, et ça reste si tu la vends ou la donnes.</small>`
+      + `<div style="text-align:center;margin:6px 0">${pic ? `<img src="${pic}" alt="" style="width:150px;height:150px;border:3px solid var(--ink);border-radius:14px;background:#f4f1ff">` : ''}</div>`
+      + `<small><b>Couleur du corps</b></small>${row(0)}<small><b>Couleur des détails</b> (cornes, pattes, crête…)</small>${row(1)}`
+      + `<small><b>Taille : ×${sz.toFixed(2).replace('.', ',')}</b> (de ×0,60 à ×1,50)</small><input id="elevSz" type="range" min="0" max="19" step="1" value="${parseInt(lk[2], 36)}" style="width:100%">`
+      + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn('elevage_cust0', '↺ Tout comme l’espèce', '', 'alt')}</div></div>`;
+  }
+  const keepScroll = () => { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; };
+  ACTS.elevage_cust = b => { const i = +b.dataset.i, v = String(b.dataset.v || '0'); if (!(i === 0 || i === 1) || !/^[0-9a-z]$/.test(v) || parseInt(v, 36) >= LOOK_PAL.length) return; setCust(i, v); persist(); keepScroll(); };
+  ACTS.elevage_cust0 = () => { el().cust = '000'; persist(); keepScroll(); };
+  document.addEventListener('change', ev => { if (!ev.target || ev.target.id !== 'elevSz' || panelOpen !== 'elevage') return; const n = Math.max(0, Math.min(19, Math.round(+ev.target.value) || 0)); setCust(2, n.toString(36)); persist(); keepScroll(); });
   PANELS.elevage = {
     title: () => '🐣 Élevage de montures',
     html: () => {
@@ -196,6 +221,7 @@
         const look = LOOKS[E.look] ? E.look : 'ab';
         h += `<div class="item"><b>🎨 À quoi ressemblera le bébé ?</b><small>Touche le modèle que tu veux.</small><div class="bgrid" style="margin-top:6px">` + (() => { const seen = new Set(); return Object.keys(LOOKS).map(k => { const tt = babyType(a0, b0, k); if (!tt || seen.has(tt) || !(hybRegister(tt) || MOUNTS[tt])) return ''; seen.add(tt); const pic = lookPic(tt);
           return `<button class="btn ${k === look ? 'green' : 'alt'}" data-act="elevage_look" data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px">${pic ? `<img src="${pic}" alt="" style="width:84px;height:84px">` : `<span style="font-size:30px">${LOOKS[k][1]}</span>`}<b>${esc((MOUNTS[tt] || {}).name || tt)}</b><small>${LOOKS[k][0]}</small></button>`; }).join(''); })() + '</div></div>';
+        h += custHtml(babyType(a0, b0, look));
       } }
       { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${MOUNTS[t].speed}${MOUNTS[t].fly ? ' · vole' : ''}<br>${esc(MOUNTS[t].perk || '')}`); } }
       h += item(`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
@@ -211,7 +237,8 @@
     const E = el(); if (E.slots.length >= ELEV_MAX()) { toast(S.vip ? 'Tes 3 places d’élevage sont prises' : 'Ta place d’élevage est prise (3 places avec le VIP)', '#ff9a8b'); return; } const a = findMount(E.sa), b = findMount(E.sb);
     if (!a || !b || a.uid === b.uid) { toast('Choisis deux montures différentes', '#ff9a8b'); return; }
     if (!pay(ELEV_COST)) return;
-    E.slots.push({a: a.uid, b: b.uid, look: LOOKS[E.look] ? E.look : 'ab', ta: a.type, tb: b.type, until: Date.now() + ELEV_T}); E.sa = E.sb = null;
+    const lk0 = (typeof E.cust === 'string' && lookOk(E.cust)) ? E.cust : undefined;
+    E.slots.push({a: a.uid, b: b.uid, look: LOOKS[E.look] ? E.look : 'ab', lk: lk0, ta: a.type, tb: b.type, until: Date.now() + ELEV_T}); E.cust = '000'; E.sa = E.sb = null;
     sfx('tame', 0.3); toast('🥚 L’élevage commence ! Reviens dans 30 minutes.', '#7ee0a1'); persist(); refresh();
   };
   ACTS.elevage_get = bt => {
@@ -224,7 +251,7 @@
     const gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
     if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); drop(); persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast('Ton écurie est pleine : fais de la place d’abord', '#ff9a8b'); return; }
-    const box = S.boxes[bi], baby = box[box.length - 1];
+    const box = S.boxes[bi], baby = box[box.length - 1]; if (lookOk(sl.lk)) baby.lk = sl.lk; /* 2.218 */
     if (typeof babyFamily === 'function') babyFamily(baby, a, b); /* 2.206 : arbre de famille et bébé arc-en-ciel */
     drop(); sfx('special', 0.3);
     if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(`🧬 ${fresh ? 'Nouvelle espèce créée' : 'Bébé né'} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
