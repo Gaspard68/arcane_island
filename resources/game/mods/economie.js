@@ -225,6 +225,7 @@
     if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); drop(); persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast('Ton écurie est pleine : fais de la place d’abord', '#ff9a8b'); return; }
     const box = S.boxes[bi], baby = box[box.length - 1];
+    if (typeof babyFamily === 'function') babyFamily(baby, a, b); /* 2.206 : arbre de famille et bébé arc-en-ciel */
     drop(); sfx('special', 0.3);
     if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(`🧬 ${fresh ? 'Nouvelle espèce créée' : 'Bébé né'} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
     else toast(`🐣 Bébé né : ${mName(baby)} !`, '#ffc933');

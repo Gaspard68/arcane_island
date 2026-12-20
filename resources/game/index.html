@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=8c19ec9ff9"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=96fa92a970"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10023,7 +10023,7 @@ function equip() {
 }
 const mfx = () => (player.riding && mountObj && mountObj.def.fx) || {};
 function allMounts() { const out = []; S.boxes.forEach((b, bi) => b.forEach((m, i) => out.push({m, bi, i}))); return out; }
-const mountNm = m => (m.gold ? '✨ ' : '') + (m.nuit ? '🌙 ' : '') + MOUNTS[m.type].name + (m.gold ? __t(' doré') : '') + (m.nuit ? __t(' nocturne') : ''); /* 2.200 : « nocturne » aussi */
+const mountNm = m => (m.rb ? '🌈 ' : '') + (m.gold ? '✨ ' : '') + (m.nuit ? '🌙 ' : '') + MOUNTS[m.type].name + (m.gold ? __t(' doré') : '') + (m.nuit ? __t(' nocturne') : '') + (m.nick ? ' « ' + m.nick + ' »' : ''); /* 2.206 : arc-en-ciel et surnom */ /* 2.200 : « nocturne » aussi */
 /* 2.200 : une monture nocturne garde l'aura violette des animaux de la nuit */
 function nightAura(g, type) { const d = ENEMIES[type] || {}, sp = glowSprite(0x7b4ad1, 2.2 * Math.max(1, d.size || 1)); sp.position.y = (d.h || 1) * 0.72 * 0.6; sp.material.opacity = 0.45; g.add(sp); return sp; } /* 2.179 : les montures dorées s'affichent « dorées » dans l'écurie */
 function findMount(uid) { for (const b of S.boxes) for (const m of b) if (m.uid === uid) return m; return null; }
@@ -12759,6 +12759,7 @@ function renderPanel() {
         h += __tt`<small><b>Dans son monde d’origine (${home})</b> : elle redevient sauvage et n’est plus apprivoisée. Il faudra lui refaire un câlin.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="rel" data-id="wild">Relâcher dans ${home}</button><button class="btn alt" data-act="relno">Annuler</button></div></div>`;
       }
     }
+    if (typeof stableExtraHtml === 'function') h += stableExtraHtml(sm); /* 2.206 : surnom, famille, trier, chercher, album */
     { const L = expList(), back = L.filter(x => expLeft(x) <= 0).length; h += __tt`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="cmd" data-cmd="/expeditions">🗺️ Expéditions (${L.length} / ${EXP_MAX}${back ? __tt` · ${back} de retour !` : ''})</button><button class="btn alt" data-act="cmd" data-cmd="/course">🏁 Courses de montures</button></div>`; }
     h += __tt`<small>Apprivoiser : approchez n’importe quel monstre et faites-lui un câlin (touche E, ou le bouton vert sur mobile), sans bouger pendant 1,6 s. Chaque monstre devient une monture avec son pouvoir. Choisissez une monture puis appuyez sur R pour monter. <b>Faites glisser une monture</b> sur une autre case pour la changer de place (sur une case prise, les deux échangent).</small>`;
     h += __tt`<small><b>${boxCount()} boîtes sur ${BOX_ALL} disponibles</b> (${boxCount() * 6} places, ${allMounts().length} montures). ${S.vip ? __t('VIP : toutes les boîtes sont ouvertes.') : __tt`Sans VIP, seule la moitié des boîtes est ouverte : /vip débloque les ${BOX_VIP} autres.`}</small>`;
@@ -21939,6 +21940,7 @@ function startGame(user, save) {
     if (!hybRegister(type) && !MOUNTS[type]) { toast(__t('Cet élevage n’a pas marché : essaie deux autres montures'), '#ff9a8b'); drop(); persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast(__t('Ton écurie est pleine : fais de la place d’abord'), '#ff9a8b'); return; }
     const box = S.boxes[bi], baby = box[box.length - 1];
+    if (typeof babyFamily === 'function') babyFamily(baby, a, b); /* 2.206 : arbre de famille et bébé arc-en-ciel */
     drop(); sfx('special', 0.3);
     if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(__tt`🧬 ${fresh ? __t('Nouvelle espèce créée') : __t('Bébé né')} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
     else toast(__tt`🐣 Bébé né : ${mName(baby)} !`, '#ffc933');
@@ -42698,7 +42700,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Ton <b>écurie</b> (touche B ou /ecurie) range tes montures, avec leur <b>niveau</b> sous leur nom (elles montent de niveau quand tu les montes, /montures). La touche <b>R</b> (ou bouton Monture) te fait monter ou descendre. Chaque monture a son attaque spéciale (G) ; certaines volent (F).'),
         __t('Dans l’écurie, tu peux aussi relâcher une monture, l’envoyer au <b>Sanctuaire</b>, l’envoyer en <b>expédition</b> (elle rapporte des objets même quand tu ne joues pas), en faire un <b>compagnon</b>, ou faire un <b>élevage</b> de 2 montures pour créer une nouvelle espèce.'),
         __t('<b>Utiliser l’écurie</b> : touche une monture pour la choisir. Elle s’affiche tout en haut (« Monture choisie »), avec son niveau, son pouvoir et les boutons Monter, Relâcher, Vendre… <b>Pour la changer de place</b>, appuie dessus et fais-la glisser (à la souris ou au doigt) jusqu’à la case que tu veux, puis lâche-la : sur une case vide, elle y va ; sur une case déjà prise, les deux montures échangent leur place. Si tu glisses près du haut ou du bas de la fenêtre, les boîtes défilent toutes seules.'),
-        __t('<b>Élevage</b> (/elevage) : touche « Parent 1 » sur une monture et « Parent 2 » sur une autre. Une photo de chaque bébé possible s’affiche : la forme du parent 1 avec les couleurs du parent 2, l’inverse, ou tout comme l’un des deux parents. Touche celui que tu veux, puis « Lancer l’élevage » (5 000 $). 30 minutes plus tard, touche « Récupérer le bébé ».'),
+        __t('<b>Ranger et retrouver</b> : en haut de l’écurie, « Trier et chercher » range toutes tes montures (par niveau, par nom, par monde ou les dorées d’abord) et la barre de recherche fait ressortir celles qui correspondent. Donne un <b>surnom</b> à la monture choisie : il s’affiche à côté de son nom et au-dessus d’elle quand tu la montes. L’<b>Album des espèces</b> (/albummontures) montre toutes les espèces trouvées et celles qui te manquent.'),
+        __t('<b>Montures qui nagent 🌊</b> : les montures de la mer (poissons, raies, méduses, pieuvres et celles des Abysses) restent à la surface et vont beaucoup plus vite dans l’eau profonde.'),
+        __t('<b>Élevage</b> (/elevage) : touche « Parent 1 » sur une monture et « Parent 2 » sur une autre. Une photo de chaque bébé possible s’affiche : la forme du parent 1 avec les couleurs du parent 2, l’inverse, ou tout comme l’un des deux parents. Touche celui que tu veux, puis « Lancer l’élevage » (5 000 $). 30 minutes plus tard, touche « Récupérer le bébé ». Le bébé garde son <b>arbre de famille</b> (parents et grands-parents), et il a 1 chance sur 100 d’être un <b>bébé arc-en-ciel 🌈</b> qui change de couleur tout le temps.'),
         __t('Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.')
       ], [[__t('Écurie'), '/ecurie'], [__t('Expéditions'), '/expeditions'], [__t('Élevage'), '/elevage']]),
       C('🐾', __t('Compagnons'), [
@@ -43839,6 +43843,101 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   document.addEventListener('click', e => { if (block) { e.stopPropagation(); e.preventDefault(); block = false; } }, true);
+})();
+
+</script>
+<script id="mod-z116-montures-plus">
+/* ===== Module 116 : 🐴 Montures en plus (2.206)
+   1. trier l'écurie · 2. surnom (au-dessus de la monture) · 4. recherche dans l'écurie · 5. arbre de famille des bébés
+   6. bébé arc-en-ciel 🌈 (1 % à l'élevage) · 10. montures qui nagent 🌊 · 12. album des espèces ===== */
+(() => {
+  'use strict';
+  const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
+  const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
+  let Q = '', famOpen = null;
+
+  /* ---------- 10. montures qui nagent ---------- */
+  const SWIM_SHAPES = ['fish', 'jelly', 'octo', 'ray'];
+  const swimmer = type => { const d = MOUNTS[type]; if (!d) return false; if (d.swim != null) return d.swim;
+    const e = ENEMIES[type], hy = d.hybrid; let s = !!(e && SWIM_SHAPES.includes(e.shape));
+    if (!s && !hy) { try { const w = WORLDS[mountHome(type)]; s = !!(w && w.uni === 'abyssal'); } catch (er) { void er; } }
+    if (!s && hy) s = swimmer(hy[0]); // un hybride nage si sa forme vient d'un nageur
+    d.swim = s; if (s && d.perk && !/🌊/.test(d.perk)) d.perk += __t(' · 🌊 Nage : rapide dans l’eau profonde'); return s; };
+  window.mountSwims = swimmer;
+  const ridingSwimmer = () => !!(S && player.riding && mountObj && swimmer(mountObj.type));
+  HOOK.speed.push(() => ridingSwimmer() && player.swim ? 1.6 : 1);
+  HOOK.start.push(() => { Object.keys(MOUNTS).forEach(swimmer); });
+
+  /* ---------- 6. arc-en-ciel + 2. surnom au-dessus de la monture ---------- */
+  let nickL = null, nickFor = null;
+  HOOK.tick.push(() => {
+    if (!S) return;
+    if (ridingSwimmer() && player.swim && !player.soar) { const want = -0.75; if ((player.jy || 0) < want) { player.jy = want; player.vy = Math.max(0, player.vy || 0); } }
+    const m = player.riding && mountObj ? findMount(S.selMount) : null;
+    if (m && m.rb && mountObj.g) { const g = mountObj.g;
+      if (!g.userData.rbMats) { g.userData.rbMats = []; g.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); g.userData.rbMats.push(o.material); } }); }
+      const h = (time * 0.12) % 1; g.userData.rbMats.forEach((mt, i) => mt.color.setHSL((h + i * 0.07) % 1, 0.8, 0.58)); }
+    const key = m && m.nick && mountObj ? m.uid + ':' + m.nick + ':' + mountObj.g.uuid : null;
+    if (key !== nickFor || (nickL && !labels.includes(nickL))) { if (nickL) { nickL.el.remove(); const i = labels.indexOf(nickL); if (i >= 0) labels.splice(i, 1); nickL = null; } nickFor = key; /* aussi après un changement d'île (les noms sont effacés) */
+      if (key) nickL = addLabel(mountObj.g, 2.2, '', 'tame'), nickL.el.textContent = '🐴 ' + m.nick; }
+  });
+
+  /* ---------- écurie : trier, chercher, surnom, famille ---------- */
+  const typeName = t => (MOUNTS[t] || ENEMIES[t] || {}).name || t;
+  function famHtml(f, depth) {
+    if (!f) return '';
+    const one = (p, k) => p ? `<li>${k} : <b>${esc(typeName(p.type))}</b>${p.nick ? ' « ' + esc(p.nick) + ' »' : ''}${p.gold ? ' ✨' : ''}${p.fam && depth < 2 ? '<ul>' + famHtml(p.fam, depth + 1) + '</ul>' : ''}</li>` : '';
+    return one(f.a, depth ? __t('Parent 1 du parent') : 'Parent 1') + one(f.b, depth ? __t('Parent 2 du parent') : 'Parent 2');
+  }
+  window.stableExtraHtml = sm => {
+    let h = '';
+    if (sm) {
+      h += __tt`<div class="item"><b>✏️ Surnom</b><small>Il s’affiche à côté de son nom et au-dessus d’elle quand tu la montes.</small><div class="row" style="gap:6px;flex-wrap:wrap"><input id="mNick" maxlength="16" value="${esc(sm.nick || '')}" placeholder="Ex. : Éclair" style="flex:1;min-width:120px">${btn('m116nick', __t('Donner ce surnom'), ` data-u="${sm.uid}"`, 'green')}${sm.nick ? btn('m116nick', __t('Enlever'), ` data-u="${sm.uid}" data-clear="1"`, 'alt') : ''}</div></div>`;
+      if (sm.fam) h += __tt`<div class="item"><b>🌳 Arbre de famille</b>${famOpen === sm.uid ? `<ul style="margin:4px 0 0 0;padding-left:18px;font-size:13px">${famHtml(sm.fam, 0)}</ul>${btn('m116fam', __t('Cacher'), ` data-u="${sm.uid}"`, 'alt')}` : btn('m116fam', __t('Voir ses parents et grands-parents'), ` data-u="${sm.uid}"`, 'alt')}</div>`;
+    }
+    h += __tt`<div class="item"><b>🔎 Trier et chercher</b><input id="m116q" value="${esc(Q)}" placeholder="Chercher une monture (nom, surnom, doré…)" style="width:100%;box-sizing:border-box"><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${[['niv', __t('Par niveau')], ['nom', __t('Par nom')], ['monde', __t('Par monde')], ['dore', __t('Dorées d’abord')]].map(([k, t]) => btn('m116sort', t, ` data-k="${k}"`, 'alt')).join('')}${btn('cmd', __t('📖 Album des espèces'), ' data-cmd="/albummontures"', 'violet')}</div></div>`;
+    return h;
+  };
+  const filt = () => { const q = norm(Q || ''); document.querySelectorAll('#panelBody .mslot.full[data-uid]').forEach(s => { const m = findMount(+s.dataset.uid); const txt = m ? norm(mountNm(m) + ' ' + (m.nick || '')) : ''; s.style.opacity = !q || txt.includes(q) ? '' : '.25'; }); };
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'm116q') { Q = e.target.value; filt(); } });
+  HOOK.tick.push(() => { if (panelOpen === 'stable' && Q) { const s = document.querySelector('#panelBody .mslot.full[data-uid]'); if (s && s.style.opacity === '' && !s.dataset.f116) { s.dataset.f116 = 1; filt(); } } });
+  ACTS.m116sort = b => {
+    const k = b.dataset.k, n = boxCount(), list = []; for (let i = 0; i < n; i++) list.push(...S.boxes[i]);
+    const nm = m => norm(mountNm(m)), w = m => { try { return mountHome(baseType(m.type)); } catch (e) { return ''; } };
+    const cmp = {niv: (a, c) => mountNiv(c) - mountNiv(a) || nm(a).localeCompare(nm(c)), nom: (a, c) => nm(a).localeCompare(nm(c)), monde: (a, c) => String(w(a)).localeCompare(String(w(c))) || nm(a).localeCompare(nm(c)), dore: (a, c) => (!!c.gold - !!a.gold) || (!!c.nuit - !!a.nuit) || nm(a).localeCompare(nm(c))}[k];
+    if (!cmp) return; list.sort(cmp);
+    for (let i = 0; i < n; i++) S.boxes[i] = list.slice(i * 6, i * 6 + 6);
+    persist(); toast(__t('📦 Écurie rangée'), '#7ee0a1'); renderPanel();
+  };
+  const baseType = t => { const d = MOUNTS[t]; return d && d.hybrid ? d.hybrid[0] : t; };
+  ACTS.m116nick = b => { const m = findMount(+b.dataset.u); if (!m) return; const v = b.dataset.clear ? '' : String(($('#mNick') || {}).value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16);
+    if (v) m.nick = v; else delete m.nick; persist(); toast(v ? __tt`✏️ Elle s’appelle maintenant « ${v} »` : __t('Surnom enlevé'), '#7ee0a1'); renderPanel(); };
+  ACTS.m116fam = b => { const u = +b.dataset.u; famOpen = famOpen === u ? null : u; renderPanel(); };
+
+  /* ---------- 5 et 6 : à la naissance d'un bébé ---------- */
+  window.babyFamily = (baby, a, b) => {
+    const snap = m => m ? {type: m.type, nick: m.nick || undefined, gold: m.gold ? 1 : undefined, fam: m.fam ? {a: m.fam.a && {type: m.fam.a.type, nick: m.fam.a.nick, gold: m.fam.a.gold}, b: m.fam.b && {type: m.fam.b.type, nick: m.fam.b.nick, gold: m.fam.b.gold}} : undefined} : null;
+    baby.fam = {a: snap(a), b: snap(b)};
+    if (Math.random() < 0.01) { baby.rb = 1; toast(__t('🌈 INCROYABLE : un bébé arc-en-ciel ! Il change de couleur tout le temps.'), '#ffc933'); }
+  };
+
+  /* ---------- 12. album des espèces ---------- */
+  PANELS.album116 = {
+    title: () => __t('📖 Album des montures'),
+    html: () => {
+      const have = {}; [].concat(...(S.boxes || []), S.sanct || [], S.chestMounts || []).forEach(m => { if (m && m.type) have[m.type] = (have[m.type] || 0) + 1; });
+      const all = Object.keys(ENEMIES).filter(k => MOUNTS[k] && !/^hyb_/.test(k));
+      const got = all.filter(k => have[k]).length, hyb = Object.keys(have).filter(k => /^hyb_/.test(k));
+      let h = item(__tt`${got} / ${all.length} espèces trouvées`, __t('Chaque monstre que tu apprivoises remplit une case. Les espèces 🌊 nagent, les ❔ te manquent encore.'));
+      const byW = {}; all.forEach(k => { let w = 'autre'; try { w = mountHome(k); } catch (e) { void e; } (byW[w] = byW[w] || []).push(k); });
+      Object.entries(byW).forEach(([w, ks]) => { const n = ks.filter(k => have[k]).length;
+        h += `<div class="item"><b>${esc((WORLDS[w] || {}).name || w)} · ${n} / ${ks.length}</b><div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${ks.map(k => `<span style="padding:2px 8px;border-radius:10px;border:2px solid var(--ink);font-size:12px;background:${have[k] ? '#d8f5e0' : '#eee'}">${have[k] ? '✅ ' + esc(MOUNTS[k].name) + (have[k] > 1 ? ' ×' + have[k] : '') : '❔ ' + esc(MOUNTS[k].name)}${swimmer(k) ? ' 🌊' : ''}</span>`).join('')}</div></div>`; });
+      if (hyb.length) h += item(__tt`🧬 Espèces créées par élevage : ${hyb.length}`, hyb.map(k => esc(typeName(k))).join(' · '));
+      return h + btn('cmd', __t('← Écurie'), ' data-cmd="/ecurie"', 'alt');
+    }
+  };
+  CMDS['/albummontures'] = () => openPanel('album116');
+  CMDS['/album_montures'] = CMDS['/albummontures'];
 })();
 
 </script>
