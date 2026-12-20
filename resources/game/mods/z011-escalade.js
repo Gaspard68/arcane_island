@@ -50,18 +50,18 @@
   const CL = {spots: [], go: null};
   HOOK.travel.push(() => { CL.spots = []; CL.go = null; });
 
-  function buildSpot(i, kind) {
+  function buildSpot(i, kind, L) {
     const p = spotOn('b011' + kind + i, 13, R - 6, 3.6); if (!p) return;
     const y0 = hAt(p.x, p.z), h = kind === 'arbre' ? 8 : 7, top = y0 + h, rr = 2.1, key = worldId + ':' + i;
     const g = new THREE.Group(); g.position.set(p.x, y0, p.z); worldGroup.add(g);
     if (kind === 'arbre') {
-      add(CYL(1.0, 1.4, h, 0x6b4a2e, 9), 0, h / 2, 0, g);
-      add(CYL(rr + 0.2, rr + 0.2, 0.3, 0x9a6b3c, 10), 0, h + 0.15, 0, g);
-      [[0, 3.2, 0, 3.4], [2.2, 2.2, 1, 2.2], [-2, 2.5, -1.2, 2.3], [0.8, 4.4, -1.6, 2]].forEach(([fx, fy, fz, r]) => add(SPH(r, 0x3f9a46, null, 9, 7), fx, h + fy, fz, g));
+      add(CYL(1.0, 1.4, h, L.wood[0], 9), 0, h / 2, 0, g);
+      add(CYL(rr + 0.2, rr + 0.2, 0.3, L.wood[1], 10), 0, h + 0.15, 0, g);
+      [[0, 3.2, 0, 3.4], [2.2, 2.2, 1, 2.2], [-2, 2.5, -1.2, 2.3], [0.8, 4.4, -1.6, 2]].forEach(([fx, fy, fz, r]) => add(SPH(r, L.leaf, null, 9, 7), fx, h + fy, fz, g));
     } else {
-      add(CYL(rr, rr + 1.2, h, 0x8a8278, 7), 0, h / 2, 0, g);
-      add(CYL(rr + 0.15, rr, 0.4, 0x6fae55, 7), 0, h + 0.2, 0, g);
-      for (let k = 0; k < 4; k++) { const r = add(new THREE.Mesh(new THREE.DodecahedronGeometry(1 + k * 0.2, 0), new THREE.MeshLambertMaterial({color: 0x7a7268})), Math.cos(k * 1.7) * 2.6, 0.6 + k * 0.3, Math.sin(k * 1.7) * 2.6, g); r.rotation.set(k, k * 2, 0); }
+      add(CYL(rr, rr + 1.2, h, L.rock, 7), 0, h / 2, 0, g);
+      add(CYL(rr + 0.15, rr, 0.4, L.grass, 7), 0, h + 0.2, 0, g);
+      for (let k = 0; k < 4; k++) { const r = add(new THREE.Mesh(new THREE.DodecahedronGeometry(1 + k * 0.2, 0), new THREE.MeshLambertMaterial({color: new THREE.Color(L.rock).multiplyScalar(0.88)})), Math.cos(k * 1.7) * 2.6, 0.6 + k * 0.3, Math.sin(k * 1.7) * 2.6, g); r.rotation.set(k, k * 2, 0); }
     }
     /* face au centre de l'île : prises jaunes et corde */
     const d = Math.hypot(p.x, p.z) || 1, ux = -p.x / d, uz = -p.z / d, side = (kind === 'arbre' ? 1.3 : rr + 0.5);
@@ -83,7 +83,9 @@
 
   HOOK.world.push(id => {
     if (!W || !isle(id)) return;
-    buildSpot(0, 'falaise'); buildSpot(1, 'arbre');
+    /* 2.229 : la falaise prend la roche du monde ; le grand arbre seulement là où des arbres ont du sens (pas sous l'eau, dans l'espace, la lave, le désert, les machines ni les jouets) */
+    const L = structLook(id);
+    buildSpot(0, 'falaise', L); if (L.arbre) buildSpot(1, 'arbre', L);
   });
 
   function climb(s, dir) {
@@ -124,7 +126,7 @@
   /* ---------- fenêtre ---------- */
   PANELS.b011 = {title: () => '🧗 Escalade', html: () => {
     const o = X(), here = CL.spots.length;
-    let h = '<div class="item"><b>Grimpe tout en haut !</b><small>Sur chaque île de combat, cherche une falaise et un grand arbre avec des prises jaunes. Approche-toi et appuie sur E pour grimper. En haut, un coffre t’attend (un par jour). Appuie encore sur E pour redescendre, ou saute (attention à la chute !).</small></div>';
+    let h = '<div class="item"><b>Grimpe tout en haut !</b><small>Sur chaque île de combat, cherche une falaise avec des prises jaunes (et un grand arbre, là où il pousse des arbres : pas sous l’eau, dans l’espace, la lave, le désert, les machines ni les jouets). Approche-toi et appuie sur E pour grimper. En haut, un coffre t’attend (un par jour). Appuie encore sur E pour redescendre, ou saute (attention à la chute !).</small></div>';
     if (here) h += CL.spots.map(s => `<div class="item"><b>${s.kind === 'arbre' ? '🌳 Grand arbre' : '🧗 Falaise'}</b><small>${got(s.key) ? '✅ Coffre ouvert aujourd’hui' : '🎁 Coffre à prendre'}</small></div>`).join('');
     else h += '<div class="item"><small>Pas d’escalade sur cette île. Va sur une île de combat (Plaines Dorées, Forêt d’Émeraude…).</small></div>';
     h += `<div class="item"><small>Coffres des sommets ouverts : ${fmt(o.n || 0)}</small></div>`;
@@ -138,9 +140,9 @@
     persist(); player.pos.set(s.bx, 0, s.bz); player.jy = hAt(s.bx, s.bz); player.vy = 0; climb(s, 'up');
   };
 
-  ACT_INFO['/escalade'] = ['aventure', '🧗 Escalade', 'Sur les îles de combat, grimpe aux falaises et aux grands arbres (prises jaunes, touche E). En haut, un coffre par jour !'];
+  ACT_INFO['/escalade'] = ['aventure', '🧗 Escalade', 'Sur les îles de combat, grimpe aux falaises et aux grands arbres (prises jaunes, touche E). Ils prennent la roche, l’herbe et les feuilles de leur monde. En haut, un coffre par jour !'];
   ACTIVITIES.push(['🧗 Escalade', '/escalade']);
-  HELP_EXTRA.push('<div class="item"><b>🧗 Escalade</b><small>Chaque île de combat a une falaise et un grand arbre avec des prises jaunes. Approche-toi et appuie sur E pour grimper. En haut, ouvre le coffre (un par jour et par endroit), puis appuie sur E pour redescendre. Tu ne peux pas grimper sur une monture.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🧗 Escalade</b><small>Chaque île de combat a une falaise (de la roche de son monde) avec des prises jaunes, et un grand arbre là où des arbres ont leur place. Approche-toi et appuie sur E pour grimper. En haut, ouvre le coffre (un par jour et par endroit), puis appuie sur E pour redescendre. Tu ne peux pas grimper sur une monture.</small></div>');
   AIDE_EXTRA.push('🧗 Escalade (/escalade) : grimpe aux falaises et aux grands arbres pour les coffres des sommets');
   CMD_EXTRA.push(['Escalade', '/escalade', false], ['Escalade : coffres remplis + grimper (test)', '/escaladeok', true]);
   ACH.push({id: 'b011_sommets', name: 'Grimpeur', what: 'coffres des sommets ouverts', t: [1, 20, 100], title: 'Roi des sommets', get: () => (S && S.b011 ? S.b011.n || 0 : 0)});

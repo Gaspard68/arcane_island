@@ -41,21 +41,22 @@
 
   HOOK.world.push(id => {
     if (!W || !isle(id)) return;
+    const L = structLook(id); if (!L.tyro) return; /* 2.229 : pas de tyrolienne sous l'eau ni dans l'espace ; ailleurs, elle prend les matières du monde */
     const p = findLine(); if (!p) return;
     const ya = hAt(p.ax, p.az), yb = hAt(p.bx, p.bz), top = ya + TOWER_H;
     /* la tour en bois */
     const g = new THREE.Group(); g.position.set(p.ax, ya, p.az); worldGroup.add(g);
-    [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].forEach(([x, z]) => add(B(0.35, TOWER_H, 0.35, 0x7a5232), x, TOWER_H / 2, z, g));
-    add(B(3.2, 0.3, 3.2, 0x9a6b3c), 0, TOWER_H + 0.15, 0, g);
-    add(B(0.3, 3, 0.3, 0x7a5232), 0, TOWER_H + 1.5, 0, g);
-    for (let k = 0; k < 9; k++) add(B(1, 0.12, 0.12, 0xc9a06a), 0, 0.6 + k * 0.95, 1.45, g);
+    [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].forEach(([x, z]) => add(B(0.35, TOWER_H, 0.35, L.wood[0]), x, TOWER_H / 2, z, g));
+    add(B(3.2, 0.3, 3.2, L.wood[1]), 0, TOWER_H + 0.15, 0, g);
+    add(B(0.3, 3, 0.3, L.wood[0]), 0, TOWER_H + 1.5, 0, g);
+    for (let k = 0; k < 9; k++) add(B(1, 0.12, 0.12, L.wood[1]), 0, 0.6 + k * 0.95, 1.45, g);
     const dA = Math.atan2(p.bx - p.ax, p.bz - p.az); g.rotation.y = dA + Math.PI;
     addLabel(g, TOWER_H + 3.8, '🪢 Tyrolienne', 'portal');
     colliders.push({x: p.ax, z: p.az, r: 1.8, top});
     /* le poteau d'arrivée */
     const g2 = new THREE.Group(); g2.position.set(p.bx, yb, p.bz); worldGroup.add(g2);
-    add(B(0.4, POLE_H, 0.4, 0x7a5232), 0, POLE_H / 2, 0, g2);
-    add(new THREE.Mesh(new THREE.CircleGeometry(1.6, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0xd9c9a0})), 0, 0.04, 0, g2);
+    add(B(0.4, POLE_H, 0.4, L.wood[0]), 0, POLE_H / 2, 0, g2);
+    add(new THREE.Mesh(new THREE.CircleGeometry(1.6, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.sand})), 0, 0.04, 0, g2);
     colliders.push({x: p.bx, z: p.bz, r: 0.4});
     /* le câble (légèrement courbé) */
     const A = V3(p.ax, top + 2.9, p.az), Bp = V3(p.bx, yb + POLE_H - 0.1, p.bz), pts = [];
@@ -111,7 +112,7 @@
 
   PANELS.b012 = {title: () => '🪢 Tyrolienne', html: () => {
     const o = X();
-    return '<div class="item"><b>Glisse sur le câble !</b><small>Sur chaque île de combat, il y a une tour en bois avec un câble. Monte à l’échelle (E), puis appuie sur E en haut pour glisser jusqu’au poteau d’arrivée. Pendant la glissade, les monstres ne peuvent pas te toucher.</small></div>'
+    return '<div class="item"><b>Glisse sur le câble !</b><small>Sur les îles de combat (sauf sous l’eau et dans l’espace), il y a une tour avec un câble, faite des matières de son monde (bois, métal, glace, bonbon…). Monte à l’échelle (E), puis appuie sur E en haut pour glisser jusqu’au poteau d’arrivée. Pendant la glissade, les monstres ne peuvent pas te toucher.</small></div>'
       + `<div class="item"><b>${ZL.line ? '✅ Il y a une tyrolienne sur cette île' : '❌ Pas de tyrolienne ici'}</b><small>Glissades : ${fmt(o.n || 0)} · Bonus du jour : ${o.day === today() ? 'déjà pris' : 'à prendre'}</small></div>`;
   }};
   CMDS['/tyrolienne'] = () => openPanel('b012');
@@ -121,9 +122,9 @@
     X().day = 0; persist(); player.pos.set(L.ax + 0.6, 0, L.az); player.jy = L.top; player.vy = 0; startRide();
   };
 
-  ACT_INFO['/tyrolienne'] = ['aventure', '🪢 Tyrolienne', 'Sur les îles de combat, monte en haut de la tour en bois et glisse sur le câble jusqu’en bas. Un petit bonus d’argent à la première glissade du jour.'];
+  ACT_INFO['/tyrolienne'] = ['aventure', '🪢 Tyrolienne', 'Sur les îles de combat (sauf sous l’eau et dans l’espace), monte en haut de la tour et glisse sur le câble jusqu’en bas. Un petit bonus d’argent à la première glissade du jour.'];
   ACTIVITIES.push(['🪢 Tyrolienne', '/tyrolienne']);
-  HELP_EXTRA.push('<div class="item"><b>🪢 Tyrolienne</b><small>Chaque île de combat a une tour en bois reliée par un câble à un poteau plus bas. Monte à l’échelle (E), puis appuie sur E en haut de la tour pour glisser. Rien ne peut te toucher pendant la glissade. Bonus d’argent à la première glissade du jour.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🪢 Tyrolienne</b><small>Les îles de combat (sauf sous l’eau et dans l’espace) ont une tour reliée par un câble à un poteau plus bas, faite des matières de leur monde. Monte à l’échelle (E), puis appuie sur E en haut de la tour pour glisser. Rien ne peut te toucher pendant la glissade. Bonus d’argent à la première glissade du jour.</small></div>');
   AIDE_EXTRA.push('🪢 Tyrolienne (/tyrolienne) : monte sur la tour en bois et glisse sur le câble');
   CMD_EXTRA.push(['Tyrolienne', '/tyrolienne', false], ['Tyrolienne : glisser tout de suite (test)', '/tyrolienneok', true]);
   ACH.push({id: 'b012_glisse', name: 'Glisseur', what: 'glissades en tyrolienne', t: [1, 25, 150], title: 'Funambule', get: () => (S && S.b012 ? S.b012.n || 0 : 0)});

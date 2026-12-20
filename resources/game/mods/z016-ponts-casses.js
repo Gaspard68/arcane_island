@@ -28,9 +28,10 @@
   HOOK.travel.push(() => { BR.b = null; });
 
   /* une planche (et son collider « marche dessus ») à la distance d du centre, dans la direction a */
+  let LK = null;
   function plank(a, d, list, broken) {
     const x = Math.cos(a) * d, z = Math.sin(a) * d, rot = Math.atan2(Math.cos(a), Math.sin(a));
-    const m = add(B(2.4, 0.2, 0.9, broken ? 0x5e4228 : 0x9a6b3c), x, TOP - 0.1, z); m.rotation.y = rot;
+    const m = add(B(2.4, 0.2, 0.9, broken ? new THREE.Color(LK ? LK.wood[0] : 0x5e4228).multiplyScalar(0.8).getHex() : (LK ? LK.wood[1] : 0x9a6b3c)), x, TOP - 0.1, z); m.rotation.y = rot;
     if (broken) { m.rotation.z = 0.25; m.position.y -= 0.35; return m; }
     const c = {x, z, r: 1.2, top: TOP}; colliders.push(c); if (list) list.push(c);
     return m;
@@ -41,6 +42,8 @@
 
   HOOK.world.push(id => {
     if (!W || !isle(id) || !seaHere()) return;
+    const L = structLook(id); if (!L.pont) return; /* 2.229 : pas de pont sous l'eau ni dans l'espace ; ailleurs, il prend les matières du monde */
+    LK = L;
     /* direction : jamais du côté du port (au sud, +z) */
     const h = strHash('b016:' + id); let a = (h % 628) / 100;
     if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.8) a += Math.PI;
@@ -56,14 +59,14 @@
     const s = Math.cos(a), c = Math.sin(a), px = -c, pz = s;
     for (let d = e - 2; d < e + ISLE_D - ISLE_R; d += 4) {
       if (!fixed(id) && d >= e + GAP0 && d < e + GAP1) continue;
-      for (const k of [-1.3, 1.3]) add(CYL(0.1, 0.12, 1.4, 0x6b4a2e, 5), s * d + px * k, TOP + 0.5, c * d + pz * k);
+      for (const k of [-1.3, 1.3]) add(CYL(0.1, 0.12, 1.4, L.wood[0], 5), s * d + px * k, TOP + 0.5, c * d + pz * k);
     }
     /* l'îlot */
     const ix = s * (e + ISLE_D), iz = c * (e + ISLE_D);
-    add(CYL(ISLE_R, ISLE_R + 2, 15, 0x8a8070, 14), ix, TOP - 7.7, iz);
-    add(CYL(ISLE_R, ISLE_R, 0.3, (THEMES[W.theme] && THEMES[W.theme].sand) || 0xe8d6a0, 14), ix, TOP - 0.1, iz);
-    add(CYL(0.25, 0.35, 5, 0x8b5a2b, 6), ix + 1.8, TOP + 2.5, iz - 1);
-    for (let k = 0; k < 5; k++) { const lf = add(B(2.6, 0.1, 0.7, 0x3f9a46), ix + 1.8 + Math.cos(k * 1.26) * 1.1, TOP + 5, iz - 1 + Math.sin(k * 1.26) * 1.1); lf.rotation.y = -k * 1.26; lf.rotation.z = -0.3; }
+    add(CYL(ISLE_R, ISLE_R + 2, 15, L.rock, 14), ix, TOP - 7.7, iz);
+    add(CYL(ISLE_R, ISLE_R, 0.3, L.sand, 14), ix, TOP - 0.1, iz);
+    if (L.arbre) add(CYL(0.25, 0.35, 5, L.wood[0], 6), ix + 1.8, TOP + 2.5, iz - 1);
+    if (L.arbre) for (let k = 0; k < 5; k++) { const lf = add(B(2.6, 0.1, 0.7, L.leaf), ix + 1.8 + Math.cos(k * 1.26) * 1.1, TOP + 5, iz - 1 + Math.sin(k * 1.26) * 1.1); lf.rotation.y = -k * 1.26; lf.rotation.z = -0.3; }
     colliders.push({x: ix, z: iz, r: ISLE_R - 0.3, top: TOP});
     /* le coffre */
     const ch = new THREE.Group(); ch.position.set(ix - 0.8, TOP, iz + 0.5); worldGroup.add(ch);
@@ -104,7 +107,7 @@
   /* ---------- fenêtre ---------- */
   PANELS.b016 = {title: () => '🌉 Ponts cassés', html: () => {
     const o = X(), b = BR.b, nFix = Object.keys(o.fix).length;
-    let h = `<div class="item"><b>Répare les ponts !</b><small>Sur chaque île de combat, un vieux pont mène à un petit îlot avec un coffre. Le milieu du pont est cassé : on ne peut pas monter sur l’îlot en nageant. Approche-toi du panneau 🌉 et répare le pont avec ${COST} bois (une seule fois par île). Ensuite, le coffre de l’îlot se remplit chaque jour.</small></div>`;
+    let h = `<div class="item"><b>Répare les ponts !</b><small>Sur les îles de combat entourées d’eau (pas sous l’eau ni dans l’espace), un vieux pont mène à un petit îlot avec un coffre. Le milieu du pont est cassé : on ne peut pas monter sur l’îlot en nageant. Approche-toi du panneau 🌉 et répare le pont avec ${COST} bois (une seule fois par île). Ensuite, le coffre de l’îlot se remplit chaque jour.</small></div>`;
     if (b) h += `<div class="item"><b>${fixed(b.id) ? '✅ Pont réparé' : '🪵 Pont cassé'}</b><small>${fixed(b.id) ? (got(b.id) ? 'Coffre déjà ouvert aujourd’hui.' : 'Le coffre de l’îlot t’attend !') : `Il te faut ${COST} bois (tu en as ${fmt((S.res && S.res.bois) || 0)}).`}</small></div>`;
     else h += '<div class="item"><small>Pas de pont sur cette île. Va sur une île de combat entourée d’eau.</small></div>';
     h += `<div class="item"><small>Ponts réparés : ${fmt(nFix)} · Coffres d’îlots ouverts : ${fmt(o.n || 0)}</small></div>`;
@@ -120,9 +123,9 @@
     log('Pont réparé, coffre rempli, tu es sur l’îlot.', '#9fdcff');
   };
 
-  ACT_INFO['/ponts'] = ['aventure', '🌉 Ponts cassés', 'Sur les îles de combat, répare le vieux pont avec du bois pour atteindre l’îlot au trésor. Son coffre se remplit chaque jour.'];
+  ACT_INFO['/ponts'] = ['aventure', '🌉 Ponts cassés', 'Sur les îles de combat entourées d’eau, répare le vieux pont avec du bois pour atteindre l’îlot au trésor. Son coffre se remplit chaque jour.'];
   ACTIVITIES.push(['🌉 Ponts cassés', '/ponts']);
-  HELP_EXTRA.push(`<div class="item"><b>🌉 Ponts cassés</b><small>Chaque île de combat a un pont cassé vers un petit îlot. On ne peut pas grimper sur l’îlot depuis l’eau : il faut réparer le pont (${COST} bois, une seule fois par île) au panneau 🌉. Le coffre de l’îlot donne de l’argent, de l’XP et du bois, une fois par jour.</small></div>`);
+  HELP_EXTRA.push(`<div class="item"><b>🌉 Ponts cassés</b><small>Les îles de combat entourées d’eau (pas sous l’eau ni dans l’espace) ont un pont cassé vers un petit îlot. On ne peut pas grimper sur l’îlot depuis l’eau : il faut réparer le pont (${COST} bois, une seule fois par île) au panneau 🌉. Le coffre de l’îlot donne de l’argent, de l’XP et du bois, une fois par jour.</small></div>`);
   AIDE_EXTRA.push('🌉 Ponts cassés (/ponts) : répare le pont avec du bois et ouvre le coffre de l’îlot');
   CMD_EXTRA.push(['Ponts cassés', '/ponts', false], ['Pont : réparé + coffre rempli + aller sur l’îlot (test)', '/pontsok', true]);
   ACH.push({id: 'b016_ponts', name: 'Bâtisseur de ponts', what: 'ponts réparés', t: [1, 5, 12], title: 'Charpentier', get: () => (S && S.b016 && S.b016.fix ? Object.keys(S.b016.fix).length : 0)});

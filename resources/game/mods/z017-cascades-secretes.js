@@ -35,23 +35,24 @@
 
   HOOK.world.push(id => {
     if (!W || !isle(id)) return;
+    const L = structLook(id); if (!L.cascade) return; /* 2.229 : seulement là où une cascade a du sens ; l'eau et la roche prennent les couleurs du monde (chocolat, mana…) */
     const p = spotOn('b017', 14, R - 8, 6.5); if (!p) return;
     const y0 = hAt(p.x, p.z), g = new THREE.Group(); g.position.set(p.x, y0, p.z);
     /* la grotte regarde vers le centre de l'île (+z local = vers le centre) */
     g.rotation.y = Math.atan2(-p.x, -p.z); worldGroup.add(g);
-    const rock = 0x7d776e, H = 8;
+    const rock = L.rock, H = 8;
     add(B(10, H, 2, rock), 0, H / 2, -3.5, g);
     add(B(3.6, H, 6, rock), -3.3, H / 2, 0, g);
     add(B(3.6, H, 6, rock), 3.3, H / 2, 0, g);
     const roofM = new THREE.MeshLambertMaterial({color: rock, transparent: true, opacity: 1});
     const roof = add(new THREE.Mesh(new THREE.BoxGeometry(10, H - 4.4, 6.4), roofM), 0, 4.4 + (H - 4.4) / 2, -0.2, g);
-    add(B(10.4, 0.5, 6.4, 0x5fa64a), 0, H + 0.25, -0.2, g);
+    add(B(10.4, 0.5, 6.4, L.grass), 0, H + 0.25, -0.2, g);
     /* la cascade (devant l'entrée) et le bassin */
-    const fallM = new THREE.MeshBasicMaterial({color: 0x9fdcff, transparent: true, opacity: 0.85, side: THREE.DoubleSide});
+    const fallM = new THREE.MeshBasicMaterial({color: L.water[0], transparent: true, opacity: 0.85, side: THREE.DoubleSide});
     add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, H + 0.2), fallM), 0, H / 2, 3.05, g);
     const streaks = [];
     for (let k = 0; k < 10; k++) streaks.push(add(B(0.12, 1.2, 0.05, 0xffffff), -1.4 + k * 0.31, (k * 1.7) % H, 3.12, g));
-    add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x4fa8d8})), 0, 0.05, 5, g);
+    add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.water[1]})), 0, 0.05, 5, g);
     const mist = add(glowSprite(0xffffff, 4), 0, 0.8, 3.6, g);
     /* le trésor au fond de la grotte */
     const ch = new THREE.Group(); ch.position.set(0, 0, -1.6); g.add(ch);
@@ -97,7 +98,7 @@
   /* ---------- fenêtre ---------- */
   PANELS.b017 = {title: () => '💧 Cascades secrètes', html: () => {
     const o = X(), c = CS.c, nb = Object.keys(o.seen).length;
-    let h = '<div class="item"><b>Que cache la cascade ?</b><small>Sur les îles de combat, une cascade tombe d’une falaise dans un petit bassin. Regarde bien : on peut passer à travers l’eau ! Derrière, une petite grotte cache un trésor (une fois par jour).</small></div>';
+    let h = '<div class="item"><b>Que cache la cascade ?</b><small>Sur beaucoup d’îles de combat, une cascade tombe d’une falaise dans un petit bassin (pas sous l’eau, dans l’espace, la lave, le désert, les machines ni les jouets ; au Volcan de Chocolat, c’est une cascade de chocolat !). Regarde bien : on peut passer à travers l’eau ! Derrière, une petite grotte cache un trésor (une fois par jour).</small></div>';
     h += c ? `<div class="item"><b>💧 Il y a une cascade sur cette île</b><small>${got(c.id) ? '✅ Trésor déjà pris aujourd’hui.' : 'Le trésor t’attend…'}</small></div>` : '<div class="item"><small>Pas de cascade ici. Essaie une autre île de combat.</small></div>';
     h += `<div class="item"><small>Cascades découvertes : ${fmt(nb)} · Trésors pris : ${fmt(o.n || 0)}</small></div>`;
     return h;
@@ -111,9 +112,9 @@
     log('Trésor rempli, tu es derrière la cascade.', '#9fdcff');
   };
 
-  ACT_INFO['/cascades'] = ['aventure', '💧 Cascades secrètes', 'Sur les îles de combat, passe à travers la cascade : derrière, une petite grotte cache un trésor, une fois par jour.'];
+  ACT_INFO['/cascades'] = ['aventure', '💧 Cascades secrètes', 'Sur beaucoup d’îles de combat, passe à travers la cascade : derrière, une petite grotte cache un trésor, une fois par jour.'];
   ACTIVITIES.push(['💧 Cascades secrètes', '/cascades']);
-  HELP_EXTRA.push('<div class="item"><b>💧 Cascades secrètes</b><small>Cherche la cascade qui tombe d’une falaise sur les îles de combat. Marche à travers l’eau : derrière, il y a une petite grotte avec des cristaux et un coffre (E), rempli chaque jour. Il donne de l’argent, de l’XP et des potions.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>💧 Cascades secrètes</b><small>Cherche la cascade qui tombe d’une falaise sur les îles de combat où il y a de l’eau (pas sous l’eau, dans l’espace, la lave, le désert, les machines ni les jouets). Sa couleur suit le monde : chocolat, mana, eau de marais… Marche à travers l’eau : derrière, il y a une petite grotte avec des cristaux et un coffre (E), rempli chaque jour. Il donne de l’argent, de l’XP et des potions.</small></div>');
   AIDE_EXTRA.push('💧 Cascades secrètes (/cascades) : passe derrière la cascade pour trouver la grotte au trésor');
   CMD_EXTRA.push(['Cascades secrètes', '/cascades', false], ['Cascade : trésor rempli + aller derrière (test)', '/cascadesok', true]);
   ACH.push({id: 'b017_cascades', name: 'Explorateur des cascades', what: 'cascades découvertes', t: [1, 5, 12], title: 'Ami des cascades', get: () => (S && S.b017 && S.b017.seen ? Object.keys(S.b017.seen).length : 0)});
