@@ -165,6 +165,7 @@
       C('⚙️', 'Réglages', [
         'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
         'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
+        'Pendant un <b>combat de boss</b>, une musique à part se lance : chaque boss a la sienne, et elle s’emballe quand il est presque battu. Les <b>bruits de pas</b> changent selon le sol (herbe, sable de la plage, bois des pontons et des maisons, pierre, neige), et sur une monture on entend ses sabots.',
         'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',
         '<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.',
         'Le <b>mode daltonien</b> (Compte) change maintenant <b>toutes les couleurs de l’écran</b>. Choisis Deutéranopie, Protanopie, Tritanopie ou Achromatopsie (noir et blanc bien contrasté), puis règle la <b>force</b> avec la barre.',
