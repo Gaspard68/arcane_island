@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.228.3](https://github.com/Gaspard68/arcane_island/compare/v2.228.2...v2.228.3) (2026-12-20)
+
+### Corrections
+
+* coins et portes de la maison atteignables, tableaux chacun dans sa pièce et à sa place, structures posées à plat ([94bfbb9](https://github.com/Gaspard68/arcane_island/commit/94bfbb97eefad1dab60a9b89ffb05312b32d4373))
+
+### Technique
+
+* traduction anglaise de la note de version ([79db77d](https://github.com/Gaspard68/arcane_island/commit/79db77da9b7ccba1eef68a7031c2f954c0b6be65))
+* version du fichier de traduction anglaise ([29901a9](https://github.com/Gaspard68/arcane_island/commit/29901a97320641b7c933fd0f28744b570bc60465))
+
 ## [2.228.2](https://github.com/Gaspard68/arcane_island/compare/v2.228.1...v2.228.2) (2026-12-20)
 
 ### Corrections
