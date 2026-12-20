@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.229.0](https://github.com/Gaspard68/arcane_island/compare/v2.228.5...v2.229.0) (2026-12-20)
+
+### Nouveautés
+
+* villages entre amis : une grande île partagée, visite des maisons des membres et tableau des notes au port (/village) ([8dad166](https://github.com/Gaspard68/arcane_island/commit/8dad166f2dd7869ce68906f5e1cddbc8a2d38056))
+
+### Technique
+
+* traduction anglaise de la note de version ([a5d5808](https://github.com/Gaspard68/arcane_island/commit/a5d580899bd76b55186b1b5b18013b47374e230e))
+* version du fichier de traduction anglaise ([0c9d637](https://github.com/Gaspard68/arcane_island/commit/0c9d63760753aa0c3faa52504651e74bd464901c))
+* villages, notes entières attendues en nombre entier ([ce5b81a](https://github.com/Gaspard68/arcane_island/commit/ce5b81a94afe6a156b5f50adb0a4916003929e38))
+
 ## [2.228.5](https://github.com/Gaspard68/arcane_island/compare/v2.228.4...v2.228.5) (2026-12-20)
 
 ### Corrections
