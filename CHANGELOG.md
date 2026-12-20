@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.214.0](https://github.com/Gaspard68/arcane_island/compare/v2.213.0...v2.214.0) (2026-12-20)
+
+### Nouveautés
+
+* outils des admins : geler un joueur (10 s à 1 mois), avertissements officiels, notes, son tchat dans la fiche, remettre une sauvegarde d’avant, joueurs suspects, statistiques des objets, événements programmés (une fois ou chaque semaine) ([fca4441](https://github.com/Gaspard68/arcane_island/commit/fca444110778b00bad924fba18ee19e651ae345b))
+
+### Technique
+
+* corrige le test des événements programmés ([5fb27f7](https://github.com/Gaspard68/arcane_island/commit/5fb27f7f027b6a2e24691e65f68ca04663483c7a))
+* traduction anglaise de la note de version ([7c7a06e](https://github.com/Gaspard68/arcane_island/commit/7c7a06eb89a8398d180b1c930c404c2d8b0f8802))
+
 ## [2.213.0](https://github.com/Gaspard68/arcane_island/compare/v2.212.0...v2.213.0) (2026-12-20)
 
 ### Nouveautés
