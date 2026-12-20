@@ -62,6 +62,7 @@
   let warnQ = [];
   function showWarn(w) {
     if (!w || W_SEEN.has(w.id)) return; W_SEEN.add(w.id); warnQ.push(w);
+    try { if (window.nc129) window.nc129.push('admin', `⚠️ ${__t('Avertissement officiel')} : ${w.reason}`); } catch (e) { void e; }
     if (!$id('warn124')) nextWarn();
   }
   function nextWarn() {
@@ -78,6 +79,7 @@
   const N_SEEN = new Set(); let notifQ = [];
   function showNotif(n) {
     if (!n || N_SEEN.has(n.id)) return; N_SEEN.add(n.id); notifQ.push(n);
+    try { if (window.nc129) window.nc129.push('admin', `${n.emoji || '🔔'} ${n.title ? n.title + ' : ' : ''}${n.text}`); } catch (e) { void e; }
     try { if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification((n.emoji ? n.emoji + ' ' : '') + (n.title || 'Arcane Island'), {body: n.text || '', tag: 'notif124-' + n.id}); } catch (e) { void e; }
     if (!$id('notif124') && !$id('warn124')) nextNotif();
   }

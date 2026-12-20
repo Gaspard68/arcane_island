@@ -148,6 +148,7 @@
         '<b>Messages rapides</b> : en bas de la roue 😀, 8 messages (« Viens ici ! », « Merci ! »…). Un toucher et il s’affiche dans une bulle au-dessus de toi et dans le tchat. Change-les avec /messagesrapides.',
         '<b>Ton statut</b> (/statut) : 🟢 en ligne, 🟠 occupé ou ⛔ ne pas déranger. Les autres le voient à côté de ton pseudo et dans leur liste d’amis. En « ne pas déranger », les invitations n’affichent plus de message.',
         '<b>Coffre partagé</b> : dans ta liste d’amis, « 📦 Coffre partagé » ouvre un coffre à vous deux. Ce que l’un y met, l’autre peut le prendre.',
+        '<b>🔔 Notifications</b> (Menu → 🔔 Notifications, ou /notifs) : tout ce que tu as reçu dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse une demande d’ami, réponds à une demande de prêt. Les autres ont un bouton « Ouvrir ». Un point rouge sur ☰ Menu et un nombre sur le bouton montrent qu’il y a du nouveau.',
         '<b>Signaler un joueur</b> aux admins (insultes, triche, arnaque…) : /signaler Pseudo, ou le bouton 🚩 dans la liste des joueurs du Multijoueur.'
       ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene'], ['En direct', '/direct'], ['Statut', '/statut'], ['Messages rapides', '/messagesrapides']]),
       C('🌦️', 'Temps, météo et événements', [

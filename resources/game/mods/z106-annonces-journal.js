@@ -20,6 +20,7 @@
     box.style.display = '';
     clearTimeout(hideT); hideT = setTimeout(() => { if (box) box.style.display = 'none'; }, 15000);
     log(`📢 ${admins ? 'Les admins' : 'Arcane Island'} : ${a.text}`, admins ? '#c9bfff' : '#ffc933');
+    try { if (window.nc129) window.nc129.push('annonce', `${admins ? __t('Les admins') : 'Arcane Island'} : ${a.text}`); } catch (e) { void e; } /* 2.225 : gardée dans Menu → Notifications */
     try { sfx('level', 0.35); } catch (e) { void e; }
   }
   async function poll() {
