@@ -17043,7 +17043,8 @@ function startGame(user, save) {
   S.weapons = S.weapons.filter(id => WEAPONS[id]);
   // 2.75 : objets qui n'existent plus dans le jeu (vieille sauvegarde) : on les enlève pour ne rien casser
   Object.keys(S.chest || {}).forEach(id => { if (!WEAPONS[id]) delete S.chest[id]; });
-  S.boxes = S.boxes.map(b => Array.isArray(b) ? b.filter(m => m && MOUNTS[m.type]) : []); S.chestMounts = (S.chestMounts || []).filter(m => m && MOUNTS[m.type]);
+  /* 2.220.2 : mountResolve, pas MOUNTS : les espèces créées par l'élevage (hyb_…) ne sont pas encore enregistrées ici, et elles étaient effacées au chargement */
+  S.boxes = S.boxes.map(b => Array.isArray(b) ? b.filter(m => m && mountResolve(m.type)) : []); S.chestMounts = (S.chestMounts || []).filter(m => m && mountResolve(m.type));
   if (S.selMount != null && !S.boxes.some(b => b.some(m => m.uid === S.selMount))) S.selMount = null;
   Object.keys(S.enchants || {}).forEach(id => { if (!ENCHANTS[S.enchants[id]]) delete S.enchants[id]; });
   const moved = fitCarry(); if (moved) setTimeout(() => log(__tt`Sac à dos : ${moved} arme${moved > 1 ? 's' : ''} en trop (plus de ${CARRY_MAX}) rangée${moved > 1 ? 's' : ''} dans le coffre de la Base.`, '#ffc933'), 500);
