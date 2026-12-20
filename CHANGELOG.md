@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.221.0](https://github.com/Gaspard68/arcane_island/compare/v2.220.2...v2.221.0) (2026-12-20)
+
+### Nouveautés
+
+* notifications personnalisées : depuis la fiche Infos, un admin envoie une notification (emoji, titre, texte, couleur) qui s’ouvre en grand dans le jeu et arrive aussi sur le téléphone, même jeu fermé et écran verrouillé (Compte → Notifications pour l’activer) ; la toucher ouvre le jeu ([54d8b00](https://github.com/Gaspard68/arcane_island/commit/54d8b00c5f27da495cb7b16dd0580ef55931ade9))
+
+### Technique
+
+* traduction anglaise de la note de version ([02d4653](https://github.com/Gaspard68/arcane_island/commit/02d46530d27d2a5fc25bd0979cc3ae6d5cca8c95))
+* version du fichier de traduction anglaise ([4ea33b0](https://github.com/Gaspard68/arcane_island/commit/4ea33b0ba9f00028efcfba5f08f14e98127c2cfb))
+
 ## [2.220.2](https://github.com/Gaspard68/arcane_island/compare/v2.220.1...v2.220.2) (2026-12-20)
 
 ### Corrections
