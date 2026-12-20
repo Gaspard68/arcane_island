@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.225.0](https://github.com/Gaspard68/arcane_island/compare/v2.224.0...v2.225.0) (2026-12-20)
+
+### Nouveautés
+
+* bouton 🔔 Notifications dans le menu (ou /notifs) : toutes les notifications reçues ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces, prêts, duels, messages des admins…), avec un bouton pour répondre, et en haut les demandes d’amis et de prêts à traiter ([44f843a](https://github.com/Gaspard68/arcane_island/commit/44f843a1eabb7f05f51aca8cd704d22ec0004d76))
+
+### Technique
+
+* traduction anglaise de la note de version ([135e002](https://github.com/Gaspard68/arcane_island/commit/135e002808f55866d5808dca968d761175a5b767))
+* traduction anglaise de la note de version ([f623771](https://github.com/Gaspard68/arcane_island/commit/f623771deeb797990875d9de3486736c2ee183d0))
+
 ## [2.224.0](https://github.com/Gaspard68/arcane_island/compare/v2.223.0...v2.224.0) (2026-12-20)
 
 ### Nouveautés
