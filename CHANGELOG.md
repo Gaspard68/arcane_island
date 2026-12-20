@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.206.0](https://github.com/Gaspard68/arcane_island/compare/v2.205.3...v2.206.0) (2026-12-20)
+
+### Nouveautés
+
+* montures : trier l'écurie, surnom affiché au-dessus de la monture, recherche, arbre de famille des bébés, bébé arc-en-ciel (1 %), montures qui nagent vite dans l'eau profonde, album des espèces ([349dfc6](https://github.com/Gaspard68/arcane_island/commit/349dfc692b95264a5da2d8aff30e4ad01825de4b))
+
+### Technique
+
+* traduction anglaise de la note de version ([1749d83](https://github.com/Gaspard68/arcane_island/commit/1749d8372d6b5d9582ff0531f766735fa8a488a1))
+
 ## [2.205.3](https://github.com/Gaspard68/arcane_island/compare/v2.205.2...v2.205.3) (2026-12-20)
 
 ### Corrections
