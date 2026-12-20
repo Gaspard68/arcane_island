@@ -29,6 +29,7 @@ use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\ProfileCardController;
+use App\Http\Controllers\PushController;
 use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SocialPlusController;
@@ -48,6 +49,8 @@ Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware(
 Route::get('/legends', [LegendController::class, 'index'])->middleware('throttle:board'); // 2.170 : les invités voient aussi les statues
 Route::get('/nouvelles', [NewsController::class, 'index'])->middleware('throttle:board'); // journal du serveur : public
 Route::get('/annonce', [AnnouncementController::class, 'show'])->middleware('throttle:weather'); // 2.191 : annonce des admins à tous (lue toutes les 20 s)
+Route::get('/push/cle', [PushController::class, 'key'])->middleware('throttle:weather'); // 2.221 : vraies notifications (Web Push)
+Route::post('/push/derniere', [PushController::class, 'latest'])->middleware('throttle:weather'); // le service worker de l'appareil : quoi afficher
 Route::get('/evenements', [AdminPlusController::class, 'events'])->middleware('throttle:weather'); // 2.214 : événements programmés par les admins
 Route::get('/compte-supprime/{pseudo}', [AdminPlusController::class, 'deletedCheck'])->middleware('throttle:weather'); // 2.216
 
@@ -250,6 +253,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/admin/user/{pseudo}/saves', [AdminPlusController::class, 'saves']);
         Route::post('/admin/user/{pseudo}/restore', [AdminPlusController::class, 'restore']);
         Route::post('/admin/user/{pseudo}/delete-reason', [AdminPlusController::class, 'deleteReason']);
+        Route::post('/admin/user/{pseudo}/notification', [AdminPlusController::class, 'notify']); // 2.221 : notification personnalisée
         Route::get('/admin/suspects', [AdminPlusController::class, 'suspects']);
         Route::get('/admin/objets', [AdminPlusController::class, 'items']);
         Route::get('/admin/evenements', [AdminPlusController::class, 'adminEvents']);
@@ -259,6 +263,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::middleware('throttle:mp')->group(function () {
         Route::get('/statut', [AdminPlusController::class, 'status']); // gelé ? avertissements pas lus ?
         Route::post('/avertissements/{id}/vu', [AdminPlusController::class, 'seenWarning'])->whereNumber('id');
+        Route::post('/notifications/{id}/vue', [AdminPlusController::class, 'seenNotification'])->whereNumber('id');
+        Route::post('/push/abonner', [PushController::class, 'subscribe']);
+        Route::post('/push/desabonner', [PushController::class, 'unsubscribe']);
         Route::post('/evenements/{id}/cadeau', [AdminPlusController::class, 'claimGift'])->whereNumber('id');
     });
 

@@ -241,6 +241,41 @@ class AdminPlusTest extends TestCase
         $this->assertSame([], $list->firstWhere('name', 'Ancien')['extras']);
     }
 
+    public function test_notification_personnalisee(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $alice = $this->player('Alice');
+
+        $this->as($bob)->postJson('/api/admin/user/Alice/notification', ['text' => 'Salut'])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/notification', ['text' => ''])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/user/Bob/notification', ['text' => 'x', 'color' => 'rouge'])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/user/Personne/notification', ['text' => 'x'])->assertStatus(404);
+
+        $id = $this->as($g)->postJson('/api/admin/user/Bob/notification', ['text' => '  Bravo pour ton record !  ', 'title' => ' Félicitations ', 'emoji' => '🏆', 'color' => '#ffc933'])
+            ->assertStatus(201)->json('id');
+        $this->as($g)->postJson('/api/admin/user/Bob/notification', ['text' => 'Deuxième', 'title' => '', 'emoji' => ''])->assertStatus(201);
+        $this->assertSame(2, DB::table('mp_events')->where('to_user_id', $this->id('Bob'))->where('type', 'remote')->count());
+
+        $this->as($bob)->getJson('/api/statut')->assertOk()->assertJsonCount(2, 'notifications')
+            ->assertJsonPath('notifications.0.text', 'Bravo pour ton record !')->assertJsonPath('notifications.0.title', 'Félicitations')
+            ->assertJsonPath('notifications.0.emoji', '🏆')->assertJsonPath('notifications.0.color', '#ffc933')->assertJsonPath('notifications.0.by', 'Gaspard')
+            ->assertJsonPath('notifications.1.title', null)->assertJsonPath('notifications.1.emoji', null);
+        $this->as($alice)->getJson('/api/statut')->assertOk()->assertJsonPath('notifications', []);
+
+        $this->as($alice)->postJson("/api/notifications/{$id}/vue")->assertStatus(404);
+        $this->as($bob)->postJson("/api/notifications/{$id}/vue")->assertOk();
+        $this->as($bob)->postJson("/api/notifications/{$id}/vue")->assertStatus(404);
+        $this->as($bob)->getJson('/api/statut')->assertOk()->assertJsonCount(1, 'notifications');
+        $this->as($g)->getJson('/api/admin/user/Bob')->assertOk()->assertJsonCount(2, 'user.notifications')
+            ->assertJsonPath('user.notifications.0.text', 'Deuxième')->assertJsonPath('user.notifications.1.text', 'Bravo pour ton record !');
+        $this->assertNotNull(DB::table('player_notifications')->where('id', $id)->value('seen_at'));
+        $this->assertSame(2, DB::table('admin_logs')->where('action', 'notification')->count());
+
+        // à soi-même aussi (pour essayer)
+        $this->as($g)->postJson('/api/admin/user/Gaspard/notification', ['text' => 'Essai'])->assertStatus(201);
+    }
+
     public function test_compte_supprime(): void
     {
         $g = $this->player('Gaspard');

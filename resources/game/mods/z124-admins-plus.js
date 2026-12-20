@@ -18,7 +18,11 @@
   css.textContent = '#frz124{position:fixed;left:50%;top:calc(var(--st-top,64px) + 4px);transform:translateX(-50%);z-index:9;background:#dff4ff;color:#1d2340;border:3px solid #3a8dff;border-radius:14px;padding:5px 14px;font-weight:700;text-align:center;pointer-events:none;max-width:90vw}'
     + '#warn124{position:fixed;inset:0;z-index:80;background:rgba(29,35,64,.6);display:flex;align-items:center;justify-content:center;padding:16px}'
     + '#warn124 .box{background:#fff;border:4px solid #e8364a;border-radius:18px;padding:18px;max-width:420px;text-align:center;box-shadow:0 6px 0 #1d2340;display:flex;flex-direction:column;gap:10px}'
-    + '#warn124 h2{margin:0;color:#c22a3a}';
+    + '#warn124 h2{margin:0;color:#c22a3a}'
+    + '#notif124{position:fixed;inset:0;z-index:80;background:rgba(29,35,64,.45);display:flex;align-items:center;justify-content:center;padding:16px}'
+    + '#notif124 .box{background:#fff;border:4px solid var(--nc,#7c5cff);border-radius:18px;padding:18px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 0 #1d2340;display:flex;flex-direction:column;gap:10px;animation:n124in .35s ease-out}'
+    + '#notif124 h2{margin:0;color:var(--nc,#5b3fd9)}#notif124 p{margin:0;white-space:pre-wrap;word-break:break-word}'
+    + '@keyframes n124in{from{transform:scale(.7) translateY(-30px);opacity:0}to{transform:none;opacity:1}}';
   document.head.appendChild(css);
 
   /* =========================== côté joueur : gel et avertissements =========================== */
@@ -70,18 +74,36 @@
     document.body.appendChild(o); sfx('hit', 0.4);
     $id('warn124ok').onclick = () => { o.remove(); if (online && w.id) api('POST', `/avertissements/${w.id}/vu`).catch(() => {}); setTimeout(nextWarn, 200); };
   }
+  /* 2.221 : notification personnalisée envoyée par un admin (fiche Infos) : grande fenêtre dans le jeu, et sur l'ordinateur si le jeu est caché */
+  const N_SEEN = new Set(); let notifQ = [];
+  function showNotif(n) {
+    if (!n || N_SEEN.has(n.id)) return; N_SEEN.add(n.id); notifQ.push(n);
+    try { if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification((n.emoji ? n.emoji + ' ' : '') + (n.title || 'Arcane Island'), {body: n.text || '', tag: 'notif124-' + n.id}); } catch (e) { void e; }
+    if (!$id('notif124') && !$id('warn124')) nextNotif();
+  }
+  function nextNotif() {
+    const n = notifQ.shift(); if (!n) return;
+    const o = document.createElement('div'); o.id = 'notif124'; o.setAttribute('role', 'alertdialog');
+    const col = /^#[0-9a-f]{6}$/i.test(n.color || '') ? n.color : '#7c5cff'; o.style.setProperty('--nc', col);
+    o.innerHTML = `<div class="box"><div style="font-size:44px">${esc(n.emoji || '🔔')}</div><h2>${esc(n.title || __t('Notification'))}</h2><p>${esc(n.text || '')}</p>`
+      + `<small>${esc(__tt`De la part de ${n.by || __t('un admin')}`)}</small><button class="btn" id="notif124ok" style="background:${col};color:#fff">${esc(__t('OK'))}</button></div>`;
+    document.body.appendChild(o); sfx('special', 0.4);
+    $id('notif124ok').onclick = () => { o.remove(); if (online && n.id) api('POST', `/notifications/${n.id}/vue`).catch(() => {}); setTimeout(nextNotif, 200); };
+  }
   async function pollStatus() {
     if (!online || !session || typeof SPEC_ON !== 'undefined' && SPEC_ON) return;
     try {
       const r = await api('GET', '/statut'); if (!r.ok) return;
       setFreeze(r.data.frozen_until, r.data.frozen_reason, r.data.frozen_by, F.until === (+r.data.frozen_until || 0));
       (r.data.warnings || []).forEach(showWarn);
+      (r.data.notifications || []).forEach(showNotif);
     } catch (e) { void e; }
   }
   /* ordres envoyés tout de suite par un admin (comme les autres ordres) */
   window.adm124remote = cmd => {
     if (cmd.k === 'freeze') { setFreeze(cmd.until, cmd.reason, cmd.by); return true; }
     if (cmd.k === 'warn') { showWarn({id: cmd.id, n: cmd.n, reason: cmd.reason, by: cmd.by}); return true; }
+    if (cmd.k === 'notif') { showNotif(cmd); return true; }
     if (cmd.k === 'restore') {
       toast(__t('⏪ Un admin a remis ta partie à une sauvegarde d’avant : elle est rechargée'), '#ffc933');
       try { closePanel(); } catch (e) { void e; }
@@ -261,6 +283,17 @@
         + (W_.length ? W_.map(w => `<small>${nth(+w.n)} · ${fmtWhen(w.created_at)} · ${esc(w.reason)} · ${__t('par')} ${esc(w.by)}${w.seen_at ? ' · 👁️ ' + __t('lu') : ' · ' + __t('pas encore lu')}</small>`).join('') : `<small>${__t('Un message officiel s’affiche en grand sur son écran (« 1er avertissement », « 2e avertissement »…) avant un ban.')}</small>`)
         + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124wr" maxlength="300" placeholder="${esc(__t('Raison de l’avertissement'))}" style="flex:1;min-width:160px">${btn('m124warn', '⚠️ ' + __tt`Donner le ${nth(W_.length + 1)} avertissement`, pa, 'red')}</div></div>`;
     }
+    { /* 2.221 : notification personnalisée */
+      const NN = v.notifications || [], EM = ['🔔', '🎉', '🏆', '🎁', '⭐', '❤️', '⚠️', '📢', '🛠️', '👋'], CO = ['#7c5cff', '#1f8a4c', '#e8364a', '#ff9a3d', '#2b8cff', '#ff4fb8', '#1d2340'];
+      h += `<div class="item" style="gap:6px;background:#f3efff"><b>🔔 ${__t('Notification personnalisée')}</b><small>${__t('Elle s’ouvre en grand sur son écran. S’il ne joue pas, il la verra à sa prochaine connexion. S’il a activé les notifications (Compte → Notifications), elle arrive aussi sur son téléphone ou son ordinateur, écran verrouillé compris, même jeu fermé.')}</small>`
+        + `<small><b>${(+v.push_devices || 0) ? __tt`📱 Notifications activées sur ${+v.push_devices} appareil(s) : elle arrivera aussi sur son téléphone, même jeu fermé.` : __t('📱 Il n’a pas activé les notifications sur son téléphone : il la verra dans le jeu.')}</b></small>`
+        + `<div class="row" style="gap:5px;flex-wrap:wrap">${EM.map(e => `<button class="btn ${MOD.nEmo === e ? 'green' : 'alt'}" data-act="m124nemo" data-e="${e}" style="min-width:0;padding:4px 8px;font-size:20px">${e}</button>`).join('')}</div>`
+        + `<div class="row" style="gap:5px;flex-wrap:wrap">${CO.map(c => `<button class="btn alt" data-act="m124ncol" data-c="${c}" style="min-width:0;width:32px;height:32px;padding:0;background:${c};${MOD.nCol === c ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}"></button>`).join('')}</div>`
+        + `<input id="m124nt" maxlength="80" placeholder="${esc(__t('Titre (facultatif)'))}" value="${esc(MOD.nTitle || '')}">`
+        + `<textarea id="m124nx" maxlength="500" rows="3" placeholder="${esc(__t('Ton message…'))}" style="width:100%;box-sizing:border-box">${esc(MOD.nText || '')}</textarea>`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('m124nsend', '📨 ' + __t('Envoyer la notification'), pa, 'green')}</div>`
+        + (NN.length ? `<small><b>${__t('Dernières envoyées')}</b></small>` + NN.map(n => `<small>${fmtWhen(n.created_at)} · ${esc(n.emoji || '🔔')} ${n.title ? '<b>' + esc(n.title) + '</b> · ' : ''}${esc(n.text)} · ${__t('par')} ${esc(n.by)}${n.seen_at ? ' · 👁️ ' + __t('vue') : ' · ' + __t('pas encore vue')}</small>`).join('') : '') + '</div>';
+    }
     const N = v.notes || [];
     h += `<div class="item" style="gap:6px;background:#fffbe6"><b>📝 ${__t('Notes des admins')} (${N.length})</b><small>${__t('Vues seulement par les admins.')}</small>`
       + N.map(n => `<div class="row" style="gap:6px;align-items:flex-start"><small style="flex:1"><b>${esc(n.author)}</b> · ${fmtWhen(n.created_at)}<br>${esc(n.text)}</small>${n.author === account || IS_OWNER ? btn('m124ndel', '🗑️', ` data-id="${n.id}"${pa}`, 'alt') : ''}</div>`).join('')
@@ -294,6 +327,15 @@
     s = Math.min(2592000, Math.max(0, +s || 0)); if (s > 0 && s < 10) s = 10;
     const reason = (($id('m124fr') || {}).value || '').trim();
     call('POST', `/admin/user/${encodeURIComponent(p)}/freeze`, {seconds: s, reason: reason || null}, s ? __tt`🧊 ${p} est gelé pendant ${fmtLeft(s * 1000)}` : __tt`🧊 ${p} est dégelé`, p);
+  };
+  const keepN = () => { MOD.nTitle = (($id('m124nt') || {}).value || ''); MOD.nText = (($id('m124nx') || {}).value || ''); };
+  ACTS.m124nemo = b => { keepN(); MOD.nEmo = b.dataset.e; renderPanel(); };
+  ACTS.m124ncol = b => { keepN(); MOD.nCol = b.dataset.c; renderPanel(); };
+  ACTS.m124nsend = async b => {
+    keepN(); const p = b.dataset.p, text = MOD.nText.trim();
+    if (!text) { toast(__t('Écris le message de la notification.'), '#ff9a8b'); return; }
+    const r = await call('POST', `/admin/user/${encodeURIComponent(p)}/notification`, {text, title: MOD.nTitle.trim() || null, emoji: MOD.nEmo || '🔔', color: MOD.nCol || '#7c5cff'}, __tt`🔔 Notification envoyée à ${p}`, p);
+    if (r) { MOD.nText = ''; MOD.nTitle = ''; }
   };
   ACTS.m124warn = b => {
     const p = b.dataset.p, reason = (($id('m124wr') || {}).value || '').trim();

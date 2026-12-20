@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AdminLog;
 use App\Support\Realtime;
 use App\Support\Snapshots;
+use App\Support\WebPush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -68,6 +69,36 @@ class AdminPlusController extends Controller
         return response()->json(['ok' => true, 'n' => $n, 'id' => $id], 201);
     }
 
+    /** 2.221 : notification personnalisée à un joueur (emoji, titre, texte, couleur), envoyée depuis sa fiche Infos. */
+    public function notify(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate([
+            'text' => ['required', 'string', 'min:1', 'max:500'],
+            'title' => ['nullable', 'string', 'max:80'],
+            'emoji' => ['nullable', 'string', 'max:16'],
+            'color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+        $u = $this->find($pseudo);
+        $row = [
+            'emoji' => trim((string) ($data['emoji'] ?? '')) ?: null, 'title' => trim((string) ($data['title'] ?? '')) ?: null,
+            'text' => trim($data['text']), 'color' => $data['color'] ?? null, 'by' => $me->pseudo,
+        ];
+        $id = DB::table('player_notifications')->insertGetId($row + ['user_id' => $u->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->remote($me, $u, ['k' => 'notif', 'id' => $id] + $row);
+        $pushed = WebPush::send($u); // aussi sur son téléphone, même jeu fermé
+        AdminLog::add($me, 'notification', $u->pseudo, ['titre' => $row['title'], 'texte' => $row['text']]);
+
+        return response()->json(['ok' => true, 'id' => $id, 'pushed' => $pushed], 201);
+    }
+
+    public function seenNotification(Request $request, int $id): JsonResponse
+    {
+        $n = DB::table('player_notifications')->where('id', $id)->where('user_id', $request->user()->id)->whereNull('seen_at')->update(['seen_at' => now()]);
+
+        return $n ? response()->json(['ok' => true]) : response()->json(['message' => 'Notification introuvable'], 404);
+    }
+
     /** Le joueur : est-il gelé, a-t-il des avertissements pas encore lus ? (lu au début et toutes les minutes) */
     public function status(Request $request): JsonResponse
     {
@@ -79,6 +110,7 @@ class AdminPlusController extends Controller
             'frozen_reason' => $frozen ? $u->frozen_reason : null,
             'frozen_by' => $frozen ? $u->frozen_by : null,
             'warnings' => DB::table('player_warnings')->where('user_id', $u->id)->whereNull('seen_at')->orderBy('id')->get(['id', 'n', 'reason', 'by', 'created_at']),
+            'notifications' => DB::table('player_notifications')->where('user_id', $u->id)->whereNull('seen_at')->orderBy('id')->limit(20)->get(['id', 'emoji', 'title', 'text', 'color', 'by', 'created_at']),
         ]);
     }
 
@@ -128,6 +160,8 @@ class AdminPlusController extends Controller
             'chat' => $chat->concat($guild)->sortByDesc('at')->values()->take(80)->values(),
             'notes' => DB::table('admin_notes')->where('user_id', $u->id)->orderByDesc('id')->get(['id', 'author', 'text', 'created_at']),
             'warnings' => DB::table('player_warnings')->where('user_id', $u->id)->orderBy('id')->get(['id', 'n', 'reason', 'by', 'seen_at', 'created_at']),
+            'push_devices' => DB::table('push_subscriptions')->where('user_id', $u->id)->count(),
+            'notifications' => DB::table('player_notifications')->where('user_id', $u->id)->orderByDesc('id')->limit(10)->get(['id', 'emoji', 'title', 'text', 'color', 'by', 'seen_at', 'created_at']),
             'frozen_until' => $frozen ? $u->frozen_until->getTimestampMs() : 0,
             'frozen_reason' => $frozen ? $u->frozen_reason : null,
             'frozen_by' => $frozen ? $u->frozen_by : null,
