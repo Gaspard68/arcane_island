@@ -150,8 +150,12 @@
         'Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.',
         'La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.',
         'Toutes les 2 heures (0 h, 2 h, 4 h…), un <b>boss géant</b> attaque les îles principales pendant 10 minutes : tape /boss pour savoir quand il revient.',
-        'D’autres événements arrivent tout seuls : invasions, monstres dorés, pluie de météorites, fêtes (Halloween, Noël…), tournois.'
-      ], [['Boss géant', '/boss'], ['Météo', '/meteo']]),
+        'D’autres événements arrivent tout seuls : invasions, monstres dorés, pluie de météorites, fêtes (Halloween, Noël…), tournois.',
+        '<b>Fête des îles</b> : chaque jour (à minuit, heure de Paris), une île principale est en fête. Sur elle et sur toutes les îles de son univers : <b>+50 % d’expérience et d’argent</b>, et des guirlandes. /fetedesiles montre l’île du jour et celles des 6 prochains jours.',
+        '<b>Carnaval</b> : la semaine qui finit le jour de Mardi gras (vraies dates). Les monstres portent des chapeaux et des masques, des confettis tombent, et les monstres donnent <b>25 % d’argent en plus</b>.',
+        '<b>Nouvel An</b> : le 31 décembre à partir de 23 h (heure de Paris), un compte à rebours s’affiche en haut. À minuit : un <b>feu d’artifice</b> autour de toi pendant 15 minutes et un cadeau (autant de $ que la nouvelle année).',
+        '<b>Pluie d’étoiles filantes</b> : parfois la nuit, des étoiles traversent le ciel et quelques-unes tombent près de toi. Va dessus et appuie sur le bouton d’action pour <b>faire un vœu</b> : argent, expérience, potions, vitesse ou argent doublé pendant 3 minutes. Elles disparaissent après 1 min 30.'
+      ], [['Boss géant', '/boss'], ['Météo', '/meteo'], ['Fête des îles', '/fetedesiles']]),
       C('🎮', 'Mini-jeux et défis', [
         'Des <b>mini-jeux cachés</b> sont dans les mondes (une étoile dorée sur la mini-carte). Le Grimoire du Néant récompense ceux qui les réussissent tous.',
         'La <b>tour des épreuves</b> (/tour), le <b>donjon des Ombres</b> (/donjon), le <b>donjon infini</b> (/infini), le labyrinthe et le temple du jour, les courses de montures (/course)…',

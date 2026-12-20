@@ -245,6 +245,7 @@
       if (b.t >= 2.4) { scene.remove(b.pts); scene.remove(b.fl); b.pts.geometry.dispose(); b.pts.material.dispose(); b.fl.material.dispose(); FW.splice(i, 1); }
     }
   }
+  window.fwLaunch = fwLaunch; /* 2.211 : le Nouvel An s'en sert pour son feu d'artifice */
   function fwFire(n) {
     const c = C(); n = Math.min(n, c.feux);
     if (n <= 0) { toast('Tu n’as plus de feux d’artifice : achètes-en (/feux)', '#ff9a8b'); return; }
