@@ -214,12 +214,13 @@
   /* 2.219 : bébé en forme de dragon : nombre de têtes, ailes et cornes au choix */
   const setFeat = (k, v) => { const lk = cust(), f = lookFeat(lk); if (v == null) delete f[k]; else f[k] = v; const s = ['h', 'w', 'k'].filter(x => f[x] != null).map(x => x + f[x]).join(''); el().cust = lk.slice(0, 3) + s + lk.slice(fl(lk)); };
   const dragonForm = t => t === 'dragon_ancien' || (ENEMIES[t] && ENEMIES[t].shape === 'dragon' && !ENEMIES[t].boss);
-  function featHtml(t) {
+  const hydraOf = (a, b) => [a, b].some(m => m && /hydre/.test(m.type || '')); /* plusieurs têtes : seulement si un parent est une hydre */
+  function featHtml(t, hyd) {
     if (!dragonForm(t)) return '';
     const f = lookFeat(cust()), b = (k, v, label) => `<button class="btn ${(f[k] == null ? 'd' : String(f[k])) === String(v) ? 'green' : 'alt'}" data-act="elevage_feat" data-k="${k}" data-v="${v}">${label}</button>`;
     const lv = k => [b(k, 'd', 'Comme l’espèce'), b(k, 0, 'Aucune'), b(k, 1, 'Petites'), b(k, 2, 'Normales'), b(k, 3, 'Grandes')].join('');
-    return `<div class="item"><b>🐉 Corps du bébé dragon</b><small>Choisis le nombre de têtes, les ailes et les cornes. La photo change en direct.</small>`
-      + `<small style="margin-top:6px"><b>Têtes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${b('h', 'd', 'Comme l’espèce')}${b('h', 1, '1 tête')}${b('h', 2, '2 têtes')}${b('h', 3, '3 têtes')}</div>`
+    return `<div class="item"><b>🐉 Corps du bébé dragon</b><small>Choisis les ailes et les cornes${hyd ? ', et le nombre de têtes (un parent est une hydre)' : ''}. La photo change en direct.</small>`
+      + (hyd ? `<small style="margin-top:6px"><b>Têtes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${b('h', 'd', 'Comme l’espèce')}${b('h', 1, '1 tête')}${b('h', 2, '2 têtes')}${b('h', 3, '3 têtes')}</div>` : `<small style="margin-top:6px">🐲 Plusieurs têtes : seulement si un des parents est une hydre.</small>`)
       + `<small style="margin-top:6px"><b>Ailes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${lv('w')}</div>`
       + `<small style="margin-top:6px"><b>Cornes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${lv('k')}</div></div>`;
   }
@@ -286,7 +287,7 @@
         const look = LOOKS[E.look] ? E.look : 'ab';
         h += `<div class="item"><b>🎨 À quoi ressemblera le bébé ?</b><small>Touche le modèle que tu veux.</small><div class="bgrid" style="margin-top:6px">` + (() => { const seen = new Set(); return Object.keys(LOOKS).map(k => { const tt = babyType(a0, b0, k); if (!tt || seen.has(tt) || !(hybRegister(tt) || MOUNTS[tt])) return ''; seen.add(tt); const pic = lookPic(tt);
           return `<button class="btn ${k === look ? 'green' : 'alt'}" data-act="elevage_look" data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px">${pic ? `<img src="${pic}" alt="" style="width:84px;height:84px">` : `<span style="font-size:30px">${LOOKS[k][1]}</span>`}<b>${esc((MOUNTS[tt] || {}).name || tt)}</b><small>${LOOKS[k][0]}</small></button>`; }).join(''); })() + '</div></div>';
-        h += custHtml(babyType(a0, b0, look)) + featHtml(babyType(a0, b0, look)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
+        h += custHtml(babyType(a0, b0, look)) + featHtml(babyType(a0, b0, look), hydraOf(a0, b0)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
       } }
       { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) { const D = mountDefOf({type: t, pw: pw()}); h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${D.speed}${D.fly ? ' · vole' : ''}<br>${esc(D.perk || '')}`); } } }
       h += item(`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
@@ -302,7 +303,9 @@
     const E = el(); if (E.slots.length >= ELEV_MAX()) { toast(S.vip ? 'Tes 3 places d’élevage sont prises' : 'Ta place d’élevage est prise (3 places avec le VIP)', '#ff9a8b'); return; } const a = findMount(E.sa), b = findMount(E.sb);
     if (!a || !b || a.uid === b.uid) { toast('Choisis deux montures différentes', '#ff9a8b'); return; }
     if (!pay(ELEV_COST)) return;
-    const lk0 = (typeof E.cust === 'string' && lookOk(E.cust)) ? E.cust : undefined, tt = babyType(a, b, LOOKS[E.look] ? E.look : 'ab'), pw0 = MOUNTS[tt] && MOUNTS[tt].hybrid && pwOk(E.pw) ? E.pw : undefined;
+    let cu = typeof E.cust === 'string' && lookOk(E.cust) ? E.cust : '000';
+    if (lookFeat(cu).h && !(hydraOf(a, b) && dragonForm(babyType(a, b, LOOKS[E.look] ? E.look : 'ab')))) cu = cu.slice(0, 3) + cu.slice(3).replace(/^h[123]/, ''); /* têtes : seulement avec une hydre */
+    const lk0 = lookOk(cu) ? cu : undefined, tt = babyType(a, b, LOOKS[E.look] ? E.look : 'ab'), pw0 = MOUNTS[tt] && MOUNTS[tt].hybrid && pwOk(E.pw) ? E.pw : undefined;
     E.slots.push({a: a.uid, b: b.uid, look: LOOKS[E.look] ? E.look : 'ab', lk: lk0, pw: pw0, ta: a.type, tb: b.type, until: Date.now() + ELEV_T}); E.cust = '000'; E.pw = 'dddd'; E.part = 0; E.sa = E.sb = null;
     sfx('tame', 0.3); toast('🥚 L’élevage commence ! Reviens dans 30 minutes.', '#7ee0a1'); persist(); refresh();
   };
