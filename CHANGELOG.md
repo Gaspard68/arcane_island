@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.205.3](https://github.com/Gaspard68/arcane_island/compare/v2.205.2...v2.205.3) (2026-12-20)
+
+### Corrections
+
+* affichage sur téléphone et tablette, à la verticale comme à l'horizontale : la fiche du joueur ne passe plus sous le Menu sur les petits écrans, le bouton du tchat ne cache plus l'heure, les messages ont de la place à l'horizontale, le tchat s'arrête au-dessus du joystick, la roue des émotions ne gêne plus, et l'écran de connexion n'est plus coupé en haut ([e5d0687](https://github.com/Gaspard68/arcane_island/commit/e5d0687128e6110b13fd8c73731ca9b195914a6c))
+
+### Technique
+
+* traduction anglaise de la note de version ([d36976d](https://github.com/Gaspard68/arcane_island/commit/d36976da6bc1b1336db710538aa9e82a9b9424c2))
+
 ## [2.205.2](https://github.com/Gaspard68/arcane_island/compare/v2.205.1...v2.205.2) (2026-12-19)
 
 ### Corrections
