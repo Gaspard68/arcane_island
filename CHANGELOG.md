@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.222.0](https://github.com/Gaspard68/arcane_island/compare/v2.221.2...v2.222.0) (2026-12-20)
+
+### Nouveautés
+
+* un admin peut changer le pseudo d’un joueur depuis sa fiche Infos, sans son mot de passe ; s’il se connecte avec l’ancien pseudo et le bon mot de passe, le jeu lui affiche « Nom d’utilisateur modifié, votre nouveau pseudo est : … » ([9d40383](https://github.com/Gaspard68/arcane_island/commit/9d40383393c8b073f2271b63adf9f455e6c607e1))
+
+### Technique
+
+* traduction anglaise de la note de version ([2622b56](https://github.com/Gaspard68/arcane_island/commit/2622b56b1fe75e6e76939776c3cc79f227156b82))
+* version du fichier de traduction anglaise ([7ac126d](https://github.com/Gaspard68/arcane_island/commit/7ac126d820fe7e82331a87133450b89deff2cd54))
+
 ## [2.221.2](https://github.com/Gaspard68/arcane_island/compare/v2.221.1...v2.221.2) (2026-12-20)
 
 ### Corrections
