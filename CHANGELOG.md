@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.220.1](https://github.com/Gaspard68/arcane_island/compare/v2.220.0...v2.220.1) (2026-12-20)
+
+### Corrections
+
+* élevage : le bébé ne peut avoir 2 ou 3 têtes que si un des parents est une hydre ([cd56a2c](https://github.com/Gaspard68/arcane_island/commit/cd56a2ccd27cbe047ceef13bffbf8153c232fea9))
+
+### Technique
+
+* traduction anglaise de la note de version ([28b2cb0](https://github.com/Gaspard68/arcane_island/commit/28b2cb0a5d6f94e9a324cc20f02842032343417b))
+* version du fichier de traduction anglaise ([265360f](https://github.com/Gaspard68/arcane_island/commit/265360fcd2b5ab5599edf6ff72d55bcde73ed713))
+
 ## [2.220.0](https://github.com/Gaspard68/arcane_island/compare/v2.219.0...v2.220.0) (2026-12-20)
 
 ### Nouveautés
