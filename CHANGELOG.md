@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.218.1](https://github.com/Gaspard68/arcane_island/compare/v2.218.0...v2.218.1) (2026-12-20)
+
+### Corrections
+
+* les bébés d’élevage ont maintenant le nouveau modèle 3D du parent qui donne la forme (et plus l’ancien), sur la photo, sur la monture et chez les autres joueurs, avec des couleurs bien visibles ([1b83bea](https://github.com/Gaspard68/arcane_island/commit/1b83bea51b43617507c6e8e9667df4538862ca70))
+
+### Technique
+
+* traduction anglaise de la note de version ([eeb5e12](https://github.com/Gaspard68/arcane_island/commit/eeb5e123b94164136d11f5c4624e2e918adf2a1e))
+* version du fichier de traduction anglaise ([8d18e6f](https://github.com/Gaspard68/arcane_island/commit/8d18e6fc43f205bda239001c9be34e86302ccd0d))
+
 ## [2.218.0](https://github.com/Gaspard68/arcane_island/compare/v2.217.1...v2.218.0) (2026-12-20)
 
 ### Nouveautés
