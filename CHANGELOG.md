@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.211.0](https://github.com/Gaspard68/arcane_island/compare/v2.210.0...v2.211.0) (2026-12-20)
+
+### Nouveautés
+
+* événements : fête des îles chaque jour (+50 % d’expérience et d’argent dans un univers), carnaval avec monstres déguisés, Nouvel An avec compte à rebours et feu d’artifice, pluies d’étoiles filantes pour faire des vœux ([3d8d443](https://github.com/Gaspard68/arcane_island/commit/3d8d443b7e338d0b247942c358f61fd80c515521))
+
+### Technique
+
+* traduction anglaise de la note de version ([26b5288](https://github.com/Gaspard68/arcane_island/commit/26b5288fc4ea64af653e31ca88d9c105b00e15b8))
+
 ## [2.210.0](https://github.com/Gaspard68/arcane_island/compare/v2.209.0...v2.210.0) (2026-12-20)
 
 ### Nouveautés
