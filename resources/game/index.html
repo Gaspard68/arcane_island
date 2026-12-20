@@ -3180,10 +3180,11 @@ function makeAnimalCreature(def, spec) {
     if (swapped) return; swapped = true;
     const inst = THREE.SkeletonUtils.clone(gl.scene), targetH = (def.h || 2) * 0.82 / (def.size || 1), k = targetH / gl.H;
     const col = new THREE.Color(def.color), cl = new Map(), own = [];
+    const tintK = def.baseDef && def.color !== def.baseDef.color && !def.miniboss ? Math.max(spec.tint || 0, 0.7) : spec.tint; /* 2.218.1 : bébé d'élevage aux couleurs de l'autre parent ou choisies : bien visibles */
     inst.traverse(o => {
       if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
       const one = m => { let c = cl.get(m); if (c) return c; c = m.clone(); cl.set(m, c);
-        if (spec.tint && !/eye/i.test(m.name || '')) c.color.lerp(col, spec.tint);
+        if (tintK && !/eye/i.test(m.name || '')) c.color.lerp(col, tintK);
         if (spec.metal) { c.metalness = 0.35; c.roughness = 0.35; }
         if (spec.glow && c.emissive && !/eye/i.test(m.name || '')) c.emissive.setHex(spec.glow);
         c.userData.baseE = (c.emissive || new THREE.Color(0)).clone(); if (c.emissive) own.push(c); return c; };
@@ -21964,7 +21965,7 @@ function startGame(user, save) {
     if (MOUNTS[t]) return true; const pp = hybParts(t); if (!pp) return false; const [a, b] = pp;
     const A = ENEMIES[a], Bd = ENEMIES[b], MA = MOUNTS[a], MB = MOUNTS[b]; if (!A || !Bd || !MA || !MB) return false;
     const name = hybName(MA.name, MB.name);
-    ENEMIES[t] = Object.assign({}, A, {name, color: Bd.color, accent: Bd.accent != null ? Bd.accent : A.accent, size: Math.min(2.2, (A.size + Bd.size) / 2), boss: false, miniboss: false, fixedHp: undefined, hybrid: [a, b]});
+    ENEMIES[t] = Object.assign({}, A, {name, color: Bd.color, accent: Bd.accent != null ? Bd.accent : A.accent, size: Math.min(2.2, (A.size + Bd.size) / 2), boss: false, miniboss: false, fixedHp: undefined, hybrid: [a, b], baseDef: A.baseDef || A}); /* 2.218.1 : le nouveau modèle 3D du parent qui donne la forme (et pas l'ancien) */
     const fly = MA.fly === 'all' || MB.fly === 'all' ? 'all' : (MA.fly || MB.fly || undefined);
     MOUNTS[t] = {name, speed: +(Math.max(MA.speed || 1, MB.speed || 1) + 0.1).toFixed(2), seat: MA.seat, fly, perk: __tt`Nouvelle espèce (${MA.name} × ${MB.name}) : ${MA.perk || ''}${MB.perk ? ' · ' + MB.perk : ''}`, fx: hybFx(MA.fx, MB.fx), hybrid: [a, b]};
     if (typeof SPECIALS !== 'undefined' && !SPECIALS[t] && (SPECIALS[a] || SPECIALS[b])) SPECIALS[t] = SPECIALS[a] || SPECIALS[b];

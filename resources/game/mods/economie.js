@@ -154,7 +154,7 @@
     if (MOUNTS[t]) return true; const pp = hybParts(t); if (!pp) return false; const [a, b] = pp;
     const A = ENEMIES[a], Bd = ENEMIES[b], MA = MOUNTS[a], MB = MOUNTS[b]; if (!A || !Bd || !MA || !MB) return false;
     const name = hybName(MA.name, MB.name);
-    ENEMIES[t] = Object.assign({}, A, {name, color: Bd.color, accent: Bd.accent != null ? Bd.accent : A.accent, size: Math.min(2.2, (A.size + Bd.size) / 2), boss: false, miniboss: false, fixedHp: undefined, hybrid: [a, b]});
+    ENEMIES[t] = Object.assign({}, A, {name, color: Bd.color, accent: Bd.accent != null ? Bd.accent : A.accent, size: Math.min(2.2, (A.size + Bd.size) / 2), boss: false, miniboss: false, fixedHp: undefined, hybrid: [a, b], baseDef: A.baseDef || A}); /* 2.218.1 : le nouveau modèle 3D du parent qui donne la forme (et pas l'ancien) */
     const fly = MA.fly === 'all' || MB.fly === 'all' ? 'all' : (MA.fly || MB.fly || undefined);
     MOUNTS[t] = {name, speed: +(Math.max(MA.speed || 1, MB.speed || 1) + 0.1).toFixed(2), seat: MA.seat, fly, perk: `Nouvelle espèce (${MA.name} × ${MB.name}) : ${MA.perk || ''}${MB.perk ? ' · ' + MB.perk : ''}`, fx: hybFx(MA.fx, MB.fx), hybrid: [a, b]};
     if (typeof SPECIALS !== 'undefined' && !SPECIALS[t] && (SPECIALS[a] || SPECIALS[b])) SPECIALS[t] = SPECIALS[a] || SPECIALS[b];
