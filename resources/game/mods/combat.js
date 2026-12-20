@@ -118,6 +118,7 @@
     };
     mob.bRoll = mk('Roulade', '#ffe7a8', dodge, 119, 78);
     mob.bPar = mk('Parade', '#bfe8ff', parry, 62, 114);
+    mob.bRoll.id = 'bRoll'; mob.bPar.id = 'bPar'; /* 2.213 : pour la place des boutons */
   }
   function mobTick(dt) {
     if (!IS_TOUCH) return;
