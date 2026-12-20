@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.217.1](https://github.com/Gaspard68/arcane_island/compare/v2.217.0...v2.217.1) (2026-12-20)
+
+### Corrections
+
+* la fenêtre /manette s’ouvre de nouveau (elle affichait une erreur) ([83d85e4](https://github.com/Gaspard68/arcane_island/commit/83d85e4523cda07740ccdadba351257e5f28f19e))
+
+### Technique
+
+* traduction anglaise de la note de version ([14577b5](https://github.com/Gaspard68/arcane_island/commit/14577b550d2ea1999192958326caee6ab80ee490))
+* version du fichier de traduction anglaise ([fc38433](https://github.com/Gaspard68/arcane_island/commit/fc3843330cf5a5b9dd38fc6659ac35cf2cf28b01))
+
 ## [2.217.0](https://github.com/Gaspard68/arcane_island/compare/v2.216.1...v2.217.0) (2026-12-20)
 
 ### Nouveautés
