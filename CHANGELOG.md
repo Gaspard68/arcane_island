@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.220.2](https://github.com/Gaspard68/arcane_island/compare/v2.220.1...v2.220.2) (2026-12-20)
+
+### Corrections
+
+* les bébés d’élevage (nouvelles espèces 🧬) ne disparaissent plus quand on recharge la partie ou après une mise à jour ([29ce213](https://github.com/Gaspard68/arcane_island/commit/29ce213e70f6d6fb553a7e828cac7ecaba9376ad))
+
+### Technique
+
+* traduction anglaise de la note de version ([a23616f](https://github.com/Gaspard68/arcane_island/commit/a23616f252d44b2b9af8a5bcbadead5ebdf42762))
+* version du fichier de traduction anglaise ([168e442](https://github.com/Gaspard68/arcane_island/commit/168e442c674fe5dbde08398ffaea5b494fa2ce3a))
+
 ## [2.220.1](https://github.com/Gaspard68/arcane_island/compare/v2.220.0...v2.220.1) (2026-12-20)
 
 ### Corrections
