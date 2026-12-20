@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.218.2](https://github.com/Gaspard68/arcane_island/compare/v2.218.1...v2.218.2) (2026-12-20)
+
+### Corrections
+
+* élevage : la taille choisie (de ×0,60 à ×1,50) est bien gardée par le bébé, aussi avec les nouveaux modèles 3D d’animaux ; la photo grandit ou rapetisse avec la taille ([15d0b3c](https://github.com/Gaspard68/arcane_island/commit/15d0b3cd9be086d5821a644fb68cc3b649ba54b2))
+
+### Technique
+
+* traduction anglaise de la note de version ([1c0843a](https://github.com/Gaspard68/arcane_island/commit/1c0843a1d6557763c40b518ee914fcebd0e60aef))
+* version du fichier de traduction anglaise ([24a4f21](https://github.com/Gaspard68/arcane_island/commit/24a4f21817f17948feae8e5abf09fb174b91a572))
+
 ## [2.218.1](https://github.com/Gaspard68/arcane_island/compare/v2.218.0...v2.218.1) (2026-12-20)
 
 ### Corrections
