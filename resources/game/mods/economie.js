@@ -179,8 +179,9 @@
   const cust = () => { const E = el(); return typeof E.cust === 'string' && (E.cust === '000' || lookOk(E.cust)) ? E.cust : '000'; };
   const setCust = (i, ch) => { const c = cust().split(''); c[i] = ch; el().cust = c.join(''); };
   /* 2.219 : couleur de chaque partie : paires (partie, couleur) après les 3 premiers caractères */
-  const partsOf = lk => { const o = {}; for (let i = 3; i + 1 < lk.length; i += 2) o[parseInt(lk[i], 16)] = lk[i + 1]; return o; };
-  const setPart = (pi, ch) => { const lk = cust(), o = partsOf(lk); if (ch === '0') delete o[pi]; else o[pi] = ch; el().cust = lk.slice(0, 3) + Object.keys(o).map(Number).sort((x, y) => x - y).map(k => k.toString(16) + o[k]).join(''); };
+  const fl = lk => 3 + (lookFeat(lk).len || 0);
+  const partsOf = lk => { const o = {}; for (let i = fl(lk); i + 1 < lk.length; i += 2) o[parseInt(lk[i], 16)] = lk[i + 1]; return o; };
+  const setPart = (pi, ch) => { const lk = cust(), o = partsOf(lk); if (ch === '0') delete o[pi]; else o[pi] = ch; el().cust = lk.slice(0, fl(lk)) + Object.keys(o).map(Number).sort((x, y) => x - y).map(k => k.toString(16) + o[k]).join(''); };
   const PART_N = {}, PART_PIC = {};
   function partCount(t) {
     if (PART_N[t] != null) return PART_N[t];
@@ -209,7 +210,20 @@
   }
   ACTS.elevage_part = b => { el().part = Math.max(0, Math.min(15, +b.dataset.i || 0)); persist(); keepScroll(); };
   ACTS.elevage_pcol = b => { const v = String(b.dataset.v || '0'); if (!/^[0-9a-z]$/.test(v) || parseInt(v, 36) >= LOOK_PAL.length) return; setPart(Math.max(0, Math.min(15, +el().part || 0)), v); persist(); keepScroll(); };
-  ACTS.elevage_p0 = () => { el().cust = cust().slice(0, 3); persist(); keepScroll(); };
+  ACTS.elevage_p0 = () => { el().cust = cust().slice(0, fl(cust())); persist(); keepScroll(); };
+  /* 2.219 : bébé en forme de dragon : nombre de têtes, ailes et cornes au choix */
+  const setFeat = (k, v) => { const lk = cust(), f = lookFeat(lk); if (v == null) delete f[k]; else f[k] = v; const s = ['h', 'w', 'k'].filter(x => f[x] != null).map(x => x + f[x]).join(''); el().cust = lk.slice(0, 3) + s + lk.slice(fl(lk)); };
+  const dragonForm = t => t === 'dragon_ancien' || (ENEMIES[t] && ENEMIES[t].shape === 'dragon' && !ENEMIES[t].boss);
+  function featHtml(t) {
+    if (!dragonForm(t)) return '';
+    const f = lookFeat(cust()), b = (k, v, label) => `<button class="btn ${(f[k] == null ? 'd' : String(f[k])) === String(v) ? 'green' : 'alt'}" data-act="elevage_feat" data-k="${k}" data-v="${v}">${label}</button>`;
+    const lv = k => [b(k, 'd', 'Comme l’espèce'), b(k, 0, 'Aucune'), b(k, 1, 'Petites'), b(k, 2, 'Normales'), b(k, 3, 'Grandes')].join('');
+    return `<div class="item"><b>🐉 Corps du bébé dragon</b><small>Choisis le nombre de têtes, les ailes et les cornes. La photo change en direct.</small>`
+      + `<small style="margin-top:6px"><b>Têtes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${b('h', 'd', 'Comme l’espèce')}${b('h', 1, '1 tête')}${b('h', 2, '2 têtes')}${b('h', 3, '3 têtes')}</div>`
+      + `<small style="margin-top:6px"><b>Ailes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${lv('w')}</div>`
+      + `<small style="margin-top:6px"><b>Cornes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${lv('k')}</div></div>`;
+  }
+  ACTS.elevage_feat = b => { const k = b.dataset.k, v = b.dataset.v; if (!['h', 'w', 'k'].includes(k)) return; if (v === 'd') setFeat(k, null); else { const n = +v; if (!(n >= 0 && n <= 3) || (k === 'h' && n < 1)) return; setFeat(k, n); } persist(); keepScroll(); };
   /* 2.219 : pouvoirs au choix (seulement pour une nouvelle espèce 🧬, qui a les deux parents dans son nom) */
   const pw = () => { const E = el(); return typeof E.pw === 'string' && /^[d012][d01][d12][d0123]$/.test(E.pw) ? E.pw : 'dddd'; };
   const setPw = (i, ch) => { const c = pw().split(''); c[i] = ch; el().pw = c.join(''); };
@@ -232,8 +246,8 @@
   function custPic(t, lk) {
     if (typeof bestiShot !== 'function' || !ENEMIES[t]) return '';
     if (!lookOk(lk)) return lookPic(t);
-    if (t === 'dragon_ancien') { try { return bestiShot(t, lk.length > 3 ? g => paintIdx(g, lookPartsSel(lk)) : () => {}); } catch (e) { return ''; } } /* son propre modèle */
-    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K, lk.length > 3 ? g => paintIdx(g, lookPartsSel(lk)) : null); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
+    if (t === 'dragon_ancien') { try { BESTI.feat = drgFeatO(lk); return bestiShot(t, g => paintIdx(g, lookPartsSel(lk))); } catch (e) { return ''; } finally { BESTI.feat = null; } } /* son propre modèle */
+    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K, lk.length > fl(lk) ? g => paintIdx(g, lookPartsSel(lk)) : null); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
   }
   function custHtml(t) {
     if (!t || !(hybRegister(t) || MOUNTS[t]) || !ENEMIES[t]) return '';
@@ -272,7 +286,7 @@
         const look = LOOKS[E.look] ? E.look : 'ab';
         h += `<div class="item"><b>🎨 À quoi ressemblera le bébé ?</b><small>Touche le modèle que tu veux.</small><div class="bgrid" style="margin-top:6px">` + (() => { const seen = new Set(); return Object.keys(LOOKS).map(k => { const tt = babyType(a0, b0, k); if (!tt || seen.has(tt) || !(hybRegister(tt) || MOUNTS[tt])) return ''; seen.add(tt); const pic = lookPic(tt);
           return `<button class="btn ${k === look ? 'green' : 'alt'}" data-act="elevage_look" data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px">${pic ? `<img src="${pic}" alt="" style="width:84px;height:84px">` : `<span style="font-size:30px">${LOOKS[k][1]}</span>`}<b>${esc((MOUNTS[tt] || {}).name || tt)}</b><small>${LOOKS[k][0]}</small></button>`; }).join(''); })() + '</div></div>';
-        h += custHtml(babyType(a0, b0, look)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
+        h += custHtml(babyType(a0, b0, look)) + featHtml(babyType(a0, b0, look)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
       } }
       { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) { const D = mountDefOf({type: t, pw: pw()}); h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${D.speed}${D.fly ? ' · vole' : ''}<br>${esc(D.perk || '')}`); } } }
       h += item(`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);

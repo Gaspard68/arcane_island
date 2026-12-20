@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=ef87550f87"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d8882e1984"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -6600,7 +6600,7 @@ function remoteMount(R, type) {
   mountResolve(type); /* 2.168 : espèce créée par l'élevage d'un autre joueur */
   if (!type || !MOUNTS[type] || !ENEMIES[type]) return;
   let g, anim;
-  if (type === 'dragon_ancien') { const Dm = buildDragonModel(), ks = lookSize(lk); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE * ks); Dm.root.position.z = -0.6 * ks; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); paintParts(g, lk); if (R.mgold) goldify(g); }
+  if (type === 'dragon_ancien') { const Dm = buildDragonModel(drgFeatO(lk)), ks = lookSize(lk); g = new THREE.Group(); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE * ks); Dm.root.position.z = -0.6 * ks; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; anim = (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl); paintParts(g, lk); if (R.mgold) goldify(g); }
   else { const cr = makeCreature(lookDef(type, lk)); cr.g.scale.multiplyScalar(1.05); g = cr.g; anim = cr.anim; paintParts(g, lk); if (R.mgold) goldify(g); }
   if (R.mnuit) nightAura(g, type);
   R.root.add(g);
@@ -8224,6 +8224,7 @@ function buildDragonModel(o) {
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(m2, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv2, 2)); g2.computeVertexNormals();
     const mm2 = new THREE.Mesh(g2, M.wing); mm2.castShadow = true; sh.add(mm2);
     if (o.wingScale) sh.scale.setScalar(o.wingScale);
+    if (o.noWings) sh.visible = false; /* 2.219 : bébé d'élevage sans ailes */
     if (o.wyvern) sh.scale.multiplyScalar(1.15); // wyverne : grandes ailes-bras
     wings.push({sh, fo, s});
   });
@@ -8263,7 +8264,7 @@ function buildDragonModel(o) {
   return {head, jaw, muzzle};
   };
   const {head, jaw, muzzle} = mkHead(boneT.length - 1, spine.getPointAt(1), 1.35);
-  if (o.heads === 3) [-1, 1].forEach(k => { // hydre : deux cous de plus qui partent du poitrail
+  if (o.heads >= 2) (o.heads === 2 ? [1] : [-1, 1]).forEach(k => { // hydre : deux cous de plus qui partent du poitrail (2.219 : ou un seul, bébé d'élevage à 2 têtes)
     const bi = 10, P0 = spine.getPointAt(boneT[bi]), pts = [[0, 0, 0], [k * 1.3, 1.1, 0.5], [k * 2.3, 2.6, 1.4], [k * 2.7, 3.7, 2.4]];
     const nk = drgMesh(drgSweep(drgCurve(pts), lite ? 10 : 18, lite ? 10 : 14, t => { const r = 1.05 - 0.45 * t; return [r, r * 0.95]; }, {u: 2}), M.limb); toBone(bi, nk, P0);
     mkHead(bi, P0.clone().add(new THREE.Vector3(pts[3][0], pts[3][1], pts[3][2])), 1.05, k * 0.35);
@@ -8553,13 +8554,14 @@ function startDive(e) {
 // animation du squelette : marche, queue, cou qui suit le joueur, mâchoire, ailes (repliées ou battantes)
 /* tous les dragons du jeu reprennent le modèle du Dragon Ancien, à leurs couleurs et avec leur silhouette (2.02) */
 function dragonLook(def) {
-  const n = norm(def.name || '');
+  const n = norm(def.name || '') + ' ' + norm((def.baseDef && def.baseDef.name) || ''); /* 2.219 : un bébé d'élevage garde la silhouette du parent qui donne la forme */
   const base = new THREE.Color(def.color), h = {}; base.getHSL(h);
   const hsl = (dh, s, l) => new THREE.Color().setHSL((h.h + dh + 1) % 1, Math.max(0, Math.min(1, s)), Math.max(0, Math.min(1, l))).getHex();
-  const o = {lite: !HQ(), pal: {key: def.name, limb: hsl(0, h.s * 0.9 + 0.05, Math.max(0.16, h.l * 0.62)), dark: hsl(0, h.s * 0.8, Math.max(0.07, h.l * 0.25)), wing: hsl(-0.03, h.s * 0.85 + 0.1, Math.max(0.22, h.l * 0.75)), wingE: hsl(-0.03, h.s, 0.08), eye: def.accent || 0xffc030},
+  const o = {lite: !HQ(), pal: {key: def.name + '|' + (def.color >>> 0), /* 2.219 : bébé d'élevage de la même espèce mais d'une autre couleur */ limb: hsl(0, h.s * 0.9 + 0.05, Math.max(0.16, h.l * 0.62)), dark: hsl(0, h.s * 0.8, Math.max(0.07, h.l * 0.25)), wing: hsl(-0.03, h.s * 0.85 + 0.1, Math.max(0.22, h.l * 0.75)), wingE: hsl(-0.03, h.s, 0.08), eye: def.accent || 0xffc030},
     top: hsl(0, h.s * 0.95 + 0.05, Math.max(0.14, h.l * 0.55)), belly: hsl(0.07, Math.min(1, h.s * 0.7 + 0.25), Math.min(0.72, h.l * 0.8 + 0.25))};
   if (/wyverne/.test(n)) Object.assign(o, {wyvern: true, hornScale: 0.7});
   if (/hydre/.test(n)) Object.assign(o, {heads: 3, wingScale: 0.55, hornScale: 0.6});
+  if (def.drgHeads) o.heads = def.drgHeads; if (def.drgWings != null) { if (def.drgWings === 0) o.noWings = true; else o.wingScale = [0, 0.55, 1, 1.4][def.drgWings]; } if (def.drgHorns != null) o.hornScale = [0.01, 0.6, 1, 1.6][def.drgHorns]; /* 2.219 : choisis à l'élevage */
   if (/gargouille/.test(n)) { Object.assign(o, {wingScale: 0.75, hornScale: 1.2}); Object.assign(o.pal, {rough: 0.9, metal: 0.02, wingOp: 1, horn: 0x8a8578}); if (/feu/.test(n)) o.pal.bodyE = 0x2a0800; }
   if (/meca/.test(n)) { Object.assign(o.pal, {rough: 0.28, metal: 0.85, horn: 0xc9ced8, claw: 0x3a3e48, wing: 0x5a6070, wingE: 0x001a2a, eye: 0x5ff0ff}); o.belly = 0xb8bfcc; }
   if (/cristal|givre/.test(n)) { Object.assign(o.pal, {rough: 0.18, metal: 0.35, horn: 0xe8f8ff, wingOp: 0.6, wingE: 0x0a3a5a, eye: 0x9fffff}); o.belly = 0xeafaff; }
@@ -10068,12 +10070,16 @@ const mountNm = m => (m.rb ? '🌈 ' : '') + (lookOk(m.lk) ? '🎨 ' : '') + (m.
    Couleurs : LOOK_PAL[1..35] ; taille : 1..j = ×0,60 à ×1,50. Envoyée aux autres joueurs (« ml ») et gardée quand la monture change de joueur. */
 const LOOK_PAL = [null, ...Array.from({length: 24}, (_, i) => new THREE.Color().setHSL(i / 24, 0.78, 0.52).getHex()), 0xffffff, 0xc9c9c9, 0x8a8a8a, 0x3d3d3d, 0x161616, 0x7a4a26, 0xe6cfa0, 0xffb8d6, 0xb8f5d2, 0xb8dcff, 0xd6c2ff];
 /* 2.219 : + couleur de chaque partie du corps : après les 3 caractères, des paires (partie 0..f, couleur 1..z) */
-const lookOk = s => typeof s === 'string' && /^[0-9a-z][0-9a-z][0-9a-j](?:[0-9a-f][1-9a-z]){0,16}$/.test(s) && s !== '000';
+/* 2.219 : forme de dragon : h1..h3 = têtes, w0..w3 = ailes (aucune, petites, normales, grandes), k0..k3 = cornes, juste après les 3 caractères */
+const lookOk = s => typeof s === 'string' && /^[0-9a-z][0-9a-z][0-9a-j](?:h[123])?(?:w[0-3])?(?:k[0-3])?(?:[0-9a-f][1-9a-z]){0,16}$/.test(s) && s !== '000';
+const drgFeatO = lk => { const f = lookFeat(lk), o = {}; if (f.h) o.heads = f.h; if (f.w === 0) o.noWings = true; else if (f.w) o.wingScale = [0, 0.55, 1, 1.4][f.w]; if (f.k != null) o.hornScale = [0.01, 0.6, 1, 1.6][f.k]; return o; }; /* Dragon Ancien */
+const lookFeat = s => { const o = {}; if (lookOk(s)) { const m = /^...((?:h[123])?(?:w[0-3])?(?:k[0-3])?)/.exec(s)[1]; for (let i = 0; i < m.length; i += 2) o[m[i]] = +m[i + 1]; o.len = m.length; } return o; };
 const mlkStr = s => lookOk(s) ? s : undefined, mlkParse = s => lookOk(s) ? s : null;
 const lookSize = s => { const n = lookOk(s) ? parseInt(s[2], 36) : 0; return n ? 0.6 + (n - 1) * 0.05 : 1; };
 function lookDef(type, lk) {
   const d = ENEMIES[type]; if (!d || !lookOk(lk)) return d; const c = LOOK_PAL[parseInt(lk[0], 36)], a = LOOK_PAL[parseInt(lk[1], 36)], s = lookSize(lk);
-  return Object.assign({}, d, {baseDef: d.baseDef || d}, c != null ? {color: c} : {}, a != null ? {accent: a} : {}, s !== 1 ? {size: d.size * s, h: (d.h || 2) * s} : {}); /* 2.218.2 : h aussi, sinon les modèles 3D d'animaux gardent toujours la même hauteur */
+  const f = lookFeat(lk), fx = {}; if (f.h) fx.drgHeads = f.h; if (f.w != null) fx.drgWings = f.w; if (f.k != null) fx.drgHorns = f.k;
+  return Object.assign({}, d, {baseDef: d.baseDef || d}, fx, c != null ? {color: c} : {}, a != null ? {accent: a} : {}, s !== 1 ? {size: d.size * s, h: (d.h || 2) * s} : {}); /* 2.218.2 : h aussi, sinon les modèles 3D d'animaux gardent toujours la même hauteur */
 }
 /* 2.219 : les parties d'un modèle 3D = ses matériaux (ceux qui ont la même texture comptent pour une partie), dans l'ordre du modèle */
 const partKeyOf = m => (m.userData && m.userData.pk0) || (m.map ? 'm' + m.map.uuid : m.name ? 'n' + m.name : 'u' + m.uuid);
@@ -10090,8 +10096,8 @@ function paintIdx(g, sel) {
   });
   return n;
 }
-const lookPartsSel = lk => { const sel = {}; if (lookOk(lk)) for (let i = 3; i + 1 < lk.length; i += 2) { const c = LOOK_PAL[parseInt(lk[i + 1], 36)]; if (c != null) sel[parseInt(lk[i], 16)] = c; } return sel; };
-function paintParts(g, lk) { if (!lookOk(lk) || lk.length < 5) return; const sel = lookPartsSel(lk), go = () => paintIdx(g, sel); go(); [600, 2000, 5000].forEach(ms => setTimeout(go, ms)); } /* les modèles d'animaux arrivent un peu après */
+const lookPartsSel = lk => { const sel = {}; if (lookOk(lk)) for (let i = 3 + (lookFeat(lk).len || 0); i + 1 < lk.length; i += 2) { const c = LOOK_PAL[parseInt(lk[i + 1], 36)]; if (c != null) sel[parseInt(lk[i], 16)] = c; } return sel; };
+function paintParts(g, lk) { if (!lookOk(lk) || lk.length < 5 + (lookFeat(lk).len || 0)) return; const sel = lookPartsSel(lk), go = () => paintIdx(g, sel); go(); [600, 2000, 5000].forEach(ms => setTimeout(go, ms)); } /* les modèles d'animaux arrivent un peu après */
 /* 2.219 : pouvoirs choisis à l'élevage (bébé d'une nouvelle espèce) : m.pw = 4 caractères : attaque spéciale, vol, vitesse, bonus
    d = comme l'espèce · 1 = du parent 1 (forme) · 2 = du parent 2 (couleurs) · 0 = aucun (vol : 0 = ne vole pas, 1 = vole) · bonus 3 = les deux */
 const pwOk = s => typeof s === 'string' && /^[d012][d01][d12][d0123]$/.test(s) && s !== 'dddd';
@@ -10123,7 +10129,7 @@ function setRiding(on) {
     if (!mountResolve(m.type)) { toast(__t('Cette monture est introuvable')); return; } /* 2.168 */
     if (mountBoxIndex(m.uid) >= boxCount()) { toast(__t('Cette monture est dans une boîte VIP verrouillée — tapez /vip')); P.g.position.y = 0; updateFlyBtn(); return; }
     if (m.type === 'dragon_ancien') { // le vrai modèle du Dragon Ancien, en plus petit
-      const Dm = buildDragonModel(), g = new THREE.Group(), ks = lookSize(m.lk); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE * ks); Dm.root.position.z = -0.6 * ks; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g); paintParts(g, m.lk); /* 2.219 : taille et couleurs choisies à l'élevage */
+      const Dm = buildDragonModel(drgFeatO(m.lk)), g = new THREE.Group(), ks = lookSize(m.lk); Dm.root.scale.setScalar(DRAGON_MOUNT_SCALE * ks); Dm.root.position.z = -0.6 * ks; g.add(Dm.root); g.userData.seat = DRAGON_SEAT / 8; playerGroup.add(g); paintParts(g, m.lk); /* 2.219 : taille et couleurs choisies à l'élevage */
       g.userData.dragon = Dm; if (m.gold) goldify(g); if (m.nuit) nightAura(g, m.type); /* 2.179 : Dragon Ancien doré */ mountObj = {g, anim: (t, mv, fl) => dragonMountAnim(Dm, t, mv, fl), def: mountDefOf(m), type: m.type, gold: !!m.gold, nuit: !!m.nuit, ml: mlkStr(m.lk), mp: pwOk(m.pw) ? m.pw : undefined, sz: ks};
     } else {
     const cr = makeCreature(lookDef(m.type, m.lk)); cr.g.scale.multiplyScalar(1.05); playerGroup.add(cr.g); paintParts(cr.g, m.lk); if (m.gold) goldify(cr.g); if (m.nuit) nightAura(cr.g, m.type);
@@ -12491,7 +12497,7 @@ function vPhasePortalIn(to, from) {
 /* ===== vol à dos de dragon (ou de toute monture volante) d'une île à l'autre (2.02) ===== */
 function vFlyMount(type) {
   const rig = new THREE.Group(); let g, anim, seat;
-  if (type === 'dragon_ancien') { const D = buildDragonModel(), sm1 = S && S.selMount != null ? findMount(S.selMount) : null, ks = sm1 && sm1.type === type ? lookSize(sm1.lk) : 1; g = new THREE.Group(); D.root.scale.setScalar(DRAGON_MOUNT_SCALE * ks); D.root.position.z = -0.6 * ks; g.add(D.root); if (sm1 && sm1.type === type) paintParts(g, sm1.lk); anim = (t, mv, fl) => dragonMountAnim(D, t, mv, fl); seat = DRAGON_SEAT; }
+  if (type === 'dragon_ancien') { const sm1 = S && S.selMount != null ? findMount(S.selMount) : null, D = buildDragonModel(drgFeatO(sm1 && sm1.type === type ? sm1.lk : null)), ks = sm1 && sm1.type === type ? lookSize(sm1.lk) : 1; g = new THREE.Group(); D.root.scale.setScalar(DRAGON_MOUNT_SCALE * ks); D.root.position.z = -0.6 * ks; g.add(D.root); if (sm1 && sm1.type === type) paintParts(g, sm1.lk); anim = (t, mv, fl) => dragonMountAnim(D, t, mv, fl); seat = DRAGON_SEAT; }
   else { const sm0 = S && S.selMount != null ? findMount(S.selMount) : null, def = lookDef(type, sm0 && sm0.type === type ? sm0.lk : null), cr = makeCreature(def); g = cr.g; if (sm0 && sm0.type === type) paintParts(g, sm0.lk); anim = cr.anim; seat = (g.userData.seat || SEAT_HD[def.shape] || (MOUNTS[type] && MOUNTS[type].seat) || 1.4) * def.size; }
   { const sm = S && S.selMount != null ? findMount(S.selMount) : null; if (sm && sm.gold && sm.type === type) goldify(g); if (sm && sm.nuit && sm.type === type) nightAura(g, type); } /* 2.179 : la monture dorée reste dorée pendant le voyage */
   g.rotation.y = Math.PI / 2; rig.add(g); vRoot.add(rig); // face à +x, le sens du voyage
@@ -13321,7 +13327,7 @@ function bestiList() {
 }
 // le modèle exactement comme dans le jeu (avec le réglage graphique du joueur) ; le Dragon Ancien a son grand modèle à part
 function bestiMake(k) {
-  if (k === 'dragon_ancien') { const D = buildDragonModel(), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
+  if (k === 'dragon_ancien') { const D = buildDragonModel(BESTI.feat || undefined), g = new THREE.Group(); g.add(D.root); return {g, anim: (t, mv, fly) => dragonMountAnim(D, t, mv, fly)}; }
   return makeCreature(ENEMIES[k]);
 }
 /* ===== 2.145 : compagnons — œufs (coffres, monstres dorés, défis), éclosion en marchant, compagnon qui suit, attaque, niveaux, évolution ===== */
@@ -22031,8 +22037,9 @@ function startGame(user, save) {
   const cust = () => { const E = el(); return typeof E.cust === 'string' && (E.cust === '000' || lookOk(E.cust)) ? E.cust : '000'; };
   const setCust = (i, ch) => { const c = cust().split(''); c[i] = ch; el().cust = c.join(''); };
   /* 2.219 : couleur de chaque partie : paires (partie, couleur) après les 3 premiers caractères */
-  const partsOf = lk => { const o = {}; for (let i = 3; i + 1 < lk.length; i += 2) o[parseInt(lk[i], 16)] = lk[i + 1]; return o; };
-  const setPart = (pi, ch) => { const lk = cust(), o = partsOf(lk); if (ch === '0') delete o[pi]; else o[pi] = ch; el().cust = lk.slice(0, 3) + Object.keys(o).map(Number).sort((x, y) => x - y).map(k => k.toString(16) + o[k]).join(''); };
+  const fl = lk => 3 + (lookFeat(lk).len || 0);
+  const partsOf = lk => { const o = {}; for (let i = fl(lk); i + 1 < lk.length; i += 2) o[parseInt(lk[i], 16)] = lk[i + 1]; return o; };
+  const setPart = (pi, ch) => { const lk = cust(), o = partsOf(lk); if (ch === '0') delete o[pi]; else o[pi] = ch; el().cust = lk.slice(0, fl(lk)) + Object.keys(o).map(Number).sort((x, y) => x - y).map(k => k.toString(16) + o[k]).join(''); };
   const PART_N = {}, PART_PIC = {};
   function partCount(t) {
     if (PART_N[t] != null) return PART_N[t];
@@ -22061,7 +22068,20 @@ function startGame(user, save) {
   }
   ACTS.elevage_part = b => { el().part = Math.max(0, Math.min(15, +b.dataset.i || 0)); persist(); keepScroll(); };
   ACTS.elevage_pcol = b => { const v = String(b.dataset.v || '0'); if (!/^[0-9a-z]$/.test(v) || parseInt(v, 36) >= LOOK_PAL.length) return; setPart(Math.max(0, Math.min(15, +el().part || 0)), v); persist(); keepScroll(); };
-  ACTS.elevage_p0 = () => { el().cust = cust().slice(0, 3); persist(); keepScroll(); };
+  ACTS.elevage_p0 = () => { el().cust = cust().slice(0, fl(cust())); persist(); keepScroll(); };
+  /* 2.219 : bébé en forme de dragon : nombre de têtes, ailes et cornes au choix */
+  const setFeat = (k, v) => { const lk = cust(), f = lookFeat(lk); if (v == null) delete f[k]; else f[k] = v; const s = ['h', 'w', 'k'].filter(x => f[x] != null).map(x => x + f[x]).join(''); el().cust = lk.slice(0, 3) + s + lk.slice(fl(lk)); };
+  const dragonForm = t => t === 'dragon_ancien' || (ENEMIES[t] && ENEMIES[t].shape === 'dragon' && !ENEMIES[t].boss);
+  function featHtml(t) {
+    if (!dragonForm(t)) return '';
+    const f = lookFeat(cust()), b = (k, v, label) => `<button class="btn ${(f[k] == null ? 'd' : String(f[k])) === String(v) ? 'green' : 'alt'}" data-act="elevage_feat" data-k="${k}" data-v="${v}">${label}</button>`;
+    const lv = k => [b(k, 'd', __t('Comme l’espèce')), b(k, 0, __t('Aucune')), b(k, 1, __t('Petites')), b(k, 2, __t('Normales')), b(k, 3, __t('Grandes'))].join('');
+    return __tt`<div class="item"><b>🐉 Corps du bébé dragon</b><small>Choisis le nombre de têtes, les ailes et les cornes. La photo change en direct.</small>`
+      + __tt`<small style="margin-top:6px"><b>Têtes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${b('h', 'd', __t('Comme l’espèce'))}${b('h', 1, __t('1 tête'))}${b('h', 2, __t('2 têtes'))}${b('h', 3, __t('3 têtes'))}</div>`
+      + `<small style="margin-top:6px"><b>Ailes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${lv('w')}</div>`
+      + `<small style="margin-top:6px"><b>Cornes</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${lv('k')}</div></div>`;
+  }
+  ACTS.elevage_feat = b => { const k = b.dataset.k, v = b.dataset.v; if (!['h', 'w', 'k'].includes(k)) return; if (v === 'd') setFeat(k, null); else { const n = +v; if (!(n >= 0 && n <= 3) || (k === 'h' && n < 1)) return; setFeat(k, n); } persist(); keepScroll(); };
   /* 2.219 : pouvoirs au choix (seulement pour une nouvelle espèce 🧬, qui a les deux parents dans son nom) */
   const pw = () => { const E = el(); return typeof E.pw === 'string' && /^[d012][d01][d12][d0123]$/.test(E.pw) ? E.pw : 'dddd'; };
   const setPw = (i, ch) => { const c = pw().split(''); c[i] = ch; el().pw = c.join(''); };
@@ -22084,8 +22104,8 @@ function startGame(user, save) {
   function custPic(t, lk) {
     if (typeof bestiShot !== 'function' || !ENEMIES[t]) return '';
     if (!lookOk(lk)) return lookPic(t);
-    if (t === 'dragon_ancien') { try { return bestiShot(t, lk.length > 3 ? g => paintIdx(g, lookPartsSel(lk)) : () => {}); } catch (e) { return ''; } } /* son propre modèle */
-    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K, lk.length > 3 ? g => paintIdx(g, lookPartsSel(lk)) : null); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
+    if (t === 'dragon_ancien') { try { BESTI.feat = drgFeatO(lk); return bestiShot(t, g => paintIdx(g, lookPartsSel(lk))); } catch (e) { return ''; } finally { BESTI.feat = null; } } /* son propre modèle */
+    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K, lk.length > fl(lk) ? g => paintIdx(g, lookPartsSel(lk)) : null); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
   }
   function custHtml(t) {
     if (!t || !(hybRegister(t) || MOUNTS[t]) || !ENEMIES[t]) return '';
@@ -22124,7 +22144,7 @@ function startGame(user, save) {
         const look = LOOKS[E.look] ? E.look : 'ab';
         h += __tt`<div class="item"><b>🎨 À quoi ressemblera le bébé ?</b><small>Touche le modèle que tu veux.</small><div class="bgrid" style="margin-top:6px">` + (() => { const seen = new Set(); return Object.keys(LOOKS).map(k => { const tt = babyType(a0, b0, k); if (!tt || seen.has(tt) || !(hybRegister(tt) || MOUNTS[tt])) return ''; seen.add(tt); const pic = lookPic(tt);
           return `<button class="btn ${k === look ? 'green' : 'alt'}" data-act="elevage_look" data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px">${pic ? `<img src="${pic}" alt="" style="width:84px;height:84px">` : `<span style="font-size:30px">${LOOKS[k][1]}</span>`}<b>${esc((MOUNTS[tt] || {}).name || tt)}</b><small>${LOOKS[k][0]}</small></button>`; }).join(''); })() + '</div></div>';
-        h += custHtml(babyType(a0, b0, look)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
+        h += custHtml(babyType(a0, b0, look)) + featHtml(babyType(a0, b0, look)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
       } }
       { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) { const D = mountDefOf({type: t, pw: pw()}); h += item(__t('🔮 Le bébé sera…'), `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${D.speed}${D.fly ? ' · vole' : ''}<br>${esc(D.perk || '')}`); } } }
       h += item(__tt`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
@@ -42925,7 +42945,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Utiliser l’écurie</b> : touche une monture pour la choisir. Elle s’affiche tout en haut (« Monture choisie »), avec son niveau, son pouvoir et les boutons Monter, Relâcher, Vendre… <b>Pour la changer de place</b>, appuie dessus et fais-la glisser (à la souris ou au doigt) jusqu’à la case que tu veux, puis lâche-la : sur une case vide, elle y va ; sur une case déjà prise, les deux montures échangent leur place. Si tu glisses près du haut ou du bas de la fenêtre, les boîtes défilent toutes seules.'),
         __t('<b>Ranger et retrouver</b> : en haut de l’écurie, « Trier et chercher » range toutes tes montures (par niveau, par nom, par monde ou les dorées d’abord) et la barre de recherche fait ressortir celles qui correspondent. Donne un <b>surnom</b> à la monture choisie : il s’affiche à côté de son nom et au-dessus d’elle quand tu la montes. L’<b>Album des espèces</b> (/albummontures) montre toutes les espèces trouvées et celles qui te manquent.'),
         __t('<b>Montures qui nagent 🌊</b> : les montures de la mer (poissons, raies, méduses, pieuvres et celles des Abysses) restent à la surface et vont beaucoup plus vite dans l’eau profonde.'),
-        __t('<b>Élevage</b> (/elevage) : touche « Parent 1 » sur une monture et « Parent 2 » sur une autre. Une photo de chaque bébé possible s’affiche : la forme du parent 1 avec les couleurs du parent 2, l’inverse, ou tout comme l’un des deux parents. Touche celui que tu veux. Dans « 🖌️ Encore plus de choix », choisis aussi toi-même la <b>couleur du corps</b> et la <b>couleur des détails</b> (35 couleurs, ↺ = comme l’espèce) et la <b>taille</b> (de ×0,60 à ×1,50) : la photo du bébé change en direct. Dans « 🎨 Couleur de chaque partie du corps », touche une partie (elle est en rose sur sa petite photo : tête, yeux, dents, cornes, pattes, queue…) puis sa couleur. Dans « ⚡ Pouvoirs du bébé » (bébé 🧬 d’une nouvelle espèce), choisis son <b>attaque spéciale</b> (celle d’un parent ou aucune), s’il <b>vole</b> ou non, sa <b>vitesse</b> (celle d’un parent ou la plus rapide +0,1) et ses <b>bonus</b> (d’un parent, des deux ou aucun). Touche ensuite « Lancer l’élevage » (5 000 $). 30 minutes plus tard, touche « Récupérer le bébé ». Le bébé garde son <b>arbre de famille</b> (parents et grands-parents), et il a 1 chance sur 100 d’être un <b>bébé arc-en-ciel 🌈</b> qui change de couleur tout le temps. Un bébé aux couleurs choisies a 🎨 devant son nom : tout le monde le voit comme ça, et il le garde si tu le vends, l’échanges ou le donnes.'),
+        __t('<b>Élevage</b> (/elevage) : touche « Parent 1 » sur une monture et « Parent 2 » sur une autre. Une photo de chaque bébé possible s’affiche : la forme du parent 1 avec les couleurs du parent 2, l’inverse, ou tout comme l’un des deux parents. Touche celui que tu veux. Dans « 🖌️ Encore plus de choix », choisis aussi toi-même la <b>couleur du corps</b> et la <b>couleur des détails</b> (35 couleurs, ↺ = comme l’espèce) et la <b>taille</b> (de ×0,60 à ×1,50) : la photo du bébé change en direct. Dans « 🎨 Couleur de chaque partie du corps », touche une partie (elle est en rose sur sa petite photo : tête, yeux, dents, cornes, pattes, queue…) puis sa couleur. Pour un bébé en <b>forme de dragon</b> (dragon, hydre, wyverne, gargouille, Dragon Ancien…), « 🐉 Corps du bébé dragon » permet de choisir <b>1, 2 ou 3 têtes</b>, les <b>ailes</b> et les <b>cornes</b> (aucune, petites, normales, grandes). Dans « ⚡ Pouvoirs du bébé » (bébé 🧬 d’une nouvelle espèce), choisis son <b>attaque spéciale</b> (celle d’un parent ou aucune), s’il <b>vole</b> ou non, sa <b>vitesse</b> (celle d’un parent ou la plus rapide +0,1) et ses <b>bonus</b> (d’un parent, des deux ou aucun). Touche ensuite « Lancer l’élevage » (5 000 $). 30 minutes plus tard, touche « Récupérer le bébé ». Le bébé garde son <b>arbre de famille</b> (parents et grands-parents), et il a 1 chance sur 100 d’être un <b>bébé arc-en-ciel 🌈</b> qui change de couleur tout le temps. Un bébé aux couleurs choisies a 🎨 devant son nom : tout le monde le voit comme ça, et il le garde si tu le vends, l’échanges ou le donnes.'),
         __t('Sur une grande monture, un autre joueur peut <b>monter derrière toi</b> : il clique sur « Monter » près de toi, puis tu tapes /monte.')
       ], [[__t('Écurie'), '/ecurie'], [__t('Expéditions'), '/expeditions'], [__t('Élevage'), '/elevage']]),
       C('🐾', __t('Compagnons'), [
