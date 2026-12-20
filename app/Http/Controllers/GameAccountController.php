@@ -67,6 +67,9 @@ class GameAccountController extends Controller
 
         $user = User::where('pseudo', $data['pseudo'])->first();
 
+        if (! $user && ($gone = AdminPlusController::deletedMessage($data['pseudo']))) {
+            return response()->json(['message' => $gone, 'deleted' => true], 403); // 2.216 : compte supprimé par un admin
+        }
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => 'Pseudo ou mot de passe incorrect', 'known' => (bool) $user], 422);
         }

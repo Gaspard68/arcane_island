@@ -7,7 +7,7 @@
   let sel = null; /* monde affiché en grand (null = celui où il y a le plus de monde, ou le mien) */
   let acc = 0;
 
-  const visible = p => p && (!p.iv || IS_ADMIN);
+  const visible = p => p && (!p.iv || IS_ADMIN) && !p.sp;
   const others = () => (typeof MP !== 'undefined' && MP.on ? MP.players : []).filter(visible);
   const meKey = () => (typeof voyage !== 'undefined' && voyage) ? 'voyage' : mpWorldKey();
   const hidePos = () => !!(W && W.arena); /* en arène, les positions restent cachées (comme sur la carte) */

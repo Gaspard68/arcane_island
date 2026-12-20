@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c72026e147"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=316911312b"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -1930,12 +1930,25 @@ async function onlineLogin(u, p, register, email) {
   } catch (e) { loginErr(__t('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.')); }
   finally { btn.disabled = false; btn.textContent = label; }
 }
+/* 2.216 : « Voler » avec une monture : barre de recherche des îles (filtre sans redessiner la fenêtre) */
+let FLY_Q = '';
+function flyFilter() {
+  const g = document.getElementById('flyGrid'); if (!g) return; const q = norm(FLY_Q.trim()); let n = 0;
+  g.querySelectorAll('.item').forEach(el => { const ok = !q || (el.dataset.s || '').includes(q); el.style.display = ok ? '' : 'none'; if (ok) n++; });
+  const no = document.getElementById('flyNone'); if (no) no.style.display = n ? 'none' : '';
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'flyQ') { FLY_Q = e.target.value; flyFilter(); } });
+/* 2.216 : la connexion enregistrée ne marche plus : si le compte a été supprimé par un admin, on le dit (avec la raison) */
+function deletedCheck(p) {
+  if (!p) return;
+  api('GET', '/compte-supprime/' + encodeURIComponent(p)).then(r => { if (r.ok && r.data && r.data.deleted) setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); }).catch(() => {});
+}
 // connexion automatique : on retrouve son compte et sa partie en ouvrant le jeu
 async function autoLogin() {
   if (!ONLINE || !session || !session.token) return false;
   try {
     const r = await api('GET', '/me');
-    if (r.status === 401) { setSession(null); return false; }
+    if (r.status === 401) { const gone = session.pseudo; setSession(null); deletedCheck(gone); return false; }
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (r.status === 403 && r.data && r.data.notice) { setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; } /* 2.204 : message d'un admin (une seule fois) */
     if (!r.ok) throw new Error('serveur');
@@ -6015,7 +6028,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; const sx = specSxOut(); if (sx) st.sx = sx; }
@@ -6174,7 +6187,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -6599,7 +6612,7 @@ function mpFrame(dt) {
     const rfly = !!(R.mount && R.mount.def.fly);
     R.jy = (R.jy || 0) + ((R.p.jy || 0) - (R.jy || 0)) * Math.min(1, dt * 12);
     R.root.position.set(R.x, R.jy + (rfly ? 1.2 + Math.sin(time * 2) * 0.25 : 0), R.z); R.root.rotation.y = R.rot;
-    R.root.visible = (!R.p.iv || IS_ADMIN) && !(SPEC.on && R.p.id === SPEC.id && fpv); // invisible (/invisible) : seuls les admins le voient encore ; spectateur en 1re personne : on est dans ses yeux
+    R.root.visible = (!R.p.iv || IS_ADMIN) && !R.p.sp && !(SPEC.on && R.p.id === SPEC.id && fpv); // invisible (/invisible) : seuls les admins le voient encore ; spectateur en 1re personne : on est dans ses yeux
     if (R.aura) animAura(R.aura, dt);
     const h = R.h, moving = Math.hypot(R.tx - R.x, R.tz - R.z) > 0.05 || R.p.m;
     if (R.mount) { // à cheval : assis sur la selle, jambes écartées, la monture marche ou vole
@@ -6971,7 +6984,7 @@ async function mpShare() {
 function mpPlayersListHtml() {
   const fr = MP.friends ? MP.friends.friends.concat(MP.friends.outgoing, MP.friends.incoming) : [], isFriend = id => fr.some(f => +f.user === +id), isMate = id => MP.friends && MP.friends.friends.some(f => +f.user === +id);
   const owner = MP.session && MP.session.owner, q = norm(MP.plFilter || ''), here = mpWorldKey();
-  const all = [{me: true, pseudo: account, lvl: S.level, world: here}].concat(MP.players.filter(p => !p.iv || IS_ADMIN).sort((a, b) => (b.world === here) - (a.world === here) || a.pseudo.localeCompare(b.pseudo)));
+  const all = [{me: true, pseudo: account, lvl: S.level, world: here}].concat(MP.players.filter(p => (!p.iv || IS_ADMIN) && !p.sp).sort((a, b) => (b.world === here) - (a.world === here) || a.pseudo.localeCompare(b.pseudo)));
   const shown = q ? all.filter(p => norm(p.pseudo).includes(q)) : all;
   const row = p => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:2px dashed #d8d2f0;flex-wrap:wrap${p.me ? ';background:#efeaff' : p.world === here ? ';background:#eafbe9' : ''}">
     <span style="width:10px;height:10px;border-radius:50%;background:#2ecc71;flex:none" aria-hidden="true"></span>
@@ -12727,6 +12740,7 @@ function renderPanel() {
       h += __tt`<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi, pour tous les joueurs du monde. Les monstres créés ici ne reviennent pas après leur mort. Commandes : /spawn loup 5 · /despawn</small><div class="row" style="margin-top:6px"><button class="btn red" data-act="despawn">🧹 Tout faire disparaître</button></div></div>`;
       h += __tt`<div class="item"><b>Phénomènes</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_FX.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>${__t('🧭 Nouveautés (seulement chez toi)')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[['☄️ ' + __t('Météorite'), '/meteorite'], ['⭐ ' + __t('Monstre élite (le plus proche)'), '/elite'], ['🗺️ ' + __t('Carte au trésor complète'), '/cartecomplete'], ['🏰 ' + __t('Donjon : vider la salle'), '/donjonok'], ['🎯 ' + __t('Primes réussies'), '/primeok'], ['🏛️ ' + __t('Résoudre le temple'), '/templeok']].map(([l, c2]) => `<button class="btn alt" data-act="cmd" data-cmd="${c2}">${l}</button>`).join('')}</div><small>${__t('Ces boutons agissent seulement dans ta partie (ils ne sont pas envoyés aux autres joueurs).')}</small></div>`;
+      h += `<div class="item"><b>${__t('🎉 Invasion et boss géant ici (seulement chez toi)')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn alt" data-act="cmd" data-cmd="/invasionici">👹 ${__t('Invasion sur cette île')}</button><button class="btn alt" data-act="cmd" data-cmd="/bossgeantici">💀 ${__t('Boss géant sur cette île')}</button></div><small>${__t('Comme dans les événements programmés (/evenementsprogrammes), où tu peux les mettre sur l’île de ton choix pour tous les joueurs.')}</small></div>`; /* 2.216 */
       h += __tt`<div class="item"><b>Mer (sous l’eau)</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_SEA.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div><small>Ils apparaissent dans la mer devant toi : plonge pour les voir. Les requins attaquent !</small></div>`;
       h += `<div class="item"><b>Boss</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${Object.keys(ENEMIES).filter(k => ENEMIES[k].boss).map(k => `<button class="btn alt" data-act="spawn" data-k="m:${k}">👑 ${esc(ENEMIES[k].name)}</button>`).join('')}</div></div>`;
       h += __tt`<div class="item"><b>🛒 PNJ marchands (on leur achète et on leur vend)</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_MERCH.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div><small>Marchand ambulant : potions et outils, rachète tout. Forgeron : les armes de l’univers. Poissonnier : canne à pêche, rachète les poissons. Aussi : /spawn marchand, /spawn forgeron, /spawn poissonnier.</small></div>`;
@@ -12851,12 +12865,13 @@ function renderPanel() {
     const scope = mountObj.def.fly;
     title.textContent = __tt`Voler avec ${mountObj.def.name}`;
     h += `<div class="item" style="background:#efeaff;border-width:3px"><b>${player.soar ? (W.interior === 'mine' ? __t('Tu survoles la mine') : __t('Tu survoles l’île')) : (W.interior === 'mine' ? __t('Survoler la mine') : __t('Survoler l’île'))}</b><small>${player.soar ? __t('Tu planes en altitude : rien ne te bloque et les monstres ne peuvent pas t’atteindre (mais tu ne peux pas attaquer).') : __t('Monte en altitude et plane au-dessus des arbres, des rochers et des monstres.')}</small><button class="btn ${player.soar ? 'alt' : 'violet'}" data-act="soar" ${W.interior && W.interior !== 'mine' ? 'disabled' : ''}>${player.soar ? __t('Atterrir') : __t('Décoller et survoler')}</button></div>`;
-    h += __tt`<small>${scope === 'all' ? __t('La raie du vide traverse les univers.') : __t('Vol d’île en île dans cet univers.')} Le voyage se fait en vol, à dos de ${esc(mountObj.def.name)}.</small><div class="grid">`;
+    h += __tt`<small>${scope === 'all' ? __t('La raie du vide traverse les univers.') : __t('Vol d’île en île dans cet univers.')} Le voyage se fait en vol, à dos de ${esc(mountObj.def.name)}.</small>`;
+    h += `<input id="flyQ" type="search" value="${esc(FLY_Q)}" placeholder="${esc(__t('🔎 Chercher une île ou un univers…'))}" aria-label="${esc(__t('Chercher une île'))}" style="height:40px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-size:15px"><small id="flyNone" style="display:none">${__t('Aucune île ne correspond.')}</small><div class="grid" id="flyGrid">`;
     for (const [id, w] of Object.entries(WORLDS)) {
       if (w.interior) continue;
       if (scope !== 'all' && w.uni !== W.uni) continue;
       const ok = S.level >= w.req;
-      h += `<div class="item"><b>${w.name}</b><small>${UNIVERSES[w.uni].name}${w.lvl ? __t(' · Nv ') + w.lvl[0] + '–' + w.lvl[1] : __t(' · île principale')}</small><button class="btn violet" data-act="fly" data-id="${id}" ${id === worldId || !ok ? 'disabled' : ''}>${id === worldId ? __t('Ici') : ok ? __t('S’envoler') : __t('Niveau ') + w.req}</button></div>`;
+      h += `<div class="item" data-s="${esc(norm(w.name + ' ' + UNIVERSES[w.uni].name))}"><b>${w.name}</b><small>${UNIVERSES[w.uni].name}${w.lvl ? __t(' · Nv ') + w.lvl[0] + '–' + w.lvl[1] : __t(' · île principale')}</small><button class="btn violet" data-act="fly" data-id="${id}" ${id === worldId || !ok ? 'disabled' : ''}>${id === worldId ? __t('Ici') : ok ? __t('S’envoler') : __t('Niveau ') + w.req}</button></div>`;
     }
     h += '</div>';
   } else if (panelOpen === 'cmds') {
@@ -13233,7 +13248,9 @@ function renderPanel() {
     <div class="item"><b>Progression</b><small>Les portails de chaque île principale mènent à ses mondes. Le bateau au port relie les îles : ${BOAT_DESTS.map(id => __tt`${WORLDS[id].name} (niv ${WORLDS[id].req})`).join(' · ')}. ${Object.keys(WORLDS).length} lieux, ${Object.keys(MOUNTS).length} montures. Le Grimoire du Néant récompense celui qui réussit 2 fois chacun des ${Object.keys(MINIGAMES).length} mini-jeux cachés, atteint le niveau 200 et a vaincu 10 fois le Roi Titan. Les armes montent de niveau en combinant des exemplaires.</small></div>`;
     h += HELP_EXTRA.join(''); /* 2.177 : les cartes d'aide des modules (elles n'étaient jamais affichées) */
   }
+  const flyFocus = document.activeElement && document.activeElement.id === 'flyQ' ? document.activeElement.selectionStart : null;
   body.innerHTML = h;
+  if (panelOpen === 'fly') { flyFilter(); if (flyFocus != null) { const fq = document.getElementById('flyQ'); if (fq) { fq.focus(); try { fq.setSelectionRange(flyFocus, flyFocus); } catch (e) {} } } } /* 2.216 */
   if (panelOpen === 'cmds' && cmdFilter) applyCmdFilter();
   if (panelOpen === 'spawn' && PANEL_SPAWN_Q) spawnFilterDom(norm(PANEL_SPAWN_Q)); /* 2.196 : la recherche filtre tout le menu */
   if (panelOpen === 'bestiaire') { if (BESTI.sel) bestiLive(); else { bestiFilter(); bestiThumbs(); } }
@@ -14492,7 +14509,7 @@ function drawMap(c, s, big) {
   // PNJ (vert), monstres (rouge), autres joueurs (bleu)
   npcs.forEach(o => dot(o.position.x, o.position.z, 3, '#3ccf78'));
   enemies.forEach(e => { if (e.dead) return; dot(e.pos.x, e.pos.z, e.def.boss ? 6 : 2.6, '#ff3b4e'); });
-  const remotes = typeof MP !== 'undefined' && !(W && W.arena) ? [...MP.remotes.values()].filter(R2 => R2.p && (!R2.p.iv || IS_ADMIN)) : []; // Arène : positions cachées sur la carte
+  const remotes = typeof MP !== 'undefined' && !(W && W.arena) ? [...MP.remotes.values()].filter(R2 => R2.p && (!R2.p.iv || IS_ADMIN) && !R2.p.sp) : []; // Arène : positions cachées sur la carte
   remotes.forEach(R2 => dot(R2.x, R2.z, 3.6, '#3a8dff'));
   if (big) { // noms sur la grande carte
     text(player.pos.x, player.pos.z, 'toi', -9, '#ffffff');
@@ -42704,6 +42721,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         T ? __t('Le <b>joystick</b> en bas à gauche te fait marcher : pose ton pouce dessus et fais-le glisser. Le bouton <b>Saut</b> te fait sauter et grimper sur les rochers.') : __t('<b>Z Q S D</b>, <b>W A S D</b> ou les <b>flèches</b> pour marcher. La <b>souris</b> sert à viser. <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers. La <b>molette</b> rapproche ou éloigne la caméra.'),
         __t('Touche <b>V</b> (ou le bouton « 1re personne » en haut à droite) pour voir par les yeux de ton personnage, et encore une fois pour revenir à la vue de haut.'),
         __t('Dans l’eau, tu nages. Avec certaines montures, tu peux <b>voler</b> (touche F ou bouton Voler).'),
+        __t('<b>Voler avec une monture</b> : sur une monture qui vole, touche F (ou le bouton Voler) ouvre la liste des îles où aller. Tape dans la <b>barre de recherche</b> en haut le nom d’une île ou d’un univers pour la trouver tout de suite.'),
         __t('La <b>mini-carte</b> en haut montre où tu es (flèche blanche), les monstres (points rouges), les personnages (points verts), les autres joueurs (points bleus), les portails (carrés violets) et les mini-jeux cachés (étoile dorée). Touche-la pour l’ouvrir en grand : tant que la grande carte est ouverte, les monstres ne peuvent pas te toucher.')
       ]),
       C('🎮', __t('Jouer à la manette'), [
@@ -42833,7 +42851,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Carnaval</b> : la semaine qui finit le jour de Mardi gras (vraies dates). Les monstres portent des chapeaux et des masques, des confettis tombent, et les monstres donnent <b>25 % d’argent en plus</b>.'),
         __t('<b>Nouvel An</b> : le 31 décembre à partir de 23 h (heure de Paris), un compte à rebours s’affiche en haut. À minuit : un <b>feu d’artifice</b> autour de toi pendant 15 minutes et un cadeau (autant de $ que la nouvelle année).'),
         __t('<b>Pluie d’étoiles filantes</b> : parfois la nuit, des étoiles traversent le ciel et quelques-unes tombent près de toi. Va dessus et appuie sur le bouton d’action pour <b>faire un vœu</b> : argent, expérience, potions, vitesse ou argent doublé pendant 3 minutes. Elles disparaissent après 1 min 30.')
-        ,__t('<b>Événements des admins</b> (/evenements) : les admins préparent des événements (expérience ou argent × 2, plus de monstres dorés, étoiles filantes, feu d’artifice, cadeau). Un message s’affiche quand ils commencent, et certains reviennent chaque semaine à la même heure.')
+        ,__t('<b>Événements des admins</b> (/evenements) : les admins préparent des événements (expérience ou argent × 2, plus de monstres dorés, étoiles filantes, feu d’artifice, cadeau). Un message s’affiche quand ils commencent, et certains reviennent chaque semaine à la même heure.'),
+        __t('<b>Événements sur une île</b> : un événement peut envahir une île de monstres, y faire apparaître un <b>boss géant</b> ou y mettre plus de monstres dorés. Va sur cette île : un bandeau en haut montre le temps qui reste. Le boss géant vaincu donne 10 000 $ et 3 potions (une fois par événement).')
       ], [[__t('Boss géant'), '/boss'], [__t('Météo'), '/meteo'], [__t('Fête des îles'), '/fetedesiles'], [__t('Événements'), '/evenements']]),
       C('🎮', __t('Mini-jeux et défis'), [
         __t('Des <b>mini-jeux cachés</b> sont dans les mondes (une étoile dorée sur la mini-carte). Le Grimoire du Néant récompense ceux qui les réussissent tous.'),
@@ -42890,7 +42909,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('<b>Sauvegardes d’avant</b> (rois, fiche Infos → ⏪) : une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). « Voir ses sauvegardes » montre la date, le niveau et l’argent de chacune ; « Remettre » remet sa partie comme elle était (sa partie actuelle est gardée dans la liste, pour pouvoir revenir).'),
       __t('<b>Joueurs suspects</b> (/suspects) : l’argent et les niveaux gagnés par heure ces dernières 24 heures, comparés aux autres joueurs. ⚠️ = 10 fois plus vite que les autres. « Infos » ouvre sa fiche.'),
       __t('<b>Statistiques des objets</b> (/statsobjets) : combien il existe de chaque arme, minerai, ressource, objet, monture et compagnon dans toutes les parties, et tout l’argent du jeu.'),
-      __t('<b>Événements programmés</b> (/evenementsprogrammes) : donne un nom et un message, choisis ce qu’il y a dedans (expérience × 2, argent × 2, plus de monstres dorés, pluie d’étoiles filantes, feu d’artifice, un cadeau en $ pour chaque joueur) et la durée. « Une seule fois » : choisis la date et l’heure. « ⭐ Officiel » : il revient chaque semaine, les jours choisis à la même heure (par exemple chaque jeudi à 14 h, heure de Paris). Les joueurs les voient avec /evenements.')
+      __t('<b>Événements programmés</b> (/evenementsprogrammes) : donne un nom et un message, choisis ce qu’il y a dedans (expérience × 2, argent × 2, plus de monstres dorés, pluie d’étoiles filantes, feu d’artifice, un cadeau en $ pour chaque joueur) et la durée. « Une seule fois » : choisis la date et l’heure. « ⭐ Officiel » : il revient chaque semaine, les jours choisis à la même heure (par exemple chaque jeudi à 14 h, heure de Paris). Les joueurs les voient avec /evenements.'),
+      __t('Dans un événement programmé, « 🏝️ Sur une île » ajoute une <b>invasion</b> (choisis l’île, le monstre ou « au hasard », et combien en même temps), un <b>boss géant</b> (l’île et le monstre) ou des <b>monstres dorés</b>, sur une île précise ou sur toutes les îles. Le bouton « Apparaître » a aussi « Invasion sur cette île » et « Boss géant sur cette île » pour essayer tout de suite, seulement chez toi (10 minutes).'),
+      __t('<b>Raison de la suppression</b> (rois, fiche Infos → 🗑️) : écris-la avant de supprimer un compte. Si le joueur essaie ensuite de se reconnecter, il voit « Compte supprimé » et la raison (sans raison écrite : seulement « Compte supprimé »).'),
+      __t('Quand tu <b>observes</b> un joueur, personne ne te voit, même pas les admins : ni sur l’île, ni sur la carte, ni dans la liste des joueurs.')
     ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous'], [__t('Signalements'), '/signalements'], [__t('Suspects'), '/suspects'], [__t('Objets'), '/statsobjets'], [__t('Événements'), '/evenementsprogrammes']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
     list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
@@ -43622,7 +43644,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   let sel = null; /* monde affiché en grand (null = celui où il y a le plus de monde, ou le mien) */
   let acc = 0;
 
-  const visible = p => p && (!p.iv || IS_ADMIN);
+  const visible = p => p && (!p.iv || IS_ADMIN) && !p.sp;
   const others = () => (typeof MP !== 'undefined' && MP.on ? MP.players : []).filter(visible);
   const meKey = () => (typeof voyage !== 'undefined' && voyage) ? 'voyage' : mpWorldKey();
   const hidePos = () => !!(W && W.arena); /* en arène, les positions restent cachées (comme sur la carte) */
@@ -45487,6 +45509,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   const EFF = {xp2: __t('⭐ Expérience × 2'), or2: __t('💰 Argent × 2'), dores: __t('✨ Plus de monstres dorés'), etoiles: __t('🌠 Pluie d’étoiles filantes'), feux: __t('🎆 Feu d’artifice')};
   const active = () => { const t = srvNow(); return EV.list.filter(e => e.start <= t && t < e.end); };
   const has = k => active().some(e => (e.effects || []).includes(k));
+  window.m124ev = {EV, active}; /* 2.216 : z126 (invasion, boss géant, dorés sur une île) */
   HOOK.xp.push(() => (has('xp2') ? 2 : 1));
   HOOK.gold.push(() => (has('or2') ? 2 : 1));
   async function pollEvents() {
@@ -45494,7 +45517,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   }
   const claimKey = e => 'ev124_' + e.id + '_' + e.start;
   async function enter(e) {
-    const effs = (e.effects || []).map(k => EFF[k]).filter(Boolean);
+    const effs = (e.effects || []).map(k => EFF[k]).filter(Boolean).concat((e.extras || []).map(x => xTxt(x).replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')));
     toast(`🎉 ${e.name}${e.message ? ' : ' + e.message : ''}${effs.length ? ' (' + effs.join(', ') + ')' : ''}`, '#ffd84a'); sfx('level', 0.4);
     log(`🎉 ${esc(e.name)}${e.message ? ' — ' + esc(e.message) : ''}`, '#ffd84a');
     if ((e.effects || []).includes('dores') && S) S.goldBoost = Math.max(S.goldBoost || 0, e.end);
@@ -45518,6 +45541,11 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   setInterval(() => { if (running) pollStatus(); }, 60000);
   HOOK.start.push(() => { setTimeout(() => { pollEvents(); pollStatus(); }, 2500); });
 
+  /* 2.216 : ce qu'il y a sur une île (invasion, boss géant, monstres dorés) */
+  const XK = {inv: __t('👹 Invasion'), boss: __t('💀 Boss géant'), dores: __t('✨ Monstres dorés')};
+  const isleName = w => (w === '*' ? __t('toutes les îles') : WORLDS[w] ? WORLDS[w].name : w);
+  const xTxt = x => `${XK[x.k] || x.k} : ${esc(isleName(x.w))}${x.k !== 'dores' && x.m && ENEMIES[x.m] ? ' (' + esc(ENEMIES[x.m].name) + (x.k === 'inv' ? ' × ' + (x.n || 8) : '') + ')' : x.k === 'inv' ? ' (× ' + (x.n || 8) + ')' : ''}`;
+  window.m124xTxt = xTxt;
   const DAYS = [__t('dimanche'), __t('lundi'), __t('mardi'), __t('mercredi'), __t('jeudi'), __t('vendredi'), __t('samedi')];
   const whenTxt = e => {
     const t = srvNow();
@@ -45528,7 +45556,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   const ruleTxt = e => (e.official ? __tt`⭐ Officiel : chaque ${String(e.days || '').split(',').filter(x => x !== '').map(d => DAYS[+d]).join(', ')} à ${String(e.hour).padStart(2, '0')} h ${String(e.minute || 0).padStart(2, '0')} (heure de Paris)` : __t('Une seule fois'));
   const evCard = (e, admin) => `<div class="item" style="gap:4px${e.start != null && e.start <= srvNow() && srvNow() < e.end ? ';background:#fff7d6' : ''}"><b>🎉 ${esc(e.name)}${e.official ? ' ⭐' : ''}</b>`
     + (e.message ? `<small>${esc(e.message)}</small>` : '')
-    + `<small>${[...(e.effects || []).map(k => EFF[k]), e.gift ? __tt`🎁 Cadeau : ${fmt(e.gift)} $` : ''].filter(Boolean).join(' · ') || ''}</small>`
+    + `<small>${[...(e.effects || []).map(k => EFF[k]), ...(e.extras || []).map(xTxt), e.gift ? __tt`🎁 Cadeau : ${fmt(e.gift)} $` : ''].filter(Boolean).join(' · ') || ''}</small>`
     + `<small><b>${whenTxt(e)}</b>${admin ? ' · ' + ruleTxt(e) + __tt` · ${e.duration_min} min · par ${esc(e.created_by || '?')}` : ''}</small>`
     + (admin ? `<div class="row">${btn('ev124del', '🗑️ ' + __t('Supprimer'), ` data-id="${e.id}"`, 'red')}</div>` : '') + '</div>';
 
@@ -45545,7 +45573,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   CMDS['/evenements'] = () => { openPanel('ev124'); pollEvents().then(() => { if (panelOpen === 'ev124') renderPanel(); }); };
 
   /* ---- admins : programmer ---- */
-  const AE = {list: null, err: '', form: {name: '', message: '', effects: ['xp2'], gift: 0, dur: 60, official: false, date: '', days: [], hour: 14, minute: 0}};
+  const AE = {list: null, err: '', form: {name: '', message: '', effects: ['xp2'], extras: [], x: {k: 'inv', w: '', m: '', n: 8}, gift: 0, dur: 60, official: false, date: '', days: [], hour: 14, minute: 0}};
   async function loadAdminEvents() { try { const r = await api('GET', '/admin/evenements'); if (r.ok) { AE.list = r.data.events; AE.err = ''; } else AE.err = apiError(r.data); } catch (e) { AE.err = __t('Impossible de joindre le serveur.'); } if (panelOpen === 'ev124adm') renderPanel(); }
   PANELS.ev124adm = {
     title: () => __t('🛠️ Événements programmés'),
@@ -45555,6 +45583,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         + `<input id="e124name" maxlength="60" placeholder="${esc(__t('Nom (ex. Jeudi magique)'))}" value="${esc(f.name)}">`
         + `<input id="e124msg" maxlength="300" placeholder="${esc(__t('Message pour les joueurs (facultatif)'))}" value="${esc(f.message)}">`
         + `<small><b>${__t('Dedans :')}</b></small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(EFF).map(([k, n]) => `<button class="btn ${f.effects.includes(k) ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="e124eff" data-k="${k}" aria-pressed="${f.effects.includes(k)}">${n}</button>`).join('')}</div>`
+        + xForm(f)
         + `<label class="row" style="gap:6px;align-items:center"><small>🎁 ${__t('Cadeau pour chaque joueur ($, 0 = aucun)')}</small><input id="e124gift" type="number" min="0" max="100000000" value="${f.gift}" style="width:120px"></label>`
         + `<label class="row" style="gap:6px;align-items:center"><small>⏱️ ${__t('Durée (minutes)')}</small><input id="e124dur" type="number" min="1" max="10080" value="${f.dur}" style="width:90px"></label>`
         + `<div class="row" style="flex-wrap:wrap;gap:6px">${btn('e124type', __t('Une seule fois'), ' data-k="0"', f.official ? 'alt' : 'green')}${btn('e124type', '⭐ ' + __t('Officiel (chaque semaine)'), ' data-k="1"', f.official ? 'green' : 'alt')}</div>`;
@@ -45567,13 +45596,36 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       return h;
     }
   };
+  /* les îles et les monstres qu'on peut choisir */
+  const isleIds = () => Object.keys(WORLDS).filter(id => !WORLDS[id].interior).sort((a, b) => (UNI_ORDER.indexOf(WORLDS[a].uni) - UNI_ORDER.indexOf(WORLDS[b].uni)) || String(WORLDS[a].name).localeCompare(String(WORLDS[b].name)));
+  const monIds = () => Object.keys(ENEMIES).filter(k => !/^mb_/.test(k)).sort((a, b) => String(ENEMIES[a].name).localeCompare(String(ENEMIES[b].name)));
+  function xForm(f) {
+    const x = f.x, opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+    let h = `<small><b>${__t('🏝️ Sur une île :')}</b> ${__t('une invasion de monstres, un boss géant ou des monstres dorés, sur l’île de ton choix.')}</small>`;
+    h += (f.extras || []).map((it, i) => `<div class="row" style="gap:6px;align-items:center"><small style="flex:1">${xTxt(it)}</small>${btn('e124xdel', '✖', ` data-i="${i}"`, 'red')}</div>`).join('');
+    h += `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><select id="e124xk">${Object.entries(XK).map(([k, n]) => opt(k, n, x.k === k)).join('')}</select>`
+      + `<select id="e124xw" style="max-width:220px">${opt('', __t('— Choisis l’île —'), !x.w)}${opt('*', '🌍 ' + __t('Toutes les îles'), x.w === '*')}${isleIds().map(id => opt(id, WORLDS[id].name + (WORLDS[id].hub ? ' ⭐' : ''), x.w === id)).join('')}</select>`
+      + (x.k !== 'dores' ? `<select id="e124xm" style="max-width:200px">${opt('', __t('Monstre : au hasard (ceux de l’île)'), !x.m)}${monIds().map(k => opt(k, ENEMIES[k].name, x.m === k)).join('')}</select>` : '')
+      + (x.k === 'inv' ? `<label class="row" style="gap:4px;align-items:center"><small>${__t('En même temps')}</small><input id="e124xn" type="number" min="1" max="30" value="${x.n || 8}" style="width:60px"></label>` : '')
+      + btn('e124xadd', '➕ ' + __t('Ajouter'), '', 'green') + '</div>';
+    return h;
+  }
   const readForm = () => {
     const f = AE.form, v = id => { const e = $id(id); return e ? e.value : null; };
     if (v('e124name') != null) f.name = v('e124name'); if (v('e124msg') != null) f.message = v('e124msg');
     if (v('e124gift') != null) f.gift = Math.max(0, parseInt(v('e124gift'), 10) || 0); if (v('e124dur') != null) f.dur = Math.max(1, parseInt(v('e124dur'), 10) || 60);
+    if (v('e124xk') != null) f.x.k = v('e124xk'); if (v('e124xw') != null) f.x.w = v('e124xw'); if (v('e124xm') != null) f.x.m = v('e124xm'); if (v('e124xn') != null) f.x.n = Math.min(30, Math.max(1, parseInt(v('e124xn'), 10) || 8));
     if (v('e124date') != null) f.date = v('e124date'); if (v('e124h') != null) f.hour = Math.min(23, Math.max(0, parseInt(v('e124h'), 10) || 0)); if (v('e124m') != null) f.minute = Math.min(59, Math.max(0, parseInt(v('e124m'), 10) || 0));
   };
   ACTS.e124eff = b => { readForm(); const f = AE.form, k = b.dataset.k; f.effects = f.effects.includes(k) ? f.effects.filter(x => x !== k) : f.effects.concat([k]); renderPanel(); };
+  ACTS.e124xadd = () => {
+    readForm(); const f = AE.form, x = f.x;
+    if (!x.w) { toast(__t('Choisis d’abord l’île.'), '#ff9a8b'); return; }
+    if ((f.extras || []).length >= 10) { toast(__t('10 au plus.'), '#ff9a8b'); return; }
+    f.extras = (f.extras || []).concat([{k: x.k, w: x.w, m: x.k === 'dores' ? '' : x.m, n: x.k === 'inv' ? x.n : 8}]); renderPanel();
+  };
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'e124xk' && panelOpen === 'ev124adm') { readForm(); renderPanel(); } });
+  ACTS.e124xdel = b => { readForm(); AE.form.extras.splice(+b.dataset.i, 1); renderPanel(); };
   ACTS.e124type = b => { readForm(); AE.form.official = b.dataset.k === '1'; renderPanel(); };
   ACTS.e124day = b => { readForm(); const d = +b.dataset.d, f = AE.form; f.days = f.days.includes(d) ? f.days.filter(x => x !== d) : f.days.concat([d]); renderPanel(); };
   /* « 2027-01-07T14:00 » écrit en heure de Paris -> millisecondes */
@@ -45585,13 +45637,13 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   ACTS.e124save = async b => {
     readForm(); const f = AE.form;
     if (f.name.trim().length < 2) { toast(__t('Donne un nom à l’événement.'), '#ff9a8b'); return; }
-    const body = {name: f.name.trim(), message: f.message.trim() || null, effects: f.effects, gift: f.gift, duration_min: f.dur, official: f.official};
+    const body = {name: f.name.trim(), message: f.message.trim() || null, effects: f.effects, extras: f.extras || [], gift: f.gift, duration_min: f.dur, official: f.official};
     if (f.official) Object.assign(body, {days: f.days, hour: f.hour, minute: f.minute});
     else { const ms = parisMs(f.date); if (!ms) { toast(__t('Choisis la date et l’heure.'), '#ff9a8b'); return; } body.once_at = ms; }
     b.disabled = true;
     try {
       const r = await api('POST', '/admin/evenements', body);
-      if (r.ok) { toast(__tt`🎉 Événement « ${body.name} » programmé`, '#7ee081'); AE.form = Object.assign(AE.form, {name: '', message: ''}); pollEvents(); await loadAdminEvents(); }
+      if (r.ok) { toast(__tt`🎉 Événement « ${body.name} » programmé`, '#7ee081'); AE.form = Object.assign(AE.form, {name: '', message: '', extras: []}); pollEvents(); await loadAdminEvents(); }
       else toast(apiError(r.data), '#ff9a8b');
     } catch (e) { toast(__t('Impossible de joindre le serveur.'), '#ff9a8b'); }
     b.disabled = false;
@@ -45629,6 +45681,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const C = v.chat || [];
     h += `<div class="item" style="gap:4px"><b>💬 ${__t('Ses messages')} (${C.length})</b><small>${__t('Tchat (7 derniers jours) et tchat de guilde. Admins seulement.')}</small>`
       + (C.length ? (MOD.showChat ? C : C.slice(0, 8)).map(c => `<small>${fmtWhen(c.at)} · ${c.where === 'guilde' ? '🛡️ ' + __t('guilde') : '💬 ' + __t('tchat')} : ${esc(c.text)}</small>`).join('') + (C.length > 8 ? btn('m124chat', MOD.showChat ? __t('Voir moins') : __tt`Voir les ${C.length} messages`, '', 'alt') : '') : `<small>${__t('Aucun message.')}</small>`) + '</div>';
+    if (IS_OWNER && !me && !U.admin) { /* 2.216 : affichée s'il essaie de se reconnecter après la suppression du compte */
+      h += `<div class="item" style="gap:6px;background:#fff0f0"><b>🗑️ ${__t('Raison de la suppression du compte')}</b><small>${__t('À écrire avant de supprimer son compte : s’il essaie de se reconnecter, il verra « Compte supprimé » et cette raison. Vide : pas de raison.')}</small>`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124dr" maxlength="300" value="${esc(v.delete_reason || '')}" placeholder="${esc(__t('Raison (ex. triche)'))}" style="flex:1;min-width:160px">${btn('m124dr', '💾 ' + __t('Enregistrer'), pa, 'alt')}</div></div>`;
+    }
     if (IS_OWNER && !me && !U.root && (IS_ROOT || !U.king)) {
       h += `<div class="item" style="gap:6px"><b>⏪ ${__t('Sauvegardes d’avant')}</b><small>${__t('Une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). Choisis celle à remettre.')}</small>`;
       if (MOD.savesFor !== U.pseudo || !MOD.saves) h += `<div class="row">${btn('m124saves', '📂 ' + __t('Voir ses sauvegardes'), pa, 'alt')}</div>`;
@@ -45662,6 +45718,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     call('POST', `/admin/user/${encodeURIComponent(p)}/notes`, {text}, __t('📝 Note ajoutée'), p);
   };
   ACTS.m124ndel = b => { if (!confirm(__t('Effacer cette note ?'))) return; call('POST', `/admin/notes/${+b.dataset.id}/delete`, null, __t('🗑️ Note effacée'), b.dataset.p); };
+  ACTS.m124dr = b => { const p = b.dataset.p, reason = (($id('m124dr') || {}).value || '').trim(); call('POST', `/admin/user/${encodeURIComponent(p)}/delete-reason`, {reason: reason || null}, reason ? __t('🗑️ Raison de la suppression enregistrée') : __t('🗑️ Plus de raison de suppression'), p); };
   ACTS.m124chat = () => { MOD.showChat = !MOD.showChat; renderPanel(); };
   ACTS.m124saves = async b => {
     const p = b.dataset.p; const r = await call('GET', `/admin/user/${encodeURIComponent(p)}/saves`, null, null, null);
@@ -45752,7 +45809,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     bossRage: {name: __t('Dernier souffle du boss'), bpm: 172, root: 50, sc: 'harm', prog: [0, 1, 5, 4], lead: 'sawtooth', bass: 'sawtooth', pad: 'sawtooth', dr: 'heavy', dens: 0.75, arp: true, lf: 2600}
   });
   const BOSS_TRACKS = ['boss', 'boss2', 'boss3'];
-  const isBoss = e => e && !e.dead && e.def && (e.def.boss || e.sboss || e.dfBoss);
+  const isBoss = e => e && !e.dead && e.def && (e.def.boss || e.sboss || e.dfBoss || e.evBoss);
   const hashName = s => { let h = 7; s = String(s || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
   const MB = {e: null, at: 0, keep: 0, track: null};
   function bossNear() {
@@ -45834,6 +45891,124 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   window.m125.G = G;
 
   if (typeof HELP_EXTRA !== 'undefined') HELP_EXTRA.push(`<div class="item"><b>🔊 ${__t('Sons')}</b><small>${__t('Pendant un combat de boss, une musique à part se lance (chaque boss a la sienne, et elle s’emballe quand il est presque battu). Les bruits de pas changent selon le sol : herbe, sable de la plage, bois des pontons et des maisons, pierre, neige. Sur une monture, on entend ses sabots.')}</small></div>`);
+})();
+
+</script>
+<script id="mod-z126-iles-en-fete">
+/* =========================================================
+   2.216 : ÉVÉNEMENTS SUR UNE ÎLE — invasion, boss géant, monstres dorés
+   (choisis par les admins dans /evenementsprogrammes, ou tout de suite chez soi avec « Apparaître »)
+   ========================================================= */
+(function () {
+  if (typeof HOOK === 'undefined' || typeof WORLDS === 'undefined') return;
+  const X = {wid: null, inv: {}, boss: {}, local: [], at: 0};
+  const doneKey = 'z126_boss_done';
+  const done = () => { try { return JSON.parse(localStorage.getItem(doneKey) || '{}') || {}; } catch (e) { return {}; } };
+  const setDone = k => { try { const d = done(); d[k] = Date.now(); Object.keys(d).forEach(x => { if (Date.now() - d[x] > 40 * 86400000) delete d[x]; }); localStorage.setItem(doneKey, JSON.stringify(d)); } catch (e) { void e; } };
+  /* l'île est-elle concernée ? (« * » : toutes les îles où l'on combat) */
+  const fits = w => w === worldId || (w === '*' && W && !W.interior && !W.arena && !W.tower && !W.race && !W.market && !W.baseIsle && !W.sanct && !W.depart && !W.boss);
+  /* les choses en cours sur cette île : [{key, x, end, name}] */
+  function current() {
+    const out = [], now = srvNow();
+    try {
+      const ev = window.m124ev; if (ev) for (const e of ev.active()) (e.extras || []).forEach((x, i) => { if (fits(x.w)) out.push({key: `${e.id}:${e.start}:${i}`, x, end: e.end, name: e.name}); });
+    } catch (e) { void e; }
+    X.local = X.local.filter(l => l.end > now);
+    X.local.forEach(l => { if (fits(l.x.w)) out.push(l); });
+    return out;
+  }
+  const refMob = () => (typeof sbRefDef === 'function' ? sbRefDef() : {hp: 60, dmg: 6});
+  function kindsOf(x, boss) {
+    if (x.m && ENEMIES[x.m]) return [x.m];
+    const ks = [...new Set([...(W.enemies || []), ...Object.keys(W.extra || {})])].filter(k => ENEMIES[k] && !ENEMIES[k].boss && !ENEMIES[k].miniboss);
+    if (ks.length) return ks;
+    const all = Object.keys(ENEMIES).filter(k => !/^mb_/.test(k) && !ENEMIES[k].boss && !ENEMIES[k].miniboss);
+    return boss ? all : all.slice(0, 40);
+  }
+  function edgeSpot(r) { const a = r() * Math.PI * 2, d = Math.max(10, R - 7); return {x: Math.cos(a) * d, z: Math.sin(a) * d}; }
+  function spawnInvader(it) {
+    const ks = kindsOf(it.x), kind = ks[Math.floor(Math.random() * ks.length)], e = spawnMonster(kind); if (!e) return null;
+    const p = edgeSpot(Math.random); e.pos.set(p.x, 0, p.z); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
+    e.def = Object.assign({}, e.def, {name: '👹 ' + ENEMIES[kind].name + __t(' envahisseur')});
+    const R0 = refMob(), L = Math.max(0, (S.level || 1) - 1); e.level = S.level || 1;
+    e.maxHp = Math.max(20, Math.round(R0.hp * (1 + L * 0.35))); e.hp = e.maxHp;
+    e.dmg = Math.max(2, Math.min(Math.round(R0.dmg * (1 + L * 0.25)), Math.round(maxHp() * 0.05)));
+    e.spawned = true; e.ev126 = it.key; e.aggro = true; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xff4a4a);
+    return e;
+  }
+  function spawnBoss(it) {
+    const ks = kindsOf(it.x, true), seed = typeof strHash === 'function' ? strHash(it.key) : 7, kind = ks[seed % ks.length], base = ENEMIES[kind], e = spawnMonster(kind); if (!e) return null;
+    const r = typeof rng === 'function' ? rng(seed % 2147483000 + 5) : Math.random, p = freeSpot(r, 12, Math.max(14, R - 8), [{x: 0, z: R - 4, r: 10}]);
+    e.pos.set(p.x, 0, p.z); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
+    e.def = Object.assign({}, base, {name: '💀 ' + base.name + __t(' géant'), size: Math.min(6, (base.size || 1) * 2.3)}); e.g.scale.setScalar(e.def.size);
+    const R0 = refMob(), L = Math.max(0, (S.level || 1) - 1); e.level = (S.level || 1) + 2;
+    e.maxHp = Math.max(300, Math.round(R0.hp * (1 + L * 0.35) * 20)); e.hp = e.maxHp; e.dmg = Math.max(3, Math.round(R0.dmg * (1 + L * 0.25) * 1.3));
+    e.spawned = true; e.evBoss = true; e.ev126 = it.key; e.aggro = true; updateEnemyLabel(e);
+    camShake = Math.max(camShake, 0.6); sfx('heavy', 0.3); puff(e.pos.x, e.pos.z, 0x8a7aff);
+    toast(__tt`💀 Un boss géant est apparu : ${base.name} géant !`, '#c9bfff');
+    return e;
+  }
+  function drop(e) { if (!e || e.dead) return; enemySilentDeath(e, 1e9); if (e.g) e.g.visible = false; if (e.label) e.label.el.style.display = 'none'; }
+  function clearAll() { Object.values(X.inv).forEach(L => L.mobs.forEach(drop)); Object.values(X.boss).forEach(drop); X.inv = {}; X.boss = {}; }
+  function hud(list) {
+    const el0 = document.getElementById('ev126Hud');
+    const show = list.filter(it => it.x.k !== 'dores');
+    if (!show.length) { if (el0) el0.remove(); return; }
+    let el = el0;
+    if (!el) { el = document.createElement('div'); el.id = 'ev126Hud'; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:19;pointer-events:none;width:min(440px,calc(100vw - 32px));background:#1d2340e6;color:#fff;border:3px solid #ff6b6b;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif'; document.body.appendChild(el); }
+    const now = srvNow();
+    el.innerHTML = show.map(it => {
+      const left = typeof fmtLeft === 'function' ? fmtLeft(it.end - now) : Math.ceil((it.end - now) / 60000) + ' min';
+      if (it.x.k === 'inv') { const L = X.inv[it.key]; return `<div>👹 ${esc(__t('Invasion'))} · ${esc(it.name || '')} · ⏱️ ${left}<br><small>${__tt`${L ? L.kills : 0} envahisseurs repoussés`}</small></div>`; }
+      const b = X.boss[it.key]; return `<div>💀 ${esc(__t('Boss géant'))} · ⏱️ ${left}${b && !b.dead ? `<br><small>${esc(b.def.name)} : ${Math.ceil(b.hp / b.maxHp * 100)} %</small>` : ''}</div>`;
+    }).join('');
+  }
+  HOOK.tick.push(dt => {
+    if (!running || !S || !W || voyage) return;
+    if (X.wid !== worldId) { X.inv = {}; X.boss = {}; X.wid = worldId; } /* nouvelle île : ses monstres ont été effacés avec elle */
+    const nowP = performance.now(); if (nowP - X.at < 1000) return; X.at = nowP; /* une fois par seconde (heure réelle) */
+    if (typeof SPEC_ON !== 'undefined' && SPEC_ON) return;
+    const list = current(), keys = new Set(list.map(it => it.key)), d = done();
+    /* ce qui est fini : on enlève ses monstres */
+    Object.keys(X.inv).forEach(k => { if (!keys.has(k)) { X.inv[k].mobs.forEach(drop); delete X.inv[k]; } });
+    Object.keys(X.boss).forEach(k => { if (!keys.has(k)) { drop(X.boss[k]); delete X.boss[k]; } });
+    for (const it of list) {
+      if (it.x.k === 'dores') { S.goldBoost = Math.max(S.goldBoost || 0, srvNow() + 15000); continue; }
+      if (it.x.k === 'inv') {
+        const L = X.inv[it.key] = X.inv[it.key] || {mobs: [], kills: 0, next: 0};
+        L.mobs = L.mobs.filter(e => { if (e.dead) { L.kills++; return false; } return enemies.includes(e); });
+        if (!L.warned) { L.warned = 1; toast(__t('👹 Des monstres envahissent cette île ! Repousse-les.'), '#ff6b6b'); sfx('heavy', 0.4); }
+        if (L.mobs.length < Math.min(30, it.x.n || 8) && nowP >= L.next) { L.next = nowP + 1800; const e = spawnInvader(it); if (e) L.mobs.push(e); }
+      } else if (it.x.k === 'boss' && !d[it.key]) {
+        const b = X.boss[it.key];
+        if (!b || (!b.dead && !enemies.includes(b))) X.boss[it.key] = spawnBoss(it);
+      }
+    }
+    hud(list);
+  });
+  /* boss vaincu : la récompense, une fois par événement */
+  HOOK.kill.push(e => {
+    if (!e || !e.evBoss || !e.ev126) return;
+    setDone(e.ev126);
+    const gold = 10000; S.gold += gold; try { gainXp(Math.round(xpNeed() * 0.5)); } catch (x) { void x; }
+    S.inv.potion = (S.inv.potion || 0) + 3; try { renderHotbar(); } catch (x) { void x; }
+    toast(__tt`💀 Boss géant vaincu ! +${fmt(gold)} $ · 3 potions`, '#ffc933'); sfx('chest', 0.4); persist();
+  });
+  /* admins : tout de suite, ici, seulement chez soi (10 minutes) */
+  function localStart(k) {
+    if (!IS_ADMIN) { toast(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return; }
+    if (!W || W.interior) { toast(__t('Va sur une île pour ça.'), '#ff9a8b'); return; }
+    const it = {key: 'ici:' + k + ':' + Date.now(), x: {k, w: worldId, m: '', n: 8}, end: srvNow() + 600000, name: __t('Ici')};
+    X.local.push(it); X.at = 0;
+    if (k === 'inv') toast(__t('👹 Invasion lancée sur cette île pendant 10 minutes (seulement chez toi)'), '#ffd84a');
+    if (panelOpen === 'spawn') closePanel();
+  }
+  CMDS['/invasionici'] = () => localStart('inv');
+  CMDS['/bossgeantici'] = () => localStart('boss');
+  window.m126 = {X, current, clearAll, localStart};
+
+  if (typeof CMD_EXTRA !== 'undefined') CMD_EXTRA.push([__t('Invasion sur cette île (admins, chez toi)'), '/invasionici', true], [__t('Boss géant sur cette île (admins, chez toi)'), '/bossgeantici', true]);
+  if (typeof HELP_EXTRA !== 'undefined') HELP_EXTRA.push(`<div class="item"><b>🏝️ ${__t('Événements sur une île')}</b><small>${__t('Pendant un événement des admins (/evenements), une île peut être envahie par des monstres, recevoir un boss géant ou avoir plus de monstres dorés. Va sur cette île : un bandeau en haut montre le temps qui reste. Le boss géant vaincu donne 10 000 $ et 3 potions.')}</small></div>`);
 })();
 
 </script>

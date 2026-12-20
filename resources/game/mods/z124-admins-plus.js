@@ -96,6 +96,7 @@
   const EFF = {xp2: __t('⭐ Expérience × 2'), or2: __t('💰 Argent × 2'), dores: __t('✨ Plus de monstres dorés'), etoiles: __t('🌠 Pluie d’étoiles filantes'), feux: __t('🎆 Feu d’artifice')};
   const active = () => { const t = srvNow(); return EV.list.filter(e => e.start <= t && t < e.end); };
   const has = k => active().some(e => (e.effects || []).includes(k));
+  window.m124ev = {EV, active}; /* 2.216 : z126 (invasion, boss géant, dorés sur une île) */
   HOOK.xp.push(() => (has('xp2') ? 2 : 1));
   HOOK.gold.push(() => (has('or2') ? 2 : 1));
   async function pollEvents() {
@@ -103,7 +104,7 @@
   }
   const claimKey = e => 'ev124_' + e.id + '_' + e.start;
   async function enter(e) {
-    const effs = (e.effects || []).map(k => EFF[k]).filter(Boolean);
+    const effs = (e.effects || []).map(k => EFF[k]).filter(Boolean).concat((e.extras || []).map(x => xTxt(x).replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')));
     toast(`🎉 ${e.name}${e.message ? ' : ' + e.message : ''}${effs.length ? ' (' + effs.join(', ') + ')' : ''}`, '#ffd84a'); sfx('level', 0.4);
     log(`🎉 ${esc(e.name)}${e.message ? ' — ' + esc(e.message) : ''}`, '#ffd84a');
     if ((e.effects || []).includes('dores') && S) S.goldBoost = Math.max(S.goldBoost || 0, e.end);
@@ -127,6 +128,11 @@
   setInterval(() => { if (running) pollStatus(); }, 60000);
   HOOK.start.push(() => { setTimeout(() => { pollEvents(); pollStatus(); }, 2500); });
 
+  /* 2.216 : ce qu'il y a sur une île (invasion, boss géant, monstres dorés) */
+  const XK = {inv: __t('👹 Invasion'), boss: __t('💀 Boss géant'), dores: __t('✨ Monstres dorés')};
+  const isleName = w => (w === '*' ? __t('toutes les îles') : WORLDS[w] ? WORLDS[w].name : w);
+  const xTxt = x => `${XK[x.k] || x.k} : ${esc(isleName(x.w))}${x.k !== 'dores' && x.m && ENEMIES[x.m] ? ' (' + esc(ENEMIES[x.m].name) + (x.k === 'inv' ? ' × ' + (x.n || 8) : '') + ')' : x.k === 'inv' ? ' (× ' + (x.n || 8) + ')' : ''}`;
+  window.m124xTxt = xTxt;
   const DAYS = [__t('dimanche'), __t('lundi'), __t('mardi'), __t('mercredi'), __t('jeudi'), __t('vendredi'), __t('samedi')];
   const whenTxt = e => {
     const t = srvNow();
@@ -137,7 +143,7 @@
   const ruleTxt = e => (e.official ? __tt`⭐ Officiel : chaque ${String(e.days || '').split(',').filter(x => x !== '').map(d => DAYS[+d]).join(', ')} à ${String(e.hour).padStart(2, '0')} h ${String(e.minute || 0).padStart(2, '0')} (heure de Paris)` : __t('Une seule fois'));
   const evCard = (e, admin) => `<div class="item" style="gap:4px${e.start != null && e.start <= srvNow() && srvNow() < e.end ? ';background:#fff7d6' : ''}"><b>🎉 ${esc(e.name)}${e.official ? ' ⭐' : ''}</b>`
     + (e.message ? `<small>${esc(e.message)}</small>` : '')
-    + `<small>${[...(e.effects || []).map(k => EFF[k]), e.gift ? __tt`🎁 Cadeau : ${fmt(e.gift)} $` : ''].filter(Boolean).join(' · ') || ''}</small>`
+    + `<small>${[...(e.effects || []).map(k => EFF[k]), ...(e.extras || []).map(xTxt), e.gift ? __tt`🎁 Cadeau : ${fmt(e.gift)} $` : ''].filter(Boolean).join(' · ') || ''}</small>`
     + `<small><b>${whenTxt(e)}</b>${admin ? ' · ' + ruleTxt(e) + __tt` · ${e.duration_min} min · par ${esc(e.created_by || '?')}` : ''}</small>`
     + (admin ? `<div class="row">${btn('ev124del', '🗑️ ' + __t('Supprimer'), ` data-id="${e.id}"`, 'red')}</div>` : '') + '</div>';
 
@@ -154,7 +160,7 @@
   CMDS['/evenements'] = () => { openPanel('ev124'); pollEvents().then(() => { if (panelOpen === 'ev124') renderPanel(); }); };
 
   /* ---- admins : programmer ---- */
-  const AE = {list: null, err: '', form: {name: '', message: '', effects: ['xp2'], gift: 0, dur: 60, official: false, date: '', days: [], hour: 14, minute: 0}};
+  const AE = {list: null, err: '', form: {name: '', message: '', effects: ['xp2'], extras: [], x: {k: 'inv', w: '', m: '', n: 8}, gift: 0, dur: 60, official: false, date: '', days: [], hour: 14, minute: 0}};
   async function loadAdminEvents() { try { const r = await api('GET', '/admin/evenements'); if (r.ok) { AE.list = r.data.events; AE.err = ''; } else AE.err = apiError(r.data); } catch (e) { AE.err = __t('Impossible de joindre le serveur.'); } if (panelOpen === 'ev124adm') renderPanel(); }
   PANELS.ev124adm = {
     title: () => __t('🛠️ Événements programmés'),
@@ -164,6 +170,7 @@
         + `<input id="e124name" maxlength="60" placeholder="${esc(__t('Nom (ex. Jeudi magique)'))}" value="${esc(f.name)}">`
         + `<input id="e124msg" maxlength="300" placeholder="${esc(__t('Message pour les joueurs (facultatif)'))}" value="${esc(f.message)}">`
         + `<small><b>${__t('Dedans :')}</b></small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(EFF).map(([k, n]) => `<button class="btn ${f.effects.includes(k) ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="e124eff" data-k="${k}" aria-pressed="${f.effects.includes(k)}">${n}</button>`).join('')}</div>`
+        + xForm(f)
         + `<label class="row" style="gap:6px;align-items:center"><small>🎁 ${__t('Cadeau pour chaque joueur ($, 0 = aucun)')}</small><input id="e124gift" type="number" min="0" max="100000000" value="${f.gift}" style="width:120px"></label>`
         + `<label class="row" style="gap:6px;align-items:center"><small>⏱️ ${__t('Durée (minutes)')}</small><input id="e124dur" type="number" min="1" max="10080" value="${f.dur}" style="width:90px"></label>`
         + `<div class="row" style="flex-wrap:wrap;gap:6px">${btn('e124type', __t('Une seule fois'), ' data-k="0"', f.official ? 'alt' : 'green')}${btn('e124type', '⭐ ' + __t('Officiel (chaque semaine)'), ' data-k="1"', f.official ? 'green' : 'alt')}</div>`;
@@ -176,13 +183,36 @@
       return h;
     }
   };
+  /* les îles et les monstres qu'on peut choisir */
+  const isleIds = () => Object.keys(WORLDS).filter(id => !WORLDS[id].interior).sort((a, b) => (UNI_ORDER.indexOf(WORLDS[a].uni) - UNI_ORDER.indexOf(WORLDS[b].uni)) || String(WORLDS[a].name).localeCompare(String(WORLDS[b].name)));
+  const monIds = () => Object.keys(ENEMIES).filter(k => !/^mb_/.test(k)).sort((a, b) => String(ENEMIES[a].name).localeCompare(String(ENEMIES[b].name)));
+  function xForm(f) {
+    const x = f.x, opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+    let h = `<small><b>${__t('🏝️ Sur une île :')}</b> ${__t('une invasion de monstres, un boss géant ou des monstres dorés, sur l’île de ton choix.')}</small>`;
+    h += (f.extras || []).map((it, i) => `<div class="row" style="gap:6px;align-items:center"><small style="flex:1">${xTxt(it)}</small>${btn('e124xdel', '✖', ` data-i="${i}"`, 'red')}</div>`).join('');
+    h += `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><select id="e124xk">${Object.entries(XK).map(([k, n]) => opt(k, n, x.k === k)).join('')}</select>`
+      + `<select id="e124xw" style="max-width:220px">${opt('', __t('— Choisis l’île —'), !x.w)}${opt('*', '🌍 ' + __t('Toutes les îles'), x.w === '*')}${isleIds().map(id => opt(id, WORLDS[id].name + (WORLDS[id].hub ? ' ⭐' : ''), x.w === id)).join('')}</select>`
+      + (x.k !== 'dores' ? `<select id="e124xm" style="max-width:200px">${opt('', __t('Monstre : au hasard (ceux de l’île)'), !x.m)}${monIds().map(k => opt(k, ENEMIES[k].name, x.m === k)).join('')}</select>` : '')
+      + (x.k === 'inv' ? `<label class="row" style="gap:4px;align-items:center"><small>${__t('En même temps')}</small><input id="e124xn" type="number" min="1" max="30" value="${x.n || 8}" style="width:60px"></label>` : '')
+      + btn('e124xadd', '➕ ' + __t('Ajouter'), '', 'green') + '</div>';
+    return h;
+  }
   const readForm = () => {
     const f = AE.form, v = id => { const e = $id(id); return e ? e.value : null; };
     if (v('e124name') != null) f.name = v('e124name'); if (v('e124msg') != null) f.message = v('e124msg');
     if (v('e124gift') != null) f.gift = Math.max(0, parseInt(v('e124gift'), 10) || 0); if (v('e124dur') != null) f.dur = Math.max(1, parseInt(v('e124dur'), 10) || 60);
+    if (v('e124xk') != null) f.x.k = v('e124xk'); if (v('e124xw') != null) f.x.w = v('e124xw'); if (v('e124xm') != null) f.x.m = v('e124xm'); if (v('e124xn') != null) f.x.n = Math.min(30, Math.max(1, parseInt(v('e124xn'), 10) || 8));
     if (v('e124date') != null) f.date = v('e124date'); if (v('e124h') != null) f.hour = Math.min(23, Math.max(0, parseInt(v('e124h'), 10) || 0)); if (v('e124m') != null) f.minute = Math.min(59, Math.max(0, parseInt(v('e124m'), 10) || 0));
   };
   ACTS.e124eff = b => { readForm(); const f = AE.form, k = b.dataset.k; f.effects = f.effects.includes(k) ? f.effects.filter(x => x !== k) : f.effects.concat([k]); renderPanel(); };
+  ACTS.e124xadd = () => {
+    readForm(); const f = AE.form, x = f.x;
+    if (!x.w) { toast(__t('Choisis d’abord l’île.'), '#ff9a8b'); return; }
+    if ((f.extras || []).length >= 10) { toast(__t('10 au plus.'), '#ff9a8b'); return; }
+    f.extras = (f.extras || []).concat([{k: x.k, w: x.w, m: x.k === 'dores' ? '' : x.m, n: x.k === 'inv' ? x.n : 8}]); renderPanel();
+  };
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'e124xk' && panelOpen === 'ev124adm') { readForm(); renderPanel(); } });
+  ACTS.e124xdel = b => { readForm(); AE.form.extras.splice(+b.dataset.i, 1); renderPanel(); };
   ACTS.e124type = b => { readForm(); AE.form.official = b.dataset.k === '1'; renderPanel(); };
   ACTS.e124day = b => { readForm(); const d = +b.dataset.d, f = AE.form; f.days = f.days.includes(d) ? f.days.filter(x => x !== d) : f.days.concat([d]); renderPanel(); };
   /* « 2027-01-07T14:00 » écrit en heure de Paris -> millisecondes */
@@ -194,13 +224,13 @@
   ACTS.e124save = async b => {
     readForm(); const f = AE.form;
     if (f.name.trim().length < 2) { toast(__t('Donne un nom à l’événement.'), '#ff9a8b'); return; }
-    const body = {name: f.name.trim(), message: f.message.trim() || null, effects: f.effects, gift: f.gift, duration_min: f.dur, official: f.official};
+    const body = {name: f.name.trim(), message: f.message.trim() || null, effects: f.effects, extras: f.extras || [], gift: f.gift, duration_min: f.dur, official: f.official};
     if (f.official) Object.assign(body, {days: f.days, hour: f.hour, minute: f.minute});
     else { const ms = parisMs(f.date); if (!ms) { toast(__t('Choisis la date et l’heure.'), '#ff9a8b'); return; } body.once_at = ms; }
     b.disabled = true;
     try {
       const r = await api('POST', '/admin/evenements', body);
-      if (r.ok) { toast(__tt`🎉 Événement « ${body.name} » programmé`, '#7ee081'); AE.form = Object.assign(AE.form, {name: '', message: ''}); pollEvents(); await loadAdminEvents(); }
+      if (r.ok) { toast(__tt`🎉 Événement « ${body.name} » programmé`, '#7ee081'); AE.form = Object.assign(AE.form, {name: '', message: '', extras: []}); pollEvents(); await loadAdminEvents(); }
       else toast(apiError(r.data), '#ff9a8b');
     } catch (e) { toast(__t('Impossible de joindre le serveur.'), '#ff9a8b'); }
     b.disabled = false;
@@ -238,6 +268,10 @@
     const C = v.chat || [];
     h += `<div class="item" style="gap:4px"><b>💬 ${__t('Ses messages')} (${C.length})</b><small>${__t('Tchat (7 derniers jours) et tchat de guilde. Admins seulement.')}</small>`
       + (C.length ? (MOD.showChat ? C : C.slice(0, 8)).map(c => `<small>${fmtWhen(c.at)} · ${c.where === 'guilde' ? '🛡️ ' + __t('guilde') : '💬 ' + __t('tchat')} : ${esc(c.text)}</small>`).join('') + (C.length > 8 ? btn('m124chat', MOD.showChat ? __t('Voir moins') : __tt`Voir les ${C.length} messages`, '', 'alt') : '') : `<small>${__t('Aucun message.')}</small>`) + '</div>';
+    if (IS_OWNER && !me && !U.admin) { /* 2.216 : affichée s'il essaie de se reconnecter après la suppression du compte */
+      h += `<div class="item" style="gap:6px;background:#fff0f0"><b>🗑️ ${__t('Raison de la suppression du compte')}</b><small>${__t('À écrire avant de supprimer son compte : s’il essaie de se reconnecter, il verra « Compte supprimé » et cette raison. Vide : pas de raison.')}</small>`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124dr" maxlength="300" value="${esc(v.delete_reason || '')}" placeholder="${esc(__t('Raison (ex. triche)'))}" style="flex:1;min-width:160px">${btn('m124dr', '💾 ' + __t('Enregistrer'), pa, 'alt')}</div></div>`;
+    }
     if (IS_OWNER && !me && !U.root && (IS_ROOT || !U.king)) {
       h += `<div class="item" style="gap:6px"><b>⏪ ${__t('Sauvegardes d’avant')}</b><small>${__t('Une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). Choisis celle à remettre.')}</small>`;
       if (MOD.savesFor !== U.pseudo || !MOD.saves) h += `<div class="row">${btn('m124saves', '📂 ' + __t('Voir ses sauvegardes'), pa, 'alt')}</div>`;
@@ -271,6 +305,7 @@
     call('POST', `/admin/user/${encodeURIComponent(p)}/notes`, {text}, __t('📝 Note ajoutée'), p);
   };
   ACTS.m124ndel = b => { if (!confirm(__t('Effacer cette note ?'))) return; call('POST', `/admin/notes/${+b.dataset.id}/delete`, null, __t('🗑️ Note effacée'), b.dataset.p); };
+  ACTS.m124dr = b => { const p = b.dataset.p, reason = (($id('m124dr') || {}).value || '').trim(); call('POST', `/admin/user/${encodeURIComponent(p)}/delete-reason`, {reason: reason || null}, reason ? __t('🗑️ Raison de la suppression enregistrée') : __t('🗑️ Plus de raison de suppression'), p); };
   ACTS.m124chat = () => { MOD.showChat = !MOD.showChat; renderPanel(); };
   ACTS.m124saves = async b => {
     const p = b.dataset.p; const r = await call('GET', `/admin/user/${encodeURIComponent(p)}/saves`, null, null, null);

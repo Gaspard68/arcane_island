@@ -11,7 +11,7 @@
     bossRage: {name: __t('Dernier souffle du boss'), bpm: 172, root: 50, sc: 'harm', prog: [0, 1, 5, 4], lead: 'sawtooth', bass: 'sawtooth', pad: 'sawtooth', dr: 'heavy', dens: 0.75, arp: true, lf: 2600}
   });
   const BOSS_TRACKS = ['boss', 'boss2', 'boss3'];
-  const isBoss = e => e && !e.dead && e.def && (e.def.boss || e.sboss || e.dfBoss);
+  const isBoss = e => e && !e.dead && e.def && (e.def.boss || e.sboss || e.dfBoss || e.evBoss);
   const hashName = s => { let h = 7; s = String(s || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
   const MB = {e: null, at: 0, keep: 0, track: null};
   function bossNear() {

@@ -49,6 +49,7 @@ Route::get('/legends', [LegendController::class, 'index'])->middleware('throttle
 Route::get('/nouvelles', [NewsController::class, 'index'])->middleware('throttle:board'); // journal du serveur : public
 Route::get('/annonce', [AnnouncementController::class, 'show'])->middleware('throttle:weather'); // 2.191 : annonce des admins à tous (lue toutes les 20 s)
 Route::get('/evenements', [AdminPlusController::class, 'events'])->middleware('throttle:weather'); // 2.214 : événements programmés par les admins
+Route::get('/compte-supprime/{pseudo}', [AdminPlusController::class, 'deletedCheck'])->middleware('throttle:weather'); // 2.216
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -248,6 +249,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/admin/notes/{id}/delete', [AdminPlusController::class, 'deleteNote'])->whereNumber('id');
         Route::get('/admin/user/{pseudo}/saves', [AdminPlusController::class, 'saves']);
         Route::post('/admin/user/{pseudo}/restore', [AdminPlusController::class, 'restore']);
+        Route::post('/admin/user/{pseudo}/delete-reason', [AdminPlusController::class, 'deleteReason']);
         Route::get('/admin/suspects', [AdminPlusController::class, 'suspects']);
         Route::get('/admin/objets', [AdminPlusController::class, 'items']);
         Route::get('/admin/evenements', [AdminPlusController::class, 'adminEvents']);

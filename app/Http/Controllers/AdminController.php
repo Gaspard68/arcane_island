@@ -512,7 +512,8 @@ class AdminController extends Controller
             return response()->json(['message' => 'On ne peut pas supprimer le compte de '.$u->pseudo.'.'], 403);
         }
         $name = $u->pseudo;
-        $this->disconnect($u, 'Ton compte a été supprimé par un admin.');
+        AdminPlusController::rememberDeleted($u, $me); // 2.216 : « Compte supprimé » (et la raison) s'il essaie de se reconnecter
+        $this->disconnect($u, (string) AdminPlusController::deletedMessage($name));
         $u->delete(); // partie, amis, objets en vente, etc. sont effacés avec lui
 
         return response()->json(['ok' => true, 'pseudo' => $name]);

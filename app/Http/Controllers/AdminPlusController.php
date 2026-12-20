@@ -27,6 +27,9 @@ class AdminPlusController extends Controller
 
     public const EFFECTS = ['xp2', 'or2', 'dores', 'etoiles', 'feux'];
 
+    /** 2.216 : sur une île choisie (ou « * » : toutes) : invasion, boss géant, monstres dorés */
+    public const EXTRAS = ['inv', 'boss', 'dores'];
+
     /* ------------------------------------------------------------ geler */
 
     public function freeze(Request $request, string $pseudo): JsonResponse
@@ -121,6 +124,7 @@ class AdminPlusController extends Controller
         $frozen = $u->frozen_until && $u->frozen_until->isFuture();
 
         return [
+            'delete_reason' => $u->delete_reason,
             'chat' => $chat->concat($guild)->sortByDesc('at')->values()->take(80)->values(),
             'notes' => DB::table('admin_notes')->where('user_id', $u->id)->orderByDesc('id')->get(['id', 'author', 'text', 'created_at']),
             'warnings' => DB::table('player_warnings')->where('user_id', $u->id)->orderBy('id')->get(['id', 'n', 'reason', 'by', 'seen_at', 'created_at']),
@@ -305,7 +309,7 @@ class AdminPlusController extends Controller
         if (! $w && ! $admin) {
             return null;
         }
-        $r = ['id' => $e->id, 'name' => $e->name, 'message' => $e->message, 'effects' => array_values(array_filter(explode(',', $e->effects))), 'gift' => (int) $e->gift,
+        $r = ['id' => $e->id, 'name' => $e->name, 'message' => $e->message, 'effects' => array_values(array_filter(explode(',', $e->effects))), 'extras' => json_decode($e->extras ?? '[]', true), 'gift' => (int) $e->gift,
             'start' => $w[0] ?? null, 'end' => $w[1] ?? null, 'official' => ! $e->once_at];
         if ($admin) {
             $r += ['duration_min' => (int) $e->duration_min, 'days' => $e->days, 'hour' => (int) $e->hour, 'minute' => (int) $e->minute, 'once_at' => $e->once_at ? (int) $e->once_at : null, 'created_by' => $e->created_by];
@@ -347,16 +351,22 @@ class AdminPlusController extends Controller
             'days.*' => ['integer', 'min:0', 'max:6'],
             'hour' => ['required_if:official,true', 'nullable', 'integer', 'min:0', 'max:23'],
             'minute' => ['nullable', 'integer', 'min:0', 'max:59'],
+            'extras' => ['nullable', 'array', 'max:10'],
+            'extras.*.k' => ['required', 'string', 'in:'.implode(',', self::EXTRAS)],
+            'extras.*.w' => ['required', 'string', 'max:40', 'regex:/^(\*|[a-z0-9_]+)$/'],
+            'extras.*.m' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9_]*$/'],
+            'extras.*.n' => ['nullable', 'integer', 'min:1', 'max:30'],
         ]);
+        $extras = array_map(fn ($x) => ['k' => $x['k'], 'w' => $x['w'], 'm' => (string) ($x['m'] ?? ''), 'n' => (int) ($x['n'] ?? 8)], $data['extras'] ?? []);
         if ($data['official'] && empty($data['days'])) {
             return response()->json(['message' => 'Choisis au moins un jour.'], 422);
         }
-        if (! $data['effects'] && ! ($data['gift'] ?? 0) && ! trim((string) ($data['message'] ?? ''))) {
+        if (! $data['effects'] && ! $extras && ! ($data['gift'] ?? 0) && ! trim((string) ($data['message'] ?? ''))) {
             return response()->json(['message' => 'Mets au moins quelque chose dedans (un message, un bonus ou un cadeau).'], 422);
         }
         $id = DB::table('scheduled_events')->insertGetId([
             'name' => trim($data['name']), 'message' => trim((string) ($data['message'] ?? '')) ?: null,
-            'effects' => implode(',', array_values(array_unique($data['effects']))), 'gift' => (int) ($data['gift'] ?? 0), 'duration_min' => (int) $data['duration_min'],
+            'effects' => implode(',', array_values(array_unique($data['effects']))), 'extras' => json_encode($extras), 'gift' => (int) ($data['gift'] ?? 0), 'duration_min' => (int) $data['duration_min'],
             'once_at' => $data['official'] ? null : (int) $data['once_at'],
             'days' => $data['official'] ? implode(',', array_values(array_unique($data['days']))) : null,
             'hour' => $data['official'] ? (int) $data['hour'] : 0, 'minute' => $data['official'] ? (int) ($data['minute'] ?? 0) : 0,
@@ -398,6 +408,45 @@ class AdminPlusController extends Controller
         }
 
         return response()->json(['ok' => true, 'gift' => (int) $e->gift]);
+    }
+
+    /* ------------------------------------------------------------ compte supprimé */
+
+    /** 2.216 : la raison de la suppression, écrite dans la fiche Infos avant de supprimer le compte (vide : pas de raison). */
+    public function deleteReason(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:300']]);
+        $u = $this->target($me, $pseudo);
+        if ($u instanceof JsonResponse) {
+            return $u;
+        }
+        $u->forceFill(['delete_reason' => trim((string) ($data['reason'] ?? '')) ?: null])->save();
+
+        return response()->json(['ok' => true, 'delete_reason' => $u->delete_reason]);
+    }
+
+    /** Appelé juste avant de supprimer un compte : on garde son pseudo et la raison, pour le dire s'il essaie de revenir. */
+    public static function rememberDeleted(User $u, User $by): void
+    {
+        DB::table('deleted_accounts')->where('pseudo_lower', mb_strtolower($u->pseudo))->delete();
+        DB::table('deleted_accounts')->insert(['pseudo' => $u->pseudo, 'pseudo_lower' => mb_strtolower($u->pseudo), 'reason' => $u->delete_reason, 'by' => $by->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Le message « Compte supprimé » (avec la raison s'il y en a une), ou null si ce pseudo n'est pas un compte supprimé. */
+    public static function deletedMessage(string $pseudo): ?string
+    {
+        $d = DB::table('deleted_accounts')->where('pseudo_lower', mb_strtolower($pseudo))->orderByDesc('id')->first();
+
+        return $d ? 'Compte supprimé.'.($d->reason ? ' Raison : '.$d->reason : '') : null;
+    }
+
+    /** Au démarrage, quand la connexion enregistrée ne marche plus : ce compte a-t-il été supprimé ? */
+    public function deletedCheck(string $pseudo): JsonResponse
+    {
+        $msg = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->exists() ? null : self::deletedMessage($pseudo);
+
+        return response()->json(['deleted' => (bool) $msg, 'message' => $msg]);
     }
 
     /* ------------------------------------------------------------ outils */

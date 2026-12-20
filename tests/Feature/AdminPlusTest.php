@@ -225,4 +225,53 @@ class AdminPlusTest extends TestCase
         $this->as($g)->postJson('/api/admin/evenements/'.$ev['id'].'/delete')->assertOk();
         $this->assertSame(0, DB::table('event_claims')->count());
     }
+
+    public function test_evenement_sur_une_ile(): void
+    {
+        $g = $this->player('Gaspard');
+        $now = now()->getTimestampMs();
+        $extras = [['k' => 'inv', 'w' => 'hub_desert', 'm' => 'loup', 'n' => 12], ['k' => 'boss', 'w' => 'hub_glace'], ['k' => 'dores', 'w' => '*']];
+        $this->as($g)->postJson('/api/admin/evenements', ['name' => 'Mauvaise île', 'effects' => [], 'extras' => [['k' => 'inv', 'w' => 'Île !']], 'duration_min' => 5, 'official' => false, 'once_at' => $now])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/evenements', ['name' => 'Mauvais type', 'effects' => [], 'extras' => [['k' => 'pluie', 'w' => 'hub_desert']], 'duration_min' => 5, 'official' => false, 'once_at' => $now])->assertStatus(422);
+        $ev = $this->as($g)->postJson('/api/admin/evenements', ['name' => 'Attaque', 'effects' => [], 'extras' => $extras, 'duration_min' => 30, 'official' => false, 'once_at' => $now])->assertCreated()->json('event');
+        $this->assertSame([['k' => 'inv', 'w' => 'hub_desert', 'm' => 'loup', 'n' => 12], ['k' => 'boss', 'w' => 'hub_glace', 'm' => '', 'n' => 8], ['k' => 'dores', 'w' => '*', 'm' => '', 'n' => 8]], $ev['extras']);
+        DB::table('scheduled_events')->insert(['name' => 'Ancien', 'effects' => 'feux', 'duration_min' => 60, 'once_at' => $now, 'hour' => 0, 'minute' => 0, 'created_by' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+        $list = collect($this->flushHeaders()->getJson('/api/evenements')->assertOk()->json('events'));
+        $this->assertSame('hub_desert', $list->firstWhere('name', 'Attaque')['extras'][0]['w']);
+        $this->assertSame([], $list->firstWhere('name', 'Ancien')['extras']);
+    }
+
+    public function test_compte_supprime(): void
+    {
+        $g = $this->player('Gaspard');
+        $this->player('Tricheur');
+        $this->player('Sanslaraison');
+        $this->player('Modo');
+        User::where('pseudo', 'Modo')->update(['is_admin' => true]);
+
+        $this->as($g)->postJson('/api/admin/user/Modo/delete-reason', ['reason' => 'x'])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Tricheur/delete-reason', ['reason' => '  Triche avec un logiciel  '])->assertOk()->assertJsonPath('delete_reason', 'Triche avec un logiciel');
+        $this->as($g)->getJson('/api/admin/user/Tricheur')->assertOk()->assertJsonPath('user.delete_reason', 'Triche avec un logiciel');
+        $this->as($g)->postJson('/api/admin/user/Sanslaraison/delete-reason', ['reason' => 'tmp'])->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Sanslaraison/delete-reason', ['reason' => ''])->assertOk()->assertJsonPath('delete_reason', null);
+
+        $this->as($g)->postJson('/api/admin/user/Tricheur/delete')->assertOk();
+        $this->as($g)->postJson('/api/admin/user/Sanslaraison/delete')->assertOk();
+
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'tricheur', 'password' => 'nimporte'])->assertStatus(403)
+            ->assertJsonPath('deleted', true)->assertJsonPath('message', 'Compte supprimé. Raison : Triche avec un logiciel');
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Sanslaraison', 'password' => 'secret1'])->assertStatus(403)->assertJsonPath('message', 'Compte supprimé.');
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Personne', 'password' => 'secret1'])->assertStatus(422);
+        $this->getJson('/api/compte-supprime/Tricheur')->assertOk()->assertJsonPath('deleted', true)->assertJsonPath('message', 'Compte supprimé. Raison : Triche avec un logiciel');
+        $this->getJson('/api/compte-supprime/Personne')->assertOk()->assertJsonPath('deleted', false);
+
+        // quelqu'un reprend le pseudo : c'est son compte, plus le message
+        $this->player('Tricheur');
+        $this->getJson('/api/compte-supprime/Tricheur')->assertOk()->assertJsonPath('deleted', false);
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Tricheur', 'password' => 'secret1'])->assertOk();
+        $this->assertSame(1, DB::table('deleted_accounts')->where('pseudo_lower', 'tricheur')->count());
+        $this->as($g)->postJson('/api/admin/user/Tricheur/delete')->assertOk();
+        $this->assertSame(1, DB::table('deleted_accounts')->where('pseudo_lower', 'tricheur')->count());
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Tricheur', 'password' => 'secret1'])->assertStatus(403)->assertJsonPath('message', 'Compte supprimé.');
+    }
 }
