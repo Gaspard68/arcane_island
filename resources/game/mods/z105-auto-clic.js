@@ -64,6 +64,19 @@
   const ABOVE = ['#prompt', '#b102Up', '#fishBar', '.card.pe']; /* .card.pe : seulement les cartes de mini-jeu posées en bas (position fixe), pas la barre d’armes ni le tuto */
   function place() {
     if (!el || el.style.display === 'none') return;
+    /* 2.227 : téléphone et tablette : juste sous l’heure du jeu (aligné sur son bord droit) */
+    const ck = IS_TOUCH && document.getElementById('clock'), cr = ck ? ck.getBoundingClientRect() : null;
+    if (cr && cr.height) {
+      if (el.parentNode !== document.body) document.body.appendChild(el);
+      /* un bouton rond déjà posé sous l’heure (roue des emotes…) : l’auto-clic se met juste à sa gauche */
+      let rt = Math.max(4, Math.round(innerWidth - cr.right));
+      const top0 = cr.bottom + 6, h0 = el.offsetHeight || 30;
+      ['confortWheel'].forEach(id => { const w = document.getElementById(id); if (!w) return; const r = w.getBoundingClientRect(); if (r.height && r.top < top0 + h0 && r.bottom > top0 && r.right > innerWidth - rt - 20) rt = Math.max(rt, Math.round(innerWidth - r.left + 6)); });
+      const st = {top: Math.round(top0) + 'px', right: rt + 'px', left: 'auto', bottom: 'auto', transform: 'none', fontSize: '11px', padding: '3px 9px', maxWidth: 'calc(100vw - 8px)'};
+      for (const k in st) if (el.style[k] !== st[k]) el.style[k] = st[k];
+      return;
+    }
+    if (el.style.top && el.style.top !== 'auto') Object.assign(el.style, {top: 'auto', right: 'auto', left: '50%', transform: 'translateX(-50%)', fontSize: '14px', padding: '5px 14px'});
     const ts = IS_TOUCH && document.getElementById('tstack'), pr = document.getElementById('prompt');
     if (ts && pr && pr.parentNode === ts) { if (el.nextSibling !== pr) ts.insertBefore(el, pr); return; } /* mobile : juste au-dessus de l’invite d’action, dans la colonne du milieu */
     if (el.parentNode !== document.body) document.body.appendChild(el);

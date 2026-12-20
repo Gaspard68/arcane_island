@@ -29,6 +29,14 @@
         '<b>Voler avec une monture</b> : sur une monture qui vole, touche F (ou le bouton Voler) ouvre la liste des îles où aller. Tape dans la <b>barre de recherche</b> en haut le nom d’une île ou d’un univers pour la trouver tout de suite.',
         'La <b>mini-carte</b> en haut montre où tu es (flèche blanche), les monstres (points rouges), les personnages (points verts), les autres joueurs (points bleus), les portails (carrés violets) et les mini-jeux cachés (étoile dorée). Touche-la pour l’ouvrir en grand : tant que la grande carte est ouverte, les monstres ne peuvent pas te toucher.'
       ]),
+      C('🗺️', 'La carte, les marques et les repères', [
+        T ? 'La <b>mini-carte</b> est le rond en haut à droite. Touche-la pour ouvrir la <b>grande carte</b> : tant qu’elle est ouverte, tu ne bouges pas et les monstres ne peuvent pas te toucher. « Fermer » la referme.' : 'La <b>mini-carte</b> est le rond en haut à droite. Clique dessus pour ouvrir la <b>grande carte</b> : tant qu’elle est ouverte, tu ne bouges pas et les monstres ne peuvent pas te toucher. « Fermer » la referme.',
+        '<b>Ce que veut dire chaque marque</b> : la <b>flèche blanche</b>, c’est toi (elle pointe là où tu regardes) · <b>points rouges</b> : monstres (un gros point rouge avec son nom = un boss) · <b>points verts</b> : personnages (PNJ) · <b>points bleus</b> : les autres joueurs (cachés dans l’arène) · <b>carrés violets</b> : portails, avec le nom du monde où ils mènent.',
+        'Sur la grande carte, en plus : <b>rectangles orange</b> = maisons · <b>formes grises</b> = bâtiments et constructions · <b>petits points vert foncé</b> = arbres (bois) · <b>petits points gris</b> = rochers (pierre) · <b>losanges de couleur</b> = filons de minerai (de la couleur du minerai).',
+        '<b>Marques spéciales</b> : <b>étoile jaune</b> qui clignote = mini-jeu caché (elle devient verte quand tu l’as fait) · <b>cercle rouge en pointillés</b> = tornade (zone dangereuse) · <b>🔭</b> = point de vue · <b>🌋</b> = volcan sous-marin trouvé · <b>🌀</b> = trou de ver ouvert · <b>📍</b> = tes repères. Le bouton <b>❔ Légende</b> de la grande carte rappelle tout ça.',
+        'Sur les îles de monstres, la carte est couverte de <b>brouillard</b> sombre : il part là où tu passes. Monte sur le <b>point de vue 🔭</b> de l’île pour enlever tout le brouillard d’un coup.',
+        '<b>Poser un repère (balise) 📍</b> : ouvre la grande carte, écris un nom dans la case « Nom du repère » (ou laisse-la vide), touche <b>📍 Repère</b> puis touche l’endroit de la carte. Le repère apparaît sur la grande carte et sur la mini-carte, avec son nom. Pour l’<b>enlever</b>, touche encore 📍 Repère puis touche le repère. 20 repères au plus par île ; ils sont gardés avec ta partie.'
+      ]),
       C('🎮', 'Jouer à la manette', [
         'Sur <b>ordinateur</b>, tu peux jouer avec une manette <b>Xbox</b>, <b>PlayStation</b> ou une autre manette compatible.',
         '<b>Pour la brancher</b> : relie-la à l’ordinateur avec son câble USB, ou connecte-la en Bluetooth dans les réglages de l’ordinateur (Windows : Paramètres → Bluetooth et appareils → Ajouter un appareil ; sur la manette, maintiens le bouton d’appairage jusqu’à ce que la lumière clignote).',
@@ -168,6 +176,14 @@
         'La <b>tour des épreuves</b> (/tour), le <b>donjon des Ombres</b> (/donjon), le <b>donjon infini</b> (/infini), le labyrinthe et le temple du jour, les courses de montures (/course)…',
         'La fenêtre <b>Activités</b> (/activites) montre toutes les activités du jeu, chacune avec son explication et un bouton pour l’ouvrir.'
       ], [['Activités', '/activites'], ['Tour', '/tour'], ['Donjon', '/donjon']]),
+      C('📋', 'À quoi sert chaque fenêtre du menu', [
+        'Le bouton <b>☰ Menu</b> (en haut à droite) ouvre toutes les fenêtres du jeu. Un <b>point rouge</b> dessus veut dire qu’une notification est arrivée.',
+        '<b>Sac (I)</b> : tes armes, objets, minerais, potions et ressources ; équipe une arme, mange, vends ou trie. · <b>Quêtes (J)</b> : tes quêtes en cours et leur récompense. · <b>Écurie (B)</b> : tes montures, rangées en boîtes : choisis celle à monter, renomme, relâche, élevage, expéditions. · <b>Compagnons</b> : les animaux qui te suivent et t’aident à combattre.',
+        '<b>Toutes les activités</b> : la liste de tout ce qu’on peut faire dans le jeu, avec un bouton pour chaque activité. · <b>Défis du jour</b> : 3 petits défis qui changent chaque jour, avec une récompense. · <b>Poissons</b> : ton carnet de pêche (les poissons attrapés et ceux qui manquent).',
+        '<b>Multijoueur (P)</b> : les joueurs connectés, tes amis et les demandes d’amis, les invitations, rejoindre une session, l’arène et les échanges. · <b>📬 Courrier</b> : écrire une lettre à un joueur, lire tes lettres et récupérer les objets envoyés. · <b>🔔 Notifications</b> : tout ce que tu as reçu ces dernières 24 heures, avec un bouton pour répondre. · <b>💬 Tchat</b> : afficher ou cacher la zone des messages.',
+        '<b>Compte</b> : pseudo, mot de passe, e-mail, langue, graphismes, taille et place des boutons, mode une main, daltonien, notifications du téléphone. · <b>1re personne (V)</b> : voir par les yeux de ton personnage. · <b>Son</b> : musique et bruitages. · <b>Commandes (C)</b> : toutes les commandes à taper dans le tchat. · <b>Aide</b> : toutes les explications, avec une recherche, et ce tutoriel. · <b>Quitter</b> : enregistrer et revenir à l’écran de connexion.',
+        'Les fenêtres des activités s’ouvrent aussi avec leur commande (par exemple /prets ou /elevage) : les derniers chapitres de ce tutoriel les donnent toutes, rangées par sorte, avec à quoi elles servent et comment faire.'
+      ], [['Activités', '/activites'], ['Commandes', '/commandes'], ['Aide', '/aide']]),
       C('⚙️', 'Réglages', [
         'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
         'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
@@ -226,14 +242,14 @@
       '<b>Raison de la suppression</b> (rois, fiche Infos → 🗑️) : écris-la avant de supprimer un compte. Si le joueur essaie ensuite de se reconnecter, il voit « Compte supprimé » et la raison (sans raison écrite : seulement « Compte supprimé »).',
       'Quand tu <b>observes</b> un joueur, personne ne te voit, même pas les admins : ni sur l’île, ni sur la carte, ni dans la liste des joueurs.'
     ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes'], ['Annonce', '/annoncetous'], ['Signalements', '/signalements'], ['Suspects', '/suspects'], ['Objets', '/statsobjets'], ['Événements', '/evenementsprogrammes']]));
-    list.push(C('🧭', 'Toutes les activités', null));
+    GROUPS.forEach(([g, ico, t]) => { const ch = C(ico, t, null); ch.grp = g; list.push(ch); }); /* 2.227 : un chapitre par sorte d’activité */
     list.push(C('📚', 'Toutes les fiches de l’aide', null));
     return list;
   }
 
   /* les deux derniers chapitres sont remplis tout seuls : tout ce que les modules ajoutent y apparaît */
   /* 2.226 : chaque activité avec « comment faire » : l'explication détaillée de sa fiche d'aide (celle qui cite sa commande), sinon son résumé. Rangées par sorte. */
-  const GROUPS = [['aventure', '🧭 Aventure et exploration'], ['combat', '⚔️ Combat'], ['collection', '📚 Collections'], ['jeux', '🎲 Jeux et loisirs'], ['joueurs', '👥 Avec les autres joueurs'], ['argent', '💰 Argent et métiers'], ['', '✨ Autres']];
+  const GROUPS = [['aventure', '🧭', 'Activités : aventure et exploration'], ['combat', '⚔️', 'Activités : combat'], ['collection', '📚', 'Activités : collections'], ['jeux', '🎲', 'Activités : jeux et loisirs'], ['joueurs', '👥', 'Activités : avec les autres joueurs'], ['argent', '💰', 'Activités : argent et métiers'], ['', '✨', 'Activités : autres']];
   function howTo(cmd, cards) {
     const re = new RegExp(cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9_])');
     const hit = cards.find(c => re.test(c.b)) || cards.find(c => re.test(c.t));
@@ -242,17 +258,18 @@
     return line || '';
   }
   let TUTO_LINES = [];
-  function activities() {
+  function activities(only) {
     const rows = [], seen = new Set();
     try { TUTO_LINES = chapters().flatMap(c => c.lines || []); } catch (e) { TUTO_LINES = []; }
     try { Object.entries(ACT_INFO).forEach(([cmd, v]) => { seen.add(cmd); rows.push([v[1], v[2], cmd, v[0]]); }); } catch (e) { void e; }
     ACTIVITIES.forEach(([l, c]) => { if (!seen.has(c)) { seen.add(c); rows.push([l, '', c, '']); } });
     const cards = HELP_EXTRA.map(x => { const d = document.createElement('div'); d.innerHTML = x; const b = d.querySelector('b'), sm = d.querySelector('small'); return {b: b ? b.textContent : '', t: d.textContent, h: sm ? sm.innerHTML : ''}; });
-    let h = `<small>${rows.length} activités, rangées par sorte. Pour chacune : à quoi elle sert, comment faire, et un bouton pour l’ouvrir.</small>`;
-    GROUPS.forEach(([g, title]) => {
+    let h = '';
+    GROUPS.forEach(([g]) => {
+      if (only != null && g !== only) return;
       const R = rows.filter(r => (GROUPS.some(x => x[0] === r[3]) ? r[3] : '') === g);
-      if (!R.length) return;
-      h += `<div class="item" style="background:#efeaff;border-width:3px"><b style="font-size:17px">${title} (${R.length})</b></div>`;
+      if (!R.length) { h += `<small>${__t('Aucune activité de cette sorte pour le moment.')}</small>`; return; }
+      h += `<small>${__tt`${R.length} activités. Pour chacune : à quoi elle sert, comment faire, et un bouton pour l’ouvrir.`}</small>`;
       h += R.map(([nm, d, cmd]) => {
         const how = howTo(cmd, cards);
         return `<div class="item" style="gap:4px"><b>${esc(nm)}</b>${d ? `<small>${esc(d)}</small>` : ''}${how && how !== esc(d) ? `<small style="background:#f7f4ff;border-radius:8px;padding:4px 6px"><b>Comment faire :</b> ${how}</small>` : ''}<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><code style="font-size:11px;opacity:.7">${esc(cmd)}</code><button class="btn alt" style="padding:3px 10px;font-size:12px" data-act="cmd" data-cmd="${esc(cmd)}">Ouvrir</button></div></div>`;
@@ -274,7 +291,7 @@
     remember(ch.t);
     let h = `<div class="item" style="flex-direction:row;align-items:center;gap:12px;background:#f7f4ff;border-width:3px"><div style="font-size:40px;line-height:1">${ch.ico}</div><div style="display:flex;flex-direction:column"><small>Chapitre ${i + 1} / ${n}</small><b style="font-size:20px">${esc(ch.t)}</b></div></div>`;
     if (ch.lines) h += ch.lines.map(x => `<div class="item"><small style="font-size:15px;line-height:1.5">${x}</small></div>`).join('');
-    else h += i === n - 1 ? helpCards() : activities();
+    else h += i === n - 1 ? helpCards() : activities(ch.grp);
     if (ch.go.length) h += `<div class="row" style="gap:6px;flex-wrap:wrap"><small style="align-self:center">Essayer :</small>${ch.go.map(([l, c]) => `<button class="btn green" data-act="cmd" data-cmd="${esc(c)}">${esc(l)}</button>`).join('')}</div>`;
     h += `<div class="row" style="gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px"><button class="btn alt" data-act="b103_go" data-id="${i - 1}" ${i === 0 ? 'disabled' : ''}>◀ Précédent</button><button class="btn alt" data-act="b103_go" data-id="-1">📖 Sommaire</button>${i < n - 1 ? `<button class="btn green" data-act="b103_go" data-id="${i + 1}">Suivant ▶</button>` : '<button class="btn green" data-act="b103_go" data-id="-1">✓ Terminé</button>'}</div>`;
     return h;

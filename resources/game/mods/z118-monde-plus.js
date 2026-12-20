@@ -63,6 +63,18 @@
     const bar = document.createElement('div'); bar.id = 'm118bar'; bar.className = 'row'; bar.style.cssText = 'gap:6px;align-items:center;flex-wrap:wrap';
     bar.innerHTML = `<input id="m118n" maxlength="18" placeholder="${__t('Nom du repère')}" aria-label="${__t('Nom du repère')}" style="height:34px;width:130px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn alt" id="m118b" type="button">${__t('📍 Repère')}</button>`;
     head.insertBefore(bar, document.getElementById('bigMapX'));
+    /* 2.227 : « ❔ Légende » : ce que veut dire chaque marque de la carte */
+    const lg = document.createElement('button'); lg.className = 'btn alt'; lg.type = 'button'; lg.id = 'm118lg'; lg.textContent = __t('❔ Légende'); bar.appendChild(lg);
+    const box = document.createElement('div'); box.id = 'm118leg'; box.className = 'card'; box.style.cssText = 'display:none;font-size:13px;line-height:1.6;padding:8px 10px;margin-top:6px;max-height:60vh;overflow:auto;min-width:230px';
+    box.innerHTML = [
+      ['▲', '#fff', __t('Toi (la pointe montre où tu regardes)')], ['●', '#ff3b4e', __t('Monstre (gros point avec son nom : boss)')], ['●', '#3ccf78', __t('Personnage (PNJ)')], ['●', '#3a8dff', __t('Autre joueur')],
+      ['■', '#a99bff', __t('Portail (avec le nom du monde)')], ['■', '#ff9a3d', __t('Maison')], ['■', '#a9aec2', __t('Bâtiment, construction')], ['●', '#2f8a3a', __t('Arbre (bois)')], ['●', '#8a8a96', __t('Rocher (pierre)')],
+      ['◆', '#ffd84a', __t('Filon de minerai (de sa couleur)')], ['★', '#ffe27a', __t('Mini-jeu caché (vert : déjà fait)')], ['◌', '#ff4d5e', __t('Tornade : zone dangereuse')],
+      ['🔭', '', __t('Point de vue : enlève le brouillard')], ['🌋', '', __t('Volcan sous-marin')], ['🌀', '', __t('Trou de ver')], ['📍', '', __t('Ton repère')]
+    ].map(([ic, col, t]) => `<div><b style="display:inline-block;width:24px;text-align:center;${col ? `color:${col};-webkit-text-stroke:1px #1d2340` : ''}">${ic}</b> ${esc(t)}</div>`).join('');
+    document.getElementById('bigMapC').insertAdjacentElement('afterend', box);
+    lg.addEventListener('click', e => { e.stopPropagation(); const on = box.style.display === 'none'; box.style.display = on ? '' : 'none'; lg.classList.toggle('alt', !on); });
+    box.addEventListener('click', e => e.stopPropagation());
     const btn = bar.querySelector('#m118b');
     btn.addEventListener('click', e => { e.stopPropagation(); V.mark = !V.mark; btn.classList.toggle('alt', !V.mark); btn.textContent = V.mark ? __t('📍 Touche la carte…') : __t('📍 Repère'); });
     bar.addEventListener('click', e => e.stopPropagation());
