@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=7743bebb74"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d8126300e8"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -42869,7 +42869,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Le <b>mode daltonien</b> (Compte) change maintenant <b>toutes les couleurs de l’écran</b>. Choisis Deutéranopie, Protanopie, Tritanopie ou Achromatopsie (noir et blanc bien contrasté), puis règle la <b>force</b> avec la barre.'),
         __t('Le <b>Sac</b> se trie au choix (en haut du Sac ou dans Compte) : aucun tri, par type, par prix, par nom ou par dégâts.'),
         __t('Pendant les voyages et les changements d’île, une <b>astuce</b> s’affiche en bas de l’écran. /astuce en montre une quand tu veux.'),
-        __t('<b>Place des boutons</b> (Compte → 📐 Place des boutons, ou /placeboutons) : une fenêtre d’essai s’ouvre. Fais glisser chaque bouton (attaque, saut, joystick, carte, menu…) où tu veux. Touche <b>Fermer</b> : le jeu demande si tu veux <b>enregistrer</b> ou non. <b>↺ Affichage de base</b> remet tout comme avant. Les places sont gardées sur ton compte : sur un autre téléphone ou une tablette, tu les retrouves, adaptées à la taille de l’écran (verticale et horizontale sont réglées à part, l’ordinateur aussi).'),
+        __t('<b>Place des boutons</b> (Compte → 📐 Place des boutons, ou /placeboutons) : une fenêtre d’essai s’ouvre. Fais glisser chaque bouton (attaque, saut, joystick, carte, menu…) où tu veux. Touche <b>Fermer</b> : le jeu demande si tu veux <b>enregistrer</b> ou non. <b>↺ Affichage de base</b> remet les boutons de cet écran à leur place, <b>↺ Tout (tous les écrans)</b> remet aussi ceux du téléphone couché, de la tablette et de l’ordinateur. Un bouton ne peut pas en cacher un autre (ni le Menu) : si tu le lâches dessus, il se met juste à côté. Sans ouvrir la fenêtre d’essai : Compte → <b>↺ Remettre les boutons à leur place</b> (ou /boutonsbase). Les places sont gardées sur ton compte : sur un autre téléphone ou une tablette, tu les retrouves, adaptées à la taille de l’écran (verticale et horizontale sont réglées à part, l’ordinateur aussi).'),
         __t('<b>Mode une main</b> (Compte, ou /unemain droite, /unemain gauche, /unemain non) : sur téléphone et tablette, le joystick va en bas du côté choisi et tous les boutons juste au-dessus, pour jouer avec un seul pouce. Main gauche ou main droite ; il remplace le mode gaucher.'),
         __t('<b>Le jeu comme une appli</b> (/appli ou Compte → 📲 Écran d’accueil) : ajoute Arcane Island sur l’écran d’accueil. Il s’ouvre en plein écran avec sa propre icône. Sans réseau, un écran d’attente montre des images de ta dernière partie et le jeu se lance tout seul quand la connexion revient (ou joue en invité sans connexion).'),
         __t('Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : comment la brancher et à quoi sert chaque bouton, tout est dans le chapitre « Jouer à la manette » (et /manette).'),
@@ -45144,12 +45144,43 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const dx = (tx - (r.left + hw)) / (sc || 1), dy = (ty - (r.top + hh)) / (sc || 1);
     el.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
   }
+  /* 2.217 : un bouton déplacé ne peut pas en cacher un autre (ni le Menu) : on le pousse à la place libre la plus proche */
+  const MARGIN = 4;
+  function otherRects(id) {
+    const me = $id(id), out = [];
+    for (const [oid] of PIECES) {
+      if (oid === id) continue; const el = $id(oid);
+      if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
+      const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
+    }
+    return out;
+  }
+  const hits = (a, list) => list.some(b => a.left < b.right + MARGIN && a.right > b.left - MARGIN && a.top < b.bottom + MARGIN && a.bottom > b.top - MARGIN);
+  /* la place libre la plus proche (en fraction d'écran), ou null si la place actuelle est déjà libre */
+  function freePos(id) {
+    const el = $id(id); if (!vis(el)) return null;
+    const r = el.getBoundingClientRect(), others = otherRects(id);
+    if (!hits(r, others)) return null;
+    const w = r.width, h = r.height, cx = r.left + w / 2, cy = r.top + h / 2;
+    for (let d = 8; d < Math.max(innerWidth, innerHeight); d += 8) {
+      const steps = Math.max(8, Math.round(d / 6));
+      for (let i = 0; i < steps; i++) {
+        const a = i / steps * Math.PI * 2, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+        if (x - w / 2 < 0 || y - h / 2 < 0 || x + w / 2 > innerWidth || y + h / 2 > innerHeight) continue;
+        const c = {left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2};
+        if (!hits(c, others)) return {x: +(x / innerWidth).toFixed(4), y: +(y / innerHeight).toFixed(4)};
+      }
+    }
+    return null;
+  }
   let applied = new Set();
   function applyLay() {
     const L = curLayout();
     applied.forEach(id => { if (!L[id]) { const el = $id(id); if (el) el.style.translate = ''; } });
     applied = new Set(Object.keys(L));
     applied.forEach(id => placeOne(id, L[id]));
+    /* autre taille d'écran : si un bouton en cache un autre, on le décale (sans changer ce qui est enregistré) */
+    if (!EDIT) applied.forEach(id => { const f = freePos(id); if (f) placeOne(id, f); });
   }
   window.lay95apply = applyLay;
   addEventListener('resize', () => setTimeout(applyLay, 150));
@@ -45181,9 +45212,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const before = JSON.parse(JSON.stringify(LAY()));
     EDIT = {draft: JSON.parse(JSON.stringify(before)), before, changed: false};
     ov = document.createElement('div'); ov.id = 'lay95';
-    ov.innerHTML = `<div id="lay95bar"><b>📐 ${__t('Fais glisser les boutons')}</b><button class="btn alt" id="lay95reset">↺ ${__t('Affichage de base')}</button><button class="btn" id="lay95close">${__t('Fermer')}</button></div>`;
+    ov.innerHTML = `<div id="lay95bar"><b>📐 ${__t('Fais glisser les boutons')}</b><button class="btn alt" id="lay95reset">↺ ${__t('Affichage de base')}</button><button class="btn alt" id="lay95resetAll">↺ ${__t('Tout (tous les écrans)')}</button><button class="btn" id="lay95close">${__t('Fermer')}</button></div>`;
     document.body.appendChild(ov);
     $id('lay95reset').onclick = () => { EDIT.draft[layKey()] = {}; EDIT.changed = true; applyLay(); setTimeout(drawHandles, 30); toast(__t('↺ Affichage de base (pas encore enregistré)'), '#c9bfff'); };
+    $id('lay95resetAll').onclick = () => { EDIT.draft = {}; EDIT.changed = true; applyLay(); setTimeout(drawHandles, 30); toast(__t('↺ Tous les boutons à leur place de base, sur tous les écrans (pas encore enregistré)'), '#c9bfff'); };
     $id('lay95close').onclick = askClose;
     applyLay(); drawHandles();
   }
@@ -45210,7 +45242,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       placeOne(id, pos);
       const r = $id(id).getBoundingClientRect(); h.style.left = r.left + 'px'; h.style.top = r.top + 'px';
     };
-    const up = () => { h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setTimeout(drawHandles, 30); };
+    const up = () => {
+      const k = layKey(), f = EDIT && EDIT.draft[k] && EDIT.draft[k][id] ? freePos(id) : null;
+      if (f) { EDIT.draft[k][id] = f; placeOne(id, f); toast(__t('↔️ Mis juste à côté : un bouton ne peut pas en cacher un autre'), '#c9bfff'); }
+      h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setTimeout(drawHandles, 30); };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   }
   function askClose() {
@@ -45234,6 +45269,16 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   addEventListener('keydown', e => { if (EDIT && e.key === 'Escape') { e.stopPropagation(); askClose(); } }, true);
   addEventListener('resize', () => { if (EDIT) setTimeout(() => { applyLay(); drawHandles(); }, 200); });
   CMDS['/placeboutons'] = () => openEditor();
+  /* 2.217 : tout remettre comme au début, sans passer par la fenêtre d'essai */
+  function resetAll() {
+    if (!S) return;
+    S.lay95 = {}; persist(); applyLay();
+    try { setOne('', true); } catch (e) { void e; }
+    try { touchLayout(); } catch (e) { void e; }
+    toast(__t('↺ Tous les boutons sont revenus à leur place de base'), '#7ee081');
+    if (panelOpen) renderPanel();
+  }
+  CMDS['/boutonsbase'] = () => { if (confirm(__t('Remettre tous les boutons à leur place de base, sur tous les écrans ? (Le mode une main est aussi arrêté.)'))) resetAll(); };
 
   /* =========================== 97 : mode une main =========================== */
   let ONE = lsGet('one97', ''); if (ONE !== 'd' && ONE !== 'g') ONE = '';
@@ -45381,7 +45426,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   const accHtml = () => {
     const touch = document.body.classList.contains('touch');
     return `<div class="item" id="z123_acc"><b>📱 ${__t('Boutons et appli')}</b>`
-      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><button class="btn violet" data-act="cmd" data-cmd="/placeboutons">📐 ${__t('Place des boutons')}</button><button class="btn alt" data-act="cmd" data-cmd="/appli">📲 ${__t('Écran d’accueil')}</button></div>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><button class="btn violet" data-act="cmd" data-cmd="/placeboutons">📐 ${__t('Place des boutons')}</button><button class="btn alt" data-act="cmd" data-cmd="/boutonsbase">↺ ${__t('Remettre les boutons à leur place')}</button><button class="btn alt" data-act="cmd" data-cmd="/appli">📲 ${__t('Écran d’accueil')}</button></div>`
       + `<small>${__t('Place des boutons : une fenêtre d’essai s’ouvre, fais glisser les boutons où tu veux puis touche Fermer pour enregistrer (ou non). « Affichage de base » remet tout comme avant.')}</small>`
       + `<small><b>${__t('Mode une main')}</b>${touch ? '' : ' ' + __t('(sur téléphone et tablette)')}</small><div class="row" style="flex-wrap:wrap;gap:6px">`
       + [['', __t('Non')], ['d', __t('✋ Main droite')], ['g', __t('🤚 Main gauche')]].map(([k, n]) => `<button class="btn ${ONE === k ? 'green' : 'alt'}" data-act="one97" data-k="${k}" aria-pressed="${ONE === k}">${n}</button>`).join('')
@@ -45405,8 +45450,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   });
 
   ACT_INFO['/placeboutons'] = ['jeux', __t('📐 Place des boutons'), __t('Déplace les boutons de l’écran où tu veux.')];
-  HELP_EXTRA.push(`<div class="item"><b>📱 ${__t('Boutons et appli')}</b><small>${__t('Compte → Place des boutons (/placeboutons) : fais glisser les boutons, puis Fermer pour enregistrer. Mode une main (/unemain droite ou gauche) : joystick et boutons du même côté. /appli : mettre le jeu sur l’écran d’accueil.')}</small></div>`);
-  CMD_EXTRA.push([__t('Place des boutons'), '/placeboutons', false], [__t('Mode une main (droite / gauche / non)'), '/unemain droite', false], [__t('Le jeu sur l’écran d’accueil'), '/appli', false]);
+  HELP_EXTRA.push(`<div class="item"><b>📱 ${__t('Boutons et appli')}</b><small>${__t('Compte → Place des boutons (/placeboutons) : fais glisser les boutons, puis Fermer pour enregistrer. Un bouton ne peut pas en cacher un autre. /boutonsbase remet tous les boutons à leur place de base. Mode une main (/unemain droite ou gauche) : joystick et boutons du même côté. /appli : mettre le jeu sur l’écran d’accueil.')}</small></div>`);
+  CMD_EXTRA.push([__t('Place des boutons'), '/placeboutons', false], [__t('Remettre les boutons à leur place'), '/boutonsbase', false], [__t('Mode une main (droite / gauche / non)'), '/unemain droite', false], [__t('Le jeu sur l’écran d’accueil'), '/appli', false]);
   window.m123 = {openEditor, finish, applyLay, setOne, showOffline, hideOffline, takeShot, probe};
 })();
 
@@ -46010,6 +46055,32 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 
   if (typeof CMD_EXTRA !== 'undefined') CMD_EXTRA.push([__t('Invasion sur cette île (admins, chez toi)'), '/invasionici', true], [__t('Boss géant sur cette île (admins, chez toi)'), '/bossgeantici', true]);
   if (typeof HELP_EXTRA !== 'undefined') HELP_EXTRA.push(`<div class="item"><b>🏝️ ${__t('Événements sur une île')}</b><small>${__t('Pendant un événement des admins (/evenements), une île peut être envahie par des monstres, recevoir un boss géant ou avoir plus de monstres dorés. Va sur cette île : un bandeau en haut montre le temps qui reste. Le boss géant vaincu donne 10 000 $ et 3 potions.')}</small></div>`);
+})();
+
+</script>
+<script id="mod-z127-ecran-petit">
+/* =========================================================
+   2.217 : corrections d'affichage sur les petits écrans (téléphone debout et couché)
+   - quand une fenêtre est ouverte, les petits bandeaux du jeu (« 🔥 Brûlant ! », invasion, boss…) ne passent plus devant ;
+   - les grilles et les boutons des fenêtres ne dépassent plus à droite (texte qui revient à la ligne) ;
+   - les champs (date, listes) tiennent dans la fenêtre ; le calendrier de connexion tient sur 7 colonnes.
+   ========================================================= */
+(function () {
+  const css = document.createElement('style'); css.id = 'z127_css';
+  /* le navigateur réécrit les styles avec une espace (« position: fixed ») : on accepte les deux façons */
+  const chip = ['position:fixed', 'position: fixed'].flatMap(f => ['pointer-events:none', 'pointer-events: none'].map(pe => `html.pnlOpen body > div[style*="${f}"][style*="${pe}"]:not([style*="inset:0"]):not([style*="inset: 0"]):not(#tip92)`)).join(',');
+  css.textContent = chip + '{visibility:hidden!important}'
+    + '#panelBody .bgrid > *{min-width:0}'
+    + '#panelBody .btn{max-width:100%;overflow-wrap:break-word;white-space:normal}'
+    + '#panelBody .item{min-width:0;overflow-wrap:break-word}'
+    + '#panelBody input,#panelBody select,#panelBody textarea{max-width:100%;min-width:0;box-sizing:border-box}'
+    + '#panelBody .bgrid[style*="repeat(7"]{grid-template-columns:repeat(7,minmax(0,1fr))!important}'
+    + '@media (max-width:420px){#panelBody .bgrid[style*="repeat(7"]{gap:3px!important}#panelBody .bgrid[style*="repeat(7"] > *{font-size:10px;padding:2px!important}}';
+  document.head.appendChild(css);
+  const wrap = document.getElementById('panelWrap');
+  const sync = () => { if (wrap) document.documentElement.classList.toggle('pnlOpen', wrap.style.display === 'flex'); };
+  if (wrap && typeof MutationObserver !== 'undefined') new MutationObserver(sync).observe(wrap, {attributes: true, attributeFilter: ['style']});
+  sync();
 })();
 
 </script>

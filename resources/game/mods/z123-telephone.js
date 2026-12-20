@@ -34,12 +34,43 @@
     const dx = (tx - (r.left + hw)) / (sc || 1), dy = (ty - (r.top + hh)) / (sc || 1);
     el.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
   }
+  /* 2.217 : un bouton déplacé ne peut pas en cacher un autre (ni le Menu) : on le pousse à la place libre la plus proche */
+  const MARGIN = 4;
+  function otherRects(id) {
+    const me = $id(id), out = [];
+    for (const [oid] of PIECES) {
+      if (oid === id) continue; const el = $id(oid);
+      if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
+      const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
+    }
+    return out;
+  }
+  const hits = (a, list) => list.some(b => a.left < b.right + MARGIN && a.right > b.left - MARGIN && a.top < b.bottom + MARGIN && a.bottom > b.top - MARGIN);
+  /* la place libre la plus proche (en fraction d'écran), ou null si la place actuelle est déjà libre */
+  function freePos(id) {
+    const el = $id(id); if (!vis(el)) return null;
+    const r = el.getBoundingClientRect(), others = otherRects(id);
+    if (!hits(r, others)) return null;
+    const w = r.width, h = r.height, cx = r.left + w / 2, cy = r.top + h / 2;
+    for (let d = 8; d < Math.max(innerWidth, innerHeight); d += 8) {
+      const steps = Math.max(8, Math.round(d / 6));
+      for (let i = 0; i < steps; i++) {
+        const a = i / steps * Math.PI * 2, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+        if (x - w / 2 < 0 || y - h / 2 < 0 || x + w / 2 > innerWidth || y + h / 2 > innerHeight) continue;
+        const c = {left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2};
+        if (!hits(c, others)) return {x: +(x / innerWidth).toFixed(4), y: +(y / innerHeight).toFixed(4)};
+      }
+    }
+    return null;
+  }
   let applied = new Set();
   function applyLay() {
     const L = curLayout();
     applied.forEach(id => { if (!L[id]) { const el = $id(id); if (el) el.style.translate = ''; } });
     applied = new Set(Object.keys(L));
     applied.forEach(id => placeOne(id, L[id]));
+    /* autre taille d'écran : si un bouton en cache un autre, on le décale (sans changer ce qui est enregistré) */
+    if (!EDIT) applied.forEach(id => { const f = freePos(id); if (f) placeOne(id, f); });
   }
   window.lay95apply = applyLay;
   addEventListener('resize', () => setTimeout(applyLay, 150));
@@ -71,9 +102,10 @@
     const before = JSON.parse(JSON.stringify(LAY()));
     EDIT = {draft: JSON.parse(JSON.stringify(before)), before, changed: false};
     ov = document.createElement('div'); ov.id = 'lay95';
-    ov.innerHTML = `<div id="lay95bar"><b>📐 ${__t('Fais glisser les boutons')}</b><button class="btn alt" id="lay95reset">↺ ${__t('Affichage de base')}</button><button class="btn" id="lay95close">${__t('Fermer')}</button></div>`;
+    ov.innerHTML = `<div id="lay95bar"><b>📐 ${__t('Fais glisser les boutons')}</b><button class="btn alt" id="lay95reset">↺ ${__t('Affichage de base')}</button><button class="btn alt" id="lay95resetAll">↺ ${__t('Tout (tous les écrans)')}</button><button class="btn" id="lay95close">${__t('Fermer')}</button></div>`;
     document.body.appendChild(ov);
     $id('lay95reset').onclick = () => { EDIT.draft[layKey()] = {}; EDIT.changed = true; applyLay(); setTimeout(drawHandles, 30); toast(__t('↺ Affichage de base (pas encore enregistré)'), '#c9bfff'); };
+    $id('lay95resetAll').onclick = () => { EDIT.draft = {}; EDIT.changed = true; applyLay(); setTimeout(drawHandles, 30); toast(__t('↺ Tous les boutons à leur place de base, sur tous les écrans (pas encore enregistré)'), '#c9bfff'); };
     $id('lay95close').onclick = askClose;
     applyLay(); drawHandles();
   }
@@ -100,7 +132,10 @@
       placeOne(id, pos);
       const r = $id(id).getBoundingClientRect(); h.style.left = r.left + 'px'; h.style.top = r.top + 'px';
     };
-    const up = () => { h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setTimeout(drawHandles, 30); };
+    const up = () => {
+      const k = layKey(), f = EDIT && EDIT.draft[k] && EDIT.draft[k][id] ? freePos(id) : null;
+      if (f) { EDIT.draft[k][id] = f; placeOne(id, f); toast(__t('↔️ Mis juste à côté : un bouton ne peut pas en cacher un autre'), '#c9bfff'); }
+      h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setTimeout(drawHandles, 30); };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   }
   function askClose() {
@@ -124,6 +159,16 @@
   addEventListener('keydown', e => { if (EDIT && e.key === 'Escape') { e.stopPropagation(); askClose(); } }, true);
   addEventListener('resize', () => { if (EDIT) setTimeout(() => { applyLay(); drawHandles(); }, 200); });
   CMDS['/placeboutons'] = () => openEditor();
+  /* 2.217 : tout remettre comme au début, sans passer par la fenêtre d'essai */
+  function resetAll() {
+    if (!S) return;
+    S.lay95 = {}; persist(); applyLay();
+    try { setOne('', true); } catch (e) { void e; }
+    try { touchLayout(); } catch (e) { void e; }
+    toast(__t('↺ Tous les boutons sont revenus à leur place de base'), '#7ee081');
+    if (panelOpen) renderPanel();
+  }
+  CMDS['/boutonsbase'] = () => { if (confirm(__t('Remettre tous les boutons à leur place de base, sur tous les écrans ? (Le mode une main est aussi arrêté.)'))) resetAll(); };
 
   /* =========================== 97 : mode une main =========================== */
   let ONE = lsGet('one97', ''); if (ONE !== 'd' && ONE !== 'g') ONE = '';
@@ -271,7 +316,7 @@
   const accHtml = () => {
     const touch = document.body.classList.contains('touch');
     return `<div class="item" id="z123_acc"><b>📱 ${__t('Boutons et appli')}</b>`
-      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><button class="btn violet" data-act="cmd" data-cmd="/placeboutons">📐 ${__t('Place des boutons')}</button><button class="btn alt" data-act="cmd" data-cmd="/appli">📲 ${__t('Écran d’accueil')}</button></div>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><button class="btn violet" data-act="cmd" data-cmd="/placeboutons">📐 ${__t('Place des boutons')}</button><button class="btn alt" data-act="cmd" data-cmd="/boutonsbase">↺ ${__t('Remettre les boutons à leur place')}</button><button class="btn alt" data-act="cmd" data-cmd="/appli">📲 ${__t('Écran d’accueil')}</button></div>`
       + `<small>${__t('Place des boutons : une fenêtre d’essai s’ouvre, fais glisser les boutons où tu veux puis touche Fermer pour enregistrer (ou non). « Affichage de base » remet tout comme avant.')}</small>`
       + `<small><b>${__t('Mode une main')}</b>${touch ? '' : ' ' + __t('(sur téléphone et tablette)')}</small><div class="row" style="flex-wrap:wrap;gap:6px">`
       + [['', __t('Non')], ['d', __t('✋ Main droite')], ['g', __t('🤚 Main gauche')]].map(([k, n]) => `<button class="btn ${ONE === k ? 'green' : 'alt'}" data-act="one97" data-k="${k}" aria-pressed="${ONE === k}">${n}</button>`).join('')
@@ -295,7 +340,7 @@
   });
 
   ACT_INFO['/placeboutons'] = ['jeux', '📐 Place des boutons', __t('Déplace les boutons de l’écran où tu veux.')];
-  HELP_EXTRA.push(`<div class="item"><b>📱 ${__t('Boutons et appli')}</b><small>${__t('Compte → Place des boutons (/placeboutons) : fais glisser les boutons, puis Fermer pour enregistrer. Mode une main (/unemain droite ou gauche) : joystick et boutons du même côté. /appli : mettre le jeu sur l’écran d’accueil.')}</small></div>`);
-  CMD_EXTRA.push([__t('Place des boutons'), '/placeboutons', false], [__t('Mode une main (droite / gauche / non)'), '/unemain droite', false], [__t('Le jeu sur l’écran d’accueil'), '/appli', false]);
+  HELP_EXTRA.push(`<div class="item"><b>📱 ${__t('Boutons et appli')}</b><small>${__t('Compte → Place des boutons (/placeboutons) : fais glisser les boutons, puis Fermer pour enregistrer. Un bouton ne peut pas en cacher un autre. /boutonsbase remet tous les boutons à leur place de base. Mode une main (/unemain droite ou gauche) : joystick et boutons du même côté. /appli : mettre le jeu sur l’écran d’accueil.')}</small></div>`);
+  CMD_EXTRA.push([__t('Place des boutons'), '/placeboutons', false], [__t('Remettre les boutons à leur place'), '/boutonsbase', false], [__t('Mode une main (droite / gauche / non)'), '/unemain droite', false], [__t('Le jeu sur l’écran d’accueil'), '/appli', false]);
   window.m123 = {openEditor, finish, applyLay, setOne, showOffline, hideOffline, takeShot, probe};
 })();
