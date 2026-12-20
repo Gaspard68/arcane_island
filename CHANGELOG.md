@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.216.1](https://github.com/Gaspard68/arcane_island/compare/v2.216.0...v2.216.1) (2026-12-20)
+
+### Corrections
+
+* place des boutons : un bouton ne peut plus passer sur le menu ni cacher un autre bouton, et on peut tout remettre à la place de base (cet écran, tous les écrans, ou Compte → Remettre les boutons à leur place) ; petits écrans : les fenêtres ne dépassent plus et les bandeaux ne passent plus devant les fenêtres ([d70b8a9](https://github.com/Gaspard68/arcane_island/commit/d70b8a94f40094b7145e28278cd1051cef21f25e))
+
+### Technique
+
+* traduction anglaise de la note de version ([f43cb79](https://github.com/Gaspard68/arcane_island/commit/f43cb7904e33de1b4d72a28f879b0dba9743f659))
+* version du fichier de traduction anglaise ([d2e0506](https://github.com/Gaspard68/arcane_island/commit/d2e050662759520f93dad204d52dacd6f3ba1906))
+
 ## [2.216.0](https://github.com/Gaspard68/arcane_island/compare/v2.215.0...v2.216.0) (2026-12-20)
 
 ### Nouveautés
