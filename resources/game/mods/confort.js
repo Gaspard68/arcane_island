@@ -532,7 +532,7 @@
   HELP_EXTRA.push(
     item('😀 Roue des emotes', 'Touche 0 (ou le bouton 😀 à gauche de l’écran, ou /emotes) : une roue avec 12 emotes (saluer, danser, rire, applaudir, s’asseoir, cœur, joie…). Bouge pour arrêter. Les autres joueurs te voient faire.'),
     item('🎆 Feux d’artifice', 'Tape /feux : achète des paquets de 5 ou 20 feux, puis lance-les un par un ou en bouquet. Ils explosent en couleurs (boules, anneaux, cœurs) et toute ta session les voit.'),
-    item('⌨️ Touches au choix', 'Tape /touches : change la touche de chaque action (avancer, attaquer, sauter, monture, sac, potion…). Échap annule. Bouton pour tout remettre comme avant.'),
+    item('⌨️ Touches au choix', 'Tape /touches : change la touche de chaque action (avancer, attaquer, sauter, monture, sac, potion…). Échap annule. Bouton pour tout remettre comme avant. Touches de départ : ZQSD pour bouger, Espace sauter, X attaquer, E interagir, K roulade, O parade, G spécial, L sort, T transformation, N auto-clic, H et U potions, R monture, F voler, I sac, J quêtes, B écurie, C commandes, P multijoueur, V vue, Y photo, M son, 0 emotes, 1 à 5 armes. La liste complète est dans le tutoriel complet.'),
     item('👁️ Mode daltonien', 'Compte → Mode daltonien : choisis Deutéranopie, Protanopie ou Tritanopie et les couleurs du jeu changent pour être plus faciles à distinguer.'),
     item('🔔 Alertes du boss', 'Tape /alertes : le jeu te prévient 5 minutes puis 1 minute avant le boss géant (heures paires) et avant l’invasion du Commerce (heures impaires). Tu peux aussi activer les notifications du navigateur.'),
     item('👗 Garde-robe', 'Tape /garderobe : enregistre jusqu’à 6 looks (tenue, couleurs, coiffure, teinture d’armure, titre) et remets-en un d’un seul clic.'),

@@ -64,6 +64,9 @@
   const ABOVE = ['#prompt', '#b102Up', '#fishBar', '.card.pe']; /* .card.pe : seulement les cartes de mini-jeu posées en bas (position fixe), pas la barre d’armes ni le tuto */
   function place() {
     if (!el || el.style.display === 'none') return;
+    /* 2.228 : menu ouvert : le bouton se cache, pour ne pas passer par-dessus les boutons du menu */
+    const mb = document.getElementById('bMenu'), menuOn = !!(mb && mb.getAttribute('aria-expanded') === 'true') || document.body.classList.contains('menuOpen');
+    const vis0 = menuOn ? 'hidden' : ''; if (el.style.visibility !== vis0) el.style.visibility = vis0;
     /* 2.227 : téléphone et tablette : juste sous l’heure du jeu (aligné sur son bord droit) */
     const ck = IS_TOUCH && document.getElementById('clock'), cr = ck ? ck.getBoundingClientRect() : null;
     if (cr && cr.height) {
@@ -74,6 +77,10 @@
       ['confortWheel'].forEach(id => { const w = document.getElementById(id); if (!w) return; const r = w.getBoundingClientRect(); if (r.height && r.top < top0 + h0 && r.bottom > top0 && r.right > innerWidth - rt - 20) rt = Math.max(rt, Math.round(innerWidth - r.left + 6)); });
       const st = {top: Math.round(top0) + 'px', right: rt + 'px', left: 'auto', bottom: 'auto', transform: 'none', fontSize: '11px', padding: '3px 9px', maxWidth: 'calc(100vw - 8px)'};
       for (const k in st) if (el.style[k] !== st[k]) el.style[k] = st[k];
+      /* 2.228 : s’il touche un bouton d’action (écran couché), il se met à gauche de l’heure, sur la même ligne */
+      const er = el.getBoundingClientRect(), hit = r => r.width && er.left < r.right + 3 && er.right > r.left - 3 && er.top < r.bottom + 3 && er.bottom > r.top - 3;
+      const acts = ['bJump', 'bPar', 'bRoll', 'bAtk', 'bSp', 'bFly', 'bPot', 'bMount', 'bAct', 'bCharge', 'bChat'].map(id => document.getElementById(id)).filter(n => n && n.getClientRects().length && getComputedStyle(n).display !== 'none').map(n => n.getBoundingClientRect());
+      if (acts.some(hit)) { el.style.top = Math.round(cr.top + (cr.height - er.height) / 2) + 'px'; el.style.right = Math.round(innerWidth - cr.left + 6) + 'px'; }
       return;
     }
     if (el.style.top && el.style.top !== 'auto') Object.assign(el.style, {top: 'auto', right: 'auto', left: '50%', transform: 'translateX(-50%)', fontSize: '14px', padding: '5px 14px'});

@@ -36,10 +36,24 @@
   }
   /* 2.217 : un bouton déplacé ne peut pas en cacher un autre (ni le Menu) : on le pousse à la place libre la plus proche */
   const MARGIN = 4;
+  /* 2.228 : sur téléphone et tablette, les petits boutons qui en cachent un autre sont décalés tout seuls (même sans « Place des boutons ») ;
+     les premiers de la liste restent en place, les suivants bougent. Le bouton ⚡ auto-clic compte comme un obstacle. */
+  const EXTRA_OBST = ['b105chip'];
+  const MOVERS = ['bJump', 'bRoll', 'bPar', 'bAct', 'bMount', 'bPot', 'bSp', 'bFly', 'bSsj', 'bUp', 'bDown', 'bMineTp', 'bChat', 'confortWheel', 'bCharge'];
+  const autoMoved = new Set();
+  function unOverlap() {
+    if (EDIT || !document.body.classList.contains('touch')) { autoMoved.forEach(id => { const el = $id(id); if (el) el.style.translate = ''; }); autoMoved.clear(); return; }
+    MOVERS.forEach(id => {
+      if (applied.has(id)) return; const el = $id(id); if (!el) return;
+      if (autoMoved.has(id)) { el.style.translate = ''; autoMoved.delete(id); }
+      if (!vis(el)) return;
+      const f = freePos(id); if (f) { placeOne(id, f); autoMoved.add(id); }
+    });
+  }
   function otherRects(id) {
     const me = $id(id), out = [];
-    for (const [oid] of PIECES) {
-      if (oid === id) continue; const el = $id(oid);
+    for (const [oid] of PIECES.concat(EXTRA_OBST.map(x => [x]))) {
+      if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
     }
@@ -71,12 +85,14 @@
     applied.forEach(id => placeOne(id, L[id]));
     /* autre taille d'écran : si un bouton en cache un autre, on le décale (sans changer ce qui est enregistré) */
     if (!EDIT) applied.forEach(id => { const f = freePos(id); if (f) placeOne(id, f); });
+    try { unOverlap(); } catch (e) { void e; }
   }
-  window.lay95apply = applyLay;
+  window.lay95apply = applyLay; window.lay95un = () => unOverlap();
   addEventListener('resize', () => setTimeout(applyLay, 150));
   addEventListener('orientationchange', () => setTimeout(applyLay, 450));
   let layT = 0;
-  HOOK.tick.push(dt => { layT -= dt; if (layT <= 0) { layT = 1; if (!EDIT) applyLay(); } oneTick(); });
+  let layAt = 0;
+  HOOK.tick.push(dt => { layT -= dt; const pn = performance.now(); if (layT <= 0 || pn - layAt > 1000) { layT = 1; layAt = pn; if (!EDIT) applyLay(); } oneTick(); }); /* 2.228 : au moins une fois par seconde, même quand le jeu rame */
 
   /* ---- la fenêtre d’essai ---- */
   const css = document.createElement('style'); css.id = 'z123_css';

@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c2b8df8810"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=3f1bb584f7"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -9571,6 +9571,7 @@ const ROOMS = {
   atelier: {name: __t('Atelier'), wall: 0xb8a48a, floor: 0x6b625a, rug: 0x8b1a1a, def: ['etabli', 'enclume'],
     furn: {etabli: __t('Établi'), enclume: __t('Enclume'), forge: __t('Petite forge'), armes: __t('Présentoir de tes armes'), minerais: __t('Présentoir de minerais'), tonneaux: __t('Tonneaux'), outils: __t('Outils au mur'), lanterne: __t('Lanternes')}}
 };
+const HOUSE_K = 1.5; /* 2.228 : les pièces de ta maison sont 1,5 fois plus grandes (module 130 : tout est écarté au chargement de la pièce) */
 const ROOM_ORDER = ['salon', 'cuisine', 'chambre', 'salle_de_bain', 'atelier', 'etage', 'chambre_amis'];
 const hasUpstairs = () => !!(S && S.house && S.house.etage); // 2.20 : l'étage (niveau 6 de la maison) s'ouvre à l'intérieur
 const roomsShown = () => ROOM_ORDER.filter(r => !ROOMS[r].up || hasUpstairs());
@@ -9634,7 +9635,7 @@ function buildMyInterior() {
   const plant = (x, z) => { add(CYL(0.35, 0.28, 0.6, 0xc9774a, 8), x, 0.3, z); add(mesh(new THREE.IcosahedronGeometry(0.6, 0), 0x3f9a45), x, 1.05, z); deco(x, z, 0.5); };
   const picture = (x, col) => { add(B(2.2, 1.5, 0.1, 0x8b5a2b), x, 2.6, -5.76); add(B(1.9, 1.2, 0.05, col || 0x9fdcff, {basic: true}), x, 2.6, -5.7); add(B(1.9, 0.5, 0.06, 0x7ee081, {basic: true}), x, 2.25, -5.68); add(SPH(0.18, 0xffe27a, {basic: true}), x + 0.6, 2.9, -5.66); };
   // 2.23 : le point où l'on appuie sur E est DEVANT le meuble (là où l'on peut vraiment se tenir), pas dans sa zone de collision
-  const seat = (x, z, rot, lift, lie, what, ax, az) => interactables.push({pos: new THREE.Vector3(ax != null ? ax : x, 0, az != null ? az : z), r: 1.6, label: lie ? __tt`S’allonger sur ${what || __t('le lit')}` : __tt`S’asseoir sur ${what || __t('la chaise')}`, action: () => sitAt(x, z, rot, lift, lie)});
+  const seat = (x, z, rot, lift, lie, what, ax, az) => interactables.push({pos: new THREE.Vector3(ax != null ? ax : x, 0, az != null ? az : z), r: 1.6, label: lie ? __tt`S’allonger sur ${what || __t('le lit')}` : __tt`S’asseoir sur ${what || __t('la chaise')}`, action: () => sitAt(x * HOUSE_K, z * HOUSE_K, rot, lift, lie)});
   const tableChairs = (x, z) => { [-1.7, 1.7].forEach(a => seat(x + a, z, a < 0 ? Math.PI / 2 : -Math.PI / 2, 0.66, false, __t('la chaise'), x + a * 1.6, z)); add(B(2.4, 0.15, 1.4, 0x8b5a2b), x, 1, z); [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]].forEach(([a, b]) => add(B(0.12, 1, 0.12, 0x6b4a2e), x + a, 0.5, z + b)); [-1.7, 1.7].forEach(a => { add(B(0.7, 0.1, 0.7, 0x8b5a2b), x + a, 0.6, z); add(B(0.1, 0.8, 0.7, 0x8b5a2b), x + a + Math.sign(a) * 0.3, 1, z); }); deco(x, z, 1.4); };
   const mirror = (x, y, z, rotY, w, h) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; const fr = B(w + 0.2, h + 0.2, 0.08, 0xffc933); g.add(fr); const gl = B(w, h, 0.05, 0xdff4ff, {shininess: 150}); gl.position.z = 0.04; g.add(gl); worldGroup.add(g); };
   if (room === 'salon') {
@@ -9644,7 +9645,7 @@ function buildMyInterior() {
     if (F.cheminee) { add(B(2.6, 3, 0.9, 0x8a8a96), -4.6, 1.5, -5.4); add(B(1.6, 1.2, 0.2, 0x15151c), -4.6, 0.7, -4.95); const fl = add(mesh(new THREE.ConeGeometry(0.4, 0.9, 6), 0xff8a3d, {basic: true}), -4.6, 0.5, -5.0); glowAt(-4.6, 0.7, -4.7, 0xff8a3d, 3); const fp = new THREE.PointLight(0xff8a3d, 0.9, 9); fp.position.set(-4.6, 1, -4.4); worldGroup.add(fp); animated.push(t => { fl.scale.y = 0.85 + Math.sin(t * 12) * 0.2; fp.intensity = 0.8 + Math.sin(t * 9) * 0.2; }); add(B(2.9, 0.2, 1.1, 0x6b4a2e), -4.6, 3.05, -5.3); deco(-4.6, -5.3, 1.3); }
     if (F.bibliotheque) { add(B(0.7, 3.2, 3, 0x6b4a2e), -6.45, 1.6, -0.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) add(B(0.4, 0.55, 0.22, [0xc0392b, 0x2f5fa8, 0x3f8a5a, 0xffc933, 0x7b3fbf][(r * 3 + i) % 5]), -6.3, 0.45 + r * 0.75, -1.85 + i * 0.3); deco(-6.4, -0.6, 1.6); }
     if (F.plantes) [[-6.2, 5.2], [6.2, 5.2], [2.6, -5.4]].forEach(([x, z]) => plant(x, z));
-    if (F.aquarium) { add(B(0.9, 0.8, 2.6, 0x6b4a2e), 6.3, 0.4, 0.6); add(B(0.8, 1.2, 2.4, 0x7fd8ff, {transparent: true, opacity: 0.45}), 6.3, 1.4, 0.6); const fish = [0, 1, 2].map(i => add(SPH(0.12, [0xff8a3d, 0xffc933, 0xff6b8a][i]), 6.3, 1.2 + i * 0.25, 0.6)); animated.push(t => fish.forEach((f, i) => { f.position.z = 0.6 + Math.sin(t * (0.7 + i * 0.3) + i) * 0.9; f.scale.set(0.7, 1, 1.6); })); deco(6.3, 0.6, 1.3); }
+    if (F.aquarium) { add(B(0.9, 0.8, 2.6, 0x6b4a2e), 6.3, 0.4, 0.6); add(B(0.8, 1.2, 2.4, 0x7fd8ff, {transparent: true, opacity: 0.45}), 6.3, 1.4, 0.6); const fish = [0, 1, 2].map(i => add(SPH(0.12, [0xff8a3d, 0xffc933, 0xff6b8a][i]), 6.3, 1.2 + i * 0.25, 0.6)); animated.push(t => fish.forEach((f, i) => { f.position.z = (0.6 + Math.sin(t * (0.7 + i * 0.3) + i) * 0.9) * (f.userData.k130 ? HOUSE_K : 1); f.scale.set(0.7, 1, 1.6); })); deco(6.3, 0.6, 1.3); }
     if (F.tableau) picture(1.6);
     if (F.piano) { add(B(2, 1.2, 0.7, 0x1d1d28, {shininess: 120}), 3.4, 0.6, 3.9); add(B(1.8, 0.06, 0.3, 0xffffff), 3.4, 1.1, 3.45); for (let i = 0; i < 8; i++) add(B(0.08, 0.07, 0.18, 0x1d1d28), 2.65 + i * 0.22, 1.14, 3.4); add(B(0.9, 0.5, 0.4, 0x3a2a20), 3.4, 0.25, 3); deco(3.4, 3.9, 1.1); interactables.push({pos: new THREE.Vector3(3.4, 0, 2.6), r: 1.4, label: __t('Jouer du piano'), action: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.35, {type: 'triangle', vol: 0.12}), i * 160)); }}); }
     if (F.armure) { add(B(0.6, 0.15, 0.6, 0x6b4a2e), -6.1, 0.08, -3.4); add(CYL(0.05, 0.05, 1.4, 0x3a3a42, 5), -6.1, 0.8, -3.4); add(B(0.8, 0.9, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 1.5, -3.4); add(B(0.45, 0.5, 0.45, 0xb7b7c2, {shininess: 120}), -6.1, 2.25, -3.4); add(B(0.5, 0.08, 0.1, 0x15151c), -5.86, 2.3, -3.4); add(B(0.1, 1.6, 0.08, 0xd8dcf5), -5.7, 1.4, -2.8); deco(-6.1, -3.4, 0.6); }
@@ -9661,13 +9662,13 @@ function buildMyInterior() {
     if (F.garde_manger) { add(B(1.4, 3.2, 1, 0x6b4a2e), 5.6, 1.6, -5.4); [-0.33, 0.33].forEach(dx => add(B(0.62, 2.9, 0.05, 0x8b5a2b), 5.6 + dx, 1.6, -4.88)); [-0.12, 0.12].forEach(dx => add(SPH(0.06, 0xffc933, {basic: true}), 5.6 + dx, 1.6, -4.83)); deco(5.6, -5.4, 0.9); }
     if (F.etageres) { [1.6, 2.4, 3.2].forEach(y => { add(B(0.4, 0.08, 3, 0x6b4a2e), -6.6, y, -1.2); for (let i = 0; i < 5; i++) { add(CYL(0.13, 0.13, 0.38, 0xdff4ff, 8, {transparent: true, opacity: 0.6}), -6.55, y + 0.23, -2.4 + i * 0.6); add(CYL(0.1, 0.1, 0.2, [0xff4d4d, 0xffc933, 0x7ee081, 0xff8a3d, 0xb48cff][(i + Math.round(y)) % 5], 8), -6.55, y + 0.15, -2.4 + i * 0.6); } }); }
     if (!GHOST_BUILD) buildCauldron(4.6, -1.6, 0.8); /* 2.172 : le chaudron d'alchimie est dans la cuisine */
-    if (F.marmite) { const mx = -4.4, mz = 2.6; add(CYL(0.9, 0.75, 1, 0x2e2a2e, 14), mx, 0.5, mz); add(CYL(0.8, 0.8, 0.05, 0x7ee081, 14, {basic: true}), mx, 1.0, mz); [0, 1, 2].forEach(i => { const b = add(SPH(0.12, 0xa8f0a0, {basic: true}), mx, 1.05, mz); animated.push(t => { const u = (t * 0.8 + i / 3) % 1; b.position.set(mx + Math.sin(i * 2) * 0.4, 1.05 + u * 0.6, mz + Math.cos(i * 2) * 0.3); b.scale.setScalar(1 - u); }); }); deco(mx, mz, 1); }
+    if (F.marmite) { const mx = -4.4, mz = 2.6; add(CYL(0.9, 0.75, 1, 0x2e2a2e, 14), mx, 0.5, mz); add(CYL(0.8, 0.8, 0.05, 0x7ee081, 14, {basic: true}), mx, 1.0, mz); [0, 1, 2].forEach(i => { const b = add(SPH(0.12, 0xa8f0a0, {basic: true}), mx, 1.05, mz); animated.push(t => { const u = (t * 0.8 + i / 3) % 1; { const kk = b.userData.k130 ? HOUSE_K : 1; b.position.set((mx + Math.sin(i * 2) * 0.4) * kk, 1.05 + u * 0.6, (mz + Math.cos(i * 2) * 0.3) * kk); } b.scale.setScalar(1 - u); }); }); deco(mx, mz, 1); }
   } else if (room === 'chambre' || room === 'chambre_amis') {
     if (F.tapis) rug(1, 0.2, 2.4);
     // le lit est toujours là : on y dort (ou on s'y allonge)
     seat(4.6, -3.2, 0, 0.98, true, __t('le lit'), 2.3, -3.3);
     add(B(2.4, 0.5, 3.2, 0x8b5a2b), 4.6, 0.25, -4.2); add(B(2.3, 0.25, 3, 0xf2ead2), 4.6, 0.6, -4.2); add(B(2.3, 0.3, 1.8, IN.rug), 4.6, 0.75, -3.5); [-0.5, 0.5].forEach(dx => add(B(0.8, 0.2, 0.5, 0xffffff), 4.6 + dx, 0.82, -5.4)); add(B(2.4, 1.4, 0.15, 0x6b4a2e), 4.6, 0.7, -5.85); deco(4.6, -4.2, 1.7);
-    interactables.push({pos: new THREE.Vector3(3.4, 0, -2.0), r: 1.6, label: __t('Dormir dans ton lit (vie et ki au maximum)'), action: () => sleepNow({x: 4.6, z: -3.2, rot: 0, lift: 0.98})});
+    interactables.push({pos: new THREE.Vector3(3.4, 0, -2.0), r: 1.6, label: __t('Dormir dans ton lit (vie et ki au maximum)'), action: () => sleepNow({x: 4.6 * HOUSE_K, z: -3.2 * HOUSE_K, rot: 0, lift: 0.98})});
     if (F.peluche) { add(SPH(0.28, 0xc9a26a), 4.2, 1.05, -5.1); add(SPH(0.2, 0xc9a26a), 4.2, 1.42, -5.1); [-0.14, 0.14].forEach(dx => add(SPH(0.08, 0xc9a26a), 4.2 + dx, 1.6, -5.1)); }
     if (F.chevet) { add(B(0.9, 0.9, 0.8, 0x6b4a2e), 2.5, 0.45, -5.3); add(CYL(0.08, 0.15, 0.5, 0xffc933, 8), 2.5, 1.15, -5.3); add(CYL(0.3, 0.2, 0.35, 0xfff2c9, 10, {basic: true}), 2.5, 1.5, -5.3); glowAt(2.5, 1.5, -5.3, 0xffd27a, 2); deco(2.5, -5.3, 0.6); }
     if (F.armoire) { add(B(2.2, 3.4, 1.1, 0x6b4a2e), -5.4, 1.7, -5.3); add(B(0.05, 3.1, 0.05, 0x3a2a20), -5.4, 1.7, -4.74); [-0.15, 0.15].forEach(dx => add(SPH(0.07, 0xffc933, {basic: true}), -5.4 + dx, 1.8, -4.72)); add(B(2.3, 0.2, 1.2, 0x5a3a20), -5.4, 3.45, -5.3); deco(-5.4, -5.3, 1.3); }
@@ -9679,7 +9680,7 @@ function buildMyInterior() {
     if (F.tapis) { const m = add(B(2, 0.04, 1.2, IN.rug), -3.4, 0.03, -2.6); m.castShadow = false; }
     if (F.baignoire) { add(B(3.4, 1, 1.8, 0xffffff), -4.6, 0.5, -4.9); add(B(3, 0.1, 1.4, 0x7fd8ff, {basic: true, transparent: true, opacity: 0.8}), -4.6, 0.92, -4.9); add(CYL(0.05, 0.05, 0.6, 0xb7b7c2, 6), -6.1, 1.3, -5.6); deco(-4.6, -4.9, 1.8);
       for (let i = 0; i < 5; i++) { const bub = add(SPH(0.15 + (i % 2) * 0.08, 0xffffff, {transparent: true, opacity: 0.8}), -5.4 + i * 0.4, 1.02, -4.6 - (i % 3) * 0.3); const y0 = bub.position.y; animated.push(t => { bub.position.y = y0 + Math.sin(t * 2 + i) * 0.03; }); } }
-    if (F.canard) { const dk = add(new THREE.Group(), -3.8, 0.98, -4.7); const db = SPH(0.2, 0xffd21f); db.scale.set(1.2, 0.8, 1); dk.add(db); const dh = SPH(0.13, 0xffd21f); dh.position.set(0.15, 0.2, 0); dk.add(dh); const bk = B(0.12, 0.05, 0.1, 0xff8a3d); bk.position.set(0.3, 0.18, 0); dk.add(bk); animated.push(t => { dk.position.x = -3.8 + Math.sin(t * 0.6) * 0.6; dk.rotation.y = Math.cos(t * 0.6) > 0 ? 0 : Math.PI; }); }
+    if (F.canard) { const dk = add(new THREE.Group(), -3.8, 0.98, -4.7); const db = SPH(0.2, 0xffd21f); db.scale.set(1.2, 0.8, 1); dk.add(db); const dh = SPH(0.13, 0xffd21f); dh.position.set(0.15, 0.2, 0); dk.add(dh); const bk = B(0.12, 0.05, 0.1, 0xff8a3d); bk.position.set(0.3, 0.18, 0); dk.add(bk); animated.push(t => { dk.position.x = (-3.8 + Math.sin(t * 0.6) * 0.6) * (dk.userData.k130 ? HOUSE_K : 1); dk.rotation.y = Math.cos(t * 0.6) > 0 ? 0 : Math.PI; }); }
     if (F.douche) { add(B(1.8, 0.15, 1.8, 0xdff4ff), 5.6, 0.08, -1.2); add(B(0.05, 3, 1.8, 0x9fdcff, {transparent: true, opacity: 0.35}), 4.7, 1.6, -1.2); add(CYL(0.04, 0.04, 2.6, 0xb7b7c2, 6), 6.6, 1.4, -1.2); add(CYL(0.25, 0.2, 0.08, 0xb7b7c2, 10), 6.3, 2.75, -1.2); deco(5.6, -1.2, 1.1); }
     if (F.lavabo) { add(CYL(0.15, 0.2, 1, 0xffffff, 8), 3, 0.5, -5.4); add(B(1.2, 0.25, 0.8, 0xffffff), 3, 1.05, -5.4); add(B(0.8, 0.05, 0.5, 0x9fdcff, {basic: true}), 3, 1.18, -5.35); add(CYL(0.04, 0.04, 0.3, 0xb7b7c2, 6), 3, 1.3, -5.7); deco(3, -5.4, 0.7); }
     if (F.miroir) mirror(3, 2.5, -5.75, 0, 1.2, 1.2);
@@ -21475,7 +21476,7 @@ function startGame(user, save) {
   HELP_EXTRA.push(
     item(__t('😀 Roue des emotes'), __t('Touche 0 (ou le bouton 😀 à gauche de l’écran, ou /emotes) : une roue avec 12 emotes (saluer, danser, rire, applaudir, s’asseoir, cœur, joie…). Bouge pour arrêter. Les autres joueurs te voient faire.')),
     item(__t('🎆 Feux d’artifice'), __t('Tape /feux : achète des paquets de 5 ou 20 feux, puis lance-les un par un ou en bouquet. Ils explosent en couleurs (boules, anneaux, cœurs) et toute ta session les voit.')),
-    item(__t('⌨️ Touches au choix'), __t('Tape /touches : change la touche de chaque action (avancer, attaquer, sauter, monture, sac, potion…). Échap annule. Bouton pour tout remettre comme avant.')),
+    item(__t('⌨️ Touches au choix'), __t('Tape /touches : change la touche de chaque action (avancer, attaquer, sauter, monture, sac, potion…). Échap annule. Bouton pour tout remettre comme avant. Touches de départ : ZQSD pour bouger, Espace sauter, X attaquer, E interagir, K roulade, O parade, G spécial, L sort, T transformation, N auto-clic, H et U potions, R monture, F voler, I sac, J quêtes, B écurie, C commandes, P multijoueur, V vue, Y photo, M son, 0 emotes, 1 à 5 armes. La liste complète est dans le tutoriel complet.')),
     item(__t('👁️ Mode daltonien'), __t('Compte → Mode daltonien : choisis Deutéranopie, Protanopie ou Tritanopie et les couleurs du jeu changent pour être plus faciles à distinguer.')),
     item(__t('🔔 Alertes du boss'), __t('Tape /alertes : le jeu te prévient 5 minutes puis 1 minute avant le boss géant (heures paires) et avant l’invasion du Commerce (heures impaires). Tu peux aussi activer les notifications du navigateur.')),
     item(__t('👗 Garde-robe'), __t('Tape /garderobe : enregistre jusqu’à 6 looks (tenue, couleurs, coiffure, teinture d’armure, titre) et remets-en un d’un seul clic.')),
@@ -42919,12 +42920,19 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Sur <b>ordinateur</b>, tu peux jouer avec une manette <b>Xbox</b>, <b>PlayStation</b> ou une autre manette compatible.'),
         __t('<b>Pour la brancher</b> : relie-la à l’ordinateur avec son câble USB, ou connecte-la en Bluetooth dans les réglages de l’ordinateur (Windows : Paramètres → Bluetooth et appareils → Ajouter un appareil ; sur la manette, maintiens le bouton d’appairage jusqu’à ce que la lumière clignote).'),
         __t('Ouvre ensuite le jeu et <b>appuie sur n’importe quel bouton</b> de la manette : le navigateur ne la montre au jeu qu’après un premier appui. Un message « 🎮 Manette branchée » apparaît alors. Le clavier et la souris marchent toujours en même temps.'),
-        __t('<b>Les boutons</b> : joystick gauche = se déplacer · <b>joystick droit = regarder à gauche, à droite, en haut et en bas</b> (en vue du dessus, il passe tout seul en vue de dos) · A / Croix = sauter · X / Carré ou RT / R2 = attaquer (maintenu : en boucle) · B / Rond = roulade · Y / Triangle = parler, interagir, câlin pour apprivoiser · LB / L1 = boire une potion · RB / R1 = attaque spéciale · LT / L2 = parade · Select / Share = monter ou descendre de ta monture · Start / Options = menu des commandes · clic du joystick gauche = voler · clic du joystick droit = auto-clic (VIP) · croix ↑ = changer de vue · croix ↓ = roue des emotes · croix ← → = arme précédente ou suivante · bouton central = sac.'),
+        __t('<b>Les boutons</b> : joystick gauche = se déplacer · <b>joystick droit = regarder à gauche, à droite, en haut et en bas</b> (en vue du dessus, il passe tout seul en vue de dos) · A / Croix = sauter · X / Carré ou RT / R2 = attaquer (maintenu : en boucle) · B / Rond = roulade · Y / Triangle = parler, interagir (s’asseoir, dormir, coffre de ta maison), câlin pour apprivoiser · LB / L1 = boire une potion · RB / R1 = attaque spéciale · LT / L2 = parade · Select / Share = monter ou descendre de ta monture · Start / Options = menu des commandes · clic du joystick gauche = voler · clic du joystick droit = auto-clic (VIP) · croix ↑ = changer de vue · croix ↓ = roue des emotes · croix ← → = arme précédente ou suivante · bouton central = sac.'),
         __t('<b>Choisir tes boutons</b> : tape /manette. Pour chaque action (sauter, attaquer, potion, sac, carte, tchat…), touche « Changer » puis appuie sur le bouton de la manette que tu veux. Comme pour les touches du PC, un bouton ne fait qu’une action : s’il servait déjà, il est retiré de l’ancienne. « Remettre comme au début » remet tout. Les actions qui passent par une touche suivent aussi tes touches choisies dans /touches.'),
         __t('<b>Dans les fenêtres</b> : le <b>joystick gauche</b> (ou le droit) fait défiler la fenêtre · la <b>croix</b> passe d’un bouton à l’autre (il est entouré en jaune) · A / Croix appuie dessus · LB / RB montent ou descendent d’une page · B / Rond ou Start ferment la fenêtre.'),
         __t('<b>Réglages</b> (dans /manette) : vitesse du joystick droit, inverser le haut et le bas, et vibrations quand tu prends un coup (oui ou non).'),
         __t('<b>Ça ne marche pas ?</b> Appuie sur un bouton de la manette, vérifie qu’elle est bien allumée et connectée à l’ordinateur, puis recharge la page. Utilise Chrome, Edge ou Firefox à jour. Sur téléphone et tablette, joue plutôt avec l’écran tactile.')
       ], [[__t('Boutons de la manette'), '/manette']]),
+      C('⌨️', __t('Toutes les touches du clavier'), [
+        __t('<b>Se déplacer</b> : Z Q S D (ou W A S D, ou les flèches) · <b>Espace</b> ou <b>Maj</b> = sauter (en vol : monter) · <b>Alt</b> = descendre en vol · <b>molette</b> = rapprocher ou éloigner la caméra · <b>V</b> = changer de vue.'),
+        __t('<b>Combattre</b> : <b>X</b> ou <b>clic gauche</b> = attaquer · <b>clic droit maintenu</b> = coup chargé · <b>1 à 5</b> = changer d’arme · <b>K</b> = roulade · <b>O</b> = parade · <b>G</b> = attaque spéciale · <b>L</b> = sort combiné · <b>T</b> = transformation · <b>N</b> = auto-clic (VIP).'),
+        __t('<b>Soins et montures</b> : <b>H</b> = potion de vie · <b>U</b> = potion de mana · <b>R</b> = monter ou descendre de ta monture · <b>F</b> = voler · <b>E</b> = parler, ouvrir, s’asseoir, dormir, apprivoiser.'),
+        __t('<b>Fenêtres</b> : <b>I</b> = sac · <b>J</b> = quêtes · <b>B</b> = écurie · <b>C</b> = commandes · <b>P</b> = multijoueur · <b>0</b> = roue des emotes · <b>Y</b> = mode photo · <b>M</b> = couper le son · <b>Entrée</b> = tchat · <b>/</b> = taper une commande · <b>Échap</b> (ou R) = fermer la fenêtre ou la grande carte.'),
+        __t('<b>Changer tes touches</b> : tape /touches, touche « Changer » à côté d’une action puis appuie sur la nouvelle touche. À la manette, c’est /manette (voir le chapitre « Jouer à la manette »).')
+      ], [[__t('Touches au choix'), '/touches'], [__t('Boutons de la manette'), '/manette']]),
       C('⚔️', __t('Combattre'), [
         T ? __t('Le bouton <b>Attaque</b> frappe le monstre le plus proche (la visée est automatique).') : __t('<b>Clic gauche</b> (ou X) pour attaquer vers la souris.'),
         T ? __t('Touche une arme dans la barre du bas pour la prendre en main.') : __t('Les touches <b>1 à 5</b> (ou un clic sur la barre du bas) changent d’arme.'),
@@ -43010,8 +43018,11 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       ], [[__t('Poissons'), '/poissons'], [__t('Potager'), '/jardin'], [__t('Alchimie'), '/alchimie'], [__t('Recettes'), '/cuisine']]),
       C('🏠', __t('Ta maison'), [
         __t('Sur l’île Base, le <b>chantier</b> (/maison) construit ta maison en 8 étapes avec du bois, de la pierre, des minerais et de l’argent.'),
-        __t('Une fois la porte construite, entre : 5 pièces (salon, cuisine, chambre, salle de bain, atelier). Le chevalet « Décorer » change les couleurs et les meubles.'),
-        __t('Dans ta maison : ton lit pour dormir, ton coffre d’armes et le chaudron d’alchimie. Tes amis peuvent venir la visiter.'),
+        __t('Les 8 étapes : fondations, murs, toit, porte, cheminée, étage, balcon, jardin. Le chantier montre ce qu’il faut pour la suivante.'),
+        __t('<b>Pourquoi construire ?</b> Chaque étape donne un <b>bonus pour toujours</b>, partout dans le jeu : fondations et murs <b>+5 % de vie max</b> chacun · toit et porte <b>+10 % de mana max</b> chacun · cheminée <b>+10 % d’expérience</b> · étage <b>+10 % d’argent</b> · balcon <b>+5 % de vitesse</b> · jardin <b>+10 % d’expérience et d’argent</b>. Le cadre « Bonus de ta maison » du chantier montre ceux que tu as déjà.'),
+        __t('Une fois la porte construite, entre : 5 <b>grandes pièces</b> (salon, cuisine, chambre, salle de bain, atelier), avec de la place pour tous tes meubles. Les portes sur les côtés mènent d’une pièce à l’autre. Le chevalet « Décorer » change les couleurs et les meubles.'),
+        __t('<b>Te reposer chez toi</b> : dans ta maison (pas chez un ami), ta vie et ta mana remontent vite toutes seules, encore plus vite si tu as construit la cheminée.'),
+        T ? __t('Dans ta maison : ton lit pour dormir, les chaises et le canapé pour t’asseoir, ton coffre d’armes et le chaudron d’alchimie. Approche-toi et touche le bouton <b>Action</b>. Tes amis peuvent venir la visiter.') : __t('Dans ta maison : ton lit pour dormir, les chaises et le canapé pour t’asseoir, ton coffre d’armes et le chaudron d’alchimie. Approche-toi et appuie sur <b>E</b> (Y / Triangle à la manette). Tes amis peuvent venir la visiter.'),
         T ? __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et touche ou glisse sur les cases pour peindre un tableau de 16 × 16. « Accrocher chez moi » le met au mur du fond de ta maison (6 tableaux enregistrés au plus).') : __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et clique ou glisse sur les cases pour peindre un tableau de 16 × 16. « Accrocher chez moi » le met au mur du fond de ta maison (6 tableaux enregistrés au plus).')
       ], [[__t('Ma maison'), '/maison'], [__t('Peinture'), '/peinture']]),
       C('💰', __t('Argent et commerce'), [
@@ -43348,6 +43359,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   const ABOVE = ['#prompt', '#b102Up', '#fishBar', '.card.pe']; /* .card.pe : seulement les cartes de mini-jeu posées en bas (position fixe), pas la barre d’armes ni le tuto */
   function place() {
     if (!el || el.style.display === 'none') return;
+    /* 2.228 : menu ouvert : le bouton se cache, pour ne pas passer par-dessus les boutons du menu */
+    const mb = document.getElementById('bMenu'), menuOn = !!(mb && mb.getAttribute('aria-expanded') === 'true') || document.body.classList.contains('menuOpen');
+    const vis0 = menuOn ? 'hidden' : ''; if (el.style.visibility !== vis0) el.style.visibility = vis0;
     /* 2.227 : téléphone et tablette : juste sous l’heure du jeu (aligné sur son bord droit) */
     const ck = IS_TOUCH && document.getElementById('clock'), cr = ck ? ck.getBoundingClientRect() : null;
     if (cr && cr.height) {
@@ -43358,6 +43372,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       ['confortWheel'].forEach(id => { const w = document.getElementById(id); if (!w) return; const r = w.getBoundingClientRect(); if (r.height && r.top < top0 + h0 && r.bottom > top0 && r.right > innerWidth - rt - 20) rt = Math.max(rt, Math.round(innerWidth - r.left + 6)); });
       const st = {top: Math.round(top0) + 'px', right: rt + 'px', left: 'auto', bottom: 'auto', transform: 'none', fontSize: '11px', padding: '3px 9px', maxWidth: 'calc(100vw - 8px)'};
       for (const k in st) if (el.style[k] !== st[k]) el.style[k] = st[k];
+      /* 2.228 : s’il touche un bouton d’action (écran couché), il se met à gauche de l’heure, sur la même ligne */
+      const er = el.getBoundingClientRect(), hit = r => r.width && er.left < r.right + 3 && er.right > r.left - 3 && er.top < r.bottom + 3 && er.bottom > r.top - 3;
+      const acts = ['bJump', 'bPar', 'bRoll', 'bAtk', 'bSp', 'bFly', 'bPot', 'bMount', 'bAct', 'bCharge', 'bChat'].map(id => document.getElementById(id)).filter(n => n && n.getClientRects().length && getComputedStyle(n).display !== 'none').map(n => n.getBoundingClientRect());
+      if (acts.some(hit)) { el.style.top = Math.round(cr.top + (cr.height - er.height) / 2) + 'px'; el.style.right = Math.round(innerWidth - cr.left + 6) + 'px'; }
       return;
     }
     if (el.style.top && el.style.top !== 'auto') Object.assign(el.style, {top: 'auto', right: 'auto', left: '50%', transform: 'translateX(-50%)', fontSize: '14px', padding: '5px 14px'});
@@ -45545,10 +45563,24 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   }
   /* 2.217 : un bouton déplacé ne peut pas en cacher un autre (ni le Menu) : on le pousse à la place libre la plus proche */
   const MARGIN = 4;
+  /* 2.228 : sur téléphone et tablette, les petits boutons qui en cachent un autre sont décalés tout seuls (même sans « Place des boutons ») ;
+     les premiers de la liste restent en place, les suivants bougent. Le bouton ⚡ auto-clic compte comme un obstacle. */
+  const EXTRA_OBST = ['b105chip'];
+  const MOVERS = ['bJump', 'bRoll', 'bPar', 'bAct', 'bMount', 'bPot', 'bSp', 'bFly', 'bSsj', 'bUp', 'bDown', 'bMineTp', 'bChat', 'confortWheel', 'bCharge'];
+  const autoMoved = new Set();
+  function unOverlap() {
+    if (EDIT || !document.body.classList.contains('touch')) { autoMoved.forEach(id => { const el = $id(id); if (el) el.style.translate = ''; }); autoMoved.clear(); return; }
+    MOVERS.forEach(id => {
+      if (applied.has(id)) return; const el = $id(id); if (!el) return;
+      if (autoMoved.has(id)) { el.style.translate = ''; autoMoved.delete(id); }
+      if (!vis(el)) return;
+      const f = freePos(id); if (f) { placeOne(id, f); autoMoved.add(id); }
+    });
+  }
   function otherRects(id) {
     const me = $id(id), out = [];
-    for (const [oid] of PIECES) {
-      if (oid === id) continue; const el = $id(oid);
+    for (const [oid] of PIECES.concat(EXTRA_OBST.map(x => [x]))) {
+      if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
     }
@@ -45580,12 +45612,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     applied.forEach(id => placeOne(id, L[id]));
     /* autre taille d'écran : si un bouton en cache un autre, on le décale (sans changer ce qui est enregistré) */
     if (!EDIT) applied.forEach(id => { const f = freePos(id); if (f) placeOne(id, f); });
+    try { unOverlap(); } catch (e) { void e; }
   }
-  window.lay95apply = applyLay;
+  window.lay95apply = applyLay; window.lay95un = () => unOverlap();
   addEventListener('resize', () => setTimeout(applyLay, 150));
   addEventListener('orientationchange', () => setTimeout(applyLay, 450));
   let layT = 0;
-  HOOK.tick.push(dt => { layT -= dt; if (layT <= 0) { layT = 1; if (!EDIT) applyLay(); } oneTick(); });
+  let layAt = 0;
+  HOOK.tick.push(dt => { layT -= dt; const pn = performance.now(); if (layT <= 0 || pn - layAt > 1000) { layT = 1; layAt = pn; if (!EDIT) applyLay(); } oneTick(); }); /* 2.228 : au moins une fois par seconde, même quand le jeu rame */
 
   /* ---- la fenêtre d’essai ---- */
   const css = document.createElement('style'); css.id = 'z123_css';
@@ -46803,6 +46837,105 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   HOOK.start.push(() => { load(); setTimeout(() => { badge(); loadLive(); }, 1500); });
   let t = 30;
   HOOK.tick.push(dt => { t -= dt; if (t > 0) return; t = 180; if (typeof running !== 'undefined' && running) loadLive(); });
+})();
+
+</script>
+<script id="mod-z130-maison-plus">
+/* ===== Module 130 : une maison plus grande et vraiment utile =====
+   - les pièces de ta maison (salon, cuisine, chambre…) sont 1,5 fois plus grandes : quand une pièce se charge, les murs et le sol
+     s'allongent et les meubles s'écartent (ils gardent leur taille) ;
+   - chaque étape construite au chantier donne un bonus pour toujours (vie, mana, expérience, argent, vitesse) ;
+   - chez toi, tu te reposes : la vie et la mana remontent vite. */
+(() => {
+  'use strict';
+
+  const K = typeof HOUSE_K === 'number' ? HOUSE_K : 1.5;
+  const mine = () => !!(W && W.interior === 'chez_moi');
+
+  /* toutes les pièces de la maison (et les étages) sont plus grandes : on peut aller plus loin */
+  Object.values(WORLDS).forEach(w => { if (w && w.interior === 'chez_moi' && !w.k130) { w.R = Math.round(w.R * K * 10 - 4) / 10; w.k130 = 1; } });
+
+  /* une pièce vient d'être construite : on l'agrandit (pendant 2 secondes, pour attraper aussi ce que les autres modules ajoutent) */
+  const STRETCH = 4.5;
+  function fit(o) {
+    if (!o || !o.userData || o.userData.k130) return;
+    o.userData.k130 = 1;
+    o.position.x *= K; o.position.z *= K;
+    if (o.userData.ghost) { o.children.forEach(fit); return; } // pièce d'à côté (grisée) : on agrandit aussi ce qu'elle contient
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const bb = o.geometry.boundingBox; if (!bb) return;
+    const sx = (bb.max.x - bb.min.x) * Math.abs(o.scale.x), sy = (bb.max.y - bb.min.y) * Math.abs(o.scale.y), sz = (bb.max.z - bb.min.z) * Math.abs(o.scale.z);
+    const flat = sy < 0.12 && o.position.y < 0.15; // sol, carrelage, lattes, tapis : ils couvrent toute la pièce
+    const turned = Math.abs(Math.sin(o.rotation.y)) > 0.5;
+    if (flat) { o.scale.x *= K; o.scale.z *= K; return; }
+    if ((turned ? sz : sx) >= STRETCH) o.scale.x *= K; // murs, poutres
+    if ((turned ? sx : sz) >= STRETCH) o.scale.z *= K;
+  }
+  const tagged = new WeakSet();
+  const fitList = (arr, f) => { if (Array.isArray(arr)) arr.forEach(e => { if (e && typeof e === 'object' && !tagged.has(e)) { tagged.add(e); f(e); } }); };
+  let inst = null, t0 = 0, lastId = null;
+  function sweep() {
+    worldGroup.children.forEach(fit);
+    fitList(typeof interactables !== 'undefined' ? interactables : null, e => { if (e.pos) { e.pos.x *= K; e.pos.z *= K; } });
+    fitList(typeof colliders !== 'undefined' ? colliders : null, e => { if (typeof e.x === 'number') { e.x *= K; e.z *= K; } });
+    fitList(typeof mapStructs !== 'undefined' ? mapStructs : null, e => { if (typeof e.x === 'number') { e.x *= K; e.z *= K; } });
+  }
+  HOOK.world.push(() => { if (mine() && typeof worldGroup !== 'undefined' && worldGroup) { inst = worldGroup; t0 = performance.now(); sweep(); } });
+  HOOK.tick.push(() => {
+    if (!mine() || typeof worldGroup === 'undefined' || !worldGroup) { inst = null; lastId = typeof worldId !== 'undefined' ? worldId : null; return; }
+    /* on vient d'arriver dans cette pièce (pas une simple reconstruction) : la place où l'on arrive s'écarte aussi */
+    if (lastId !== worldId) { lastId = worldId; if (player && player.pos) { player.pos.x *= K; player.pos.z *= K; } }
+    if (inst !== worldGroup) { inst = worldGroup; t0 = performance.now(); }
+    if (performance.now() - t0 < 2000) sweep();
+  });
+
+  /* ---------- un vrai intérêt à construire la maison : un bonus pour chaque étape, pour toujours ---------- */
+  const BONUS = {
+    fond: {hp: 0.05, t: __t('+5 % de vie max')},
+    murs: {hp: 0.05, t: __t('+5 % de vie max')},
+    toit: {mana: 0.1, t: __t('+10 % de mana max')},
+    porte: {mana: 0.1, t: __t('+10 % de mana max')},
+    chem: {xp: 0.1, t: __t('+10 % d’expérience')},
+    etage: {gold: 0.1, t: __t('+10 % d’argent')},
+    balcon: {speed: 0.05, t: __t('+5 % de vitesse')},
+    jardin: {xp: 0.1, gold: 0.1, t: __t('+10 % d’expérience et d’argent')}
+  };
+  const built = () => (S && S.house ? Object.keys(BONUS).filter(k => S.house[k]) : []);
+  const sum = k => built().reduce((a, id) => a + (BONUS[id][k] || 0), 0);
+  HOOK.maxHp.push(() => 1 + sum('hp'));
+  HOOK.maxMana.push(() => 1 + sum('mana'));
+  HOOK.xp.push(() => 1 + sum('xp'));
+  HOOK.gold.push(() => 1 + sum('gold'));
+  HOOK.speed.push(() => 1 + sum('speed'));
+  /* le bonus s'affiche sur chaque étape du chantier */
+  try { HOUSE_PARTS.forEach(p => { const b = BONUS[p.id]; if (b) p.bonus = (p.bonus ? p.bonus + ' · ' : '') + __t('Bonus pour toujours : ') + __t(b.t); }); } catch (e) { void e; }
+
+  function summary() {
+    const L = built();
+    const tot = [['hp', __t('vie max')], ['mana', 'mana max'], ['xp', __t('expérience')], ['gold', 'argent'], ['speed', 'vitesse']].filter(([k]) => sum(k) > 0).map(([k, n]) => `+${Math.round(sum(k) * 100)} % ${__t(n)}`);
+    return `<div class="item" style="background:#eefaf2;border-width:3px"><b>🏠 ${__t('Bonus de ta maison')} (${L.length} / ${Object.keys(BONUS).length})</b>`
+      + `<small>${tot.length ? tot.join(' · ') : __t('Construis la première étape pour gagner ton premier bonus.')}</small>`
+      + `<small>${__t('Chaque étape construite donne un bonus pour toujours, partout dans le jeu. Chez toi, tu te reposes : ta vie et ta mana remontent vite (plus vite avec la cheminée).')}</small></div>`;
+  }
+  const rp0 = window.renderPanel;
+  window.renderPanel = function () {
+    const r = rp0.apply(this, arguments);
+    try { if (panelOpen === 'build' && S) { const body = document.getElementById('panelBody'); if (body && !document.getElementById('h130sum')) { const d = document.createElement('div'); d.id = 'h130sum'; d.innerHTML = summary(); body.insertBefore(d, body.children[1] || null); } } } catch (e) { void e; }
+    return r;
+  };
+
+  /* chez toi, on se repose : +4 % de vie et de mana par seconde (+8 % avec la cheminée) */
+  let rest = 0;
+  HOOK.tick.push(dt => {
+    if (!S || !mine() || (typeof MP !== 'undefined' && MP.visit)) return;
+    rest += dt; if (rest < 1) return; rest = 0;
+    const k = S.house && S.house.chem ? 0.08 : 0.04;
+    try { if (S.hp < maxHp()) S.hp = Math.min(maxHp(), S.hp + maxHp() * k); if (S.mana < maxMana()) S.mana = Math.min(maxMana(), S.mana + maxMana() * k); } catch (e) { void e; }
+  });
+
+  window.h130 = {sum, built, K};
+  HELP_EXTRA.push(`<div class="item"><b>🏠 ${__t('Bonus de la maison')}</b><small>${__t('Chaque étape construite au chantier de la Base donne un bonus pour toujours : fondations et murs +5 % de vie max chacun, toit et porte +10 % de mana max chacun, cheminée +10 % d’expérience, étage +10 % d’argent, balcon +5 % de vitesse, jardin +10 % d’expérience et d’argent. Chez toi, ta vie et ta mana remontent vite (plus vite avec la cheminée). Les pièces sont grandes : place pour tous tes meubles.')}</small></div>`);
 })();
 
 </script>
