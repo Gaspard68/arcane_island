@@ -196,7 +196,7 @@ class AdminPlusTest extends TestCase
         $this->as($bob)->postJson('/api/admin/evenements', $base + ['official' => true, 'days' => [4], 'hour' => 14])->assertStatus(403);
         $this->as($g)->postJson('/api/admin/evenements', $base + ['official' => true, 'days' => [], 'hour' => 14])->assertStatus(422)->assertJsonPath('message', 'Choisis au moins un jour.');
         $this->as($g)->postJson('/api/admin/evenements', ['name' => 'Vide', 'effects' => [], 'duration_min' => 10, 'official' => false, 'once_at' => 5])->assertStatus(422);
-        $this->as($g)->postJson('/api/admin/evenements', $base + ['effects' => ['voler'], 'official' => false, 'once_at' => 5])->assertStatus(422);
+        $this->as($g)->postJson('/api/admin/evenements', array_merge($base, ['effects' => ['voler']]) + ['official' => false, 'once_at' => 5])->assertStatus(422);
 
         $ev = $this->as($g)->postJson('/api/admin/evenements', $base + ['official' => true, 'days' => [4, 4], 'hour' => 14, 'minute' => 0])->assertCreated()->json('event');
         $start = Carbon::parse('2027-01-07 14:00', 'Europe/Paris')->getTimestampMs();
