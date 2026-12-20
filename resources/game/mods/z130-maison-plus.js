@@ -97,7 +97,7 @@
         g.position.x = ax - bx + (d.side === 'W' ? -gap : d.side === 'E' ? gap : 0); g.position.z = az - bz + (d.side === 'N' ? -gap : d.side === 'S' ? gap : 0);
       });
     });
-    each(typeof interactables !== 'undefined' ? interactables : null, e => { if (!e.pos || moved.has(e.pos)) return; const [dx, dz] = e.sx != null ? follow(e, e.sx, e.sz, clusters, 1.2) : follow(e, e.pos.x, e.pos.z, clusters, 2.2); /* une chaise, un lit : on suit le meuble lui-même */ e.pos.x += dx; e.pos.z += dz; e.dx = dx; e.dz = dz; moved.add(e.pos); });
+    each(typeof interactables !== 'undefined' ? interactables : null, e => { if (!e.pos || e.k130 || moved.has(e.pos)) return; const [dx, dz] = e.sx != null ? follow(e, e.sx, e.sz, clusters, 1.2) : follow(e, e.pos.x, e.pos.z, clusters, 2.2); /* une chaise, un lit : on suit le meuble lui-même */ e.pos.x += dx; e.pos.z += dz; e.dx = dx; e.dz = dz; moved.add(e.pos); });
     each(typeof colliders !== 'undefined' ? colliders : null, e => { if (typeof e.x !== 'number') return; const [dx, dz] = follow(e, e.x, e.z, clusters, 1.2); e.x += dx; e.z += dz; });
     each(typeof mapStructs !== 'undefined' ? mapStructs : null, e => { if (typeof e.x !== 'number') return; const [dx, dz] = follow(e, e.x, e.z, clusters, 1.2); e.x += dx; e.z += dz; });
   }

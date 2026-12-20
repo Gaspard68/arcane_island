@@ -16,12 +16,14 @@
     && !portals.some(p => p.pos && Math.hypot(p.pos.x - x, p.pos.z - z) < rad + 3);
   function spotOn(seed, rMin, rMax, rad) {
     const h = strHash(seed + ':' + worldId), span = Math.max(1, Math.round(rMax - rMin));
-    for (let k = 0; k < 90; k++) {
+    /* 2.229 : on cherche d'abord un endroit plat (sinon la cascade flottait au-dessus du sol ou passait au-dessus du joueur) */
+    for (const flat of [0.4, 0.9, 99]) for (let k = 0; k < 90; k++) {
       const a = (h % 628) / 100 + k * 0.83, d = rMin + ((h >>> 3) + k * 7) % span, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > edge(x, z) - rad - 3) continue;
       if (z > R - 16 && Math.abs(x) < 10) continue;
       if (!clearAt(x, z, rad)) continue;
-      return {x, z};
+      const gs = groundSpan(x, z, rad); if (gs.d > flat) continue;
+      return {x, z, y0: gs.lo};
     }
     return null;
   }
@@ -37,7 +39,7 @@
     if (!W || !isle(id)) return;
     const L = structLook(id); if (!L.cascade) return; /* 2.229 : seulement là où une cascade a du sens ; l'eau et la roche prennent les couleurs du monde (chocolat, mana…) */
     const p = spotOn('b017', 14, R - 8, 6.5); if (!p) return;
-    const y0 = hAt(p.x, p.z), g = new THREE.Group(); g.position.set(p.x, y0, p.z);
+    const y0 = p.y0 != null ? p.y0 : hAt(p.x, p.z), g = new THREE.Group(); g.position.set(p.x, y0, p.z);
     /* la grotte regarde vers le centre de l'île (+z local = vers le centre) */
     g.rotation.y = Math.atan2(-p.x, -p.z); worldGroup.add(g);
     const rock = L.rock, H = 8;

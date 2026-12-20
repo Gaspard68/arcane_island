@@ -27,13 +27,15 @@
   /* on cherche une tour et un poteau assez loin l'un de l'autre */
   function findLine() {
     const h = strHash('b012:' + worldId);
-    for (let k = 0; k < 60; k++) {
+    for (const flat of [0.4, 0.9, 99]) for (let k = 0; k < 60; k++) { /* 2.229 : la tour et le poteau sur un sol plat, posés au plus bas */
       const a = (h % 628) / 100 + k * 0.71, d = Math.max(10, R * 0.55) - (k % 5) * 2, ax = Math.cos(a) * d, az = Math.sin(a) * d;
       if (!inside(ax, az, 6) || !clearAt(ax, az, 3)) continue;
+      const ga = groundSpan(ax, az, 2); if (ga.d > flat) continue;
       for (let j = 0; j < 8; j++) {
         const b = a + Math.PI * (0.55 + j * 0.06) * (j % 2 ? 1 : -1), L = 28 - (j % 3) * 3, bx = ax + Math.cos(b) * L, bz = az + Math.sin(b) * L;
         if (!inside(bx, bz, 5) || !clearAt(bx, bz, 2.5)) continue;
-        return {ax, az, bx, bz};
+        const gb = groundSpan(bx, bz, 1.6); if (gb.d > flat) continue;
+        return {ax, az, bx, bz, ya: ga.lo, yb: gb.lo};
       }
     }
     return null;
@@ -43,7 +45,7 @@
     if (!W || !isle(id)) return;
     const L = structLook(id); if (!L.tyro) return; /* 2.229 : pas de tyrolienne sous l'eau ni dans l'espace ; ailleurs, elle prend les matières du monde */
     const p = findLine(); if (!p) return;
-    const ya = hAt(p.ax, p.az), yb = hAt(p.bx, p.bz), top = ya + TOWER_H;
+    const ya = p.ya != null ? p.ya : hAt(p.ax, p.az), yb = p.yb != null ? p.yb : hAt(p.bx, p.bz), top = ya + TOWER_H;
     /* la tour en bois */
     const g = new THREE.Group(); g.position.set(p.ax, ya, p.az); worldGroup.add(g);
     [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].forEach(([x, z]) => add(B(0.35, TOWER_H, 0.35, L.wood[0]), x, TOWER_H / 2, z, g));

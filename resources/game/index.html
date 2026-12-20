@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=fde1b5b041"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=636d9111fd"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -9573,6 +9573,12 @@ const ROOMS = {
 };
 /* 2.229 : les structures des îles de combat (cascade, tyrolienne, escalade, pont cassé) ne vont que là où elles ont un sens,
    et prennent les couleurs de leur monde (bois, roche, herbe, feuilles, eau) */
+/* le sol sous une structure : le plus bas et le plus haut, au centre et sur un cercle de rayon rad (pour la poser à plat, sans flotter) */
+function groundSpan(x, z, rad) {
+  let lo = hAt(x, z), hi = lo;
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; for (const f of [0.5, 1]) { const y = hAt(x + Math.cos(a) * rad * f, z + Math.sin(a) * rad * f); if (y < lo) lo = y; if (y > hi) hi = y; } }
+  return {lo, hi, d: hi - lo};
+}
 function structLook(id) {
   const w = WORLDS[id] || {}, th = w.theme || '', T = THEMES[th] || {}, f = T.fam || w.uni || '';
   const under = !!T.water, space = !!T.space, lava = !!T.lava;
@@ -14904,7 +14910,8 @@ function update(dt) {
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
   lavaTick(dt); // la lave brûle
   if (player.kbv) { player.pos.addScaledVector(player.kbv, dt); player.kbv.multiplyScalar(Math.pow(0.02, dt)); if (player.kbv.lengthSq() < 0.05) player.kbv = null; } // repoussé par une onde de choc
-  if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
+  if (W.interior === 'chez_moi') { /* 2.229 : ta maison est rectangulaire : on va jusque dans les coins et devant les portes */ const hx = 7 * HOUSE_K - 0.75, hz = 6 * HOUSE_K - 0.75; player.pos.x = clamp(player.pos.x, -hx, hx); player.pos.z = clamp(player.pos.z, -hz, hz); }
+  else if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   if (!W.interior && canSwim() && !player.soar && (player.jy || 0) < SWIM_Y - 0.4) { // sous l'eau : le pied de l'île est un mur, on ne passe plus dessous (il faut remonter à la surface pour rejoindre la plage)
     const d2 = Math.hypot(player.pos.x, player.pos.z), dep = Math.min(1, Math.max(0, (-3 - player.jy) / (-3 - SEABED))), minD = edgeAt(player.pos.x, player.pos.z) + 5.4 + dep * 8.4;
     if (d2 < minD && d2 > 0.01) { player.pos.x *= minD / d2; player.pos.z *= minD / d2; } }
@@ -31951,12 +31958,13 @@ function startGame(user, save) {
     && !portals.some(p => p.pos && Math.hypot(p.pos.x - x, p.pos.z - z) < rad + 3);
   function spotOn(seed, rMin, rMax, rad) {
     const h = strHash(seed + ':' + worldId), span = Math.max(1, Math.round(rMax - rMin));
-    for (let k = 0; k < 80; k++) {
+    for (const flat of [0.4, 0.9, 99]) for (let k = 0; k < 80; k++) { /* 2.229 : d'abord un endroit plat, posé au plus bas (plus de falaise ou d'arbre qui flotte) */
       const a = (h % 628) / 100 + k * 0.83, d = rMin + ((h >>> 3) + k * 7) % span, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > edge(x, z) - 5) continue;
       if (z > R - 14 && Math.abs(x) < 8) continue;
       if (!clearAt(x, z, rad)) continue;
-      return {x, z};
+      const gs = groundSpan(x, z, rad); if (gs.d > flat) continue;
+      return {x, z, y0: gs.lo};
     }
     return null;
   }
@@ -31987,7 +31995,7 @@ function startGame(user, save) {
 
   function buildSpot(i, kind, L) {
     const p = spotOn('b011' + kind + i, 13, R - 6, 3.6); if (!p) return;
-    const y0 = hAt(p.x, p.z), h = kind === 'arbre' ? 8 : 7, top = y0 + h, rr = 2.1, key = worldId + ':' + i;
+    const y0 = p.y0 != null ? p.y0 : hAt(p.x, p.z), h = kind === 'arbre' ? 8 : 7, top = y0 + h, rr = 2.1, key = worldId + ':' + i;
     const g = new THREE.Group(); g.position.set(p.x, y0, p.z); worldGroup.add(g);
     if (kind === 'arbre') {
       add(CYL(1.0, 1.4, h, L.wood[0], 9), 0, h / 2, 0, g);
@@ -32114,13 +32122,15 @@ function startGame(user, save) {
   /* on cherche une tour et un poteau assez loin l'un de l'autre */
   function findLine() {
     const h = strHash('b012:' + worldId);
-    for (let k = 0; k < 60; k++) {
+    for (const flat of [0.4, 0.9, 99]) for (let k = 0; k < 60; k++) { /* 2.229 : la tour et le poteau sur un sol plat, posés au plus bas */
       const a = (h % 628) / 100 + k * 0.71, d = Math.max(10, R * 0.55) - (k % 5) * 2, ax = Math.cos(a) * d, az = Math.sin(a) * d;
       if (!inside(ax, az, 6) || !clearAt(ax, az, 3)) continue;
+      const ga = groundSpan(ax, az, 2); if (ga.d > flat) continue;
       for (let j = 0; j < 8; j++) {
         const b = a + Math.PI * (0.55 + j * 0.06) * (j % 2 ? 1 : -1), L = 28 - (j % 3) * 3, bx = ax + Math.cos(b) * L, bz = az + Math.sin(b) * L;
         if (!inside(bx, bz, 5) || !clearAt(bx, bz, 2.5)) continue;
-        return {ax, az, bx, bz};
+        const gb = groundSpan(bx, bz, 1.6); if (gb.d > flat) continue;
+        return {ax, az, bx, bz, ya: ga.lo, yb: gb.lo};
       }
     }
     return null;
@@ -32130,7 +32140,7 @@ function startGame(user, save) {
     if (!W || !isle(id)) return;
     const L = structLook(id); if (!L.tyro) return; /* 2.229 : pas de tyrolienne sous l'eau ni dans l'espace ; ailleurs, elle prend les matières du monde */
     const p = findLine(); if (!p) return;
-    const ya = hAt(p.ax, p.az), yb = hAt(p.bx, p.bz), top = ya + TOWER_H;
+    const ya = p.ya != null ? p.ya : hAt(p.ax, p.az), yb = p.yb != null ? p.yb : hAt(p.bx, p.bz), top = ya + TOWER_H;
     /* la tour en bois */
     const g = new THREE.Group(); g.position.set(p.ax, ya, p.az); worldGroup.add(g);
     [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].forEach(([x, z]) => add(B(0.35, TOWER_H, 0.35, L.wood[0]), x, TOWER_H / 2, z, g));
@@ -32755,12 +32765,14 @@ function startGame(user, save) {
     && !portals.some(p => p.pos && Math.hypot(p.pos.x - x, p.pos.z - z) < rad + 3);
   function spotOn(seed, rMin, rMax, rad) {
     const h = strHash(seed + ':' + worldId), span = Math.max(1, Math.round(rMax - rMin));
-    for (let k = 0; k < 90; k++) {
+    /* 2.229 : on cherche d'abord un endroit plat (sinon la cascade flottait au-dessus du sol ou passait au-dessus du joueur) */
+    for (const flat of [0.4, 0.9, 99]) for (let k = 0; k < 90; k++) {
       const a = (h % 628) / 100 + k * 0.83, d = rMin + ((h >>> 3) + k * 7) % span, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > edge(x, z) - rad - 3) continue;
       if (z > R - 16 && Math.abs(x) < 10) continue;
       if (!clearAt(x, z, rad)) continue;
-      return {x, z};
+      const gs = groundSpan(x, z, rad); if (gs.d > flat) continue;
+      return {x, z, y0: gs.lo};
     }
     return null;
   }
@@ -32776,7 +32788,7 @@ function startGame(user, save) {
     if (!W || !isle(id)) return;
     const L = structLook(id); if (!L.cascade) return; /* 2.229 : seulement là où une cascade a du sens ; l'eau et la roche prennent les couleurs du monde (chocolat, mana…) */
     const p = spotOn('b017', 14, R - 8, 6.5); if (!p) return;
-    const y0 = hAt(p.x, p.z), g = new THREE.Group(); g.position.set(p.x, y0, p.z);
+    const y0 = p.y0 != null ? p.y0 : hAt(p.x, p.z), g = new THREE.Group(); g.position.set(p.x, y0, p.z);
     /* la grotte regarde vers le centre de l'île (+z local = vers le centre) */
     g.rotation.y = Math.atan2(-p.x, -p.z); worldGroup.add(g);
     const rock = L.rock, H = 8;
@@ -43055,7 +43067,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Une fois la porte construite, entre : 5 <b>grandes pièces</b> (salon, cuisine, chambre, salle de bain, atelier), avec de la place pour tous tes meubles. Les portes sur les côtés mènent d’une pièce à l’autre. Le chevalet « Décorer » change les couleurs et les meubles.'),
         __t('<b>Te reposer chez toi</b> : dans ta maison (pas chez un ami), ta vie et ton mana remontent vite tout seuls, encore plus vite si tu as construit la cheminée.'),
         T ? __t('Dans ta maison : ton lit pour dormir, les chaises et le canapé pour t’asseoir, ton coffre d’armes et le chaudron d’alchimie. Approche-toi et touche le bouton <b>Action</b>. Tes amis peuvent venir la visiter.') : __t('Dans ta maison : ton lit pour dormir, les chaises et le canapé pour t’asseoir, ton coffre d’armes et le chaudron d’alchimie. Approche-toi et appuie sur <b>E</b> (Y / Triangle à la manette). Tes amis peuvent venir la visiter.'),
-        T ? __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et touche ou glisse sur les cases pour peindre un tableau de 16 × 16. « Accrocher chez moi » le met au mur du fond de ta maison (6 tableaux enregistrés au plus).') : __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et clique ou glisse sur les cases pour peindre un tableau de 16 × 16. « Accrocher chez moi » le met au mur du fond de ta maison (6 tableaux enregistrés au plus).')
+        T ? __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et touche ou glisse sur les cases pour peindre un tableau de 16 × 16. Choisis ensuite la pièce de ta maison où l’accrocher : il prend une place libre sur un mur, jamais devant un meuble. 6 tableaux au plus, chacun dans sa pièce.') : __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et clique ou glisse sur les cases pour peindre un tableau de 16 × 16. Choisis ensuite la pièce de ta maison où l’accrocher : il prend une place libre sur un mur, jamais devant un meuble. 6 tableaux au plus, chacun dans sa pièce.')
       ], [[__t('Ma maison'), '/maison'], [__t('Peinture'), '/peinture']]),
       C('💰', __t('Argent et commerce'), [
         __t('Tu gagnes de l’argent en battant des monstres, en vendant tes objets (/vendre), avec les primes, les défis, les mini-jeux et les trésors.'),
@@ -45105,11 +45117,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     title: () => __t('🎨 Atelier de peinture'),
     html: () => {
       const L = paints(); if (PT.cur == null) PT.cur = L[PT.slot] || blank();
-      let h = item(__t('Comment ça marche'), __t('Choisis une couleur, puis touche (ou glisse sur) les cases pour peindre. Enregistre ton tableau, puis « Accrocher chez moi » : il s’affiche au mur de ta maison. 6 tableaux au plus.'));
-      h += `<div class="row" style="gap:6px;flex-wrap:wrap">${[0, 1, 2, 3, 4, 5].map(i => btn('pt63slot', `${L[i] ? '🖼️' : '⬜'} ${i + 1}${S.paint63on === i ? ' 📌' : ''}`, ` data-i="${i}"`, PT.slot === i ? '' : 'alt')).join('')}</div>`;
+      let h = item(__t('Comment ça marche'), __t('Choisis une couleur, puis touche (ou glisse sur) les cases pour peindre. Enregistre ton tableau, puis choisis la pièce de ta maison où l’accrocher : il s’affiche sur un mur libre de cette pièce. 6 tableaux au plus, chacun dans une seule pièce.'));
+      h += `<div class="row" style="gap:6px;flex-wrap:wrap">${[0, 1, 2, 3, 4, 5].map(i => btn('pt63slot', `${L[i] ? '🖼️' : '⬜'} ${i + 1}${hungAt()[i] ? ' 📌' : ''}`, ` data-i="${i}"`, PT.slot === i ? '' : 'alt')).join('')}</div>`;
       h += `<div class="row" style="gap:4px;flex-wrap:wrap;margin:6px 0">${PAL.map((c, i) => `<button class="btn" data-act="pt63col" data-i="${i}" aria-label="${__tt`Couleur ${i + 1}`}" style="width:34px;height:34px;padding:0;background:${c};${PT.col === i ? 'outline:4px solid #1d2340;outline-offset:2px' : ''}"></button>`).join('')}</div>`;
       h += `<div id="pt63grid" style="display:grid;grid-template-columns:repeat(${N},1fr);width:min(100%,384px);aspect-ratio:1;border:3px solid var(--ink);border-radius:8px;overflow:hidden;touch-action:none;user-select:none">${[...PT.cur].map((ch, i) => `<div data-px="${i}" style="background:${PAL[CH.indexOf(ch)] || PAL[0]};border:1px solid rgba(29,35,64,.08)"></div>`).join('')}</div>`;
-      h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${btn('pt63save', __t('💾 Enregistrer'), '', 'green')}${btn('pt63hang', __t('📌 Accrocher chez moi'), '', '')}${btn('pt63fill', __t('🪣 Tout remplir'), '', 'alt')}${btn('pt63clear', __t('🧽 Effacer'), '', 'alt')}${S.paint63on != null ? btn('pt63unhang', __t('Décrocher'), '', 'alt') : ''}</div>`;
+      h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${btn('pt63save', __t('💾 Enregistrer'), '', 'green')}${btn('pt63fill', __t('🪣 Tout remplir'), '', 'alt')}${btn('pt63clear', __t('🧽 Effacer'), '', 'alt')}</div>`;
+      /* 2.229 : chaque tableau va dans une seule pièce, que tu choisis ; le jeu lui trouve une place libre sur un mur (jamais devant un meuble) */
+      const at = hungAt()[PT.slot];
+      h += `<div class="item"><b>${__t('📌 Accrocher ce tableau dans :')}</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${roomsShown().map(r => btn('pt63hang', `${at === r ? '✓ ' : ''}${ROOMS[r].name}`, ` data-r="${r}"`, at === r ? 'green' : 'alt')).join('')}${at ? btn('pt63unhang', __t('Décrocher'), '', 'red') : ''}</div><small>${at ? __tt`Il est accroché : ${ROOMS[at] ? ROOMS[at].name : at}.` : __t('Il n’est accroché nulle part.')} ${__t('Chaque tableau va dans une seule pièce, à sa propre place sur un mur, jamais devant un meuble.')}</small></div>`;
       return h;
     }
   };
@@ -45121,18 +45136,57 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   ACTS.pt63col = b => { PT.col = +b.dataset.i; renderPanel(); };
   ACTS.pt63slot = b => { PT.slot = +b.dataset.i; PT.cur = paints()[PT.slot] || blank(); renderPanel(); };
   ACTS.pt63save = () => { paints()[PT.slot] = PT.cur; persist(); toast(__t('🎨 Tableau enregistré'), '#7ee0a1'); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
-  ACTS.pt63hang = () => { paints()[PT.slot] = PT.cur; S.paint63on = PT.slot; persist(); toast(__t('📌 Ton tableau est accroché au mur de ta maison !'), '#7ee0a1'); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
-  ACTS.pt63unhang = () => { S.paint63on = null; persist(); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
+  ACTS.pt63hang = b => { const r = b.dataset.r; if (!ROOMS[r]) return; paints()[PT.slot] = PT.cur; hungAt()[PT.slot] = r; persist(); toast(__tt`📌 Ton tableau est accroché : ${ROOMS[r].name}`, '#7ee0a1'); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
+  ACTS.pt63unhang = () => { hungAt()[PT.slot] = null; persist(); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
   ACTS.pt63fill = () => { PT.cur = CH[PT.col].repeat(N * N); renderPanel(); };
   ACTS.pt63clear = () => { PT.cur = blank(); renderPanel(); };
   CMDS['/peinture'] = () => { PT.cur = null; openPanel('paint63'); };
+  /* 2.229 : où est accroché chaque tableau (une pièce par tableau, ou rien) ; l'ancien tableau accroché unique va au salon */
+  function hungAt() {
+    if (!Array.isArray(S.paint63at)) { S.paint63at = [null, null, null, null, null, null]; if (S.paint63on != null && S.paint63at[S.paint63on] === null) S.paint63at[S.paint63on] = 'salon'; }
+    if (S.paint63on != null) S.paint63on = null;
+    return S.paint63at;
+  }
+  /* les places possibles sur les murs (mur du fond, puis murs de côté), loin des portes */
+  /* les places possibles sur les murs de la pièce (agrandie), le plus près possible du milieu de chaque mur d'abord */
+  function spots() {
+    const K = typeof HOUSE_K === 'number' ? HOUSE_K : 1, hx = 7 * K - 0.28, hz = 6 * K - 0.28, out = [];
+    const xs = []; for (let x = -(hx - 1.2); x <= hx - 1.2 + 0.01; x += 0.5) xs.push(+x.toFixed(2));
+    xs.sort((a, b) => Math.abs(a) - Math.abs(b)).forEach(x => out.push([x, -hz, 0]));
+    const zs = []; for (let z = -(hz - 1.2); z <= 6 * K * 0.45; z += 0.5) zs.push(+z.toFixed(2));
+    zs.sort((a, b) => Math.abs(a + hz * 0.3) - Math.abs(b + hz * 0.3)).forEach(z => out.push([-hx, z, 1], [hx, z, -1]));
+    return out;
+  }
+  const tmpB = new THREE.Box3();
+  function freeSpot() {
+    /* les meubles, fenêtres, portes et autres tableaux déjà là (pas le sol ni les grands murs) */
+    const obst = [];
+    worldGroup.children.forEach(o => {
+      if (o.userData.ghost) return;
+      tmpB.makeEmpty(); o.updateMatrixWorld(true); tmpB.setFromObject(o); if (tmpB.isEmpty()) return;
+      const sx = tmpB.max.x - tmpB.min.x, sz = tmpB.max.z - tmpB.min.z;
+      if (((sx >= 4.5 || sz >= 4.5) && tmpB.max.y - tmpB.min.y > 3) || tmpB.max.y < 0.15) return; // les murs et le sol (une longue étagère, elle, gêne)
+      obst.push(tmpB.clone());
+    });
+    for (const [x, z, side] of spots()) {
+      /* la place du tableau et ce qu'il y a devant lui, du sol au plafond */
+      /* (un meuble bas, plus bas que le cadre, ne gêne pas : le tableau est au-dessus) */
+      const zone = side ? new THREE.Box3(new THREE.Vector3(side > 0 ? x - 0.3 : x - 1, 1.5, z - 0.85), new THREE.Vector3(side > 0 ? x + 1 : x + 0.3, 3.15, z + 0.85)) : new THREE.Box3(new THREE.Vector3(x - 0.85, 1.5, z - 0.3), new THREE.Vector3(x + 0.85, 3.15, z + 1));
+      if (!obst.some(b => b.intersectsBox(zone))) return [x, z, side];
+    }
+    return null;
+  }
   function hangPainting() {
-    const s = S.paint63on != null ? paints()[S.paint63on] : null; if (!s) return;
-    const tex = new THREE.CanvasTexture(paintCanvas(s, 128)); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
-    /* au mur du fond, entre la fenêtre et la porte */
-    const g = new THREE.Group(), fr = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 0.12), new THREE.MeshLambertMaterial({color: 0xc9933a})), pic = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({map: tex}));
-    pic.position.z = 0.07; g.add(fr, pic); g.position.set(1.7, 2.6, -5.72); worldGroup.add(g);
-    interactables.push({pos: new THREE.Vector3(1.7, 0, -4.4), r: 1.6, label: __t('🎨 Regarder ton tableau (atelier de peinture)'), action: () => { PT.cur = null; PT.slot = S.paint63on || 0; openPanel('paint63'); }});
+    const room = (W && W.room) || 'salon', L = paints(), at = hungAt();
+    at.forEach((r, i) => {
+      if (r !== room || !L[i]) return;
+      const sp = freeSpot(); if (!sp) { toast(__tt`🖼️ Plus de place libre sur les murs (${ROOMS[room].name}) pour ton tableau ${i + 1} : enlève un meuble ou choisis une autre pièce (/peinture).`, '#ff9a8b'); return; }
+      const [x, z, side] = sp;
+      const tex = new THREE.CanvasTexture(paintCanvas(L[i], 128)); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+      const g = new THREE.Group(), fr = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.1), new THREE.MeshLambertMaterial({color: 0xc9933a})), pic = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 1.26), new THREE.MeshBasicMaterial({map: tex}));
+      pic.position.z = 0.07; g.add(fr, pic); g.userData.k130 = {dx: 0, dz: 0}; g.position.set(x, 2.32, z); g.rotation.y = side ? side * Math.PI / 2 : 0; worldGroup.add(g);
+      interactables.push({k130: 1, pos: new THREE.Vector3(x + (side || 0) * 1.3, 0, z + (side ? 0 : 1.3)), r: 1.6, label: __t('🎨 Regarder ton tableau (atelier de peinture)'), action: () => { PT.cur = null; PT.slot = i; openPanel('paint63'); }});
+    });
   }
 
   /* ---------------- 67 : quête du jour personnalisée ---------------- */
@@ -45209,7 +45263,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     HP.objs = [];
     if (!WORLDS[id] || WORLDS[id].interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit)) return;
     try { housePets(); } catch (e) { void e; }
-    try { hangPainting(); } catch (e) { void e; }
+    /* 2.229 : après l'agrandissement de la pièce (module 130), là où les meubles sont déjà à leur place */
+    const wg = worldGroup; setTimeout(() => { if (worldGroup !== wg || worldId !== id) return; try { hangPainting(); } catch (e) { void e; } }, 0);
   });
   HOOK.tick.push(dt => { if (HP.objs.length) housePetsTick(dt); });
   if (typeof ACTIVITIES !== 'undefined') ACTIVITIES.push([__t('🎨 Atelier de peinture'), '/peinture'], [__t('📜 Quête du jour'), '/quetedujour'], [__t('❤️ Amis habitants'), '/habitants']);
@@ -46972,7 +47027,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         g.position.x = ax - bx + (d.side === 'W' ? -gap : d.side === 'E' ? gap : 0); g.position.z = az - bz + (d.side === 'N' ? -gap : d.side === 'S' ? gap : 0);
       });
     });
-    each(typeof interactables !== 'undefined' ? interactables : null, e => { if (!e.pos || moved.has(e.pos)) return; const [dx, dz] = e.sx != null ? follow(e, e.sx, e.sz, clusters, 1.2) : follow(e, e.pos.x, e.pos.z, clusters, 2.2); /* une chaise, un lit : on suit le meuble lui-même */ e.pos.x += dx; e.pos.z += dz; e.dx = dx; e.dz = dz; moved.add(e.pos); });
+    each(typeof interactables !== 'undefined' ? interactables : null, e => { if (!e.pos || e.k130 || moved.has(e.pos)) return; const [dx, dz] = e.sx != null ? follow(e, e.sx, e.sz, clusters, 1.2) : follow(e, e.pos.x, e.pos.z, clusters, 2.2); /* une chaise, un lit : on suit le meuble lui-même */ e.pos.x += dx; e.pos.z += dz; e.dx = dx; e.dz = dz; moved.add(e.pos); });
     each(typeof colliders !== 'undefined' ? colliders : null, e => { if (typeof e.x !== 'number') return; const [dx, dz] = follow(e, e.x, e.z, clusters, 1.2); e.x += dx; e.z += dz; });
     each(typeof mapStructs !== 'undefined' ? mapStructs : null, e => { if (typeof e.x !== 'number') return; const [dx, dz] = follow(e, e.x, e.z, clusters, 1.2); e.x += dx; e.z += dz; });
   }

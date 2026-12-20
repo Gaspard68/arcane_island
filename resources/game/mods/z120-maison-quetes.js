@@ -54,11 +54,14 @@
     title: () => __t('🎨 Atelier de peinture'),
     html: () => {
       const L = paints(); if (PT.cur == null) PT.cur = L[PT.slot] || blank();
-      let h = item(__t('Comment ça marche'), __t('Choisis une couleur, puis touche (ou glisse sur) les cases pour peindre. Enregistre ton tableau, puis « Accrocher chez moi » : il s’affiche au mur de ta maison. 6 tableaux au plus.'));
-      h += `<div class="row" style="gap:6px;flex-wrap:wrap">${[0, 1, 2, 3, 4, 5].map(i => btn('pt63slot', `${L[i] ? '🖼️' : '⬜'} ${i + 1}${S.paint63on === i ? ' 📌' : ''}`, ` data-i="${i}"`, PT.slot === i ? '' : 'alt')).join('')}</div>`;
+      let h = item(__t('Comment ça marche'), __t('Choisis une couleur, puis touche (ou glisse sur) les cases pour peindre. Enregistre ton tableau, puis choisis la pièce de ta maison où l’accrocher : il s’affiche sur un mur libre de cette pièce. 6 tableaux au plus, chacun dans une seule pièce.'));
+      h += `<div class="row" style="gap:6px;flex-wrap:wrap">${[0, 1, 2, 3, 4, 5].map(i => btn('pt63slot', `${L[i] ? '🖼️' : '⬜'} ${i + 1}${hungAt()[i] ? ' 📌' : ''}`, ` data-i="${i}"`, PT.slot === i ? '' : 'alt')).join('')}</div>`;
       h += `<div class="row" style="gap:4px;flex-wrap:wrap;margin:6px 0">${PAL.map((c, i) => `<button class="btn" data-act="pt63col" data-i="${i}" aria-label="${__tt`Couleur ${i + 1}`}" style="width:34px;height:34px;padding:0;background:${c};${PT.col === i ? 'outline:4px solid #1d2340;outline-offset:2px' : ''}"></button>`).join('')}</div>`;
       h += `<div id="pt63grid" style="display:grid;grid-template-columns:repeat(${N},1fr);width:min(100%,384px);aspect-ratio:1;border:3px solid var(--ink);border-radius:8px;overflow:hidden;touch-action:none;user-select:none">${[...PT.cur].map((ch, i) => `<div data-px="${i}" style="background:${PAL[CH.indexOf(ch)] || PAL[0]};border:1px solid rgba(29,35,64,.08)"></div>`).join('')}</div>`;
-      h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${btn('pt63save', __t('💾 Enregistrer'), '', 'green')}${btn('pt63hang', __t('📌 Accrocher chez moi'), '', '')}${btn('pt63fill', __t('🪣 Tout remplir'), '', 'alt')}${btn('pt63clear', __t('🧽 Effacer'), '', 'alt')}${S.paint63on != null ? btn('pt63unhang', __t('Décrocher'), '', 'alt') : ''}</div>`;
+      h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${btn('pt63save', __t('💾 Enregistrer'), '', 'green')}${btn('pt63fill', __t('🪣 Tout remplir'), '', 'alt')}${btn('pt63clear', __t('🧽 Effacer'), '', 'alt')}</div>`;
+      /* 2.229 : chaque tableau va dans une seule pièce, que tu choisis ; le jeu lui trouve une place libre sur un mur (jamais devant un meuble) */
+      const at = hungAt()[PT.slot];
+      h += `<div class="item"><b>${__t('📌 Accrocher ce tableau dans :')}</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${roomsShown().map(r => btn('pt63hang', `${at === r ? '✓ ' : ''}${ROOMS[r].name}`, ` data-r="${r}"`, at === r ? 'green' : 'alt')).join('')}${at ? btn('pt63unhang', __t('Décrocher'), '', 'red') : ''}</div><small>${at ? __tt`Il est accroché : ${ROOMS[at] ? ROOMS[at].name : at}.` : __t('Il n’est accroché nulle part.')} ${__t('Chaque tableau va dans une seule pièce, à sa propre place sur un mur, jamais devant un meuble.')}</small></div>`;
       return h;
     }
   };
@@ -70,18 +73,57 @@
   ACTS.pt63col = b => { PT.col = +b.dataset.i; renderPanel(); };
   ACTS.pt63slot = b => { PT.slot = +b.dataset.i; PT.cur = paints()[PT.slot] || blank(); renderPanel(); };
   ACTS.pt63save = () => { paints()[PT.slot] = PT.cur; persist(); toast(__t('🎨 Tableau enregistré'), '#7ee0a1'); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
-  ACTS.pt63hang = () => { paints()[PT.slot] = PT.cur; S.paint63on = PT.slot; persist(); toast(__t('📌 Ton tableau est accroché au mur de ta maison !'), '#7ee0a1'); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
-  ACTS.pt63unhang = () => { S.paint63on = null; persist(); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
+  ACTS.pt63hang = b => { const r = b.dataset.r; if (!ROOMS[r]) return; paints()[PT.slot] = PT.cur; hungAt()[PT.slot] = r; persist(); toast(__tt`📌 Ton tableau est accroché : ${ROOMS[r].name}`, '#7ee0a1'); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
+  ACTS.pt63unhang = () => { hungAt()[PT.slot] = null; persist(); if (inMyHouse()) buildWorld(worldId); else renderPanel(); };
   ACTS.pt63fill = () => { PT.cur = CH[PT.col].repeat(N * N); renderPanel(); };
   ACTS.pt63clear = () => { PT.cur = blank(); renderPanel(); };
   CMDS['/peinture'] = () => { PT.cur = null; openPanel('paint63'); };
+  /* 2.229 : où est accroché chaque tableau (une pièce par tableau, ou rien) ; l'ancien tableau accroché unique va au salon */
+  function hungAt() {
+    if (!Array.isArray(S.paint63at)) { S.paint63at = [null, null, null, null, null, null]; if (S.paint63on != null && S.paint63at[S.paint63on] === null) S.paint63at[S.paint63on] = 'salon'; }
+    if (S.paint63on != null) S.paint63on = null;
+    return S.paint63at;
+  }
+  /* les places possibles sur les murs (mur du fond, puis murs de côté), loin des portes */
+  /* les places possibles sur les murs de la pièce (agrandie), le plus près possible du milieu de chaque mur d'abord */
+  function spots() {
+    const K = typeof HOUSE_K === 'number' ? HOUSE_K : 1, hx = 7 * K - 0.28, hz = 6 * K - 0.28, out = [];
+    const xs = []; for (let x = -(hx - 1.2); x <= hx - 1.2 + 0.01; x += 0.5) xs.push(+x.toFixed(2));
+    xs.sort((a, b) => Math.abs(a) - Math.abs(b)).forEach(x => out.push([x, -hz, 0]));
+    const zs = []; for (let z = -(hz - 1.2); z <= 6 * K * 0.45; z += 0.5) zs.push(+z.toFixed(2));
+    zs.sort((a, b) => Math.abs(a + hz * 0.3) - Math.abs(b + hz * 0.3)).forEach(z => out.push([-hx, z, 1], [hx, z, -1]));
+    return out;
+  }
+  const tmpB = new THREE.Box3();
+  function freeSpot() {
+    /* les meubles, fenêtres, portes et autres tableaux déjà là (pas le sol ni les grands murs) */
+    const obst = [];
+    worldGroup.children.forEach(o => {
+      if (o.userData.ghost) return;
+      tmpB.makeEmpty(); o.updateMatrixWorld(true); tmpB.setFromObject(o); if (tmpB.isEmpty()) return;
+      const sx = tmpB.max.x - tmpB.min.x, sz = tmpB.max.z - tmpB.min.z;
+      if (((sx >= 4.5 || sz >= 4.5) && tmpB.max.y - tmpB.min.y > 3) || tmpB.max.y < 0.15) return; // les murs et le sol (une longue étagère, elle, gêne)
+      obst.push(tmpB.clone());
+    });
+    for (const [x, z, side] of spots()) {
+      /* la place du tableau et ce qu'il y a devant lui, du sol au plafond */
+      /* (un meuble bas, plus bas que le cadre, ne gêne pas : le tableau est au-dessus) */
+      const zone = side ? new THREE.Box3(new THREE.Vector3(side > 0 ? x - 0.3 : x - 1, 1.5, z - 0.85), new THREE.Vector3(side > 0 ? x + 1 : x + 0.3, 3.15, z + 0.85)) : new THREE.Box3(new THREE.Vector3(x - 0.85, 1.5, z - 0.3), new THREE.Vector3(x + 0.85, 3.15, z + 1));
+      if (!obst.some(b => b.intersectsBox(zone))) return [x, z, side];
+    }
+    return null;
+  }
   function hangPainting() {
-    const s = S.paint63on != null ? paints()[S.paint63on] : null; if (!s) return;
-    const tex = new THREE.CanvasTexture(paintCanvas(s, 128)); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
-    /* au mur du fond, entre la fenêtre et la porte */
-    const g = new THREE.Group(), fr = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 0.12), new THREE.MeshLambertMaterial({color: 0xc9933a})), pic = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({map: tex}));
-    pic.position.z = 0.07; g.add(fr, pic); g.position.set(1.7, 2.6, -5.72); worldGroup.add(g);
-    interactables.push({pos: new THREE.Vector3(1.7, 0, -4.4), r: 1.6, label: __t('🎨 Regarder ton tableau (atelier de peinture)'), action: () => { PT.cur = null; PT.slot = S.paint63on || 0; openPanel('paint63'); }});
+    const room = (W && W.room) || 'salon', L = paints(), at = hungAt();
+    at.forEach((r, i) => {
+      if (r !== room || !L[i]) return;
+      const sp = freeSpot(); if (!sp) { toast(__tt`🖼️ Plus de place libre sur les murs (${ROOMS[room].name}) pour ton tableau ${i + 1} : enlève un meuble ou choisis une autre pièce (/peinture).`, '#ff9a8b'); return; }
+      const [x, z, side] = sp;
+      const tex = new THREE.CanvasTexture(paintCanvas(L[i], 128)); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+      const g = new THREE.Group(), fr = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.1), new THREE.MeshLambertMaterial({color: 0xc9933a})), pic = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 1.26), new THREE.MeshBasicMaterial({map: tex}));
+      pic.position.z = 0.07; g.add(fr, pic); g.userData.k130 = {dx: 0, dz: 0}; g.position.set(x, 2.32, z); g.rotation.y = side ? side * Math.PI / 2 : 0; worldGroup.add(g);
+      interactables.push({k130: 1, pos: new THREE.Vector3(x + (side || 0) * 1.3, 0, z + (side ? 0 : 1.3)), r: 1.6, label: __t('🎨 Regarder ton tableau (atelier de peinture)'), action: () => { PT.cur = null; PT.slot = i; openPanel('paint63'); }});
+    });
   }
 
   /* ---------------- 67 : quête du jour personnalisée ---------------- */
@@ -158,7 +200,8 @@
     HP.objs = [];
     if (!WORLDS[id] || WORLDS[id].interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit)) return;
     try { housePets(); } catch (e) { void e; }
-    try { hangPainting(); } catch (e) { void e; }
+    /* 2.229 : après l'agrandissement de la pièce (module 130), là où les meubles sont déjà à leur place */
+    const wg = worldGroup; setTimeout(() => { if (worldGroup !== wg || worldId !== id) return; try { hangPainting(); } catch (e) { void e; } }, 0);
   });
   HOOK.tick.push(dt => { if (HP.objs.length) housePetsTick(dt); });
   if (typeof ACTIVITIES !== 'undefined') ACTIVITIES.push(['🎨 Atelier de peinture', '/peinture'], ['📜 Quête du jour', '/quetedujour'], ['❤️ Amis habitants', '/habitants']);

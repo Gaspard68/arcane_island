@@ -16,12 +16,13 @@
     && !portals.some(p => p.pos && Math.hypot(p.pos.x - x, p.pos.z - z) < rad + 3);
   function spotOn(seed, rMin, rMax, rad) {
     const h = strHash(seed + ':' + worldId), span = Math.max(1, Math.round(rMax - rMin));
-    for (let k = 0; k < 80; k++) {
+    for (const flat of [0.4, 0.9, 99]) for (let k = 0; k < 80; k++) { /* 2.229 : d'abord un endroit plat, posé au plus bas (plus de falaise ou d'arbre qui flotte) */
       const a = (h % 628) / 100 + k * 0.83, d = rMin + ((h >>> 3) + k * 7) % span, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > edge(x, z) - 5) continue;
       if (z > R - 14 && Math.abs(x) < 8) continue;
       if (!clearAt(x, z, rad)) continue;
-      return {x, z};
+      const gs = groundSpan(x, z, rad); if (gs.d > flat) continue;
+      return {x, z, y0: gs.lo};
     }
     return null;
   }
@@ -52,7 +53,7 @@
 
   function buildSpot(i, kind, L) {
     const p = spotOn('b011' + kind + i, 13, R - 6, 3.6); if (!p) return;
-    const y0 = hAt(p.x, p.z), h = kind === 'arbre' ? 8 : 7, top = y0 + h, rr = 2.1, key = worldId + ':' + i;
+    const y0 = p.y0 != null ? p.y0 : hAt(p.x, p.z), h = kind === 'arbre' ? 8 : 7, top = y0 + h, rr = 2.1, key = worldId + ':' + i;
     const g = new THREE.Group(); g.position.set(p.x, y0, p.z); worldGroup.add(g);
     if (kind === 'arbre') {
       add(CYL(1.0, 1.4, h, L.wood[0], 9), 0, h / 2, 0, g);
