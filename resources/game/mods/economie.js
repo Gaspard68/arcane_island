@@ -176,13 +176,64 @@
   const lookPic = t => { try { return (typeof BESTI !== 'undefined' && BESTI.img[t]) || (typeof bestiShot === 'function' && ENEMIES[t] ? bestiShot(t) : ''); } catch (e) { return ''; } };
   const mName = m => m ? (hybRegister(m.type), `${(MOUNTS[m.type] || {}).name || m.type}${m.gold ? ' ✨doré' : ''}${m.mix ? ` (hybride ${(MOUNTS[m.mix] || {}).name || m.mix})` : ''}${hybParts(m.type) ? ' 🧬' : ''}`) : '?';
   /* 2.218 : encore plus de choix : couleur du corps, couleur des détails et taille du bébé (m.lk, 3 caractères, voir lookDef) */
-  const cust = () => { const E = el(); return typeof E.cust === 'string' && E.cust.length === 3 ? E.cust : '000'; };
+  const cust = () => { const E = el(); return typeof E.cust === 'string' && (E.cust === '000' || lookOk(E.cust)) ? E.cust : '000'; };
   const setCust = (i, ch) => { const c = cust().split(''); c[i] = ch; el().cust = c.join(''); };
+  /* 2.219 : couleur de chaque partie : paires (partie, couleur) après les 3 premiers caractères */
+  const partsOf = lk => { const o = {}; for (let i = 3; i + 1 < lk.length; i += 2) o[parseInt(lk[i], 16)] = lk[i + 1]; return o; };
+  const setPart = (pi, ch) => { const lk = cust(), o = partsOf(lk); if (ch === '0') delete o[pi]; else o[pi] = ch; el().cust = lk.slice(0, 3) + Object.keys(o).map(Number).sort((x, y) => x - y).map(k => k.toString(16) + o[k]).join(''); };
+  const PART_N = {}, PART_PIC = {};
+  function partCount(t) {
+    if (PART_N[t] != null) return PART_N[t];
+    try { const cr = t === 'dragon_ancien' && typeof bestiMake === 'function' ? bestiMake(t) : makeCreature(ENEMIES[t]); const n = Math.min(16, paintIdx(cr.g, {})); cr.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); return n; } catch (e) { return 0; }
+  }
+  function partPic(t, i) {
+    const k = t + '|' + i; if (PART_PIC[k]) return PART_PIC[k];
+    const K = t === 'dragon_ancien' ? t : '__elevpart'; try { if (K !== t) ENEMIES[K] = ENEMIES[t]; const u = bestiShot(K, g => { const sel = {}; for (let j = 0; j < 16; j++) sel[j] = j === i ? 0xff2bd6 : 0xd9d9d9; paintIdx(g, sel); }); return (PART_PIC[k] = u); } catch (e) { return ''; } finally { if (K !== t) delete ENEMIES[K]; }
+  }
+  /* les modèles d'animaux arrivent un peu après : on recompte les parties une fois */
+  const partWait = {};
+  function partsReady(t) {
+    const n = partCount(t); if (PART_N[t] != null) return n;
+    if (!partWait[t]) { partWait[t] = 1; setTimeout(() => { PART_N[t] = partCount(t); Object.keys(PART_PIC).forEach(k => { if (k.startsWith(t + '|')) delete PART_PIC[k]; }); if (panelOpen === 'elevage') keepScroll(); }, 2500); }
+    return n;
+  }
+  function partsHtml(t) {
+    const n = partsReady(t); if (!n) return ''; const lk = cust(), o = partsOf(lk), E = el(), cur = Math.max(0, Math.min(n - 1, +E.part || 0));
+    let h = `<div class="item"><b>🎨 Couleur de chaque partie du corps</b><small>Touche une partie : elle est en rose sur la petite photo (tête, yeux, dents, cornes, pattes, queue…). Choisis ensuite sa couleur. ↺ = sa couleur normale. ${n} parties.</small><div class="row" style="flex-wrap:wrap;gap:5px;margin:6px 0">`;
+    for (let i = 0; i < n; i++) { const pic = partPic(t, i), c = o[i] ? hex(LOOK_PAL[parseInt(o[i], 36)]) : null;
+      h += `<button class="btn ${i === cur ? 'green' : 'alt'}" data-act="elevage_part" data-i="${i}" style="min-width:0;padding:3px;display:flex;flex-direction:column;align-items:center;gap:2px">${pic ? `<img src="${pic}" alt="" style="width:56px;height:56px">` : ''}<small>${i + 1}${c ? ` <span style="display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:4px;background:${c};vertical-align:middle"></span>` : ''}</small></button>`; }
+    h += `</div><small><b>Couleur de la partie ${cur + 1}</b></small><div class="row" style="flex-wrap:wrap;gap:5px;margin:4px 0 8px">`;
+    h += LOOK_PAL.map((_, k) => { const col = k ? hex(LOOK_PAL[k]) : null, on = (o[cur] || '0') === k.toString(36);
+      return `<button class="btn alt" data-act="elevage_pcol" data-v="${k.toString(36)}" title="${col || 'Couleur normale'}" style="min-width:0;width:34px;height:34px;padding:0;background:${col || '#fff'};${on ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}">${k ? '' : '↺'}</button>`; }).join('');
+    return h + `</div>${Object.keys(o).length ? btn('elevage_p0', '↺ Toutes les parties normales', '', 'alt') : ''}</div>`;
+  }
+  ACTS.elevage_part = b => { el().part = Math.max(0, Math.min(15, +b.dataset.i || 0)); persist(); keepScroll(); };
+  ACTS.elevage_pcol = b => { const v = String(b.dataset.v || '0'); if (!/^[0-9a-z]$/.test(v) || parseInt(v, 36) >= LOOK_PAL.length) return; setPart(Math.max(0, Math.min(15, +el().part || 0)), v); persist(); keepScroll(); };
+  ACTS.elevage_p0 = () => { el().cust = cust().slice(0, 3); persist(); keepScroll(); };
+  /* 2.219 : pouvoirs au choix (seulement pour une nouvelle espèce 🧬, qui a les deux parents dans son nom) */
+  const pw = () => { const E = el(); return typeof E.pw === 'string' && /^[d012][d01][d12][d0123]$/.test(E.pw) ? E.pw : 'dddd'; };
+  const setPw = (i, ch) => { const c = pw().split(''); c[i] = ch; el().pw = c.join(''); };
+  function powersHtml(t) {
+    const B = MOUNTS[t]; if (!B || !B.hybrid) return item('⚡ Pouvoirs du bébé', 'Le bébé a les pouvoirs de son espèce. Pour choisir ses pouvoirs (attaque spéciale, vol, vitesse, bonus), choisis un modèle 🧬 qui mélange les deux parents.');
+    const [a, b] = B.hybrid, MA = MOUNTS[a] || {}, MB = MOUNTS[b] || {}, p = pw(), nA = esc(MA.name || a), nB = esc(MB.name || b);
+    const ch = (i, v, label) => `<button class="btn ${p[i] === v ? 'green' : 'alt'}" data-act="elevage_pw" data-i="${i}" data-v="${v}">${label}</button>`;
+    const sA = SPECIALS[a], sB = SPECIALS[b], flyAny = MA.fly || MB.fly;
+    const D = mountDefOf({type: t, pw: p}), sp = D.spOv !== undefined ? D.spOv : SPECIALS[t];
+    let h = `<div class="item"><b>⚡ Pouvoirs du bébé</b><small>Choisis ce que le bébé aura. « Les deux » = comme l’espèce (tout réuni).</small>`;
+    h += `<small style="margin-top:6px"><b>Attaque spéciale</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${ch(0, 'd', 'Comme l’espèce')}${sA ? ch(0, '1', `${nA} : ${esc(sA.name || '')}`) : ''}${sB ? ch(0, '2', `${nB} : ${esc(sB.name || '')}`) : ''}${ch(0, '0', 'Aucune')}</div>`;
+    h += `<small style="margin-top:6px"><b>Vol</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${ch(1, 'd', 'Comme l’espèce')}${flyAny ? ch(1, '1', '🪽 Vole') : ''}${ch(1, '0', 'Ne vole pas')}</div>`;
+    h += `<small style="margin-top:6px"><b>Vitesse</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${ch(2, 'd', `La plus rapide +0,1 (×${B.speed})`)}${ch(2, '1', `${nA} (×${MA.speed || 1})`)}${ch(2, '2', `${nB} (×${MB.speed || 1})`)}</div>`;
+    h += `<small style="margin-top:6px"><b>Bonus</b></small><div class="row" style="gap:5px;flex-wrap:wrap">${ch(3, 'd', 'Les deux')}${ch(3, '1', nA)}${ch(3, '2', nB)}${ch(3, '0', 'Aucun')}</div>`;
+    h += `<small style="margin-top:8px">➡️ <b>Le bébé aura</b> : vitesse ×${D.speed}${D.fly ? ' · vole' : ' · ne vole pas'} · attaque spéciale : ${sp ? esc(sp.name || '') : 'aucune'} · bonus : ${esc(D.perk || 'aucun')}</small></div>`;
+    return h;
+  }
+  ACTS.elevage_pw = b => { const i = +b.dataset.i, v = String(b.dataset.v || 'd'); if (!(i >= 0 && i <= 3) || !/^[d0123]$/.test(v)) return; setPw(i, v); persist(); keepScroll(); };
   const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
   function custPic(t, lk) {
     if (typeof bestiShot !== 'function' || !ENEMIES[t]) return '';
     if (!lookOk(lk)) return lookPic(t);
-    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
+    if (t === 'dragon_ancien') { try { return bestiShot(t, lk.length > 3 ? g => paintIdx(g, lookPartsSel(lk)) : () => {}); } catch (e) { return ''; } } /* son propre modèle */
+    const K = '__elevprev'; try { ENEMIES[K] = lookDef(t, lk); return bestiShot(K, lk.length > 3 ? g => paintIdx(g, lookPartsSel(lk)) : null); } catch (e) { return ''; } finally { delete ENEMIES[K]; }
   }
   function custHtml(t) {
     if (!t || !(hybRegister(t) || MOUNTS[t]) || !ENEMIES[t]) return '';
@@ -198,7 +249,7 @@
   }
   const keepScroll = () => { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; };
   ACTS.elevage_cust = b => { const i = +b.dataset.i, v = String(b.dataset.v || '0'); if (!(i === 0 || i === 1) || !/^[0-9a-z]$/.test(v) || parseInt(v, 36) >= LOOK_PAL.length) return; setCust(i, v); persist(); keepScroll(); };
-  ACTS.elevage_cust0 = () => { el().cust = '000'; persist(); keepScroll(); };
+  ACTS.elevage_cust0 = () => { el().cust = '000' + cust().slice(3); persist(); keepScroll(); };
   document.addEventListener('change', ev => { if (!ev.target || ev.target.id !== 'elevSz' || panelOpen !== 'elevage') return; const n = Math.max(0, Math.min(19, Math.round(+ev.target.value) || 0)); setCust(2, n.toString(36)); persist(); keepScroll(); });
   PANELS.elevage = {
     title: () => '🐣 Élevage de montures',
@@ -221,9 +272,9 @@
         const look = LOOKS[E.look] ? E.look : 'ab';
         h += `<div class="item"><b>🎨 À quoi ressemblera le bébé ?</b><small>Touche le modèle que tu veux.</small><div class="bgrid" style="margin-top:6px">` + (() => { const seen = new Set(); return Object.keys(LOOKS).map(k => { const tt = babyType(a0, b0, k); if (!tt || seen.has(tt) || !(hybRegister(tt) || MOUNTS[tt])) return ''; seen.add(tt); const pic = lookPic(tt);
           return `<button class="btn ${k === look ? 'green' : 'alt'}" data-act="elevage_look" data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px">${pic ? `<img src="${pic}" alt="" style="width:84px;height:84px">` : `<span style="font-size:30px">${LOOKS[k][1]}</span>`}<b>${esc((MOUNTS[tt] || {}).name || tt)}</b><small>${LOOKS[k][0]}</small></button>`; }).join(''); })() + '</div></div>';
-        h += custHtml(babyType(a0, b0, look));
+        h += custHtml(babyType(a0, b0, look)) + partsHtml(babyType(a0, b0, look)) + powersHtml(babyType(a0, b0, look));
       } }
-      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${MOUNTS[t].speed}${MOUNTS[t].fly ? ' · vole' : ''}<br>${esc(MOUNTS[t].perk || '')}`); } }
+      { const a0 = findMount(E.sa), b0 = findMount(E.sb); if (a0 && b0) { const t = babyType(a0, b0, LOOKS[E.look] ? E.look : 'ab'); if (t && (hybRegister(t) || MOUNTS[t])) { const D = mountDefOf({type: t, pw: pw()}); h += item('🔮 Le bébé sera…', `<b>${esc(MOUNTS[t].name)}</b>${hybParts(t) ? ' 🧬' : ''} · vitesse ×${D.speed}${D.fly ? ' · vole' : ''}<br>${esc(D.perk || '')}`); } } }
       h += item(`Parents choisis`, `1 : ${E.sa != null && findMount(E.sa) ? esc(mName(findMount(E.sa))) : '—'} · 2 : ${E.sb != null && findMount(E.sb) ? esc(mName(findMount(E.sb))) : '—'}`);
       if (E.sa != null && E.sb != null && E.sa !== E.sb && findMount(E.sa) && findMount(E.sb)) h += btn('elevage_go', `Lancer l’élevage (${fmt(ELEV_COST)} $)`, '', 'green');
       h += '<div class="bgrid">' + all.slice(0, 60).map(({m}) => `<div class="item"><b>${esc(mName(m))}</b><div class="row" style="gap:6px;flex-wrap:wrap">${btn('elevage_sel', 'Parent 1', ` data-k="a" data-u="${m.uid}"`, E.sa === m.uid ? 'green' : 'alt')}${btn('elevage_sel', 'Parent 2', ` data-k="b" data-u="${m.uid}"`, E.sb === m.uid ? 'green' : 'alt')}</div></div>`).join('') + '</div>';
@@ -237,8 +288,8 @@
     const E = el(); if (E.slots.length >= ELEV_MAX()) { toast(S.vip ? 'Tes 3 places d’élevage sont prises' : 'Ta place d’élevage est prise (3 places avec le VIP)', '#ff9a8b'); return; } const a = findMount(E.sa), b = findMount(E.sb);
     if (!a || !b || a.uid === b.uid) { toast('Choisis deux montures différentes', '#ff9a8b'); return; }
     if (!pay(ELEV_COST)) return;
-    const lk0 = (typeof E.cust === 'string' && lookOk(E.cust)) ? E.cust : undefined;
-    E.slots.push({a: a.uid, b: b.uid, look: LOOKS[E.look] ? E.look : 'ab', lk: lk0, ta: a.type, tb: b.type, until: Date.now() + ELEV_T}); E.cust = '000'; E.sa = E.sb = null;
+    const lk0 = (typeof E.cust === 'string' && lookOk(E.cust)) ? E.cust : undefined, tt = babyType(a, b, LOOKS[E.look] ? E.look : 'ab'), pw0 = MOUNTS[tt] && MOUNTS[tt].hybrid && pwOk(E.pw) ? E.pw : undefined;
+    E.slots.push({a: a.uid, b: b.uid, look: LOOKS[E.look] ? E.look : 'ab', lk: lk0, pw: pw0, ta: a.type, tb: b.type, until: Date.now() + ELEV_T}); E.cust = '000'; E.pw = 'dddd'; E.part = 0; E.sa = E.sb = null;
     sfx('tame', 0.3); toast('🥚 L’élevage commence ! Reviens dans 30 minutes.', '#7ee0a1'); persist(); refresh();
   };
   ACTS.elevage_get = bt => {
@@ -251,7 +302,7 @@
     const gold = ((a && a.gold) || (b && b.gold)) && Math.random() < 0.25;
     if (!hybRegister(type) && !MOUNTS[type]) { toast('Cet élevage n’a pas marché : essaie deux autres montures', '#ff9a8b'); drop(); persist(); refresh(); return; }
     const bi = addMount(type, gold); if (bi < 0) { toast('Ton écurie est pleine : fais de la place d’abord', '#ff9a8b'); return; }
-    const box = S.boxes[bi], baby = box[box.length - 1]; if (lookOk(sl.lk)) baby.lk = sl.lk; /* 2.218 */
+    const box = S.boxes[bi], baby = box[box.length - 1]; if (lookOk(sl.lk)) baby.lk = sl.lk; /* 2.218 */ if (pwOk(sl.pw) && MOUNTS[type] && MOUNTS[type].hybrid) baby.pw = sl.pw; /* 2.219 */
     if (typeof babyFamily === 'function') babyFamily(baby, a, b); /* 2.206 : arbre de famille et bébé arc-en-ciel */
     drop(); sfx('special', 0.3);
     if (hybParts(type)) { S.especes = S.especes || {}; const fresh = !S.especes[type]; S.especes[type] = 1; toast(`🧬 ${fresh ? 'Nouvelle espèce créée' : 'Bébé né'} : ${mName(baby)} ! Elle a les pouvoirs de ses deux parents.`, '#ffc933'); camShake = Math.max(camShake, 0.2); }
