@@ -723,6 +723,23 @@ class MultiplayerController extends Controller
     private function checkWinner(object $round): void
     {
         $alive = DB::table('arena_entries')->where('round_id', $round->id)->where('alive', true)->get();
+        if (($round->mode ?? 'ffa') === 'duo') {
+            // 2.206 : 2 contre 2 : c'est fini quand il ne reste qu'une équipe debout ; toute l'équipe gagne (même un équipier tombé)
+            $teams = $alive->pluck('team')->unique();
+            if ($teams->count() > 1) {
+                return;
+            }
+            if ($teams->count() === 0) {
+                $this->cancelRound($round);
+
+                return;
+            }
+            $tw = (int) $teams->first();
+            DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'done', 'winner_id' => $alive->first()->user_id, 'updated_at' => now()]);
+            DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->update(['result' => DB::raw('CASE WHEN team = '.$tw." THEN 'win' ELSE 'lose' END")]);
+
+            return;
+        }
         if ($alive->count() > 1) {
             return;
         }
@@ -774,7 +791,7 @@ class MultiplayerController extends Controller
                 }
                 if ($round->status === 'fighting') {
                     $this->checkWinner($round);
-                } elseif ($round->status === 'waiting' && DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->count() >= 2) {
+                } elseif ($round->status === 'waiting' && DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->count() >= (($round->mode ?? 'ffa') === 'duo' ? 4 : 2)) {
                     DB::table('arena_rounds')->where('id', $round->id)->update(['status' => 'fighting', 'starts_at' => $now + self::COUNTDOWN_MS, 'updated_at' => now()]);
                 }
             });
@@ -806,7 +823,8 @@ class MultiplayerController extends Controller
                 'status' => $show->status,
                 'starts_in' => $show->starts_at ? max(0, $show->starts_at - $now) : null,
                 'winner' => $show->winner_id ? DB::table('users')->where('id', $show->winner_id)->value('pseudo') : null,
-                'fighters' => $entries->filter(fn ($e) => $e->result !== 'refund' || $show->status === 'cancelled')->map(fn ($e) => ['id' => (int) $e->user_id, 'pseudo' => $e->pseudo, 'alive' => (bool) $e->alive])->values(),
+                'mode' => $show->mode ?? 'ffa',
+                'fighters' => $entries->filter(fn ($e) => $e->result !== 'refund' || $show->status === 'cancelled')->map(fn ($e) => ['id' => (int) $e->user_id, 'pseudo' => $e->pseudo, 'alive' => (bool) $e->alive, 'team' => $e->team === null ? null : (int) $e->team])->values(),
                 'pot' => $pot,
                 'me' => $mine ? ['entered' => $mine->result !== 'refund' || $show->status === 'cancelled', 'alive' => (bool) $mine->alive] : null,
             ];
@@ -829,6 +847,7 @@ class MultiplayerController extends Controller
             'stake.item.key' => ['required_with:stake.item', 'regex:/^[a-z0-9_]{1,40}$/'],
             'stake.item.level' => ['nullable', 'integer', 'min:1', 'max:50'],
             'stake.item.qty' => ['required_with:stake.item', 'integer', 'min:1', 'max:100000'],
+            'duo' => ['nullable', 'boolean'], // 2.206 : arène 2 contre 2
         ]);
         $me = $request->user();
         if (! empty($data['stake']['item']) && ($stop = Perms::denyItems($me, 'miser', [$data['stake']['item']]))) {
@@ -848,8 +867,9 @@ class MultiplayerController extends Controller
         }
 
         $world = $p->world;
+        $duo = (bool) ($data['duo'] ?? false);
 
-        return DB::transaction(function () use ($me, $s, $stake, $world) {
+        return DB::transaction(function () use ($me, $s, $stake, $world, $duo) {
             DB::table('mp_sessions')->where('id', $s->id)->lockForUpdate()->first(); // 2.75 : une seule manche créée à la fois
             if ($this->myRound($s->id, $me->id)) {
                 return response()->json(['message' => 'Tu es déjà inscrit à ce combat.'], 409);
@@ -859,10 +879,19 @@ class MultiplayerController extends Controller
                 return response()->json(['message' => 'Un combat est en cours : attends la fin pour entrer.'], 409);
             }
             if (! $round) {
-                $id = DB::table('arena_rounds')->insertGetId(['session_id' => $s->id, 'world' => $world, 'status' => 'waiting', 'created_at' => now(), 'updated_at' => now()]);
+                $id = DB::table('arena_rounds')->insertGetId(['session_id' => $s->id, 'world' => $world, 'status' => 'waiting', 'mode' => $duo ? 'duo' : 'ffa', 'created_at' => now(), 'updated_at' => now()]);
                 $round = DB::table('arena_rounds')->find($id);
             }
-            DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'created_at' => now(), 'updated_at' => now()]);
+            $team = null;
+            if (($round->mode ?? 'ffa') === 'duo') {
+                // 2.206 : 2 contre 2 : les inscrits vont dans l'équipe qui a le moins de joueurs (4 au plus)
+                $in = DB::table('arena_entries')->where('round_id', $round->id)->whereNull('result')->pluck('team');
+                if ($in->count() >= 4) {
+                    return response()->json(['message' => 'Ce combat 2 contre 2 est déjà complet.'], 409);
+                }
+                $team = $in->filter(fn ($x) => (int) $x === 0)->count() <= $in->filter(fn ($x) => (int) $x === 1)->count() ? 0 : 1;
+            }
+            DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'team' => $team, 'created_at' => now(), 'updated_at' => now()]);
             Realtime::pokeSession((int) $s->id, 'arena');
 
             return response()->json(['ok' => true, 'round' => $round->id], 201);
@@ -878,9 +907,12 @@ class MultiplayerController extends Controller
         if (! $round || $round->status !== 'fighting' || self::nowMs() < $round->starts_at) {
             return response()->json(['message' => 'Pas de combat en cours'], 409);
         }
-        $both = DB::table('arena_entries')->where('round_id', $round->id)->whereIn('user_id', [$me->id, $data['to']])->where('alive', true)->whereNull('result')->count();
-        if ($both !== 2) {
+        $both = DB::table('arena_entries')->where('round_id', $round->id)->whereIn('user_id', [$me->id, $data['to']])->where('alive', true)->whereNull('result')->get();
+        if ($both->count() !== 2) {
             return response()->json(['message' => 'Ce joueur ne combat pas'], 409);
+        }
+        if (($round->mode ?? 'ffa') === 'duo' && $both->pluck('team')->unique()->count() === 1) {
+            return response()->json(['message' => 'C’est ton équipier !'], 409); // 2.206 : pas de coups entre équipiers
         }
         $this->event($s->id, $data['to'], $me->id, 'hit', ['dmg' => $data['dmg'], 'by' => $me->pseudo]);
 
@@ -1000,14 +1032,26 @@ class MultiplayerController extends Controller
                     }
                 } elseif ($e->result === 'win') {
                     $won++;
-                    foreach (DB::table('arena_entries')->where('round_id', $e->round_id)->where(fn ($q) => $q->whereNull('result')->orWhere('result', '!=', 'refund'))->get() as $o) { // 2.75 : sans les mises déjà rendues
+                    // 2.206 : en 2 contre 2, les gagnants se partagent les mises (argent et force à parts égales, objets chacun son tour)
+                    $winners = DB::table('arena_entries')->where('round_id', $e->round_id)->where('result', 'win')->orderBy('id')->pluck('id')->all();
+                    $n = max(1, count($winners));
+                    $k = (int) array_search($e->id, $winners, true);
+                    $tg = 0;
+                    $tp = 0;
+                    $i = 0;
+                    foreach (DB::table('arena_entries')->where('round_id', $e->round_id)->where(fn ($q) => $q->whereNull('result')->orWhere('result', '!=', 'refund'))->orderBy('id')->get() as $o) { // 2.75 : sans les mises déjà rendues
                         $st = json_decode($o->stake, true) ?: [];
-                        $gold += (int) ($st['gold'] ?? 0);
-                        $power += (int) ($st['power'] ?? 0);
+                        $tg += (int) ($st['gold'] ?? 0);
+                        $tp += (int) ($st['power'] ?? 0);
                         if (! empty($st['item'])) {
-                            $items[] = $st['item'];
+                            if ($i % $n === $k) {
+                                $items[] = $st['item'];
+                            }
+                            $i++;
                         }
                     }
+                    $gold += intdiv($tg, $n) + ($k === 0 ? $tg % $n : 0);
+                    $power += intdiv($tp, $n) + ($k === 0 ? $tp % $n : 0);
                 }
             }
             DB::table('arena_entries')->whereIn('id', $mine->pluck('id'))->update(['claimed' => true]);

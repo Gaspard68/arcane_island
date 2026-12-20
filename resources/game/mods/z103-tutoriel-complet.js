@@ -42,8 +42,12 @@
         '<b>Attaque spéciale</b> (touche G ou bouton Spécial) : celle de ta monture, ou celle de ton arme si elle a une ★. <b>Sort</b> (touche L) : un sort fait de 2 éléments que tu choisis avec /sorts (feu, glace, foudre, vent, terre).',
         'Certains monstres sont des <b>élites</b> (plus forts, avec un pouvoir) ou <b>dorés</b> (très rares, beaucoup de récompenses, ils s’enfuient au bout de 2 minutes). Les <b>boss</b> gardent la fin des mondes.',
         'Avec le <b>VIP</b>, l’<b>auto-clic</b> (touche <b>N</b>, /autoclic ou le bouton ⚡) attaque tout seul pendant 5 minutes en visant le monstre le plus proche, puis se recharge en 30 minutes. Tout est expliqué dans le chapitre « Le VIP ».',
+        T ? '<b>Coup chargé</b> : garde le doigt sur le bouton 💥, une barre se remplit, puis lâche : plus tu as attendu (jusqu’à 1 seconde), plus le coup est fort (jusqu’à 2,5 fois).' : '<b>Coup chargé</b> : garde le <b>clic droit</b> appuyé, une barre se remplit, puis lâche : plus tu as attendu (jusqu’à 1 seconde), plus le coup est fort (jusqu’à 2,5 fois).',
+        'Les <b>chiffres de dégâts</b> ont une couleur : rouge et gros pour un coup critique, orange pour le feu, bleu pour la glace, jaune pour la foudre, vert pour le poison, violet pour la magie.',
+        'Un <b>bouclier</b> (/boucliers) se porte au bras gauche et enlève une partie de chaque coup reçu, de 6 % (bois) à 24 % (dragon). Tu en portes un seul à la fois.',
+        'À l’<b>arène PvP</b>, coche « 2 contre 2 » pour un combat à 4 joueurs en 2 équipes. Tu ne peux pas frapper ton équipier, et l’équipe gagnante se partage les mises.',
         'Chaque monstre vaincu te donne de l’expérience, de l’argent et de la force. Il entre aussi dans ton <b>carnet de chasse</b> (/monstres).'
-      ], [['Sorts combinés', '/sorts'], ['Carnet des monstres', '/monstres']]),
+      ], [['Sorts combinés', '/sorts'], ['Carnet des monstres', '/monstres'], ['Boucliers', '/boucliers']]),
       C('❤️', 'Vie, mana et soins', [
         'Tu as une barre de <b>vie</b> et une barre de <b>mana</b> (aussi appelée ki). Les sorts, les transformations et certaines armes utilisent du mana.',
         T ? 'Le bouton <b>Potion</b> boit une potion de soin.' : 'La touche <b>H</b> boit une potion de soin.',

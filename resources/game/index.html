@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=96fa92a970"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=2f57964042"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -123,6 +123,7 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 .lbl.tame{color:#ffe27a}
 .lbl.npc{font-size:13px;color:#fff7d6}
 .lbl.portal{font-size:14px}
+.dmg.crit{font-size:28px;font-weight:900} /* 2.206 : coup critique plus gros */
 .dmg{position:fixed;left:0;top:0;pointer-events:none;font-weight:700;font-size:20px;color:#fff;text-shadow:0 2px 0 #1d2340,0 -1px 0 #1d2340,1px 0 0 #1d2340,-1px 0 0 #1d2340;transform:translate(-50%,-50%)}
 .cmdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
 .cmd{font-family:inherit;text-align:left;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:6px 9px;min-height:44px;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;gap:1px;box-shadow:0 3px 0 var(--ink)}
@@ -6614,7 +6615,11 @@ function mpSay(text) { api('POST', '/mp/chat', {text: text.slice(0, 200)}).then(
 /* ---- arène : combats entre joueurs avec mises ---- */
 const mpRound = () => MP.arena && MP.arena.round;
 const mpInFight = () => { const rd = mpRound(); return !!(MP.on && W && W.arena && rd && rd.status === 'fighting' && rd.me && rd.me.entered && rd.me.alive && performance.now() >= MP.startAt); };
+/* 2.206 : arène 2 contre 2 : équipe d'un combattant (0 = bleue, 1 = rouge), et on ne tape pas son équipier */
+const mpTeamOf = pseudo => { const rd = mpRound(); if (!rd || rd.mode !== 'duo') return null; const f = (rd.fighters || []).find(x => x.pseudo === pseudo); return f && f.team != null ? f.team : null; };
+const TEAM_NM = t => t === 0 ? __t('🔵 bleue') : __t('🔴 rouge');
 function mpHitRemote(R, dmg) {
+  { const mt = mpTeamOf(account), ot = mpTeamOf(R.p.pseudo); if (mt != null && mt === ot) { dmgNum(R.root.position, __t('équipier'), '#9fdcff', 2.4); return; } }
   api('POST', '/mp/arena/hit', {to: R.p.id, dmg: Math.max(1, Math.min(1e9, Math.round(dmg)))}).catch(() => {});
   dmgNum(R.root.position, Math.round(dmg), '#ffe27a', 2.4); sparks(R.root.position.clone().setY(1.2), 0xffe27a, 8, 0);
 }
@@ -6673,7 +6678,7 @@ async function mpArenaEnter() {
   S.gold -= gold; S.power -= power; persist();
   const refund = () => { S.gold += gold; S.power += power; if (item) mkGive(item.kind, item.key, item.level, item.qty); };
   try {
-    const r = await api('POST', '/mp/arena/enter', {stake: {gold, power, item: item || undefined}});
+    const r = await api('POST', '/mp/arena/enter', {stake: {gold, power, item: item || undefined}, duo: !!(($('#arDuo') || {}).checked)}); /* 2.206 : 2 contre 2 */
     if (r.ok) toast(__t('Tu es inscrit au combat : il commence dès qu’un autre joueur mise'), '#7ee0a1'); else { refund(); toast(apiError(r.data), '#ff9a8b'); }
   } catch (e) {
     // 2.75 : la connexion a coupé : on regarde si l'inscription est passée avant de rendre la mise (sinon elle serait en double)
@@ -6690,7 +6695,7 @@ function mpArenaHud() {
   el.style.display = '';
   if (!rd) { el.innerHTML = __t('Arène : aucun combat · mise à l’entrée pour défier les joueurs de ta session (P → Arène)'); return; }
   const pot = mkPrice(rd.pot.gold, rd.pot.power) + (rd.pot.items ? ` + ${rd.pot.items} objet${rd.pot.items > 1 ? 's' : ''}` : '') + (rd.pot.mounts ? ` + ${rd.pot.mounts} ${rd.pot.mounts > 1 ? 'animaux' : 'animal'}` : '');
-  const up = rd.fighters.filter(x => x.alive).length, f = __tt`${rd.fighters.length} combattant${rd.fighters.length > 1 ? 's' : ''} · ${up} encore debout`; // 2.16 : pseudos cachés
+  const up = rd.fighters.filter(x => x.alive).length, myT = mpTeamOf(account), f = (rd.mode === 'duo' ? __tt`⚔️ 2 contre 2 · ${rd.fighters.length} / 4 joueurs${myT != null ? __tt` · ton équipe : ${TEAM_NM(myT)}` : ''} · ` : '') + __tt`${rd.fighters.length} combattant${rd.fighters.length > 1 ? 's' : ''} · ${up} encore debout`; // 2.16 : pseudos cachés
   const cd = Math.ceil((MP.startAt - performance.now()) / 1000);
   el.innerHTML = rd.status === 'waiting' ? __tt`Combat en attente d’adversaires · mises : ${pot}<br><span style="font-weight:400">${f}</span>`
     : rd.status === 'fighting' ? __tt`${cd > 0 ? __tt`Le combat commence dans ${cd} s !` : 'COMBAT !'} · à gagner : ${pot}<br><span style="font-weight:400">${f}</span>`
@@ -6710,6 +6715,7 @@ function mpArenaPanel() {
       <label style="display:flex;flex-direction:column"><small>Argent ($) — tu as ${fmtG(S.gold)}</small><input id="arGold" type="number" min="0" value="0" style="width:130px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label>
       <label style="display:flex;flex-direction:column"><small>Force — tu as ${fmt(S.power)}</small><input id="arPower" type="number" min="0" value="0" style="width:110px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></label></div>
       <label for="arItem"><small>Objet ou animal (facultatif)</small></label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="arItem" style="height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;max-width:260px"><option value="">Aucun objet</option>${items.map(it => `<option value="${it.kind}|${it.key}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${fmt(it.have)})</option>`).join('')}</select><input id="arQty" type="number" min="1" value="1" aria-label="Quantité" style="width:70px;height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 6px"></div>
+      ${!rd || rd.status !== 'waiting' ? `<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="arDuo"> <span><b>${__t('⚔️ 2 contre 2')}</b> <small>${__t('(4 joueurs, 2 équipes : l’équipe gagnante se partage les mises)')}</small></span></label>` : rd.mode === 'duo' ? `<small>${__t('Ce combat est en <b>2 contre 2</b> : tu rejoins l’équipe qui a le moins de joueurs.')}</small>` : ''}
       <button class="btn red" data-act="arenter" style="margin-top:8px">Miser et entrer dans le combat</button></div>`;
   }
   return h;
@@ -11829,7 +11835,9 @@ function hitEnemy(e, w, wid, dir, mult, flat) {
   if (ench === 'charme' && !e.def.boss && Math.random() < 0.25) { e.root = 2; dmgNum(e.pos, __t('♥ charmé'), '#ff9ad9', e.def.h * e.def.size * 0.8); }
   if (ench === 'surtension' && !e._chain) { enemies.filter(o => !o.dead && o !== e && o.pos.distanceTo(e.pos) < 6).slice(0, 2).forEach(o => { o._chain = true; spBeam(o.pos.x, o.pos.z, 0x5ff0ff); spHit(o, d * 0.5); o._chain = false; }); }
   sparks(e.pos, w.type === 'book' ? 0xb48cff : crit ? 0xffc933 : (ench ? new THREE.Color(ENCHANTS[ench].color).getHex() : 0xffffff), crit ? 12 : 6, e.def.h * e.def.size * 0.45);
-  dmgNum(e.pos, w.type === 'book' ? __t('NÉANT') : (crit ? d + ' !' : d), w.type === 'book' ? '#c9bfff' : (crit ? '#ffc933' : '#ffffff'), e.def.h * e.def.size * 0.6);
+  /* 2.206 : chiffres de couleur : rouge = coup critique, orange = feu, bleu = glace, jaune = foudre, vert = poison, violet = magie */
+  const dcol = w.type === 'book' ? '#c9bfff' : crit ? '#ff3b3b' : ['flamme', 'enfer'].includes(ench) || w.effect === 'burn' || mfx().burn ? '#ff9a3c' : ['givre', 'gel', 'maree'].includes(ench) || mfx().slow ? '#7fd3ff' : ['foudre', 'ionique', 'surtension'].includes(ench) ? '#ffe14d' : ench === 'venin' ? '#7dff7a' : w.type === 'staff' || ench === 'arcanique' ? '#d9a8ff' : '#ffffff';
+  dmgNum(e.pos, w.type === 'book' ? __t('NÉANT') : (crit ? d + ' !' : d), dcol, e.def.h * e.def.size * 0.6, crit ? 'crit' : '');
   if (e.hp <= 0) killEnemy(e); else updateEnemyLabel(e);
 }
 function updateBoss(e, dt, d) {
@@ -11972,8 +11980,8 @@ function usePotion() {
   if (S.hp >= maxHp()) return;
   S.inv.potion--; S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.45); dmgNum(player.pos, '+soin', '#7ee0a1', 2.4); renderHotbar();
 }
-function dmgNum(pos, text, color, h) {
-  const el = document.createElement('div'); el.className = 'dmg'; el.textContent = text; el.style.color = color; document.body.appendChild(el);
+function dmgNum(pos, text, color, h, cls) {
+  const el = document.createElement('div'); el.className = 'dmg' + (cls ? ' ' + cls : ''); el.textContent = text; el.style.color = color; document.body.appendChild(el);
   dmgs.push({el, pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, h || 2, 0)), t: 0});
 }
 
@@ -42669,8 +42677,12 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Attaque spéciale</b> (touche G ou bouton Spécial) : celle de ta monture, ou celle de ton arme si elle a une ★. <b>Sort</b> (touche L) : un sort fait de 2 éléments que tu choisis avec /sorts (feu, glace, foudre, vent, terre).'),
         __t('Certains monstres sont des <b>élites</b> (plus forts, avec un pouvoir) ou <b>dorés</b> (très rares, beaucoup de récompenses, ils s’enfuient au bout de 2 minutes). Les <b>boss</b> gardent la fin des mondes.'),
         __t('Avec le <b>VIP</b>, l’<b>auto-clic</b> (touche <b>N</b>, /autoclic ou le bouton ⚡) attaque tout seul pendant 5 minutes en visant le monstre le plus proche, puis se recharge en 30 minutes. Tout est expliqué dans le chapitre « Le VIP ».'),
+        T ? __t('<b>Coup chargé</b> : garde le doigt sur le bouton 💥, une barre se remplit, puis lâche : plus tu as attendu (jusqu’à 1 seconde), plus le coup est fort (jusqu’à 2,5 fois).') : __t('<b>Coup chargé</b> : garde le <b>clic droit</b> appuyé, une barre se remplit, puis lâche : plus tu as attendu (jusqu’à 1 seconde), plus le coup est fort (jusqu’à 2,5 fois).'),
+        __t('Les <b>chiffres de dégâts</b> ont une couleur : rouge et gros pour un coup critique, orange pour le feu, bleu pour la glace, jaune pour la foudre, vert pour le poison, violet pour la magie.'),
+        __t('Un <b>bouclier</b> (/boucliers) se porte au bras gauche et enlève une partie de chaque coup reçu, de 6 % (bois) à 24 % (dragon). Tu en portes un seul à la fois.'),
+        __t('À l’<b>arène PvP</b>, coche « 2 contre 2 » pour un combat à 4 joueurs en 2 équipes. Tu ne peux pas frapper ton équipier, et l’équipe gagnante se partage les mises.'),
         __t('Chaque monstre vaincu te donne de l’expérience, de l’argent et de la force. Il entre aussi dans ton <b>carnet de chasse</b> (/monstres).')
-      ], [[__t('Sorts combinés'), '/sorts'], [__t('Carnet des monstres'), '/monstres']]),
+      ], [[__t('Sorts combinés'), '/sorts'], [__t('Carnet des monstres'), '/monstres'], [__t('Boucliers'), '/boucliers']]),
       C('❤️', __t('Vie, mana et soins'), [
         __t('Tu as une barre de <b>vie</b> et une barre de <b>mana</b> (aussi appelée ki). Les sorts, les transformations et certaines armes utilisent du mana.'),
         T ? __t('Le bouton <b>Potion</b> boit une potion de soin.') : __t('La touche <b>H</b> boit une potion de soin.'),
@@ -43939,6 +43951,83 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   };
   CMDS['/albummontures'] = () => openPanel('album116');
   CMDS['/album_montures'] = CMDS['/albummontures'];
+})();
+
+</script>
+<script id="mod-z117-combat-plus">
+/* ===== Module 117 : ⚔️ Combat en plus (2.206)
+   13. Coup chargé : garde le clic droit (PC) ou le bouton 💥 (téléphone) appuyé, puis lâche : jusqu'à ×2,5 de dégâts.
+   16. Boucliers : un bouclier au bras gauche bloque une partie des dégâts (en plus de la parade). /boucliers ===== */
+(() => {
+  'use strict';
+  SAVE_MAPS.push('shields');
+  const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
+  const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
+
+  /* ---------- 13. coup chargé ---------- */
+  const MAX_T = 1.2, MIN_T = 0.3;
+  const CH = {on: false, t: 0, mult: 1, until: 0, el: null};
+  const bar = () => { if (!CH.el) { CH.el = document.createElement('div'); CH.el.id = 'chargeBar'; CH.el.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);width:160px;height:14px;border:3px solid #1d2340;border-radius:10px;background:#fff;z-index:8;display:none;overflow:hidden;pointer-events:none'; CH.el.innerHTML = '<i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc933,#ff5a3c)"></i>'; document.body.appendChild(CH.el); } return CH.el; };
+  const start = () => { if (!S || !running || mgOpen || panelOpen || player.riding && player.soar) return; CH.on = true; CH.t = 0; };
+  const release = () => {
+    if (!CH.on) return; CH.on = false; bar().style.display = 'none';
+    if (CH.t < MIN_T) return;
+    CH.mult = 1 + 1.5 * Math.min(1, CH.t / MAX_T); CH.until = performance.now() + 900;
+    player.atkCd = 0; player.pending = null; attack();
+    if (CH.mult >= 2.4) { camShake = Math.max(camShake, 0.25); sfx('heavy', 0.4); toast(__t('💥 COUP CHARGÉ AU MAXIMUM !'), '#ffc933'); }
+  };
+  HOOK.tick.push(dt => {
+    if (!CH.on) return; CH.t += dt;
+    const el = bar(); el.style.display = CH.t > 0.12 ? 'block' : 'none'; el.firstChild.style.width = Math.round(Math.min(1, CH.t / MAX_T) * 100) + '%';
+  });
+  HOOK.hit.push(() => { if (CH.mult > 1 && performance.now() < CH.until) return CH.mult; return 1; });
+  canvasEl().addEventListener('mousedown', e => { if (e.button === 2) start(); });
+  addEventListener('mouseup', e => { if (e.button === 2) release(); });
+  function canvasEl() { return document.querySelector('canvas'); }
+  // téléphone : un petit bouton 💥 au-dessus des boutons d'action
+  const b = document.createElement('button'); b.id = 'bCharge'; b.textContent = '💥'; b.setAttribute('aria-label', __t('Coup chargé (garder appuyé)'));
+  b.style.cssText = 'width:52px;height:52px;background:#ffe1c2;font-size:22px!important';
+  /* la place vient d’une règle CSS (le mode gaucher retourne les « right » du style) */
+  { const st = document.createElement('style'); st.textContent = '#bCharge{right:0;bottom:184px}'; document.head.appendChild(st); }
+  const mb = document.getElementById('mbtns'); if (mb) mb.appendChild(b);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); start(); });
+  b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('pointerleave', release);
+
+  /* ---------- 16. boucliers ---------- */
+  const SHIELDS = {
+    bois: {name: __t('Bouclier en bois'), pct: 0.06, price: 800, color: 0x9b6a3a},
+    fer: {name: __t('Bouclier en fer'), pct: 0.1, price: 8000, color: 0xb8c2d0},
+    or: {name: __t('Bouclier en or'), pct: 0.14, price: 80000, color: 0xffc933},
+    diamant: {name: __t('Bouclier en diamant'), pct: 0.18, price: 600000, color: 0x7fe6ff},
+    dragon: {name: __t('Bouclier du dragon'), pct: 0.24, price: 5000000, color: 0xd23a3a}
+  };
+  const SH = () => { S.shields = Object.assign({own: {}, on: null}, S.shields || {}); return S.shields; };
+  HOOK.hurt.push(dmg => { const s = S && SH().on && SHIELDS[SH().on]; return s ? 1 - s.pct : 1; });
+  let mesh = null, meshFor = null;
+  HOOK.tick.push(() => {
+    if (!S || !P || !P.armL) return; const on = SH().on && SHIELDS[SH().on] ? SH().on : null;
+    if (on === meshFor && (!mesh || mesh.parent === P.armL)) return;
+    if (mesh && mesh.parent) mesh.parent.remove(mesh); mesh = null; meshFor = on; if (!on) return;
+    const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({color: SHIELDS[on].color});
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18), m); d.rotation.z = Math.PI / 2; g.add(d);
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshLambertMaterial({color: 0x1d2340})); boss.position.x = -0.06; g.add(boss);
+    g.position.set(-0.22, -0.45, 0.05); P.armL.add(g); mesh = g;
+  });
+  PANELS.shields117 = {
+    title: () => __t('🛡️ Boucliers'),
+    html: () => {
+      const s = SH(); let h = item(__t('Comment ça marche'), __t('Un bouclier se porte au bras gauche et <b>bloque une partie de chaque coup</b> que tu reçois, tout le temps (en plus de la parade). Tu en portes un seul à la fois ; ceux que tu as achetés restent à toi.'));
+      Object.entries(SHIELDS).forEach(([k, d]) => {
+        const own = !!s.own[k], on = s.on === k;
+        h += __tt`<div class="item"><b>🛡️ ${esc(d.name)} · −${Math.round(d.pct * 100)} % de dégâts</b><small>${own ? (on ? __t('Tu le portes.') : __t('À toi.')) : fmt(d.price) + ' $'}</small><div class="row" style="gap:6px">${own ? (on ? btn('sh117', __t('Le retirer'), ` data-k="off"`, 'alt') : btn('sh117', __t('Le porter'), ` data-k="${k}"`, 'green')) : btn('sh117buy', __tt`Acheter (${fmt(d.price)} $)`, ` data-k="${k}"`, S.gold >= d.price ? '' : 'alt')}</div></div>`;
+      });
+      return h;
+    }
+  };
+  ACTS.sh117buy = b2 => { const k = b2.dataset.k, d = SHIELDS[k]; if (!d || SH().own[k]) return; if (S.gold < d.price) { toast(__t('Pas assez d’argent'), '#ff9a8b'); return; } S.gold -= d.price; SH().own[k] = 1; SH().on = k; sfx('coin', 0.3); toast(__tt`🛡️ ${d.name} : tu le portes !`, '#7ee0a1'); persist(); refreshHud(true); renderPanel(); };
+  ACTS.sh117 = b2 => { const k = b2.dataset.k; SH().on = k === 'off' ? null : (SH().own[k] ? k : SH().on); persist(); renderPanel(); };
+  CMDS['/boucliers'] = () => openPanel('shields117'); CMDS['/bouclier'] = CMDS['/boucliers'];
+  if (typeof ACTIVITIES !== 'undefined') ACTIVITIES.push([__t('🛡️ Boucliers'), '/boucliers']);
 })();
 
 </script>

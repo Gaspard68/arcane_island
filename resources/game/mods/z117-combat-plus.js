@@ -1,0 +1,74 @@
+/* ===== Module 117 : ⚔️ Combat en plus (2.206)
+   13. Coup chargé : garde le clic droit (PC) ou le bouton 💥 (téléphone) appuyé, puis lâche : jusqu'à ×2,5 de dégâts.
+   16. Boucliers : un bouclier au bras gauche bloque une partie des dégâts (en plus de la parade). /boucliers ===== */
+(() => {
+  'use strict';
+  SAVE_MAPS.push('shields');
+  const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
+  const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
+
+  /* ---------- 13. coup chargé ---------- */
+  const MAX_T = 1.2, MIN_T = 0.3;
+  const CH = {on: false, t: 0, mult: 1, until: 0, el: null};
+  const bar = () => { if (!CH.el) { CH.el = document.createElement('div'); CH.el.id = 'chargeBar'; CH.el.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);width:160px;height:14px;border:3px solid #1d2340;border-radius:10px;background:#fff;z-index:8;display:none;overflow:hidden;pointer-events:none'; CH.el.innerHTML = '<i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc933,#ff5a3c)"></i>'; document.body.appendChild(CH.el); } return CH.el; };
+  const start = () => { if (!S || !running || mgOpen || panelOpen || player.riding && player.soar) return; CH.on = true; CH.t = 0; };
+  const release = () => {
+    if (!CH.on) return; CH.on = false; bar().style.display = 'none';
+    if (CH.t < MIN_T) return;
+    CH.mult = 1 + 1.5 * Math.min(1, CH.t / MAX_T); CH.until = performance.now() + 900;
+    player.atkCd = 0; player.pending = null; attack();
+    if (CH.mult >= 2.4) { camShake = Math.max(camShake, 0.25); sfx('heavy', 0.4); toast(__t('💥 COUP CHARGÉ AU MAXIMUM !'), '#ffc933'); }
+  };
+  HOOK.tick.push(dt => {
+    if (!CH.on) return; CH.t += dt;
+    const el = bar(); el.style.display = CH.t > 0.12 ? 'block' : 'none'; el.firstChild.style.width = Math.round(Math.min(1, CH.t / MAX_T) * 100) + '%';
+  });
+  HOOK.hit.push(() => { if (CH.mult > 1 && performance.now() < CH.until) return CH.mult; return 1; });
+  canvasEl().addEventListener('mousedown', e => { if (e.button === 2) start(); });
+  addEventListener('mouseup', e => { if (e.button === 2) release(); });
+  function canvasEl() { return document.querySelector('canvas'); }
+  // téléphone : un petit bouton 💥 au-dessus des boutons d'action
+  const b = document.createElement('button'); b.id = 'bCharge'; b.textContent = '💥'; b.setAttribute('aria-label', __t('Coup chargé (garder appuyé)'));
+  b.style.cssText = 'width:52px;height:52px;background:#ffe1c2;font-size:22px!important';
+  /* la place vient d’une règle CSS (le mode gaucher retourne les « right » du style) */
+  { const st = document.createElement('style'); st.textContent = '#bCharge{right:0;bottom:184px}'; document.head.appendChild(st); }
+  const mb = document.getElementById('mbtns'); if (mb) mb.appendChild(b);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); start(); });
+  b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('pointerleave', release);
+
+  /* ---------- 16. boucliers ---------- */
+  const SHIELDS = {
+    bois: {name: 'Bouclier en bois', pct: 0.06, price: 800, color: 0x9b6a3a},
+    fer: {name: 'Bouclier en fer', pct: 0.1, price: 8000, color: 0xb8c2d0},
+    or: {name: 'Bouclier en or', pct: 0.14, price: 80000, color: 0xffc933},
+    diamant: {name: 'Bouclier en diamant', pct: 0.18, price: 600000, color: 0x7fe6ff},
+    dragon: {name: 'Bouclier du dragon', pct: 0.24, price: 5000000, color: 0xd23a3a}
+  };
+  const SH = () => { S.shields = Object.assign({own: {}, on: null}, S.shields || {}); return S.shields; };
+  HOOK.hurt.push(dmg => { const s = S && SH().on && SHIELDS[SH().on]; return s ? 1 - s.pct : 1; });
+  let mesh = null, meshFor = null;
+  HOOK.tick.push(() => {
+    if (!S || !P || !P.armL) return; const on = SH().on && SHIELDS[SH().on] ? SH().on : null;
+    if (on === meshFor && (!mesh || mesh.parent === P.armL)) return;
+    if (mesh && mesh.parent) mesh.parent.remove(mesh); mesh = null; meshFor = on; if (!on) return;
+    const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({color: SHIELDS[on].color});
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18), m); d.rotation.z = Math.PI / 2; g.add(d);
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshLambertMaterial({color: 0x1d2340})); boss.position.x = -0.06; g.add(boss);
+    g.position.set(-0.22, -0.45, 0.05); P.armL.add(g); mesh = g;
+  });
+  PANELS.shields117 = {
+    title: () => '🛡️ Boucliers',
+    html: () => {
+      const s = SH(); let h = item('Comment ça marche', 'Un bouclier se porte au bras gauche et <b>bloque une partie de chaque coup</b> que tu reçois, tout le temps (en plus de la parade). Tu en portes un seul à la fois ; ceux que tu as achetés restent à toi.');
+      Object.entries(SHIELDS).forEach(([k, d]) => {
+        const own = !!s.own[k], on = s.on === k;
+        h += `<div class="item"><b>🛡️ ${esc(d.name)} · −${Math.round(d.pct * 100)} % de dégâts</b><small>${own ? (on ? 'Tu le portes.' : 'À toi.') : fmt(d.price) + ' $'}</small><div class="row" style="gap:6px">${own ? (on ? btn('sh117', 'Le retirer', ` data-k="off"`, 'alt') : btn('sh117', 'Le porter', ` data-k="${k}"`, 'green')) : btn('sh117buy', `Acheter (${fmt(d.price)} $)`, ` data-k="${k}"`, S.gold >= d.price ? '' : 'alt')}</div></div>`;
+      });
+      return h;
+    }
+  };
+  ACTS.sh117buy = b2 => { const k = b2.dataset.k, d = SHIELDS[k]; if (!d || SH().own[k]) return; if (S.gold < d.price) { toast(__t('Pas assez d’argent'), '#ff9a8b'); return; } S.gold -= d.price; SH().own[k] = 1; SH().on = k; sfx('coin', 0.3); toast(`🛡️ ${d.name} : tu le portes !`, '#7ee0a1'); persist(); refreshHud(true); renderPanel(); };
+  ACTS.sh117 = b2 => { const k = b2.dataset.k; SH().on = k === 'off' ? null : (SH().own[k] ? k : SH().on); persist(); renderPanel(); };
+  CMDS['/boucliers'] = () => openPanel('shields117'); CMDS['/bouclier'] = CMDS['/boucliers'];
+  if (typeof ACTIVITIES !== 'undefined') ACTIVITIES.push(['🛡️ Boucliers', '/boucliers']);
+})();
