@@ -112,6 +112,7 @@
   const DEF = {}; ACTIONS.forEach(([a, , d]) => { DEF[a] = d; });
   let BIND = {}; try { BIND = JSON.parse(lsGet('confort_touches', '{}')) || {}; } catch (e) { BIND = {}; }
   const keyOf = a => (BIND[a] != null ? BIND[a] : DEF[a]);
+  window.confortKeyOf = keyOf; /* 2.217 : la manette appuie sur la touche choisie pour chaque action */
   let TR = {};
   const BLOCK = '__block';
   function buildTR() {

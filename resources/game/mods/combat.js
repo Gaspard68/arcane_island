@@ -64,8 +64,8 @@
     const a = player.rot || 0;
     ST.dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     ST.dodgeT = 0.25; ST.invT = 0.4; ST.dodgeCd = 1.5;
-    for (let i = 0; i < 5; i++) puff(player.pos.x, player.pos.z, 0xe8e0d0);
-    sfx('swing', 0.1);
+    const wet = player.swim || (typeof UW !== 'undefined' && UW.on);
+    if (wet) sfx('splash', 0.1); else { for (let i = 0; i < 5; i++) puff(player.pos.x, player.pos.z, 0xe8e0d0); sfx('swing', 0.1); }
     C().roul = (C().roul || 0) + 1;
   }
 
@@ -213,10 +213,19 @@
     ST.dodgeCd -= dt; ST.parryCd -= dt; ST.invT -= dt;
     if (ST.dodgeT > 0 && ST.dir) {
       ST.dodgeT -= dt;
-      player.pos.addScaledVector(ST.dir, 24 * dt);
-      const d = Math.hypot(player.pos.x, player.pos.z), lim = (typeof edgeAt === 'function' ? edgeAt(player.pos.x, player.pos.z) : R) - 1;
-      if (d > lim && d > 0) { player.pos.x *= lim / d; player.pos.z *= lim / d; }
-      if (Math.random() < dt * 25) puff(player.pos.x, player.pos.z, 0xe8e0d0);
+      /* 2.217 : dans l'eau (on nage, sous l'eau, dans la mer) : un coup de nageoire, sans être ramené au bord de l'île */
+      const wet = player.swim || (typeof UW !== 'undefined' && UW.on) || (typeof inSea === 'function' && inSea(player.pos.x, player.pos.z));
+      if (wet) {
+        const sx = player.pos.x, sz = player.pos.z; player.pos.addScaledVector(ST.dir, 14 * dt);
+        const mx = typeof shapeMax === 'function' ? shapeMax() + 60 : R + 60, d = Math.hypot(player.pos.x, player.pos.z);
+        if (d > mx && !(typeof UW !== 'undefined' && UW.on)) { player.pos.x = sx; player.pos.z = sz; }
+        if (Math.random() < dt * 20) try { wxKick(player.pos.x, (typeof SWIM_Y !== 'undefined' ? SWIM_Y : 0) + 0.4, player.pos.z, 0xdff2ff, 3, 2, 1, 6); } catch (e) { void e; }
+      } else {
+        player.pos.addScaledVector(ST.dir, 24 * dt);
+        const d = Math.hypot(player.pos.x, player.pos.z), lim = (typeof edgeAt === 'function' ? edgeAt(player.pos.x, player.pos.z) : R) - 1;
+        if (d > lim && d > 0) { player.pos.x *= lim / d; player.pos.z *= lim / d; }
+        if (Math.random() < dt * 25) puff(player.pos.x, player.pos.z, 0xe8e0d0);
+      }
     }
     if (ST.parryT > 0) {
       ST.parryT -= dt;

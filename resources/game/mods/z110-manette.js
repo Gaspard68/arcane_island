@@ -1,63 +1,204 @@
 /* ===== Module 110 : jouer à la manette (Xbox, PlayStation, ou toute manette « standard » branchée à l’ordinateur) =====
-   Joystick gauche : se déplacer · A / Croix : sauter · X / Carré et RT / R2 : attaquer · B / Rond : roulade (ou fermer la fenêtre)
-   Y / Triangle : interagir · LB / L1 : potion · RB / R1 : attaque spéciale · LT / L2 : parade · Select : monture · Start : fermer
-   Clic du joystick gauche : voler · clic du joystick droit : auto-clic (VIP) · croix : ↑ vue · ↓ emotes · ← → changer d’arme */
+   2.217 : manette bien meilleure
+   - chaque bouton se choisit (/manette → Changer, puis appuie sur le bouton), comme les touches du clavier sur PC ;
+     la manette appuie sur la touche du clavier choisie pour l’action (donc les touches au choix du PC marchent aussi) ;
+   - joystick droit : regarder à gauche, à droite, en haut, en bas (vue de derrière et 1re personne ; en vue de dessus il passe en vue de derrière) ;
+   - fenêtre ouverte : joystick gauche (ou droit) pour faire défiler, croix pour aller d’un bouton à l’autre, A pour appuyer, B pour fermer ;
+   - vibrations quand on prend un coup, sensibilité et inversion du joystick droit. */
 (() => {
   'use strict';
 
   if (!navigator.getGamepads) return;
   const DEAD = 0.22;
-  const MAP = {0: ' ', 1: 'k', 3: 'e', 4: 'h', 5: 'g', 6: 'o', 8: 'r', 9: 'escape', 10: 'f', 11: 'n', 12: 'v', 13: '0'};
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { void e; } };
+
+  /* les actions (comme les touches du PC) : [id, nom, touche du clavier ou fonction] */
+  const ACTS_PAD = [
+    ['saut', __t('Sauter'), 'saut'], ['attaque', __t('Attaquer (maintenu : en boucle)'), null], ['interagir', __t('Parler, interagir, apprivoiser'), 'interagir'],
+    ['roulade', __t('Roulade'), 'k'], ['parade', __t('Parade'), 'o'], ['potion', __t('Potion de vie'), 'potion'], ['mana', __t('Potion de mana'), 'mana'],
+    ['special', __t('Attaque spéciale'), 'special'], ['transfo', __t('Transformation'), 'transfo'], ['monture', __t('Monter ou descendre de sa monture'), 'monture'],
+    ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
+    ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
+    ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+  ];
+  const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
+  /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
+  const PC_DEF = {saut: ' ', interagir: 'e', potion: 'h', mana: 'u', special: 'g', transfo: 't', monture: 'r', voler: 'f', vue: 'v', roue: '0', sac: 'i', quetes: 'j', ecurie: 'b', commandes: 'c', joueurs: 'p', son: 'm'};
+  const pcKey = a => { const k = ACT[a] && ACT[a][2]; if (!k) return null; if (k.length === 1 || k === 'enter') return k; try { if (typeof window.confortKeyOf === 'function') return window.confortKeyOf(k); } catch (e) { void e; } return PC_DEF[k] || null; };
+
+  const BTN = [__t('A / Croix'), __t('B / Rond'), __t('X / Carré'), __t('Y / Triangle'), 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', __t('Select / Share'), __t('Start / Options'),
+    __t('Clic joystick gauche (L3)'), __t('Clic joystick droit (R3)'), __t('Croix ↑'), __t('Croix ↓'), __t('Croix ←'), __t('Croix →'), __t('Bouton central')];
+  const DEF = {0: 'saut', 1: 'roulade', 2: 'attaque', 3: 'interagir', 4: 'potion', 5: 'special', 6: 'parade', 7: 'attaque', 8: 'monture', 9: 'menu', 10: 'voler', 11: 'autoclic', 12: 'vue', 13: 'roue', 14: 'armePrec', 15: 'armeSuiv', 16: 'sac'};
+  let BIND = {}; try { BIND = JSON.parse(lsGet('pad_binds', '{}')) || {}; } catch (e) { BIND = {}; }
+  const actOf = i => (BIND[i] !== undefined ? BIND[i] : DEF[i]) || '';
+  const saveBind = () => lsSet('pad_binds', JSON.stringify(BIND));
+  const OPT = {sens: +lsGet('pad_sens', '5') || 5, inv: lsGet('pad_inv', '') === '1', vib: lsGet('pad_vib', '1') !== '0'};
+
   const prev = {};
-  let usingJoy = false, seen = false;
-  const key = (k, down) => { try { window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {key: k === ' ' ? ' ' : k === 'escape' ? 'Escape' : k, bubbles: true})); } catch (e) { void e; } };
+  let usingJoy = false, seen = false, waitAct = null, lastT = 0, focusEl = null, viewHint = false;
+  const key = (k, down) => {
+    try { window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {key: k === ' ' ? ' ' : k === 'escape' ? 'Escape' : k === 'enter' ? 'Enter' : k, bubbles: true, cancelable: true})); } catch (e) { void e; }
+  };
   const pressed = b => !!b && (b.pressed || b.value > 0.5);
+  const winOpen = () => !!panelOpen || (typeof mapOpen !== 'undefined' && mapOpen) || !!mgOpen;
 
-  window.addEventListener('gamepadconnected', e => { if (!seen) { seen = true; try { toast(`🎮 Manette branchée : ${String(e.gamepad.id || 'manette').slice(0, 40)} (aide : /manette)`, '#7ee0a1'); } catch (er) { void er; } } });
+  window.addEventListener('gamepadconnected', e => { if (!seen) { seen = true; try { toast(__tt`🎮 Manette branchée : ${String(e.gamepad.id || 'manette').slice(0, 40)} (réglages : /manette)`, '#7ee0a1'); } catch (er) { void er; } } });
 
+  /* ---------- une action (appui ou relâchement) ---------- */
+  function doAct(a, down) {
+    if (!a) return;
+    if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
+    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte')) return;
+    if (a === 'armePrec' || a === 'armeSuiv') {
+      if (running && !panelOpen && S) { const n = handCount(); if (n > 0) { const s = ((S.slot || 0) + (a === 'armeSuiv' ? 1 : n - 1)) % n; key(String(s + 1), true); key(String(s + 1), false); } }
+      return;
+    }
+    if (a === 'menu') { if (winOpen()) key('escape', true); else if (running) { try { openPanel('cmds'); } catch (e) { void e; } } return; }
+    if (a === 'carte') { if (typeof mapOpen !== 'undefined' && mapOpen) key('escape', true); else if (running && !panelOpen) try { openBigMap(); } catch (e) { void e; } return; }
+    const k = pcKey(a); if (k) key(k, down);
+  }
+
+  /* ---------- fenêtres : aller d'un bouton à l'autre ---------- */
+  const fcss = document.createElement('style');
+  fcss.textContent = '.padFocus{outline:4px solid #ffd84a!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(29,35,64,.55)!important}';
+  document.head.appendChild(fcss);
+  function focusables() {
+    const root = document.getElementById('panel'); if (!root || !panelOpen) return [];
+    return [...root.querySelectorAll('button, input, select, textarea, a[href], [data-act]')].filter(el => {
+      if (el.disabled) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
+      const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none';
+    });
+  }
+  function setFocus(el) {
+    if (focusEl && focusEl !== el) focusEl.classList.remove('padFocus');
+    focusEl = el; if (!el) return;
+    el.classList.add('padFocus');
+    try { el.scrollIntoView({block: 'nearest', inline: 'nearest'}); } catch (e) { void e; }
+  }
+  function moveFocus(dx, dy) {
+    const L = focusables(); if (!L.length) return;
+    if (!focusEl || !L.includes(focusEl)) { setFocus(L.find(el => el.id !== 'panelClose') || L[0]); return; }
+    const r0 = focusEl.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+    let best = null, bs = 1e9;
+    for (const el of L) {
+      if (el === focusEl) continue; const r = el.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+      const along = x * dx + y * dy; if (along <= 4) continue;
+      const side = Math.abs(x * dy - y * dx), sc = along + side * 2.5; if (sc < bs) { bs = sc; best = el; }
+    }
+    if (best) setFocus(best);
+  }
+  function pressFocus() {
+    if (!focusEl || !document.body.contains(focusEl)) { moveFocus(0, 1); return; }
+    const tag = focusEl.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { focusEl.focus(); if (tag === 'SELECT') try { focusEl.showPicker(); } catch (e) { void e; } return; }
+    focusEl.click();
+  }
+  function scrollPanel(v, dt) {
+    const pb = document.getElementById('panelBody'); if (!pb || !panelOpen) return;
+    pb.scrollTop += v * 1100 * dt;
+  }
+
+  /* ---------- regarder avec le joystick droit ---------- */
+  function look(rx, ry, dt) {
+    if (!running || panelOpen || voyage) return;
+    const s = 0.4 + OPT.sens * 0.42, iy = OPT.inv ? -1 : 1;
+    if (!fpv && !tpv) {
+      if (Math.abs(rx) > 0.6) { try { tpv = true; tpYaw = player.rot + Math.PI; localStorage.setItem(VIEW_KEY, 'tp'); } catch (e) { void e; } if (!viewHint) { viewHint = true; toast(__t('🎥 Vue de derrière : le joystick droit fait tourner la caméra (croix ↑ pour changer de vue)'), '#c9bfff'); } }
+      else if (Math.abs(ry) > DEAD) camZoom = Math.max(0.6, Math.min(1.5, camZoom + ry * dt * 0.8));
+      return;
+    }
+    if (fpv) { player.rot -= rx * s * dt; fpvPitch = Math.max(-1.25, Math.min(1.25, fpvPitch - ry * iy * s * 0.8 * dt)); }
+    else { tpYaw -= rx * s * dt; tpLift = Math.max(-5, Math.min(12, tpLift + ry * iy * s * 6 * dt)); }
+  }
+
+  /* ---------- la boucle ---------- */
   let raf = 0;
-  function loop() {
+  function loop(ts) {
     raf = requestAnimationFrame(loop);
+    const dt = Math.min(0.1, lastT ? ((ts || performance.now()) - lastT) / 1000 : 0.016); lastT = ts || performance.now();
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = Array.from(pads || []).find(p => p && p.connected);
     if (!gp) { if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
-    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay);
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay), rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, rm = Math.hypot(rx, ry);
     /* déplacement : on ne touche pas au joystick tactile s'il est utilisé */
     if (!joy.active || joy.id === 'pad') {
-      if (m > DEAD && running && !panelOpen) { const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; joy.active = true; joy.id = 'pad'; joy.x = ax * k; joy.y = ay * k; usingJoy = true; try { mouse.active = false; } catch (e) { void e; } }
+      if (m > DEAD && running && !winOpen()) { const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; joy.active = true; joy.id = 'pad'; joy.x = ax * k; joy.y = ay * k; usingJoy = true; try { mouse.active = false; } catch (e) { void e; } }
       else if (usingJoy) { joy.active = false; joy.x = joy.y = 0; joy.id = null; usingJoy = false; }
     }
+    if (panelOpen) {
+      const v = Math.abs(ay) > DEAD ? ay : Math.abs(ry) > DEAD ? ry : 0;
+      if (v) scrollPanel(Math.sign(v) * Math.pow((Math.abs(v) - DEAD) / (1 - DEAD), 1.5), dt);
+    } else if (rm > DEAD) look(Math.abs(rx) > DEAD * 0.7 ? rx : 0, Math.abs(ry) > DEAD * 0.7 ? ry : 0, dt);
+    if (focusEl && (!panelOpen || !document.body.contains(focusEl))) setFocus(null);
     /* boutons */
     gp.buttons.forEach((b, i) => {
       const p = pressed(b); if (p === !!prev[i]) return; prev[i] = p;
       if (p) try { mouse.active = false; } catch (e) { void e; }
-      if (i === 2 || i === 7) { atkHeld = p && running && !panelOpen; return; } /* attaque */
-      if (i === 14 || i === 15) { if (p && running && !panelOpen && S) { const n = handCount(); if (n > 0) { const s = ((S.slot || 0) + (i === 15 ? 1 : n - 1)) % n; key(String(s + 1), true); key(String(s + 1), false); } } return; }
-      let k = MAP[i]; if (!k) return;
-      if (i === 1 && panelOpen) k = 'escape'; /* B / Rond ferme la fenêtre ouverte */
-      key(k, p);
+      if (waitAct) { /* « Changer » : le prochain bouton appuyé */
+        if (!p) return;
+        /* un bouton par action : l'ancien bouton de cette action n'en fait plus rien */
+        Object.keys(BTN).forEach(x => { if (+x !== i && actOf(x) === waitAct) { if (DEF[x]) BIND[x] = ''; else delete BIND[x]; } });
+        BIND[i] = waitAct; if (DEF[i] === waitAct) delete BIND[i];
+        saveBind(); toast(__tt`🎮 ${ACT[waitAct][1]} : ${BTN[i] || __tt`bouton ${i}`}`, '#7ee0a1'); sfx('click', 0.05);
+        waitAct = null; prev[i] = true; if (panelOpen === 'b110') renderPanel(); return;
+      }
+      if (panelOpen) { /* fenêtre : croix = aller d'un bouton à l'autre, A = appuyer, B = fermer, LB/RB = page */
+        if (!p) return;
+        if (i === 12) return moveFocus(0, -1); if (i === 13) return moveFocus(0, 1); if (i === 14) return moveFocus(-1, 0); if (i === 15) return moveFocus(1, 0);
+        if (i === 0) return pressFocus();
+        if (i === 1 || i === 9) return key('escape', true);
+        if (i === 4 || i === 5) { const pb = document.getElementById('panelBody'); if (pb) pb.scrollTop += (i === 5 ? 1 : -1) * pb.clientHeight * 0.85; return; }
+        return;
+      }
+      if (winOpen()) { if (p && (i === 1 || i === 9)) key('escape', true); return; } /* carte, mini-jeu : B ou Start ferme */
+      doAct(actOf(i), p);
     });
   }
+  /* vibrations quand on prend un coup */
+  if (typeof HOOK !== 'undefined' && HOOK.hurt) HOOK.hurt.push(() => {
+    if (!OPT.vib) return;
+    try { const gp = Array.from(navigator.getGamepads() || []).find(p => p && p.connected); const va = gp && gp.vibrationActuator; if (va && va.playEffect) va.playEffect('dual-rumble', {duration: 140, strongMagnitude: 0.55, weakMagnitude: 0.35}); } catch (e) { void e; }
+  });
   window.addEventListener('gamepadconnected', () => { if (!raf) loop(); });
   try { if (Array.from(navigator.getGamepads() || []).some(p => p)) loop(); } catch (e) { void e; }
 
+  /* ---------- la fenêtre /manette ---------- */
   PANELS.b110 = {
-    title: () => '🎮 Jouer à la manette',
+    title: () => __t('🎮 Jouer à la manette'),
     html: () => {
-      const L = (b, d) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><kbd style="font-weight:800">${b}</kbd><small style="text-align:right">${d}</small></div>`;
       let ok = false; try { ok = Array.from(navigator.getGamepads() || []).some(p => p && p.connected); } catch (e) { void e; }
-      return `<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? '🎮 Une manette est branchée' : 'Aucune manette détectée'}</b><small>Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.</small></div><div class="item" style="gap:0">`
-        + L('Joystick gauche', 'se déplacer') + L('A / Croix', 'sauter') + L('X / Carré ou RT / R2', 'attaquer (maintenu : en boucle)') + L('B / Rond', 'roulade (fenêtre ouverte : la fermer)') + L('Y / Triangle', 'parler, interagir, câlin pour apprivoiser')
-        + L('LB / L1', 'boire une potion') + L('RB / R1', 'attaque spéciale') + L('LT / L2', 'parade') + L('Select / Share', 'monter ou descendre de sa monture') + L('Start / Options', 'fermer la fenêtre')
-        + L('Clic joystick gauche', 'voler') + L('Clic joystick droit', 'auto-clic (VIP)') + L('Croix ↑', 'changer de vue') + L('Croix ↓', 'roue des emotes') + L('Croix ← →', 'arme précédente / suivante') + '</div><small>À la manette, tu vises tout seul le monstre le plus proche quand tu attaques.</small>';
+      let h = `<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? __t('🎮 Une manette est branchée') : __t('Aucune manette détectée')}</b><small>${__t('Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.')}</small></div>`;
+      h += `<div class="item" style="gap:4px"><b>${__t('Toujours pareil')}</b><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
+        + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small></div>`;
+      h += `<div class="item" style="gap:6px"><b>${__t('Réglages')}</b>`
+        + `<label class="row" style="gap:6px;align-items:center"><small>${__t('Vitesse du joystick droit')}</small><input id="b110sens" type="range" min="1" max="10" value="${OPT.sens}" style="flex:1"><b>${OPT.sens}</b></label>`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('b110inv', OPT.inv ? __t('↕️ Haut / bas inversés : oui') : __t('↕️ Haut / bas inversés : non'), '', OPT.inv ? 'green' : 'alt')}${btn('b110vib', OPT.vib ? __t('📳 Vibrations : oui') : __t('📳 Vibrations : non'), '', OPT.vib ? 'green' : 'alt')}</div></div>`;
+      h += `<div class="item"><b>${__t('Les boutons au choix')}</b><small>${__t('Touche « Changer » puis appuie sur le bouton de la manette que tu veux. Comme sur PC, chaque action a son bouton ; un bouton ne fait qu’une action.')}</small></div>`;
+      h += '<div class="bgrid">' + ACTS_PAD.map(([a, nm]) => {
+        const bs = Object.keys(BTN).filter(i => actOf(i) === a).map(i => BTN[i]);
+        const mod = Object.keys(BIND).some(i => BIND[i] === a || (DEF[i] === a && BIND[i] !== undefined));
+        return `<div class="item"${mod ? ' style="background:#fff7d6"' : ''}><b>${esc(nm)}</b><small>${waitAct === a ? '<b>' + __t('Appuie sur un bouton de la manette…') + '</b>' : bs.length ? esc(bs.join(' · ')) : __t('(aucun bouton)')}</small>`
+          + `<div class="row" style="gap:6px;flex-wrap:wrap">${waitAct === a ? btn('b110cancel', __t('Annuler'), '', 'alt') : btn('b110bind', __t('Changer'), ` data-k="${a}"`)}</div></div>`;
+      }).join('') + '</div>';
+      h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${btn('b110reset', '↺ ' + __t('Tous les boutons d’origine'), '', 'red')}${btn('cmd', '⌨️ ' + __t('Touches du clavier'), ' data-cmd="/touches"', 'alt')}</div>`;
+      return h;
     }
   };
+  ACTS.b110bind = b => { waitAct = b.dataset.k; renderPanel(); };
+  ACTS.b110cancel = () => { waitAct = null; renderPanel(); };
+  ACTS.b110reset = () => { if (!confirm(__t('Remettre tous les boutons de la manette comme au début ?'))) return; BIND = {}; saveBind(); toast(__t('🎮 Boutons de la manette d’origine'), '#7ee0a1'); renderPanel(); };
+  ACTS.b110inv = () => { OPT.inv = !OPT.inv; lsSet('pad_inv', OPT.inv ? '1' : ''); renderPanel(); };
+  ACTS.b110vib = () => { OPT.vib = !OPT.vib; lsSet('pad_vib', OPT.vib ? '1' : '0'); renderPanel(); };
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'b110sens') { OPT.sens = Math.max(1, Math.min(10, +e.target.value || 5)); lsSet('pad_sens', String(OPT.sens)); const bb = e.target.parentElement && e.target.parentElement.querySelector('b'); if (bb) bb.textContent = OPT.sens; } });
   CMDS['/manette'] = () => openPanel('b110');
   CMDS['/gamepad'] = CMDS['/manette'];
+  window.m110 = {actOf, doAct, moveFocus, pressFocus, look, BIND: () => BIND, setWait: a => { waitAct = a; }, OPT};
 
-  HELP_EXTRA.push('<div class="item"><b>🎮 Jouer à la manette (/manette)</b><small>Branche une manette Xbox ou PlayStation à l’ordinateur : joystick gauche pour bouger, A pour sauter, X ou RT pour attaquer, Y pour interagir, B pour la roulade, LB potion, RB attaque spéciale, LT parade… La liste complète : /manette.</small></div>');
-  AIDE_EXTRA.push('🎮 /manette : jouer avec une manette Xbox ou PlayStation (liste des boutons)');
-  ACTIVITIES.push(['🎮 Jouer à la manette', '/manette']);
-  ACT_INFO['/manette'] = ['jeux', '🎮 Jouer à la manette', 'Branche une manette Xbox ou PlayStation à l’ordinateur et joue sans clavier.'];
-  CMD_EXTRA.push(['Jouer à la manette (liste des boutons)', '/manette', false]);
+  HELP_EXTRA.push(`<div class="item"><b>🎮 ${__t('Jouer à la manette (/manette)')}</b><small>${__t('Branche une manette Xbox ou PlayStation à l’ordinateur. Joystick gauche pour bouger, joystick droit pour regarder autour de toi. Dans les fenêtres : joystick pour faire défiler, croix pour choisir un bouton, A pour appuyer, B pour fermer. Chaque bouton se change dans /manette, comme les touches du clavier.')}</small></div>`);
+  AIDE_EXTRA.push(__t('🎮 /manette : jouer avec une manette Xbox ou PlayStation (boutons au choix)'));
+  ACTIVITIES.push([__t('🎮 Jouer à la manette'), '/manette']);
+  ACT_INFO['/manette'] = ['jeux', __t('🎮 Jouer à la manette'), __t('Branche une manette Xbox ou PlayStation à l’ordinateur et joue sans clavier. Chaque bouton se choisit.')];
+  CMD_EXTRA.push([__t('Jouer à la manette (boutons au choix)'), '/manette', false]);
 })();
