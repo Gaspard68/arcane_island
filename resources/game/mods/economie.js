@@ -191,7 +191,7 @@
       return `<button class="btn alt" data-act="elevage_cust" data-i="${i}" data-v="${k.toString(36)}" title="${k ? col : 'Comme l’espèce'}" style="min-width:0;width:34px;height:34px;padding:0;${col ? `background:${col};` : `background:linear-gradient(135deg,${hex(i ? (d.accent != null ? d.accent : d.color) : d.color)} 50%,#fff 50%);`}${cur ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}">${k ? '' : '↺'}</button>`; };
     const row = i => `<div class="row" style="flex-wrap:wrap;gap:5px;margin:4px 0 8px">${LOOK_PAL.map((_, k) => sw(i, k)).join('')}</div>`;
     return `<div class="item"><b>🖌️ Encore plus de choix</b><small>Choisis toi-même la couleur du corps, la couleur des détails et la taille. ↺ = comme l’espèce. Ça se voit sur ta monture, par les autres joueurs, et ça reste si tu la vends ou la donnes.</small>`
-      + `<div style="text-align:center;margin:6px 0">${pic ? `<img src="${pic}" alt="" style="width:150px;height:150px;border:3px solid var(--ink);border-radius:14px;background:#f4f1ff">` : ''}</div>`
+      + `<div style="text-align:center;margin:6px 0">${pic ? `<img src="${pic}" alt="" style="width:${Math.round(130 * sz)}px;height:${Math.round(130 * sz)}px;border:3px solid var(--ink);border-radius:14px;background:#f4f1ff">` : ''}</div>`
       + `<small><b>Couleur du corps</b></small>${row(0)}<small><b>Couleur des détails</b> (cornes, pattes, crête…)</small>${row(1)}`
       + `<small><b>Taille : ×${sz.toFixed(2).replace('.', ',')}</b> (de ×0,60 à ×1,50)</small><input id="elevSz" type="range" min="0" max="19" step="1" value="${parseInt(lk[2], 36)}" style="width:100%">`
       + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn('elevage_cust0', '↺ Tout comme l’espèce', '', 'alt')}</div></div>`;
