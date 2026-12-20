@@ -95,7 +95,12 @@
         'Les <b>portails spéciaux</b> (Donjon des Ombres, miroir magique, vieux portail, labyrinthe, grottes…) et les <b>personnages spéciaux</b> (Maître des jeux, banquier, teinturier, primes, montgolfière, Rok le Chasseur…) sont tous sur l’<b>Île de départ</b>. Chaque île principale garde son forgeron, son enchanteur, ses quêtes, son écurie, son capitaine, son postier et sa pierre de téléportation.',
         'Au <b>port</b>, le capitaine t’emmène en <b>bateau</b> vers les autres îles (univers sous l’eau, dans les nuages, dans l’espace…). Bouton « Passer » ou Échap pour sauter le voyage.',
         'Les <b>pierres de téléportation</b> bleues t’emmènent tout de suite dans un monde déjà visité (/teleport). /mondes donne la liste de tous les lieux.',
-        'L’île <b>Base</b> est ton chez-toi : ta maison, une forêt, une mine et le coffre d’armes.'
+        'L’île <b>Base</b> est ton chez-toi : ta maison, une forêt, une mine et le coffre d’armes.',
+        'Sur les îles de monstres, la <b>carte</b> (et la mini-carte) est couverte de <b>brouillard</b> : il part quand tu t’approches. Chaque île a un <b>point de vue 🔭</b> : regarde l’île depuis là-haut et tout le brouillard part (plus de l’expérience la première fois).',
+        'Sur la grande carte, touche <b>📍 Repère</b> (tu peux lui donner un nom), puis touche la carte pour poser un repère. Touche un repère en mode 📍 pour l’enlever. 20 repères par île.',
+        T ? 'Près d’un arbre, touche le bouton d’action « 🌳 Grimper à l’arbre » pour monter tout en haut. Pour descendre, « Descendre de l’arbre » ou marche dans le vide.' : 'Près d’un arbre, appuie sur <b>E</b> (« 🌳 Grimper à l’arbre ») pour monter tout en haut. Pour descendre, appuie encore sur E ou marche dans le vide.',
+        'De temps en temps, un <b>trou de ver 🌀</b> s’ouvre près de toi pendant 3 minutes : entre dedans et il t’emmène sur une île au hasard (parmi celles de ton niveau).',
+        'Dans la mer, plonge loin de la plage : chaque île a un <b>volcan sous-marin 🌋</b> (marqué sur la carte une fois trouvé). Autour, des <b>poissons de lave</b> (poisson épique) : approche-toi et attrape-les.'
       ], [['Bateau', '/bateau'], ['Téléportation', '/teleport'], ['Liste des mondes', '/mondes']]),
       C('📜', 'Quêtes et objectifs', [
         'La <b>Druidesse</b> donne des quêtes spéciales. Tes quêtes en cours sont dans le panneau Quêtes (touche J). Tu peux en épingler une à l’écran avec /epingle.',
