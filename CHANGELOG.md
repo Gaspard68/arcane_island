@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.212.0](https://github.com/Gaspard68/arcane_island/compare/v2.211.0...v2.212.0) (2026-12-20)
+
+### Nouveautés
+
+* confort : trier le sac (type, prix, nom, dégâts), écran calme (/calme), astuces pendant les chargements, mode daltonien sur tout l’écran avec achromatopsie et force réglable, taille des boutons réglable, économie de batterie (/batterie) ([f5a37f8](https://github.com/Gaspard68/arcane_island/commit/f5a37f893cdd3e530597a37035875e2f29566a88))
+
+### Technique
+
+* traduction anglaise de la note de version ([f510fbb](https://github.com/Gaspard68/arcane_island/commit/f510fbb5c5b0ac974619390377e836caed62ac57))
+
 ## [2.211.0](https://github.com/Gaspard68/arcane_island/compare/v2.210.0...v2.211.0) (2026-12-20)
 
 ### Nouveautés
