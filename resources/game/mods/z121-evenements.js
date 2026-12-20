@@ -1,5 +1,5 @@
 /* 2.211 : événements (heure de Paris, vraies dates)
-   76 : Fête des îles — chaque jour, une île principale est en fête : +50 % d'expérience et d'argent dans tout son univers, et des guirlandes sur l'île ;
+   76 : Fête des îles — 2.229 : chaque île principale a sa fête UNE fois par an (toujours le même jour, réparti sur l'année) : +50 % d'expérience et d'argent dans tout son univers, et des guirlandes sur l'île ;
    77 : Carnaval — la semaine qui finit le jour de Mardi gras : les monstres portent des chapeaux et des masques, des confettis, +25 % d'argent ;
    78 : Nouvel An — compte à rebours le 31 décembre à partir de 23 h, feu d'artifice à minuit (15 minutes) et un cadeau ;
    79 : Pluie d'étoiles filantes — la nuit, de temps en temps : des étoiles tombent près de toi, attrape-les pour faire un vœu. */
@@ -13,7 +13,13 @@
 
   /* ---------------- 76 : Fête des îles ---------------- */
   const HUBS = () => Object.keys(UNIVERSES).filter(u => UNIVERSES[u].hub && WORLDS[UNIVERSES[u].hub]);
-  const feteUni = (d) => { const L = HUBS(); return L.length ? L[((d == null ? dayNow() : d) % L.length + L.length) % L.length] : null; };
+  /* 2.229 : une fête par île principale et par vraie année : chaque île a son jour, toujours le même, réparti sur l'année */
+  const hubsYear = () => HUBS().sort((a, b) => (strHash('fete:' + a) - strHash('fete:' + b)) || (a < b ? -1 : 1));
+  const doyOf = d => { const y = new Date(d * DAY).getUTCFullYear(); return d - Math.round(Date.UTC(y, 0, 1) / DAY); };
+  const slotOf = (i, n) => Math.floor((i + 0.5) * 365 / n);
+  const feteUni = (d) => { const L = hubsYear(), n = L.length; if (!n) return null; const doy = doyOf(d == null ? dayNow() : d); for (let i = 0; i < n; i++) if (slotOf(i, n) === doy) return L[i]; return null; };
+  const nextFetes = (from, count) => { const out = []; for (let k = 0; k < 400 && out.length < count; k++) { const u = feteUni(from + k); if (u) out.push([from + k, u]); } return out; };
+  const dateTxt = d => new Date(d * DAY).toLocaleDateString(window.__LANG ? 'en-GB' : 'fr-FR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
   const feteHere = () => W && !W.arena && WORLDS[worldId] && WORLDS[worldId].uni === feteUni();
   HOOK.xp.push(() => (feteHere() ? 1.5 : 1));
   HOOK.gold.push(() => (feteHere() ? 1.5 : 1) * (carnaval() ? 1.25 : 1) * (V.luck > performance.now() ? 2 : 1));
@@ -33,9 +39,9 @@
     title: () => __t('🎉 Fête des îles'),
     html: () => {
       const d = dayNow(), u = feteUni(d);
-      let h = item(__t('Comment ça marche'), __t('Chaque jour (à minuit, heure de Paris), une île principale est en fête : <b>+50 % d’expérience et d’argent</b> sur elle et sur toutes les îles de son univers, avec des guirlandes.'));
-      if (u) h += item(__tt`🎉 Aujourd’hui : ${WORLDS[UNIVERSES[u].hub].name}`, esc(UNIVERSES[u].name));
-      h += `<div class="item"><b>${__t('Les prochains jours')}</b><small>${[1, 2, 3, 4, 5, 6].map(k => { const uu = feteUni(d + k), dt = new Date((d + k) * DAY); return `${dt.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'})} : <b>${esc(WORLDS[UNIVERSES[uu].hub].name)}</b>`; }).join('<br>')}</small></div>`;
+      let h = item(__t('Comment ça marche'), __t('Chaque île principale a <b>sa fête une fois par an</b>, toujours le même jour (de minuit à minuit, heure de Paris). Ce jour-là : <b>+50 % d’expérience et d’argent</b> sur elle et sur toutes les îles de son univers, avec des guirlandes. Les fêtes sont réparties sur toute l’année.'));
+      h += u ? item(__tt`🎉 Aujourd’hui : ${WORLDS[UNIVERSES[u].hub].name}`, esc(UNIVERSES[u].name)) : item(__t('Aujourd’hui'), __t('Pas de fête aujourd’hui.'));
+      h += `<div class="item"><b>${__t('Les prochaines fêtes')}</b><small>${nextFetes(d + 1, 6).map(([dd, uu]) => `${dateTxt(dd)} : <b>${esc(WORLDS[UNIVERSES[uu].hub].name)}</b>`).join('<br>')}</small></div>`;
       return h;
     }
   };
@@ -165,7 +171,7 @@
   HOOK.world.push(id => { V.stars = V.stars.filter(s => s.sky); try { feteDeco(id); } catch (e) { void e; } });
   HOOK.tick.push(dt => {
     if (!S || !running) return;
-    if (!announced) { announced = true; setTimeout(() => { const u = feteUni(); if (u) toast(__tt`🎉 Aujourd’hui, c’est la fête de ${WORLDS[UNIVERSES[u].hub].name} : +50 % d’expérience et d’argent dans tout son univers (/fetedesiles)`, '#ffd84a'); if (carnaval()) toast(__t('🎭 C’est le Carnaval ! Les monstres sont déguisés et donnent 25 % d’argent en plus'), '#ff9ac0'); }, 12000); }
+    if (!announced) { announced = true; setTimeout(() => { const u = feteUni(); if (u) toast(__tt`🎉 Aujourd’hui, c’est la fête annuelle de ${WORLDS[UNIVERSES[u].hub].name} : +50 % d’expérience et d’argent dans tout son univers (/fetedesiles)`, '#ffd84a'); if (carnaval()) toast(__t('🎭 C’est le Carnaval ! Les monstres sont déguisés et donnent 25 % d’argent en plus'), '#ff9ac0'); }, 12000); }
     if (carnaval() && W && !W.interior) confetti(dt);
     nyTick(dt);
     starsTick(dt);

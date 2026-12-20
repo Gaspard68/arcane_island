@@ -59,7 +59,7 @@
     __t('Les montures montent de niveau quand tu les utilises : plus elles sont fortes, plus elles vont vite.'),
     __t('La nuit, des <b>monstres nocturnes</b> apparaissent : ils donnent 3 fois plus d’argent.'),
     __t('Une étoile dorée sur la mini-carte cache un <b>mini-jeu</b>.'),
-    __t('Chaque jour, une île est en fête : regarde laquelle avec /fetedesiles.'),
+    __t('Chaque île principale a sa fête une fois par an : regarde les prochaines avec /fetedesiles.'),
     __t('Tape /defis pour voir les <b>défis du jour</b> et gagner des récompenses.'),
     __t('Appuie sur la touche <b>R</b> pour monter sur ta monture (bouton Monture sur téléphone).'),
     __t('Range tes montures dans l’écurie en les faisant glisser d’une case à l’autre.'),

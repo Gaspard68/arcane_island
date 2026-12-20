@@ -10,7 +10,7 @@
   /* ---------- 13. coup chargé ---------- */
   const MAX_T = 1.2, MIN_T = 0.3;
   const CH = {on: false, t: 0, mult: 1, until: 0, el: null};
-  const bar = () => { if (!CH.el) { CH.el = document.createElement('div'); CH.el.id = 'chargeBar'; CH.el.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);width:160px;height:14px;border:3px solid #1d2340;border-radius:10px;background:#fff;z-index:8;display:none;overflow:hidden;pointer-events:none'; CH.el.innerHTML = '<i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc933,#ff5a3c)"></i>'; document.body.appendChild(CH.el); } return CH.el; };
+  const bar = () => { if (!CH.el) { CH.el = document.createElement('div'); CH.el.id = 'chargeBar'; CH.el.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-100%);width:110px;height:12px;border:3px solid #1d2340;border-radius:10px;background:#fff;z-index:40;display:none;overflow:hidden;pointer-events:none;box-shadow:0 2px 0 rgba(29,35,64,.25)'; CH.el.innerHTML = '<i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc933,#ff5a3c)"></i>'; document.body.appendChild(CH.el); } return CH.el; };
   const start = () => { if (!S || !running || mgOpen || panelOpen || player.riding && player.soar) return; CH.on = true; CH.t = 0; };
   const release = () => {
     if (!CH.on) return; CH.on = false; bar().style.display = 'none';
@@ -19,10 +19,23 @@
     player.atkCd = 0; player.pending = null; attack();
     if (CH.mult >= 2.4) { camShake = Math.max(camShake, 0.25); sfx('heavy', 0.4); toast(__t('💥 COUP CHARGÉ AU MAXIMUM !'), '#ffc933'); }
   };
+  /* 2.229 : la barre se place juste au-dessus de la tête de ton personnage (avant, elle était fixe au milieu de l'écran, sous les noms
+     des objets et sur d'autres boutons), devant tout le reste ; elle se cache si une fenêtre s'ouvre */
+  const proj = new THREE.Vector3();
+  function place(el) {
+    try {
+      const gp = typeof playerGroup !== 'undefined' && playerGroup ? playerGroup.position : player.pos; proj.set(gp.x, gp.y + (player.riding ? 4 : 2.7), gp.z).project(camera);
+      if (proj.z > 1) return;
+      el.style.left = Math.round((proj.x + 1) / 2 * innerWidth) + 'px'; el.style.top = Math.round((1 - proj.y) / 2 * innerHeight) + 'px';
+    } catch (e) { void e; }
+  }
   HOOK.tick.push(dt => {
-    if (!CH.on) return; CH.t += dt;
-    const el = bar(); el.style.display = CH.t > 0.12 ? 'block' : 'none'; el.firstChild.style.width = Math.round(Math.min(1, CH.t / MAX_T) * 100) + '%';
+    if (!CH.on) { if (CH.el && CH.el.style.display !== 'none') CH.el.style.display = 'none'; return; }
+    if (panelOpen || mgOpen || !running) { CH.on = false; bar().style.display = 'none'; return; }
+    CH.t += dt;
+    const el = bar(); el.style.display = CH.t > 0.12 ? 'block' : 'none'; el.firstChild.style.width = Math.round(Math.min(1, CH.t / MAX_T) * 100) + '%'; place(el);
   });
+  addEventListener('blur', () => { CH.on = false; if (CH.el) CH.el.style.display = 'none'; });
   HOOK.hit.push(() => { if (CH.mult > 1 && performance.now() < CH.until) return CH.mult; return 1; });
   canvasEl().addEventListener('mousedown', e => { if (e.button === 2) start(); });
   addEventListener('mouseup', e => { if (e.button === 2) release(); });
