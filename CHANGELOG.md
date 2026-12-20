@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.219.0](https://github.com/Gaspard68/arcane_island/compare/v2.218.2...v2.219.0) (2026-12-20)
+
+### Nouveautés
+
+* élevage : choisis la couleur de chaque partie du corps du bébé (tête, yeux, dents, cornes, pattes…) et ses pouvoirs (attaque spéciale, vol ou non, vitesse, bonus) ; le bébé Dragon Ancien prend bien la taille choisie ([1305fa4](https://github.com/Gaspard68/arcane_island/commit/1305fa470a412c7743404e792c1af51d5c14157a))
+
+### Technique
+
+* traduction anglaise de la note de version ([1c0fec8](https://github.com/Gaspard68/arcane_island/commit/1c0fec8be62e7847afb277f29af52bb694d1ab22))
+* traduction anglaise de la note de version ([beb70c7](https://github.com/Gaspard68/arcane_island/commit/beb70c70b2d1d3684c8ab85f4fe741877642fb86))
+
 ## [2.218.2](https://github.com/Gaspard68/arcane_island/compare/v2.218.1...v2.218.2) (2026-12-20)
 
 ### Corrections
