@@ -87,7 +87,8 @@
         'Les <b>œufs</b> se trouvent dans les coffres au trésor, sur les monstres dorés et dans les récompenses des défis. Un œuf éclot en marchant.',
         'Jusqu’à <b>3 compagnons</b> te suivent (bouton « L’emmener »), attaquent les monstres près de toi et te font gagner plus d’argent. Ils montent de niveau quand vous battez des monstres ensemble : au niveau 25, ils évoluent.',
         'Ils apprennent une <b>capacité tous les 10 niveaux</b> : niveau 10 ❤️ soin, niveau 20 🧪 potions trouvées, niveau 30 ❄️ Gel (immobilise un monstre), niveau 40 🛡️ Bouclier (moins de dégâts reçus), niveau 50 🔥 Rage (une énorme attaque).',
-        'Ton compagnon peut aussi affronter celui d’un dresseur au tour par tour (/combatcompagnon).'
+        'Ton compagnon peut aussi affronter celui d’un dresseur au tour par tour (/combatcompagnon).',
+        'Les compagnons qui ne te suivent pas se promènent dans <b>ta maison</b>. Approche-toi et « 🐾 Caresser » : +20 XP de compagnon, une fois par jour pour chacun.'
       ], [['Compagnons', '/compagnons']]),
       C('🗺️', 'Îles, mondes et voyages', [
         'Tu commences sur l’<b>Île de départ</b>, sans danger, avec les grandes attractions (musée, donjon, banque, statues des légendes…). Juste à côté, <b>Havrebrume</b> a la druidesse, le forgeron, l’enchanteresse, l’écurie, les portails et le port.',
@@ -106,8 +107,10 @@
         'La <b>Druidesse</b> donne des quêtes spéciales. Tes quêtes en cours sont dans le panneau Quêtes (touche J). Tu peux en épingler une à l’écran avec /epingle.',
         'Les <b>défis du jour</b> (/defis) : 3 défis qui changent à minuit. Réussis-en un chaque jour : le 7e jour, un grand coffre.',
         'Le <b>tableau des primes</b> (/primes) : 3 monstres recherchés chaque jour.',
-        'Les <b>succès</b> (/succes) récompensent tes exploits en bronze, argent et or, avec des titres et des cadres de profil.'
-      ], [['Défis du jour', '/defis'], ['Primes', '/primes'], ['Succès', '/succes']]),
+        'Les <b>succès</b> (/succes) récompensent tes exploits en bronze, argent et or, avec des titres et des cadres de profil.',
+        'La <b>quête du jour</b> (/quetedujour) est faite rien que pour toi : pour ton niveau, et pour ce que tu fais le plus (combattre, pêcher ou miner). Elle change à minuit et rapporte de l’argent et de l’expérience.',
+        'Les <b>habitants se souviennent de toi</b> : ils t’appellent par ton pseudo et comptent tes visites (un cœur toutes les 3 visites, un cadeau à la 10e). Tes amis habitants : /habitants.'
+      ], [['Défis du jour', '/defis'], ['Primes', '/primes'], ['Succès', '/succes'], ['Quête du jour', '/quetedujour'], ['Habitants', '/habitants']]),
       C('⛏️', 'Récolter et métiers', [
         'Frappe les <b>arbres</b> avec une hache pour le bois, les <b>rochers</b> avec une pioche pour la pierre, et les <b>filons</b> de minerai pour les minerais (plus un minerai est rare, plus il faut de coups). Tout repousse.',
         '<b>Pêche</b> : prends une canne à pêche, vise l’eau et attaque. Quand ça mord, appuie quand le trait est dans la zone verte. Ta collection : /poissons.',
@@ -118,8 +121,9 @@
       C('🏠', 'Ta maison', [
         'Sur l’île Base, le <b>chantier</b> (/maison) construit ta maison en 8 étapes avec du bois, de la pierre, des minerais et de l’argent.',
         'Une fois la porte construite, entre : 5 pièces (salon, cuisine, chambre, salle de bain, atelier). Le chevalet « Décorer » change les couleurs et les meubles.',
-        'Dans ta maison : ton lit pour dormir, ton coffre d’armes et le chaudron d’alchimie. Tes amis peuvent venir la visiter.'
-      ], [['Ma maison', '/maison']]),
+        'Dans ta maison : ton lit pour dormir, ton coffre d’armes et le chaudron d’alchimie. Tes amis peuvent venir la visiter.',
+        T ? 'L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et touche ou glisse sur les cases pour peindre un tableau de 16 × 16. « Accrocher chez moi » le met au mur du fond de ta maison (6 tableaux enregistrés au plus).' : 'L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et clique ou glisse sur les cases pour peindre un tableau de 16 × 16. « Accrocher chez moi » le met au mur du fond de ta maison (6 tableaux enregistrés au plus).'
+      ], [['Ma maison', '/maison'], ['Peinture', '/peinture']]),
       C('💰', 'Argent et commerce', [
         'Tu gagnes de l’argent en battant des monstres, en vendant tes objets (/vendre), avec les primes, les défis, les mini-jeux et les trésors.',
         'La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.',
