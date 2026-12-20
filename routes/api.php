@@ -36,6 +36,7 @@ use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\VillageController;
 use App\Http\Controllers\WeatherController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\Route;
@@ -158,6 +159,15 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/ileguilde', [GuildIslandController::class, 'show']);
         Route::post('/ileguilde/place', [GuildIslandController::class, 'place']);
         Route::post('/ileguilde/remove', [GuildIslandController::class, 'remove']);
+        // 2.229 : villages entre amis
+        Route::get('/village', [VillageController::class, 'show']);
+        Route::post('/village', [VillageController::class, 'store']);
+        Route::post('/village/invite', [VillageController::class, 'invite']);
+        Route::post('/village/accept', [VillageController::class, 'accept']);
+        Route::post('/village/decline', [VillageController::class, 'decline']);
+        Route::post('/village/leave', [VillageController::class, 'leave']);
+        Route::post('/village/house', [VillageController::class, 'house']);
+        Route::post('/village/rate', [VillageController::class, 'rate']);
         Route::get('/tournoi', [TournamentController::class, 'show']);
         Route::post('/tournoi/join', [TournamentController::class, 'join']);
         Route::post('/tournoi/claim', [TournamentController::class, 'claim']);
