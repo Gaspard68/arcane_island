@@ -52,6 +52,9 @@
   PANELS.notif128 = {title: () => '🔔 ' + __t('Notifications'), html: () => html()};
   CMDS['/notifications'] = () => { openPanel('notif128'); check(); };
   CMD_EXTRA.push([__t('Recevoir les notifications sur le téléphone'), '/notifications', false]);
+  AIDE_EXTRA.push(__t('🔔 /notifications : recevoir les messages des admins sur le téléphone, même jeu fermé'));
+  ACTIVITIES.push([__t('🔔 Notifications sur le téléphone'), '/notifications']);
+  ACT_INFO['/notifications'] = ['jeux', __t('🔔 Notifications sur le téléphone'), __t('Les messages des admins arrivent comme ceux des autres applis, même jeu fermé et écran verrouillé. Toucher la notification ouvre le jeu.')];
   HELP_EXTRA.push(`<div class="item"><b>🔔 ${__t('Notifications (/notifications)')}</b><small>${__t('Compte → Notifications → Activer : les messages des admins arrivent comme ceux des autres applis, même jeu fermé et écran verrouillé. Sur iPhone, ajoute d’abord le jeu à l’écran d’accueil.')}</small></div>`);
   const rp0 = window.renderPanel;
   window.renderPanel = function () {
