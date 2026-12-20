@@ -30,6 +30,7 @@ use App\Http\Controllers\PollController;
 use App\Http\Controllers\ProfileCardController;
 use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\ReferralController;
+use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\TournamentController;
@@ -236,6 +237,25 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/login', [AdminController::class, 'loginAs']); // se connecter au compte (Gaspard et rois)
         Route::get('/save', [AdminController::class, 'playerSave']); // 2.52 : la partie du joueur observé (rois)
     });
+
+    // 2.209 : signaler un joueur, prix moyens du marché, prêts entre joueurs, coffre partagé entre amis
+    Route::middleware('throttle:mp')->group(function () {
+        Route::post('/report', [SocialPlusController::class, 'report']);
+        Route::get('/market/prices', [SocialPlusController::class, 'prices']);
+        Route::get('/loans', [SocialPlusController::class, 'loans']);
+        Route::post('/loans', [SocialPlusController::class, 'askLoan']);
+        Route::post('/loans/claim', [SocialPlusController::class, 'claimLoans']);
+        Route::post('/loans/{id}/answer', [SocialPlusController::class, 'answerLoan'])->whereNumber('id');
+        Route::post('/loans/{id}/cancel', [SocialPlusController::class, 'cancelLoan'])->whereNumber('id');
+        Route::post('/loans/{id}/take', [SocialPlusController::class, 'takeLoan'])->whereNumber('id');
+        Route::post('/loans/{id}/repay', [SocialPlusController::class, 'repayLoan'])->whereNumber('id');
+        Route::post('/loans/{id}/interest', [SocialPlusController::class, 'payInterest'])->whereNumber('id');
+        Route::get('/coffre/{pseudo}', [SocialPlusController::class, 'showChest']);
+        Route::post('/coffre/{pseudo}/put', [SocialPlusController::class, 'putChest']);
+        Route::post('/coffre/{pseudo}/take', [SocialPlusController::class, 'takeChest']);
+    });
+    Route::get('/admin/reports', [SocialPlusController::class, 'reports'])->middleware('throttle:admin');
+    Route::post('/admin/reports/{id}/close', [SocialPlusController::class, 'closeReport'])->whereNumber('id')->middleware('throttle:admin');
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
     Route::middleware('throttle:market')->group(function () {

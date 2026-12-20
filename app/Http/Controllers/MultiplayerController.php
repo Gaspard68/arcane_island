@@ -241,6 +241,14 @@ class MultiplayerController extends Controller
 
     /* ------------------------------------------------------------ amis */
 
+    /** 2.209 : statut choisi par le joueur (en ligne, occupé, ne pas déranger), envoyé avec sa position. */
+    private static function statusOf(object $p): string
+    {
+        $st = json_decode((string) $p->state, true)['st'] ?? 'on';
+
+        return in_array($st, ['on', 'busy', 'dnd'], true) ? $st : 'on';
+    }
+
     public function friends(Request $request): JsonResponse
     {
         $me = $request->user();
@@ -263,7 +271,7 @@ class MultiplayerController extends Controller
                 'online' => $p && $p->seen_at > $now - 60_000];
             if ($f->status === 'accepted') {
                 $on = $p && $p->seen_at > $now - 60_000;
-                $friends[] = $row + ['online' => $on, 'world' => $on ? $p->world : null, 'same_session' => $u->mp_session_id && (int) $u->mp_session_id === (int) $me->mp_session_id,
+                $friends[] = $row + ['online' => $on, 'world' => $on ? $p->world : null, 'status' => $on ? self::statusOf($p) : null, 'same_session' => $u->mp_session_id && (int) $u->mp_session_id === (int) $me->mp_session_id,
                     'session' => $u->mp_session_id ? DB::table('mp_sessions')->where('id', $u->mp_session_id)->value('name') : null];
             } elseif ((int) $f->friend_id === (int) $me->id) {
                 $incoming[] = $row;

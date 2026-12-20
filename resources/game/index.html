@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=9662502e91"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=331f5f7f5c"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -632,7 +632,7 @@ if (__LANG_CODE === 'en') __tDom(document.body); /* 2.164 : la page est traduite
    gold(e) / xp(e) → mult. · tick(dt) · world(id) (monde construit) · spawn(e) · enemyTick(e, dt) · key(k, ev) → true si la touche est prise · ore(o) → mult. · fish(k, kg, gold) · travel(id) · start()
    PANELS[nom] = {title: () => '…', html: () => '…'} · ACTS[data-act] = b => … · CMDS['/commande'] = (rest, parts) => … · WORLD_BUILDERS[W.builder] = rand => …
    HELP_EXTRA (html), TUTO_EXTRA ({t, d}), CMD_EXTRA ([texte, '/commande', admin?]), AIDE_EXTRA (texte), ACTIVITIES ([texte, '/commande']) */
-const HOOK = {kill: [], hit: [], hurt: [], speed: [], maxHp: [], maxMana: [], gold: [], xp: [], tick: [], world: [], spawn: [], enemyTick: [], key: [], ore: [], fish: [], travel: [], start: [], remote: [], specOut: [], specIn: []}; /* 2.171 : remote(R, p) quand l’état d’un autre joueur arrive */
+const HOOK = {kill: [], hit: [], hurt: [], speed: [], maxHp: [], maxMana: [], gold: [], xp: [], tick: [], world: [], spawn: [], enemyTick: [], key: [], ore: [], fish: [], travel: [], start: [], remote: [], specOut: [], specIn: [], state: []}; /* 2.209 : state(st) avant d'envoyer sa position aux autres */ /* 2.171 : remote(R, p) quand l’état d’un autre joueur arrive */
 const MP_STATE = []; /* 2.171 : fonctions qui ajoutent des clés à l’état envoyé aux autres joueurs (apparence des modules) */
 function hookMul(k, ...a) { let m = 1; for (const f of HOOK[k]) { try { const v = f(...a); if (typeof v === 'number' && isFinite(v)) m *= v; } catch (e) { console.warn('module', k, e); } } return m; }
 function hookRun(k, ...a) { let r = false; for (const f of HOOK[k]) { try { if (f(...a) === true) r = true; } catch (e) { console.warn('module', k, e); } } return r; }
@@ -6012,6 +6012,7 @@ async function mpTick() {
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; const sx = specSxOut(); if (sx) st.sx = sx; }
   const fxl = mpFxRecent(); if (fxl.length) st.fx = fxl;
+  HOOK.state.forEach(fn => { try { fn(st); } catch (e) { void e; } });
   try {
     const bh = sbTakeHit(), body = {world: voyage ? 'voyage' : mpWorldKey(), state: st, chat_since: MP.chatSince}; if (bh > 0) body.boss_hit = bh;
     const t0 = Date.now(), r = await api('POST', '/mp/sync', body);
@@ -6192,7 +6193,7 @@ function mpEventIn(e) {
   if (!e) return; if (e.id) { if (MP.seenEv.has(e.id)) return; MP.seenEv.add(e.id); }
   if (e.type === 'hit') mpTakeHit(e.payload || {});
   else if (e.type === 'remote') remoteExec(e.payload || {}, e.from);
-  else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); toast(__tt`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
+  else if (e.type === 'invite' && e.payload) { MP.invites = MP.invites.filter(i => i.host !== e.payload.host).concat([e.payload]); if (!(S && S.st39 === 'dnd')) toast(__tt`${e.payload.pseudo} t’invite dans sa base : ouvre Multijoueur (P) pour accepter`, '#ffc933'); }
 }
 /* ---- les autres joueurs dans le monde ---- */
 function mpRemoveRemote(R) { if (R.root.parent) R.root.parent.remove(R.root); R.root.traverse(o => { if (o.isMesh && o.userData.mpOwn) o.material.dispose(); }); if (R.label) { R.label.el.remove(); const i = labels.indexOf(R.label); if (i >= 0) labels.splice(i, 1); } }
@@ -6552,9 +6553,12 @@ function mpSpecialFx(d) {
   if (d.h && t !== 'heal') dmgNum(player.pos, '+soin', '#7ee0a1', 2.6);
 }
 function mpFighterIds() { const rd = MP.arena && MP.arena.round; return rd && rd.status === 'fighting' ? new Set(rd.fighters.filter(f => f.alive).map(f => f.id)) : new Set(); }
+/* 2.209 : statut d'un ami (en ligne, occupé, ne pas déranger) */
+function st39Ico(f) { return !f.online ? '⚪' : f.status === 'dnd' ? '⛔' : f.status === 'busy' ? '🟠' : '🟢'; }
+function st39Name(s) { return s === 'dnd' ? __t('Ne pas déranger') : s === 'busy' ? __t('Occupé') : __t('En ligne'); }
 function mpLabel(R) {
   const p = R.p, fight = W && W.arena && mpFighterIds().has(p.id);
-  let h = W && W.arena ? '' : `${p.gt ? `<b style="color:#ffc933">[${esc(String(p.gt).slice(0, 5))}]</b> ` : ''}<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>${p.ti ? `<br><span style="font-size:10px;color:#ffc933">🏅 ${esc(String(p.ti).slice(0, 48))}</span>` : ''}${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
+  let h = W && W.arena ? '' : `${p.gt ? `<b style="color:#ffc933">[${esc(String(p.gt).slice(0, 5))}]</b> ` : ''}<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>${p.ti ? `<br><span style="font-size:10px;color:#ffc933">🏅 ${esc(String(p.ti).slice(0, 48))}</span>` : ''}${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}${p.st === 'busy' ? ' 🟠' : p.st === 'dnd' ? ' ⛔' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
   if (fight) h += `<div class="hp" style="width:70px"><i style="width:${Math.max(0, Math.min(100, 100 * (p.hp || 0) / (p.max || 1)))}%"></i></div>`;
   if (R.bubble) h = `<div style="background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;margin-bottom:2px;max-width:220px;white-space:normal;font-size:12px">${esc(R.bubble)}</div>` + h;
   if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
@@ -6844,7 +6848,7 @@ function mpFriendsHtml() {
   h += __tt`<small>Ton pseudo à donner à tes amis : <b style="user-select:all">${esc(account || '')}</b>. Tu peux aussi ajouter un joueur de ta session avec « Ajouter en ami » dans la liste des joueurs en ligne.</small>`;
   if (MP.frSuggest && MP.frSuggest.length) h += __tt`<div class="row" style="gap:6px;flex-wrap:wrap"><small>Tu voulais dire :</small>${MP.frSuggest.map(p => `<button class="btn alt" data-act="frsug" data-ps="${esc(p)}" style="padding:2px 10px">${esc(p)}</button>`).join('')}</div>`;
   // les demandes reçues sont dans la boîte « Demandes d’ami reçues », en haut du panneau
-  h += F.friends.length ? '<div class="grid">' + F.friends.map(f => `<div class="item"><b>${f.online ? '🟢' : '⚪'} ${esc(f.pseudo)}</b><small>${f.online ? esc(mpWorldName(f.world)) : 'hors ligne'}${f.session ? ` · ${esc(f.session)}` : ''}${f.same_session ? __t(' · dans ta session') : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${f.same_session ? (f.online && MP.players.some(p => p.id === f.user) ? __tt`<button class="btn green" data-act="mpgoto" data-id="${f.user}" style="padding:4px 10px">Aller le voir</button>` : '') : __tt`<button class="btn green" data-act="frjoin" data-id="${f.id}" style="padding:4px 10px">Rejoindre sa session</button>`}<button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:4px 10px">Retirer</button></div></div>`).join('') + '</div>' : __t('<small>Pas encore d’amis : envoie une demande avec le pseudo d’un joueur. Quand il accepte, il apparaît ici.</small>');
+  h += F.friends.length ? '<div class="grid">' + F.friends.map(f => `<div class="item"><b>${st39Ico(f)} ${esc(f.pseudo)}</b><small>${f.online ? esc(mpWorldName(f.world)) : 'hors ligne'}${f.session ? ` · ${esc(f.session)}` : ''}${f.same_session ? __t(' · dans ta session') : ''}</small><div class="row" style="gap:6px;flex-wrap:wrap">${f.same_session ? (f.online && MP.players.some(p => p.id === f.user) ? __tt`<button class="btn green" data-act="mpgoto" data-id="${f.user}" style="padding:4px 10px">Aller le voir</button>` : '') : __tt`<button class="btn green" data-act="frjoin" data-id="${f.id}" style="padding:4px 10px">Rejoindre sa session</button>`}<button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:4px 10px">Retirer</button></div></div>`).join('') + '</div>' : __t('<small>Pas encore d’amis : envoie une demande avec le pseudo d’un joueur. Quand il accepte, il apparaît ici.</small>');
   if (F.outgoing.length) h += __tt`<small>Demandes envoyées : ${F.outgoing.map(f => `${esc(f.pseudo)} <button class="btn alt" data-act="frdel" data-id="${f.id}" style="padding:1px 8px;font-size:12px">annuler</button>`).join(' · ')}</small>`;
   return h;
 }
@@ -6966,7 +6970,7 @@ function mpPlayersListHtml() {
     <b style="min-width:110px">${esc(p.pseudo)}${p.me ? ' (toi)' : ''}${p.pseudo === owner ? ' <span title="Créateur de la session">👑</span>' : ''}${!p.me && isMate(p.id) ? ' <span title="Ami">★</span>' : ''}</b>
     <small style="min-width:50px">Nv ${fmt(p.lvl || 1)}</small>
     <small style="flex:1;min-width:120px">${esc(mpWorldName(p.world))}${!p.me && p.world === here ? __t(' · <b>avec toi</b>') : ''}</small>
-    ${p.me ? '' : `<span style="display:flex;gap:4px;flex-wrap:wrap">${p.world === here ? '' : __tt`<button class="btn green" data-act="mpgoto" data-id="${p.id}" style="padding:3px 9px;font-size:13px">Aller le voir</button>`}<button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:3px 9px;font-size:13px">Inviter</button>${isFriend(p.id) ? '' : `<button class="btn alt" data-act="fradd" data-id="${p.id}" style="padding:3px 9px;font-size:13px">+ Ami</button>`}</span>`}
+    ${p.me ? '' : `<span style="display:flex;gap:4px;flex-wrap:wrap">${p.world === here ? '' : __tt`<button class="btn green" data-act="mpgoto" data-id="${p.id}" style="padding:3px 9px;font-size:13px">Aller le voir</button>`}<button class="btn alt" data-act="mpinvite" data-id="${p.id}" style="padding:3px 9px;font-size:13px">Inviter</button>${isFriend(p.id) ? '' : `<button class="btn alt" data-act="fradd" data-id="${p.id}" style="padding:3px 9px;font-size:13px">+ Ami</button>`}<button class="btn alt" data-act="rp48open" data-k="${esc(p.pseudo)}" style="padding:3px 9px;font-size:13px" title="Signaler aux admins">🚩</button></span>`}
   </div>`;
   let h = __tt`<div class="item" style="border-width:3px;padding-bottom:4px"><b>Connectés à cette session (${all.length})</b>`;
   if (all.length > 8) h += `<input id="mpPlFilter" placeholder="Chercher un joueur…" value="${esc(MP.plFilter || '')}" oninput="MP.plFilter = this.value; MP.panelSig = ''; mpSafeRender(); setTimeout(() => { const i = document.getElementById('mpPlFilter'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0)" aria-label="Chercher un joueur" style="height:36px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px;margin:4px 0">`;
@@ -17002,11 +17006,11 @@ function startGame(user, save) {
       }
       if (!d.friends.length) h += item(__t('Pas encore d’amis'), __t('Ajoute tes copains avec leur pseudo : tu verras quand ils jouent, où ils sont, et tu pourras les rejoindre.'));
       else h += d.friends.map(f => {
-        const where = f.online ? `🟢 En ligne · ${esc(mpWorldName(f.world))}` : __t('⚪ Hors ligne');
+        const where = f.online ? `${st39Ico(f)} ${st39Name(f.status)} · ${esc(mpWorldName(f.world))}` : __t('⚪ Hors ligne'); /* 2.209 : statut choisi (en ligne, occupé, ne pas déranger) */
         const sess = f.session ? __tt` · session « ${esc(f.session)} »` : '';
         const join = f.same_session ? __t('<small>✅ Dans ta session</small>') : f.session ? btn('frjoin', __t('🚀 Rejoindre'), ` data-id="${f.id}"`, 'green') : '';
         return `<div class="item"><b>${esc(f.pseudo)}</b><small>${where}${sess}</small>${row(join + btn('amis_mail', __t('✉️ Écrire'), ` data-k="${esc(f.pseudo)}"`, 'alt')
-          + btn('amis_book', __t('📖 Livre d’or'), ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('frdel', __t('🗑️ Retirer'), ` data-id="${f.id}"`, 'red'))}</div>`;
+          + btn('amis_book', __t('📖 Livre d’or'), ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('c57open', __t('📦 Coffre partagé'), ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('l56ask', __t('🤝 Demander un prêt'), ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('frdel', __t('🗑️ Retirer'), ` data-id="${f.id}"`, 'red'))}</div>`;
       }).join('');
       if (d.outgoing.length) h += item(__t('Demandes envoyées'), d.outgoing.map(f => `${esc(f.pseudo)} ${btn('frdel', 'annuler', ` data-id="${f.id}"`, 'alt')}`).join(' · '));
       return h;
@@ -20867,8 +20871,10 @@ function startGame(user, save) {
       h += `<button class="btn" data-em="${k}" title="${nm}" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${x.toFixed(0)}px),calc(-50% + ${y.toFixed(0)}px));width:66px;height:66px;border-radius:50%;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span style="font-size:24px">${ic}</span><span style="font-size:10px">${nm}</span></button>`;
     });
     h += '</div>';
+    if (typeof window.qm41Html === 'function') { w.style.flexDirection = 'column'; h += window.qm41Html(); } /* 2.209 : messages rapides sous la roue */
     w.innerHTML = h;
     w.addEventListener('click', e => {
+      const q = e.target.closest && e.target.closest('[data-qm]'); if (q) { wheelClose(); window.qm41Say(+q.dataset.qm); return; }
       const b = e.target.closest && e.target.closest('[data-em]');
       if (!b) { wheelClose(); return; }
       const k = b.dataset.em; wheelClose();
@@ -42762,8 +42768,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.'),
         __t('Sur l’<b>Île du Commerce</b> : installe-toi à un stand pour vendre à tout le monde, ou à une table pour échanger avec un joueur.'),
         __t('Tes <b>montures</b> et tes <b>compagnons</b> peuvent aussi être vendus (stand, enchères), échangés, donnés par courrier ou misés à l’arène : ils gardent leur <b>niveau</b> (un compagnon niveau 43 arrive niveau 43), et dorés ou nocturnes restent pareils. La selle et l’armure d’une monture restent chez toi.'),
-        __t('L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier ou le bouton 📬 Courrier du menu) envoie une lettre, de l’argent ou des objets à un joueur, même s’il n’est pas connecté. L’onglet <b>📤 Envoyés</b> (/envoyes) montre tes lettres envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.')
-      ], [[__t('Banque'), '/banque'], [__t('Enchères'), '/encheres'], [__t('Courrier'), '/courrier'], [__t('Envoyés'), '/envoyes']]),
+        __t('L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier ou le bouton 📬 Courrier du menu) envoie une lettre, de l’argent ou des objets à un joueur, même s’il n’est pas connecté. L’onglet <b>📤 Envoyés</b> (/envoyes) montre tes lettres envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.'),
+        __t('Au marché, le <b>prix moyen</b> de chaque objet (à l’unité, sur les 30 derniers jours) s’affiche quand tu choisis quoi vendre, et sous la liste des objets à acheter.'),
+        __t('<b>Prêts</b> (/prets, ou « 🤝 Demander un prêt » dans ta liste d’amis) : demande de l’argent à un joueur pour un nombre de jours. S’il accepte, l’argent arrive tout seul sur ton compte. Après la date limite, <b>0,5 % de la somme prêtée</b> est pris chaque jour sur ton compte et donné au prêteur, jusqu’à ce que tu aies tout rendu.')
+      ], [[__t('Banque'), '/banque'], [__t('Enchères'), '/encheres'], [__t('Courrier'), '/courrier'], [__t('Envoyés'), '/envoyes'], [__t('Prêts'), '/prets']]),
       C('👥', __t('Multijoueur et amis'), [
         __t('Avec un compte, le bouton <b>Multijoueur</b> (touche P) te met dans une <b>session</b> (25 joueurs maximum). Partage son code pour inviter tes amis, ou rejoins une autre session avec un code.'),
         T ? __t('Le bouton <b>/</b> ouvre le chat pour parler aux autres.') : __t('La touche <b>Entrée</b> ouvre le chat pour parler aux autres.'),
@@ -42772,7 +42780,11 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.'),
         __t('<b>Voir ta session en direct</b> (/direct, ou le bouton « En direct » du Multijoueur) : une carte où les autres joueurs de ta session bougent en temps réel, monde par monde, avec ce que fait chacun, sa vie et sa distance.'),
         __t('Tes derniers <b>combats d’arène</b> (gagnés, perdus, contre qui et ce qui était en jeu) : /historiquearene.'),
-      ], [[__t('Guilde'), '/guilde'], [__t('Emotes'), '/emotes'], [__t('Mes combats d’arène'), '/historiquearene'], [__t('En direct'), '/direct']]),
+        __t('<b>Messages rapides</b> : en bas de la roue 😀, 8 messages (« Viens ici ! », « Merci ! »…). Un toucher et il s’affiche dans une bulle au-dessus de toi et dans le tchat. Change-les avec /messagesrapides.'),
+        __t('<b>Ton statut</b> (/statut) : 🟢 en ligne, 🟠 occupé ou ⛔ ne pas déranger. Les autres le voient à côté de ton pseudo et dans leur liste d’amis. En « ne pas déranger », les invitations n’affichent plus de message.'),
+        __t('<b>Coffre partagé</b> : dans ta liste d’amis, « 📦 Coffre partagé » ouvre un coffre à vous deux. Ce que l’un y met, l’autre peut le prendre.'),
+        __t('<b>Signaler un joueur</b> aux admins (insultes, triche, arnaque…) : /signaler Pseudo, ou le bouton 🚩 dans la liste des joueurs du Multijoueur.')
+      ], [[__t('Guilde'), '/guilde'], [__t('Emotes'), '/emotes'], [__t('Mes combats d’arène'), '/historiquearene'], [__t('En direct'), '/direct'], [__t('Statut'), '/statut'], [__t('Messages rapides'), '/messagesrapides']]),
       C('🌦️', __t('Temps, météo et événements'), [
         __t('Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.'),
         __t('La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.'),
@@ -42818,7 +42830,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » permet aussi de choisir quels objets il ne peut pas vendre, acheter, donner, miser ou échanger (un objet précis ou tout un type, avec une recherche).'),
       __t('<b>Message à la prochaine connexion</b> : dans la fiche Infos d’un joueur, écris un message et touche « Envoyer ». La prochaine fois qu’il essaie de se connecter (ou rouvre le jeu), la connexion est bloquée une seule fois et ton message s’affiche, comme pour un joueur banni. Ensuite, il se connecte normalement. Tu peux changer ou annuler le message tant qu’il ne l’a pas vu.'),
       __t('<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat ou dans une lettre du courrier, son message ne s’affiche pas (la lettre n’est pas envoyée) et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.'),
-    ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous']]));
+      __t('<b>Signalements</b> (/signalements) : les joueurs signalés, par qui et pourquoi. « Voir sa fiche » ouvre sa fiche Infos, « Traité » le range. Au lancement du jeu, un message te dit combien il y en a à traiter.')
+    ], [[__t('Tableau des comptes'), '/comptes'], [__t('Commandes'), '/commandes'], [__t('Annonce'), '/annoncetous'], [__t('Signalements'), '/signalements']]));
     list.push(C('🧭', __t('Toutes les activités'), null));
     list.push(C('📚', __t('Toutes les fiches de l’aide'), null));
     return list;
@@ -44264,6 +44277,242 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     if (V.vp && V.vp.flag) V.vp.flag.rotation.y = Math.sin(time * 3) * 0.3;
   });
   window.m118 = {reveal, fogLeft, spawnHole, V, nearTree};
+})();
+
+</script>
+<script id="mod-z119-amis-plus">
+/* 2.209 : entre joueurs
+   39 statut : en ligne 🟢 / occupé 🟠 / ne pas déranger ⛔ (/statut), vu par les autres à côté du pseudo et dans la liste d'amis ;
+   41 messages rapides : en bas de la roue 😀, 8 phrases à choisir (/messagesrapides), une bulle au-dessus de soi et dans le tchat ;
+   48 signaler un joueur aux admins (/signaler Pseudo, ou 🚩 dans la liste des joueurs) ; les admins traitent les signalements (/signalements) ;
+   50 prix moyen au marché sur 30 jours ;
+   56 prêts entre joueurs (/prets) : 0,5 % de la somme prêtée pris chaque jour sur le compte de l'emprunteur à partir de la date limite, jusqu'à ce qu'il ait tout rendu ;
+   57 coffre partagé avec un ami (bouton 📦 dans la liste d'amis). */
+(() => {
+  const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
+  const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
+  const inp = 'height:38px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px';
+  const online = () => typeof mkOnline === 'function' && mkOnline();
+  const needAcc = () => item(__t('Compte en ligne'), __t('Il faut un <b>compte en ligne</b> (bouton Compte) pour ça.'));
+  const err = r => { const m = apiError(r.data); toast(m, '#ff9a8b'); return m; };
+  const money = () => { persist(); try { refreshHud(true); } catch (e) { void e; } };
+
+  /* ---------------- 39 : statut ---------------- */
+  const ST = [['on', '🟢', __t('En ligne'), __t('Tout le monde peut t’inviter, comme d’habitude.')], ['busy', '🟠', __t('Occupé'), __t('Les autres voient 🟠 à côté de ton pseudo : tu es là, mais occupé.')], ['dnd', '⛔', __t('Ne pas déranger'), __t('Les autres voient ⛔ ; les invitations n’affichent plus de message (tu les retrouves dans Multijoueur).')]];
+  HOOK.state.push(st => { if (S && S.st39 && S.st39 !== 'on') st.st = S.st39; });
+  PANELS.st39 = {
+    title: () => __t('🟢 Mon statut'),
+    html: () => ST.map(([k, ic, nm, d]) => `<div class="item"${(S.st39 || 'on') === k ? ' style="border-width:3px;background:#eafff1"' : ''}><b>${ic} ${__t(nm)}</b><small>${__t(d)}</small>${(S.st39 || 'on') === k ? `<small><b>${__t('✓ Ton statut')}</b></small>` : btn('st39', __t('Choisir'), ` data-k="${k}"`, 'green')}</div>`).join('')
+  };
+  ACTS.st39 = b => { const k = b.dataset.k; if (!ST.some(s => s[0] === k)) return; S.st39 = k; persist(); try { MP.forceHttp = true; } catch (e) { void e; } toast(__tt`Statut : ${ST.find(s => s[0] === k)[1]} ${__t(ST.find(s => s[0] === k)[2])}`, '#7ee0a1'); renderPanel(); };
+  CMDS['/statut'] = () => openPanel('st39');
+
+  /* ---------------- 41 : messages rapides ---------------- */
+  const QM_DEF = [__t('Viens ici !'), __t('Merci !'), __t('Attention !'), __t('Aide-moi !'), __t('Suis-moi'), __t('Bien joué !'), __t('J’arrive'), __t('Au revoir')];
+  const QM_ICO = ['👋', '🙏', '⚠️', '🆘', '👉', '👏', '🏃', '👋'];
+  const qmList = () => { const L = Array.isArray(S.qm41) ? S.qm41 : []; return QM_DEF.map((d, i) => (typeof L[i] === 'string' && L[i].trim()) ? L[i] : __t(d)); };
+  let myBubble = null;
+  function sayBubble(text) {
+    if (myBubble) { myBubble.el.remove(); const i = labels.indexOf(myBubble); if (i >= 0) labels.splice(i, 1); myBubble = null; }
+    myBubble = addLabel(P.g, 4.3, '', 'npc'); myBubble.el.innerHTML = '';
+    const d = document.createElement('div'); d.style.cssText = 'background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;max-width:220px;white-space:normal;font-size:13px;font-weight:700'; d.textContent = text; myBubble.el.appendChild(d);
+    const me = myBubble; setTimeout(() => { if (myBubble === me) { me.el.remove(); const i = labels.indexOf(me); if (i >= 0) labels.splice(i, 1); myBubble = null; } }, 5000);
+  }
+  window.qm41Html = () => `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:min(560px,94vw);margin-top:10px">${qmList().map((t, i) => `<button class="btn" data-qm="${i}" style="padding:6px 10px;font-size:14px">${QM_ICO[i]} ${esc(t)}</button>`).join('')}</div>`;
+  window.qm41Say = i => {
+    const t = qmList()[i]; if (!t) return;
+    sayBubble(t); sfx('click', 0.2);
+    if (MP.on && typeof mpSay === 'function') mpSay(t); else log(`💬 ${t}`, '#9fdcff');
+  };
+  PANELS.qm41 = {
+    title: () => __t('💬 Messages rapides'),
+    html: () => item(__t('Comment ça marche'), __t('Ouvre la roue 😀 (touche 0) : tes 8 messages sont en bas. Un toucher, et ton message s’affiche dans une bulle au-dessus de toi et dans le tchat. Change-les ici (40 lettres au plus).'))
+      + qmList().map((t, i) => `<div class="row" style="gap:6px;align-items:center;margin:4px 0"><span style="width:26px">${QM_ICO[i]}</span><input id="qm41_${i}" maxlength="40" value="${esc(t)}" aria-label="${__tt`Message ${i + 1}`}" style="${inp};flex:1;min-width:0"></div>`).join('')
+      + `<div class="row" style="gap:6px;margin-top:8px">${btn('qm41save', __t('Enregistrer'), '', 'green')}${btn('qm41reset', __t('Remettre ceux de base'), '', 'alt')}</div>`
+  };
+  ACTS.qm41save = () => { S.qm41 = QM_DEF.map((d, i) => { const el = document.getElementById('qm41_' + i); return el ? String(el.value).replace(/[<>]/g, '').trim().slice(0, 40) : ''; }); persist(); toast(__t('💬 Messages rapides enregistrés'), '#7ee0a1'); renderPanel(); };
+  ACTS.qm41reset = () => { delete S.qm41; persist(); renderPanel(); };
+  CMDS['/messagesrapides'] = () => openPanel('qm41');
+
+  /* ---------------- 48 : signaler ---------------- */
+  const REASONS = [['insultes', __t('Insultes ou méchanceté')], ['triche', __t('Triche')], ['arnaque', __t('Arnaque (vente, échange, prêt)')], ['spam', __t('Spam ou pub')], ['autre', __t('Autre chose')]];
+  const RP = {who: '', list: null, busy: false};
+  PANELS.rp48 = {
+    title: () => __t('🚩 Signaler un joueur'),
+    html: () => {
+      if (!online()) return needAcc();
+      return item(__t('Signaler aux admins'), __t('Les admins verront ton signalement et s’en occuperont. Un faux signalement peut te valoir une sanction.'))
+        + `<div class="item"><label for="rp48who"><small>${__t('Pseudo du joueur')}</small></label><input id="rp48who" maxlength="32" value="${esc(RP.who)}" style="${inp}">`
+        + `<label for="rp48why"><small>${__t('Raison')}</small></label><select id="rp48why" style="${inp}">${REASONS.map(([k, n]) => `<option value="${k}">${__t(n)}</option>`).join('')}</select>`
+        + `<label for="rp48txt"><small>${__t('Ce qui s’est passé (facultatif)')}</small></label><textarea id="rp48txt" maxlength="300" rows="3" style="border:3px solid var(--ink);border-radius:10px;font:inherit;padding:6px 8px"></textarea>`
+        + `<div class="row" style="margin-top:8px">${btn('rp48send', __t('🚩 Envoyer le signalement'), RP.busy ? ' disabled' : '', 'red')}</div></div>`;
+    }
+  };
+  ACTS.rp48open = b => { RP.who = b.dataset.k || ''; openPanel('rp48'); };
+  ACTS.rp48send = async () => {
+    const who = String(document.getElementById('rp48who').value || '').trim(), reason = document.getElementById('rp48why').value, details = String(document.getElementById('rp48txt').value || '').trim();
+    if (!who) { toast(__t('Écris le pseudo du joueur'), '#ff9a8b'); return; }
+    RP.busy = true; renderPanel();
+    const r = await api('POST', '/report', {pseudo: who, reason, details}).catch(() => null); RP.busy = false;
+    if (r && r.ok) { toast(r.data.updated ? __t('🚩 Ton signalement a été mis à jour') : __t('🚩 Signalement envoyé aux admins. Merci !'), '#7ee0a1'); RP.who = ''; closePanel(); return; }
+    if (r) err(r); renderPanel();
+  };
+  CMDS['/signaler'] = (a) => { RP.who = String(a || '').trim(); openPanel('rp48'); };
+  /* les admins */
+  const RN = Object.fromEntries(REASONS);
+  async function rpLoad() { const r = await api('GET', '/admin/reports').catch(() => null); RP.list = r && r.ok ? r.data : {reports: [], open: 0}; if (panelOpen === 'rp48admin') renderPanel(); return RP.list; }
+  PANELS.rp48admin = {
+    title: () => __t('🚩 Signalements'),
+    html: () => {
+      if (!IS_ADMIN) return item(__t('Réservé aux admins'), '');
+      if (!RP.list) { rpLoad(); return `<small>${__t('Chargement…')}</small>`; }
+      const L = RP.list.reports || [];
+      if (!L.length) return item(__t('Aucun signalement'), __t('Personne n’a été signalé pour le moment.'));
+      return `<small>${__tt`${RP.list.open} à traiter`}</small>` + L.map(x => `<div class="item"${x.status === 'open' ? ' style="background:#fff3f3"' : ''}><b>🚩 ${esc(x.target)} · ${__t(RN[x.reason] || x.reason)}</b><small>${__tt`Par ${esc(x.reporter)} · ${new Date(x.at).toLocaleString()}`}${x.details ? `<br>« ${esc(x.details)} »` : ''}</small>`
+        + (x.status === 'open' ? `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('rp48info', __t('👤 Voir sa fiche'), ` data-k="${esc(x.target)}"`, 'alt')}${btn('rp48close', __t('✅ Traité'), ` data-id="${x.id}"`, 'green')}</div>` : `<small>${__tt`✅ Traité par ${esc(x.handled_by || '?')}`}</small>`) + '</div>').join('');
+    }
+  };
+  ACTS.rp48close = async b => { const r = await api('POST', `/admin/reports/${+b.dataset.id}/close`).catch(() => null); if (r && !r.ok) err(r); rpLoad(); };
+  ACTS.rp48info = b => { const k = b.dataset.k; try { runCommand('/comptes'); setTimeout(() => { try { admInfoLoad(k); } catch (e) { void e; } }, 300); } catch (e) { void e; } };
+  CMDS['/signalements'] = () => { if (!IS_ADMIN) { toast(__t('Réservé aux admins'), '#ff9a8b'); return; } RP.list = null; openPanel('rp48admin'); };
+  HOOK.start.push(() => { if (!IS_ADMIN || !online()) return; setTimeout(async () => { const d = await rpLoad(); if (d && d.open > 0) toast(__tt`🚩 ${d.open} signalement(s) de joueurs à traiter : /signalements`, '#ffb37a'); }, 8000); });
+
+  /* ---------------- 50 : prix moyens du marché ---------------- */
+  const PX = {at: -1e9, map: {}, busy: false};
+  async function pxLoad() {
+    if (PX.busy || performance.now() - PX.at < 60000 || !online()) return; PX.busy = true;
+    const r = await api('GET', '/market/prices').catch(() => null); PX.busy = false; PX.at = performance.now();
+    if (r && r.ok) { PX.map = {}; (r.data.prices || []).forEach(p => { PX.map[p.kind + '|' + p.key] = p; }); if (panelOpen === 'market') try { renderPanel(); } catch (e) { void e; } }
+  }
+  const pxOf = (kind, key) => PX.map[kind + '|' + key] || PX.map[kind + '|' + String(key).split('|')[0]];
+  const pxTxt = (kind, key) => { const p = pxOf(kind, key); return p ? __tt`📊 Prix moyen : <b>${fmtG(p.avg)} $</b> l’unité (${p.n} vente(s) en 30 jours)` : __t('📊 Pas encore vendu ces 30 derniers jours'); };
+  const mkPanel0 = mkPanel;
+  mkPanel = function () {
+    let h = mkPanel0(); if (!online()) return h; pxLoad();
+    try {
+      if (MKT.tab === 'sell' && h.includes('id="mkItem"')) {
+        const sel = (document.getElementById('mkItem') || {}).value, first = (mkSellable()[0] || {}), [k, key] = sel ? sel.split('|') : [first.kind, first.key];
+        h += `<div class="item"><small id="mk50">${k ? pxTxt(k, key) : ''}</small></div>`;
+      } else if (MKT.tab === 'buy') {
+        const seen = new Set(), rows = [];
+        (MKT.listings || []).forEach(l => { const id = l.kind + '|' + l.key; if (seen.has(id)) return; seen.add(id); const p = pxOf(l.kind, l.key); if (p) rows.push(`${esc(mkName(l.kind, l.key, l.level))} : <b>${fmtG(p.avg)} $</b>`); });
+        if (rows.length) h += item(__t('📊 Prix moyens (30 derniers jours, à l’unité)'), rows.join(' · '));
+      }
+    } catch (e) { void e; }
+    return h;
+  };
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'mkItem') { const el = document.getElementById('mk50'); const [k, key] = String(e.target.value).split('|'); if (el) el.innerHTML = pxTxt(k, key); } });
+
+  /* ---------------- 56 : prêts ---------------- */
+  const LN = {list: null, rate: 0.5, busy: false, who: '', told: new Set()};
+  async function lnLoad(quiet) {
+    if (!online()) return null;
+    const r = await api('GET', '/loans').catch(() => null); if (!r || !r.ok) return null;
+    LN.list = r.data.loans || []; LN.rate = r.data.rate || 0.5;
+    /* l'argent prêté arrive chez l'emprunteur */
+    for (const l of LN.list) if (l.role === 'borrower' && l.to_take > 0) { const t = await api('POST', `/loans/${l.id}/take`).catch(() => null); if (t && t.ok) { S.gold += t.data.gold; money(); toast(__tt`🤝 ${l.other} t’a prêté ${fmtG(t.data.gold)} $ ! À rendre avant le ${new Date(l.due_at).toLocaleDateString()}`, '#7ee0a1'); l.to_take = 0; } }
+    /* les intérêts de retard sont pris sur le compte de l'emprunteur */
+    for (const l of LN.list) if (l.role === 'borrower' && l.interest_due > 0) { const n = Math.min(l.interest_due, Math.floor(S.gold)); if (n <= 0) continue; const t = await api('POST', `/loans/${l.id}/interest`, {amount: n}).catch(() => null); if (t && t.ok && t.data.paid > 0) { S.gold -= t.data.paid; money(); toast(__tt`⏰ Prêt de ${l.other} en retard : ${fmtG(t.data.paid)} $ d’intérêts pris sur ton compte`, '#ff9a8b'); l.interest_due -= t.data.paid; } }
+    /* le prêteur reçoit les remboursements et les intérêts */
+    if (LN.list.some(l => l.role === 'lender' && l.pending > 0)) { const t = await api('POST', '/loans/claim').catch(() => null); if (t && t.ok && t.data.gold > 0) { S.gold += t.data.gold; money(); toast(__tt`💰 +${fmtG(t.data.gold)} $ de tes prêts (remboursements et intérêts)`, '#ffc933'); LN.list.forEach(l => { l.pending = 0; }); } }
+    LN.list.forEach(l => { if (l.role === 'lender' && l.status === 'asked' && !LN.told.has(l.id)) { LN.told.add(l.id); if (!quiet) toast(__tt`🤝 ${l.other} te demande un prêt de ${fmtG(l.amount)} $ : /prets`, '#ffc933'); } });
+    if (panelOpen === 'l56') renderPanel();
+    return LN.list;
+  }
+  const dueTxt = l => l.due_at ? new Date(l.due_at).toLocaleString() : '';
+  PANELS.l56 = {
+    title: () => __t('🤝 Prêts entre joueurs'),
+    html: () => {
+      if (!online()) return needAcc();
+      if (!LN.list) { lnLoad(); return `<small>${__t('Chargement…')}</small>`; }
+      let h = item(__t('Comment ça marche'), __tt`Demande de l’argent à un joueur, pour un nombre de jours. S’il accepte, l’argent arrive sur ton compte. Rends-le avant la <b>date limite</b> : après, <b>${LN.rate} %</b> de la somme prêtée est pris chaque jour sur ton compte et donné au prêteur, jusqu’à ce que tu aies tout rendu.`);
+      h += `<div class="item"><b>${__t('Demander un prêt')}</b><div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end">`
+        + `<label style="display:flex;flex-direction:column"><small>${__t('À qui')}</small><input id="l56who" maxlength="32" value="${esc(LN.who)}" style="${inp};width:140px"></label>`
+        + `<label style="display:flex;flex-direction:column"><small>${__t('Combien ($)')}</small><input id="l56amt" type="number" min="1" value="1000" style="${inp};width:120px"></label>`
+        + `<label style="display:flex;flex-direction:column"><small>${__t('Jours pour rendre')}</small><input id="l56days" type="number" min="1" max="60" value="7" style="${inp};width:90px"></label>`
+        + btn('l56ask2', __t('Demander'), LN.busy ? ' disabled' : '', 'green') + '</div></div>';
+      const L = LN.list;
+      if (!L.length) return h + item(__t('Aucun prêt'), __t('Tu n’as ni prêté ni emprunté pour le moment.'));
+      L.forEach(l => {
+        const late = l.due_at && Date.now() > l.due_at && l.status === 'active';
+        const st = {asked: __t('en attente'), active: late ? __t('⏰ en retard') : __t('en cours'), done: __t('✅ remboursé'), refused: __t('refusé'), cancelled: __t('annulé')}[l.status] || l.status;
+        let s = `${__tt`Somme : <b>${fmtG(l.amount)} $</b> · ${l.days} jour(s)`} · ${st}`;
+        if (l.status === 'active' || l.status === 'done') s += `<br>${__tt`Rendu : ${fmtG(l.repaid)} $ · reste ${fmtG(l.owed)} $`}${l.due_at ? ' · ' + __tt`date limite : ${dueTxt(l)}` : ''}`;
+        if (l.interest_total > 0) s += `<br>${__tt`Intérêts de retard : ${fmtG(l.interest_total)} $ (${fmtG(l.per_day)} $ par jour)`}`;
+        let act = '';
+        if (l.role === 'lender' && l.status === 'asked') act = btn('l56yes', __tt`✅ Prêter ${fmtG(l.amount)} $`, ` data-id="${l.id}" data-n="${l.amount}"`, 'green') + btn('l56no', __t('❌ Refuser'), ` data-id="${l.id}"`, 'alt');
+        if (l.role === 'borrower' && l.status === 'asked') act = btn('l56cancel', __t('Annuler la demande'), ` data-id="${l.id}"`, 'alt');
+        if (l.role === 'borrower' && l.status === 'active') act = `<input id="l56pay${l.id}" type="number" min="1" value="${Math.min(l.owed, Math.max(1, Math.floor(S.gold)))}" style="${inp};width:120px" aria-label="${__t('Somme à rendre')}">` + btn('l56pay', __t('Rendre'), ` data-id="${l.id}"`, 'green');
+        h += `<div class="item"><b>${l.role === 'lender' ? __tt`🤝 Prêté à ${esc(l.other)}` : __tt`🤝 Emprunté à ${esc(l.other)}`}</b><small>${s}</small>${act ? `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${act}</div>` : ''}</div>`;
+      });
+      return h;
+    }
+  };
+  ACTS.l56ask = b => { LN.who = b.dataset.k || ''; LN.list = null; openPanel('l56'); };
+  ACTS.l56ask2 = async () => {
+    const who = String(document.getElementById('l56who').value || '').trim(), amount = Math.floor(+document.getElementById('l56amt').value || 0), days = Math.floor(+document.getElementById('l56days').value || 0);
+    if (!who || amount < 1 || days < 1 || days > 60) { toast(__t('Écris un pseudo, une somme et entre 1 et 60 jours'), '#ff9a8b'); return; }
+    LN.busy = true; renderPanel(); const r = await api('POST', '/loans', {pseudo: who, amount, days}).catch(() => null); LN.busy = false;
+    if (r && r.ok) { toast(__tt`🤝 Demande envoyée à ${who}`, '#7ee0a1'); LN.who = ''; } else if (r) err(r);
+    lnLoad(true);
+  };
+  ACTS.l56yes = async b => {
+    const n = +b.dataset.n; if (S.gold < n) { toast(__t('Pas assez d’argent'), '#ff9a8b'); return; }
+    const r = await api('POST', `/loans/${+b.dataset.id}/answer`, {accept: true}).catch(() => null);
+    if (r && r.ok) { S.gold -= r.data.pay; money(); sfx('coin', 0.3); toast(__tt`🤝 Tu as prêté ${fmtG(r.data.pay)} $`, '#7ee0a1'); } else if (r) err(r);
+    lnLoad(true);
+  };
+  ACTS.l56no = async b => { const r = await api('POST', `/loans/${+b.dataset.id}/answer`, {accept: false}).catch(() => null); if (r && !r.ok) err(r); lnLoad(true); };
+  ACTS.l56cancel = async b => { const r = await api('POST', `/loans/${+b.dataset.id}/cancel`).catch(() => null); if (r && !r.ok) err(r); lnLoad(true); };
+  ACTS.l56pay = async b => {
+    const id = +b.dataset.id, el = document.getElementById('l56pay' + id), n = Math.floor(+(el && el.value) || 0);
+    if (n < 1) return; if (S.gold < n) { toast(__t('Pas assez d’argent'), '#ff9a8b'); return; }
+    const r = await api('POST', `/loans/${id}/repay`, {amount: n}).catch(() => null);
+    if (r && r.ok) { S.gold -= r.data.paid; money(); sfx('coin', 0.3); toast(r.data.done ? __t('✅ Prêt entièrement remboursé !') : __tt`Tu as rendu ${fmtG(r.data.paid)} $`, '#7ee0a1'); } else if (r) err(r);
+    lnLoad(true);
+  };
+  CMDS['/prets'] = () => { LN.list = null; openPanel('l56'); };
+  CMDS['/pret'] = CMDS['/prets'];
+  let lnT = 20;
+  HOOK.tick.push(dt => { lnT -= dt; if (lnT > 0) return; lnT = 120; if (S && running && online()) lnLoad(false); });
+
+  /* ---------------- 57 : coffre partagé ---------------- */
+  const C = {who: '', items: null, busy: false};
+  async function cLoad() { const r = await api('GET', '/coffre/' + encodeURIComponent(C.who)).catch(() => null); if (r && r.ok) C.items = r.data.items || []; else { C.items = []; if (r) C.err = apiError(r.data); } if (panelOpen === 'c57') renderPanel(); }
+  PANELS.c57 = {
+    title: () => __tt`📦 Coffre partagé avec ${esc(C.who)}`,
+    html: () => {
+      if (!online()) return needAcc();
+      if (C.items == null) { cLoad(); return `<small>${__t('Chargement…')}</small>`; }
+      if (C.err) return item(__t('Coffre fermé'), esc(C.err));
+      let h = item(__t('Comment ça marche'), __tt`Ce coffre est à toi et à ${esc(C.who)} : ce que l’un y met, l’autre peut le prendre. 40 sortes d’objets au plus.`);
+      h += C.items.length ? C.items.map(it => `<div class="item"><b>${it.qty > 1 ? fmt(it.qty) + ' × ' : ''}${esc(mkName(it.kind, it.key, it.level || 1))}</b><small>${__tt`Mis par ${esc(it.by || '?')}`}</small><div class="row" style="gap:6px;align-items:center"><input id="c57q_${esc(it.kind)}_${esc(it.key)}_${it.level}" type="number" min="1" max="${it.qty}" value="${it.qty}" style="${inp};width:90px" aria-label="${__t('Quantité')}">${btn('c57take', __t('Prendre'), ` data-k="${esc(it.kind)}" data-key="${esc(it.key)}" data-l="${it.level || 1}"`, 'green')}</div></div>`).join('')
+        : item(__t('Le coffre est vide'), __t('Mets-y un objet ci-dessous.'));
+      const mine = mkSellable();
+      if (mine.length) h += `<div class="item"><b>${__t('Mettre dans le coffre')}</b><select id="c57it" style="${inp}">${mine.map(it => `<option value="${it.kind}|${esc(it.key)}|${it.lvl}">${esc(mkName(it.kind, it.key, it.lvl))} (${it.have})</option>`).join('')}</select><div class="row" style="gap:6px;align-items:center;margin-top:6px"><input id="c57n" type="number" min="1" value="1" style="${inp};width:90px" aria-label="${__t('Quantité')}">${btn('c57put', __t('Mettre'), C.busy ? ' disabled' : '', 'green')}</div></div>`;
+      return h;
+    }
+  };
+  ACTS.c57open = b => { C.who = b.dataset.k || ''; C.items = null; C.err = null; openPanel('c57'); };
+  ACTS.c57put = async () => {
+    const [kind, key, l] = String(document.getElementById('c57it').value).split('|'), lvl = +l || 1, n = Math.max(1, Math.floor(+document.getElementById('c57n').value || 1));
+    if (mkHave(kind, key, lvl) < n) { toast(__t('Tu n’en as pas assez'), '#ff9a8b'); return; }
+    if (!mkTake(kind, key, lvl, n)) return;
+    C.busy = true; renderPanel();
+    const r = await api('POST', '/coffre/' + encodeURIComponent(C.who) + '/put', {kind, key, level: lvl, qty: n, label: mkName(kind, key, lvl)}).catch(() => null); C.busy = false;
+    if (r && r.ok) { C.items = r.data.items; persist(); sfx('item', 0.3); toast(__t('📦 Mis dans le coffre partagé'), '#7ee0a1'); }
+    else { mkGive(kind, key, lvl, n); if (r) err(r); }
+    persist(); renderPanel();
+  };
+  ACTS.c57take = async b => {
+    const kind = b.dataset.k, key = b.dataset.key, lvl = +b.dataset.l || 1, el = document.getElementById(`c57q_${kind}_${key}_${lvl}`), n = Math.max(1, Math.floor(+(el && el.value) || 1));
+    const r = await api('POST', '/coffre/' + encodeURIComponent(C.who) + '/take', {kind, key, level: lvl, qty: n}).catch(() => null);
+    if (r && r.ok) { if (r.data.taken > 0) { mkGive(kind, key, lvl, r.data.taken); persist(); sfx('item', 0.3); toast(__tt`📦 Tu as pris ${r.data.taken} × ${mkName(kind, key, lvl)}`, '#7ee0a1'); } C.items = r.data.items; } else if (r) err(r);
+    renderPanel();
+  };
+  CMDS['/coffrepartage'] = a => { if (!a) { toast(__t('Écris : /coffrepartage Pseudo (un ami)'), '#ff9a8b'); return; } C.who = String(a).trim(); C.items = null; C.err = null; openPanel('c57'); };
+
+  if (typeof ACTIVITIES !== 'undefined') ACTIVITIES.push([__t('🟢 Mon statut'), '/statut'], [__t('💬 Messages rapides'), '/messagesrapides'], [__t('🤝 Prêts'), '/prets'], [__t('🚩 Signaler un joueur'), '/signaler']);
 })();
 
 </script>

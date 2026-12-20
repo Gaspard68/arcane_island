@@ -53,8 +53,10 @@
       h += `<button class="btn" data-em="${k}" title="${nm}" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${x.toFixed(0)}px),calc(-50% + ${y.toFixed(0)}px));width:66px;height:66px;border-radius:50%;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span style="font-size:24px">${ic}</span><span style="font-size:10px">${nm}</span></button>`;
     });
     h += '</div>';
+    if (typeof window.qm41Html === 'function') { w.style.flexDirection = 'column'; h += window.qm41Html(); } /* 2.209 : messages rapides sous la roue */
     w.innerHTML = h;
     w.addEventListener('click', e => {
+      const q = e.target.closest && e.target.closest('[data-qm]'); if (q) { wheelClose(); window.qm41Say(+q.dataset.qm); return; }
       const b = e.target.closest && e.target.closest('[data-em]');
       if (!b) { wheelClose(); return; }
       const k = b.dataset.em; wheelClose();

@@ -125,8 +125,10 @@
         'La <b>banque</b> (/banque) garde ton argent et rapporte 1 % par jour.',
         'Sur l’<b>Île du Commerce</b> : installe-toi à un stand pour vendre à tout le monde, ou à une table pour échanger avec un joueur.',
         'Tes <b>montures</b> et tes <b>compagnons</b> peuvent aussi être vendus (stand, enchères), échangés, donnés par courrier ou misés à l’arène : ils gardent leur <b>niveau</b> (un compagnon niveau 43 arrive niveau 43), et dorés ou nocturnes restent pareils. La selle et l’armure d’une monture restent chez toi.',
-        'L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier ou le bouton 📬 Courrier du menu) envoie une lettre, de l’argent ou des objets à un joueur, même s’il n’est pas connecté. L’onglet <b>📤 Envoyés</b> (/envoyes) montre tes lettres envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.'
-      ], [['Banque', '/banque'], ['Enchères', '/encheres'], ['Courrier', '/courrier'], ['Envoyés', '/envoyes']]),
+        'L’<b>hôtel des ventes</b> (/encheres) vend aux enchères. Le <b>courrier</b> (/courrier ou le bouton 📬 Courrier du menu) envoie une lettre, de l’argent ou des objets à un joueur, même s’il n’est pas connecté. L’onglet <b>📤 Envoyés</b> (/envoyes) montre tes lettres envoyées et leur état : pas encore lue, lue, cadeau récupéré ou jetée.',
+        'Au marché, le <b>prix moyen</b> de chaque objet (à l’unité, sur les 30 derniers jours) s’affiche quand tu choisis quoi vendre, et sous la liste des objets à acheter.',
+        '<b>Prêts</b> (/prets, ou « 🤝 Demander un prêt » dans ta liste d’amis) : demande de l’argent à un joueur pour un nombre de jours. S’il accepte, l’argent arrive tout seul sur ton compte. Après la date limite, <b>0,5 % de la somme prêtée</b> est pris chaque jour sur ton compte et donné au prêteur, jusqu’à ce que tu aies tout rendu.'
+      ], [['Banque', '/banque'], ['Enchères', '/encheres'], ['Courrier', '/courrier'], ['Envoyés', '/envoyes'], ['Prêts', '/prets']]),
       C('👥', 'Multijoueur et amis', [
         'Avec un compte, le bouton <b>Multijoueur</b> (touche P) te met dans une <b>session</b> (25 joueurs maximum). Partage son code pour inviter tes amis, ou rejoins une autre session avec un code.',
         T ? 'Le bouton <b>/</b> ouvre le chat pour parler aux autres.' : 'La touche <b>Entrée</b> ouvre le chat pour parler aux autres.',
@@ -135,7 +137,11 @@
         'La <b>roue des emotes</b> (touche 0 ou bouton 😀) : saluer, danser, applaudir, s’asseoir… Les autres joueurs les voient.',
         '<b>Voir ta session en direct</b> (/direct, ou le bouton « En direct » du Multijoueur) : une carte où les autres joueurs de ta session bougent en temps réel, monde par monde, avec ce que fait chacun, sa vie et sa distance.',
         'Tes derniers <b>combats d’arène</b> (gagnés, perdus, contre qui et ce qui était en jeu) : /historiquearene.',
-      ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene'], ['En direct', '/direct']]),
+        '<b>Messages rapides</b> : en bas de la roue 😀, 8 messages (« Viens ici ! », « Merci ! »…). Un toucher et il s’affiche dans une bulle au-dessus de toi et dans le tchat. Change-les avec /messagesrapides.',
+        '<b>Ton statut</b> (/statut) : 🟢 en ligne, 🟠 occupé ou ⛔ ne pas déranger. Les autres le voient à côté de ton pseudo et dans leur liste d’amis. En « ne pas déranger », les invitations n’affichent plus de message.',
+        '<b>Coffre partagé</b> : dans ta liste d’amis, « 📦 Coffre partagé » ouvre un coffre à vous deux. Ce que l’un y met, l’autre peut le prendre.',
+        '<b>Signaler un joueur</b> aux admins (insultes, triche, arnaque…) : /signaler Pseudo, ou le bouton 🚩 dans la liste des joueurs du Multijoueur.'
+      ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene'], ['En direct', '/direct'], ['Statut', '/statut'], ['Messages rapides', '/messagesrapides']]),
       C('🌦️', 'Temps, météo et événements', [
         'Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.',
         'La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.',
@@ -181,7 +187,8 @@
       '<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » permet aussi de choisir quels objets il ne peut pas vendre, acheter, donner, miser ou échanger (un objet précis ou tout un type, avec une recherche).',
       '<b>Message à la prochaine connexion</b> : dans la fiche Infos d’un joueur, écris un message et touche « Envoyer ». La prochaine fois qu’il essaie de se connecter (ou rouvre le jeu), la connexion est bloquée une seule fois et ton message s’affiche, comme pour un joueur banni. Ensuite, il se connecte normalement. Tu peux changer ou annuler le message tant qu’il ne l’a pas vu.',
       '<b>Mots interdits</b> (/motsinterdits, rois seulement) : écris un mot ou une phrase et choisis la durée du ban, celle que tu veux (10 secondes, 30 secondes, 5 mois, 2 ans… ou définitif). Si un joueur l’écrit dans le tchat ou dans une lettre du courrier, son message ne s’affiche pas (la lettre n’est pas envoyée) et il est banni. Tu peux aussi autoriser un mot pour un moment, changer sa durée ou l’enlever.',
-    ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes'], ['Annonce', '/annoncetous']]));
+      '<b>Signalements</b> (/signalements) : les joueurs signalés, par qui et pourquoi. « Voir sa fiche » ouvre sa fiche Infos, « Traité » le range. Au lancement du jeu, un message te dit combien il y en a à traiter.'
+    ], [['Tableau des comptes', '/comptes'], ['Commandes', '/commandes'], ['Annonce', '/annoncetous'], ['Signalements', '/signalements']]));
     list.push(C('🧭', 'Toutes les activités', null));
     list.push(C('📚', 'Toutes les fiches de l’aide', null));
     return list;

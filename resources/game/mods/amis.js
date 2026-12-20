@@ -36,11 +36,11 @@
       }
       if (!d.friends.length) h += item('Pas encore d’amis', 'Ajoute tes copains avec leur pseudo : tu verras quand ils jouent, où ils sont, et tu pourras les rejoindre.');
       else h += d.friends.map(f => {
-        const where = f.online ? `🟢 En ligne · ${esc(mpWorldName(f.world))}` : '⚪ Hors ligne';
+        const where = f.online ? `${st39Ico(f)} ${st39Name(f.status)} · ${esc(mpWorldName(f.world))}` : '⚪ Hors ligne'; /* 2.209 : statut choisi (en ligne, occupé, ne pas déranger) */
         const sess = f.session ? ` · session « ${esc(f.session)} »` : '';
         const join = f.same_session ? '<small>✅ Dans ta session</small>' : f.session ? btn('frjoin', '🚀 Rejoindre', ` data-id="${f.id}"`, 'green') : '';
         return `<div class="item"><b>${esc(f.pseudo)}</b><small>${where}${sess}</small>${row(join + btn('amis_mail', '✉️ Écrire', ` data-k="${esc(f.pseudo)}"`, 'alt')
-          + btn('amis_book', '📖 Livre d’or', ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('frdel', '🗑️ Retirer', ` data-id="${f.id}"`, 'red'))}</div>`;
+          + btn('amis_book', '📖 Livre d’or', ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('c57open', '📦 Coffre partagé', ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('l56ask', '🤝 Demander un prêt', ` data-k="${esc(f.pseudo)}"`, 'alt') + btn('frdel', '🗑️ Retirer', ` data-id="${f.id}"`, 'red'))}</div>`;
       }).join('');
       if (d.outgoing.length) h += item('Demandes envoyées', d.outgoing.map(f => `${esc(f.pseudo)} ${btn('frdel', 'annuler', ` data-id="${f.id}"`, 'alt')}`).join(' · '));
       return h;
