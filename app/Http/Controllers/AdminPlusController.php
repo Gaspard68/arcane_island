@@ -1,0 +1,438 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Support\AdminLog;
+use App\Support\Realtime;
+use App\Support\Snapshots;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * 2.214 : outils des admins.
+ * - geler un joueur sur place (de 10 secondes à 1 mois) ;
+ * - avertissements officiels (« 1er avertissement ») avant le ban ;
+ * - notes sur un joueur, vues seulement par les admins ;
+ * - remettre la partie d'un joueur à une sauvegarde d'avant (rois) ;
+ * - joueurs suspects (gains trop rapides), statistiques des objets ;
+ * - événements programmés (une fois, ou « officiels » chaque semaine à la même heure).
+ */
+class AdminPlusController extends Controller
+{
+    public const MAX_FREEZE = 2_592_000; // 30 jours
+
+    public const EFFECTS = ['xp2', 'or2', 'dores', 'etoiles', 'feux'];
+
+    /* ------------------------------------------------------------ geler */
+
+    public function freeze(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate(['seconds' => ['required', 'integer', 'min:0', 'max:'.self::MAX_FREEZE], 'reason' => ['nullable', 'string', 'max:300']]);
+        $u = $this->target($me, $pseudo);
+        if ($u instanceof JsonResponse) {
+            return $u;
+        }
+        $secs = (int) $data['seconds'];
+        $reason = trim((string) ($data['reason'] ?? '')) ?: null;
+        $u->forceFill($secs > 0 ? ['frozen_until' => now()->addSeconds($secs)->startOfSecond(), 'frozen_reason' => $reason, 'frozen_by' => $me->pseudo] : ['frozen_until' => null, 'frozen_reason' => null, 'frozen_by' => null])->save();
+        $until = $secs > 0 ? $u->frozen_until->getTimestampMs() : 0;
+        $this->remote($me, $u, ['k' => 'freeze', 'until' => $until, 'reason' => $reason, 'by' => $me->pseudo]);
+        AdminLog::add($me, $secs > 0 ? 'geler' : 'degeler', $u->pseudo, $secs > 0 ? ['secondes' => $secs, 'raison' => $reason] : []);
+
+        return response()->json(['ok' => true, 'frozen_until' => $until]);
+    }
+
+    /* ------------------------------------------------------------ avertissements */
+
+    public function warn(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:2', 'max:300']]);
+        $u = $this->target($me, $pseudo);
+        if ($u instanceof JsonResponse) {
+            return $u;
+        }
+        $n = DB::table('player_warnings')->where('user_id', $u->id)->count() + 1;
+        $id = DB::table('player_warnings')->insertGetId(['user_id' => $u->id, 'n' => $n, 'reason' => trim($data['reason']), 'by' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+        $this->remote($me, $u, ['k' => 'warn', 'id' => $id, 'n' => $n, 'reason' => trim($data['reason']), 'by' => $me->pseudo]);
+        AdminLog::add($me, 'avertissement', $u->pseudo, ['n' => $n, 'raison' => trim($data['reason'])]);
+
+        return response()->json(['ok' => true, 'n' => $n, 'id' => $id], 201);
+    }
+
+    /** Le joueur : est-il gelé, a-t-il des avertissements pas encore lus ? (lu au début et toutes les minutes) */
+    public function status(Request $request): JsonResponse
+    {
+        $u = $request->user();
+        $frozen = $u->frozen_until && $u->frozen_until->isFuture();
+
+        return response()->json([
+            'frozen_until' => $frozen ? $u->frozen_until->getTimestampMs() : 0,
+            'frozen_reason' => $frozen ? $u->frozen_reason : null,
+            'frozen_by' => $frozen ? $u->frozen_by : null,
+            'warnings' => DB::table('player_warnings')->where('user_id', $u->id)->whereNull('seen_at')->orderBy('id')->get(['id', 'n', 'reason', 'by', 'created_at']),
+        ]);
+    }
+
+    public function seenWarning(Request $request, int $id): JsonResponse
+    {
+        $n = DB::table('player_warnings')->where('id', $id)->where('user_id', $request->user()->id)->update(['seen_at' => now()]);
+
+        return $n ? response()->json(['ok' => true]) : response()->json(['message' => 'Avertissement introuvable'], 404);
+    }
+
+    /* ------------------------------------------------------------ notes */
+
+    public function addNote(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate(['text' => ['required', 'string', 'min:1', 'max:1000']]);
+        $u = $this->find($pseudo);
+        $id = DB::table('admin_notes')->insertGetId(['user_id' => $u->id, 'author' => $me->pseudo, 'text' => trim($data['text']), 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['ok' => true, 'id' => $id], 201);
+    }
+
+    public function deleteNote(Request $request, int $id): JsonResponse
+    {
+        $me = $this->admin($request);
+        $note = DB::table('admin_notes')->where('id', $id)->first();
+        if (! $note) {
+            return response()->json(['message' => 'Note introuvable'], 404);
+        }
+        if ($note->author !== $me->pseudo && ! $me->isOwner()) {
+            return response()->json(['message' => 'Seul son auteur (ou un roi) peut effacer cette note.'], 403);
+        }
+        DB::table('admin_notes')->where('id', $id)->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Ce que la fiche Infos ajoute : tchat, notes, avertissements, gel. */
+    public static function extra(User $u): array
+    {
+        $chat = DB::table('mp_messages')->where('user_id', $u->id)->orderByDesc('id')->limit(60)->get(['text', 'created_at'])->map(fn ($m) => ['where' => 'tchat', 'text' => $m->text, 'at' => $m->created_at]);
+        $guild = DB::table('guild_messages')->where('user_id', $u->id)->orderByDesc('id')->limit(40)->get(['text', 'created_at'])->map(fn ($m) => ['where' => 'guilde', 'text' => $m->text, 'at' => $m->created_at]);
+        $frozen = $u->frozen_until && $u->frozen_until->isFuture();
+
+        return [
+            'chat' => $chat->concat($guild)->sortByDesc('at')->values()->take(80)->values(),
+            'notes' => DB::table('admin_notes')->where('user_id', $u->id)->orderByDesc('id')->get(['id', 'author', 'text', 'created_at']),
+            'warnings' => DB::table('player_warnings')->where('user_id', $u->id)->orderBy('id')->get(['id', 'n', 'reason', 'by', 'seen_at', 'created_at']),
+            'frozen_until' => $frozen ? $u->frozen_until->getTimestampMs() : 0,
+            'frozen_reason' => $frozen ? $u->frozen_reason : null,
+            'frozen_by' => $frozen ? $u->frozen_by : null,
+        ];
+    }
+
+    /* ------------------------------------------------------------ sauvegardes d'avant */
+
+    public function saves(Request $request, string $pseudo): JsonResponse
+    {
+        $this->admin($request);
+        $u = $this->find($pseudo);
+
+        return response()->json(['saves' => DB::table('save_snapshots')->where('user_id', $u->id)->orderByDesc('id')->get(['id', 'saved_at', 'level', 'gold', 'note', 'created_at'])]);
+    }
+
+    public function restore(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate(['id' => ['required', 'integer']]);
+        if (! $me->isOwner()) {
+            return response()->json(['message' => 'Réservé à '.config('services.game.owner').' et aux rois.'], 403);
+        }
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id || $u->isRoot() || ($u->isOwner() && ! $me->isRoot())) {
+            return response()->json(['message' => 'Impossible sur le compte de '.$u->pseudo.'.'], 403);
+        }
+        $snap = DB::table('save_snapshots')->where('id', $data['id'])->where('user_id', $u->id)->first();
+        if (! $snap) {
+            return response()->json(['message' => 'Sauvegarde introuvable'], 404);
+        }
+        $cur = $u->gameSave()->first();
+        if ($cur) {
+            Snapshots::store($u, (string) $cur->data, (int) $cur->saved_at, 'avant retour'); // on peut revenir en arrière
+        }
+        $t = (int) floor(microtime(true) * 1000);
+        $save = json_decode((string) $snap->data);
+        if (! is_object($save)) {
+            $save = new \stdClass;
+        }
+        unset($save->_reset, $save->_resetId);
+        $save->_restore = $t;
+        $u->gameSave()->updateOrCreate([], ['data' => json_encode($save, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION), 'saved_at' => $t]);
+        $this->remote($me, $u, ['k' => 'restore', 'id' => $t]);
+        AdminLog::add($me, 'sauvegarde_avant', $u->pseudo, ['du' => (string) $snap->created_at, 'niveau' => (int) $snap->level]);
+
+        return response()->json(['ok' => true, 'restore' => $t]);
+    }
+
+    /* ------------------------------------------------------------ suspects et objets */
+
+    /** Joueurs qui gagnent beaucoup plus vite que les autres (dernières 24 heures, d'après les sauvegardes gardées). */
+    public function suspects(Request $request): JsonResponse
+    {
+        $this->admin($request);
+        $since = now()->subDay();
+        $rows = DB::table('save_snapshots')->where('created_at', '>=', $since)->orderBy('id')->get(['user_id', 'level', 'gold', 'created_at']);
+        $by = [];
+        foreach ($rows as $r) {
+            $by[$r->user_id][] = $r;
+        }
+        $list = [];
+        foreach ($by as $uid => $snaps) {
+            $a = $snaps[0];
+            $b = $snaps[count($snaps) - 1];
+            $hours = Carbon::parse($a->created_at)->diffInSeconds(Carbon::parse($b->created_at)) / 3600;
+            if ($hours < 0.9) {
+                continue;
+            }
+            $list[] = ['user_id' => (int) $uid, 'hours' => round($hours, 1), 'gold' => max(0, $b->gold - $a->gold), 'levels' => max(0, $b->level - $a->level),
+                'gold_h' => round(max(0, $b->gold - $a->gold) / $hours), 'levels_h' => round(max(0, $b->level - $a->level) / $hours, 2), 'level' => (int) $b->level];
+        }
+        $median = function (array $v): float {
+            sort($v);
+            $n = count($v);
+
+            return $n ? (float) $v[intdiv($n, 2)] : 0.0;
+        };
+        $mg = max(1.0, $median(array_column($list, 'gold_h')));
+        $ml = max(0.05, $median(array_column($list, 'levels_h')));
+        $names = User::whereIn('id', array_column($list, 'user_id'))->get(['id', 'pseudo', 'is_admin', 'is_king'])->keyBy('id');
+        foreach ($list as &$p) {
+            $p['pseudo'] = $names[$p['user_id']]->pseudo ?? '?';
+            $p['admin'] = isset($names[$p['user_id']]) && $names[$p['user_id']]->isAdmin();
+            $p['x_gold'] = round($p['gold_h'] / $mg, 1);
+            $p['x_levels'] = round($p['levels_h'] / $ml, 1);
+            $p['suspect'] = ($p['x_gold'] >= 10 && $p['gold_h'] >= 100_000) || ($p['x_levels'] >= 10 && $p['levels_h'] >= 2);
+        }
+        unset($p);
+        usort($list, fn ($x, $y) => [$y['suspect'], max($y['x_gold'], $y['x_levels'])] <=> [$x['suspect'], max($x['x_gold'], $x['x_levels'])]);
+
+        return response()->json(['median_gold_h' => $mg, 'median_levels_h' => $ml, 'players' => array_slice($list, 0, 40)]);
+    }
+
+    /** Combien de chaque objet existe dans le jeu (toutes les parties des comptes ; calculé au plus toutes les 10 minutes). */
+    public function items(Request $request): JsonResponse
+    {
+        $this->admin($request);
+
+        return response()->json(Cache::remember('admin.items.v1', 600, function () {
+            $out = ['players' => 0, 'gold' => 0, 'power' => 0, 'weapons' => [], 'ores' => [], 'res' => [], 'inv' => [], 'mounts' => [], 'pets' => [], 'at' => now()->toIso8601String()];
+            $add = function (array &$bag, $k, $n) {
+                if (! is_string($k) && ! is_int($k)) {
+                    return;
+                }
+                $n = is_numeric($n) ? (float) $n : 0;
+                if ($n > 0) {
+                    $bag[(string) $k] = ($bag[(string) $k] ?? 0) + $n;
+                }
+            };
+            DB::table('game_saves')->orderBy('id')->select(['id', 'data'])->chunkById(200, function ($saves) use (&$out, $add) {
+                foreach ($saves as $sv) {
+                    $s = json_decode((string) $sv->data, true);
+                    if (! is_array($s) || isset($s['_reset'])) {
+                        continue;
+                    }
+                    $out['players']++;
+                    $out['gold'] += is_numeric($s['gold'] ?? null) ? (float) $s['gold'] : 0;
+                    $out['power'] += is_numeric($s['power'] ?? null) ? (float) $s['power'] : 0;
+                    foreach ((is_array($s['wstock'] ?? null) ? $s['wstock'] : []) as $id => $lv) {
+                        $add($out['weapons'], $id, is_array($lv) ? array_sum(array_filter($lv, 'is_numeric')) : 0);
+                    }
+                    foreach (['ores', 'res', 'inv'] as $k) {
+                        foreach ((is_array($s[$k] ?? null) ? $s[$k] : []) as $id => $n) {
+                            $add($out[$k], $id, $n);
+                        }
+                    }
+                    foreach ((is_array($s['boxes'] ?? null) ? $s['boxes'] : []) as $box) {
+                        foreach ((is_array($box) ? $box : []) as $m) {
+                            if (is_array($m) && isset($m['type'])) {
+                                $add($out['mounts'], $m['type'], 1);
+                            }
+                        }
+                    }
+                    foreach ((is_array($s['pets'] ?? null) ? $s['pets'] : []) as $p) {
+                        if (is_array($p) && isset($p['u'])) {
+                            $add($out['pets'], $p['u'], 1);
+                        }
+                    }
+                }
+            });
+            foreach (['weapons', 'ores', 'res', 'inv', 'mounts', 'pets'] as $k) {
+                arsort($out[$k]);
+                $out[$k] = (object) $out[$k];
+            }
+
+            return $out;
+        }));
+    }
+
+    /* ------------------------------------------------------------ événements programmés */
+
+    /** Prochaine fenêtre (en cours ou à venir) d'un événement : [début, fin] en ms, ou null s'il est passé. */
+    public static function window(object $e, int $now): ?array
+    {
+        $len = (int) $e->duration_min * 60_000;
+        if ($e->once_at) {
+            return (int) $e->once_at + $len > $now ? [(int) $e->once_at, (int) $e->once_at + $len] : null;
+        }
+        $days = array_map('intval', array_filter(explode(',', (string) $e->days), fn ($d) => $d !== ''));
+        $base = Carbon::createFromTimestampMs($now)->setTimezone('Europe/Paris')->startOfDay();
+        for ($i = -8; $i <= 8; $i++) {
+            $d = $base->copy()->addDays($i);
+            if (! in_array($d->dayOfWeek, $days, true)) {
+                continue;
+            }
+            $start = $d->copy()->setTime((int) $e->hour, (int) $e->minute)->getTimestampMs();
+            if ($start + $len > $now) {
+                return [$start, $start + $len];
+            }
+        }
+
+        return null;
+    }
+
+    private static function eventRow(object $e, int $now, bool $admin = false): ?array
+    {
+        $w = self::window($e, $now);
+        if (! $w && ! $admin) {
+            return null;
+        }
+        $r = ['id' => $e->id, 'name' => $e->name, 'message' => $e->message, 'effects' => array_values(array_filter(explode(',', $e->effects))), 'gift' => (int) $e->gift,
+            'start' => $w[0] ?? null, 'end' => $w[1] ?? null, 'official' => ! $e->once_at];
+        if ($admin) {
+            $r += ['duration_min' => (int) $e->duration_min, 'days' => $e->days, 'hour' => (int) $e->hour, 'minute' => (int) $e->minute, 'once_at' => $e->once_at ? (int) $e->once_at : null, 'created_by' => $e->created_by];
+        }
+
+        return $r;
+    }
+
+    /** Tous les joueurs (même invités) : les événements en cours ou à venir dans les 8 prochains jours. */
+    public function events(): JsonResponse
+    {
+        $now = MultiplayerController::nowMs();
+        $list = DB::table('scheduled_events')->orderBy('id')->get()->map(fn ($e) => self::eventRow($e, $now))->filter()->sortBy('start')->values();
+
+        return response()->json(['now' => $now, 'events' => $list]);
+    }
+
+    public function adminEvents(Request $request): JsonResponse
+    {
+        $this->admin($request);
+        $now = MultiplayerController::nowMs();
+
+        return response()->json(['now' => $now, 'events' => DB::table('scheduled_events')->orderByDesc('id')->get()->map(fn ($e) => self::eventRow($e, $now, true))->values()]);
+    }
+
+    public function storeEvent(Request $request): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:60'],
+            'message' => ['nullable', 'string', 'max:300'],
+            'effects' => ['present', 'array', 'max:5'],
+            'effects.*' => ['string', 'in:'.implode(',', self::EFFECTS)],
+            'gift' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'duration_min' => ['required', 'integer', 'min:1', 'max:10080'],
+            'official' => ['required', 'boolean'],
+            'once_at' => ['required_if:official,false', 'nullable', 'integer', 'min:0'],
+            'days' => ['nullable', 'array', 'max:7'],
+            'days.*' => ['integer', 'min:0', 'max:6'],
+            'hour' => ['required_if:official,true', 'nullable', 'integer', 'min:0', 'max:23'],
+            'minute' => ['nullable', 'integer', 'min:0', 'max:59'],
+        ]);
+        if ($data['official'] && empty($data['days'])) {
+            return response()->json(['message' => 'Choisis au moins un jour.'], 422);
+        }
+        if (! $data['effects'] && ! ($data['gift'] ?? 0) && ! trim((string) ($data['message'] ?? ''))) {
+            return response()->json(['message' => 'Mets au moins quelque chose dedans (un message, un bonus ou un cadeau).'], 422);
+        }
+        $id = DB::table('scheduled_events')->insertGetId([
+            'name' => trim($data['name']), 'message' => trim((string) ($data['message'] ?? '')) ?: null,
+            'effects' => implode(',', array_values(array_unique($data['effects']))), 'gift' => (int) ($data['gift'] ?? 0), 'duration_min' => (int) $data['duration_min'],
+            'once_at' => $data['official'] ? null : (int) $data['once_at'],
+            'days' => $data['official'] ? implode(',', array_values(array_unique($data['days']))) : null,
+            'hour' => $data['official'] ? (int) $data['hour'] : 0, 'minute' => $data['official'] ? (int) ($data['minute'] ?? 0) : 0,
+            'created_by' => $me->pseudo, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        AdminLog::add($me, 'evenement_programme', null, ['nom' => trim($data['name']), 'officiel' => (bool) $data['official']]);
+        $e = DB::table('scheduled_events')->where('id', $id)->first();
+
+        return response()->json(['ok' => true, 'event' => self::eventRow($e, MultiplayerController::nowMs(), true)], 201);
+    }
+
+    public function deleteEvent(Request $request, int $id): JsonResponse
+    {
+        $me = $this->admin($request);
+        $e = DB::table('scheduled_events')->where('id', $id)->first();
+        if (! $e) {
+            return response()->json(['message' => 'Événement introuvable'], 404);
+        }
+        DB::table('event_claims')->where('event_id', $id)->delete();
+        DB::table('scheduled_events')->where('id', $id)->delete();
+        AdminLog::add($me, 'evenement_supprime', null, ['nom' => $e->name]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Le cadeau d'un événement : une fois par joueur et par fois où il a lieu, seulement pendant l'événement. */
+    public function claimGift(Request $request, int $id): JsonResponse
+    {
+        $u = $request->user();
+        $e = DB::table('scheduled_events')->where('id', $id)->first();
+        $now = MultiplayerController::nowMs();
+        $w = $e ? self::window($e, $now) : null;
+        if (! $e || ! $w || $w[0] > $now || ! $e->gift) {
+            return response()->json(['message' => 'Pas de cadeau en ce moment'], 422);
+        }
+        $ok = DB::table('event_claims')->insertOrIgnore(['event_id' => $e->id, 'user_id' => $u->id, 'start_ms' => $w[0], 'created_at' => now(), 'updated_at' => now()]);
+        if (! $ok) {
+            return response()->json(['message' => 'Cadeau déjà reçu'], 409);
+        }
+
+        return response()->json(['ok' => true, 'gift' => (int) $e->gift]);
+    }
+
+    /* ------------------------------------------------------------ outils */
+
+    private function admin(Request $request): User
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+
+        return $me;
+    }
+
+    private function find(string $pseudo): User
+    {
+        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
+        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+
+        return $u;
+    }
+
+    /** Un joueur qu'on peut geler ou avertir : pas soi-même, pas un admin. */
+    private function target(User $me, string $pseudo): User|JsonResponse
+    {
+        $u = $this->find($pseudo);
+        if ($u->id === $me->id || $u->isAdmin()) {
+            return response()->json(['message' => 'Impossible sur un admin.'], 403);
+        }
+
+        return $u;
+    }
+
+    /** Ordre envoyé tout de suite au jeu du joueur (s'il joue), comme les autres ordres des admins. */
+    private function remote(User $me, User $u, array $payload): void
+    {
+        $id = DB::table('mp_events')->insertGetId(['session_id' => app(MultiplayerController::class)->sessionOf($u)->id, 'to_user_id' => $u->id, 'from_user_id' => $me->id, 'type' => 'remote', 'payload' => json_encode($payload), 'created_at' => now(), 'updated_at' => now()]);
+        Realtime::player($u->id, 'event', ['id' => $id, 'type' => 'remote', 'from' => $me->id, 'payload' => $payload]);
+    }
+}

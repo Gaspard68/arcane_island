@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\EmailCodes;
+use App\Support\Snapshots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -151,7 +152,8 @@ class GameAccountController extends Controller
         // 2.75 : partie réinitialisée par un admin : seul un jeu qui a repris CETTE remise à zéro peut la remplacer (même « forcé »)
         if ($current) {
             $cur = json_decode((string) $current->data, true);
-            if (is_array($cur) && isset($cur['_reset']) && (string) ($data['save']['_resetId'] ?? '') !== (string) $cur['_reset']) {
+            $mark = is_array($cur) ? ($cur['_reset'] ?? $cur['_restore'] ?? null) : null; // 2.214 : aussi une partie remise à une sauvegarde d'avant
+            if ($mark !== null && (string) ($data['save']['_resetId'] ?? '') !== (string) $mark) {
                 return response()->json(['message' => 'Ta partie a été réinitialisée par un admin', 'save' => $this->decode($current->data), 'saved_at' => $current->saved_at], 409);
             }
         }
@@ -166,6 +168,7 @@ class GameAccountController extends Controller
         }
 
         $user->gameSave()->updateOrCreate([], ['data' => $raw, 'saved_at' => $data['saved_at']]);
+        Snapshots::maybe($user, $raw, (int) $data['saved_at']); // 2.214 : une copie par heure (sauvegardes d'avant)
         // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
         if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
             $user->forceFill(['board_hidden_at' => null])->save();

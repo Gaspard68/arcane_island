@@ -128,7 +128,7 @@ class GameEvents
     {
         $now ??= MultiplayerController::nowMs();
         DB::table('mp_presence')->where('seen_at', '<', $now - 3_600_000)->delete();
-        DB::table('mp_messages')->where('created_at', '<', now()->subDay())->delete();
+        DB::table('mp_messages')->where('created_at', '<', now()->subDays(7))->delete(); // 2.214 : 7 jours (les admins les lisent dans la fiche Infos)
         DB::table('mp_events')->where('created_at', '<', now()->subHour())->delete();
         DB::table('session_bosses')->where('slot', '<', intdiv($now, MultiplayerController::BOSS_EVERY_MS) - 24)->delete();
         DB::table('world_spawns')->where('at', '<', $now - 10 * SpawnController::FRESH_MS)->delete(); // plus de 10 minutes

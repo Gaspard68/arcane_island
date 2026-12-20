@@ -680,6 +680,9 @@ class MultiplayerTest extends TestCase
         $this->assertSame(1, DB::table('mp_messages')->count());
         $this->travel(25)->hours();
         GameEvents::cleanup();
+        $this->assertSame(1, DB::table('mp_messages')->count()); // 2.214 : gardés 7 jours (fiche Infos des admins)
+        $this->travel(7)->days();
+        GameEvents::cleanup();
         $this->assertSame(0, DB::table('mp_messages')->count());
     }
 

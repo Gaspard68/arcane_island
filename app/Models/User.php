@@ -37,6 +37,7 @@ class User extends Authenticatable
             'blocked' => 'array',
             'blocked_items' => 'array', // 2.197 : objets interdits par action
             'last_seen_at' => 'datetime', // 2.203 : dernière venue (« Vu »)
+            'frozen_until' => 'datetime', // 2.214 : gelé sur place par un admin
         ];
     }
 

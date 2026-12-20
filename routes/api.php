@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminPlusController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
@@ -47,6 +48,7 @@ Route::get('/leaderboard', [LeaderboardController::class, 'index'])->middleware(
 Route::get('/legends', [LegendController::class, 'index'])->middleware('throttle:board'); // 2.170 : les invités voient aussi les statues
 Route::get('/nouvelles', [NewsController::class, 'index'])->middleware('throttle:board'); // journal du serveur : public
 Route::get('/annonce', [AnnouncementController::class, 'show'])->middleware('throttle:weather'); // 2.191 : annonce des admins à tous (lue toutes les 20 s)
+Route::get('/evenements', [AdminPlusController::class, 'events'])->middleware('throttle:weather'); // 2.214 : événements programmés par les admins
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -236,6 +238,26 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/king', [AdminController::class, 'setKing']); // Gaspard seulement
         Route::post('/login', [AdminController::class, 'loginAs']); // se connecter au compte (Gaspard et rois)
         Route::get('/save', [AdminController::class, 'playerSave']); // 2.52 : la partie du joueur observé (rois)
+    });
+
+    // 2.214 : outils des admins (geler, avertir, notes, sauvegardes d'avant, suspects, objets, événements programmés)
+    Route::middleware('throttle:admin')->group(function () {
+        Route::post('/admin/user/{pseudo}/freeze', [AdminPlusController::class, 'freeze']);
+        Route::post('/admin/user/{pseudo}/warn', [AdminPlusController::class, 'warn']);
+        Route::post('/admin/user/{pseudo}/notes', [AdminPlusController::class, 'addNote']);
+        Route::post('/admin/notes/{id}/delete', [AdminPlusController::class, 'deleteNote'])->whereNumber('id');
+        Route::get('/admin/user/{pseudo}/saves', [AdminPlusController::class, 'saves']);
+        Route::post('/admin/user/{pseudo}/restore', [AdminPlusController::class, 'restore']);
+        Route::get('/admin/suspects', [AdminPlusController::class, 'suspects']);
+        Route::get('/admin/objets', [AdminPlusController::class, 'items']);
+        Route::get('/admin/evenements', [AdminPlusController::class, 'adminEvents']);
+        Route::post('/admin/evenements', [AdminPlusController::class, 'storeEvent']);
+        Route::post('/admin/evenements/{id}/delete', [AdminPlusController::class, 'deleteEvent'])->whereNumber('id');
+    });
+    Route::middleware('throttle:mp')->group(function () {
+        Route::get('/statut', [AdminPlusController::class, 'status']); // gelé ? avertissements pas lus ?
+        Route::post('/avertissements/{id}/vu', [AdminPlusController::class, 'seenWarning'])->whereNumber('id');
+        Route::post('/evenements/{id}/cadeau', [AdminPlusController::class, 'claimGift'])->whereNumber('id');
     });
 
     // 2.209 : signaler un joueur, prix moyens du marché, prêts entre joueurs, coffre partagé entre amis

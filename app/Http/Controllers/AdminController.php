@@ -141,7 +141,7 @@ class AdminController extends Controller
                 'saved_at' => $save->saved_at,
                 'data' => $s, // 2.183 : toute la partie, pour la fiche Infos des admins (banque, compagnons, montures, objets…)
             ],
-        ]]);
+        ] + AdminPlusController::extra($u)]); // 2.214 : tchat, notes, avertissements, gel
     }
 
     /** 2.196 : autoriser ou interdire à un joueur de vendre, acheter, donner, miser, échanger ou écrire dans le tchat. */
