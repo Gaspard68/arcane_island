@@ -302,7 +302,7 @@
   /* =========================================================
      55. MODE DALTONIEN (Compte → Mode daltonien)
      ========================================================= */
-  const DALTO = {'': 'Désactivé', deut: 'Deutéranopie (vert)', prot: 'Protanopie (rouge)', trit: 'Tritanopie (bleu)'};
+  const DALTO = {'': 'Désactivé', deut: 'Deutéranopie (vert)', prot: 'Protanopie (rouge)', trit: 'Tritanopie (bleu)', achro: 'Achromatopsie (aucune couleur)'}; /* 2.212 : 4e réglage */
   const SIM = {
     prot: [[0.567, 0.433, 0], [0.558, 0.442, 0], [0, 0.242, 0.758]],
     deut: [[0.625, 0.375, 0], [0.7, 0.3, 0], [0, 0.3, 0.7]],
@@ -310,16 +310,20 @@
   };
   /* « daltonisation » : les différences de couleurs invisibles sont renvoyées vers des couleurs visibles */
   function daltoMatrix(kind) {
+    /* 2.212 : achromatopsie = noir et blanc bien contrasté ; force réglable (S.confort.daltoI, 30 à 100 %) */
+    if (kind === 'achro') { const L = [0.299, 0.587, 0.114]; return [L, L, L].map(r => r.concat([0, 0]).join(' ')).join(' ') + ' 0 0 0 1 0'; }
     const s = SIM[kind], sh = kind === 'trit' ? [[1, 0, 0.7], [0, 1, 0.7], [0, 0, 0]] : [[0, 0, 0], [0.7, 1, 0], [0.7, 0, 1]], M = [];
     for (let i = 0; i < 3; i++) {
       M.push([]);
       for (let j = 0; j < 3; j++) { let v = i === j ? 1 : 0; for (let k = 0; k < 3; k++) v += sh[i][k] * ((k === j ? 1 : 0) - s[k][j]); M[i].push(+v.toFixed(4)); }
     }
-    return M.map(r => r.concat([0, 0]).join(' ')).join(' ') + ' 0 0 0 1 0';
+    const k = daltoK();
+    return M.map((r, i) => r.map((v, j) => +((i === j ? 1 : 0) + k * (v - (i === j ? 1 : 0))).toFixed(4)).concat([0, 0]).join(' ')).join(' ') + ' 0 0 0 1 0';
   }
   const DALTO_SEL = ['#c', '#mini', '#hpBar', '#mpBar', '#xpBar', '#bossBar', '#hotbar', '#panel', '#bigMap'];
+  function daltoK() { const v = +lsGet('confort_daltoI', '100'); return Math.max(0.3, Math.min(1, (isFinite(v) ? v : 100) / 100)); }
   function daltoApply(kind) {
-    if (!SIM[kind]) kind = '';
+    if (!SIM[kind] && kind !== 'achro') kind = '';
     let svg = document.getElementById('confort_dsvg');
     if (kind && !svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'confort_dsvg';
@@ -328,21 +332,30 @@
       document.body.appendChild(svg);
     }
     if (kind) { const m = document.getElementById('confort_dmat'); if (m) m.setAttribute('values', daltoMatrix(kind)); }
-    DALTO_SEL.forEach(sel => { const el = document.querySelector(sel); if (el) el.style.filter = kind ? 'url(#confort_dfilt) contrast(1.08)' : ''; });
+    /* 2.212 : tout l’écran (monde, boutons, fenêtres, textes, icônes) au lieu de quelques morceaux */
+    DALTO_SEL.forEach(sel => { const el = document.querySelector(sel); if (el) el.style.filter = ''; });
+    document.documentElement.style.filter = kind ? `url(#confort_dfilt) contrast(${kind === 'achro' ? 1.25 : 1.08})` : '';
     document.documentElement.classList.toggle('confort_dalto', !!kind);
   }
   daltoApply(lsGet('confort_dalto', ''));
   ACTS.confort_dalto = b => {
-    const k = SIM[b.dataset.k] ? b.dataset.k : '';
+    const k = SIM[b.dataset.k] || b.dataset.k === 'achro' ? b.dataset.k : '';
     C().dalto = k; persist(); lsSet('confort_dalto', k); daltoApply(k);
     toast(k ? `👁️ Mode daltonien : ${DALTO[k]}` : 'Mode daltonien désactivé', '#c9bfff'); renderPanel();
   };
   CMDS['/daltonien'] = () => openPanel('account');
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'confort_daltoI') return;
+    lsSet('confort_daltoI', e.target.value); if (S) { C().daltoI = +e.target.value; persist(); }
+    const v = document.getElementById('confort_daltoIv'); if (v) v.textContent = e.target.value + ' %';
+    daltoApply((S && S.confort && S.confort.dalto) || lsGet('confort_dalto', ''));
+  });
   /* section ajoutée dans la fenêtre Compte, juste après la langue */
   const accountHtml = () => {
     const cur = (S && S.confort && S.confort.dalto) || '';
-    return `<div class="item" id="confort_acc"><b>👁️ Mode daltonien</b><small>Change les couleurs du jeu (monde, carte, barres de vie, raretés) pour mieux les distinguer.</small>`
+    return `<div class="item" id="confort_acc"><b>👁️ Mode daltonien</b><small>Change toutes les couleurs de l’écran (monde, boutons, fenêtres, carte, barres de vie, raretés) pour mieux les distinguer. Tu peux régler la force.</small>`
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${Object.entries(DALTO).map(([k, nm]) => `<button class="btn ${cur === k ? 'green' : 'alt'}" data-act="confort_dalto" data-k="${k}" aria-pressed="${cur === k}">${nm}</button>`).join('')}</div>`
+      + (cur && cur !== 'achro' ? `<label class="row" style="gap:8px;align-items:center;margin-top:6px"><small>${__t('Force')}</small><input type="range" id="confort_daltoI" min="30" max="100" step="5" value="${Math.round(daltoK() * 100)}" style="flex:1"><b id="confort_daltoIv">${Math.round(daltoK() * 100)} %</b></label>` : '')
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn alt" data-act="cmd" data-cmd="/touches">⌨️ Touches</button><button class="btn alt" data-act="cmd" data-cmd="/alertes">🔔 Alertes</button><button class="btn alt" data-act="cmd" data-cmd="/garderobe">👗 Garde-robe</button><button class="btn alt" data-act="cmd" data-cmd="/nouveautes">📰 Nouveautés</button></div></div>`;
   };
   const renderPanel0 = window.renderPanel;
@@ -498,7 +511,7 @@
 
   /* ---------- crochets du jeu ---------- */
   HOOK.start.push(() => {
-    try { const c = C(); const d = c.dalto != null ? c.dalto : lsGet('confort_dalto', ''); lsSet('confort_dalto', d || ''); daltoApply(d); } catch (e) { void e; }
+    try { const c = C(); if (c.daltoI) lsSet('confort_daltoI', String(c.daltoI)); const d = c.dalto != null ? c.dalto : lsGet('confort_dalto', ''); lsSet('confort_dalto', d || ''); daltoApply(d); } catch (e) { void e; }
     newsCheck();
   });
   HOOK.tick.push(dt => {

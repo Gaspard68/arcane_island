@@ -1,0 +1,158 @@
+/* 2.212 : confort
+   87 : trier le sac (au choix : type, prix, nom, dégâts) ;
+   90 : mode « écran calme » (/calme) : cache tout sauf l'essentiel ;
+   92 : écran de chargement (voyages, changements d'île) avec des astuces ;
+   96 : taille des boutons réglable (/boutons) ;
+   98 : mode économie de batterie (/batterie) : 30 images par seconde, image moins fine, pas d'ombres. */
+(() => {
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { void e; } };
+  SAVE_MAPS.push('c122');
+  const C = () => { if (!S.c122 || typeof S.c122 !== 'object' || Array.isArray(S.c122)) S.c122 = {}; return S.c122; };
+  const save = (k, v) => { lsSet('c122_' + k, String(v)); if (S) { C()[k] = v; persist(); } };
+  const get = (k, d) => (S && S.c122 && S.c122[k] != null ? S.c122[k] : lsGet('c122_' + k, d));
+
+  /* ---------------- 87 : trier le sac ---------------- */
+  const SORTS = {'': __t('Aucun'), type: __t('Type'), prix: __t('Prix'), nom: __t('Nom'), degats: __t('Dégâts')};
+  const sortK = () => { const k = get('sort', ''); return SORTS[k] != null ? k : ''; };
+  const byName = (a, b) => String(a).localeCompare(String(b), 'fr', {sensitivity: 'base'});
+  window.sort87w = list => {
+    const k = sortK(); if (!k) return list;
+    const W_ = id => WEAPONS[id] || {};
+    const f = {
+      type: (a, b) => byName(W_(a[0]).type + W_(a[0]).icon, W_(b[0]).type + W_(b[0]).icon) || byName(W_(a[0]).name, W_(b[0]).name),
+      prix: (a, b) => (W_(b[0]).price || 0) - (W_(a[0]).price || 0),
+      nom: (a, b) => byName(W_(a[0]).name, W_(b[0]).name),
+      degats: (a, b) => (W_(b[0]).dmg || 0) - (W_(a[0]).dmg || 0)
+    }[k];
+    return list.slice().sort(f);
+  };
+  window.sort87i = list => { const k = sortK(); if (!k) return list; return list.slice().sort(k === 'nom' || k === 'type' ? (a, b) => byName(ITEMS[a[0]] || a[0], ITEMS[b[0]] || b[0]) : (a, b) => b[1] - a[1]); };
+  window.sort87o = list => (sortK() === 'nom' ? list.slice().sort((a, b) => byName(a[1].name, b[1].name)) : sortK() === 'prix' || sortK() === 'type' ? list.slice().sort((a, b) => (S.ores[b[0]] || 0) - (S.ores[a[0]] || 0)) : list);
+  window.sort87bar = () => `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><small><b>${__t('Trier :')}</b></small>${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div>`;
+  ACTS.c122sort = b => { save('sort', SORTS[b.dataset.k] != null ? b.dataset.k : ''); renderPanel(); };
+
+  /* ---------------- 90 : écran calme ---------------- */
+  const css = document.createElement('style'); css.id = 'c122_css';
+  css.textContent = 'body.calm90 #quests,body.calm90 #log,body.calm90 #banner,body.calm90 #chatChips,body.calm90 #clock{display:none!important}'
+    + 'body.calm90:not(.touch) #bMenu{display:block}'
+    + 'body.calm90:not(.touch) #menuBtns{display:none;position:absolute;right:0;top:50px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px;box-shadow:0 4px 0 var(--ink);z-index:40}'
+    + 'body.calm90:not(.touch).menuOpen #menuBtns{display:flex}'
+    + 'body.calm90:not(.touch) #quickBtns{display:none}body.calm90:not(.touch) #topBar{display:flex!important;justify-content:flex-end}'
+    + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
+    + '#tip92 b{color:#7a4cff}'
+    + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';
+  document.head.appendChild(css);
+  const calmApply = v => document.body.classList.toggle('calm90', !!v);
+  CMDS['/calme'] = rest => {
+    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !document.body.classList.contains('calm90');
+    save('calm', v ? 1 : 0); calmApply(v);
+    toast(v ? __t('🧘 Écran calme : seul l’essentiel reste (le reste est dans ☰ Menu). /calme pour revenir') : __t('Écran calme désactivé'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+
+  /* ---------------- 92 : astuces pendant les chargements ---------------- */
+  const TIPS = [
+    __t('Appuie sur <b>C</b> (ou ☰ Menu → Commandes) pour voir toutes les commandes du jeu.'),
+    __t('Le <b>tutoriel complet</b> (/tutocomplet) explique tout le jeu, chapitre par chapitre.'),
+    __t('Combine 2 armes de même niveau dans le Sac pour obtenir une arme plus forte.'),
+    __t('Les montures montent de niveau quand tu les utilises : plus elles sont fortes, plus elles vont vite.'),
+    __t('La nuit, des <b>monstres nocturnes</b> apparaissent : ils donnent 3 fois plus d’argent.'),
+    __t('Une étoile dorée sur la mini-carte cache un <b>mini-jeu</b>.'),
+    __t('Chaque jour, une île est en fête : regarde laquelle avec /fetedesiles.'),
+    __t('Tape /defis pour voir les <b>défis du jour</b> et gagner des récompenses.'),
+    __t('Appuie sur la touche <b>R</b> pour monter sur ta monture (bouton Monture sur téléphone).'),
+    __t('Range tes montures dans l’écurie en les faisant glisser d’une case à l’autre.'),
+    __t('Le Sac peut se trier par type, prix, nom ou dégâts.'),
+    __t('Les potions de vie se boivent avec la touche <b>H</b>.'),
+    __t('Va sur les 🔭 points de vue pour découvrir toute la carte d’une île d’un coup.'),
+    __t('Tu peux grimper aux arbres : approche-toi d’un arbre et appuie sur le bouton d’action.'),
+    __t('Ajoute des amis dans Multijoueur pour partager un coffre et vous prêter de l’argent.'),
+    __t('Dans Compte, tu peux changer la taille des boutons, activer l’écran calme ou économiser la batterie.'),
+    __t('Une attaque chargée (clic droit maintenu ou bouton 💥) fait beaucoup plus de dégâts.'),
+    __t('Le boss géant revient toutes les 2 heures : /boss te dit quand.'),
+    __t('Pêche avec la canne à pêche : certains poissons n’existent que dans un seul univers.'),
+    __t('Les habitants se souviennent de toi : parle-leur souvent pour devenir amis.'),
+    __t('Ton compte est sauvegardé en ligne : tu retrouves ta partie sur n’importe quel appareil.'),
+    __t('La nuit, une pluie d’étoiles filantes peut arriver : attrape une étoile pour faire un vœu.')
+  ];
+  let tipEl = null, tipShown = false;
+  function tipTick() {
+    const voy = document.getElementById('voy'), fade = document.getElementById('fade');
+    const on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
+    if (on === tipShown) return;
+    tipShown = on;
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'tip92'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
+    if (on) { tipEl.innerHTML = '💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)]; tipEl.style.display = 'block'; }
+    else tipEl.style.display = 'none';
+  }
+  setInterval(tipTick, 200);
+  CMDS['/astuce'] = () => toast('💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)].replace(/<[^>]+>/g, ''), '#c9bfff');
+
+  /* ---------------- 96 : taille des boutons ---------------- */
+  const bzApply = v => { v = Math.max(70, Math.min(150, +v || 100)); document.documentElement.style.setProperty('--bz96', v / 100); document.body.classList.toggle('bz96', v !== 100); try { if (typeof touchLayout === 'function') touchLayout(); } catch (e) { void e; } };
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'c122bz') return;
+    const v = +e.target.value; const o = document.getElementById('c122bzv'); if (o) o.textContent = v + ' %';
+    bzApply(v); save('bz', v);
+  });
+  CMDS['/boutons'] = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { save('bz', n); bzApply(n); toast(__tt`Taille des boutons : ${n} %`, '#c9bfff'); } else openPanel('account'); };
+
+  /* ---------------- 98 : économie de batterie ---------------- */
+  window.ECO98 = {on: false};
+  function ecoApply(v) {
+    window.ECO98.on = !!v;
+    try {
+      renderer.setPixelRatio(v ? 1 : Math.min(window.devicePixelRatio || 1, HQ() ? 2 : 1.25)); resize();
+      sun.castShadow = !v;
+    } catch (e) { void e; }
+  }
+  CMDS['/batterie'] = rest => {
+    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !window.ECO98.on;
+    save('eco', v ? 1 : 0); ecoApply(v);
+    toast(v ? __t('🔋 Économie de batterie : 30 images par seconde, image moins fine, pas d’ombres') : __t('🔋 Économie de batterie désactivée'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+  /* batterie faible (moins de 20 %, pas en charge) : on le propose une fois par partie */
+  let ecoAsked = false;
+  function ecoWatch() {
+    if (ecoAsked || window.ECO98.on || !navigator.getBattery) return;
+    navigator.getBattery().then(b => {
+      if (ecoAsked || window.ECO98.on) return;
+      if (b.level < 0.2 && !b.charging) { ecoAsked = true; toast(__t('🔋 Batterie faible : tape /batterie (ou Compte) pour l’économiser'), '#ffd84a'); }
+    }).catch(() => {});
+  }
+  setInterval(ecoWatch, 60000);
+
+  /* ---------------- section dans Compte ---------------- */
+  const accHtml = () => {
+    const bz = +get('bz', 100) || 100, calm = document.body.classList.contains('calm90'), eco = window.ECO98.on;
+    return `<div class="item" id="c122_acc"><b>🎛️ ${__t('Écran et boutons')}</b>`
+      + `<label class="row" style="gap:8px;align-items:center;margin-top:4px"><small>${__t('Taille des boutons')}</small><input type="range" id="c122bz" min="70" max="150" step="5" value="${bz}" style="flex:1"><b id="c122bzv">${bz} %</b></label>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">`
+      + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
+      + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
+      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
+  };
+  const rp0 = window.renderPanel;
+  window.renderPanel = function () {
+    const r = rp0.apply(this, arguments);
+    try {
+      if (panelOpen === 'account' && S) {
+        const body = document.getElementById('panelBody');
+        if (body && !document.getElementById('c122_acc')) { const ref = document.getElementById('b099_acc') || document.getElementById('confort_acc') || body.firstElementChild; if (ref) ref.insertAdjacentHTML('afterend', accHtml()); else body.insertAdjacentHTML('afterbegin', accHtml()); }
+      }
+    } catch (e) { void e; }
+    return r;
+  };
+
+  function applyAll() { calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
+  applyAll();
+  HOOK.start.push(() => { try { const c = C(); ['calm', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
+
+  ACT_INFO['/calme'] = ['jeux', '🧘 Écran calme', __t('Cache tout sauf l’essentiel. Réglage aussi dans Compte.')];
+  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
+  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
+  window.m122 = {TIPS, bzApply, ecoApply, calmApply};
+})();

@@ -165,6 +165,10 @@
         'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
         'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
         'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',
+        '<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.',
+        'Le <b>mode daltonien</b> (Compte) change maintenant <b>toutes les couleurs de l’écran</b>. Choisis Deutéranopie, Protanopie, Tritanopie ou Achromatopsie (noir et blanc bien contrasté), puis règle la <b>force</b> avec la barre.',
+        'Le <b>Sac</b> se trie au choix (en haut du Sac ou dans Compte) : aucun tri, par type, par prix, par nom ou par dégâts.',
+        'Pendant les voyages et les changements d’île, une <b>astuce</b> s’affiche en bas de l’écran. /astuce en montre une quand tu veux.',
         'Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : comment la brancher et à quoi sert chaque bouton, tout est dans le chapitre « Jouer à la manette » (et /manette).',
         'Toutes tes <b>statistiques</b> (temps de jeu, monstres, boss, argent gagné, distance…) : /stats.',
         'Le numéro de version et l’historique des nouveautés : /version.'

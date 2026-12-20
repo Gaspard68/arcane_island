@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eeb3c86607"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=f727252f7a"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -12797,16 +12797,17 @@ function renderPanel() {
     h += `<button class="btn" data-act="cmd" data-cmd="/activites" style="align-self:flex-start">🧭 ${__t('Toutes les activités')}</button>`;
     h += `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="cmd" data-cmd="/carte">🗺️ ${__t('Carte au trésor')} (${(S.tmap && S.tmap.pieces) || 0}/4${S.tmap && S.tmap.active ? ' · X !' : ''})</button><button class="btn alt" data-act="cmd" data-cmd="/alchimie">⚗️ ${__t('Alchimie')}</button></div>`;
     h += __tt`<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opensell">Vendre des armes</button><small>${canSell() ? __t('Marchand disponible ici.') : __t('La vente se fait à la forge d’une île principale ou à la Base.')}</small></div>`;
+    if (typeof window.sort87bar === 'function') h += window.sort87bar(); /* 2.212 : trier le sac */
     h += '<b>Armures</b>' + armorListHtml();
     h += __t('<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small>');
     const card = (id, i) => { const w = WEAPONS[id], en = S.enchants[id], inHand = i < HAND_MAX; return __tt`<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${inHand ? `<span class="badge" style="position:static;margin-right:4px">${i + 1}</span>` : ''}${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? __t('Tue tout en un coup') : wDmg(id) + __t(' dégâts')}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small>${inHand ? `<button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? __t('Tenue en main') : 'Tenir (touche ' + (i + 1) + ')'}</button>` : __tt`<small style="font-weight:700">Prendre en main à la place de :</small><div class="row" style="gap:4px;flex-wrap:wrap">${S.weapons.slice(0, HAND_MAX).map((hid, k) => `<button class="btn alt" data-act="tohand" data-i="${i}" data-h="${k}" title="Case ${k + 1} : ${esc(WEAPONS[hid].name)}" style="padding:2px 9px">${k + 1}</button>`).join('')}</div>`}${combineBtns(id)}</div>`; };
     h += __tt`<b>En main (${handCount()} / ${HAND_MAX})</b> <small>touches 1 à ${HAND_MAX}</small><div class="grid">` + S.weapons.slice(0, HAND_MAX).map((id, i) => card(id, i)).join('') + '</div>';
-    h += __tt`<b>Dans le sac (${bagCount()} / ${BAG_MAX})</b> <small>${bagCount() >= BAG_MAX ? __t('Sac plein : les nouvelles armes vont dans le coffre de la Base.') : __t('Choisis la case (1 à 5) où mettre l’arme : celle qui y était va dans le sac.')}</small><div class="grid">` + (bagCount() ? S.weapons.slice(HAND_MAX).map((id, j) => card(id, j + HAND_MAX)).join('') : __t('<small>Le sac est vide.</small>'));
+    h += __tt`<b>Dans le sac (${bagCount()} / ${BAG_MAX})</b> <small>${bagCount() >= BAG_MAX ? __t('Sac plein : les nouvelles armes vont dans le coffre de la Base.') : __t('Choisis la case (1 à 5) où mettre l’arme : celle qui y était va dans le sac.')}</small><div class="grid">` + (bagCount() ? (typeof window.sort87w === 'function' ? window.sort87w : x => x)(S.weapons.slice(HAND_MAX).map((id, j) => [id, j + HAND_MAX])).map(([id, i]) => card(id, i)).join('') : __t('<small>Le sac est vide.</small>'));
     h += __tt`</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${S.res.cristalmine ? ` · Cristal : <b>${fmt(S.res.cristalmine)}</b>` : ''}${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers et les cristaux de la mine, ou vente d’armes et de montures)</small>`;
     h += '</div><b>Minerais</b><div>';
-    h += Object.entries(ORES).map(([k, o]) => `${o.name} : <b>${S.ores[k] || 0}</b>`).join(' · ');
+    h += (typeof window.sort87o === 'function' ? window.sort87o : x => x)(Object.entries(ORES)).map(([k, o]) => `${o.name} : <b>${S.ores[k] || 0}</b>`).join(' · ');
     h += '</div><b>Objets</b><div>';
-    const inv = Object.entries(S.inv).filter(([, n]) => n > 0);
+    const inv = (typeof window.sort87i === 'function' ? window.sort87i : x => x)(Object.entries(S.inv).filter(([, n]) => n > 0)); /* 2.212 : tri au choix */
     h += inv.length ? inv.map(([k, n]) => `${ITEMS[k] || k} × <b>${n}</b>`).join(' · ') : __t('Vide');
     h += '</div>';
   } else if (panelOpen === 'minetp') {
@@ -15063,6 +15064,7 @@ function poseAttack(st, t, h, riding) {
 }
 function loop(now) {
   requestAnimationFrame(loop);
+  if (window.ECO98 && window.ECO98.on && !voyage && now - (loop.last || 0) < 31) return; /* 2.212 : économie de batterie, 30 images par seconde */
   let dt = Math.min(0.05, (now - (loop.last || now)) / 1000); loop.last = now;
   if (hitStop > 0) { hitStop -= dt; dt *= 0.12; }
   if (voyage) { voyTick(dt); renderer.render(vScene, vCam); return; }
@@ -21123,7 +21125,7 @@ function startGame(user, save) {
   /* =========================================================
      55. MODE DALTONIEN (Compte → Mode daltonien)
      ========================================================= */
-  const DALTO = {'': __t('Désactivé'), deut: __t('Deutéranopie (vert)'), prot: 'Protanopie (rouge)', trit: 'Tritanopie (bleu)'};
+  const DALTO = {'': __t('Désactivé'), deut: __t('Deutéranopie (vert)'), prot: 'Protanopie (rouge)', trit: 'Tritanopie (bleu)', achro: 'Achromatopsie (aucune couleur)'}; /* 2.212 : 4e réglage */
   const SIM = {
     prot: [[0.567, 0.433, 0], [0.558, 0.442, 0], [0, 0.242, 0.758]],
     deut: [[0.625, 0.375, 0], [0.7, 0.3, 0], [0, 0.3, 0.7]],
@@ -21131,16 +21133,20 @@ function startGame(user, save) {
   };
   /* « daltonisation » : les différences de couleurs invisibles sont renvoyées vers des couleurs visibles */
   function daltoMatrix(kind) {
+    /* 2.212 : achromatopsie = noir et blanc bien contrasté ; force réglable (S.confort.daltoI, 30 à 100 %) */
+    if (kind === 'achro') { const L = [0.299, 0.587, 0.114]; return [L, L, L].map(r => r.concat([0, 0]).join(' ')).join(' ') + ' 0 0 0 1 0'; }
     const s = SIM[kind], sh = kind === 'trit' ? [[1, 0, 0.7], [0, 1, 0.7], [0, 0, 0]] : [[0, 0, 0], [0.7, 1, 0], [0.7, 0, 1]], M = [];
     for (let i = 0; i < 3; i++) {
       M.push([]);
       for (let j = 0; j < 3; j++) { let v = i === j ? 1 : 0; for (let k = 0; k < 3; k++) v += sh[i][k] * ((k === j ? 1 : 0) - s[k][j]); M[i].push(+v.toFixed(4)); }
     }
-    return M.map(r => r.concat([0, 0]).join(' ')).join(' ') + ' 0 0 0 1 0';
+    const k = daltoK();
+    return M.map((r, i) => r.map((v, j) => +((i === j ? 1 : 0) + k * (v - (i === j ? 1 : 0))).toFixed(4)).concat([0, 0]).join(' ')).join(' ') + ' 0 0 0 1 0';
   }
   const DALTO_SEL = ['#c', '#mini', '#hpBar', '#mpBar', '#xpBar', '#bossBar', '#hotbar', '#panel', '#bigMap'];
+  function daltoK() { const v = +lsGet('confort_daltoI', '100'); return Math.max(0.3, Math.min(1, (isFinite(v) ? v : 100) / 100)); }
   function daltoApply(kind) {
-    if (!SIM[kind]) kind = '';
+    if (!SIM[kind] && kind !== 'achro') kind = '';
     let svg = document.getElementById('confort_dsvg');
     if (kind && !svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'confort_dsvg';
@@ -21149,21 +21155,30 @@ function startGame(user, save) {
       document.body.appendChild(svg);
     }
     if (kind) { const m = document.getElementById('confort_dmat'); if (m) m.setAttribute('values', daltoMatrix(kind)); }
-    DALTO_SEL.forEach(sel => { const el = document.querySelector(sel); if (el) el.style.filter = kind ? 'url(#confort_dfilt) contrast(1.08)' : ''; });
+    /* 2.212 : tout l’écran (monde, boutons, fenêtres, textes, icônes) au lieu de quelques morceaux */
+    DALTO_SEL.forEach(sel => { const el = document.querySelector(sel); if (el) el.style.filter = ''; });
+    document.documentElement.style.filter = kind ? `url(#confort_dfilt) contrast(${kind === 'achro' ? 1.25 : 1.08})` : '';
     document.documentElement.classList.toggle('confort_dalto', !!kind);
   }
   daltoApply(lsGet('confort_dalto', ''));
   ACTS.confort_dalto = b => {
-    const k = SIM[b.dataset.k] ? b.dataset.k : '';
+    const k = SIM[b.dataset.k] || b.dataset.k === 'achro' ? b.dataset.k : '';
     C().dalto = k; persist(); lsSet('confort_dalto', k); daltoApply(k);
     toast(k ? `👁️ Mode daltonien : ${DALTO[k]}` : __t('Mode daltonien désactivé'), '#c9bfff'); renderPanel();
   };
   CMDS['/daltonien'] = () => openPanel('account');
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'confort_daltoI') return;
+    lsSet('confort_daltoI', e.target.value); if (S) { C().daltoI = +e.target.value; persist(); }
+    const v = document.getElementById('confort_daltoIv'); if (v) v.textContent = e.target.value + ' %';
+    daltoApply((S && S.confort && S.confort.dalto) || lsGet('confort_dalto', ''));
+  });
   /* section ajoutée dans la fenêtre Compte, juste après la langue */
   const accountHtml = () => {
     const cur = (S && S.confort && S.confort.dalto) || '';
-    return __tt`<div class="item" id="confort_acc"><b>👁️ Mode daltonien</b><small>Change les couleurs du jeu (monde, carte, barres de vie, raretés) pour mieux les distinguer.</small>`
+    return __tt`<div class="item" id="confort_acc"><b>👁️ Mode daltonien</b><small>Change toutes les couleurs de l’écran (monde, boutons, fenêtres, carte, barres de vie, raretés) pour mieux les distinguer. Tu peux régler la force.</small>`
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${Object.entries(DALTO).map(([k, nm]) => `<button class="btn ${cur === k ? 'green' : 'alt'}" data-act="confort_dalto" data-k="${k}" aria-pressed="${cur === k}">${nm}</button>`).join('')}</div>`
+      + (cur && cur !== 'achro' ? `<label class="row" style="gap:8px;align-items:center;margin-top:6px"><small>${__t('Force')}</small><input type="range" id="confort_daltoI" min="30" max="100" step="5" value="${Math.round(daltoK() * 100)}" style="flex:1"><b id="confort_daltoIv">${Math.round(daltoK() * 100)} %</b></label>` : '')
       + __tt`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn alt" data-act="cmd" data-cmd="/touches">⌨️ Touches</button><button class="btn alt" data-act="cmd" data-cmd="/alertes">🔔 Alertes</button><button class="btn alt" data-act="cmd" data-cmd="/garderobe">👗 Garde-robe</button><button class="btn alt" data-act="cmd" data-cmd="/nouveautes">📰 Nouveautés</button></div></div>`;
   };
   const renderPanel0 = window.renderPanel;
@@ -21319,7 +21334,7 @@ function startGame(user, save) {
 
   /* ---------- crochets du jeu ---------- */
   HOOK.start.push(() => {
-    try { const c = C(); const d = c.dalto != null ? c.dalto : lsGet('confort_dalto', ''); lsSet('confort_dalto', d || ''); daltoApply(d); } catch (e) { void e; }
+    try { const c = C(); if (c.daltoI) lsSet('confort_daltoI', String(c.daltoI)); const d = c.dalto != null ? c.dalto : lsGet('confort_dalto', ''); lsSet('confort_dalto', d || ''); daltoApply(d); } catch (e) { void e; }
     newsCheck();
   });
   HOOK.tick.push(dt => {
@@ -42812,6 +42827,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.'),
         __t('Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.'),
         __t('Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).'),
+        __t('<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.'),
+        __t('Le <b>mode daltonien</b> (Compte) change maintenant <b>toutes les couleurs de l’écran</b>. Choisis Deutéranopie, Protanopie, Tritanopie ou Achromatopsie (noir et blanc bien contrasté), puis règle la <b>force</b> avec la barre.'),
+        __t('Le <b>Sac</b> se trie au choix (en haut du Sac ou dans Compte) : aucun tri, par type, par prix, par nom ou par dégâts.'),
+        __t('Pendant les voyages et les changements d’île, une <b>astuce</b> s’affiche en bas de l’écran. /astuce en montre une quand tu veux.'),
         __t('Tu peux jouer à la <b>manette</b> (Xbox, PlayStation) sur ordinateur : comment la brancher et à quoi sert chaque bouton, tout est dans le chapitre « Jouer à la manette » (et /manette).'),
         __t('Toutes tes <b>statistiques</b> (temps de jeu, monstres, boss, argent gagné, distance…) : /stats.'),
         __t('Le numéro de version et l’historique des nouveautés : /version.')
@@ -44872,6 +44891,167 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   });
   if (typeof ACTIVITIES !== 'undefined') ACTIVITIES.push([__t('🎉 Fête des îles'), '/fetedesiles']);
   window.m121 = {V, feteUni, carnaval, mardiGras, easter, nyState, startShower};
+})();
+
+</script>
+<script id="mod-z122-confort-plus">
+/* 2.212 : confort
+   87 : trier le sac (au choix : type, prix, nom, dégâts) ;
+   90 : mode « écran calme » (/calme) : cache tout sauf l'essentiel ;
+   92 : écran de chargement (voyages, changements d'île) avec des astuces ;
+   96 : taille des boutons réglable (/boutons) ;
+   98 : mode économie de batterie (/batterie) : 30 images par seconde, image moins fine, pas d'ombres. */
+(() => {
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { void e; } };
+  SAVE_MAPS.push('c122');
+  const C = () => { if (!S.c122 || typeof S.c122 !== 'object' || Array.isArray(S.c122)) S.c122 = {}; return S.c122; };
+  const save = (k, v) => { lsSet('c122_' + k, String(v)); if (S) { C()[k] = v; persist(); } };
+  const get = (k, d) => (S && S.c122 && S.c122[k] != null ? S.c122[k] : lsGet('c122_' + k, d));
+
+  /* ---------------- 87 : trier le sac ---------------- */
+  const SORTS = {'': __t('Aucun'), type: __t('Type'), prix: __t('Prix'), nom: __t('Nom'), degats: __t('Dégâts')};
+  const sortK = () => { const k = get('sort', ''); return SORTS[k] != null ? k : ''; };
+  const byName = (a, b) => String(a).localeCompare(String(b), 'fr', {sensitivity: 'base'});
+  window.sort87w = list => {
+    const k = sortK(); if (!k) return list;
+    const W_ = id => WEAPONS[id] || {};
+    const f = {
+      type: (a, b) => byName(W_(a[0]).type + W_(a[0]).icon, W_(b[0]).type + W_(b[0]).icon) || byName(W_(a[0]).name, W_(b[0]).name),
+      prix: (a, b) => (W_(b[0]).price || 0) - (W_(a[0]).price || 0),
+      nom: (a, b) => byName(W_(a[0]).name, W_(b[0]).name),
+      degats: (a, b) => (W_(b[0]).dmg || 0) - (W_(a[0]).dmg || 0)
+    }[k];
+    return list.slice().sort(f);
+  };
+  window.sort87i = list => { const k = sortK(); if (!k) return list; return list.slice().sort(k === 'nom' || k === 'type' ? (a, b) => byName(ITEMS[a[0]] || a[0], ITEMS[b[0]] || b[0]) : (a, b) => b[1] - a[1]); };
+  window.sort87o = list => (sortK() === 'nom' ? list.slice().sort((a, b) => byName(a[1].name, b[1].name)) : sortK() === 'prix' || sortK() === 'type' ? list.slice().sort((a, b) => (S.ores[b[0]] || 0) - (S.ores[a[0]] || 0)) : list);
+  window.sort87bar = () => `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><small><b>${__t('Trier :')}</b></small>${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div>`;
+  ACTS.c122sort = b => { save('sort', SORTS[b.dataset.k] != null ? b.dataset.k : ''); renderPanel(); };
+
+  /* ---------------- 90 : écran calme ---------------- */
+  const css = document.createElement('style'); css.id = 'c122_css';
+  css.textContent = 'body.calm90 #quests,body.calm90 #log,body.calm90 #banner,body.calm90 #chatChips,body.calm90 #clock{display:none!important}'
+    + 'body.calm90:not(.touch) #bMenu{display:block}'
+    + 'body.calm90:not(.touch) #menuBtns{display:none;position:absolute;right:0;top:50px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px;box-shadow:0 4px 0 var(--ink);z-index:40}'
+    + 'body.calm90:not(.touch).menuOpen #menuBtns{display:flex}'
+    + 'body.calm90:not(.touch) #quickBtns{display:none}body.calm90:not(.touch) #topBar{display:flex!important;justify-content:flex-end}'
+    + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
+    + '#tip92 b{color:#7a4cff}'
+    + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';
+  document.head.appendChild(css);
+  const calmApply = v => document.body.classList.toggle('calm90', !!v);
+  CMDS['/calme'] = rest => {
+    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !document.body.classList.contains('calm90');
+    save('calm', v ? 1 : 0); calmApply(v);
+    toast(v ? __t('🧘 Écran calme : seul l’essentiel reste (le reste est dans ☰ Menu). /calme pour revenir') : __t('Écran calme désactivé'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+
+  /* ---------------- 92 : astuces pendant les chargements ---------------- */
+  const TIPS = [
+    __t('Appuie sur <b>C</b> (ou ☰ Menu → Commandes) pour voir toutes les commandes du jeu.'),
+    __t('Le <b>tutoriel complet</b> (/tutocomplet) explique tout le jeu, chapitre par chapitre.'),
+    __t('Combine 2 armes de même niveau dans le Sac pour obtenir une arme plus forte.'),
+    __t('Les montures montent de niveau quand tu les utilises : plus elles sont fortes, plus elles vont vite.'),
+    __t('La nuit, des <b>monstres nocturnes</b> apparaissent : ils donnent 3 fois plus d’argent.'),
+    __t('Une étoile dorée sur la mini-carte cache un <b>mini-jeu</b>.'),
+    __t('Chaque jour, une île est en fête : regarde laquelle avec /fetedesiles.'),
+    __t('Tape /defis pour voir les <b>défis du jour</b> et gagner des récompenses.'),
+    __t('Appuie sur la touche <b>R</b> pour monter sur ta monture (bouton Monture sur téléphone).'),
+    __t('Range tes montures dans l’écurie en les faisant glisser d’une case à l’autre.'),
+    __t('Le Sac peut se trier par type, prix, nom ou dégâts.'),
+    __t('Les potions de vie se boivent avec la touche <b>H</b>.'),
+    __t('Va sur les 🔭 points de vue pour découvrir toute la carte d’une île d’un coup.'),
+    __t('Tu peux grimper aux arbres : approche-toi d’un arbre et appuie sur le bouton d’action.'),
+    __t('Ajoute des amis dans Multijoueur pour partager un coffre et vous prêter de l’argent.'),
+    __t('Dans Compte, tu peux changer la taille des boutons, activer l’écran calme ou économiser la batterie.'),
+    __t('Une attaque chargée (clic droit maintenu ou bouton 💥) fait beaucoup plus de dégâts.'),
+    __t('Le boss géant revient toutes les 2 heures : /boss te dit quand.'),
+    __t('Pêche avec la canne à pêche : certains poissons n’existent que dans un seul univers.'),
+    __t('Les habitants se souviennent de toi : parle-leur souvent pour devenir amis.'),
+    __t('Ton compte est sauvegardé en ligne : tu retrouves ta partie sur n’importe quel appareil.'),
+    __t('La nuit, une pluie d’étoiles filantes peut arriver : attrape une étoile pour faire un vœu.')
+  ];
+  let tipEl = null, tipShown = false;
+  function tipTick() {
+    const voy = document.getElementById('voy'), fade = document.getElementById('fade');
+    const on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
+    if (on === tipShown) return;
+    tipShown = on;
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'tip92'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
+    if (on) { tipEl.innerHTML = '💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)]; tipEl.style.display = 'block'; }
+    else tipEl.style.display = 'none';
+  }
+  setInterval(tipTick, 200);
+  CMDS['/astuce'] = () => toast('💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)].replace(/<[^>]+>/g, ''), '#c9bfff');
+
+  /* ---------------- 96 : taille des boutons ---------------- */
+  const bzApply = v => { v = Math.max(70, Math.min(150, +v || 100)); document.documentElement.style.setProperty('--bz96', v / 100); document.body.classList.toggle('bz96', v !== 100); try { if (typeof touchLayout === 'function') touchLayout(); } catch (e) { void e; } };
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'c122bz') return;
+    const v = +e.target.value; const o = document.getElementById('c122bzv'); if (o) o.textContent = v + ' %';
+    bzApply(v); save('bz', v);
+  });
+  CMDS['/boutons'] = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { save('bz', n); bzApply(n); toast(__tt`Taille des boutons : ${n} %`, '#c9bfff'); } else openPanel('account'); };
+
+  /* ---------------- 98 : économie de batterie ---------------- */
+  window.ECO98 = {on: false};
+  function ecoApply(v) {
+    window.ECO98.on = !!v;
+    try {
+      renderer.setPixelRatio(v ? 1 : Math.min(window.devicePixelRatio || 1, HQ() ? 2 : 1.25)); resize();
+      sun.castShadow = !v;
+    } catch (e) { void e; }
+  }
+  CMDS['/batterie'] = rest => {
+    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !window.ECO98.on;
+    save('eco', v ? 1 : 0); ecoApply(v);
+    toast(v ? __t('🔋 Économie de batterie : 30 images par seconde, image moins fine, pas d’ombres') : __t('🔋 Économie de batterie désactivée'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+  /* batterie faible (moins de 20 %, pas en charge) : on le propose une fois par partie */
+  let ecoAsked = false;
+  function ecoWatch() {
+    if (ecoAsked || window.ECO98.on || !navigator.getBattery) return;
+    navigator.getBattery().then(b => {
+      if (ecoAsked || window.ECO98.on) return;
+      if (b.level < 0.2 && !b.charging) { ecoAsked = true; toast(__t('🔋 Batterie faible : tape /batterie (ou Compte) pour l’économiser'), '#ffd84a'); }
+    }).catch(() => {});
+  }
+  setInterval(ecoWatch, 60000);
+
+  /* ---------------- section dans Compte ---------------- */
+  const accHtml = () => {
+    const bz = +get('bz', 100) || 100, calm = document.body.classList.contains('calm90'), eco = window.ECO98.on;
+    return `<div class="item" id="c122_acc"><b>🎛️ ${__t('Écran et boutons')}</b>`
+      + `<label class="row" style="gap:8px;align-items:center;margin-top:4px"><small>${__t('Taille des boutons')}</small><input type="range" id="c122bz" min="70" max="150" step="5" value="${bz}" style="flex:1"><b id="c122bzv">${bz} %</b></label>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">`
+      + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
+      + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
+      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
+  };
+  const rp0 = window.renderPanel;
+  window.renderPanel = function () {
+    const r = rp0.apply(this, arguments);
+    try {
+      if (panelOpen === 'account' && S) {
+        const body = document.getElementById('panelBody');
+        if (body && !document.getElementById('c122_acc')) { const ref = document.getElementById('b099_acc') || document.getElementById('confort_acc') || body.firstElementChild; if (ref) ref.insertAdjacentHTML('afterend', accHtml()); else body.insertAdjacentHTML('afterbegin', accHtml()); }
+      }
+    } catch (e) { void e; }
+    return r;
+  };
+
+  function applyAll() { calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
+  applyAll();
+  HOOK.start.push(() => { try { const c = C(); ['calm', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
+
+  ACT_INFO['/calme'] = ['jeux', __t('🧘 Écran calme'), __t('Cache tout sauf l’essentiel. Réglage aussi dans Compte.')];
+  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
+  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
+  window.m122 = {TIPS, bzApply, ecoApply, calmApply};
 })();
 
 </script>
