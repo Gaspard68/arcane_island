@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.207.0](https://github.com/Gaspard68/arcane_island/compare/v2.206.0...v2.207.0) (2026-12-20)
+
+### Nouveautés
+
+* combat : coup chargé (clic droit ou bouton 💥), chiffres de dégâts en couleur, boucliers (/boucliers) et arène PvP en 2 contre 2 ([28e4cc5](https://github.com/Gaspard68/arcane_island/commit/28e4cc5fd226e7bb68cad01e3ba48a37c731d568))
+
+### Technique
+
+* traduction anglaise de la note de version ([948c6fd](https://github.com/Gaspard68/arcane_island/commit/948c6fd45d96f540ff3ac61a1cd92a6c0ac6d6b2))
+
 ## [2.206.0](https://github.com/Gaspard68/arcane_island/compare/v2.205.3...v2.206.0) (2026-12-20)
 
 ### Nouveautés
