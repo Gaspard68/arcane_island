@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.228.1](https://github.com/Gaspard68/arcane_island/compare/v2.228.0...v2.228.1) (2026-12-20)
+
+### Corrections
+
+* fautes d’orthographe corrigées (on dit « le mana », « ton mana ») ([58ceeeb](https://github.com/Gaspard68/arcane_island/commit/58ceeebc6ee23fb89b2bdc0def81acc5b4ace564))
+
+### Technique
+
+* traduction anglaise de la note de version ([0c1e611](https://github.com/Gaspard68/arcane_island/commit/0c1e611d68bfd6d4842340b07c1155412c31eff0))
+* version du fichier de traduction anglaise ([f122f2a](https://github.com/Gaspard68/arcane_island/commit/f122f2a3167fbffb9f4e944cb579606e2602fbe7))
+
 ## [2.228.0](https://github.com/Gaspard68/arcane_island/compare/v2.227.0...v2.228.0) (2026-12-20)
 
 ### Nouveautés
