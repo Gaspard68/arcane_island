@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.213.0](https://github.com/Gaspard68/arcane_island/compare/v2.212.0...v2.213.0) (2026-12-20)
+
+### Nouveautés
+
+* téléphone : place des boutons (fenêtre d’essai pour les faire glisser, enregistrer ou non, affichage de base, gardée sur le compte), mode une main à droite ou à gauche, le jeu comme une appli sur l’écran d’accueil avec un écran d’attente sans réseau qui montre des images de ta partie ([79131a9](https://github.com/Gaspard68/arcane_island/commit/79131a9eb8ecddf7cdb50b99b338e22541e8a4ab))
+
+### Technique
+
+* traduction anglaise de la note de version ([ba128af](https://github.com/Gaspard68/arcane_island/commit/ba128af7f45f0738c98193ac1ce61dd461781869))
+
 ## [2.212.0](https://github.com/Gaspard68/arcane_island/compare/v2.211.0...v2.212.0) (2026-12-20)
 
 ### Nouveautés
