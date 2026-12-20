@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.228.2](https://github.com/Gaspard68/arcane_island/compare/v2.228.1...v2.228.2) (2026-12-20)
+
+### Corrections
+
+* meubles de la maison entiers et bien placés, structures des îles adaptées à leur monde ([f3d79fe](https://github.com/Gaspard68/arcane_island/commit/f3d79fe08bd82d741a778ff77712c9588dc6bcdd))
+
+### Technique
+
+* traduction anglaise de la note de version ([a3b0f4e](https://github.com/Gaspard68/arcane_island/commit/a3b0f4e25a107e07160ffefca41881aeebeea4b4))
+* version du fichier de traduction anglaise ([11a6833](https://github.com/Gaspard68/arcane_island/commit/11a683391bbf3d370c57773e39df8b5aa4b4d55b))
+
 ## [2.228.1](https://github.com/Gaspard68/arcane_island/compare/v2.228.0...v2.228.1) (2026-12-20)
 
 ### Corrections
