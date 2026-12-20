@@ -1,5 +1,5 @@
 /* Brouillon 66 : Feu de camp (/feudecamp) — un feu de camp sur l’Île de départ, avec des bûches pour s’asseoir ensemble.
-   Assis près du feu : tu reprends vite ta vie et ta mana, et après 30 s tu es « bien reposé » (+5 % d’XP pendant 10 min,
+   Assis près du feu : tu reprends vite ta vie et ton mana, et après 30 s tu es « bien reposé » (+5 % d’XP pendant 10 min,
    +2 % de plus par autre joueur assis avec toi, jusqu’à +15 %). Pas de serveur : les autres joueurs assis se voient grâce à l’emote « sit ». */
 (() => {
   'use strict';
@@ -79,7 +79,7 @@
     title: () => '🔥 Feu de camp',
     html: () => {
       const s = st(), left = Math.max(0, s.until - srvNow());
-      let h = item('Comment ça marche ?', 'Sur l’Île de départ, assieds-toi sur une bûche près du feu (touche E). Tu reprends vite ta vie et ta mana. Après 30 secondes : « bien reposé », +5 % d’XP pendant 10 minutes. Avec d’autres joueurs assis, le repos va plus vite et le bonus monte (jusqu’à +15 %).');
+      let h = item('Comment ça marche ?', 'Sur l’Île de départ, assieds-toi sur une bûche près du feu (touche E). Tu reprends vite ta vie et ton mana. Après 30 secondes : « bien reposé », +5 % d’XP pendant 10 minutes. Avec d’autres joueurs assis, le repos va plus vite et le bonus monte (jusqu’à +15 %).');
       h += item(left ? `😌 Bien reposé : +${s.pct} % d’XP` : '😴 Pas encore reposé', left ? `Encore ${Math.ceil(left / 60000)} min.` : 'Va t’asseoir près du feu !');
       if (sittingHere()) h += item('🔥 Tu es assis près du feu', `${others()} autre(s) joueur(s) assis avec toi.`);
       return h + `<div class="row">${btn('b066_go', '🔥 Aller au feu de camp', '', 'green')}</div>`;
@@ -94,7 +94,7 @@
   };
 
   ACT_INFO['/feudecamp'] = ['aventure', '🔥 Feu de camp', 'Assieds-toi près du feu de l’Île de départ : tu te reposes vite et gagnes un bonus d’XP, encore plus avec d’autres joueurs.'];
-  HELP_EXTRA.push('<div class="item"><b>🔥 Feu de camp</b><small>Sur l’Île de départ, un feu de camp entouré de bûches. Assieds-toi (touche E) : ta vie et ta mana remontent vite. Reste 30 secondes pour être « bien reposé » (+5 % d’XP pendant 10 minutes, jusqu’à +15 % si d’autres joueurs sont assis avec toi).</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🔥 Feu de camp</b><small>Sur l’Île de départ, un feu de camp entouré de bûches. Assieds-toi (touche E) : ta vie et ton mana remontent vite. Reste 30 secondes pour être « bien reposé » (+5 % d’XP pendant 10 minutes, jusqu’à +15 % si d’autres joueurs sont assis avec toi).</small></div>');
   AIDE_EXTRA.push('🔥 Feu de camp (/feudecamp) : assieds-toi près du feu de l’Île de départ, repos et bonus d’XP partagé');
   ACTIVITIES.push(['🔥 Feu de camp', '/feudecamp']);
   CMD_EXTRA.push(['Feu de camp', '/feudecamp', false], ['Test : bonus du feu de camp', '/feudecamptest', true]);

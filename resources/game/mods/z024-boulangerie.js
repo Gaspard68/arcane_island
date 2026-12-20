@@ -86,7 +86,7 @@
 
   ACT_INFO['/boulangerie'] = ['argent', '🥖 Boulangerie', 'Dans ton four à pain, cuis du pain, des croissants et des tartes avec de la farine, les œufs et le lait de ta ferme et tes récoltes. Mange-les pour te soigner !'];
   ACTIVITIES.push(['🥖 Boulangerie', '/boulangerie']);
-  HELP_EXTRA.push(item('🥖 Boulangerie', 'Achète de la farine, ajoute des œufs, du lait (ferme) et des fraises ou une citrouille (potager), puis mets au four quelques minutes. Pain : +25 % de vie, croissant : +45 %, tarte aux fraises : +70 %, tarte à la citrouille : toute ta vie et ta mana ! (/boulangerie)'));
+  HELP_EXTRA.push(item('🥖 Boulangerie', 'Achète de la farine, ajoute des œufs, du lait (ferme) et des fraises ou une citrouille (potager), puis mets au four quelques minutes. Pain : +25 % de vie, croissant : +45 %, tarte aux fraises : +70 %, tarte à la citrouille : toute ta vie et ton mana ! (/boulangerie)'));
   AIDE_EXTRA.push('🥖 Boulangerie (/boulangerie) : cuis du pain et des tartes qui soignent');
   CMD_EXTRA.push(['Boulangerie', '/boulangerie', false], ['Boulangerie : ingrédients + four fini', '/boulangerieok', true]);
   GIFT_KINDS.b024 = {label: '🥖 Pains et tartes', max: 100, list: () => Object.entries(BREAD).map(([k, R2]) => [k, R2.ico + ' ' + R2.name]), name: k => BREAD[k] ? BREAD[k].name : k, give: (k, n) => { if (!BREAD[k]) return; const B2 = BK(); B2.stock[k] = (+B2.stock[k] || 0) + n; }};

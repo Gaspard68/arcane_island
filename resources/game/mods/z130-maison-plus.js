@@ -2,7 +2,7 @@
    - les pièces de ta maison (salon, cuisine, chambre…) sont 1,5 fois plus grandes : quand une pièce se charge, les murs et le sol
      s'allongent et les meubles s'écartent (ils gardent leur taille) ;
    - chaque étape construite au chantier donne un bonus pour toujours (vie, mana, expérience, argent, vitesse) ;
-   - chez toi, tu te reposes : la vie et la mana remontent vite. */
+   - chez toi, tu te reposes : la vie et le mana remontent vite. */
 (() => {
   'use strict';
 
@@ -73,7 +73,7 @@
     const tot = [['hp', 'vie max'], ['mana', 'mana max'], ['xp', 'expérience'], ['gold', 'argent'], ['speed', 'vitesse']].filter(([k]) => sum(k) > 0).map(([k, n]) => `+${Math.round(sum(k) * 100)} % ${__t(n)}`);
     return `<div class="item" style="background:#eefaf2;border-width:3px"><b>🏠 ${__t('Bonus de ta maison')} (${L.length} / ${Object.keys(BONUS).length})</b>`
       + `<small>${tot.length ? tot.join(' · ') : __t('Construis la première étape pour gagner ton premier bonus.')}</small>`
-      + `<small>${__t('Chaque étape construite donne un bonus pour toujours, partout dans le jeu. Chez toi, tu te reposes : ta vie et ta mana remontent vite (plus vite avec la cheminée).')}</small></div>`;
+      + `<small>${__t('Chaque étape construite donne un bonus pour toujours, partout dans le jeu. Chez toi, tu te reposes : ta vie et ton mana remontent vite (plus vite avec la cheminée).')}</small></div>`;
   }
   const rp0 = window.renderPanel;
   window.renderPanel = function () {
@@ -92,5 +92,5 @@
   });
 
   window.h130 = {sum, built, K};
-  HELP_EXTRA.push(`<div class="item"><b>🏠 ${__t('Bonus de la maison')}</b><small>${__t('Chaque étape construite au chantier de la Base donne un bonus pour toujours : fondations et murs +5 % de vie max chacun, toit et porte +10 % de mana max chacun, cheminée +10 % d’expérience, étage +10 % d’argent, balcon +5 % de vitesse, jardin +10 % d’expérience et d’argent. Chez toi, ta vie et ta mana remontent vite (plus vite avec la cheminée). Les pièces sont grandes : place pour tous tes meubles.')}</small></div>`);
+  HELP_EXTRA.push(`<div class="item"><b>🏠 ${__t('Bonus de la maison')}</b><small>${__t('Chaque étape construite au chantier de la Base donne un bonus pour toujours : fondations et murs +5 % de vie max chacun, toit et porte +10 % de mana max chacun, cheminée +10 % d’expérience, étage +10 % d’argent, balcon +5 % de vitesse, jardin +10 % d’expérience et d’argent. Chez toi, ta vie et ton mana remontent vite (plus vite avec la cheminée). Les pièces sont grandes : place pour tous tes meubles.')}</small></div>`);
 })();
