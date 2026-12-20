@@ -1,11 +1,11 @@
 /* ===== Module 129 : 🔔 Centre des notifications (Menu → 🔔 Notifications, ou /notifs) =====
    Toutes les notifications reçues dans le jeu ces dernières 24 heures (demandes d'amis, invitations, courrier, annonces du jeu et des admins,
    prêts, duels, guilde, messages des admins…), avec un bouton pour y répondre. En haut : ce qui attend une réponse tout de suite
-   (demandes d'amis à accepter, prêts à accepter, invitations). Gardé sur cet appareil, pour chaque compte. */
+   (demandes d'amis à accepter, prêts à accepter, invitations). Gardé dans la partie : le même sur tous ses appareils. */
 (() => {
   'use strict';
 
-  const DAY = 864e5, MAX = 200;
+  const DAY = 864e5, MAX = 120;
   const $id = id => document.getElementById(id);
   const key = () => 'arcane_notifs_' + (typeof account !== 'undefined' && account ? account : 'invite');
   const ST = {list: null, seen: 0, live: null, busy: false};
@@ -21,8 +21,17 @@
     duel: ['⚔️', 'Duel', '/duel'],
     guilde: ['🏳️', 'Guilde', '/guilde'],
     evenement: ['🎉', 'Événement', '/evenements'],
-    cadeau: ['🎁', 'Cadeau', '/courrier']
+    cadeau: ['🎁', 'Cadeau', '/courrier'],
+    rappel: ['⏰', 'À récupérer', '']
   };
+  /* 2.226 : « Ouvrir » mène à la page où l'on récupère la chose : la commande écrite dans le message (/calendrier, /prets, /incubateur…),
+     sinon Multijoueur ou une fenêtre citée (« Menu → Compagnons »), sinon la page de cette sorte de notification */
+  const MENU_GO = [[/Multijoueur|Multiplayer/i, 'mp'], [/Compagnons|Companions/i, 'panel:pets'], [/Écurie|Stable/i, 'panel:stable'], [/Sac\b|Bag\b/i, 'panel:bag']];
+  function goOf(n) {
+    for (const m of String(n.txt).matchAll(/\/[a-zà-ÿ0-9_]+/gi)) { const c = m[0].toLowerCase(); if (CMDS[c]) return c; }
+    for (const [re, g] of MENU_GO) if (re.test(n.txt)) return g;
+    return (CATS[n.cat] || [])[2] || '';
+  }
   /* reconnaître une notification dans les messages qui s'affichent (en français ou en anglais) */
   const RULES = [
     [/envoyée? à|envoyé !|sent to|Tu as prêté|You lent|Défi envoyé|Challenge sent|déposés|retirés|posé sur|Acheté|deposited|withdrawn|placed on|Bought/i, null],
@@ -33,27 +42,38 @@
     [/un admin|an admin/i, 'admin'],
     [/courriers? non lus?|unread mail|ton courrier|your mail/i, 'courrier'],
     [/cadeau|gift/i, 'cadeau'],
+    [/t’attend|waiting for you|prêt à éclore|ready to hatch|à récupérer|to collect/i, 'rappel'],
     [/guilde|guild/i, 'guilde'],
     [/événement|\bevents?\b/i, 'evenement']
   ];
   const classify = t => { for (const [re, c] of RULES) if (re.test(t)) return c; return null; };
 
+  /* 2.226 : la liste est rangée dans la partie (S.ncl), donc envoyée au serveur : on la retrouve sur tous ses appareils.
+     Avant le début de la partie, les notifications attendent ici, puis elles y sont ajoutées. */
+  const WAIT = {list: [], seen: 0};
   function load() {
-    if (ST.list && ST.k === key()) return ST.list;
-    ST.k = key();
-    let d = {}; try { d = JSON.parse(localStorage.getItem(ST.k) || '{}'); } catch (e) { void e; }
-    ST.list = Array.isArray(d.list) ? d.list : []; ST.seen = +d.seen || 0;
+    if (typeof S === 'undefined' || !S) { ST.list = WAIT.list; ST.seen = WAIT.seen; return ST.list; }
+    if (!S.ncl || !Array.isArray(S.ncl.list)) {
+      S.ncl = {list: [], seen: 0};
+      try { const old = JSON.parse(localStorage.getItem(key()) || '{}'); if (Array.isArray(old.list)) { S.ncl.list = old.list; S.ncl.seen = +old.seen || 0; } localStorage.removeItem(key()); } catch (e) { void e; } // l'ancienne liste de cet appareil
+    }
+    if (WAIT.list.length) { WAIT.list.forEach(n => { if (!S.ncl.list.some(o => o.txt === n.txt && Math.abs(o.t - n.t) < 60000)) S.ncl.list.push(n); }); S.ncl.list.sort((a, b) => a.t - b.t); WAIT.list = []; }
+    ST.list = S.ncl.list; ST.seen = +S.ncl.seen || 0;
     return ST.list;
   }
-  function save() { try { localStorage.setItem(ST.k, JSON.stringify({list: ST.list, seen: ST.seen})); } catch (e) { void e; } }
-  function prune() { const lim = Date.now() - DAY; load(); ST.list = ST.list.filter(n => n.t > lim).slice(-MAX); }
+  function save() {
+    if (typeof S === 'undefined' || !S) { WAIT.list = ST.list; WAIT.seen = ST.seen; return; }
+    S.ncl = {list: ST.list, seen: ST.seen};
+    try { persist(); } catch (e) { void e; }
+  }
+  function prune() { const lim = Date.now() - DAY; load(); const n = ST.list.length; ST.list = ST.list.filter(x => x.t > lim).slice(-MAX); if (ST.list.length !== n && typeof S !== 'undefined' && S) S.ncl.list = ST.list; }
   const unread = () => { prune(); return ST.list.filter(n => n.t > ST.seen).length + (ST.live ? ST.live.count : 0); };
 
   /* ajouter une notification (les autres modules l'appellent aussi : annonces, messages des admins…) */
   function push(cat, text) {
     if (!CATS[cat] || !text) return;
     prune();
-    const t = Date.now(), txt = String(text).slice(0, 400);
+    const t = Date.now(), txt = String(text).slice(0, 300);
     if (ST.list.some(n => n.txt === txt && t - n.t < 60000)) return; // le même message deux fois de suite
     ST.list.push({t, cat, txt}); save(); badge();
     if (typeof panelOpen !== 'undefined' && panelOpen === 'nc129') renderPanel();
@@ -117,10 +137,10 @@
     else {
       h += `<div class="row" style="justify-content:flex-end">${btn('nc129clear', '🗑️ ' + __t('Tout effacer'))}</div>`;
       h += list.map(n => {
-        const c = CATS[n.cat] || CATS.annonce, isNew = n.t > ST.seen, go = c[2];
+        const c = CATS[n.cat] || CATS.annonce, isNew = n.t > ST.seen, go = goOf(n);
         return `<div class="item" style="gap:4px${isNew ? ';background:#eefaf2' : ''}"><div class="row" style="gap:6px;align-items:center"><b style="flex:1">${c[0]} ${esc(__t(c[1]))}${isNew ? newTag : ''}</b><small>${ago(n.t)}</small></div>`
           + `<small>${esc(n.txt)}</small>`
-          + `<div class="row" style="gap:6px;flex-wrap:wrap">${go ? btn('nc129go', __t('Ouvrir'), ` data-go="${esc(go)}"`, 'green') : ''}${btn('nc129del', '✖', ` data-t="${n.t}" title="${esc(__t('Effacer'))}"`)}</div></div>`;
+          + `<div class="row" style="gap:6px;flex-wrap:wrap">${go && !n.o ? btn('nc129go', __t('Ouvrir'), ` data-go="${esc(go)}" data-t="${n.t}"`, 'green') : ''}${go && n.o ? `<small style="align-self:center;opacity:.7">✓ ${__t('Ouverte')}</small>` : ''}${btn('nc129del', '✖', ` data-t="${n.t}" title="${esc(__t('Effacer'))}"`)}</div></div>`;
       }).join('');
     }
     return h;
@@ -132,8 +152,10 @@
   }
   PANELS.nc129 = {title: () => '🔔 ' + __t('Notifications'), html: () => html()};
   ACTS.nc129go = b => {
-    const g = b.dataset.go;
+    const g = b.dataset.go, t = +b.dataset.t;
+    if (t) { const n = ST.list.find(x => x.t === t); if (n) { n.o = 1; save(); } } // déjà ouverte : plus de bouton « Ouvrir »
     if (g === 'mp') { closePanel(); const m = $id('bMp'); if (m) m.click(); return; }
+    if (g.startsWith('panel:')) { openPanel(g.slice(6)); return; }
     const c = CMDS[g]; if (c) { closePanel(); c(''); }
   };
   ACTS.nc129fr = async b => {
@@ -153,9 +175,9 @@
   AIDE_EXTRA.push(__t('🔔 /notifs (ou Menu → Notifications) : toutes les notifications des dernières 24 heures, avec un bouton pour répondre'));
   ACTIVITIES.push([__t('🔔 Toutes mes notifications'), '/notifs']);
   ACT_INFO['/notifs'] = ['joueurs', __t('🔔 Toutes mes notifications'), __t('Demandes d’amis, invitations, courrier, annonces, prêts, duels, messages des admins… des dernières 24 heures, avec un bouton pour répondre.')];
-  HELP_EXTRA.push(`<div class="item"><b>🔔 ${__t('Centre des notifications (/notifs)')}</b><small>${__t('Menu → 🔔 Notifications : toutes les notifications reçues dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse les demandes d’amis, réponds aux demandes de prêt. Un point rouge sur ☰ Menu montre qu’il y a du nouveau.')}</small></div>`);
+  HELP_EXTRA.push(`<div class="item"><b>🔔 ${__t('Centre des notifications (/notifs)')}</b><small>${__t('Menu → 🔔 Notifications : toutes les notifications reçues dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse les demandes d’amis, réponds aux demandes de prêt. « Ouvrir » mène à la page où tu la récupères. La liste est la même sur tous tes appareils. Un point rouge sur ☰ Menu montre qu’il y a du nouveau.')}</small></div>`);
 
-  HOOK.start.push(() => { ST.list = null; load(); setTimeout(() => { badge(); loadLive(); }, 1500); });
+  HOOK.start.push(() => { load(); setTimeout(() => { badge(); loadLive(); }, 1500); });
   let t = 30;
   HOOK.tick.push(dt => { t -= dt; if (t > 0) return; t = 180; if (typeof running !== 'undefined' && running) loadLive(); });
 })();

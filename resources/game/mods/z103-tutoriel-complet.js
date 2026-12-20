@@ -148,7 +148,7 @@
         '<b>Messages rapides</b> : en bas de la roue 😀, 8 messages (« Viens ici ! », « Merci ! »…). Un toucher et il s’affiche dans une bulle au-dessus de toi et dans le tchat. Change-les avec /messagesrapides.',
         '<b>Ton statut</b> (/statut) : 🟢 en ligne, 🟠 occupé ou ⛔ ne pas déranger. Les autres le voient à côté de ton pseudo et dans leur liste d’amis. En « ne pas déranger », les invitations n’affichent plus de message.',
         '<b>Coffre partagé</b> : dans ta liste d’amis, « 📦 Coffre partagé » ouvre un coffre à vous deux. Ce que l’un y met, l’autre peut le prendre.',
-        '<b>🔔 Notifications</b> (Menu → 🔔 Notifications, ou /notifs) : tout ce que tu as reçu dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse une demande d’ami, réponds à une demande de prêt. Les autres ont un bouton « Ouvrir ». Un point rouge sur ☰ Menu et un nombre sur le bouton montrent qu’il y a du nouveau.',
+        '<b>🔔 Notifications</b> (Menu → 🔔 Notifications, ou /notifs) : tout ce que tu as reçu dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse une demande d’ami, réponds à une demande de prêt. Les autres ont un bouton « Ouvrir » qui mène à la page où tu les récupères (le cadeau du jour ouvre le calendrier, un œuf ouvre les compagnons…) ; une fois ouverte, le bouton disparaît. La liste est gardée avec ta partie : tu la retrouves sur tous tes appareils. Un point rouge sur ☰ Menu et un nombre sur le bouton montrent qu’il y a du nouveau.',
         '<b>Signaler un joueur</b> aux admins (insultes, triche, arnaque…) : /signaler Pseudo, ou le bouton 🚩 dans la liste des joueurs du Multijoueur.'
       ], [['Guilde', '/guilde'], ['Emotes', '/emotes'], ['Mes combats d’arène', '/historiquearene'], ['En direct', '/direct'], ['Statut', '/statut'], ['Messages rapides', '/messagesrapides']]),
       C('🌦️', 'Temps, météo et événements', [
@@ -232,11 +232,33 @@
   }
 
   /* les deux derniers chapitres sont remplis tout seuls : tout ce que les modules ajoutent y apparaît */
+  /* 2.226 : chaque activité avec « comment faire » : l'explication détaillée de sa fiche d'aide (celle qui cite sa commande), sinon son résumé. Rangées par sorte. */
+  const GROUPS = [['aventure', '🧭 Aventure et exploration'], ['combat', '⚔️ Combat'], ['collection', '📚 Collections'], ['jeux', '🎲 Jeux et loisirs'], ['joueurs', '👥 Avec les autres joueurs'], ['argent', '💰 Argent et métiers'], ['', '✨ Autres']];
+  function howTo(cmd, cards) {
+    const re = new RegExp(cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9_])');
+    const hit = cards.find(c => re.test(c.b)) || cards.find(c => re.test(c.t));
+    if (hit) return hit.h;
+    const line = (TUTO_LINES || []).find(x => re.test(x)); // sinon : le paragraphe du tutoriel qui en parle
+    return line || '';
+  }
+  let TUTO_LINES = [];
   function activities() {
     const rows = [], seen = new Set();
-    try { Object.entries(ACT_INFO).forEach(([cmd, v]) => { seen.add(cmd); rows.push([v[1], v[2], cmd]); }); } catch (e) { void e; }
-    ACTIVITIES.forEach(([l, c]) => { if (!seen.has(c)) { seen.add(c); rows.push([l, '', c]); } });
-    return `<small>${rows.length} activités. Le bouton ouvre l’activité.</small>` + rows.map(([nm, d, cmd]) => `<div class="item" style="gap:4px"><b>${esc(nm)}</b>${d ? `<small>${esc(d)}</small>` : ''}<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><code style="font-size:11px;opacity:.7">${esc(cmd)}</code><button class="btn alt" style="padding:3px 10px;font-size:12px" data-act="cmd" data-cmd="${esc(cmd)}">Ouvrir</button></div></div>`).join('');
+    try { TUTO_LINES = chapters().flatMap(c => c.lines || []); } catch (e) { TUTO_LINES = []; }
+    try { Object.entries(ACT_INFO).forEach(([cmd, v]) => { seen.add(cmd); rows.push([v[1], v[2], cmd, v[0]]); }); } catch (e) { void e; }
+    ACTIVITIES.forEach(([l, c]) => { if (!seen.has(c)) { seen.add(c); rows.push([l, '', c, '']); } });
+    const cards = HELP_EXTRA.map(x => { const d = document.createElement('div'); d.innerHTML = x; const b = d.querySelector('b'), sm = d.querySelector('small'); return {b: b ? b.textContent : '', t: d.textContent, h: sm ? sm.innerHTML : ''}; });
+    let h = `<small>${rows.length} activités, rangées par sorte. Pour chacune : à quoi elle sert, comment faire, et un bouton pour l’ouvrir.</small>`;
+    GROUPS.forEach(([g, title]) => {
+      const R = rows.filter(r => (GROUPS.some(x => x[0] === r[3]) ? r[3] : '') === g);
+      if (!R.length) return;
+      h += `<div class="item" style="background:#efeaff;border-width:3px"><b style="font-size:17px">${title} (${R.length})</b></div>`;
+      h += R.map(([nm, d, cmd]) => {
+        const how = howTo(cmd, cards);
+        return `<div class="item" style="gap:4px"><b>${esc(nm)}</b>${d ? `<small>${esc(d)}</small>` : ''}${how && how !== esc(d) ? `<small style="background:#f7f4ff;border-radius:8px;padding:4px 6px"><b>Comment faire :</b> ${how}</small>` : ''}<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><code style="font-size:11px;opacity:.7">${esc(cmd)}</code><button class="btn alt" style="padding:3px 10px;font-size:12px" data-act="cmd" data-cmd="${esc(cmd)}">Ouvrir</button></div></div>`;
+      }).join('');
+    });
+    return h;
   }
   const helpCards = () => `<small>Toutes les explications détaillées de l’aide.</small>` + HELP_EXTRA.join('');
 
