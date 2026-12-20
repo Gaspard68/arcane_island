@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.228.4](https://github.com/Gaspard68/arcane_island/compare/v2.228.3...v2.228.4) (2026-12-20)
+
+### Corrections
+
+* on peut de nouveau sortir de la maison, et une ombre de l’éclipse apprivoisée reste une monture « ombre » ([0a4de71](https://github.com/Gaspard68/arcane_island/commit/0a4de713ad1e10dd8cca3afb34a865db860a6d6c))
+
+### Technique
+
+* traduction anglaise de la note de version ([591e11e](https://github.com/Gaspard68/arcane_island/commit/591e11ebd7af287682df064b32cc7251c287dee4))
+* version du fichier de traduction anglaise ([5f4d55e](https://github.com/Gaspard68/arcane_island/commit/5f4d55e13391c0b8677b0a030c48338208777ce6))
+
 ## [2.228.3](https://github.com/Gaspard68/arcane_island/compare/v2.228.2...v2.228.3) (2026-12-20)
 
 ### Corrections
