@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.218.0](https://github.com/Gaspard68/arcane_island/compare/v2.217.1...v2.218.0) (2026-12-20)
+
+### Nouveautés
+
+* élevage : choisis toi-même la couleur du corps, la couleur des détails (35 couleurs) et la taille du bébé (de ×0,60 à ×1,50), avec sa photo en direct ; les autres joueurs le voient et il le garde en cas de vente ou de don ([abcf9f9](https://github.com/Gaspard68/arcane_island/commit/abcf9f9a9fb6eb191579dd5881683c3caac7d4e4))
+
+### Technique
+
+* traduction anglaise de la note de version ([a9d8a9e](https://github.com/Gaspard68/arcane_island/commit/a9d8a9ecd2d657c38888d58745cd46356677b01a))
+* version du fichier de traduction anglaise ([7200fff](https://github.com/Gaspard68/arcane_island/commit/7200fff8a937179b82a531eca4ff42d5e40b6984))
+
 ## [2.217.1](https://github.com/Gaspard68/arcane_island/compare/v2.217.0...v2.217.1) (2026-12-20)
 
 ### Corrections
