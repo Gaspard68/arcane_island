@@ -165,13 +165,13 @@ class SocialPlusController extends Controller
         $data = $request->validate([
             'pseudo' => ['required', 'string', 'max:32'],
             'amount' => ['required', 'integer', 'min:1', 'max:1000000000000'],
-            'days' => ['required', 'integer', 'min:1', 'max:60'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:60'], // 2.224 : c'est le prêteur qui choisit la date limite
         ]);
         $me = $request->user();
         $u = $this->other($data['pseudo'], $me);
         $asked = DB::table('loans')->where('borrower_id', $me->id)->where('status', 'asked')->count();
         abort_if($asked >= 5, 429, 'Tu as déjà 5 demandes de prêt en attente.');
-        $id = DB::table('loans')->insertGetId(['lender_id' => $u->id, 'borrower_id' => $me->id, 'amount' => $data['amount'], 'days' => $data['days'], 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('loans')->insertGetId(['lender_id' => $u->id, 'borrower_id' => $me->id, 'amount' => $data['amount'], 'days' => (int) ($data['days'] ?? 0), 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['id' => $id], 201);
     }
@@ -188,20 +188,25 @@ class SocialPlusController extends Controller
 
     public function answerLoan(Request $request, int $id): JsonResponse
     {
-        $data = $request->validate(['accept' => ['required', 'boolean']]);
+        $data = $request->validate(['accept' => ['required', 'boolean'], 'due' => ['nullable', 'integer']]);
         $me = $request->user();
         if ($data['accept'] && ($deny = Perms::deny($me, 'donner'))) {
             return $deny;
         }
+        // 2.224 : le prêteur choisit la date limite (le jour où les intérêts commencent) : entre 1 heure et 60 jours
+        $due = isset($data['due']) ? Carbon::createFromTimestampMs($data['due']) : null;
+        if ($data['accept'] && (! $due || $due->lt(now()->addMinutes(59)) || $due->gt(now()->addDays(60)->addMinute()))) {
+            return response()->json(['message' => 'Choisis la date limite de remboursement : entre 1 heure et 60 jours.'], 422);
+        }
 
-        return DB::transaction(function () use ($id, $me, $data) {
+        return DB::transaction(function () use ($id, $me, $data, $due) {
             $l = $this->lockLoan($id, (int) $me->id, 'lender', ['asked']);
             if (! $data['accept']) {
                 DB::table('loans')->where('id', $id)->update(['status' => 'refused', 'updated_at' => now()]);
 
                 return response()->json(['ok' => true, 'status' => 'refused', 'pay' => 0]);
             }
-            DB::table('loans')->where('id', $id)->update(['status' => 'active', 'due_at' => now()->addDays((int) $l->days), 'updated_at' => now()]);
+            DB::table('loans')->where('id', $id)->update(['status' => 'active', 'due_at' => $due, 'days' => max(1, (int) ceil(now()->diffInSeconds($due, true) / 86400)), 'updated_at' => now()]);
 
             return response()->json(['ok' => true, 'status' => 'active', 'pay' => (int) $l->amount]);
         });

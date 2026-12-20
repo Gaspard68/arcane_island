@@ -136,28 +136,29 @@
     if (panelOpen === 'l56') renderPanel();
     return LN.list;
   }
+  /* 2.224 : le prêteur choisit la date limite (champ date et heure, à l'heure de l'appareil) */
+  const dtLocal = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
   const dueTxt = l => l.due_at ? new Date(l.due_at).toLocaleString() : '';
   PANELS.l56 = {
     title: () => __t('🤝 Prêts entre joueurs'),
     html: () => {
       if (!online()) return needAcc();
       if (!LN.list) { lnLoad(); return `<small>${__t('Chargement…')}</small>`; }
-      let h = item(__t('Comment ça marche'), __tt`Demande de l’argent à un joueur, pour un nombre de jours. S’il accepte, l’argent arrive sur ton compte. Rends-le avant la <b>date limite</b> : après, <b>${LN.rate} %</b> de la somme prêtée est pris chaque jour sur ton compte et donné au prêteur, jusqu’à ce que tu aies tout rendu.`);
+      let h = item(__t('Comment ça marche'), __tt`Demande de l’argent à un joueur. S’il accepte, c’est lui qui choisit la <b>date limite</b> pour le rendre, et l’argent arrive sur ton compte. Rends-le avant cette date : après, <b>${LN.rate} %</b> de la somme prêtée est pris chaque jour sur ton compte et donné au prêteur, jusqu’à ce que tu aies tout rendu.`);
       h += `<div class="item"><b>${__t('Demander un prêt')}</b><div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end">`
         + `<label style="display:flex;flex-direction:column"><small>${__t('À qui')}</small><input id="l56who" maxlength="32" value="${esc(LN.who)}" style="${inp};width:140px"></label>`
         + `<label style="display:flex;flex-direction:column"><small>${__t('Combien ($)')}</small><input id="l56amt" type="number" min="1" value="1000" style="${inp};width:120px"></label>`
-        + `<label style="display:flex;flex-direction:column"><small>${__t('Jours pour rendre')}</small><input id="l56days" type="number" min="1" max="60" value="7" style="${inp};width:90px"></label>`
         + btn('l56ask2', __t('Demander'), LN.busy ? ' disabled' : '', 'green') + '</div></div>';
       const L = LN.list;
       if (!L.length) return h + item(__t('Aucun prêt'), __t('Tu n’as ni prêté ni emprunté pour le moment.'));
       L.forEach(l => {
         const late = l.due_at && Date.now() > l.due_at && l.status === 'active';
         const st = {asked: __t('en attente'), active: late ? __t('⏰ en retard') : __t('en cours'), done: __t('✅ remboursé'), refused: __t('refusé'), cancelled: __t('annulé')}[l.status] || l.status;
-        let s = `${__tt`Somme : <b>${fmtG(l.amount)} $</b> · ${l.days} jour(s)`} · ${st}`;
+        let s = `${__tt`Somme : <b>${fmtG(l.amount)} $</b>`}${l.status !== 'asked' && l.days ? ' · ' + __tt`${l.days} jour(s)` : ''} · ${st}`;
         if (l.status === 'active' || l.status === 'done') s += `<br>${__tt`Rendu : ${fmtG(l.repaid)} $ · reste ${fmtG(l.owed)} $`}${l.due_at ? ' · ' + __tt`date limite : ${dueTxt(l)}` : ''}`;
         if (l.interest_total > 0) s += `<br>${__tt`Intérêts de retard : ${fmtG(l.interest_total)} $ (${fmtG(l.per_day)} $ par jour)`}`;
         let act = '';
-        if (l.role === 'lender' && l.status === 'asked') act = btn('l56yes', __tt`✅ Prêter ${fmtG(l.amount)} $`, ` data-id="${l.id}" data-n="${l.amount}"`, 'green') + btn('l56no', __t('❌ Refuser'), ` data-id="${l.id}"`, 'alt');
+        if (l.role === 'lender' && l.status === 'asked') act = `<label style="display:flex;flex-direction:column"><small>${__t('Date limite pour te rendre l’argent')}</small><input id="l56due${l.id}" type="datetime-local" value="${dtLocal(Date.now() + 7 * 864e5)}" min="${dtLocal(Date.now() + 3600e3)}" max="${dtLocal(Date.now() + 60 * 864e5)}" style="${inp}"></label>` + btn('l56yes', __tt`✅ Prêter ${fmtG(l.amount)} $`, ` data-id="${l.id}" data-n="${l.amount}"`, 'green') + btn('l56no', __t('❌ Refuser'), ` data-id="${l.id}"`, 'alt');
         if (l.role === 'borrower' && l.status === 'asked') act = btn('l56cancel', __t('Annuler la demande'), ` data-id="${l.id}"`, 'alt');
         if (l.role === 'borrower' && l.status === 'active') act = `<input id="l56pay${l.id}" type="number" min="1" value="${Math.min(l.owed, Math.max(1, Math.floor(S.gold)))}" style="${inp};width:120px" aria-label="${__t('Somme à rendre')}">` + btn('l56pay', __t('Rendre'), ` data-id="${l.id}"`, 'green');
         h += `<div class="item"><b>${l.role === 'lender' ? __tt`🤝 Prêté à ${esc(l.other)}` : __tt`🤝 Emprunté à ${esc(l.other)}`}</b><small>${s}</small>${act ? `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${act}</div>` : ''}</div>`;
@@ -167,15 +168,17 @@
   };
   ACTS.l56ask = b => { LN.who = b.dataset.k || ''; LN.list = null; openPanel('l56'); };
   ACTS.l56ask2 = async () => {
-    const who = String(document.getElementById('l56who').value || '').trim(), amount = Math.floor(+document.getElementById('l56amt').value || 0), days = Math.floor(+document.getElementById('l56days').value || 0);
-    if (!who || amount < 1 || days < 1 || days > 60) { toast(__t('Écris un pseudo, une somme et entre 1 et 60 jours'), '#ff9a8b'); return; }
-    LN.busy = true; renderPanel(); const r = await api('POST', '/loans', {pseudo: who, amount, days}).catch(() => null); LN.busy = false;
+    const who = String(document.getElementById('l56who').value || '').trim(), amount = Math.floor(+document.getElementById('l56amt').value || 0);
+    if (!who || amount < 1) { toast(__t('Écris un pseudo et une somme'), '#ff9a8b'); return; }
+    LN.busy = true; renderPanel(); const r = await api('POST', '/loans', {pseudo: who, amount}).catch(() => null); LN.busy = false;
     if (r && r.ok) { toast(__tt`🤝 Demande envoyée à ${who}`, '#7ee0a1'); LN.who = ''; } else if (r) err(r);
     lnLoad(true);
   };
   ACTS.l56yes = async b => {
     const n = +b.dataset.n; if (S.gold < n) { toast(__t('Pas assez d’argent'), '#ff9a8b'); return; }
-    const r = await api('POST', `/loans/${+b.dataset.id}/answer`, {accept: true}).catch(() => null);
+    const el = document.getElementById('l56due' + b.dataset.id), due = el && el.value ? new Date(el.value).getTime() : 0;
+    if (!due || due < Date.now() + 3540e3 || due > Date.now() + 60 * 864e5 + 6e4) { toast(__t('Choisis la date limite de remboursement : entre 1 heure et 60 jours.'), '#ff9a8b'); return; }
+    const r = await api('POST', `/loans/${+b.dataset.id}/answer`, {accept: true, due}).catch(() => null);
     if (r && r.ok) { S.gold -= r.data.pay; money(); sfx('coin', 0.3); toast(__tt`🤝 Tu as prêté ${fmtG(r.data.pay)} $`, '#7ee0a1'); } else if (r) err(r);
     lnLoad(true);
   };

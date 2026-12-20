@@ -94,17 +94,23 @@ class SocialPlusTest extends TestCase
         $a = $this->player('Alice');
         $b = $this->player('Bob');
         $this->as($b)->postJson('/api/loans', ['pseudo' => 'Bob', 'amount' => 10, 'days' => 2])->assertStatus(422);
-        $id = $this->as($b)->postJson('/api/loans', ['pseudo' => 'alice', 'amount' => 1000, 'days' => 2])->assertCreated()->json('id');
+        $id = $this->as($b)->postJson('/api/loans', ['pseudo' => 'alice', 'amount' => 1000])->assertCreated()->json('id'); // 2.224 : sans nombre de jours
+        $due = now()->addDays(2)->startOfSecond()->getTimestampMs();
         $this->as($a)->getJson('/api/loans')->assertJsonPath('loans.0.role', 'lender')->assertJsonPath('loans.0.other', 'Bob')->assertJsonPath('loans.0.status', 'asked');
         $this->as($b)->postJson("/api/loans/{$id}/take")->assertStatus(409);
-        $this->as($b)->postJson("/api/loans/{$id}/answer", ['accept' => true])->assertStatus(404); // ce n'est pas lui qui prête
+        $this->as($b)->postJson("/api/loans/{$id}/answer", ['accept' => true, 'due' => $due])->assertStatus(404); // ce n'est pas lui qui prête
 
         // un admin a retiré le droit de donner : impossible de prêter
         DB::table('users')->where('pseudo', 'Alice')->update(['blocked' => json_encode(['donner'])]);
-        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true])->assertStatus(403);
+        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true, 'due' => $due])->assertStatus(403);
         DB::table('users')->where('pseudo', 'Alice')->update(['blocked' => null]);
 
-        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true])->assertOk()->assertJsonPath('pay', 1000);
+        // le prêteur choisit la date limite : obligatoire, entre 1 heure et 60 jours
+        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true])->assertStatus(422);
+        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true, 'due' => now()->addMinutes(10)->getTimestampMs()])->assertStatus(422);
+        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true, 'due' => now()->addDays(61)->getTimestampMs()])->assertStatus(422);
+        $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => true, 'due' => $due])->assertOk()->assertJsonPath('pay', 1000);
+        $this->as($a)->getJson('/api/loans')->assertJsonPath('loans.0.days', 2)->assertJsonPath('loans.0.due_at', $due);
         $this->as($a)->postJson("/api/loans/{$id}/answer", ['accept' => false])->assertStatus(409);
         $this->as($b)->getJson('/api/loans')->assertJsonPath('loans.0.to_take', 1000)->assertJsonPath('loans.0.interest_due', 0)->assertJsonPath('loans.0.per_day', 5);
         $this->as($b)->postJson("/api/loans/{$id}/take")->assertOk()->assertJsonPath('gold', 1000);
