@@ -68,9 +68,9 @@ class VillageTest extends TestCase
         $this->as($a)->postJson('/api/village/rate', ['user' => $ci, 'stars' => 5])->assertStatus(404);
         $this->as($a)->postJson('/api/village/rate', ['user' => $bi, 'stars' => 6])->assertStatus(422);
         $this->as($a)->postJson('/api/village/rate', ['user' => $bi, 'stars' => 3])->assertOk()->assertJsonPath('village.members.1.mine', 3);
-        $this->as($a)->postJson('/api/village/rate', ['user' => $bi, 'stars' => 4])->assertOk()->assertJsonPath('village.members.1.stars', 4.0)->assertJsonPath('village.members.1.votes', 1);
-        $this->as($b)->postJson('/api/village/rate', ['user' => $ai, 'stars' => 5])->assertOk()->assertJsonPath('village.members.0.stars', 5.0)->assertJsonPath('village.members.0.mine', 5);
-        $this->as($b)->getJson('/api/village')->assertJsonPath('village.members.1.mine', null)->assertJsonPath('village.members.1.stars', 4.0);
+        $this->as($a)->postJson('/api/village/rate', ['user' => $bi, 'stars' => 4])->assertOk()->assertJsonPath('village.members.1.stars', 4)->assertJsonPath('village.members.1.votes', 1);
+        $this->as($b)->postJson('/api/village/rate', ['user' => $ai, 'stars' => 5])->assertOk()->assertJsonPath('village.members.0.stars', 5)->assertJsonPath('village.members.0.mine', 5);
+        $this->as($b)->getJson('/api/village')->assertJsonPath('village.members.1.mine', null)->assertJsonPath('village.members.1.stars', 4);
 
         // la fondatrice part : Bob devient le chef, les notes d'Alice partent avec elle
         $this->as($a)->postJson('/api/village/leave')->assertOk()->assertJsonPath('village', null);
