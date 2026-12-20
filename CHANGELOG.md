@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.215.0](https://github.com/Gaspard68/arcane_island/compare/v2.214.0...v2.215.0) (2026-12-20)
+
+### Nouveautés
+
+* musique à part pendant les combats de boss (chaque boss a la sienne, elle s’emballe quand il est presque battu) et bruits de pas selon le sol (herbe, sable, bois, pierre, neige), avec les sabots des montures ([1e55914](https://github.com/Gaspard68/arcane_island/commit/1e5591458488864b8c417e37a55eabb88d873f1f))
+
+### Technique
+
+* traduction anglaise de la note de version ([7143abf](https://github.com/Gaspard68/arcane_island/commit/7143abfd1fa25009730b46b6c904ad4ec88300d6))
+* traduction anglaise de la note de version ([11622b9](https://github.com/Gaspard68/arcane_island/commit/11622b9eb1a7f89e400030b862619b7d470271df))
+* version du fichier de traduction anglaise ([a73358a](https://github.com/Gaspard68/arcane_island/commit/a73358aa28c319f108c8a51c41d5b9a96c88d3e2))
+
 ## [2.214.0](https://github.com/Gaspard68/arcane_island/compare/v2.213.0...v2.214.0) (2026-12-20)
 
 ### Nouveautés
