@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=47bbe0d70f"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d0efab6d51"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -43101,7 +43101,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.'),
         __t('Toutes les 2 heures (0 h, 2 h, 4 h…), un <b>boss géant</b> attaque les îles principales pendant 10 minutes : tape /boss pour savoir quand il revient.'),
         __t('D’autres événements arrivent tout seuls : invasions, monstres dorés, pluie de météorites, fêtes (Halloween, Noël…), tournois.'),
-        __t('<b>Fête des îles</b> : chaque jour (à minuit, heure de Paris), une île principale est en fête. Sur elle et sur toutes les îles de son univers : <b>+50 % d’expérience et d’argent</b>, et des guirlandes. /fetedesiles montre l’île du jour et celles des 6 prochains jours.'),
+        __t('<b>Fête des îles</b> : chaque île principale a sa fête une fois par an, toujours le même jour (heure de Paris). Ce jour-là, sur elle et sur toutes les îles de son univers : <b>+50 % d’expérience et d’argent</b>, et des guirlandes. /fetedesiles montre la fête du jour et les 6 prochaines, avec leur date.'),
         __t('<b>Carnaval</b> : la semaine qui finit le jour de Mardi gras (vraies dates). Les monstres portent des chapeaux et des masques, des confettis tombent, et les monstres donnent <b>25 % d’argent en plus</b>.'),
         __t('<b>Nouvel An</b> : le 31 décembre à partir de 23 h (heure de Paris), un compte à rebours s’affiche en haut. À minuit : un <b>feu d’artifice</b> autour de toi pendant 15 minutes et un cadeau (autant de $ que la nouvelle année).'),
         __t('<b>Pluie d’étoiles filantes</b> : parfois la nuit, des étoiles traversent le ciel et quelques-unes tombent près de toi. Va dessus et appuie sur le bouton d’action pour <b>faire un vœu</b> : argent, expérience, potions, vitesse ou argent doublé pendant 3 minutes. Elles disparaissent après 1 min 30.')
@@ -45278,7 +45278,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 </script>
 <script id="mod-z121-evenements">
 /* 2.211 : événements (heure de Paris, vraies dates)
-   76 : Fête des îles — chaque jour, une île principale est en fête : +50 % d'expérience et d'argent dans tout son univers, et des guirlandes sur l'île ;
+   76 : Fête des îles — 2.229 : chaque île principale a sa fête UNE fois par an (toujours le même jour, réparti sur l'année) : +50 % d'expérience et d'argent dans tout son univers, et des guirlandes sur l'île ;
    77 : Carnaval — la semaine qui finit le jour de Mardi gras : les monstres portent des chapeaux et des masques, des confettis, +25 % d'argent ;
    78 : Nouvel An — compte à rebours le 31 décembre à partir de 23 h, feu d'artifice à minuit (15 minutes) et un cadeau ;
    79 : Pluie d'étoiles filantes — la nuit, de temps en temps : des étoiles tombent près de toi, attrape-les pour faire un vœu. */
@@ -45292,7 +45292,13 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 
   /* ---------------- 76 : Fête des îles ---------------- */
   const HUBS = () => Object.keys(UNIVERSES).filter(u => UNIVERSES[u].hub && WORLDS[UNIVERSES[u].hub]);
-  const feteUni = (d) => { const L = HUBS(); return L.length ? L[((d == null ? dayNow() : d) % L.length + L.length) % L.length] : null; };
+  /* 2.229 : une fête par île principale et par vraie année : chaque île a son jour, toujours le même, réparti sur l'année */
+  const hubsYear = () => HUBS().sort((a, b) => (strHash('fete:' + a) - strHash('fete:' + b)) || (a < b ? -1 : 1));
+  const doyOf = d => { const y = new Date(d * DAY).getUTCFullYear(); return d - Math.round(Date.UTC(y, 0, 1) / DAY); };
+  const slotOf = (i, n) => Math.floor((i + 0.5) * 365 / n);
+  const feteUni = (d) => { const L = hubsYear(), n = L.length; if (!n) return null; const doy = doyOf(d == null ? dayNow() : d); for (let i = 0; i < n; i++) if (slotOf(i, n) === doy) return L[i]; return null; };
+  const nextFetes = (from, count) => { const out = []; for (let k = 0; k < 400 && out.length < count; k++) { const u = feteUni(from + k); if (u) out.push([from + k, u]); } return out; };
+  const dateTxt = d => new Date(d * DAY).toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
   const feteHere = () => W && !W.arena && WORLDS[worldId] && WORLDS[worldId].uni === feteUni();
   HOOK.xp.push(() => (feteHere() ? 1.5 : 1));
   HOOK.gold.push(() => (feteHere() ? 1.5 : 1) * (carnaval() ? 1.25 : 1) * (V.luck > performance.now() ? 2 : 1));
@@ -45312,9 +45318,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     title: () => __t('🎉 Fête des îles'),
     html: () => {
       const d = dayNow(), u = feteUni(d);
-      let h = item(__t('Comment ça marche'), __t('Chaque jour (à minuit, heure de Paris), une île principale est en fête : <b>+50 % d’expérience et d’argent</b> sur elle et sur toutes les îles de son univers, avec des guirlandes.'));
-      if (u) h += item(__tt`🎉 Aujourd’hui : ${WORLDS[UNIVERSES[u].hub].name}`, esc(UNIVERSES[u].name));
-      h += `<div class="item"><b>${__t('Les prochains jours')}</b><small>${[1, 2, 3, 4, 5, 6].map(k => { const uu = feteUni(d + k), dt = new Date((d + k) * DAY); return `${dt.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'})} : <b>${esc(WORLDS[UNIVERSES[uu].hub].name)}</b>`; }).join('<br>')}</small></div>`;
+      let h = item(__t('Comment ça marche'), __t('Chaque île principale a <b>sa fête une fois par an</b>, toujours le même jour (de minuit à minuit, heure de Paris). Ce jour-là : <b>+50 % d’expérience et d’argent</b> sur elle et sur toutes les îles de son univers, avec des guirlandes. Les fêtes sont réparties sur toute l’année.'));
+      h += u ? item(__tt`🎉 Aujourd’hui : ${WORLDS[UNIVERSES[u].hub].name}`, esc(UNIVERSES[u].name)) : item(__t('Aujourd’hui'), __t('Pas de fête aujourd’hui.'));
+      h += `<div class="item"><b>${__t('Les prochaines fêtes')}</b><small>${nextFetes(d + 1, 6).map(([dd, uu]) => `${dateTxt(dd)} : <b>${esc(WORLDS[UNIVERSES[uu].hub].name)}</b>`).join('<br>')}</small></div>`;
       return h;
     }
   };
@@ -45444,7 +45450,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   HOOK.world.push(id => { V.stars = V.stars.filter(s => s.sky); try { feteDeco(id); } catch (e) { void e; } });
   HOOK.tick.push(dt => {
     if (!S || !running) return;
-    if (!announced) { announced = true; setTimeout(() => { const u = feteUni(); if (u) toast(__tt`🎉 Aujourd’hui, c’est la fête de ${WORLDS[UNIVERSES[u].hub].name} : +50 % d’expérience et d’argent dans tout son univers (/fetedesiles)`, '#ffd84a'); if (carnaval()) toast(__t('🎭 C’est le Carnaval ! Les monstres sont déguisés et donnent 25 % d’argent en plus'), '#ff9ac0'); }, 12000); }
+    if (!announced) { announced = true; setTimeout(() => { const u = feteUni(); if (u) toast(__tt`🎉 Aujourd’hui, c’est la fête annuelle de ${WORLDS[UNIVERSES[u].hub].name} : +50 % d’expérience et d’argent dans tout son univers (/fetedesiles)`, '#ffd84a'); if (carnaval()) toast(__t('🎭 C’est le Carnaval ! Les monstres sont déguisés et donnent 25 % d’argent en plus'), '#ff9ac0'); }, 12000); }
     if (carnaval() && W && !W.interior) confetti(dt);
     nyTick(dt);
     starsTick(dt);
@@ -45516,7 +45522,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     __t('Les montures montent de niveau quand tu les utilises : plus elles sont fortes, plus elles vont vite.'),
     __t('La nuit, des <b>monstres nocturnes</b> apparaissent : ils donnent 3 fois plus d’argent.'),
     __t('Une étoile dorée sur la mini-carte cache un <b>mini-jeu</b>.'),
-    __t('Chaque jour, une île est en fête : regarde laquelle avec /fetedesiles.'),
+    __t('Chaque île principale a sa fête une fois par an : regarde les prochaines avec /fetedesiles.'),
     __t('Tape /defis pour voir les <b>défis du jour</b> et gagner des récompenses.'),
     __t('Appuie sur la touche <b>R</b> pour monter sur ta monture (bouton Monture sur téléphone).'),
     __t('Range tes montures dans l’écurie en les faisant glisser d’une case à l’autre.'),
