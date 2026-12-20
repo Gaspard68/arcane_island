@@ -58,6 +58,11 @@ class PushTest extends TestCase
         $claims = json_decode(base64_decode(strtr($b, '-_', '+/')), true);
         $this->assertSame('https://fcm.googleapis.com', $claims['aud']);
         $this->assertGreaterThan(time(), $claims['exp']);
+        $this->assertStringStartsWith('https://', $claims['sub']);
+        config(['app.url' => 'https://exemple.fr']);
+        $this->assertSame('https://exemple.fr', WebPush::subject());
+        config(['app.url' => 'http://localhost']);
+        $this->assertSame('https://arcaneisland.tfs.im', WebPush::subject());
         $raw = base64_decode(strtr($sig, '-_', '+/'));
         $this->assertSame(64, strlen($raw));
 
@@ -95,7 +100,7 @@ class PushTest extends TestCase
         });
 
         $this->as($g)->postJson('/api/admin/user/Bob/notification', ['text' => 'Viens jouer !', 'title' => 'Événement', 'emoji' => '🎉'])
-            ->assertStatus(201)->assertJsonPath('pushed', 1);
+            ->assertStatus(201)->assertJsonPath('pushed', 1)->assertJsonPath('push_errors', [410, 500, 'réseau']);
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/fcm/send/ok') && str_starts_with($r->header('Authorization')[0], 'vapid t=') && $r->header('TTL')[0] === '86400' && $r->body() === '');
         $this->assertSame(3, DB::table('push_subscriptions')->where('user_id', $bid)->count()); // l'appareil parti est oublié
 

@@ -89,7 +89,7 @@ class AdminPlusController extends Controller
         $pushed = WebPush::send($u); // aussi sur son téléphone, même jeu fermé
         AdminLog::add($me, 'notification', $u->pseudo, ['titre' => $row['title'], 'texte' => $row['text']]);
 
-        return response()->json(['ok' => true, 'id' => $id, 'pushed' => $pushed], 201);
+        return response()->json(['ok' => true, 'id' => $id, 'pushed' => $pushed, 'push_errors' => WebPush::$errors], 201);
     }
 
     public function seenNotification(Request $request, int $id): JsonResponse

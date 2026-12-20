@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Http;
  */
 class WebPush
 {
+    /** Erreurs du dernier envoi (code HTTP du service de notifications, ou « réseau »), pour l'admin. */
+    public static array $errors = [];
+
     /** Clé publique (format attendu par le navigateur : base64url du point non compressé, 65 octets). */
     public static function publicKey(): string
     {
@@ -24,18 +27,23 @@ class WebPush
     public static function send(User $u): int
     {
         $ok = 0;
+        self::$errors = [];
         foreach (DB::table('push_subscriptions')->where('user_id', $u->id)->get() as $s) {
             try {
                 $r = Http::timeout(5)->withHeaders([
                     'TTL' => '86400', 'Urgency' => 'high',
                     'Authorization' => 'vapid t='.self::jwt($s->endpoint).', k='.self::publicKey(),
                 ])->withBody('', 'application/octet-stream')->post($s->endpoint);
+                if (! $r->successful()) {
+                    self::$errors[] = $r->status();
+                }
                 if (in_array($r->status(), [404, 410], true)) {
                     DB::table('push_subscriptions')->where('id', $s->id)->delete(); // l'appareil s'est désabonné
                 } elseif ($r->successful()) {
                     $ok++;
                 }
             } catch (\Throwable $e) {
+                self::$errors[] = 'réseau';
                 report($e);
             }
         }
@@ -49,10 +57,18 @@ class WebPush
         $p = parse_url($endpoint);
         $b = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
         $head = $b(json_encode(['typ' => 'JWT', 'alg' => 'ES256']));
-        $body = $b(json_encode(['aud' => ($p['scheme'] ?? 'https').'://'.($p['host'] ?? ''), 'exp' => time() + 12 * 3600, 'sub' => (string) config('app.url')]));
+        $body = $b(json_encode(['aud' => ($p['scheme'] ?? 'https').'://'.($p['host'] ?? ''), 'exp' => time() + 12 * 3600, 'sub' => self::subject()]));
         openssl_sign($head.'.'.$body, $der, openssl_pkey_get_private(self::keys()['private']), OPENSSL_ALGO_SHA256);
 
         return $head.'.'.$body.'.'.$b(self::derToRaw($der));
+    }
+
+    /** Contact demandé par Google et Apple : obligatoirement une adresse https (ou mailto). */
+    public static function subject(): string
+    {
+        $url = (string) config('app.url');
+
+        return str_starts_with($url, 'https://') && ! str_contains($url, 'localhost') ? $url : 'https://arcaneisland.tfs.im';
     }
 
     /** Signature DER (ASN.1) → 64 octets R‖S, comme le veut ES256. */

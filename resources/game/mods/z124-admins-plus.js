@@ -86,7 +86,7 @@
     const o = document.createElement('div'); o.id = 'notif124'; o.setAttribute('role', 'alertdialog');
     const col = /^#[0-9a-f]{6}$/i.test(n.color || '') ? n.color : '#7c5cff'; o.style.setProperty('--nc', col);
     o.innerHTML = `<div class="box"><div style="font-size:44px">${esc(n.emoji || '🔔')}</div><h2>${esc(n.title || __t('Notification'))}</h2><p>${esc(n.text || '')}</p>`
-      + `<small>${esc(__tt`De la part de ${n.by || __t('un admin')}`)}</small><button class="btn" id="notif124ok" style="background:${col};color:#fff">${esc(__t('OK'))}</button></div>`;
+      + `<button class="btn" id="notif124ok" style="background:${col};color:#fff">${esc(__t('OK'))}</button></div>`;
     document.body.appendChild(o); sfx('special', 0.4);
     $id('notif124ok').onclick = () => { o.remove(); if (online && n.id) api('POST', `/notifications/${n.id}/vue`).catch(() => {}); setTimeout(nextNotif, 200); };
   }
@@ -335,7 +335,12 @@
     keepN(); const p = b.dataset.p, text = MOD.nText.trim();
     if (!text) { toast(__t('Écris le message de la notification.'), '#ff9a8b'); return; }
     const r = await call('POST', `/admin/user/${encodeURIComponent(p)}/notification`, {text, title: MOD.nTitle.trim() || null, emoji: MOD.nEmo || '🔔', color: MOD.nCol || '#7c5cff'}, __tt`🔔 Notification envoyée à ${p}`, p);
-    if (r) { MOD.nText = ''; MOD.nTitle = ''; }
+    if (r) {
+      MOD.nText = ''; MOD.nTitle = '';
+      const d = r.data || {}, errs = d.push_errors || [];
+      if (errs.length) toast(__tt`📱 Téléphone : envoyée sur ${+d.pushed || 0} appareil(s), refusée sur ${errs.length} (code ${errs.join(', ')})`, '#ffc857');
+      else if (+d.pushed) toast(__tt`📱 Envoyée aussi sur ${+d.pushed} téléphone(s) ou ordinateur(s)`, '#7ee081');
+    }
   };
   ACTS.m124warn = b => {
     const p = b.dataset.p, reason = (($id('m124wr') || {}).value || '').trim();
