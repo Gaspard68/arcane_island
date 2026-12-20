@@ -2,7 +2,7 @@
    - la page du jeu : d'abord en ligne (toujours la dernière version), sinon la copie gardée ;
    - les fichiers du jeu (three.js, sons, modèles, icônes, anglais) : gardés pour s'ouvrir vite et sans réseau ;
    - les échanges avec le serveur (/api, /version) ne sont jamais gardés. */
-const CACHE = 'arcane-v1';
+const CACHE = 'arcane-v2';
 const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -28,4 +28,26 @@ self.addEventListener('fetch', e => {
     const net = fetch(req).then(res => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }).catch(() => hit);
     return hit || net;
   })));
+});
+
+/* 2.221 : vraies notifications (écran verrouillé compris), même jeu fermé. Le serveur envoie un signal vide :
+   on lui demande quoi afficher, puis toucher la notification ouvre le jeu. */
+self.addEventListener('push', e => {
+  e.waitUntil(self.registration.pushManager.getSubscription()
+    .then(sub => fetch('/api/push/derniere', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({endpoint: sub ? sub.endpoint : ''})}))
+    .then(r => r.json()).catch(() => ({}))
+    .then(d => {
+      const n = d && d.notification;
+      return self.registration.showNotification(n ? n.title : 'Arcane Island', {
+        body: n ? n.body : 'Tu as une nouvelle notification.', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+        tag: n ? 'arcane-' + n.id : 'arcane', renotify: true, data: {url: '/'}
+      });
+    }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    for (const c of list) if (new URL(c.url).origin === self.location.origin && 'focus' in c) return c.focus();
+    return self.clients.openWindow('/');
+  }));
 });
