@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.228.5](https://github.com/Gaspard68/arcane_island/compare/v2.228.4...v2.228.5) (2026-12-20)
+
+### Corrections
+
+* fêtes des îles une fois par an, barre du coup chargé au-dessus du personnage, moins d’armes dans les maisons de la Base ([91cea1c](https://github.com/Gaspard68/arcane_island/commit/91cea1c8cfcefe0349876f86774bf4ea7908d8d4))
+
+### Technique
+
+* traduction anglaise de la note de version ([ea189f7](https://github.com/Gaspard68/arcane_island/commit/ea189f7f8d45375a5e93e21647e6425f01f02ddc))
+* version du fichier de traduction anglaise ([d7c8624](https://github.com/Gaspard68/arcane_island/commit/d7c86245d40ee67d14bfbf1482b2b25948605d35))
+
 ## [2.228.4](https://github.com/Gaspard68/arcane_island/compare/v2.228.3...v2.228.4) (2026-12-20)
 
 ### Corrections
