@@ -104,6 +104,15 @@
     if (cmd.k === 'freeze') { setFreeze(cmd.until, cmd.reason, cmd.by); return true; }
     if (cmd.k === 'warn') { showWarn({id: cmd.id, n: cmd.n, reason: cmd.reason, by: cmd.by}); return true; }
     if (cmd.k === 'notif') { showNotif(cmd); return true; }
+    if (cmd.k === 'pseudo' && cmd.pseudo) { /* 2.222 : un admin a changé mon pseudo : on garde la partie, puis le jeu se recharge avec le nouveau */
+      toast(__tt`✏️ Un admin a changé ton pseudo : ton nouveau pseudo est ${cmd.pseudo}. Le jeu se recharge…`, '#ffc933');
+      (async () => {
+        try { if (online) await syncNow(true); } catch (e) { void e; }
+        if (session && session.token) setSession(session.token, cmd.pseudo);
+        setTimeout(() => location.reload(), 3500);
+      })();
+      return true;
+    }
     if (cmd.k === 'restore') {
       toast(__t('⏪ Un admin a remis ta partie à une sauvegarde d’avant : elle est rechargée'), '#ffc933');
       try { closePanel(); } catch (e) { void e; }
@@ -283,6 +292,10 @@
         + (W_.length ? W_.map(w => `<small>${nth(+w.n)} · ${fmtWhen(w.created_at)} · ${esc(w.reason)} · ${__t('par')} ${esc(w.by)}${w.seen_at ? ' · 👁️ ' + __t('lu') : ' · ' + __t('pas encore lu')}</small>`).join('') : `<small>${__t('Un message officiel s’affiche en grand sur son écran (« 1er avertissement », « 2e avertissement »…) avant un ban.')}</small>`)
         + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124wr" maxlength="300" placeholder="${esc(__t('Raison de l’avertissement'))}" style="flex:1;min-width:160px">${btn('m124warn', '⚠️ ' + __tt`Donner le ${nth(W_.length + 1)} avertissement`, pa, 'red')}</div></div>`;
     }
+    if (me || !U.admin || IS_OWNER) { /* 2.222 : changer son pseudo sans son mot de passe */
+      h += `<div class="item" style="gap:6px;background:#eefaf2"><b>✏️ ${__t('Changer son pseudo')}</b><small>${__t('Sans son mot de passe. S’il essaie de se connecter avec l’ancien pseudo et le bon mot de passe, le jeu lui dit son nouveau pseudo.')}</small>`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124ps" maxlength="16" placeholder="${esc(__t('Nouveau pseudo'))}" value="${esc(U.pseudo)}" style="flex:1;min-width:140px">${btn('m124ps', '✏️ ' + __t('Changer le pseudo'), pa, 'green')}</div></div>`;
+    }
     { /* 2.221 : notification personnalisée */
       const NN = v.notifications || [], EM = ['🔔', '🎉', '🏆', '🎁', '⭐', '❤️', '⚠️', '📢', '🛠️', '👋'], CO = ['#7c5cff', '#1f8a4c', '#e8364a', '#ff9a3d', '#2b8cff', '#ff4fb8', '#1d2340'];
       h += `<div class="item" style="gap:6px;background:#f3efff"><b>🔔 ${__t('Notification personnalisée')}</b><small>${__t('Elle s’ouvre en grand sur son écran. S’il ne joue pas, il la verra à sa prochaine connexion. S’il a activé les notifications (Compte → Notifications), elle arrive aussi sur son téléphone ou son ordinateur, écran verrouillé compris, même jeu fermé.')}</small>`
@@ -341,6 +354,11 @@
       if (errs.length) toast(__tt`📱 Téléphone : envoyée sur ${+d.pushed || 0} appareil(s), refusée sur ${errs.length} (code ${errs.join(', ')})`, '#ffc857');
       else if (+d.pushed) toast(__tt`📱 Envoyée aussi sur ${+d.pushed} téléphone(s) ou ordinateur(s)`, '#7ee081');
     }
+  };
+  ACTS.m124ps = async b => {
+    const p = b.dataset.p, np = (($id('m124ps') || {}).value || '').trim();
+    if (!np || np === p) { toast(__t('Écris le nouveau pseudo.'), '#ff9a8b'); return; }
+    await call('POST', `/admin/user/${encodeURIComponent(p)}/pseudo`, {pseudo: np}, __tt`✏️ ${p} s’appelle maintenant ${np}`, np);
   };
   ACTS.m124warn = b => {
     const p = b.dataset.p, reason = (($id('m124wr') || {}).value || '').trim();

@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * 2.214 : outils des admins.
@@ -90,6 +91,50 @@ class AdminPlusController extends Controller
         AdminLog::add($me, 'notification', $u->pseudo, ['titre' => $row['title'], 'texte' => $row['text']]);
 
         return response()->json(['ok' => true, 'id' => $id, 'pushed' => $pushed, 'push_errors' => WebPush::$errors], 201);
+    }
+
+    /** 2.222 : changer le pseudo d'un joueur sans son mot de passe (fiche Infos). L'ancien pseudo est gardé pour la connexion. */
+    public function rename(Request $request, string $pseudo): JsonResponse
+    {
+        $me = $this->admin($request);
+        $data = $request->validate(['pseudo' => ['required', 'string', 'regex:/^[\pL\pN_-]{3,16}$/u']], [
+            'pseudo.required' => 'Entre le nouveau pseudo', 'pseudo.regex' => 'Pseudo : 3 à 16 lettres ou chiffres',
+        ]);
+        $u = $this->find($pseudo);
+        $new = $data['pseudo'];
+        $admins = config('services.game.admins', []);
+        $error = match (true) {
+            $u->isAdmin() && $u->id !== $me->id && ! $me->isOwner() => 'Seul un roi peut changer le pseudo d’un autre admin.',
+            in_array($u->pseudo, $admins, true) => 'Ce compte est admin d’office : son pseudo ne peut pas changer.',
+            $new === $u->pseudo => 'C’est déjà son pseudo.',
+            in_array(mb_strtolower($new), array_map('mb_strtolower', $admins), true) => 'Ce pseudo est réservé.',
+            User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($new)])->where('id', '!=', $u->id)->exists() => 'Ce pseudo est déjà pris',
+            default => null,
+        };
+        if ($error) {
+            return response()->json(['message' => $error], 422);
+        }
+        $old = $u->pseudo;
+        $u->forceFill(['pseudo' => $new, 'name' => $new])->save();
+        DB::table('mp_presence')->where('user_id', $u->id)->update(['pseudo' => $new]);
+        DB::table('pseudo_renames')->where('old_lower', mb_strtolower($new))->delete(); // ce nom est de nouveau un vrai compte
+        DB::table('pseudo_renames')->insert(['user_id' => $u->id, 'old_pseudo' => $old, 'old_lower' => mb_strtolower($old), 'by' => $me->pseudo, 'created_at' => now(), 'updated_at' => now()]);
+        $this->remote($me, $u, ['k' => 'pseudo', 'pseudo' => $new, 'old' => $old]);
+        AdminLog::add($me, 'pseudo', $new, ['ancien' => $old, 'nouveau' => $new]);
+
+        return response()->json(['ok' => true, 'pseudo' => $new, 'old' => $old]);
+    }
+
+    /** Connexion avec un ancien pseudo (changé par un admin) et le bon mot de passe : le message avec le nouveau pseudo, ou null. */
+    public static function renamedMessage(string $pseudo, string $password): ?array
+    {
+        $r = DB::table('pseudo_renames')->where('old_lower', mb_strtolower($pseudo))->orderByDesc('id')->first();
+        $u = $r ? User::find($r->user_id) : null;
+        if (! $u || ! Hash::check($password, $u->password)) {
+            return null;
+        }
+
+        return ['message' => 'Nom d’utilisateur modifié, votre nouveau pseudo est : '.$u->pseudo, 'notice' => true, 'renamed' => true, 'pseudo' => $u->pseudo];
     }
 
     public function seenNotification(Request $request, int $id): JsonResponse

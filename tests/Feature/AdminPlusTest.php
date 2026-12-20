@@ -309,4 +309,41 @@ class AdminPlusTest extends TestCase
         $this->assertSame(1, DB::table('deleted_accounts')->where('pseudo_lower', 'tricheur')->count());
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Tricheur', 'password' => 'secret1'])->assertStatus(403)->assertJsonPath('message', 'Compte supprimé.');
     }
+
+    public function test_changer_le_pseudo(): void
+    {
+        $g = $this->player('Gaspard');
+        $bob = $this->player('Bob');
+        $this->player('Alice');
+        $modo = $this->player('Modo');
+        $this->player('Modo2');
+        User::whereIn('pseudo', ['Modo', 'Modo2'])->update(['is_admin' => true]);
+
+        $this->as($bob)->postJson('/api/admin/user/Alice/pseudo', ['pseudo' => 'Zoe'])->assertStatus(403);
+        $this->as($g)->postJson('/api/admin/user/Bob/pseudo', ['pseudo' => 'ab'])->assertStatus(422)->assertJsonPath('message', 'Pseudo : 3 à 16 lettres ou chiffres');
+        $this->as($g)->postJson('/api/admin/user/Personne/pseudo', ['pseudo' => 'Zoe'])->assertStatus(404);
+        $this->as($g)->postJson('/api/admin/user/Bob/pseudo', ['pseudo' => 'Bob'])->assertStatus(422)->assertJsonPath('message', 'C’est déjà son pseudo.');
+        $this->as($g)->postJson('/api/admin/user/Bob/pseudo', ['pseudo' => 'gaspard'])->assertStatus(422)->assertJsonPath('message', 'Ce pseudo est réservé.');
+        $this->as($g)->postJson('/api/admin/user/Bob/pseudo', ['pseudo' => 'alice'])->assertStatus(422)->assertJsonPath('message', 'Ce pseudo est déjà pris');
+        $this->as($g)->postJson('/api/admin/user/Gaspard/pseudo', ['pseudo' => 'Gaspi'])->assertStatus(422)->assertJsonPath('message', 'Ce compte est admin d’office : son pseudo ne peut pas changer.');
+        $this->as($modo)->postJson('/api/admin/user/Modo2/pseudo', ['pseudo' => 'Zoe'])->assertStatus(422)->assertJsonPath('message', 'Seul un roi peut changer le pseudo d’un autre admin.');
+        $this->as($modo)->postJson('/api/admin/user/Modo/pseudo', ['pseudo' => 'Moderateur'])->assertOk();
+
+        $this->as($g)->postJson('/api/admin/user/Bob/pseudo', ['pseudo' => 'Robert'])->assertOk()->assertJsonPath('pseudo', 'Robert')->assertJsonPath('old', 'Bob');
+        $this->assertSame(1, DB::table('mp_events')->where('to_user_id', $this->id('Robert'))->where('type', 'remote')->count());
+        $this->assertSame(1, DB::table('admin_logs')->where('action', 'pseudo')->where('target', 'Robert')->count());
+        $this->as($bob)->getJson('/api/me')->assertOk()->assertJsonPath('pseudo', 'Robert'); // il reste connecté
+
+        // ancien pseudo + bon mot de passe : on lui dit le nouveau
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'bob', 'password' => 'secret1'])->assertStatus(403)
+            ->assertJsonPath('renamed', true)->assertJsonPath('notice', true)->assertJsonPath('pseudo', 'Robert')
+            ->assertJsonPath('message', 'Nom d’utilisateur modifié, votre nouveau pseudo est : Robert');
+        $this->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'mauvais'])->assertStatus(422);
+        $this->postJson('/api/login', ['pseudo' => 'Robert', 'password' => 'secret1'])->assertOk();
+
+        // il reprend son ancien pseudo : c'est de nouveau un vrai compte
+        $this->as($g)->postJson('/api/admin/user/Robert/pseudo', ['pseudo' => 'Bob'])->assertOk();
+        $this->assertSame(0, DB::table('pseudo_renames')->where('old_lower', 'bob')->count());
+        $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'secret1'])->assertOk();
+    }
 }

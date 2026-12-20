@@ -254,6 +254,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/admin/user/{pseudo}/restore', [AdminPlusController::class, 'restore']);
         Route::post('/admin/user/{pseudo}/delete-reason', [AdminPlusController::class, 'deleteReason']);
         Route::post('/admin/user/{pseudo}/notification', [AdminPlusController::class, 'notify']); // 2.221 : notification personnalisée
+        Route::post('/admin/user/{pseudo}/pseudo', [AdminPlusController::class, 'rename']); // 2.222 : changer son pseudo sans son mot de passe
         Route::get('/admin/suspects', [AdminPlusController::class, 'suspects']);
         Route::get('/admin/objets', [AdminPlusController::class, 'items']);
         Route::get('/admin/evenements', [AdminPlusController::class, 'adminEvents']);
