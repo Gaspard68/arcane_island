@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.216.0](https://github.com/Gaspard68/arcane_island/compare/v2.215.0...v2.216.0) (2026-12-20)
+
+### Nouveautés
+
+* événements des admins sur une île au choix (invasion, boss géant, monstres dorés), « Compte supprimé » avec la raison à la connexion, recherche dans « Voler » avec une monture, et on ne voit plus l’admin qui observe un joueur ([6bc8535](https://github.com/Gaspard68/arcane_island/commit/6bc8535a84658306af51706d399567740d21c594))
+
+### Technique
+
+* traduction anglaise de la note de version ([f386d5b](https://github.com/Gaspard68/arcane_island/commit/f386d5ba07eb4843978c120f31d54213b19e55b2))
+* version du fichier de traduction anglaise ([ea90d50](https://github.com/Gaspard68/arcane_island/commit/ea90d50da5d16076d57f32dd6d59a52bd0a3f4e6))
+
 ## [2.215.0](https://github.com/Gaspard68/arcane_island/compare/v2.214.0...v2.215.0) (2026-12-20)
 
 ### Nouveautés
