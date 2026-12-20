@@ -12,6 +12,7 @@
   const DEAD = 0.22;
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { void e; } };
+  const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
 
   /* les actions (comme les touches du PC) : [id, nom, touche du clavier ou fonction] */
   const ACTS_PAD = [
