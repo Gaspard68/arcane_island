@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.223.0](https://github.com/Gaspard68/arcane_island/compare/v2.222.0...v2.223.0) (2026-12-20)
+
+### Nouveautés
+
+* aide et tutoriel complet mis à jour : élevage (couleurs, taille, pouvoirs, corps du bébé), notifications sur le téléphone (/notifications), changer le pseudo d’un joueur et notification personnalisée dans la fiche Infos ([d7fd350](https://github.com/Gaspard68/arcane_island/commit/d7fd3505634075fcfb1d7188238c5f3f229a12a4))
+
+### Technique
+
+* traduction anglaise de la note de version ([5ef1bfc](https://github.com/Gaspard68/arcane_island/commit/5ef1bfce4842fc3dc47548ac14494bf6e63684b8))
+* version du fichier de traduction anglaise ([5a072ad](https://github.com/Gaspard68/arcane_island/commit/5a072ad1e4ac3b77b4b34e9667075018c8be6096))
+
 ## [2.222.0](https://github.com/Gaspard68/arcane_island/compare/v2.221.2...v2.222.0) (2026-12-20)
 
 ### Nouveautés
