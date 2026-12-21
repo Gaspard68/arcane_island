@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.237.0](https://github.com/Gaspard68/arcane_island/compare/v2.236.0...v2.237.0) (2026-12-21)
+
+### Nouveautés
+
+* jeu plus fluide : les vagues de la mer sont calculées par la carte graphique, les noms au-dessus des personnages et l’heure de Paris demandent moins de calculs à chaque image ; action « Notifications » à la manette ([e4c0ede](https://github.com/Gaspard68/arcane_island/commit/e4c0edeaec6d58b4cf3b3afd1797a904ffb363ef))
+
+### Technique
+
+* traduction anglaise de la note de version ([de9a10a](https://github.com/Gaspard68/arcane_island/commit/de9a10a4e5d2738800bbc5f1965d17295cda3a87))
+* version du fichier de traduction anglaise ([d9391f1](https://github.com/Gaspard68/arcane_island/commit/d9391f17b2dce6313651087d5db73d9094b1fab8))
+
 ## [2.236.0](https://github.com/Gaspard68/arcane_island/compare/v2.235.0...v2.236.0) (2026-12-21)
 
 ### Nouveautés
