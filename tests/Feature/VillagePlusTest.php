@@ -121,6 +121,8 @@ class VillagePlusTest extends TestCase
         [$vid, [$a, $ai], [$b, $bi], [$c, $ci], [$d, $di]] = $this->village();
         // nommer des adjoints : seulement le chef
         $this->as($b)->postJson('/api/village/role', ['user' => $ci, 'adjoint' => true])->assertStatus(403);
+        // inviter : seulement le chef et ses adjoints
+        $this->as($c)->postJson('/api/village/invite', ['user' => $di])->assertStatus(403)->assertJsonPath('message', 'Seuls le chef et ses adjoints peuvent faire ça');
         $this->as($a)->postJson('/api/village/role', ['user' => $di, 'adjoint' => true])->assertStatus(404);
         $this->as($a)->postJson('/api/village/role', ['user' => $bi, 'adjoint' => true])->assertOk()->assertJsonPath('village.members.1.adjoint', true);
         $this->as($b)->getJson('/api/village')->assertJsonPath('village.lead', true);
