@@ -265,7 +265,10 @@
   HOOK.world.push(() => {
     setTimeout(() => {
       const v = visiting(); if (!v || !player) return;
-      const x = player.pos.x + 2.5, z = player.pos.z + 1.5, sign = new THREE.Group();
+      /* 2.238 : dans une maison, le panneau est posé dans la pièce, entre la porte et le centre (avant : parfois derrière le mur) */
+      let x = player.pos.x + 2.5, z = player.pos.z + 1.5;
+      if (W && W.interior) { const d = Math.max(1, Math.hypot(player.pos.x, player.pos.z)), ux = -player.pos.x / d, uz = -player.pos.z / d, m = Math.min(2.2, d * 0.6); x = player.pos.x + ux * m - uz * 1.3; z = player.pos.z + uz * m + ux * 1.3; }
+      const sign = new THREE.Group();
       const post = B(0.15, 1.4, 0.15, 0x8a5a2b); post.position.y = 0.7; sign.add(post);
       const board = B(1.1, 0.6, 0.1, 0xffd84a); board.position.y = 1.5; sign.add(board);
       sign.position.set(x, hAt(x, z), z); worldGroup.add(sign); addLabel(sign, 2.2, '🏆 Concours', 'portal');

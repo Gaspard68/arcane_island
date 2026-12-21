@@ -13,7 +13,7 @@
   const HP = {objs: []};
   function housePets() {
     HP.objs = [];
-    const on = petOnList(), L = (S.pets || []).filter(p => !on.includes(p.uid)).slice(0, 6);
+    const on = petOnList(), L = window.__housePets ? window.__housePets.slice(0, 6) : (S.pets || []).filter(p => !on.includes(p.uid)).slice(0, 6); /* 2.238 : chez un ami, ses animaux */
     L.forEach((pt, i) => {
       const o = petMake(pt, petEvo(pt), pt.gold); const a = i / Math.max(1, L.length) * Math.PI * 2;
       o.g.position.set(Math.cos(a) * 3, 0, Math.sin(a) * 2.5); worldGroup.add(o.g);
