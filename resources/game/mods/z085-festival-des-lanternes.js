@@ -12,8 +12,10 @@
   const PER_EVE = 5, COLS = [0xffb347, 0xff7a5a, 0xffd84a, 0xff9ac0, 0xc9a0ff];
   const L = {force: 0, sky: null, mine: [], t: 0, warned: null};
 
-  function parisDay(ms) {
-    try { const w = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', weekday: 'short'}).format(new Date(ms)); return w; } catch (e) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(ms).getDay()]; }
+  let pdF = null, pdK = -1, pdV = '';
+  function parisDay(ms) { /* 2.237 : gardé en mémoire une minute (avant : recalculé à chaque image) */
+    const k = Math.floor(ms / 60000); if (k === pdK) return pdV;
+    try { pdF = pdF || new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', weekday: 'short'}); const w = pdF.format(new Date(ms)); pdK = k; pdV = w; return w; } catch (e) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(ms).getDay()]; }
   }
   const festDay = () => L.force > srvNow() || /^(Sat|Sun)/.test(parisDay(srvNow()));
   const evening = () => { if (L.force > srvNow()) return true; const h = clockHour(); return h >= 18 && h < 23.5; };

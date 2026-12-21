@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=3ce5f12c72"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=bc5c79e607"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -7131,16 +7131,15 @@ function buildWorldInner(id) {
     const wmat = T.lava ? new THREE.MeshPhongMaterial({color: T.sea, emissive: 0xff3a0a, emissiveIntensity: 0.55, flatShading: true, shininess: 20})
                         : new THREE.MeshPhongMaterial({color: T.sea, flatShading: true, shininess: 90, specular: 0xbfe6ff, transparent: true, opacity: 0.92});
     if (ULTRA() && !T.lava) { wmat.shininess = 140; wmat.onBeforeCompile = sh => { sh.uniforms.uSky = {value: new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.25)}; sh.fragmentShader = 'uniform vec3 uSky;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nfloat fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, clamp(fr * 0.8, 0.0, 0.8));'); }; }
+    /* 2.237 : les vagues sont calculées par la carte graphique (avant : par le processeur, à chaque image) */
+    const uWT = {value: 0}, prevC = wmat.onBeforeCompile;
+    wmat.onBeforeCompile = sh => { if (prevC) prevC(sh); sh.uniforms.uWT = uWT; sh.vertexShader = 'uniform float uWT;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\ntransformed.y = sin(position.x * 0.18 + uWT * 1.4) * 0.22 + cos(position.z * 0.21 + uWT * 1.1) * 0.2 + sin((position.x + position.z) * 0.09 + uWT * 0.7) * 0.15;'); };
     const wmesh = new THREE.Mesh(wgeo, wmat); wmesh.position.y = -0.9; wmesh.receiveShadow = true; wmesh.userData.noRelief = true; wmesh.userData.isWaves = true; worldGroup.add(wmesh);
-    const wp = wgeo.attributes.position, base = Float32Array.from(wp.array);
     // écume autour de la plage
     const foam = new THREE.Mesh(shapeGeo(new THREE.RingGeometry(R + 6.6, R + 8.6, SHAPE ? 240 : 64).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({color: T.lava ? 0xffd27a : 0xffffff, transparent: true, opacity: 0.55, depthWrite: false}));
     foam.position.y = -0.62; foam.userData.noRelief = true; worldGroup.add(foam);
-    let fr = 0;
     animated.push(t => {
-      if ((fr++ & 1) && !HQ()) return;
-      for (let i = 0; i < wp.count; i++) { const x = base[i * 3], z = base[i * 3 + 2]; wp.array[i * 3 + 1] = Math.sin(x * 0.18 + t * 1.4) * 0.22 + Math.cos(z * 0.21 + t * 1.1) * 0.2 + Math.sin((x + z) * 0.09 + t * 0.7) * 0.15; }
-      wp.needsUpdate = true; wgeo.computeVertexNormals();
+      uWT.value = t;
       foam.material.opacity = 0.35 + Math.sin(t * 1.6) * 0.2; const k = 1 + Math.sin(t * 1.6) * 0.012; foam.scale.set(k, 1, k);
     });
   } else animated.push(t => { sea.position.y = -0.9 + Math.sin(t * 0.8) * 0.08; });
@@ -15115,14 +15114,19 @@ function update(dt) {
   nightTick(dt);
   // labels et chiffres
   const w2 = innerWidth / 2, h2 = innerHeight / 2;
+  /* 2.237 : une étiquette n'est réécrite que si elle a bougé, et les étiquettes loin du joueur ne sont vérifiées qu'une image sur 4 */
+  const lblV = (L, v) => { if (L.vis !== v) { L.vis = v; L.el.style.visibility = v ? 'visible' : 'hidden'; } };
   for (const L of labels) {
     if (L.el.style.display === 'none' && L.obj.userData.hideLbl !== false) { if (!L.forceCheck) continue; }
-    L.obj.getWorldPosition(tmpV); tmpV.y += L.y * (L.obj.scale ? 1 : 1);
-    const far = tmpV.distanceTo(player.pos) > 40;
+    if (L.vis === false && L.skip > 0) { L.skip--; continue; }
+    if (!L.obj.visible) { lblV(L, false); continue; }
+    L.obj.getWorldPosition(tmpV); tmpV.y += L.y;
+    if (tmpV.distanceToSquared(player.pos) > 1600) { lblV(L, false); L.skip = 3; continue; }
     tmpV.project(camera);
-    if (tmpV.z > 1 || far || !L.obj.visible) { L.el.style.visibility = 'hidden'; continue; }
-    L.el.style.visibility = 'visible';
-    L.el.style.transform = `translate(${(tmpV.x * w2 + w2).toFixed(1)}px,${(-tmpV.y * h2 + h2).toFixed(1)}px) translate(-50%,-100%)`;
+    if (tmpV.z > 1) { lblV(L, false); continue; }
+    lblV(L, true); L.skip = 0;
+    const tr = `translate(${(tmpV.x * w2 + w2).toFixed(1)}px,${(-tmpV.y * h2 + h2).toFixed(1)}px) translate(-50%,-100%)`;
+    if (L.tr !== tr) { L.tr = tr; L.el.style.transform = tr; }
   }
   for (let i = dmgs.length - 1; i >= 0; i--) {
     const d = dmgs[i]; d.t += dt; d.pos.y += dt * 1.6;
@@ -16486,8 +16490,9 @@ function buildGarden(add) {
    en multijoueur, sa vie est commune à toute la session ---------- */
 const SB_EVERY = 7200000, SB_WIN = 600000, SB_HIT_MAX = 3;
 const PARIS_FMT = (() => { try { return new Intl.DateTimeFormat('en-US', {timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric'}); } catch (e) { return null; } })();
-function parisOff(ms) { /* décalage de l'heure de Paris (hiver : +1 h, été : +2 h) */
-  if (!PARIS_FMT) return 3600000; try { const p = {}; PARIS_FMT.formatToParts(new Date(ms)).forEach(x => { p[x.type] = +x.value; }); return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(ms / 60000) * 60000) / 60000) * 60000; } catch (e) { return 3600000; }
+var parisOffK = -1, parisOffV = 3600000;
+function parisOff(ms) { /* décalage de l'heure de Paris (hiver : +1 h, été : +2 h) ; 2.237 : gardé en mémoire une minute */
+  if (!PARIS_FMT) return 3600000; const k = Math.floor(ms / 60000); if (k === parisOffK) return parisOffV; parisOffK = k; try { const p = {}; PARIS_FMT.formatToParts(new Date(ms)).forEach(x => { p[x.type] = +x.value; }); return (parisOffV = Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(ms / 60000) * 60000) / 60000) * 60000); } catch (e) { return (parisOffV = 3600000); }
 }
 const sbSlotOf = now => Math.floor((now + parisOff(now)) / SB_EVERY), sbOnAt = now => (now + parisOff(now)) % SB_EVERY < SB_WIN;
 const sbNextIn = now => { const off = parisOff(now), loc = now + off; return (Math.floor(loc / SB_EVERY) + 1) * SB_EVERY - loc; };
@@ -22429,10 +22434,13 @@ function startGame(user, save) {
     el.style.borderColor = col || '#ff6b6b'; el.innerHTML = html;
   }
   /* heure de Paris [heure, minute] d'un instant (ms) */
-  function parisHM(ms) {
+  let hmF = null, hmK = -1, hmV = null;
+  function parisHM(ms) { /* 2.237 : gardé en mémoire une minute */
+    const k = Math.floor(ms / 60000); if (k === hmK) return hmV.slice();
     try {
-      const p = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date(ms));
-      return [+p.find(x => x.type === 'hour').value, +p.find(x => x.type === 'minute').value];
+      hmF = hmF || new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+      const p = hmF.formatToParts(new Date(ms));
+      hmK = k; hmV = [+p.find(x => x.type === 'hour').value, +p.find(x => x.type === 'minute').value]; return hmV.slice();
     } catch (e) { const d = new Date(ms); return [d.getHours(), d.getMinutes()]; }
   }
 
@@ -41016,8 +41024,10 @@ function startGame(user, save) {
   const PER_EVE = 5, COLS = [0xffb347, 0xff7a5a, 0xffd84a, 0xff9ac0, 0xc9a0ff];
   const L = {force: 0, sky: null, mine: [], t: 0, warned: null};
 
-  function parisDay(ms) {
-    try { const w = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', weekday: 'short'}).format(new Date(ms)); return w; } catch (e) { return ['Sun', __t('Mon'), __t('Tue'), __t('Wed'), __t('Thu'), __t('Fri'), __t('Sat')][new Date(ms).getDay()]; }
+  let pdF = null, pdK = -1, pdV = '';
+  function parisDay(ms) { /* 2.237 : gardé en mémoire une minute (avant : recalculé à chaque image) */
+    const k = Math.floor(ms / 60000); if (k === pdK) return pdV;
+    try { pdF = pdF || new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', weekday: 'short'}); const w = pdF.format(new Date(ms)); pdK = k; pdV = w; return w; } catch (e) { return ['Sun', __t('Mon'), __t('Tue'), __t('Wed'), __t('Thu'), __t('Fri'), __t('Sat')][new Date(ms).getDay()]; }
   }
   const festDay = () => L.force > srvNow() || /^(Sat|Sun)/.test(parisDay(srvNow()));
   const evening = () => { if (L.force > srvNow()) return true; const h = clockHour(); return h >= 18 && h < 23.5; };
@@ -43111,7 +43121,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Messages rapides</b> : en bas de la roue 😀, 8 messages (« Viens ici ! », « Merci ! »…). Un toucher et il s’affiche dans une bulle au-dessus de toi et dans le tchat. Change-les avec /messagesrapides.'),
         __t('<b>Ton statut</b> (/statut) : 🟢 en ligne, 🟠 occupé ou ⛔ ne pas déranger. Les autres le voient à côté de ton pseudo et dans leur liste d’amis. En « ne pas déranger », les invitations n’affichent plus de message.'),
         __t('<b>Coffre partagé</b> : dans ta liste d’amis, « 📦 Coffre partagé » ouvre un coffre à vous deux. Ce que l’un y met, l’autre peut le prendre.'),
-        __t('<b>🔔 Notifications</b> (Menu → 🔔 Notifications, ou /notifs) : tout ce que tu as reçu dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse une demande d’ami, réponds à une demande de prêt. Les autres ont un bouton « Ouvrir » qui mène à la page où tu les récupères (le cadeau du jour ouvre le calendrier, un œuf ouvre les compagnons…) ; une fois ouverte, le bouton disparaît. La liste est gardée avec ta partie : tu la retrouves sur tous tes appareils. Un point rouge sur ☰ Menu et un nombre sur le bouton montrent qu’il y a du nouveau. <b>Chercher</b> : écris un mot dans la barre de recherche (un pseudo, « prêt », « village »…), la liste se filtre pendant que tu écris. <b>Trier</b> : plus récentes, plus anciennes, nouvelles d’abord ou par sorte.'),
+        __t('<b>🔔 Notifications</b> (Menu → 🔔 Notifications, ou /notifs) : tout ce que tu as reçu dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse une demande d’ami, réponds à une demande de prêt. Les autres ont un bouton « Ouvrir » qui mène à la page où tu les récupères (le cadeau du jour ouvre le calendrier, un œuf ouvre les compagnons…) ; une fois ouverte, le bouton disparaît. La liste est gardée avec ta partie : tu la retrouves sur tous tes appareils. Un point rouge sur ☰ Menu et un nombre sur le bouton montrent qu’il y a du nouveau. <b>Chercher</b> : écris un mot dans la barre de recherche (un pseudo, « prêt », « village »…), la liste se filtre pendant que tu écris. <b>Trier</b> : plus récentes, plus anciennes, nouvelles d’abord ou par sorte. À la manette, l’action « Notifications » ouvre la liste (à choisir dans /manette).'),
         __t('<b>Signaler un joueur</b> aux admins (insultes, triche, arnaque…) : /signaler Pseudo, ou le bouton 🚩 dans la liste des joueurs du Multijoueur.')
       ], [[__t('Guilde'), '/guilde'], [__t('Emotes'), '/emotes'], [__t('Mes combats d’arène'), '/historiquearene'], [__t('En direct'), '/direct'], [__t('Statut'), '/statut'], [__t('Messages rapides'), '/messagesrapides']]),
       C('🏘️', __t('Les villages entre amis'), [
@@ -43851,7 +43861,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
@@ -43880,7 +43890,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   function doAct(a, down) {
     if (!a) return;
     if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
-    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village')) return;
+    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs')) return;
+    if (a === 'notifs') { if (running && !panelOpen && window.nc129) try { window.nc129.open(); } catch (e) { void e; } return; }
     if (a === 'village') { if (running && !panelOpen && CMDS['/village']) try { CMDS['/village'](); } catch (e) { void e; } return; }
     if (a === 'armePrec' || a === 'armeSuiv') {
       if (running && !panelOpen && S) { const n = handCount(); if (n > 0) { const s = ((S.slot || 0) + (a === 'armeSuiv' ? 1 : n - 1)) % n; key(String(s + 1), true); key(String(s + 1), false); } }

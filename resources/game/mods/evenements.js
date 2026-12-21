@@ -21,10 +21,13 @@
     el.style.borderColor = col || '#ff6b6b'; el.innerHTML = html;
   }
   /* heure de Paris [heure, minute] d'un instant (ms) */
-  function parisHM(ms) {
+  let hmF = null, hmK = -1, hmV = null;
+  function parisHM(ms) { /* 2.237 : gardé en mémoire une minute */
+    const k = Math.floor(ms / 60000); if (k === hmK) return hmV.slice();
     try {
-      const p = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date(ms));
-      return [+p.find(x => x.type === 'hour').value, +p.find(x => x.type === 'minute').value];
+      hmF = hmF || new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+      const p = hmF.formatToParts(new Date(ms));
+      hmK = k; hmV = [+p.find(x => x.type === 'hour').value, +p.find(x => x.type === 'minute').value]; return hmV.slice();
     } catch (e) { const d = new Date(ms); return [d.getHours(), d.getMinutes()]; }
   }
 
