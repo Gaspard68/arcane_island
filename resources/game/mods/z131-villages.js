@@ -124,29 +124,62 @@
   /* les PNJ du village se promènent sur les chemins */
   const WALKERS = [['Villageoise Lise', 0xf5c99b, 0xff8fb1], ['Villageois Tom', 0xd9a77a, 0x6fb7ff], ['Mamie Jeanne', 0xf0c8a0, 0xb48cff], ['Petit Hugo', 0xe8b48a, 0xffd84a],
     ['Facteur Paul', 0xf5c99b, 0x3a6fd8], ['Jardinière Rose', 0xc98d64, 0x7ee0a1], ['Musicien Léo', 0xf0c8a0, 0xff7a3d], ['Garde Marc', 0xd9a77a, 0x8a8a9a]];
+  /* 2.231.4 : des villageois qui se promènent comme Bertille la bûcheronne : sur les sentiers et sur l'herbe,
+     ils s'arrêtent de temps en temps, se tournent vers toi quand tu approches, et on peut leur parler (E) */
+  const WANDER_LINES = {
+    'Facteur Paul': ['Une lettre pour toi ? Non… pas aujourd’hui !', 'Je connais toutes les maisons du village par cœur.', 'Le livre d’or du port se remplit, c’est beau à voir.'],
+    'Garde Marc': ['Je veille sur le village jour et nuit.', 'Les visiteurs ont besoin d’une autorisation, ici !', 'Rien à signaler… pour l’instant.'],
+    'Jardinière Rose': ['Les fleurs poussent mieux près de la fontaine.', 'As-tu vu le marché ? Les stands sont jolis aujourd’hui.', 'Un village fleuri, c’est un village heureux !']
+  };
   function walkers() {
-    WALKERS.forEach(([name, skin, shirt], i) => {
+    const R = WORLDS.base.R, ok = (x, z) => Math.hypot(x, z) < R - 6 && !colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.6) + 1.2);
+    const clear = (x0, z0, x1, z1) => { for (let k = 1; k <= 12; k++) { const u = k / 12; if (!ok(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u)) return false; } return true; };
+    function pick(x0, z0) {
+      for (let n = 0; n < 24; n++) {
+        const kind = Math.random(), a0 = Math.atan2(z0, x0), r0 = Math.hypot(x0, z0);
+        let x, z;
+        if (kind < 0.45) { const r = [17, R1 - 6.5][Math.abs(r0 - 17) < Math.abs(r0 - R1 + 6.5) ? 0 : 1], a = a0 + (Math.random() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
+        else { const d = 5 + Math.random() * 12, a = Math.random() * Math.PI * 2; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; } // à travers l'herbe
+        if (ok(x, z) && clear(x0, z0, x, z)) return [x, z];
+      }
+      return null;
+    }
+    [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
       const h = makeHumanoid({skin, shirt, pants: 0x3a3f5c}); worldGroup.add(h.g); h.g.userData.npcName = name;
-      const r = [32, 48.4, R1 - 6.5][i % 3], sp = (i % 2 ? 1 : -1) * (0.9 + (i % 4) * 0.15), a0 = i * 0.8;
+      const a0 = i * 2.1, r0 = [17, 28, R1 - 6.5][i]; let x = Math.cos(a0) * r0, z = Math.sin(a0) * r0, tgt = null, wait = 1 + i, last = 0, n = 0;
+      h.g.position.set(x, 0, z);
       addLabel(h.g, 3.2, name, 'npc');
+      const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || ['Bonjour !'];
+      interactables.push({get pos() { return pos; }, r: 3, label: `Parler à ${name}`, action: () => { toast(`${name} : « ${lines[n % lines.length]} »`, '#fff7d6'); n++; wait = Math.max(wait, 3); }});
       animated.push(t => {
-        const a = a0 + t * sp / r, x = Math.cos(a) * r, z = Math.sin(a) * r; h.g.position.set(x, hAt(x, z), z);
-        h.g.rotation.y = Math.atan2(-Math.sin(a) * sp, Math.cos(a) * sp);
-        const w = Math.sin(t * 6 + i); if (h.legL) { h.legL.rotation.x = w * 0.5; h.legR.rotation.x = -w * 0.5; } if (h.armL) { h.armL.rotation.x = -w * 0.4; h.armR.rotation.x = w * 0.4; }
+        const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
+        if (player.pos.distanceTo(h.g.position) < 3.2) { h.g.lookAt(player.pos.x, h.g.position.y, player.pos.z); walkAnim(h, t, 0); return; }
+        if (wait > 0) { wait -= dt; walkAnim(h, t, 0); if (wait <= 0) tgt = pick(x, z); return; }
+        if (!tgt) { wait = 1; return; }
+        const dx = tgt[0] - x, dz = tgt[1] - z, d = Math.hypot(dx, dz), sp = 1.4 * dt;
+        if (d < sp) { x = tgt[0]; z = tgt[1]; tgt = null; wait = 2 + Math.random() * 5; }
+        else { x += dx / d * sp; z += dz / d * sp; h.g.rotation.y = Math.atan2(dx, dz); walkAnim(h, t, 1); }
+        h.g.position.set(x, hAt(x, z), z); pos.set(x, 0, z);
       });
     });
   }
   /* les tableaux des meilleurs habitants (comme ceux de l'Île de départ) */
-  const BOARDS = [['level', '⭐ Niveau', -6, -19], ['power', '💪 Force', 0, -20.5], ['gold', '💰 Argent', 6, -19]];
+  /* 2.231.4 : deux petites places pavées le long du chemin du hameau : à l'est les tableaux et le blason, à l'ouest le marché */
+  const BD = [22, 2], MK = [-22, 2];
+  const around = (c, th, r) => [c[0] + Math.cos(th) * r, c[1] + Math.sin(th) * r];
+  const BOARDS = [['level', '⭐ Niveau', ...around(BD, -Math.PI / 3, 4.6)], ['power', '💪 Force', ...around(BD, 0, 4.6)], ['gold', '💰 Argent', ...around(BD, Math.PI / 3, 4.6)]];
+  const facing = (x, z, c) => Math.atan2(c[0] - x, c[1] - z);
+  function pave(c, r) { const m = CYL(r, r + 0.2, 0.12, 0xd9c9a0, 24); m.position.set(c[0], 0.03, c[1]); m.castShadow = false; worldGroup.add(m); }
   function boards() {
     VIL.boardLbl = {};
+    pave(BD, 6.4);
     BOARDS.forEach(([k, t, x, z]) => {
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -x * 0.05; worldGroup.add(g);
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing(x, z, BD); worldGroup.add(g);
       const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
       at(B(0.25, 3.2, 0.25, 0x6b4a2e), -1.7, 1.6, 0); at(B(0.25, 3.2, 0.25, 0x6b4a2e), 1.7, 1.6, 0); at(B(4, 2.4, 0.2, 0x9a6a3a), 0, 2.4, 0); at(B(3.6, 2, 0.05, 0xf3e6c4), 0, 2.4, 0.12);
       colliders.push({x, z, r: 1.6});
       VIL.boardLbl[k] = addLabel(g, 4.4, `${t}<br><span style="font-size:11px">…</span>`, 'npc');
-      interactables.push({pos: new THREE.Vector3(x, 0, z + 1.5), r: 2.6, label: 'Meilleurs habitants du village', action: () => { VIL.tab = 'best'; openPanel('village'); loadBoard(); }});
+      interactables.push({pos: new THREE.Vector3(x + Math.sin(g.rotation.y) * 1.6, 0, z + Math.cos(g.rotation.y) * 1.6), r: 2.6, label: 'Meilleurs habitants du village', action: () => { VIL.tab = 'best'; openPanel('village'); loadBoard(); }});
     });
     loadBoard();
   }
@@ -158,13 +191,14 @@
     const v = SV(); if (!v || !hasAccount()) return;
     api('GET', `/village/${v.id}/board`).then(r => { if (r.ok) { VIL.board = r.data; boardHtml(); refresh(); } }).catch(() => {});
   }
-  /* le marché : 5 stands tenus par des PNJ, de chaque côté du chemin du port, au sud de la place */
-  const STALLS = [[-7, 12.5], [7, 12.5], [-7, 18], [7, 18], [-7, 23.5]];
+  /* le marché : 5 stands tenus par des PNJ, en fer à cheval autour de la place du marché (ouverte côté chemin) */
+  const STALLS = [0.5, 0.75, 1, 1.25, 1.5].map(k => around(MK, k * Math.PI, 5.3));
   const stallOf = i => ((SV() && SV().stalls) || []).find(s => s.slot === i);
   function stalls() {
     VIL.stallLbl = [];
+    pave(MK, 7.2);
     STALLS.forEach(([x, z], i) => {
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, 0); worldGroup.add(g);
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing(x, z, MK); worldGroup.add(g);
       const at = (o, p, q, r) => { o.position.set(p, q, r); g.add(o); return o; };
       at(B(3, 1, 1.2, 0x9a6a3a), 0, 0.5, 0); at(B(3.2, 0.1, 1.4, 0x7a4a2a), 0, 1.05, 0);
       [-1.4, 1.4].forEach(p => at(B(0.15, 2.6, 0.15, 0x6b4a2e), p, 1.3, -0.9));
@@ -178,9 +212,9 @@
       interactables.push({pos: new THREE.Vector3(fx, 0, fz), r: 2.4, label: 'Stand du marché (E)', action: () => { VIL.stall = i; openPanel('vilstall'); reloadShown(); }});
     });
     /* le panneau du marché */
-    const sg = new THREE.Group(); sg.position.set(7, 0, 23.5); worldGroup.add(sg);
+    const sg = new THREE.Group(); sg.position.set(MK[0] + 4.4, 0, MK[1] - 6.4); sg.rotation.y = -Math.PI / 2; worldGroup.add(sg);
     [[-0.9, 0x6b4a2e], [0.9, 0x6b4a2e]].forEach(([q, c]) => { const pp = B(0.2, 2.4, 0.2, c); pp.position.set(q, 1.2, 0); sg.add(pp); });
-    const pl = B(2.4, 1, 0.15, 0xf1c40f); pl.position.set(0, 2.1, 0); sg.add(pl); colliders.push({x: 7, z: 23.5, r: 1});
+    const pl = B(2.4, 1, 0.15, 0xf1c40f); pl.position.set(0, 2.1, 0); sg.add(pl); colliders.push({x: sg.position.x, z: sg.position.z, r: 1});
     addLabel(sg, 3.2, '🛒 Marché du village', 'portal');
     stallLabels();
   }
@@ -211,13 +245,13 @@
     v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) placeHouse(m); });
     free.forEach(i => plot(i, 'Terrain libre<br><span style="font-size:11px">invite un ami (/village)</span>'));
     /* les arbres et les rochers laissent la place aux stands, aux tableaux et au drapeau (jamais un PNJ ni un objet utile) */
-    const spots = STALLS.map(([x, z]) => [x, z, 3]).concat(BOARDS.map(b => [b[2], b[3], 3]), [[7, 23.5, 2], [-5, -12.5, 1.5]]);
+    const spots = [[MK[0], MK[1], 8.2], [BD[0], BD[1], 7.4], [MK[0] + 4.4, MK[1] - 6.4, 1.6], [-5, -12.5, 1.5]];
     const busy = (x, z) => interactables.some(it => Math.hypot(it.pos.x - x, it.pos.z - z) < 1.6);
     const inSpot = (x, z) => spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) && !busy(x, z);
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && !o.userData.npcName && inSpot(o.position.x, o.position.z)) worldGroup.remove(o); });
     for (let i = colliders.length - 1; i >= 0; i--) if (inSpot(colliders[i].x, colliders[i].z)) colliders.splice(i, 1);
     /* au centre : la fontaine, la forge, le blason, les tableaux, les tables d'échange et le marché */
-    fountain(); flag(-5, -12.5, v, 6);
+    fountain(); flag(-5, -12.5, v, 6); flag(BD[0], BD[1], v, 5);
     boards(); stalls(); secondTable(6.5, 6.5); walkers();
     /* au port : le tableau des notes et le livre d'or */
     const R = WORLDS.base.R, pz = R - 9;
@@ -237,6 +271,28 @@
   const origForge = buildBaseForge;
   buildBaseForge = function (x, z) { return VIL.on ? origForge(0, -12) : origForge(x, z); };
   const origTable = buildBaseTradeTable;
+  /* 2.231.4 : au village, seulement les 4 PNJ les plus utiles du hameau gardent leur maison (forgeron, enchanteresse, druidesse, palefrenier) ;
+     les autres maisons de PNJ, le puits, l'étal et les villageois du hameau laissent la place au village */
+  const origOuter = buildOuterHouses, origRing3 = buildRing3Houses, origHamlet = buildVillage;
+  buildOuterHouses = function () { if (!VIL.on) return origOuter.apply(this, arguments); };
+  buildRing3Houses = function () { if (!VIL.on) return origRing3.apply(this, arguments); };
+  buildVillage = function () {
+    if (!VIL.on) return origHamlet.apply(this, arguments);
+    const st = snap(), l0 = labels.length, r = origHamlet.apply(this, arguments);
+    const gone = [[20.8, 3.1, 3.6], [-20.8, 3, 3.6], [-15, 2.1, 1.2], [11, 9, 1.2], [-10.5, 8.5, 1.2], [7.5, -12.5, 1.2], [13, 5, 2], [-13, 5, 2.4], [3.5, 19.6, 1.5]];
+    const hit = (x, z) => gone.some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr);
+    const kids = worldGroup.children.slice(st.n0);
+    kids.forEach((o, k) => {
+      if (!hit(o.position.x, o.position.z)) return;
+      worldGroup.remove(o);
+      /* la fumée de la cheminée d'une chaumière enlevée (les 3 objets suivants) */
+      if (o.isGroup && o.children.length > 8) for (let j = 1; j <= 3; j++) if (kids[k + j] && !kids[k + j].isGroup) worldGroup.remove(kids[k + j]);
+    });
+    for (let i = colliders.length - 1; i >= st.c0; i--) if (hit(colliders[i].x, colliders[i].z)) colliders.splice(i, 1);
+    for (let i = interactables.length - 1; i >= st.i0; i--) { const it = interactables[i]; if (hit(it.pos.x, it.pos.z)) interactables.splice(i, 1); }
+    labels = labels.filter((L, i) => { if (i < l0) return true; let o = L.obj; while (o && o.parent && o.parent !== scene) o = o.parent; if (o === worldGroup || (L.obj && L.obj.parent)) return true; L.el.remove(); return false; });
+    return r;
+  };
   const origBuildBase = buildBase;
   buildBase = function () { const r = origBuildBase.apply(this, arguments); if (VIL.on) { VIL.skip = false; placeVillage(); } return r; };
   const origBW0 = buildWorld0;
@@ -635,7 +691,7 @@
 
   /* ---------- aide, activités, commandes ---------- */
   ACT_INFO['/village'] = ['joueurs', '🏘️ Village entre amis', 'Ta Base devient un village partagé avec tes amis (50 habitants au plus) : maisons de chacun, marché, coffre commun, défi de la semaine, événements et visiteurs autorisés.'];
-  HELP_EXTRA.push('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason, les tableaux des meilleurs habitants, 2 tables d’échange et un marché de 5 stands tenus par des PNJ. Des PNJ se promènent, et la grotte et les maisons des PNJ sont partagées. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Le long du sentier du hameau : la place des tableaux des meilleurs habitants (à l’est) et le marché de 5 stands tenus par des PNJ (à l’ouest). Les 4 PNJ les plus utiles gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>');
   AIDE_EXTRA.push('🏘️ Village (/village, /villages) : ta Base partagée avec tes amis, marché, coffre, défi, événements');
   ACTIVITIES.push(['🏘️ Village entre amis', '/village']);
   CMD_EXTRA.push(['Village entre amis', '/village', false], ['Liste des villages', '/villages', false]);
