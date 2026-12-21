@@ -8,7 +8,7 @@
   const DAY = 864e5, MAX = 120;
   const $id = id => document.getElementById(id);
   const key = () => 'arcane_notifs_' + (typeof account !== 'undefined' && account ? account : 'invite');
-  const ST = {list: null, seen: 0, live: null, busy: false};
+  const ST = {list: null, seen: 0, live: null, busy: false, q: '', sort: 'recent'};
 
   /* les sortes de notifications : icône, nom, et où aller pour répondre */
   const CATS = {
@@ -22,7 +22,8 @@
     guilde: ['🏳️', 'Guilde', '/guilde'],
     evenement: ['🎉', 'Événement', '/evenements'],
     cadeau: ['🎁', 'Cadeau', '/courrier'],
-    rappel: ['⏰', 'À récupérer', '']
+    rappel: ['⏰', 'À récupérer', ''],
+    village: ['🏘️', 'Village', '/village']
   };
   /* 2.226 : « Ouvrir » mène à la page où l'on récupère la chose : la commande écrite dans le message (/calendrier, /prets, /incubateur…),
      sinon Multijoueur ou une fenêtre citée (« Menu → Compagnons »), sinon la page de cette sorte de notification */
@@ -43,6 +44,7 @@
     [/courriers? non lus?|unread mail|ton courrier|your mail/i, 'courrier'],
     [/cadeau|gift/i, 'cadeau'],
     [/t’attend|waiting for you|prêt à éclore|ready to hatch|à récupérer|to collect/i, 'rappel'],
+    [/village/i, 'village'],
     [/guilde|guild/i, 'guilde'],
     [/événement|\bevents?\b/i, 'evenement']
   ];
@@ -132,13 +134,23 @@
       L.invites.forEach(iv => { h += `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><small style="flex:1">🏠 ${__tt`<b>${esc(iv.pseudo)}</b> t’invite dans sa base`}</small>${btn('nc129go', __t('Voir'), ' data-go="mp"', 'green')}</div>`; });
       h += '</div>';
     }
-    const list = ST.list.slice().reverse(), newTag = ` <span style="background:#e8364a;color:#fff;border-radius:8px;padding:0 6px;font-size:11px">${__t('Nouveau')}</span>`;
+    /* 2.233.1 : chercher une notification et choisir comment les trier */
+    const SORTS = [['recent', '🕒 ' + __t('Plus récentes')], ['old', '⏳ ' + __t('Plus anciennes')], ['new', '🆕 ' + __t('Nouvelles d’abord')], ['cat', '🗂️ ' + __t('Par sorte')]];
+    const catName = n => __t((CATS[n.cat] || CATS.annonce)[1]);
+    const list = ST.list.slice().sort((a, b) => ST.sort === 'old' ? a.t - b.t
+      : ST.sort === 'new' ? ((b.t > ST.seen) - (a.t > ST.seen)) || b.t - a.t
+      : ST.sort === 'cat' ? catName(a).localeCompare(catName(b)) || b.t - a.t
+      : b.t - a.t), newTag = ` <span style="background:#e8364a;color:#fff;border-radius:8px;padding:0 6px;font-size:11px">${__t('Nouveau')}</span>`;
     if (!list.length) h += `<div class="item"><small>${__t('Aucune notification ces dernières 24 heures.')}</small></div>`;
     else {
+      h += `<div class="item" style="gap:6px"><input id="nc129q" type="search" placeholder="🔎 ${esc(__t('Chercher une notification (mot, nom, sorte…)'))}" value="${esc(ST.q)}" style="width:100%;height:40px;border:3px solid var(--ink, #2b2350);border-radius:12px;padding:0 10px;font:inherit">`
+        + `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><small>${__t('Trier :')}</small>${SORTS.map(([k, t]) => btn('nc129sort', t, ` data-k="${k}"`, ST.sort === k ? 'green' : 'alt')).join('')}</div></div>`;
       h += `<div class="row" style="justify-content:flex-end">${btn('nc129clear', '🗑️ ' + __t('Tout effacer'))}</div>`;
+      const shownN = ST.q ? list.filter(n => (n.txt + ' ' + __t((CATS[n.cat] || CATS.annonce)[1])).toLowerCase().includes(ST.q.toLowerCase())).length : 1;
+      h += `<div class="item" id="nc129none" style="display:${shownN ? 'none' : ''}"><small>${__t('Aucune notification ne correspond à ta recherche.')}</small></div>`;
       h += list.map(n => {
-        const c = CATS[n.cat] || CATS.annonce, isNew = n.t > ST.seen, go = goOf(n);
-        return `<div class="item" style="gap:4px${isNew ? ';background:#eefaf2' : ''}"><div class="row" style="gap:6px;align-items:center"><b style="flex:1">${c[0]} ${esc(__t(c[1]))}${isNew ? newTag : ''}</b><small>${ago(n.t)}</small></div>`
+        const c = CATS[n.cat] || CATS.annonce, isNew = n.t > ST.seen, go = goOf(n), hay = (n.txt + ' ' + __t(c[1])).toLowerCase(), hide = ST.q && !hay.includes(ST.q.toLowerCase());
+        return `<div class="item nc129it" data-s="${esc(hay)}" style="gap:4px${isNew ? ';background:#eefaf2' : ''}${hide ? ';display:none' : ''}"><div class="row" style="gap:6px;align-items:center"><b style="flex:1">${c[0]} ${esc(__t(c[1]))}${isNew ? newTag : ''}</b><small>${ago(n.t)}</small></div>`
           + `<small>${esc(n.txt)}</small>`
           + `<div class="row" style="gap:6px;flex-wrap:wrap">${go && !n.o ? btn('nc129go', __t('Ouvrir'), ` data-go="${esc(go)}" data-t="${n.t}"`, 'green') : ''}${go && n.o ? `<small style="align-self:center;opacity:.7">✓ ${__t('Ouverte')}</small>` : ''}${btn('nc129del', '✖', ` data-t="${n.t}" title="${esc(__t('Effacer'))}"`)}</div></div>`;
       }).join('');
@@ -166,6 +178,14 @@
     loadLive();
   };
   ACTS.nc129del = b => { const t = +b.dataset.t; ST.list = ST.list.filter(n => n.t !== t); save(); badge(); renderPanel(); };
+  ACTS.nc129sort = b => { ST.sort = b.dataset.k; renderPanel(); };
+  /* la recherche filtre la liste pendant qu'on écrit, sans refaire la fenêtre (le curseur reste dans la case) */
+  function filter() {
+    const q = ST.q.toLowerCase(); let shown = 0;
+    document.querySelectorAll('.nc129it').forEach(el => { const ok = !q || el.dataset.s.includes(q); el.style.display = ok ? '' : 'none'; if (ok) shown++; });
+    const none = $id('nc129none'); if (none) none.style.display = shown ? 'none' : '';
+  }
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'nc129q') { ST.q = e.target.value.trim(); filter(); } });
   ACTS.nc129clear = () => { ST.list = []; save(); badge(); renderPanel(); };
 
   window.nc129 = {push, classify, unread, open, list: () => (prune(), ST.list.slice())};
@@ -175,7 +195,7 @@
   AIDE_EXTRA.push(__t('🔔 /notifs (ou Menu → Notifications) : toutes les notifications des dernières 24 heures, avec un bouton pour répondre'));
   ACTIVITIES.push([__t('🔔 Toutes mes notifications'), '/notifs']);
   ACT_INFO['/notifs'] = ['joueurs', __t('🔔 Toutes mes notifications'), __t('Demandes d’amis, invitations, courrier, annonces, prêts, duels, messages des admins… des dernières 24 heures, avec un bouton pour répondre.')];
-  HELP_EXTRA.push(`<div class="item"><b>🔔 ${__t('Centre des notifications (/notifs)')}</b><small>${__t('Menu → 🔔 Notifications : toutes les notifications reçues dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse les demandes d’amis, réponds aux demandes de prêt. « Ouvrir » mène à la page où tu la récupères. La liste est la même sur tous tes appareils. Un point rouge sur ☰ Menu montre qu’il y a du nouveau.')}</small></div>`);
+  HELP_EXTRA.push(`<div class="item"><b>🔔 ${__t('Centre des notifications (/notifs)')}</b><small>${__t('Menu → 🔔 Notifications : toutes les notifications reçues dans le jeu ces dernières 24 heures (demandes d’amis, invitations, courrier, annonces du jeu et des admins, prêts, duels, guilde, messages des admins…). En haut, « À traiter maintenant » : accepte ou refuse les demandes d’amis, réponds aux demandes de prêt. « Ouvrir » mène à la page où tu la récupères. La liste est la même sur tous tes appareils. Un point rouge sur ☰ Menu montre qu’il y a du nouveau. ' + __t('Une barre de recherche filtre la liste, et des boutons la trient (plus récentes, plus anciennes, nouvelles d’abord, par sorte).')+'')}</small></div>`);
 
   HOOK.start.push(() => { load(); setTimeout(() => { badge(); loadLive(); }, 1500); });
   let t = 30;

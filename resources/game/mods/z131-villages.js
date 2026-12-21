@@ -283,13 +283,13 @@
     v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) placeHouse(m); });
     free.forEach(i => plot(i, 'Terrain libre<br><span style="font-size:11px">invite un ami (/village)</span>'));
     /* les arbres et les rochers laissent la place aux stands, aux tableaux et au drapeau (jamais un PNJ ni un objet utile) */
-    const spots = [[MK[0], MK[1], 8.2], [BD[0], BD[1], 7.4], [MK[0] - 4.4, MK[1] - 6.4, 1.6], [-5, -12.5, 1.5]];
+    const spots = [[MK[0], MK[1], 8.2], [BD[0], BD[1], 7.4], [MK[0] - 4.4, MK[1] - 6.4, 1.6]];
     const busy = (x, z) => interactables.some(it => Math.hypot(it.pos.x - x, it.pos.z - z) < 1.6);
     const inSpot = (x, z) => spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) && !busy(x, z);
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && !o.userData.npcName && inSpot(o.position.x, o.position.z)) worldGroup.remove(o); });
     for (let i = colliders.length - 1; i >= 0; i--) if (inSpot(colliders[i].x, colliders[i].z)) colliders.splice(i, 1);
     /* au centre : la fontaine, la forge, le blason, les tableaux, les tables d'échange et le marché */
-    fountain(); flag(-5, -12.5, v, 6); flag(BD[0], BD[1], v, 5);
+    fountain(); flag(BD[0], BD[1], v, 6); // un seul drapeau, sur la place des tableaux
     boards(); stalls(); secondTable(6.5, 6.5); walkers();
     /* au port : le tableau des notes et le livre d'or */
     const R = WORLDS.base.R, pz = R - 9;
@@ -299,7 +299,6 @@
       colliders.push({x, z: pz, r: 1.2}); addLabel(bd, 3.8, t, 'npc');
       interactables.push({pos: new THREE.Vector3(x, 0, pz + 1.4), r: 2.4, label: lab, action: () => { VIL.tab = tab; openPanel('village'); reloadShown(); }});
     });
-    flag(-12, R - 12, v, 5);
     eventProps();
   }
 
@@ -530,7 +529,7 @@
     if (d.earned > 0) h += `<div class="item"><b>🛒 Tes ventes au marché : ${fmt(d.earned)} $</b>${row(btn('vilcollect', 'Récupérer', '', 'green'))}</div>`;
     (d.invites || []).forEach(iv => { h += `<div class="item"><b>📩 ${esc(iv.by)} t’invite dans « ${esc(iv.name)} »</b><small>Quitte d’abord ton village pour le rejoindre.</small>${row(btn('vildecline', '❌ Refuser', ` data-v="${iv.id}"`, 'red'))}</div>`; });
     h += allowedHtml(d);
-    if (lead()) h += `<div class="item"><b>🚩 Blason du village</b><small>Il flotte sur la place et au port, et s’affiche à côté du pseudo des habitants.</small>${row(EMBLEMS.map(x => btn('vilemb', x, ` data-e="${x}"`, x === v.emblem ? 'green' : 'alt')).join(''))}${row(COLORS.map(c => `<button class="btn" data-act="vilcol" data-c="${c}" style="background:${c};min-width:34px">${c === v.color ? '✓' : '&nbsp;'}</button>`).join(''))}</div>`;
+    if (lead()) h += `<div class="item"><b>🚩 Blason du village</b><small>Il flotte sur la place des tableaux, derrière la forge, et s’affiche à côté du pseudo des habitants.</small>${row(EMBLEMS.map(x => btn('vilemb', x, ` data-e="${x}"`, x === v.emblem ? 'green' : 'alt')).join(''))}${row(COLORS.map(c => `<button class="btn" data-act="vilcol" data-c="${c}" style="background:${c};min-width:34px">${c === v.color ? '✓' : '&nbsp;'}</button>`).join(''))}</div>`;
     h += VIL.confirm ? `<div class="item"><b>Quitter « ${esc(v.name)} » ?</b><small>Tes notes partent avec toi, et ton stand du marché ferme (tes objets te reviennent). Ta Base redevient la tienne seule.</small>${row(btn('villeave', 'Oui, quitter le village', '', 'red') + btn('vilnoleave', 'Non, rester', '', 'alt'))}</div>` : row(btn('vilask', '🚪 Quitter le village', '', 'red'));
     return h;
   }
