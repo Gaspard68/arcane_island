@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.238.0](https://github.com/Gaspard68/arcane_island/compare/v2.237.1...v2.238.0) (2026-12-21)
+
+### Nouveautés
+
+* visiter la maison d’un ami comme elle est vraiment (meubles, tableaux, figurines, sapin, photos, animaux), panneau Concours dans la pièce, mini-carte de l’intérieur des maisons vue du dessus ([5c9316e](https://github.com/Gaspard68/arcane_island/commit/5c9316e2d89f9155199697dd3d780e7e3fa79269))
+
+### Technique
+
+* traduction anglaise de la note de version ([9e6c82d](https://github.com/Gaspard68/arcane_island/commit/9e6c82d53aa814af6b35f6fc15a5a23c11f71459))
+* version du fichier de traduction anglaise ([4edb870](https://github.com/Gaspard68/arcane_island/commit/4edb87038680effaf404b22ed797ecd06c3918b5))
+
 ## [2.237.1](https://github.com/Gaspard68/arcane_island/compare/v2.237.0...v2.237.1) (2026-12-21)
 
 ### Corrections
