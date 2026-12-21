@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.238.1](https://github.com/Gaspard68/arcane_island/compare/v2.238.0...v2.238.1) (2026-12-21)
+
+### Corrections
+
+* la maison d’un ami s’affiche comme chez lui : meubles de la menuiserie, poteries, trophées, figurines, peluches et sapin, et les meubles ne changent plus de place ([929e9e8](https://github.com/Gaspard68/arcane_island/commit/929e9e8c8e8f81c0794a33e86318196ffd4656fe))
+
+### Technique
+
+* traduction anglaise de la note de version ([484432d](https://github.com/Gaspard68/arcane_island/commit/484432de90152c400af05bbcb146fca74252fcc6))
+* version du fichier de traduction anglaise ([88a23cf](https://github.com/Gaspard68/arcane_island/commit/88a23cf6a700ce19bb25fd540ef1158b7f01623c))
+
 ## [2.238.0](https://github.com/Gaspard68/arcane_island/compare/v2.237.1...v2.238.0) (2026-12-21)
 
 ### Nouveautés
