@@ -86,31 +86,31 @@ class VillageTest extends TestCase
         [$a, $ai] = $this->player('Chef');
         $this->as($a)->postJson('/api/village', ['name' => 'Grand'])->assertCreated();
         $vid = DB::table('villages')->value('id');
-        $tokens = [];
-        foreach (range(1, 8) as $i) {
-            [$t, $id] = $this->player('Ami'.$i);
-            $this->friends($ai, $id);
-            $tokens[$i] = [$t, $id];
-            $this->as($a)->postJson('/api/village/invite', ['user' => $id])->assertOk();
-        }
+        [$f1, $i1] = $this->player('Ami1');
+        [$f2, $i2] = $this->player('Ami2');
+        $this->friends($ai, $i1);
+        $this->friends($ai, $i2);
+        $this->as($a)->postJson('/api/village/invite', ['user' => $i1])->assertOk();
+        $this->as($a)->postJson('/api/village/invite', ['user' => $i2])->assertOk();
         // refuser une invitation
-        $this->as($tokens[8][0])->postJson('/api/village/decline', ['village' => $vid])->assertOk()->assertJsonPath('invites', []);
-        foreach (range(1, 6) as $i) {
-            $this->as($tokens[$i][0])->postJson('/api/village/accept', ['village' => $vid])->assertOk();
+        $this->as($f2)->postJson('/api/village/decline', ['village' => $vid])->assertOk()->assertJsonPath('invites', []);
+        foreach (User::factory()->count(48)->create() as $k => $u) {
+            DB::table('village_members')->insert(['village_id' => $vid, 'user_id' => $u->id, 'slot' => $k + 1, 'created_at' => now(), 'updated_at' => now()]);
         }
-        // 7 membres : on peut encore inviter ; le 8e arrive, puis c'est complet
-        $this->as($a)->postJson('/api/village/invite', ['user' => $tokens[8][1]])->assertOk();
-        $this->as($tokens[7][0])->postJson('/api/village/accept', ['village' => $vid])->assertOk()->assertJsonCount(8, 'village.members');
-        $this->as($tokens[8][0])->postJson('/api/village/accept', ['village' => $vid])->assertStatus(409);
+        // 49 habitants : on peut encore inviter ; le 50e arrive, puis c'est complet
+        $this->as($a)->postJson('/api/village/invite', ['user' => $i2])->assertOk();
+        $this->as($f1)->postJson('/api/village/accept', ['village' => $vid])->assertOk()->assertJsonCount(50, 'village.members');
+        $this->as($f2)->postJson('/api/village/accept', ['village' => $vid])->assertStatus(409);
         [$t9, $i9] = $this->player('Ami9');
         $this->friends($ai, $i9);
         $this->as($a)->postJson('/api/village/invite', ['user' => $i9])->assertStatus(409);
         // déjà dans un village : il faut d'abord le quitter pour en rejoindre un autre
         [$z, $zi] = $this->player('Zoe');
         $this->as($z)->postJson('/api/village', ['name' => 'Autre'])->assertCreated();
-        $this->friends($zi, $tokens[1][1]);
-        $this->as($z)->postJson('/api/village/invite', ['user' => $tokens[1][1]])->assertStatus(409);
-        DB::table('village_invites')->insert(['village_id' => DB::table('villages')->where('name', 'Autre')->value('id'), 'user_id' => $tokens[1][1], 'by_id' => $zi, 'created_at' => now(), 'updated_at' => now()]);
-        $this->as($tokens[1][0])->postJson('/api/village/accept', ['village' => DB::table('villages')->where('name', 'Autre')->value('id')])->assertStatus(409);
+        $this->friends($zi, $i1);
+        $this->as($z)->postJson('/api/village/invite', ['user' => $i1])->assertStatus(409);
+        $autre = DB::table('villages')->where('name', 'Autre')->value('id');
+        DB::table('village_invites')->insert(['village_id' => $autre, 'user_id' => $i1, 'by_id' => $zi, 'created_at' => now(), 'updated_at' => now()]);
+        $this->as($f1)->postJson('/api/village/accept', ['village' => $autre])->assertStatus(409);
     }
 }

@@ -239,6 +239,59 @@ class MultiplayerController extends Controller
         return response()->json(['session' => $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => $returned]);
     }
 
+    /* ------------------------------------------------------------ village */
+
+    public const VILLAGE_MAX = 50;
+
+    /** 2.231 : la session du village : ses habitants (et les visiteurs autorisés) s'y retrouvent dès qu'ils arrivent, 50 joueurs au plus. */
+    public function villageJoin(Request $request): JsonResponse
+    {
+        $data = $request->validate(['village' => ['required', 'integer']]);
+        $me = $request->user();
+        $vid = (int) $data['village'];
+        $v = DB::table('villages')->where('id', $vid)->first();
+        $ok = $v && (DB::table('village_members')->where('village_id', $vid)->where('user_id', $me->id)->exists()
+            || DB::table('village_passes')->where('village_id', $vid)->where('user_id', $me->id)->where(fn ($q) => $q->where('permanent', true)->orWhere('expires_at', '>', now()))->exists());
+        if (! $ok) {
+            return response()->json(['message' => 'Il te faut l’autorisation d’un habitant pour aller sur l’île de ce village'], 403);
+        }
+        $s = DB::table('mp_sessions')->where('village_id', $vid)->first();
+        if (! $s) {
+            $s = $this->createSession($me, 'Village '.$v->name);
+            DB::table('mp_sessions')->where('id', $s->id)->update(['village_id' => $vid, 'public_at' => now()->addYears(10)]); // privée : on y entre par le village
+            $s = DB::table('mp_sessions')->find($s->id);
+        }
+        if ((int) $s->id === (int) $me->mp_session_id) {
+            return response()->json(['session' => ['max' => self::VILLAGE_MAX] + $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => []]);
+        }
+        if ($this->onlineCount($s->id, $me->id) >= self::VILLAGE_MAX) {
+            return response()->json(['message' => 'Le village est plein ('.self::VILLAGE_MAX.' joueurs en même temps).'], 422);
+        }
+        $cur = $me->mp_session_id ? DB::table('mp_sessions')->find($me->mp_session_id) : null;
+        if ($cur && ! $cur->village_id) {
+            $me->forceFill(['village_prev_session' => $cur->id]); // pour la retrouver en partant
+        }
+        $returned = $this->leaveSession($me);
+        $me->forceFill(['mp_session_id' => $s->id])->save();
+
+        return response()->json(['session' => ['max' => self::VILLAGE_MAX] + $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => $returned]);
+    }
+
+    /** En quittant l'île du village, on retrouve la session où l'on était avant (ou une nouvelle si elle n'existe plus). */
+    public function villageBack(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $cur = $me->mp_session_id ? DB::table('mp_sessions')->find($me->mp_session_id) : null;
+        if (! $cur || ! $cur->village_id) {
+            return response()->json(['session' => $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => []]);
+        }
+        $prev = $me->village_prev_session ? DB::table('mp_sessions')->find($me->village_prev_session) : null;
+        $returned = $this->leaveSession($me);
+        $me->forceFill(['village_prev_session' => null, 'mp_session_id' => $prev ? $prev->id : null])->save();
+
+        return response()->json(['session' => $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => $returned]);
+    }
+
     /* ------------------------------------------------------------ amis */
 
     /** 2.209 : statut choisi par le joueur (en ligne, occupé, ne pas déranger), envoyé avec sa position. */

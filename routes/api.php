@@ -168,6 +168,22 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/village/leave', [VillageController::class, 'leave']);
         Route::post('/village/house', [VillageController::class, 'house']);
         Route::post('/village/rate', [VillageController::class, 'rate']);
+        Route::post('/village/pass', [VillageController::class, 'pass']);
+        Route::post('/village/unpass', [VillageController::class, 'unpass']);
+        Route::get('/village/{id}/guest', [VillageController::class, 'guest'])->whereNumber('id');
+        Route::get('/village/{id}/board', [VillageController::class, 'board'])->whereNumber('id');
+        Route::post('/village/stall', [VillageController::class, 'stallOpen']);
+        Route::post('/village/stall/close', [VillageController::class, 'stallClose']);
+        Route::post('/village/stall/buy', [VillageController::class, 'stallBuy']);
+        Route::post('/village/collect', [VillageController::class, 'collect']);
+        Route::post('/village/kick', [VillageController::class, 'kick']);
+        Route::post('/village/role', [VillageController::class, 'role']);
+        Route::post('/village/deposit', [VillageController::class, 'deposit']);
+        Route::post('/village/withdraw', [VillageController::class, 'withdraw']);
+        Route::post('/village/xp', [VillageController::class, 'xp']);
+        Route::post('/village/claim', [VillageController::class, 'claim']);
+        Route::post('/village/emblem', [VillageController::class, 'emblem']);
+        Route::post('/village/chat', [VillageController::class, 'chat']);
         Route::get('/tournoi', [TournamentController::class, 'show']);
         Route::post('/tournoi/join', [TournamentController::class, 'join']);
         Route::post('/tournoi/claim', [TournamentController::class, 'claim']);
@@ -318,6 +334,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
             Route::get('/sessions', [MultiplayerController::class, 'sessions']);
             Route::post('/sessions', [MultiplayerController::class, 'create']);
             Route::post('/join', [MultiplayerController::class, 'join']);
+            Route::post('/village', [MultiplayerController::class, 'villageJoin']); // 2.231 : session du village
+            Route::post('/village/back', [MultiplayerController::class, 'villageBack']);
             Route::post('/session/visibility', [MultiplayerController::class, 'visibility']); // publique / privée
             Route::post('/chat', [MultiplayerController::class, 'chat']);
             Route::post('/treasure', [MultiplayerController::class, 'treasure']); // déterrer le trésor d'un monde (le même pour toute la session)
