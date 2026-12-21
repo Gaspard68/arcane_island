@@ -23,7 +23,7 @@
   const ARG_PIERRE = 3, ARG_PRICE = 120, MAX_PLACED = 4;
   const vName = key => { const [f, q] = key.split('_'); return FORMS[f] && QUAL[+q] ? `${FORMS[f].name} ${QUAL[+q][0]}` : key; };
   const vPrice = key => { const [f, q] = key.split('_'); return FORMS[f] && QUAL[+q] ? Math.round(FORMS[f].base * QUAL[+q][1] * (1 + (S.level || 1) / 80)) : 0; };
-  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit); } catch (e) { return false; } };
+  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit && !window.__visitBuild); } catch (e) { return false; } };
 
   /* ================= Mini-jeu : le tour de potier ================= */
   /* 3 manches : appuie (clic, toucher, espace ou X) quand le trait est dans la zone verte ; ça va de plus en plus vite */

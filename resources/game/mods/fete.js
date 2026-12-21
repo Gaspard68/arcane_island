@@ -751,7 +751,7 @@
     FAIR.built = false; FAIR.wheel = null; FAIR.g = null;
     GH.list = []; GH.wid = id; GH.spawned = false;
     if (id === 'commerce') { try { buildFair(); } catch (e) { console.warn('fete', e); } }
-    const visit = typeof MP !== 'undefined' && MP.visit;
+    const visit = typeof MP !== 'undefined' && MP.visit && !window.__visitBuild;
     try { if (W.interior === 'chez_moi' && curRoom() === 'salon' && !visit) buildPlushShelf(); } catch (e) { void e; }
   });
   HOOK.travel.push(() => { if (RIDE.on) rideEnd(false); if (OV) ovClose(); });

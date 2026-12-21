@@ -20,7 +20,7 @@
   const hud = () => { try { refreshHud(true); } catch (e) { void e; } };
   const rer = name => { if (panelOpen === name) { const pb = document.getElementById('panelBody'), sc = pb ? pb.scrollTop : 0; renderPanel(); if (pb) pb.scrollTop = sc; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const now = () => { try { return srvNow(); } catch (e) { return Date.now(); } };
   const today = () => { const n = now(); let off = 0; try { off = parisOff(n); } catch (e) { void e; } return Math.floor((n + off) / 864e5); };
   const pay = (n, what) => {

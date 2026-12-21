@@ -198,7 +198,7 @@
   /* ---------------- dans le monde ---------------- */
   HOOK.world.push(id => {
     HP.objs = [];
-    if (!WORLDS[id] || WORLDS[id].interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit)) return;
+    if (!WORLDS[id] || WORLDS[id].interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit && !window.__visitBuild)) return;
     try { housePets(); } catch (e) { void e; }
     /* 2.229 : après l'agrandissement de la pièce (module 130), là où les meubles sont déjà à leur place */
     const wg = worldGroup; setTimeout(() => { if (worldGroup !== wg || worldId !== id) return; try { hangPainting(); } catch (e) { void e; } }, 0);

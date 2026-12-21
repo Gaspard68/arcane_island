@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c0e08efb27"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=7d757232ce"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -18065,6 +18065,7 @@ function startGame(user, save) {
     {id: 'tmap10', ico: '🗺️', col: 0xffc933, name: () => __t('Coffre de pirate doré'), how: __t('Trouve 10 trésors de cartes'), cur: tFound, need: 10}
   ];
   const trOk = t => { try { return t.cur() >= t.need; } catch (e) { return false; } };
+  window.m_trophyIds = () => TROPHIES.filter(trOk).map(t => t.id);
   PANELS.collection_trophees = {
     title: () => __t('🏆 Trophées de la maison'),
     html: () => {
@@ -18092,7 +18093,7 @@ function startGame(user, save) {
     g.userData.top = top; return g;
   }
   function buildTrophyWall() {
-    const got = TROPHIES.filter(trOk), y = 3.55, z = -5.55, x0 = -5.4, step = 0.82;
+    const got = window.__visitBuild ? TROPHIES.filter(t => (window.__visitTrophies || []).includes(t.id)) : TROPHIES.filter(trOk), y = 3.55, z = -5.55, x0 = -5.4, step = 0.82;
     const shelf = B(9.9, 0.1, 0.42, 0x6b4a2e); shelf.position.set(-1.2, y, z); worldGroup.add(shelf);
     [-5.8, -1.2, 3.4].forEach(x => { const br = B(0.08, 0.3, 0.3, 0x5b3a22); br.position.set(x, y - 0.18, z + 0.02); worldGroup.add(br); });
     const tops = [];
@@ -18449,7 +18450,7 @@ function startGame(user, save) {
   HOOK.world.push(id => {
     if (!S || !W) return;
     const visit = typeof MP !== 'undefined' && MP.visit;
-    if (W.interior === 'chez_moi' && curRoom() === 'salon' && !visit) buildTrophyWall();
+    if (W.interior === 'chez_moi' && curRoom() === 'salon' && (!visit || window.__visitBuild)) buildTrophyWall();
     if (id === attrIsle('hub_origine')) buildMuseum();
     if (id === 'commerce') {
       const p = freeSpot(rng(5151), 10, Math.max(12, R - 8), [{x: 0, z: 0, r: 8}]);
@@ -25701,7 +25702,7 @@ function startGame(user, save) {
     FAIR.built = false; FAIR.wheel = null; FAIR.g = null;
     GH.list = []; GH.wid = id; GH.spawned = false;
     if (id === 'commerce') { try { buildFair(); } catch (e) { console.warn('fete', e); } }
-    const visit = typeof MP !== 'undefined' && MP.visit;
+    const visit = typeof MP !== 'undefined' && MP.visit && !window.__visitBuild;
     try { if (W.interior === 'chez_moi' && curRoom() === 'salon' && !visit) buildPlushShelf(); } catch (e) { void e; }
   });
   HOOK.travel.push(() => { if (RIDE.on) rideEnd(false); if (OV) ovClose(); });
@@ -26545,7 +26546,7 @@ function startGame(user, save) {
   const hud = () => { try { refreshHud(true); } catch (e) { void e; } };
   const rer = name => { if (panelOpen === name) { const pb = document.getElementById('panelBody'), sc = pb ? pb.scrollTop : 0; renderPanel(); if (pb) pb.scrollTop = sc; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const now = () => { try { return srvNow(); } catch (e) { return Date.now(); } };
   const today = () => { const n = now(); let off = 0; try { off = parisOff(n); } catch (e) { void e; } return Math.floor((n + off) / 864e5); };
   const pay = (n, what) => {
@@ -33383,7 +33384,7 @@ function startGame(user, save) {
   const ARG_PIERRE = 3, ARG_PRICE = 120, MAX_PLACED = 4;
   const vName = key => { const [f, q] = key.split('_'); return FORMS[f] && QUAL[+q] ? `${FORMS[f].name} ${QUAL[+q][0]}` : key; };
   const vPrice = key => { const [f, q] = key.split('_'); return FORMS[f] && QUAL[+q] ? Math.round(FORMS[f].base * QUAL[+q][1] * (1 + (S.level || 1) / 80)) : 0; };
-  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit); } catch (e) { return false; } };
+  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit && !window.__visitBuild); } catch (e) { return false; } };
 
   /* ================= Mini-jeu : le tour de potier ================= */
   /* 3 manches : appuie (clic, toucher, espace ou X) quand le trait est dans la zone verte ; ça va de plus en plus vite */
@@ -33510,7 +33511,7 @@ function startGame(user, save) {
   SAVE_MAPS.push('b023');
   const M = () => { S.b023 = Object.assign({inv: {}, placed: {}, made: 0}, obj(S.b023)); S.b023.inv = obj(S.b023.inv); S.b023.placed = obj(S.b023.placed); return S.b023; };
   const MAX_ROOM = 4;
-  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit); } catch (e) { return false; } };
+  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit && !window.__visitBuild); } catch (e) { return false; } };
 
   /* bois = coût en bois, gold = argent ; seat : on peut s’asseoir dessus (sitAt du jeu) */
   const WOOD = 0x9b6a3b, DARK = 0x6b4a2e;
@@ -34444,7 +34445,7 @@ function startGame(user, save) {
   }
   const save = () => { try { persist(); } catch (e) { void e; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const now = () => { try { return srvNow(); } catch (e) { return Date.now(); } };
   const today = () => { const n = now(); let off = 0; try { off = parisOff(n); } catch (e) { void e; } return Math.floor((n + off) / 864e5); };
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
@@ -34566,7 +34567,7 @@ function startGame(user, save) {
   }
   const save = () => { try { persist(); } catch (e) { void e; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const btn = (act, k, txt, cls) => `<button class="btn ${cls || ''}" data-act="${act}" data-k="${k}">${txt}</button>`;
   const inSalon = () => !visiting() && worldId === 'chez_moi';
@@ -34587,7 +34588,7 @@ function startGame(user, save) {
     TREE = null;
     if (!inSalon() || !isDecember() || !S.house || !S.house.porte) return;
     const p = pickSpot(); if (!p) return;
-    const d = D(), g = new THREE.Group(); g.position.set(p.x, 0, p.z); worldGroup.add(g);
+    const d = D(), g = new THREE.Group(); g.position.set(p[0], 0, p[1]); worldGroup.add(g); /* 2.239 : la place est [x, z] (avant : le sapin partait hors de la pièce) */
     const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
     add(CYL(0.45, 0.5, 0.5, 0xc0392b, 10), 0, 0.25, 0); add(CYL(0.12, 0.15, 0.5, 0x6b4a2e, 6), 0, 0.6, 0);
     add(mesh(new THREE.ConeGeometry(1.25, 1.3, 9), 0x2f7a3f), 0, 1.25, 0);
@@ -35540,7 +35541,7 @@ function startGame(user, save) {
   }
   const save = () => { try { persist(); } catch (e) { void e; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const btn = (act, k, txt, cls) => `<button class="btn ${cls || ''}" data-act="${act}" data-k="${k}">${txt}</button>`;
   const hasAcc = () => typeof online !== 'undefined' && online && typeof account !== 'undefined' && !!account;
@@ -36193,7 +36194,7 @@ function startGame(user, save) {
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
   const now = () => { try { return srvNow(); } catch (e) { return Date.now(); } };
   const today = () => { const n = now(); let off = 0; try { off = parisOff(n); } catch (e) { void e; } return Math.floor((n + off) / 864e5); };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const ROOM = 'chez_moi_chambre';
   /* places libres de la chambre : le long du mur du bas, loin du lit, du bureau et de la porte */
   const SLOTS = [[-4.8, 4.5], [-3.6, 4.5], [-2.4, 4.5], [2.4, 4.6], [3.6, 4.6], [4.8, 4.4]];
@@ -39819,8 +39820,9 @@ function startGame(user, save) {
   }
   const nameOf = b => String((ENEMIES[b.k] || {}).name || b.k).replace(/^👑\s*/, '').replace(/\s*\(mini-boss\)$/, '');
   /* les anciens joueurs ont déjà battu des boss : on les compte aussi */
-  const has = b => !!(F().got[b.k] || (b.old && b.old()));
+  const has = b => !!(F().got[b.k] || (b.old && !window.__visitBuild && b.old()));
   const owned = () => bosses().filter(has);
+  window.m073owned = () => owned().map(b => b.k); /* 2.239 : envoyé avec la maison, pour que tes amis voient tes figurines */
 
   HOOK.kill.push(e => {
     if (!S || !e || !e.def || !(e.def.boss || e.def.miniboss)) return;
@@ -39869,7 +39871,7 @@ function startGame(user, save) {
     interactables.push({pos: new THREE.Vector3(5.3, 0, -2.9), r: 1.4, label: __t('Regarder tes figurines de boss (touche E)'), action: () => openPanel('b073')});
   }
   HOOK.world.push(() => {
-    if (!S || !W || W.interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit)) return;
+    if (!S || !W || W.interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit && !window.__visitBuild)) return;
     try { if (curRoom() === 'salon') buildShelf(); } catch (e) { console.warn('b073 figurines', e); }
   });
 
@@ -43139,7 +43141,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Pourquoi construire ?</b> Chaque étape donne un <b>bonus pour toujours</b>, partout dans le jeu : fondations et murs <b>+5 % de vie max</b> chacun · toit et porte <b>+10 % de mana max</b> chacun · cheminée <b>+10 % d’expérience</b> · étage <b>+10 % d’argent</b> · balcon <b>+5 % de vitesse</b> · jardin <b>+10 % d’expérience et d’argent</b>. Le cadre « Bonus de ta maison » du chantier montre ceux que tu as déjà.'),
         __t('Une fois la porte construite, entre : 5 <b>grandes pièces</b> (salon, cuisine, chambre, salle de bain, atelier), avec de la place pour tous tes meubles. Les portes sur les côtés mènent d’une pièce à l’autre. Le chevalet « Décorer » change les couleurs et les meubles.'),
         __t('<b>Te reposer chez toi</b> : dans ta maison (pas chez un ami), ta vie et ton mana remontent vite tout seuls, encore plus vite si tu as construit la cheminée.'),
-        __t('<b>Visiter la maison d’un ami</b> : tu vois sa maison comme elle est vraiment (ses meubles à leur place, ses tableaux, ses figurines, son sapin, ses photos et ses animaux). Tu ne peux rien y changer. Le panneau « 🏆 Concours » est dans la pièce, pour voter pour sa maison.'),
+        __t('<b>Visiter la maison d’un ami</b> : tu vois sa maison comme elle est vraiment (ses meubles à leur place, ceux de la menuiserie, ses poteries, ses tableaux, ses trophées, ses figurines, ses peluches, son sapin, ses photos et ses animaux). Tu ne peux rien y changer. Le panneau « 🏆 Concours » est dans la pièce, pour voter pour sa maison.'),
         T ? __t('Dans ta maison : ton lit pour dormir, les chaises et le canapé pour t’asseoir, ton coffre d’armes et le chaudron d’alchimie. Approche-toi et touche le bouton <b>Action</b>. Tes amis peuvent venir la visiter.') : __t('Dans ta maison : ton lit pour dormir, les chaises et le canapé pour t’asseoir, ton coffre d’armes et le chaudron d’alchimie. Approche-toi et appuie sur <b>E</b> (Y / Triangle à la manette). Tes amis peuvent venir la visiter.'),
         T ? __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et touche ou glisse sur les cases pour peindre un tableau de 16 × 16. Choisis ensuite la pièce de ta maison où l’accrocher : il prend une place libre sur un mur, jamais devant un meuble. 6 tableaux au plus, chacun dans sa pièce.') : __t('L’<b>atelier de peinture</b> (/peinture) : choisis une couleur et clique ou glisse sur les cases pour peindre un tableau de 16 × 16. Choisis ensuite la pièce de ta maison où l’accrocher : il prend une place libre sur un mur, jamais devant un meuble. 6 tableaux au plus, chacun dans sa pièce.')
       ], [[__t('Ma maison'), '/maison'], [__t('Peinture'), '/peinture']]),
@@ -45367,7 +45369,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   /* ---------------- dans le monde ---------------- */
   HOOK.world.push(id => {
     HP.objs = [];
-    if (!WORLDS[id] || WORLDS[id].interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit)) return;
+    if (!WORLDS[id] || WORLDS[id].interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit && !window.__visitBuild)) return;
     try { housePets(); } catch (e) { void e; }
     /* 2.229 : après l'agrandissement de la pièce (module 130), là où les meubles sont déjà à leur place */
     const wg = worldGroup; setTimeout(() => { if (worldGroup !== wg || worldId !== id) return; try { hangPainting(); } catch (e) { void e; } }, 0);
@@ -47120,7 +47122,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     });
     /* les morceaux qui se touchent forment un seul meuble */
     const par = items.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
-    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (near(items[i].bb, items[j].bb, 0.6)) par[find(i)] = find(j);
+    /* 2.239 : deux objets déjà complets (un groupe : coffre, sapin, meuble de la menuiserie…) ne sont jamais réunis entre eux,
+       sinon un meuble posé à côté d'un autre changeait de place selon ce qu'il y avait autour (et pas pareil chez un ami) */
+    const whole = o => !o.isMesh && o.children && o.children.length > 0;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (!(whole(items[i].o) && whole(items[j].o)) && near(items[i].bb, items[j].bb, 0.6)) par[find(i)] = find(j);
     const by = new Map();
     items.forEach((it, i) => { const r = find(i); if (!by.has(r)) by.set(r, []); by.get(r).push(it); });
     by.forEach(list => {
@@ -48011,11 +48016,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
    le jeu utilise ses données à lui, comme si on était chez soi. Rien n'est jamais enregistré pendant ce temps. */
 (() => {
   'use strict';
-  const KEYS = ['maison', 'paint63', 'paint63at', 'paint63on', 'b073', 'b033', 'b032', 'b047', 'b040'];
+  const KEYS = ['maison', 'paint63', 'paint63at', 'paint63on', 'b073', 'b033', 'b032', 'b047', 'b040', 'b023', 'b022', 'fete'];
   const PHOTO_MAX = 24000; // les photos sont lourdes : on en envoie autant que la place le permet
   const snap = () => {
     const x = {};
     KEYS.forEach(k => { if (S[k] != null) x[k] = S[k]; });
+    try { if (window.m_trophyIds) x.troph = window.m_trophyIds(); } catch (e) { void e; }
+    try { if (window.m073owned) { const got = {}; window.m073owned().forEach(k => { got[k] = 1; }); x.b073 = Object.assign({}, S.b073 || {}, {got}); } } catch (e) { void e; }
+    if (x.fete) x.fete = {plush: x.fete.plush || {}}; // de la fête : seulement les peluches de l'étagère
     try { const on = typeof petOnList === 'function' ? petOnList() : []; x.pets = (S.pets || []).filter(p => p && !on.includes(p.uid)).slice(0, 6); } catch (e) { void e; }
     if (x.b040 && Array.isArray(x.b040.pics)) {
       let tot = 0; const pics = [];
@@ -48041,10 +48049,11 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   function swapIn(v, id) {
     let H; try { H = JSON.parse(JSON.stringify(v.house || {})); } catch (e) { H = {}; }
     const ext = (H.ext && typeof H.ext === 'object') ? H.ext : {}, saved = {}, ownH = S.house, inside = isHouseWorld(id);
+    void v;
     KEYS.forEach(k => { saved[k] = S[k]; S[k] = ext[k] != null ? ext[k] : undefined; });
-    building = true; S.house = H; window.__housePets = Array.isArray(ext.pets) ? ext.pets : [];
-    if (inside) MP.visit = null; // dans sa maison, les modules dessinent tout comme chez soi (les actions, elles, restent interdites)
-    return () => { MP.visit = v; S.house = ownH; KEYS.forEach(k => { S[k] = saved[k]; }); window.__housePets = null; building = false; };
+    building = true; S.house = H; window.__housePets = Array.isArray(ext.pets) ? ext.pets : []; window.__visitTrophies = Array.isArray(ext.troph) ? ext.troph : [];
+    window.__visitBuild = inside; // 2.239 : dans sa maison, les modules dessinent ses objets (les actions, elles, restent interdites)
+    return () => { S.house = ownH; KEYS.forEach(k => { S[k] = saved[k]; }); window.__housePets = null; window.__visitBuild = false; building = false; };
   }
   if (typeof buildWorld === 'function') {
     const bw0 = buildWorld;

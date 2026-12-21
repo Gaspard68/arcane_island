@@ -10,7 +10,7 @@
   SAVE_MAPS.push('b023');
   const M = () => { S.b023 = Object.assign({inv: {}, placed: {}, made: 0}, obj(S.b023)); S.b023.inv = obj(S.b023.inv); S.b023.placed = obj(S.b023.placed); return S.b023; };
   const MAX_ROOM = 4;
-  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit); } catch (e) { return false; } };
+  const myHouse = () => { try { return inMyHouse() && !(typeof MP !== 'undefined' && MP.visit && !window.__visitBuild); } catch (e) { return false; } };
 
   /* bois = coût en bois, gold = argent ; seat : on peut s’asseoir dessus (sitAt du jeu) */
   const WOOD = 0x9b6a3b, DARK = 0x6b4a2e;

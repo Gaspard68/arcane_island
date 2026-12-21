@@ -58,7 +58,10 @@
     });
     /* les morceaux qui se touchent forment un seul meuble */
     const par = items.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
-    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (near(items[i].bb, items[j].bb, 0.6)) par[find(i)] = find(j);
+    /* 2.239 : deux objets déjà complets (un groupe : coffre, sapin, meuble de la menuiserie…) ne sont jamais réunis entre eux,
+       sinon un meuble posé à côté d'un autre changeait de place selon ce qu'il y avait autour (et pas pareil chez un ami) */
+    const whole = o => !o.isMesh && o.children && o.children.length > 0;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (!(whole(items[i].o) && whole(items[j].o)) && near(items[i].bb, items[j].bb, 0.6)) par[find(i)] = find(j);
     const by = new Map();
     items.forEach((it, i) => { const r = find(i); if (!by.has(r)) by.set(r, []); by.get(r).push(it); });
     by.forEach(list => {

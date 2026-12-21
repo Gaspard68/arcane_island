@@ -18,7 +18,7 @@
   }
   const save = () => { try { persist(); } catch (e) { void e; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const btn = (act, k, txt, cls) => `<button class="btn ${cls || ''}" data-act="${act}" data-k="${k}">${txt}</button>`;
   const hasAcc = () => typeof online !== 'undefined' && online && typeof account !== 'undefined' && !!account;

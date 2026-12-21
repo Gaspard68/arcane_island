@@ -5,11 +5,14 @@
    le jeu utilise ses données à lui, comme si on était chez soi. Rien n'est jamais enregistré pendant ce temps. */
 (() => {
   'use strict';
-  const KEYS = ['maison', 'paint63', 'paint63at', 'paint63on', 'b073', 'b033', 'b032', 'b047', 'b040'];
+  const KEYS = ['maison', 'paint63', 'paint63at', 'paint63on', 'b073', 'b033', 'b032', 'b047', 'b040', 'b023', 'b022', 'fete'];
   const PHOTO_MAX = 24000; // les photos sont lourdes : on en envoie autant que la place le permet
   const snap = () => {
     const x = {};
     KEYS.forEach(k => { if (S[k] != null) x[k] = S[k]; });
+    try { if (window.m_trophyIds) x.troph = window.m_trophyIds(); } catch (e) { void e; }
+    try { if (window.m073owned) { const got = {}; window.m073owned().forEach(k => { got[k] = 1; }); x.b073 = Object.assign({}, S.b073 || {}, {got}); } } catch (e) { void e; }
+    if (x.fete) x.fete = {plush: x.fete.plush || {}}; // de la fête : seulement les peluches de l'étagère
     try { const on = typeof petOnList === 'function' ? petOnList() : []; x.pets = (S.pets || []).filter(p => p && !on.includes(p.uid)).slice(0, 6); } catch (e) { void e; }
     if (x.b040 && Array.isArray(x.b040.pics)) {
       let tot = 0; const pics = [];
@@ -35,10 +38,11 @@
   function swapIn(v, id) {
     let H; try { H = JSON.parse(JSON.stringify(v.house || {})); } catch (e) { H = {}; }
     const ext = (H.ext && typeof H.ext === 'object') ? H.ext : {}, saved = {}, ownH = S.house, inside = isHouseWorld(id);
+    void v;
     KEYS.forEach(k => { saved[k] = S[k]; S[k] = ext[k] != null ? ext[k] : undefined; });
-    building = true; S.house = H; window.__housePets = Array.isArray(ext.pets) ? ext.pets : [];
-    if (inside) MP.visit = null; // dans sa maison, les modules dessinent tout comme chez soi (les actions, elles, restent interdites)
-    return () => { MP.visit = v; S.house = ownH; KEYS.forEach(k => { S[k] = saved[k]; }); window.__housePets = null; building = false; };
+    building = true; S.house = H; window.__housePets = Array.isArray(ext.pets) ? ext.pets : []; window.__visitTrophies = Array.isArray(ext.troph) ? ext.troph : [];
+    window.__visitBuild = inside; // 2.239 : dans sa maison, les modules dessinent ses objets (les actions, elles, restent interdites)
+    return () => { S.house = ownH; KEYS.forEach(k => { S[k] = saved[k]; }); window.__housePets = null; window.__visitBuild = false; building = false; };
   }
   if (typeof buildWorld === 'function') {
     const bw0 = buildWorld;

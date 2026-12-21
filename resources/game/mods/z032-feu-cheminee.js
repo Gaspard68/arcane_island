@@ -10,7 +10,7 @@
   }
   const save = () => { try { persist(); } catch (e) { void e; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const now = () => { try { return srvNow(); } catch (e) { return Date.now(); } };
   const today = () => { const n = now(); let off = 0; try { off = parisOff(n); } catch (e) { void e; } return Math.floor((n + off) / 864e5); };
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;

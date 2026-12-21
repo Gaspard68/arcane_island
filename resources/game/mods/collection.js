@@ -141,6 +141,7 @@
     {id: 'tmap10', ico: '🗺️', col: 0xffc933, name: () => 'Coffre de pirate doré', how: 'Trouve 10 trésors de cartes', cur: tFound, need: 10}
   ];
   const trOk = t => { try { return t.cur() >= t.need; } catch (e) { return false; } };
+  window.m_trophyIds = () => TROPHIES.filter(trOk).map(t => t.id);
   PANELS.collection_trophees = {
     title: () => '🏆 Trophées de la maison',
     html: () => {
@@ -168,7 +169,7 @@
     g.userData.top = top; return g;
   }
   function buildTrophyWall() {
-    const got = TROPHIES.filter(trOk), y = 3.55, z = -5.55, x0 = -5.4, step = 0.82;
+    const got = window.__visitBuild ? TROPHIES.filter(t => (window.__visitTrophies || []).includes(t.id)) : TROPHIES.filter(trOk), y = 3.55, z = -5.55, x0 = -5.4, step = 0.82;
     const shelf = B(9.9, 0.1, 0.42, 0x6b4a2e); shelf.position.set(-1.2, y, z); worldGroup.add(shelf);
     [-5.8, -1.2, 3.4].forEach(x => { const br = B(0.08, 0.3, 0.3, 0x5b3a22); br.position.set(x, y - 0.18, z + 0.02); worldGroup.add(br); });
     const tops = [];
@@ -525,7 +526,7 @@
   HOOK.world.push(id => {
     if (!S || !W) return;
     const visit = typeof MP !== 'undefined' && MP.visit;
-    if (W.interior === 'chez_moi' && curRoom() === 'salon' && !visit) buildTrophyWall();
+    if (W.interior === 'chez_moi' && curRoom() === 'salon' && (!visit || window.__visitBuild)) buildTrophyWall();
     if (id === attrIsle('hub_origine')) buildMuseum();
     if (id === 'commerce') {
       const p = freeSpot(rng(5151), 10, Math.max(12, R - 8), [{x: 0, z: 0, r: 8}]);

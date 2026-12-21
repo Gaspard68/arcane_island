@@ -34,8 +34,9 @@
   }
   const nameOf = b => String((ENEMIES[b.k] || {}).name || b.k).replace(/^👑\s*/, '').replace(/\s*\(mini-boss\)$/, '');
   /* les anciens joueurs ont déjà battu des boss : on les compte aussi */
-  const has = b => !!(F().got[b.k] || (b.old && b.old()));
+  const has = b => !!(F().got[b.k] || (b.old && !window.__visitBuild && b.old()));
   const owned = () => bosses().filter(has);
+  window.m073owned = () => owned().map(b => b.k); /* 2.239 : envoyé avec la maison, pour que tes amis voient tes figurines */
 
   HOOK.kill.push(e => {
     if (!S || !e || !e.def || !(e.def.boss || e.def.miniboss)) return;
@@ -84,7 +85,7 @@
     interactables.push({pos: new THREE.Vector3(5.3, 0, -2.9), r: 1.4, label: 'Regarder tes figurines de boss (touche E)', action: () => openPanel('b073')});
   }
   HOOK.world.push(() => {
-    if (!S || !W || W.interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit)) return;
+    if (!S || !W || W.interior !== 'chez_moi' || (typeof MP !== 'undefined' && MP.visit && !window.__visitBuild)) return;
     try { if (curRoom() === 'salon') buildShelf(); } catch (e) { console.warn('b073 figurines', e); }
   });
 

@@ -24,7 +24,7 @@
   }
   const save = () => { try { persist(); } catch (e) { void e; } };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
-  const visiting = () => typeof MP !== 'undefined' && !!MP.visit;
+  const visiting = () => typeof MP !== 'undefined' && !!MP.visit && !window.__visitBuild; /* 2.239 : chez un ami, on dessine quand même ses objets */
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const btn = (act, k, txt, cls) => `<button class="btn ${cls || ''}" data-act="${act}" data-k="${k}">${txt}</button>`;
   const inSalon = () => !visiting() && worldId === 'chez_moi';
@@ -45,7 +45,7 @@
     TREE = null;
     if (!inSalon() || !isDecember() || !S.house || !S.house.porte) return;
     const p = pickSpot(); if (!p) return;
-    const d = D(), g = new THREE.Group(); g.position.set(p.x, 0, p.z); worldGroup.add(g);
+    const d = D(), g = new THREE.Group(); g.position.set(p[0], 0, p[1]); worldGroup.add(g); /* 2.239 : la place est [x, z] (avant : le sapin partait hors de la pièce) */
     const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
     add(CYL(0.45, 0.5, 0.5, 0xc0392b, 10), 0, 0.25, 0); add(CYL(0.12, 0.15, 0.5, 0x6b4a2e, 6), 0, 0.6, 0);
     add(mesh(new THREE.ConeGeometry(1.25, 1.3, 9), 0x2f7a3f), 0, 1.25, 0);
