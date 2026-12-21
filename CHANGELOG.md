@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.231.1](https://github.com/Gaspard68/arcane_island/compare/v2.231.0...v2.231.1) (2026-12-21)
+
+### Corrections
+
+* le panneau du village montre pourquoi il ne s’ouvre pas, avec un bouton pour réessayer ([110f1e3](https://github.com/Gaspard68/arcane_island/commit/110f1e35a6e5b82b3fd7f2201fe7516617484844))
+
+### Technique
+
+* traduction anglaise de la note de version ([a7cef68](https://github.com/Gaspard68/arcane_island/commit/a7cef68a11c8b0a0a081bf5684c8a4b372e7576c))
+* traduction anglaise de la note de version ([ec48422](https://github.com/Gaspard68/arcane_island/commit/ec4842249a635d4ec3aa62274575073f05e0f82b))
+
 ## [2.231.0](https://github.com/Gaspard68/arcane_island/compare/v2.230.0...v2.231.0) (2026-12-21)
 
 ### Nouveautés
