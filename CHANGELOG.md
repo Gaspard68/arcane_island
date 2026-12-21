@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.232.0](https://github.com/Gaspard68/arcane_island/compare/v2.231.3...v2.232.0) (2026-12-21)
+
+### Nouveautés
+
+* village mieux rangé : 4 PNJ avec leur maison, place du marché et place des tableaux, villageois qui se promènent sur les sentiers et dans l’herbe ([be299df](https://github.com/Gaspard68/arcane_island/commit/be299df4ceb31969a3453407fd6c8ee7fbb72770))
+
+### Technique
+
+* traduction anglaise de la note de version ([8bdcf14](https://github.com/Gaspard68/arcane_island/commit/8bdcf14c0461326850c68aee2b84216ecf56f88b))
+* version du fichier de traduction anglaise ([6f0709a](https://github.com/Gaspard68/arcane_island/commit/6f0709ad2843203e567b329ac4360a87ea855f16))
+
 ## [2.231.3](https://github.com/Gaspard68/arcane_island/compare/v2.231.2...v2.231.3) (2026-12-21)
 
 ### Corrections
