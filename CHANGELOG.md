@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.231.3](https://github.com/Gaspard68/arcane_island/compare/v2.231.2...v2.231.3) (2026-12-21)
+
+### Corrections
+
+* le village se charge de nouveau (tables manquantes ajoutées sur le serveur) ([2083c67](https://github.com/Gaspard68/arcane_island/commit/2083c67ec0205bafeacdb4912d86a19a8cf810be))
+
+### Technique
+
+* traduction anglaise de la note de version ([0fa4cb0](https://github.com/Gaspard68/arcane_island/commit/0fa4cb05f9e381767aaab5c15c428e53f717f393))
+* version du fichier de traduction anglaise ([ad0f3e0](https://github.com/Gaspard68/arcane_island/commit/ad0f3e0b453c99b433c4445871e7950e440a25d6))
+
 ## [2.231.2](https://github.com/Gaspard68/arcane_island/compare/v2.231.1...v2.231.2) (2026-12-21)
 
 ### Corrections
