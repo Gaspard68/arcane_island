@@ -133,15 +133,17 @@
   };
   function walkers() {
     const R = WORLDS.base.R, ok = (x, z) => Math.hypot(x, z) < R - 6 && !colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.6) + 1.2);
-    const clear = (x0, z0, x1, z1) => { for (let k = 1; k <= 12; k++) { const u = k / 12; if (!ok(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u)) return false; } return true; };
+    const clear = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0) || 1; for (let k = 1; k <= 12; k++) { const u = k / 12; if (u * L < 1.8) continue; if (!ok(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u)) return false; } return true; };
     function pick(x0, z0) {
       for (let n = 0; n < 24; n++) {
         const kind = Math.random(), a0 = Math.atan2(z0, x0), r0 = Math.hypot(x0, z0);
         let x, z;
-        if (kind < 0.45) { const r = [17, R1 - 6.5][Math.abs(r0 - 17) < Math.abs(r0 - R1 + 6.5) ? 0 : 1], a = a0 + (Math.random() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
+        if (kind < 0.45) { const r = [17, 32, 48.4, R1 - 6.5].reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (Math.random() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
         else { const d = 5 + Math.random() * 12, a = Math.random() * Math.PI * 2; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; } // à travers l'herbe
         if (ok(x, z) && clear(x0, z0, x, z)) return [x, z];
       }
+      /* coincé : il repart vers un point libre d'un sentier */
+      for (let n = 0; n < 40; n++) { const r = [17, 32, 48.4, R1 - 6.5][n % 4], a = Math.random() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
       return null;
     }
     [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
@@ -164,10 +166,10 @@
     });
   }
   /* les tableaux des meilleurs habitants (comme ceux de l'Île de départ) */
-  /* 2.231.4 : deux petites places pavées le long du chemin du hameau : à l'est les tableaux et le blason, à l'ouest le marché */
-  const BD = [22, 2], MK = [-22, 2];
+  /* deux petites places pavées : au nord (derrière la forge) les tableaux et le blason, à l'est (le long du sentier du hameau) le marché */
+  const BD = [0, -21], MK = [22, 2];
   const around = (c, th, r) => [c[0] + Math.cos(th) * r, c[1] + Math.sin(th) * r];
-  const BOARDS = [['level', '⭐ Niveau', ...around(BD, -Math.PI / 3, 4.6)], ['power', '💪 Force', ...around(BD, 0, 4.6)], ['gold', '💰 Argent', ...around(BD, Math.PI / 3, 4.6)]];
+  const BOARDS = [['level', '⭐ Niveau', ...around(BD, -Math.PI * 0.8, 4.6)], ['power', '💪 Force', ...around(BD, -Math.PI / 2, 4.6)], ['gold', '💰 Argent', ...around(BD, -Math.PI * 0.2, 4.6)]];
   const facing = (x, z, c) => Math.atan2(c[0] - x, c[1] - z);
   function pave(c, r) { const m = CYL(r, r + 0.2, 0.12, 0xd9c9a0, 24); m.position.set(c[0], 0.03, c[1]); m.castShadow = false; worldGroup.add(m); }
   function boards() {
@@ -192,7 +194,7 @@
     api('GET', `/village/${v.id}/board`).then(r => { if (r.ok) { VIL.board = r.data; boardHtml(); refresh(); } }).catch(() => {});
   }
   /* le marché : 5 stands tenus par des PNJ, en fer à cheval autour de la place du marché (ouverte côté chemin) */
-  const STALLS = [0.5, 0.75, 1, 1.25, 1.5].map(k => around(MK, k * Math.PI, 5.3));
+  const STALLS = [-0.5, -0.25, 0, 0.25, 0.5].map(k => around(MK, k * Math.PI, 5.3));
   const stallOf = i => ((SV() && SV().stalls) || []).find(s => s.slot === i);
   function stalls() {
     VIL.stallLbl = [];
@@ -211,13 +213,49 @@
       const fx = x + Math.sin(g.rotation.y) * 1.9, fz = z + Math.cos(g.rotation.y) * 1.9;
       interactables.push({pos: new THREE.Vector3(fx, 0, fz), r: 2.4, label: 'Stand du marché (E)', action: () => { VIL.stall = i; openPanel('vilstall'); reloadShown(); }});
     });
+    /* 2.232.1 : 2 stands tenus par des marchands PNJ qui vendent leurs propres marchandises */
+    VENDORS.forEach((V0, j) => {
+      const [x, z] = around(MK, (j ? 0.72 : -0.72) * Math.PI, 5.3);
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing(x, z, MK); worldGroup.add(g);
+      const at = (o, p, q, r) => { o.position.set(p, q, r); g.add(o); return o; };
+      at(B(2.6, 1, 1.2, 0x7a5230), 0, 0.5, 0); at(B(2.8, 0.1, 1.4, 0x5a3a20), 0, 1.05, 0);
+      [-1.2, 1.2].forEach(p => at(B(0.15, 2.6, 0.15, 0x6b4a2e), p, 1.3, -0.9));
+      const aw = at(B(3, 0.12, 1.8, V0.col), 0, 2.6, -0.3); aw.rotation.x = 0.25;
+      V0.show.forEach((c, k) => at(SPH(0.2, c), -0.8 + k * 0.55, 1.3, 0.2));
+      const npc = makeHumanoid(V0.look); npc.g.position.set(0, 0, -1.1); g.add(npc.g);
+      animated.push(t => { npc.head.rotation.y = Math.sin(t * 0.8 + j * 2) * 0.4; });
+      colliders.push({x, z, r: 1.6});
+      addLabel(g, 3.6, `${V0.name}<br><span style="font-size:11px">${V0.sub}</span>`, 'npc');
+      interactables.push({pos: new THREE.Vector3(x + Math.sin(g.rotation.y) * 1.9, 0, z + Math.cos(g.rotation.y) * 1.9), r: 2.4, label: `Acheter chez ${V0.name} (E)`, action: () => { VIL.vendor = j; openPanel('vilvendor'); }});
+    });
     /* le panneau du marché */
-    const sg = new THREE.Group(); sg.position.set(MK[0] + 4.4, 0, MK[1] - 6.4); sg.rotation.y = -Math.PI / 2; worldGroup.add(sg);
+    const sg = new THREE.Group(); sg.position.set(MK[0] - 4.4, 0, MK[1] - 6.4); sg.rotation.y = Math.PI / 2; worldGroup.add(sg);
     [[-0.9, 0x6b4a2e], [0.9, 0x6b4a2e]].forEach(([q, c]) => { const pp = B(0.2, 2.4, 0.2, c); pp.position.set(q, 1.2, 0); sg.add(pp); });
     const pl = B(2.4, 1, 0.15, 0xf1c40f); pl.position.set(0, 2.1, 0); sg.add(pl); colliders.push({x: sg.position.x, z: sg.position.z, r: 1});
     addLabel(sg, 3.2, '🛒 Marché du village', 'portal');
     stallLabels();
   }
+  /* les marchands PNJ du marché et leurs marchandises (prix à l'unité) */
+  const VENDORS = [
+    {name: 'Marchande Rosalie', sub: '🧪 potions et provisions', col: 0xff8fb1, show: [0xff4d5e, 0x5f8bff, 0xff4d5e, 0xffc933], look: {skin: 0xf5c99b, shirt: 0xff8fb1, pants: 0x5a4a3a, hair: 0x8b4a22},
+      items: [['potion', 'potion', 60]]},
+    {name: 'Marchand Gustave', sub: '🪵 bois, pierre et minerais', col: 0x8b5a2b, show: [0x8b5a2b, 0x9a9aa6, 0xb7b7c2, 0x8fd8ff], look: {skin: 0xd9a066, shirt: 0x8b5a2b, pants: 0x3a3a42, hat: 0x5b4636},
+      items: [['res', 'bois', 3], ['res', 'pierre', 4], ['ore', 'fer', 10], ['res', 'cristalmine', 24]]}
+  ];
+  PANELS.vilvendor = {
+    title: () => `🛒 ${VENDORS[VIL.vendor || 0].name}`,
+    html: () => {
+      const V0 = VENDORS[VIL.vendor || 0];
+      return item(V0.name, `« Bonjour ! Regarde mes marchandises. » Tu as ${fmt(S.gold)} $.`) + V0.items.map(([kind, key, price], i) => `<div class="item"><b>${esc(mkName(kind, key, 1))}</b><small>${fmt(price)} $ l’unité</small>${row([1, 10].map(n => btn('vilvbuy', `Acheter ${n} (${fmt(price * n)} $)`, ` data-i="${i}" data-n="${n}"`, S.gold >= price * n ? 'green' : 'alt')).join(''))}</div>`).join('');
+    }
+  };
+  ACTS.vilvbuy = b => {
+    const V0 = VENDORS[VIL.vendor || 0], it = V0.items[+b.dataset.i], n = +b.dataset.n; if (!it) return;
+    const [kind, key, price] = it, cost = price * n;
+    if (S.gold < cost) { toast(`Il te faut ${fmt(cost)} $`, '#ff9a8b'); sfx('error', 0.2); return; }
+    S.gold -= cost; mkGive(kind, key, 1, n); refreshHud(true); renderHotbar(); persist(); sfx('coin', 0.4);
+    toast(`🛒 Acheté : ${mkName(kind, key, 1)} × ${n} (−${fmt(cost)} $)`, '#7ee0a1'); renderPanel();
+  };
   function stallLabels() {
     (VIL.stallLbl || []).forEach((L, i) => { if (!L) return; const s = stallOf(i); L.el.innerHTML = s ? `🛒 Stand de ${esc(s.pseudo)}<br><span style="font-size:11px">${s.items.length} ${s.items.length > 1 ? 'objets' : 'objet'} en vente</span>` : `🛒 Stand ${i + 1}<br><span style="font-size:11px">libre</span>`; });
   }
@@ -245,7 +283,7 @@
     v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) placeHouse(m); });
     free.forEach(i => plot(i, 'Terrain libre<br><span style="font-size:11px">invite un ami (/village)</span>'));
     /* les arbres et les rochers laissent la place aux stands, aux tableaux et au drapeau (jamais un PNJ ni un objet utile) */
-    const spots = [[MK[0], MK[1], 8.2], [BD[0], BD[1], 7.4], [MK[0] + 4.4, MK[1] - 6.4, 1.6], [-5, -12.5, 1.5]];
+    const spots = [[MK[0], MK[1], 8.2], [BD[0], BD[1], 7.4], [MK[0] - 4.4, MK[1] - 6.4, 1.6], [-5, -12.5, 1.5]];
     const busy = (x, z) => interactables.some(it => Math.hypot(it.pos.x - x, it.pos.z - z) < 1.6);
     const inSpot = (x, z) => spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) && !busy(x, z);
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && !o.userData.npcName && inSpot(o.position.x, o.position.z)) worldGroup.remove(o); });
@@ -271,15 +309,16 @@
   const origForge = buildBaseForge;
   buildBaseForge = function (x, z) { return VIL.on ? origForge(0, -12) : origForge(x, z); };
   const origTable = buildBaseTradeTable;
-  /* 2.231.4 : au village, seulement les 4 PNJ les plus utiles du hameau gardent leur maison (forgeron, enchanteresse, druidesse, palefrenier) ;
-     les autres maisons de PNJ, le puits, l'étal et les villageois du hameau laissent la place au village */
+  /* 2.232.1 : au village, les trois quarts des PNJ de la Base gardent leur maison (23 sur 30) : on enlève Gaston le pêcheur, Usopp,
+     le Cartographe, le Musicien, l'Astronome, la Potière et l'Artiste, pour faire de la place à la place du marché et aux maisons des habitants */
   const origOuter = buildOuterHouses, origRing3 = buildRing3Houses, origHamlet = buildVillage;
-  buildOuterHouses = function () { if (!VIL.on) return origOuter.apply(this, arguments); };
-  buildRing3Houses = function () { if (!VIL.on) return origRing3.apply(this, arguments); };
+  const without = (arr, idx, fn) => { const keep = arr.slice(); for (let i = arr.length - 1; i >= 0; i--) if (idx.includes(i)) arr.splice(i, 1); try { return fn(); } finally { arr.length = 0; keep.forEach(x => arr.push(x)); } };
+  buildOuterHouses = function () { return VIL.on ? without(OUTER_HOUSES, [6], () => origOuter.apply(this, arguments)) : origOuter.apply(this, arguments); };
+  buildRing3Houses = function () { return VIL.on ? without(RING3, [6, 7, 8, 11, 14], () => origRing3.apply(this, arguments)) : origRing3.apply(this, arguments); };
   buildVillage = function () {
     if (!VIL.on) return origHamlet.apply(this, arguments);
     const st = snap(), l0 = labels.length, r = origHamlet.apply(this, arguments);
-    const gone = [[20.8, 3.1, 3.6], [-20.8, 3, 3.6], [-15, 2.1, 1.2], [11, 9, 1.2], [-10.5, 8.5, 1.2], [7.5, -12.5, 1.2], [13, 5, 2], [-13, 5, 2.4], [3.5, 19.6, 1.5]];
+    const gone = [[20.8, 3.1, 3.6], [-10.5, 8.5, 1.2], [13, 5, 2]]; // la maison de Gaston, Gaston, le puits (place du marché)
     const hit = (x, z) => gone.some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr);
     const kids = worldGroup.children.slice(st.n0);
     kids.forEach((o, k) => {
@@ -691,7 +730,7 @@
 
   /* ---------- aide, activités, commandes ---------- */
   ACT_INFO['/village'] = ['joueurs', '🏘️ Village entre amis', 'Ta Base devient un village partagé avec tes amis (50 habitants au plus) : maisons de chacun, marché, coffre commun, défi de la semaine, événements et visiteurs autorisés.'];
-  HELP_EXTRA.push('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Le long du sentier du hameau : la place des tableaux des meilleurs habitants (à l’est) et le marché de 5 stands tenus par des PNJ (à l’ouest). Les 4 PNJ les plus utiles gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Derrière la forge, la place des tableaux des meilleurs habitants ; le long du sentier du hameau, le marché de 5 stands tenus par des PNJ. Les trois quarts des PNJ de la Base gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>');
   AIDE_EXTRA.push('🏘️ Village (/village, /villages) : ta Base partagée avec tes amis, marché, coffre, défi, événements');
   ACTIVITIES.push(['🏘️ Village entre amis', '/village']);
   CMD_EXTRA.push(['Village entre amis', '/village', false], ['Liste des villages', '/villages', false]);
