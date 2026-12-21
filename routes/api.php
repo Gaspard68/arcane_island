@@ -178,6 +178,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/village/collect', [VillageController::class, 'collect']);
         Route::post('/village/kick', [VillageController::class, 'kick']);
         Route::post('/village/role', [VillageController::class, 'role']);
+        Route::post('/village/move', [VillageController::class, 'move']);
+        Route::post('/village/move/cancel', [VillageController::class, 'moveCancel']);
+        Route::post('/village/move/answer', [VillageController::class, 'moveAnswer']);
         Route::post('/village/deposit', [VillageController::class, 'deposit']);
         Route::post('/village/withdraw', [VillageController::class, 'withdraw']);
         Route::post('/village/xp', [VillageController::class, 'xp']);

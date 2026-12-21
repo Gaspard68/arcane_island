@@ -95,7 +95,13 @@ class VillageController extends Controller
         $wk = (int) $v->week === self::week() ? (int) $v->week_kills : 0;
         $week = ['kills' => $wk, 'target' => max(500, 150 * count($members)), 'gold' => self::WEEK_GOLD, 'claimed' => (int) $m->claimed_week === self::week()];
 
-        return ['village' => $this->payload($v) + ['owner' => (int) $v->owner_id, 'members' => $members, 'pending' => $pending, 'passes' => $passes,
+        $chef = (int) $v->owner_id === $uid;
+        $moves = $chef ? DB::table('village_members')->join('users', 'users.id', '=', 'village_members.user_id')->where('village_id', $v->id)->whereNotNull('want_slot')
+            ->orderBy('village_members.updated_at')->get(['users.id', 'users.pseudo', 'village_members.slot', 'village_members.want_slot'])
+            ->map(fn ($r) => ['id' => (int) $r->id, 'pseudo' => $r->pseudo, 'from' => (int) $r->slot, 'to' => (int) $r->want_slot])->all() : [];
+
+        return ['village' => $this->payload($v) + ['owner' => (int) $v->owner_id, 'members' => $members, 'pending' => $pending, 'passes' => $passes, 'moves' => $moves,
+            'want' => $m->want_slot === null ? null : (int) $m->want_slot,
             'lead' => $this->lead($m), 'requests' => $this->lead($m) ? DB::table('village_requests')->join('users', 'users.id', '=', 'village_requests.user_id')
                 ->where('village_id', $v->id)->orderBy('village_requests.id')->get(['users.id', 'users.pseudo'])->map(fn ($r) => ['id' => (int) $r->id, 'pseudo' => $r->pseudo])->all() : [],
             'bank' => $bank, 'xp' => (int) $v->xp, 'week' => $week, 'chat' => $this->messages((int) $v->id, false)],
@@ -340,6 +346,63 @@ class VillageController extends Controller
         if (! $n) {
             return $this->fail('Ce joueur n’est pas dans ton village', 404, $uid);
         }
+
+        return response()->json($this->view($uid));
+    }
+
+    /** Déplacer sa maison sur un terrain libre : le chef le fait tout de suite, les autres habitants le demandent au chef. */
+    public function move(Request $request): JsonResponse
+    {
+        $data = $request->validate(['slot' => ['required', 'integer', 'min:0', 'max:'.(self::MAX - 1)]]);
+        $uid = (int) $request->user()->id;
+        $m = $this->membership($uid);
+        if (! $m) {
+            return $this->fail('Tu n’es dans aucun village', 404, $uid);
+        }
+        $slot = (int) $data['slot'];
+        if (DB::table('village_members')->where('village_id', $m->village_id)->where('slot', $slot)->exists()) {
+            return $this->fail('Ce terrain est déjà pris', 409, $uid);
+        }
+        $chef = (int) DB::table('villages')->where('id', $m->village_id)->value('owner_id') === $uid;
+        DB::table('village_members')->where('id', $m->id)->update($chef ? ['slot' => $slot, 'want_slot' => null, 'updated_at' => now()] : ['want_slot' => $slot, 'updated_at' => now()]);
+
+        return response()->json(['moved' => $chef] + $this->view($uid));
+    }
+
+    /** Annuler sa demande de déménagement. */
+    public function moveCancel(Request $request): JsonResponse
+    {
+        $uid = (int) $request->user()->id;
+        DB::table('village_members')->where('user_id', $uid)->update(['want_slot' => null]);
+
+        return response()->json($this->view($uid));
+    }
+
+    /** Le chef accepte ou refuse qu'un habitant déplace sa maison. */
+    public function moveAnswer(Request $request): JsonResponse
+    {
+        $data = $request->validate(['user' => ['required', 'integer'], 'ok' => ['required', 'boolean']]);
+        $uid = (int) $request->user()->id;
+        $m = $this->membership($uid);
+        if (! $m || (int) DB::table('villages')->where('id', $m->village_id)->value('owner_id') !== $uid) {
+            return $this->fail('Seul le chef du village peut accepter un déménagement', 403, $uid);
+        }
+        $o = DB::table('village_members')->where('village_id', $m->village_id)->where('user_id', (int) $data['user'])->whereNotNull('want_slot')->first();
+        if (! $o) {
+            return $this->fail('Cette demande n’existe plus', 404, $uid);
+        }
+        $q = DB::table('village_members')->where('id', $o->id);
+        if (! $data['ok']) {
+            $q->update(['want_slot' => null]);
+
+            return response()->json($this->view($uid));
+        }
+        if (DB::table('village_members')->where('village_id', $m->village_id)->where('slot', $o->want_slot)->exists()) {
+            $q->update(['want_slot' => null]);
+
+            return $this->fail('Ce terrain est déjà pris', 409, $uid);
+        }
+        $q->update(['slot' => $o->want_slot, 'want_slot' => null, 'updated_at' => now()]);
 
         return response()->json($this->view($uid));
     }

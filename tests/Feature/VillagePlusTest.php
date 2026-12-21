@@ -250,4 +250,32 @@ class VillagePlusTest extends TestCase
         Schema::drop('village_passes');
         $this->as($a)->getJson('/api/village')->assertStatus(500)->assertJsonPath('message', fn ($m) => str_starts_with($m, 'QueryException : '));
     }
+
+    public function test_choisir_l_emplacement_de_sa_maison(): void
+    {
+        [$vid, [$a, $ai], [$b, $bi], [$c, $ci], [$d, $di]] = $this->village();
+        $this->as($d)->postJson('/api/village/move', ['slot' => 9])->assertStatus(404);
+        $this->as($b)->postJson('/api/village/move', ['slot' => 50])->assertStatus(422);
+        $this->as($b)->postJson('/api/village/move', ['slot' => 2])->assertStatus(409);
+        // un habitant demande, le chef voit la demande
+        $this->as($b)->postJson('/api/village/move', ['slot' => 9])->assertOk()->assertJsonPath('moved', false)->assertJsonPath('village.want', 9);
+        $this->as($c)->postJson('/api/village/move', ['slot' => 10])->assertOk();
+        $this->as($a)->getJson('/api/village')->assertJsonPath('village.moves.0.pseudo', 'Bob')->assertJsonPath('village.moves.0.from', 1)->assertJsonPath('village.moves.0.to', 9);
+        $this->as($b)->getJson('/api/village')->assertJsonPath('village.moves', []);
+        // seul le chef répond
+        $this->as($c)->postJson('/api/village/move/answer', ['user' => $bi, 'ok' => true])->assertStatus(403);
+        $this->as($a)->postJson('/api/village/move/answer', ['user' => $di, 'ok' => true])->assertStatus(404);
+        $this->as($a)->postJson('/api/village/move/answer', ['user' => $bi, 'ok' => true])->assertOk();
+        $this->assertSame(9, (int) DB::table('village_members')->where('user_id', $bi)->value('slot'));
+        // refus, puis annulation
+        $this->as($a)->postJson('/api/village/move/answer', ['user' => $ci, 'ok' => false])->assertOk();
+        $this->assertSame(2, (int) DB::table('village_members')->where('user_id', $ci)->value('slot'));
+        $this->as($c)->postJson('/api/village/move', ['slot' => 11])->assertOk();
+        $this->as($c)->postJson('/api/village/move/cancel')->assertOk()->assertJsonPath('village.want', null);
+        // le terrain demandé a été pris entre-temps
+        $this->as($c)->postJson('/api/village/move', ['slot' => 12])->assertOk();
+        $this->as($a)->postJson('/api/village/move', ['slot' => 12])->assertOk()->assertJsonPath('moved', true);
+        $this->as($a)->postJson('/api/village/move/answer', ['user' => $ci, 'ok' => true])->assertStatus(409);
+        $this->assertNull(DB::table('village_members')->where('user_id', $ci)->value('want_slot'));
+    }
 }

@@ -97,8 +97,12 @@
     if (!H.porte && (H.fond || H.murs)) { const [x, z] = doorOf(m.slot); interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, label: self ? 'Ta maison n’a pas encore de porte' : `La maison de ${m.pseudo} n’a pas encore de porte`, action: () => visit(m)}); }
     if (!H.fond && !H.murs) plot(m.slot, `Terrain de ${m.pseudo}<br><span style="font-size:11px">maison pas encore construite</span>`);
   }
+  /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord le 1er cercle, puis le 2e), et leur direction */
+  const DIRS = () => [__t('nord'), __t('nord-est'), __t('est'), __t('sud-est'), __t('sud'), __t('sud-ouest'), __t('ouest'), __t('nord-ouest')];
+  const dirOf = i => { const [x, z] = slotPos(i); return DIRS()[Math.round(((Math.atan2(x, -z) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
+  const freeSlots = v => { const used = new Set(v.members.map(m => m.slot)), out = []; for (let i = 0; i < MAX; i++) if (!used.has(i)) out.push(i); const r1 = out.filter(i => i < N1); return r1.length ? r1 : out; };
   function plot(i, txt) {
-    const [x, z] = slotPos(i), g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+    const [x, z, a] = slotPos(i), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; worldGroup.add(g);
     const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
     at(B(8, 0.08, 6, 0xd8c08a), 0, 0.04, 0).castShadow = false;
     [[-4, -3], [4, -3], [-4, 3], [4, 3]].forEach(([a, b]) => at(CYL(0.12, 0.12, 1, 0x8a6a40, 5), a, 0.5, b));
@@ -268,8 +272,7 @@
   }
   function placeVillage() {
     const v = SV(), add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
-    const used = v.members.map(m => m.slot), free = [];
-    for (let i = 0; free.length < 2 && i < MAX; i++) if (!used.includes(i)) free.push(i);
+    const used = v.members.map(m => m.slot), free = guestVisit() ? [] : freeSlots(v);
     const lots = used.concat(free), near = (x, z) => lots.some(i => { const [sx, sz] = slotPos(i); return Math.hypot(x - sx, z - sz) < 9; });
     /* les arbres et les fleurs de la Base laissent la place aux terrains des maisons */
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && near(o.position.x, o.position.z)) worldGroup.remove(o); });
@@ -281,7 +284,12 @@
     });
     lots.forEach(i => { const [x, z] = slotPos(i), f = add(B(15, 0.05, 13, 0x7cc85a), x, -0.5, z); f.visible = false; }); // terrains plats sous les maisons
     v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) placeHouse(m); });
-    free.forEach(i => plot(i, 'Terrain libre<br><span style="font-size:11px">invite un ami (/village)</span>'));
+    const want = guestVisit() ? null : V() && V().want;
+    free.forEach(i => {
+      plot(i, want === i ? `🏠 Terrain n°${i + 1}<br><span style="font-size:11px">demandé : en attente du chef</span>` : `Terrain libre n°${i + 1}<br><span style="font-size:11px">E : y mettre ta maison</span>`);
+      const [x, z] = slotPos(i);
+      interactables.push({pos: new THREE.Vector3(x, 0, z), r: 4, label: `Choisir le terrain n°${i + 1} pour ta maison`, action: () => { VIL.moveTo = i; openPanel('vilmove'); }});
+    });
     /* les arbres et les rochers laissent la place aux stands, aux tableaux et au drapeau (jamais un PNJ ni un objet utile) */
     const spots = [[MK[0], MK[1], 8.2], [BD[0], BD[1], 7.4], [MK[0] - 4.4, MK[1] - 6.4, 1.6]];
     const busy = (x, z) => interactables.some(it => Math.hypot(it.pos.x - x, it.pos.z - z) < 1.6);
@@ -452,6 +460,7 @@
     const mm = me(), v = V();
     if (mm && S && S.house) { const j = JSON.stringify(S.house); if (j !== JSON.stringify(mm.house) && j !== VIL.sentHouse) { VIL.sentHouse = j; api('POST', '/village/house', {house: S.house}).catch(() => {}); } }
     /* demandes pour rejoindre le village (chef et adjoints) */
+    (v && v.moves || []).forEach(q => { const k = 'm' + q.id + ':' + q.to; if (!VIL.reqSeen.has(k)) { VIL.reqSeen.add(k); toast(`🏘️ ${q.pseudo} veut déplacer sa maison sur le terrain n°${q.to + 1} : accepte ou refuse dans /village`, '#c9bfff'); } });
     (v && v.requests || []).forEach(q => { if (!VIL.reqSeen.has(q.id)) { VIL.reqSeen.add(q.id); toast(`🏘️ ${q.pseudo} demande à rejoindre ton village : accepte ou refuse dans /village`, '#c9bfff'); } });
     /* messages du tchat du village arrivés depuis la dernière fois */
     if (v && v.chat && v.chat.length) {
@@ -522,6 +531,13 @@
     const lv = vLevel(v.xp), w = v.week || {kills: 0, target: 500, gold: 0, claimed: false}, cur = curEvent(), e = cur || nextEvent();
     h += `<div class="item"><b>${esc(v.emblem || '🏘️')} ${esc(v.name)} · niveau ${lv}</b><small>${v.members.length} / ${MAX} habitants · bonus de niveau : +${lv - 1} % d’argent et d’expérience partout</small>${bar(lv >= 30 ? 100 : 100 * (v.xp - lvlXp(lv)) / (lvlXp(lv + 1) - lvlXp(lv)), '#7b6cff')}</div>`;
     h += row(btn('vilgo', villagePlace(worldId) && !guestVisit() ? '🏘️ Tu es au village' : '🏘️ Aller sur l’île du village', '', 'green'));
+    if ((v.moves || []).length) h += `<div class="item"><b>🏠 Déménagements demandés</b>${v.moves.map(q => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><span>${esc(q.pseudo)} : terrain n°${q.from + 1} → n°${q.to + 1} (${dirOf(q.to)})</span>${btn('vilmoveans', '✅ Accepter', ` data-u="${q.id}" data-ok="1"`, 'green')}${btn('vilmoveans', '❌ Refuser', ` data-u="${q.id}" data-ok="0"`, 'red')}</div>`).join('')}</div>`;
+    {
+      const mm = me(), chef = mm && v.owner === mm.id, fs = freeSlots(v).slice(0, 24);
+      h += `<div class="item"><b>🏠 Ta maison : terrain n°${mm ? mm.slot + 1 : '?'}${mm ? ` (${dirOf(mm.slot)})` : ''}</b><small>${chef ? 'Choisis un terrain libre pour y déplacer ta maison.' : 'Pour changer de place, choisis un terrain libre : le chef doit accepter.'} Tu peux aussi aller sur un terrain libre de l’île et appuyer sur E.</small>`
+        + (v.want != null ? `<small>⏳ Demande pour le terrain n°${v.want + 1} : en attente du chef.</small>${row(btn('vilmovecancel', 'Annuler la demande', '', 'red'))}` : '')
+        + row(fs.map(i => btn('vilmovepick', `n°${i + 1} · ${dirOf(i)}`, ` data-s="${i}"`, 'alt')).join('')) + '</div>';
+    }
     if ((v.requests || []).length) h += `<div class="item"><b>🙋 Demandes pour rejoindre le village</b>${v.requests.map(q => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><span>${esc(q.pseudo)}</span>${btn('vilans', '✅ Accepter', ` data-u="${q.id}" data-ok="1"`, 'green')}${btn('vilans', '❌ Refuser', ` data-u="${q.id}" data-ok="0"`, 'red')}</div>`).join('')}</div>`;
     h += `<div class="item"><b>🎯 Défi de la semaine : ${fmt(w.kills)} / ${fmt(w.target)} monstres</b><small>Tous les monstres battus par les habitants comptent. S’il est réussi, chaque habitant récupère ${fmt(w.gold)} $.</small>${bar(100 * w.kills / w.target, '#2ecc71')}`
       + (w.claimed ? '<small>✅ Récompense récupérée cette semaine.</small>' : w.kills >= w.target ? row(btn('vilclaim', `🎁 Récupérer ${fmt(w.gold)} $`, '', 'green')) : '') + '</div>';
@@ -705,6 +721,21 @@
       toast(`🛒 Acheté : ${mkName(d.item.kind, d.item.key, d.item.level)} × ${d.item.qty} (−${fmt(d.cost)} $)`, '#7ee0a1'); reloadShown();
     }, () => reloadShown());
   };
+  PANELS.vilmove = {
+    title: () => `🏠 Terrain n°${(VIL.moveTo || 0) + 1}`,
+    html: () => {
+      const v = V(), i = VIL.moveTo || 0, chef = v && me() && v.owner === me().id;
+      if (!v) return item('Il faut un village', 'Rejoins d’abord un village (/village).');
+      if (v.members.some(m => m.slot === i)) return item('Terrain déjà pris', 'Choisis un autre terrain libre.');
+      return item(`Terrain n°${i + 1} (${dirOf(i)} de l’île)`, chef ? 'Tu es le chef : ta maison peut s’y installer tout de suite.' : 'Pour changer de place, il faut l’accord du chef du village. Il reçoit ta demande et l’accepte ou la refuse.')
+        + (v.want != null && !chef ? item('Demande en cours', `Tu as déjà demandé le terrain n°${v.want + 1}. Une nouvelle demande la remplace.`) : '')
+        + row(btn('vilmovego', chef ? '🏠 Déplacer ma maison ici' : '🙋 Demander au chef', '', 'green'));
+    }
+  };
+  ACTS.vilmovego = () => act('POST', '/village/move', {slot: VIL.moveTo || 0}, d => { closePanel(); toast(d.moved ? `🏠 Ta maison est maintenant sur le terrain n°${(VIL.moveTo || 0) + 1}` : '🙋 Demande envoyée au chef du village', '#7ee0a1'); });
+  ACTS.vilmovecancel = () => act('POST', '/village/move/cancel', {}, () => toast('Demande de déménagement annulée', '#c9bfff'));
+  ACTS.vilmoveans = b => act('POST', '/village/move/answer', {user: +b.dataset.u, ok: b.dataset.ok === '1'}, () => toast(b.dataset.ok === '1' ? '🏠 Déménagement accepté' : 'Déménagement refusé', '#7ee0a1'));
+  ACTS.vilmovepick = b => { VIL.moveTo = +b.dataset.s; openPanel('vilmove'); };
   CMDS['/village'] = () => { VIL.tab = 'main'; VIL.confirm = false; openPanel('village'); load(); loadFriends(); };
   CMDS['/villages'] = () => { VIL.tab = 'list'; openPanel('village'); load(); loadList(); };
 
@@ -719,7 +750,7 @@
     if (hasAccount()) load(() => { sessionCheck(); if (worldId === 'base' && W && !W.interior && VIL.on && !guestVisit()) rebuildIfChanged(); });
   });
   let lastSig = '';
-  const sig = () => JSON.stringify(inVil() ? [V().emblem, V().color, (V().stalls || []).length, V().members.map(m => [m.id, m.slot, m.pseudo === account ? 0 : m.house])] : null);
+  const sig = () => JSON.stringify(inVil() ? [V().emblem, V().color, V().want, (V().stalls || []).length, V().members.map(m => [m.id, m.slot, m.pseudo === account ? 0 : m.house])] : null);
   function rebuildIfChanged() { const s = sig(); if (s === lastSig) return; lastSig = s; const p = player.pos.clone(), r = player.rot; travel('base', 'portal', '', () => { player.pos.copy(p); player.rot = r; }, 'portal'); }
   HOOK.world.push(id => {
     if (id === 'base') lastSig = VIL.on && !guestVisit() ? sig() : 'null'; else if (!(WORLDS[id] && WORLDS[id].interior === 'chez_moi')) VIL.ret = null;
