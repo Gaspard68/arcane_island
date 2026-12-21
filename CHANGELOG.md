@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.235.0](https://github.com/Gaspard68/arcane_island/compare/v2.234.0...v2.235.0) (2026-12-21)
+
+### Nouveautés
+
+* village : choisis l’emplacement de ta maison (le chef doit accepter le déménagement) ([95f76bf](https://github.com/Gaspard68/arcane_island/commit/95f76bfe4d4039f416725936e8112bac212d02e8))
+
+### Technique
+
+* traduction anglaise de la note de version ([8de97f2](https://github.com/Gaspard68/arcane_island/commit/8de97f2ff3c1aa6af68d015abecaefc082cff61f))
+* version du fichier de traduction anglaise ([b887b07](https://github.com/Gaspard68/arcane_island/commit/b887b075b0f77db21a7a8571a654aecbe6473cec))
+
 ## [2.234.0](https://github.com/Gaspard68/arcane_island/compare/v2.233.0...v2.234.0) (2026-12-21)
 
 ### Nouveautés
