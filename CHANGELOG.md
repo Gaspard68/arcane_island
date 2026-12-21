@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.237.1](https://github.com/Gaspard68/arcane_island/compare/v2.237.0...v2.237.1) (2026-12-21)
+
+### Corrections
+
+* les autres joueurs voient les teintures de ton arme et de ton armure (même l’arc-en-ciel) ([fe2e2a1](https://github.com/Gaspard68/arcane_island/commit/fe2e2a1360f05a2e633a5961c4869f9db64905be))
+
+### Technique
+
+* traduction anglaise de la note de version ([2385f33](https://github.com/Gaspard68/arcane_island/commit/2385f3360c19877e137b0b7bca96d4ae11a3fbdc))
+* version du fichier de traduction anglaise ([e769fbc](https://github.com/Gaspard68/arcane_island/commit/e769fbc63d56d708bed33564c0a8556d74144dc4))
+
 ## [2.237.0](https://github.com/Gaspard68/arcane_island/compare/v2.236.0...v2.237.0) (2026-12-21)
 
 ### Nouveautés
