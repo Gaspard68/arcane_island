@@ -39,7 +39,7 @@ class VillageTest extends TestCase
         $this->friends($ai, $bi);
         DB::table('friendships')->insert(['user_id' => $ai, 'friend_id' => $ci, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->as($a)->getJson('/api/village')->assertOk()->assertJsonPath('village', null)->assertJsonPath('max', 8);
+        $this->as($a)->getJson('/api/village')->assertOk()->assertJsonPath('village', null)->assertJsonPath('max', 50);
         $this->as($a)->postJson('/api/village/invite', ['user' => $bi])->assertStatus(404);
         $this->as($a)->postJson('/api/village/leave')->assertStatus(404);
         $this->as($a)->postJson('/api/village/house', ['house' => ['fond' => true]])->assertStatus(404);

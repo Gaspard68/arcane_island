@@ -551,7 +551,7 @@ class MultiplayerController extends Controller
             unset($state['fx'], $state['wd']);
             $encoded = json_encode($state);
             if (strlen($encoded) > 8000) {
-                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'pk', 'em', 'el', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand', 'iv', 'sp', 'lk', 'vw', 'vp', 'ty', 'pn', 'mn', 'ti', 'gt', 'c2p', 'c2e', 'fh']));
+                $state = array_intersect_key($state, array_flip(['x', 'z', 'rot', 'hp', 'max', 'o', 'w', 'ss', 'pk', 'em', 'el', 'ar', 'jy', 'lvl', 'm', 'a', 'as', 'table', 'stand', 'iv', 'sp', 'lk', 'vw', 'vp', 'ty', 'pn', 'mn', 'ti', 'gt', 'c2p', 'c2e', 'fh', 'vb']));
                 $encoded = json_encode($state);
             }
         }

@@ -96,7 +96,9 @@ class VillageController extends Controller
         $week = ['kills' => $wk, 'target' => max(500, 150 * count($members)), 'gold' => self::WEEK_GOLD, 'claimed' => (int) $m->claimed_week === self::week()];
 
         return ['village' => $this->payload($v) + ['owner' => (int) $v->owner_id, 'members' => $members, 'pending' => $pending, 'passes' => $passes,
-            'lead' => $this->lead($m), 'bank' => $bank, 'xp' => (int) $v->xp, 'week' => $week, 'chat' => $this->messages((int) $v->id, false)],
+            'lead' => $this->lead($m), 'requests' => $this->lead($m) ? DB::table('village_requests')->join('users', 'users.id', '=', 'village_requests.user_id')
+                ->where('village_id', $v->id)->orderBy('village_requests.id')->get(['users.id', 'users.pseudo'])->map(fn ($r) => ['id' => (int) $r->id, 'pseudo' => $r->pseudo])->all() : [],
+            'bank' => $bank, 'xp' => (int) $v->xp, 'week' => $week, 'chat' => $this->messages((int) $v->id, false)],
             'invites' => $invites, 'max' => self::MAX, 'allowed' => $this->allowed($uid), 'earned' => (int) $m->earned];
     }
 
@@ -166,7 +168,18 @@ class VillageController extends Controller
         if ($this->membership($uid)) {
             return $this->fail('Tu es déjà dans un village : quitte-le d’abord', 409, $uid);
         }
-        $ok = DB::transaction(function () use ($vid, $uid) {
+        $ok = $this->addMember($vid, $uid);
+        if (! $ok) {
+            return $this->fail('Le village est complet (50 maisons)', 409, $uid);
+        }
+
+        return response()->json($this->view($uid));
+    }
+
+    /** Un nouvel habitant prend la première place libre du village ; ses autres invitations et demandes sont effacées. */
+    private function addMember(int $vid, int $uid): bool
+    {
+        return DB::transaction(function () use ($vid, $uid) {
             DB::table('villages')->where('id', $vid)->lockForUpdate()->first();
             $used = DB::table('village_members')->where('village_id', $vid)->pluck('slot')->map(fn ($s) => (int) $s)->all();
             $free = array_values(array_diff(range(0, self::MAX - 1), $used));
@@ -175,10 +188,67 @@ class VillageController extends Controller
             }
             DB::table('village_members')->insert(['village_id' => $vid, 'user_id' => $uid, 'slot' => $free[0], 'created_at' => now(), 'updated_at' => now()]);
             DB::table('village_invites')->where('user_id', $uid)->delete();
+            DB::table('village_requests')->where('user_id', $uid)->delete();
 
             return true;
         });
-        if (! $ok) {
+    }
+
+    /** La liste des villages, pour demander à en rejoindre un. */
+    public function index(Request $request): JsonResponse
+    {
+        $uid = (int) $request->user()->id;
+        $mine = DB::table('village_requests')->where('user_id', $uid)->pluck('village_id')->map(fn ($i) => (int) $i)->all();
+        $counts = DB::table('village_members')->selectRaw('village_id, count(*) as n')->groupBy('village_id')->pluck('n', 'village_id');
+        $list = DB::table('villages')->join('users', 'users.id', '=', 'villages.owner_id')->orderBy('villages.name')->limit(200)
+            ->get(['villages.id', 'villages.name', 'villages.emblem', 'villages.xp', 'users.pseudo as chef'])
+            ->map(fn ($v) => ['id' => (int) $v->id, 'name' => $v->name, 'emblem' => $v->emblem ?: '🏘️', 'level' => self::level((int) $v->xp), 'chef' => $v->chef,
+                'members' => (int) ($counts[$v->id] ?? 0), 'asked' => in_array((int) $v->id, $mine, true)])
+            ->sortByDesc('members')->values()->all();
+
+        return response()->json(['villages' => $list, 'max' => self::MAX]);
+    }
+
+    /** Demander à rejoindre un village : le chef et ses adjoints reçoivent la demande. */
+    public function ask(Request $request): JsonResponse
+    {
+        $data = $request->validate(['village' => ['required', 'integer']]);
+        $uid = (int) $request->user()->id;
+        if ($this->membership($uid)) {
+            return $this->fail('Tu es déjà dans un village : quitte-le d’abord', 409, $uid);
+        }
+        if (! DB::table('villages')->where('id', $data['village'])->exists()) {
+            return $this->fail('Ce village n’existe plus', 404, $uid);
+        }
+        DB::table('village_requests')->insertOrIgnore(['village_id' => $data['village'], 'user_id' => $uid, 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json($this->view($uid));
+    }
+
+    /** Le chef ou un adjoint accepte ou refuse une demande. */
+    public function answer(Request $request): JsonResponse
+    {
+        $data = $request->validate(['user' => ['required', 'integer'], 'ok' => ['required', 'boolean']]);
+        $uid = (int) $request->user()->id;
+        $m = $this->membership($uid);
+        if (! $m || ! $this->lead($m)) {
+            return $this->fail('Seuls le chef et ses adjoints peuvent faire ça', 403, $uid);
+        }
+        $q = DB::table('village_requests')->where('village_id', $m->village_id)->where('user_id', (int) $data['user']);
+        if (! $q->exists()) {
+            return $this->fail('Cette demande n’existe plus', 404, $uid);
+        }
+        if (! $data['ok']) {
+            $q->delete();
+
+            return response()->json($this->view($uid));
+        }
+        if ($this->membership((int) $data['user'])) {
+            $q->delete();
+
+            return $this->fail('Ce joueur est déjà dans un village', 409, $uid);
+        }
+        if (! $this->addMember((int) $m->village_id, (int) $data['user'])) {
             return $this->fail('Le village est complet (50 maisons)', 409, $uid);
         }
 

@@ -184,6 +184,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/village/claim', [VillageController::class, 'claim']);
         Route::post('/village/emblem', [VillageController::class, 'emblem']);
         Route::post('/village/chat', [VillageController::class, 'chat']);
+        Route::get('/villages', [VillageController::class, 'index']);
+        Route::post('/village/ask', [VillageController::class, 'ask']);
+        Route::post('/village/answer', [VillageController::class, 'answer']);
         Route::get('/tournoi', [TournamentController::class, 'show']);
         Route::post('/tournoi/join', [TournamentController::class, 'join']);
         Route::post('/tournoi/claim', [TournamentController::class, 'claim']);

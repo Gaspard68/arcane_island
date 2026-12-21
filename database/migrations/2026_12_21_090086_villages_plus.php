@@ -29,6 +29,14 @@ return new class extends Migration
             $t->string('emblem', 16)->nullable();
             $t->string('color', 7)->nullable();
         });
+        // demandes pour rejoindre un village (le chef et ses adjoints acceptent ou refusent)
+        Schema::create('village_requests', function (Blueprint $t) {
+            $t->id();
+            $t->foreignId('village_id')->constrained()->cascadeOnDelete();
+            $t->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $t->timestamps();
+            $t->unique(['village_id', 'user_id']);
+        });
         // tchat du village et livre d'or des visiteurs
         Schema::create('village_messages', function (Blueprint $t) {
             $t->id();
@@ -63,6 +71,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('village_messages');
+        Schema::dropIfExists('village_requests');
         Schema::dropIfExists('village_stalls');
         Schema::table('villages', fn (Blueprint $t) => $t->dropColumn(['bank', 'xp', 'week', 'week_kills', 'emblem', 'color']));
         Schema::dropIfExists('village_passes');

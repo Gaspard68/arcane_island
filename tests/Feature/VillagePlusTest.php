@@ -206,4 +206,38 @@ class VillagePlusTest extends TestCase
         }
         $this->as($c)->postJson('/api/mp/village', ['village' => $vid])->assertStatus(422);
     }
+
+    public function test_demander_a_rejoindre(): void
+    {
+        [$vid, [$a, $ai], [$b, $bi], [$c], [$d, $di]] = $this->village();
+        [$e, $ei] = $this->player('Eve');
+        [$z, $zi] = $this->player('Zoe');
+        $this->as($z)->postJson('/api/village', ['name' => 'Autre'])->assertCreated();
+        $this->as($d)->getJson('/api/villages')->assertOk()->assertJsonPath('villages.0.name', 'Les Pins')->assertJsonPath('villages.0.members', 3)
+            ->assertJsonPath('villages.0.chef', 'Alice')->assertJsonPath('villages.0.asked', false)->assertJsonPath('max', 50);
+        $this->as($b)->postJson('/api/village/ask', ['village' => $vid])->assertStatus(409);
+        $this->as($d)->postJson('/api/village/ask', ['village' => 999])->assertStatus(404);
+        $this->as($d)->postJson('/api/village/ask', ['village' => $vid])->assertOk();
+        $this->as($d)->getJson('/api/villages')->assertJsonPath('villages.0.asked', true);
+        $this->as($a)->getJson('/api/village')->assertJsonPath('village.requests.0.pseudo', 'Dan');
+        $this->as($b)->getJson('/api/village')->assertJsonPath('village.requests', []);
+        // seuls le chef et ses adjoints répondent
+        $this->as($b)->postJson('/api/village/answer', ['user' => $di, 'ok' => true])->assertStatus(403);
+        $this->as($a)->postJson('/api/village/answer', ['user' => $ei, 'ok' => true])->assertStatus(404);
+        $this->as($a)->postJson('/api/village/answer', ['user' => $di, 'ok' => false])->assertOk()->assertJsonPath('village.requests', []);
+        $this->as($d)->postJson('/api/village/ask', ['village' => $vid])->assertOk();
+        $this->as($a)->postJson('/api/village/answer', ['user' => $di, 'ok' => true])->assertOk()->assertJsonCount(4, 'village.members')->assertJsonPath('village.members.3.slot', 3);
+        // entre-temps, il a rejoint un autre village
+        $this->as($e)->postJson('/api/village/ask', ['village' => $vid])->assertOk();
+        DB::table('village_members')->insert(['village_id' => DB::table('villages')->where('name', 'Autre')->value('id'), 'user_id' => $ei, 'slot' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->as($a)->postJson('/api/village/answer', ['user' => $ei, 'ok' => true])->assertStatus(409);
+        // village complet
+        DB::table('village_members')->where('user_id', $ei)->delete();
+        $this->as($e)->postJson('/api/village/ask', ['village' => $vid])->assertOk();
+        foreach (User::factory()->count(46)->create() as $k => $u) {
+            DB::table('village_members')->insert(['village_id' => $vid, 'user_id' => $u->id, 'slot' => $k + 4, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->as($a)->postJson('/api/village/answer', ['user' => $ei, 'ok' => true])->assertStatus(409);
+        $this->assertSame(1, DB::table('village_requests')->count());
+    }
 }
