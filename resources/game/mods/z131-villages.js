@@ -45,7 +45,8 @@
   const doorOf = i => { const [x, z, a] = slotPos(i); return [x + Math.sin(a) * 4.6, z + Math.cos(a) * 4.6]; };
   function islandR(v) {
     const n = v ? v.members.length : 1, top = v ? Math.max(0, ...v.members.map(m => m.slot)) : 0;
-    return top >= N1 - 2 ? 102 + Math.max(0, n - N1) * 0.3 : 82 + n * 0.25;
+    /* 2.235.1 : l'île grandit nettement avec les habitants : environ 81 m de rayon pour 1 habitant, 92 m pour 10, 140 m pour 50 */
+    return Math.max(80 + 1.2 * n, top >= N1 ? 102 : 0);
   }
   /* ancienne île du village (2.229.0) : on est renvoyé sur la Base */
   WORLDS[VID] = {name: 'Village', uni: 'origine', builder: 'village_amis', theme: 'base', R: 30, req: 1, sub: 'Le village que tu partages avec tes amis'};
@@ -299,6 +300,15 @@
     /* au centre : la fontaine, la forge, le blason, les tableaux, les tables d'échange et le marché */
     fountain(); flag(BD[0], BD[1], v, 6); // un seul drapeau, sur la place des tableaux
     boards(); stalls(); secondTable(6.5, 6.5); walkers();
+    /* plus l'île est grande, plus il y a d'arbres au bord (entre les maisons et la plage) */
+    {
+      const R0 = WORLDS.base.R, rnd = rng(strHash('vtrees:' + v.id)), nT = Math.round(Math.max(0, R0 - 80) * 0.9);
+      for (let k = 0, tries = 0; k < nT && tries < nT * 12; tries++) {
+        const a = rnd() * Math.PI * 2, d = 77 + rnd() * Math.max(1, R0 - 83), x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.6) + 2)) continue;
+        tree(x, z, 0.8 + rnd() * 0.5, rnd() < 0.4 ? 'pine' : 'round', rnd); k++;
+      }
+    }
     /* au port : le tableau des notes et le livre d'or */
     const R = WORLDS.base.R, pz = R - 9;
     [[-7, '⭐ Tableau des notes', 'Tableau des notes des maisons', 'notes'], [7, '📖 Livre d’or', 'Lire et écrire dans le livre d’or', 'book']].forEach(([x, t, lab, tab]) => {
