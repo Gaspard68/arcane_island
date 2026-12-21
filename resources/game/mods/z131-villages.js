@@ -370,7 +370,10 @@
   }
   function load(after) {
     if (!hasAccount()) return;
-    api('GET', '/village').then(r => { if (r.ok) { set(r.data); if (after) after(); } }).catch(() => {});
+    api('GET', '/village').then(r => {
+      if (r.ok) { set(r.data); if (after) after(); return; }
+      if (panelOpen === 'village' && !VIL.data) { VIL.data = {village: null, invites: [], max: MAX, allowed: [], earned: 0, err: apiError(r.data) || 'erreur du serveur'}; refresh(); }
+    }).catch(() => { if (panelOpen === 'village' && !VIL.data) { VIL.data = {village: null, invites: [], max: MAX, allowed: [], earned: 0, err: 'pas de connexion au serveur'}; refresh(); } });
   }
   function loadList() {
     if (!hasAccount()) return;
@@ -422,7 +425,7 @@
       h += allowedHtml(d);
       return h + `<div class="item"><b>🏘️ Fonder un village</b><div class="field"><label for="vilName">Nom du village (2 à 32 lettres)</label><input id="vilName" maxlength="32"></div>${btn('vilcreate', 'Fonder le village', ' style="align-self:flex-start"', 'green')}</div>`;
     }
-    const lv = vLevel(v.xp), w = v.week, cur = curEvent(), e = cur || nextEvent();
+    const lv = vLevel(v.xp), w = v.week || {kills: 0, target: 500, gold: 0, claimed: false}, cur = curEvent(), e = cur || nextEvent();
     h += `<div class="item"><b>${esc(v.emblem || '🏘️')} ${esc(v.name)} · niveau ${lv}</b><small>${v.members.length} / ${MAX} habitants · bonus de niveau : +${lv - 1} % d’argent et d’expérience partout</small>${bar(lv >= 30 ? 100 : 100 * (v.xp - lvlXp(lv)) / (lvlXp(lv + 1) - lvlXp(lv)), '#7b6cff')}</div>`;
     h += row(btn('vilgo', villagePlace(worldId) && !guestVisit() ? '🏘️ Tu es au village' : '🏘️ Aller sur l’île du village', '', 'green'));
     if ((v.requests || []).length) h += `<div class="item"><b>🙋 Demandes pour rejoindre le village</b>${v.requests.map(q => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><span>${esc(q.pseudo)}</span>${btn('vilans', '✅ Accepter', ` data-u="${q.id}" data-ok="1"`, 'green')}${btn('vilans', '❌ Refuser', ` data-u="${q.id}" data-ok="0"`, 'red')}</div>`).join('')}</div>`;
@@ -496,6 +499,15 @@
   PANELS.village = {
     title: () => '🏘️ Village entre amis',
     html: () => {
+      try { return villageHtml(); } catch (e) {
+        console.warn('village', e);
+        return item('Le village n’a pas pu s’afficher', `Réessaie dans un instant. Si ça continue, envoie ce message : ${esc(String(e && e.message || e)).slice(0, 160)}`) + row(btn('vilretry', '🔄 Réessayer', '', 'green'));
+      }
+    }
+  };
+  ACTS.vilretry = () => { VIL.data = null; renderPanel(); load(); loadList(); };
+  function villageHtml() {
+    {
       if (!hasAccount()) return item('Il faut un compte', 'Les villages marchent avec un compte en ligne.');
       const d = VIL.data;
       if (!d) return item('Chargement…', 'Un instant.');
@@ -505,6 +517,7 @@
         return item(`${esc(g.emblem)} ${esc(g.name)} · niveau ${g.level}`, `Tu es en visite sur l’île de ce village (${g.members.length} habitants). Entre dans leurs maisons (E devant la porte), achète au marché et laisse un mot dans le livre d’or. Le bateau du port te ramène chez toi.`) + bookHtml(g, true);
       }
       const v = d.village;
+      if (d.err) return item('Le village n’a pas pu se charger', `Réessaie dans un instant (${esc(d.err)}).`) + row(btn('vilretry', '🔄 Réessayer', '', 'green'));
       if (!v) return VIL.tab === 'list' ? listHtml(d) : mainHtml(d, v);
       const h = tabsHtml();
       if (VIL.tab === 'people') return h + peopleHtml(v);
@@ -515,7 +528,7 @@
       if (VIL.tab === 'book') return h + bookHtml(v, false);
       return h + mainHtml(d, v);
     }
-  };
+  }
   ACTS.viltab = b => { VIL.tab = b.dataset.k; VIL.confirm = false; if (VIL.tab === 'people') loadFriends(); if (VIL.tab === 'best') loadBoard(); if (VIL.tab === 'list') loadList(); renderPanel(); };
   ACTS.vilgo = () => go();
   ACTS.vilguest = b => goGuest(+b.dataset.v);
