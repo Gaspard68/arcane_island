@@ -109,7 +109,14 @@ class VillageController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        return response()->json($this->view((int) $request->user()->id));
+        try {
+            return response()->json($this->view((int) $request->user()->id));
+        } catch (\Throwable $e) {
+            // 2.231.2 : le jeu affiche la cause (base de données pas à jour…) au lieu d'un simple « Server Error »
+            report($e);
+
+            return response()->json(['message' => mb_substr(class_basename($e).' : '.$e->getMessage(), 0, 200)], 500);
+        }
     }
 
     /** Fonder un village : on en devient le premier membre. */

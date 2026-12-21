@@ -7,6 +7,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /** 2.231 : le village, vraie Base commune : autorisations, marché, coffre, niveau, défi, chef et adjoints, blason, tchat, livre d'or, session. */
@@ -241,5 +242,12 @@ class VillagePlusTest extends TestCase
         }
         $this->as($a)->postJson('/api/village/answer', ['user' => $ei, 'ok' => true])->assertStatus(409);
         $this->assertSame(1, DB::table('village_requests')->count());
+    }
+
+    public function test_erreur_du_serveur_expliquee(): void
+    {
+        [$a] = $this->player('Alice');
+        Schema::drop('village_passes');
+        $this->as($a)->getJson('/api/village')->assertStatus(500)->assertJsonPath('message', fn ($m) => str_starts_with($m, 'QueryException : '));
     }
 }
