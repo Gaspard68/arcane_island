@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.236.0](https://github.com/Gaspard68/arcane_island/compare/v2.235.0...v2.236.0) (2026-12-21)
+
+### Nouveautés
+
+* village : la taille de l’île dépend vraiment du nombre d’habitants (presque 2 fois plus large à 50), avec plus d’arbres au bord ([e5655ab](https://github.com/Gaspard68/arcane_island/commit/e5655abe7c89d3ce5be0ebfe7cbb7c1761978f47))
+
+### Technique
+
+* traduction anglaise de la note de version ([ca76a88](https://github.com/Gaspard68/arcane_island/commit/ca76a883e184b6c60adb60470073ab7d3d424068))
+* version du fichier de traduction anglaise ([3803aff](https://github.com/Gaspard68/arcane_island/commit/3803aff73209e07e1a01f0a3932c6125dcbeb105))
+
 ## [2.235.0](https://github.com/Gaspard68/arcane_island/compare/v2.234.0...v2.235.0) (2026-12-21)
 
 ### Nouveautés
