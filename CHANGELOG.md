@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.234.0](https://github.com/Gaspard68/arcane_island/compare/v2.233.0...v2.234.0) (2026-12-21)
+
+### Nouveautés
+
+* notifications : barre de recherche et boutons pour trier (plus récentes, plus anciennes, nouvelles d’abord, par sorte), un seul drapeau au village ([e7ff479](https://github.com/Gaspard68/arcane_island/commit/e7ff479ac22d77202276d9c222add1902d363eca))
+
+### Technique
+
+* traduction anglaise de la note de version ([4898efb](https://github.com/Gaspard68/arcane_island/commit/4898efb3d316166b67384e65faf2dab973124fe7))
+* version du fichier de traduction anglaise ([1cdf876](https://github.com/Gaspard68/arcane_island/commit/1cdf876c113993c29c4a1183b4b18960dfa4575a))
+
 ## [2.233.0](https://github.com/Gaspard68/arcane_island/compare/v2.232.0...v2.233.0) (2026-12-21)
 
 ### Nouveautés
