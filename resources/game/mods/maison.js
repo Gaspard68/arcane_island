@@ -535,8 +535,10 @@
     if (W && W.baseIsle) rebuild(); renderPanel();
   };
   function houseRoot() { return worldGroup.children.find(c => c.isGroup && Math.abs(c.position.x) < 0.01 && Math.abs(c.position.z + 11) < 0.01 && c.position.y === 0 && c.children.length > 3); }
-  function styleHouse() {
-    const H = (visiting() ? (MP.visit.house || {}) : S.house) || {}, k = H.mStyle, St = HSTYLES[k], fl = Math.max(0, Math.min(2, +H.mFloors || 0));
+  /* 2.231 : le module des villages habille aussi les maisons des habitants (H donné) */
+  window.__styleHouse = H0 => styleHouse(H0);
+  function styleHouse(H0) {
+    const H = H0 || (visiting() ? (MP.visit.house || {}) : S.house) || {}, k = H.mStyle, St = HSTYLES[k], fl = Math.max(0, Math.min(2, +H.mFloors || 0));
     if (!H.murs) return; const root = houseRoot(); if (!root) return;
     let ST = {}; try { ST = Object.assign({}, HOUSE_STYLE_DEF, H.style || {}); } catch (e) { void e; }
     const baseY = H.fond ? 0.4 : 0, up = H.etage ? 3.0 : 0, top = baseY + 3 + up, roofTop = top + 3.1, a = (m, x, y, z) => addAt(root, m, x, y, z);

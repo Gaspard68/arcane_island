@@ -257,7 +257,7 @@ class MultiplayerController extends Controller
         }
         $s = DB::table('mp_sessions')->where('village_id', $vid)->first();
         if (! $s) {
-            $s = $this->createSession($me, 'Village '.$v->name);
+            $s = $this->createSession($me, '🏘️ '.$v->name);
             DB::table('mp_sessions')->where('id', $s->id)->update(['village_id' => $vid, 'public_at' => now()->addYears(10)]); // privée : on y entre par le village
             $s = DB::table('mp_sessions')->find($s->id);
         }
@@ -265,7 +265,7 @@ class MultiplayerController extends Controller
             return response()->json(['session' => ['max' => self::VILLAGE_MAX] + $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => []]);
         }
         if ($this->onlineCount($s->id, $me->id) >= self::VILLAGE_MAX) {
-            return response()->json(['message' => 'Le village est plein ('.self::VILLAGE_MAX.' joueurs en même temps).'], 422);
+            return response()->json(['message' => 'Le village est plein (50 joueurs en même temps).'], 422);
         }
         $cur = $me->mp_session_id ? DB::table('mp_sessions')->find($me->mp_session_id) : null;
         if ($cur && ! $cur->village_id) {

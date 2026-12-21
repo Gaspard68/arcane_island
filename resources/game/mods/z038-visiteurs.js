@@ -70,9 +70,12 @@
   function placeVisitor() {
     removeVisitor();
     const d = D(); if (!d.cur || !W || !W.baseIsle || visiting()) return;
-    const Pp = PEOPLE[d.cur.p], h = makeHumanoid(Pp.c), x = 1.5, z = -11 + 4.4;
+    /* au village (2.231), il va devant ta maison, autour de l'île */
+    const xf = typeof window.vilHomeXf === 'function' ? window.vilHomeXf : () => null, door = xf(1.5, 4.4), from = xf(3.5, 12.4);
+    const Pp = PEOPLE[d.cur.p], h = makeHumanoid(Pp.c), x = door ? door[0] : 1.5, z = door ? door[1] : -11 + 4.4;
     /* il arrive en marchant depuis la place du hameau jusqu'à ta porte */
-    h.g.position.set(x + 2, 0, z + 8); worldGroup.add(h.g);
+    if (from) h.g.position.set(from[0], 0, from[1]); else h.g.position.set(x + 2, 0, z + 8);
+    worldGroup.add(h.g);
     const col = {x, z, r: 0.5}; colliders.push(col);
     const lbl = addLabel(h.g, 3.4, `${esc(Pp.name)}<br><span style="font-size:11px">${d.cur.g != null ? '🎁 a un cadeau pour toi' : '💬 a besoin d’aide'}</span>`, 'npc');
     const it = {pos: new THREE.Vector3(x, 0, z + 0.4), r: 2.4, label: `Parler à ${Pp.name}`, action: () => openPanel('b038')};

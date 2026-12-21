@@ -22,7 +22,7 @@
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
@@ -51,7 +51,8 @@
   function doAct(a, down) {
     if (!a) return;
     if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
-    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte')) return;
+    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village')) return;
+    if (a === 'village') { if (running && !panelOpen && CMDS['/village']) try { CMDS['/village'](); } catch (e) { void e; } return; }
     if (a === 'armePrec' || a === 'armeSuiv') {
       if (running && !panelOpen && S) { const n = handCount(); if (n > 0) { const s = ((S.slot || 0) + (a === 'armeSuiv' ? 1 : n - 1)) % n; key(String(s + 1), true); key(String(s + 1), false); } }
       return;

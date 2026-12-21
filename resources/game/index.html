@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=95d7ddb9de"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=609a2b1f0d"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -27007,8 +27007,10 @@ function startGame(user, save) {
     if (W && W.baseIsle) rebuild(); renderPanel();
   };
   function houseRoot() { return worldGroup.children.find(c => c.isGroup && Math.abs(c.position.x) < 0.01 && Math.abs(c.position.z + 11) < 0.01 && c.position.y === 0 && c.children.length > 3); }
-  function styleHouse() {
-    const H = (visiting() ? (MP.visit.house || {}) : S.house) || {}, k = H.mStyle, St = HSTYLES[k], fl = Math.max(0, Math.min(2, +H.mFloors || 0));
+  /* 2.231 : le module des villages habille aussi les maisons des habitants (H donné) */
+  window.__styleHouse = H0 => styleHouse(H0);
+  function styleHouse(H0) {
+    const H = H0 || (visiting() ? (MP.visit.house || {}) : S.house) || {}, k = H.mStyle, St = HSTYLES[k], fl = Math.max(0, Math.min(2, +H.mFloors || 0));
     if (!H.murs) return; const root = houseRoot(); if (!root) return;
     let ST = {}; try { ST = Object.assign({}, HOUSE_STYLE_DEF, H.style || {}); } catch (e) { void e; }
     const baseY = H.fond ? 0.4 : 0, up = H.etage ? 3.0 : 0, top = baseY + 3 + up, roofTop = top + 3.1, a = (m, x, y, z) => addAt(root, m, x, y, z);
@@ -35240,9 +35242,12 @@ function startGame(user, save) {
   function placeVisitor() {
     removeVisitor();
     const d = D(); if (!d.cur || !W || !W.baseIsle || visiting()) return;
-    const Pp = PEOPLE[d.cur.p], h = makeHumanoid(Pp.c), x = 1.5, z = -11 + 4.4;
+    /* au village (2.231), il va devant ta maison, autour de l'île */
+    const xf = typeof window.vilHomeXf === 'function' ? window.vilHomeXf : () => null, door = xf(1.5, 4.4), from = xf(3.5, 12.4);
+    const Pp = PEOPLE[d.cur.p], h = makeHumanoid(Pp.c), x = door ? door[0] : 1.5, z = door ? door[1] : -11 + 4.4;
     /* il arrive en marchant depuis la place du hameau jusqu'à ta porte */
-    h.g.position.set(x + 2, 0, z + 8); worldGroup.add(h.g);
+    if (from) h.g.position.set(from[0], 0, from[1]); else h.g.position.set(x + 2, 0, z + 8);
+    worldGroup.add(h.g);
     const col = {x, z, r: 0.5}; colliders.push(col);
     const lbl = addLabel(h.g, 3.4, `${esc(Pp.name)}<br><span style="font-size:11px">${d.cur.g != null ? __t('🎁 a un cadeau pour toi') : __t('💬 a besoin d’aide')}</span>`, 'npc');
     const it = {pos: new THREE.Vector3(x, 0, z + 0.4), r: 2.4, label: __tt`Parler à ${Pp.name}`, action: () => openPanel('b038')};
@@ -43101,13 +43106,21 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Signaler un joueur</b> aux admins (insultes, triche, arnaque…) : /signaler Pseudo, ou le bouton 🚩 dans la liste des joueurs du Multijoueur.')
       ], [[__t('Guilde'), '/guilde'], [__t('Emotes'), '/emotes'], [__t('Mes combats d’arène'), '/historiquearene'], [__t('En direct'), '/direct'], [__t('Statut'), '/statut'], [__t('Messages rapides'), '/messagesrapides']]),
       C('🏘️', __t('Les villages entre amis'), [
-        __t('Un <b>village</b>, c’est ta <b>Base partagée</b> avec tes amis : une Base commune pour 8 joueurs au plus. Il faut un compte en ligne. Ouvre-le avec /village (ou Menu → Activités → 🏘️ Village entre amis).'),
-        __t('<b>Fonder un village</b> : donne-lui un nom et clique sur « Fonder le village ». Tu en es le chef 👑. <b>Inviter</b> : dans la même fenêtre, clique sur le pseudo d’un de tes amis (seulement tes amis). Il reçoit une notification et choisit « Rejoindre » ou « Refuser ».'),
-        __t('<b>La Base du village</b> : quand tu es dans un village, ta Base s’agrandit et devient celle de tous les habitants. Vos maisons sont rangées côte à côte au nord (chacune avec ses couleurs, étages et décorations), la place du centre a une fontaine, et tout le reste de la Base est partagé : la grotte, la forge, les maisons des PNJ… En multijoueur, vous êtes tous sur la même Base et dans la même grotte. Le chantier de ta maison est devant ta maison. Un terrain sans maison montre un panneau.'),
-        __t('<b>Visiter</b> : approche-toi de la porte d’une maison et appuie sur E (ou Action) pour entrer chez un autre membre et voir toutes ses pièces. Sa maison doit avoir sa porte. En sortant, tu reviens devant sa maison. Tu ne peux rien modifier chez les autres.'),
-        __t('<b>Le tableau des notes</b>, au port du village : donne de 1 à 5 étoiles à la maison de chaque autre membre. Tu peux changer ta note quand tu veux. Les maisons sont classées de la mieux notée à la moins bien notée. Tu ne peux pas noter ta propre maison.'),
-        __t('<b>Aller au village</b> : c’est ta Base (/base, ou « 🏘️ Aller au village » dans /village). <b>Quitter le village</b> : dans /village, « 🚪 Quitter le village », à tout moment. Ta Base redevient la tienne seule, ta maison au centre, et les notes que tu as données ou reçues partent avec toi. Si le chef part, le plus ancien membre devient le chef ; le dernier qui part ferme le village.')
-      ], [[__t('Mon village'), '/village']]),
+        __t('Un <b>village</b>, c’est ta <b>Base partagée</b> avec tes amis : 50 habitants au plus. Il faut un compte en ligne. Ouvre-le avec <b>Multijoueur → 🏘️ Village</b>, /village, ou Menu → Activités → 🏘️ Village entre amis. Sans village, ce bouton montre la liste des villages.'),
+        __t('<b>Fonder un village</b> : donne-lui un nom et clique sur « Fonder le village ». Tu en es le chef 👑. <b>Inviter</b> : onglet 👥 Habitants, clique sur le pseudo d’un de tes amis. Il reçoit une notification et choisit « Rejoindre » ou « Refuser ».'),
+        __t('<b>Demander à rejoindre</b> : dans la liste des villages (/villages), clique sur « 🙋 Demander à rejoindre ». Le chef et ses adjoints reçoivent une notification et voient ta demande en haut de /village : ils cliquent sur « Accepter » ou « Refuser ».'),
+        __t('<b>La Base du village</b> : quand tu es dans un village, ta Base devient celle de tous les habitants. L’île <b>grandit</b> à chaque nouvel habitant. Vos maisons font le tour de l’île, côte à côte, porte tournée vers le centre (un 2e cercle s’ajoute après 24 maisons). La grotte, la forge, le portail et les maisons des PNJ sont partagés, et des PNJ se promènent sur les chemins.'),
+        __t('<b>Le centre du village</b> : la fontaine au milieu de la place, la forge et le drapeau au nord, 3 <b>tableaux des meilleurs habitants</b> (niveau, force, argent), <b>2 tables d’échange</b> et le <b>marché</b> de 5 stands au sud.'),
+        __t('<b>Le marché</b> : approche-toi d’un stand libre et appuie sur E. Coche jusqu’à 6 objets, choisis la quantité et le prix à l’unité, puis « Ouvrir mon stand ». Le marchand PNJ les vend même quand tu n’es pas là, jusqu’à ce que tout soit vendu ou que tu reprennes tes objets. Un stand par habitant. Récupère l’argent de tes ventes dans /village.'),
+        __t('<b>La session du village</b> : en multijoueur, dès que tu arrives au village (Base, grotte, maisons), tu rejoins automatiquement la session du village (jusqu’à 50 joueurs) et tu retrouves les habitants présents. En repartant, tu retrouves automatiquement la session où tu étais avant.'),
+        __t('<b>Chef et adjoints</b> : le chef nomme des adjoints (onglet 👥 Habitants). Le chef et les adjoints invitent, acceptent les demandes, renvoient un habitant et autorisent des visiteurs. Si le chef part, son adjoint (ou le plus ancien habitant) devient chef.'),
+        __t('<b>Les visiteurs</b> : un joueur qui n’habite pas le village a besoin d’une autorisation pour aller sur l’île : pour une visite (24 heures) ou permanente. Le chef ou un adjoint écrit son pseudo dans l’onglet 👥 Habitants. Le visiteur voit alors le village dans /village → « Villages où tu peux aller ». Il peut entrer dans les maisons, acheter au marché et écrire dans le <b>livre d’or</b> du port.'),
+        __t('<b>Coffre commun</b> (onglet 🏦 Coffre) : tout le monde dépose de l’argent ou des objets, le chef et les adjoints retirent. <b>Niveau du village</b> : les monstres battus et les ventes des habitants le font monter, et chaque niveau donne +1 % d’argent et d’expérience à tous. <b>Défi de la semaine</b> : battez ensemble assez de monstres, puis chacun récupère sa récompense.'),
+        __t('<b>Tchat du village</b> (onglet 💬 Tchat) : seuls les habitants le lisent, même loin du village, avec une notification. <b>Blason</b> : le chef choisit un symbole et une couleur. Il flotte sur la place et au port, et s’affiche à côté du pseudo des habitants.'),
+        __t('<b>Événements spéciaux</b> : à certaines heures, pendant 15 minutes : pluie d’étoiles (marche dessus pour les ramasser), chasse au trésor (5 coffres cachés) ou fête (+50 % d’argent et d’expérience au village). Le prochain est annoncé dans /village.'),
+        __t('<b>Le tableau des notes</b>, au port : donne de 1 à 5 étoiles à la maison de chaque autre habitant (onglet ⭐ Notes). Tu ne peux pas noter ta propre maison. Pour visiter une maison, appuie sur E devant sa porte ; en sortant, tu reviens devant cette maison.'),
+        __t('<b>Quitter le village</b> : dans /village, « 🚪 Quitter le village », à tout moment. Ton stand ferme et tes objets te reviennent. Ta Base redevient la tienne seule. À la manette, l’action « Village entre amis » ouvre la fenêtre (à choisir dans /manette).'),
+      ], [[__t('Mon village'), '/village'], [__t('Les villages'), '/villages']]),
       C('🌦️', __t('Temps, météo et événements'), [
         __t('Une journée du jeu dure 2 heures réelles (1 heure du jeu = 5 minutes) : le jour puis la nuit étoilée. Les saisons changent aussi.'),
         __t('La <b>météo</b> (pluie, neige, orage…) est la même pour tous les joueurs.'),
@@ -43828,7 +43841,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
@@ -43857,7 +43870,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   function doAct(a, down) {
     if (!a) return;
     if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
-    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte')) return;
+    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village')) return;
+    if (a === 'village') { if (running && !panelOpen && CMDS['/village']) try { CMDS['/village'](); } catch (e) { void e; } return; }
     if (a === 'armePrec' || a === 'armeSuiv') {
       if (running && !panelOpen && S) { const n = handCount(); if (n > 0) { const s = ((S.slot || 0) + (a === 'armeSuiv' ? 1 : n - 1)) % n; key(String(s + 1), true); key(String(s + 1), false); } }
       return;
@@ -47126,46 +47140,86 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 
 </script>
 <script id="mod-z131-villages">
-/* ===== Module 131 : 🏘️ Villages entre amis (/village) =====
-   Une grande île qui sert de base à plusieurs amis (8 maisons au plus). Chaque membre y a sa maison (la même que sur sa Base),
-   les autres peuvent la visiter, et chacun peut noter les maisons des autres au tableau du port. On invite ses amis,
-   et on peut quitter le village à tout moment. Il faut un compte en ligne. */
+/* ===== Module 131 : 🏘️ Villages entre amis (/village, ou Multijoueur → 🏘️ Village) =====
+   2.229 : un village réunit des amis. 2.230 : il devient la Base de ses habitants.
+   2.231 : vraie Base commune (50 habitants au plus) : l'île grandit avec les habitants, une fontaine au centre de la place,
+   la forge, 2 tables d'échange et un marché de 5 stands tenus par des PNJ au centre, des PNJ qui se promènent, les tableaux
+   des meilleurs habitants, des événements spéciaux, une session multijoueur du village (rejointe en arrivant, l'ancienne
+   retrouvée en partant), des visiteurs autorisés (pour une visite ou pour toujours), un coffre commun, le niveau du village,
+   le défi de la semaine, un chef et ses adjoints, le tchat du village, un blason, un livre d'or, la liste des villages et
+   les demandes pour en rejoindre un. Il faut un compte en ligne. */
 (() => {
   'use strict';
-  const VID = 'village_amis', MAX = 8;
+  const VID = 'village_amis', MAX = 50;
   const btn = (act, txt, extra, cls) => `<button class="btn${cls ? ' ' + cls : ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
   const item = (t, s) => `<div class="item"><b>${t}</b><small>${s}</small></div>`;
   const row = h => `<div class="row" style="gap:6px;flex-wrap:wrap">${h}</div>`;
+  const bar = (pct, col) => `<div style="height:12px;border-radius:7px;background:#e8e2f8;overflow:hidden;margin:4px 0"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></i></div>`;
   const hasAccount = () => !!(online && account);
   const needAccount = () => { if (hasAccount()) return true; toast(__t('Il faut un compte en ligne pour ça'), '#ff9a8b'); sfx('error', 0.2); return false; };
   const fail = r => { toast(apiError(r.data) || __t('Oups, ça n’a pas marché'), '#ff9a8b'); sfx('error', 0.2); };
   const net = () => toast(__t('Pas de connexion au serveur'), '#ff9a8b');
-  const refresh = () => { if (panelOpen === 'village') renderPanel(); };
-  const VIL = {on: false, skip: false, data: null, friends: null, busy: false, confirm: false, board: false, ret: null, seen: new Set(), sentHouse: '', poll: 8};
+  const refresh = () => { if (panelOpen === 'village' || panelOpen === 'vilstall') renderPanel(); };
+  const VIL = {on: false, skip: false, data: null, guest: null, friends: null, list: null, busy: false, confirm: false, tab: 'main', ret: null, seen: new Set(), reqSeen: new Set(), sentHouse: '', poll: 8,
+    sess: 0, sessBusy: false, board: null, stall: 0, kills: 0, sold: 0, xpT: 60, chatSeen: 0, ev: null, stars: [], sellList: []};
   const V = () => VIL.data && VIL.data.village;
   const me = () => V() && V().members.find(m => m.pseudo === account);
+  const lead = () => !!(V() && V().lead);
+  const inVil = () => !!(V() && hasAccount());
+  const guestVisit = () => typeof MP !== 'undefined' && MP.visit && MP.visit.vguest ? MP.visit.vguest : 0;
+  /* le village affiché sur la Base : le sien, ou celui qu'on visite avec une autorisation */
+  const SV = () => guestVisit() && VIL.guest && VIL.guest.id === guestVisit() ? VIL.guest : V();
   const starsTxt = n => n == null ? __t('pas encore de note') : '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n)) + ` ${String(n).replace('.', ',')} / 5`;
+  const vLevel = xp => Math.min(30, 1 + Math.floor(Math.sqrt((xp || 0) / 200)));
+  const lvlXp = l => 200 * (l - 1) * (l - 1);
+  const EMBLEMS = ['🏘️', '🦁', '🐉', '🦅', '🐺', '🌲', '⚓', '⚔️', '🛡️', '👑', '⭐', '🌙', '🔥', '❄️', '🌸', '🍀'];
+  const COLORS = ['#7b6cff', '#e74c3c', '#2ecc71', '#3498db', '#f1c40f', '#e67e22', '#9b59b6', '#1abc9c', '#34495e', '#ff6fb5'];
+  const giveAll = items => (items || []).forEach(it => { try { mkGive(it.kind, it.key, it.level || 1, it.qty || 1); } catch (e) { void e; } });
 
-  /* ---------- le village, c'est la Base de ses habitants ----------
-     Quand on est dans un village, l'île Base grandit (rayon 84 au lieu de 62) : tout ce qu'il y a sur la Base reste
-     (forge, maisons des PNJ, grotte, portail…) et les maisons des habitants sont rangées côte à côte au nord, sur un
-     arc de cercle, porte tournée vers le centre. Le centre (où était ta maison) devient la place du village. */
-  const BASE_R = 62, VIL_R = 84, RING = 70, STEP = 16 / RING;
-  const SLOTS = Array.from({length: MAX}, (_, i) => { const t = -Math.PI / 2 + (i - (MAX - 1) / 2) * STEP, x = Math.cos(t) * RING, z = Math.sin(t) * RING; return [x, z, Math.atan2(-x, -z)]; });
+  /* ---------- l'île du village : la Base, plus grande ----------
+     Les maisons des habitants font le tour de l'île, côte à côte (16 m entre deux maisons), porte tournée vers le centre :
+     un premier cercle de 24 maisons, puis un second. L'île grandit à chaque nouvel habitant. */
+  const BASE_R = 62, R1 = 70, R2 = 88, N1 = 24;
+  function slotPos(i) {
+    const r = i < N1 ? R1 : R2, j = i < N1 ? i : i - N1, k = Math.ceil(j / 2) * (j % 2 ? 1 : -1), t = -Math.PI / 2 + k * 16 / r;
+    const x = Math.cos(t) * r, z = Math.sin(t) * r; return [x, z, Math.atan2(-x, -z)];
+  }
+  const doorOf = i => { const [x, z, a] = slotPos(i); return [x + Math.sin(a) * 4.6, z + Math.cos(a) * 4.6]; };
+  function islandR(v) {
+    const n = v ? v.members.length : 1, top = v ? Math.max(0, ...v.members.map(m => m.slot)) : 0;
+    return top >= N1 - 2 ? 102 + Math.max(0, n - N1) * 0.3 : 82 + n * 0.25;
+  }
   /* ancienne île du village (2.229.0) : on est renvoyé sur la Base */
   WORLDS[VID] = {name: __t('Village'), uni: 'origine', builder: 'village_amis', theme: 'base', R: 30, req: 1, sub: __t('Le village que tu partages avec tes amis')};
   WORLD_BUILDERS.village_amis = () => { setTimeout(() => travel('base', 'portal', __t('Base')), 300); };
-  const inVil = () => !!(V() && hasAccount());
-  const doorOf = i => { const [x, z, a] = SLOTS[i]; return [x + Math.sin(a) * 4.6, z + Math.cos(a) * 4.6]; };
-  /* une maison de membre : la maison de sa partie, dessinée comme sur sa Base, puis déplacée sur son terrain */
+
+  /* une maison d'habitant : la maison de sa partie, dessinée comme sur sa Base, puis déplacée sur son terrain */
+  /* passer du repère de la maison de la Base (centre en 0, -11) au terrain d'une maison du village */
+  const frame = slot => { const [px, pz, a] = slotPos(slot), c = Math.cos(a), s = Math.sin(a); return {a, tr: (x, z) => { const lx = x, lz = z + 11; return [px + lx * c + lz * s, pz - lx * s + lz * c]; }}; };
+  const myFrame = () => VIL.on && worldId === 'base' && !guestVisit() && me() ? frame(me().slot) : null;
+  /* déplace tout ce qui a été ajouté depuis « st » (objets, obstacles, actions) vers ce terrain */
+  const snap = () => ({n0: worldGroup.children.length, c0: colliders.length, i0: interactables.length});
+  function moveAdded(st, F) {
+    const moved = new Set(), kids = worldGroup.children.slice(st.n0);
+    kids.forEach(o => { const [x, z] = F.tr(o.position.x, o.position.z); o.position.x = x; o.position.z = z; o.rotation.y += F.a; moved.add(o.position); });
+    colliders.slice(st.c0).forEach(k => { const [x, z] = F.tr(k.x, k.z); k.x = x; k.z = z; });
+    interactables.slice(st.i0).forEach(it => { if (!moved.has(it.pos)) { const [x, z] = F.tr(it.pos.x, it.pos.z); it.pos = new THREE.Vector3(x, it.pos.y || 0, z); } });
+    return {moved, kids};
+  }
+  /* pour les autres modules : un point du repère de ta maison (x, z autour de son centre), au village ; sinon null */
+  window.vilHomeXf = (lx, lz) => { const F = myFrame(); return F ? F.tr(lx, lz - 11) : null; };
+  /* le jardin de fleurs et les guirlandes suivent ta maison au village */
+  HOOK.world.forEach((fn, i) => {
+    if (!/buildFlowers|buildLights/.test(String(fn))) return;
+    HOOK.world[i] = function () { const st = snap(), r = fn.apply(this, arguments), F = myFrame(); if (F) moveAdded(st, F); return r; };
+  });
   function placeHouse(m) {
-    const [px, pz, a] = SLOTS[m.slot], c = Math.cos(a), s = Math.sin(a);
-    const tr = (x, z) => { const lx = x, lz = z + 11; return [px + lx * c + lz * s, pz - lx * s + lz * c]; };
+    const F = frame(m.slot), a = F.a, tr = F.tr;
     const n0 = worldGroup.children.length, c0 = colliders.length, i0 = interactables.length;
-    const self = m.pseudo === account, own = S.house, H = JSON.parse(JSON.stringify(self ? S.house : m.house || {}));
+    const self = m.pseudo === account && !guestVisit(), own = S.house, H = JSON.parse(JSON.stringify(self ? S.house : m.house || {}));
     H.style = Object.assign({}, H.style || {}); if (!H.style.name) H.style.name = __tt`Maison de ${m.pseudo}`;
     S.house = H;
-    try { origBuildHouse(); } catch (e) { void e; } finally { S.house = own; }
+    try { origBuildHouse(); if (H.murs && typeof window.__styleHouse === 'function') window.__styleHouse(H); } catch (e) { void e; } finally { S.house = own; }
     const moved = new Set(), kids = worldGroup.children.slice(n0);
     kids.forEach(o => { const [x, z] = tr(o.position.x, o.position.z); o.position.x = x; o.position.z = z; o.rotation.y += a; moved.add(o.position); });
     colliders.slice(c0).forEach(k => { const [x, z] = tr(k.x, k.z); k.x = x; k.z = z; });
@@ -47173,7 +47227,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       const it = interactables[i];
       if (it.action === enterMyHouse) {
         if (!moved.has(it.pos)) { const [x, z] = tr(it.pos.x, it.pos.z); it.pos = new THREE.Vector3(x, 0, z); }
-        it.label = m.pseudo === account ? __t('Entrer dans ta maison') : __tt`Visiter la maison de ${m.pseudo}`;
+        it.label = self ? __t('Entrer dans ta maison') : __tt`Visiter la maison de ${m.pseudo}`;
         it.action = () => visit(m);
       } else if (!self) {
         /* le panneau du chantier : seulement devant sa propre maison */
@@ -47182,94 +47236,301 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         interactables.splice(i, 1);
       }
     }
-    if (!H.porte && (H.fond || H.murs)) { const [x, z] = doorOf(m.slot); interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, label: m.pseudo === account ? __t('Ta maison n’a pas encore de porte') : __tt`La maison de ${m.pseudo} n’a pas encore de porte`, action: () => visit(m)}); }
+    if (!H.porte && (H.fond || H.murs)) { const [x, z] = doorOf(m.slot); interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, label: self ? __t('Ta maison n’a pas encore de porte') : __tt`La maison de ${m.pseudo} n’a pas encore de porte`, action: () => visit(m)}); }
     if (!H.fond && !H.murs) plot(m.slot, __tt`Terrain de ${m.pseudo}<br><span style="font-size:11px">maison pas encore construite</span>`);
   }
   function plot(i, txt) {
-    const [x, z] = SLOTS[i], g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+    const [x, z] = slotPos(i), g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
     const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
     at(B(8, 0.08, 6, 0xd8c08a), 0, 0.04, 0).castShadow = false;
     [[-4, -3], [4, -3], [-4, 3], [4, 3]].forEach(([a, b]) => at(CYL(0.12, 0.12, 1, 0x8a6a40, 5), a, 0.5, b));
     addLabel(g, 2.4, txt, 'npc');
   }
+  const hexCol = c => /^#[0-9a-f]{6}$/i.test(c || '') ? parseInt(c.slice(1), 16) : 0x7b6cff;
+  /* drapeau au blason du village */
+  function flag(x, z, v, h) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+    const p = CYL(0.1, 0.12, h, 0xdddddd, 6); p.position.y = h / 2; g.add(p);
+    const f = B(2, 1.3, 0.08, hexCol(v.color)); f.position.set(1, h - 0.8, 0); g.add(f);
+    animated.push(t => { f.rotation.y = Math.sin(t * 2 + x) * 0.25; });
+    colliders.push({x, z, r: 0.4});
+    addLabel(g, h + 0.9, `${esc(v.emblem || '🏘️')} ${esc(v.name)}`, 'portal');
+  }
+  /* la fontaine, au centre de la place */
+  function fountain() {
+    const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; }, cz = -2;
+    add(CYL(2.4, 2.7, 0.8, 0xbfc6cc, 18), 0, 0.4, cz); add(CYL(2, 2, 0.1, 0x5fc8ff, 18), 0, 0.82, cz); add(CYL(0.35, 0.4, 2, 0xbfc6cc, 8), 0, 1.6, cz);
+    const gs = glowSprite(0x8fd8ff, 1.8); gs.position.set(0, 2.7, cz); worldGroup.add(gs);
+    colliders.push({x: 0, z: cz, r: 2.8});
+  }
+  /* les PNJ du village se promènent sur les chemins */
+  const WALKERS = [[__t('Villageoise Lise'), 0xf5c99b, 0xff8fb1], [__t('Villageois Tom'), 0xd9a77a, 0x6fb7ff], [__t('Mamie Jeanne'), 0xf0c8a0, 0xb48cff], [__t('Petit Hugo'), 0xe8b48a, 0xffd84a],
+    [__t('Facteur Paul'), 0xf5c99b, 0x3a6fd8], [__t('Jardinière Rose'), 0xc98d64, 0x7ee0a1], [__t('Musicien Léo'), 0xf0c8a0, 0xff7a3d], [__t('Garde Marc'), 0xd9a77a, 0x8a8a9a]];
+  function walkers() {
+    WALKERS.forEach(([name, skin, shirt], i) => {
+      const h = makeHumanoid({skin, shirt, pants: 0x3a3f5c}); worldGroup.add(h.g); h.g.userData.npcName = name;
+      const r = [32, 48.4, R1 - 6.5][i % 3], sp = (i % 2 ? 1 : -1) * (0.9 + (i % 4) * 0.15), a0 = i * 0.8;
+      addLabel(h.g, 3.2, name, 'npc');
+      animated.push(t => {
+        const a = a0 + t * sp / r, x = Math.cos(a) * r, z = Math.sin(a) * r; h.g.position.set(x, hAt(x, z), z);
+        h.g.rotation.y = Math.atan2(-Math.sin(a) * sp, Math.cos(a) * sp);
+        const w = Math.sin(t * 6 + i); if (h.legL) { h.legL.rotation.x = w * 0.5; h.legR.rotation.x = -w * 0.5; } if (h.armL) { h.armL.rotation.x = -w * 0.4; h.armR.rotation.x = w * 0.4; }
+      });
+    });
+  }
+  /* les tableaux des meilleurs habitants (comme ceux de l'Île de départ) */
+  const BOARDS = [['level', __t('⭐ Niveau'), -6, -19], ['power', __t('💪 Force'), 0, -20.5], ['gold', __t('💰 Argent'), 6, -19]];
+  function boards() {
+    VIL.boardLbl = {};
+    BOARDS.forEach(([k, t, x, z]) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -x * 0.05; worldGroup.add(g);
+      const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
+      at(B(0.25, 3.2, 0.25, 0x6b4a2e), -1.7, 1.6, 0); at(B(0.25, 3.2, 0.25, 0x6b4a2e), 1.7, 1.6, 0); at(B(4, 2.4, 0.2, 0x9a6a3a), 0, 2.4, 0); at(B(3.6, 2, 0.05, 0xf3e6c4), 0, 2.4, 0.12);
+      colliders.push({x, z, r: 1.6});
+      VIL.boardLbl[k] = addLabel(g, 4.4, `${t}<br><span style="font-size:11px">…</span>`, 'npc');
+      interactables.push({pos: new THREE.Vector3(x, 0, z + 1.5), r: 2.6, label: __t('Meilleurs habitants du village'), action: () => { VIL.tab = 'best'; openPanel('village'); loadBoard(); }});
+    });
+    loadBoard();
+  }
+  function boardHtml() {
+    const B0 = VIL.board; if (!B0 || !VIL.boardLbl) return;
+    BOARDS.forEach(([k, t]) => { const L = VIL.boardLbl[k]; if (!L) return; L.el.innerHTML = `${t}<br><span style="font-size:11px;font-weight:600">${(B0[k] || []).map((r, i) => `${i + 1}. ${esc(r.pseudo)} — ${fmt(r.value)}`).join('<br>') || '—'}</span>`; });
+  }
+  function loadBoard() {
+    const v = SV(); if (!v || !hasAccount()) return;
+    api('GET', `/village/${v.id}/board`).then(r => { if (r.ok) { VIL.board = r.data; boardHtml(); refresh(); } }).catch(() => {});
+  }
+  /* le marché : 5 stands tenus par des PNJ, de chaque côté du chemin du port, au sud de la place */
+  const STALLS = [[-7, 12.5], [7, 12.5], [-7, 18], [7, 18], [-7, 23.5]];
+  const stallOf = i => ((SV() && SV().stalls) || []).find(s => s.slot === i);
+  function stalls() {
+    VIL.stallLbl = [];
+    STALLS.forEach(([x, z], i) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, 0); worldGroup.add(g);
+      const at = (o, p, q, r) => { o.position.set(p, q, r); g.add(o); return o; };
+      at(B(3, 1, 1.2, 0x9a6a3a), 0, 0.5, 0); at(B(3.2, 0.1, 1.4, 0x7a4a2a), 0, 1.05, 0);
+      [-1.4, 1.4].forEach(p => at(B(0.15, 2.6, 0.15, 0x6b4a2e), p, 1.3, -0.9));
+      const aw = at(B(3.4, 0.12, 1.8, [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6][i]), 0, 2.6, -0.3); aw.rotation.x = 0.25;
+      const npc = makeHumanoid({skin: [0xf5c99b, 0xd9a77a, 0xe8b48a, 0xc98d64, 0xf0c8a0][i], shirt: [0xffffff, 0xfff3c4, 0xe8f4ff, 0xffe0ec, 0xe9ffe8][i], pants: 0x5a4a3a});
+      npc.g.position.set(0, 0, -1.1); g.add(npc.g);
+      animated.push(t => { npc.head.rotation.y = Math.sin(t * 0.9 + i) * 0.4; });
+      colliders.push({x, z, r: 1.7});
+      VIL.stallLbl[i] = addLabel(g, 3.6, '', 'tame');
+      const fx = x + Math.sin(g.rotation.y) * 1.9, fz = z + Math.cos(g.rotation.y) * 1.9;
+      interactables.push({pos: new THREE.Vector3(fx, 0, fz), r: 2.4, label: __t('Stand du marché (E)'), action: () => { VIL.stall = i; openPanel('vilstall'); reloadShown(); }});
+    });
+    /* le panneau du marché */
+    const sg = new THREE.Group(); sg.position.set(7, 0, 23.5); worldGroup.add(sg);
+    [[-0.9, 0x6b4a2e], [0.9, 0x6b4a2e]].forEach(([q, c]) => { const pp = B(0.2, 2.4, 0.2, c); pp.position.set(q, 1.2, 0); sg.add(pp); });
+    const pl = B(2.4, 1, 0.15, 0xf1c40f); pl.position.set(0, 2.1, 0); sg.add(pl); colliders.push({x: 7, z: 23.5, r: 1});
+    addLabel(sg, 3.2, __t('🛒 Marché du village'), 'portal');
+    stallLabels();
+  }
+  function stallLabels() {
+    (VIL.stallLbl || []).forEach((L, i) => { if (!L) return; const s = stallOf(i); L.el.innerHTML = s ? __tt`🛒 Stand de ${esc(s.pseudo)}<br><span style="font-size:11px">${s.items.length} ${s.items.length > 1 ? 'objets' : 'objet'} en vente</span>` : __tt`🛒 Stand ${i + 1}<br><span style="font-size:11px">libre</span>`; });
+  }
+  /* 2e table d'échange (la 1re est celle de la Base) */
+  function secondTable(x, z) {
+    const n = interactables.length; origTable(x, z); const it = interactables[n]; if (!it) return;
+    const a = 0.5, T = {n: BASE_TABLE_NO + 1, x, z, a, seats: [-1, 1].map(s2 => new THREE.Vector3(x + Math.cos(a) * s2 * 1.35, 0, z - Math.sin(a) * s2 * 1.35)), label: __t('la 2e table d’échange du village')};
+    Object.defineProperty(it, 'label', {get: () => MP.table === T.n ? __t('Se lever de la table') : __t('S’asseoir à la table d’échange du village'), configurable: true});
+    it.action = () => MP.table === T.n ? mpStand() : mpSit(T);
+  }
   function placeVillage() {
-    const add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
-    const v = V();
+    const v = SV(), add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
+    const used = v.members.map(m => m.slot), free = [];
+    for (let i = 0; free.length < 2 && i < MAX; i++) if (!used.includes(i)) free.push(i);
+    const lots = used.concat(free), near = (x, z) => lots.some(i => { const [sx, sz] = slotPos(i); return Math.hypot(x - sx, z - sz) < 9; });
     /* les arbres et les fleurs de la Base laissent la place aux terrains des maisons */
-    const near = (x, z) => SLOTS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 9);
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && near(o.position.x, o.position.z)) worldGroup.remove(o); });
     for (let i = colliders.length - 1; i >= 0; i--) if (near(colliders[i].x, colliders[i].z)) colliders.splice(i, 1);
-    /* la place du village, là où était ta maison */
-    add(CYL(2.4, 2.7, 0.8, 0xbfc6cc, 18), 0, 0.4, -11); add(CYL(2, 2, 0.1, 0x5fc8ff, 18), 0, 0.82, -11); add(CYL(0.35, 0.4, 2, 0xbfc6cc, 8), 0, 1.6, -11);
-    const gs = glowSprite(0x8fd8ff, 1.8); gs.position.set(0, 2.7, -11); worldGroup.add(gs);
-    colliders.push({x: 0, z: -11, r: 2.8});
-    addLabel(add(new THREE.Group(), 0, 0, -11), 4.6, `🏘️ ${esc(v.name)}`, 'portal');
-    /* le chemin du quartier des habitants, devant leurs portes */
-    const path = new THREE.Mesh(new THREE.RingGeometry(RING - 7.4, RING - 5.6, 120, 1, -Math.PI / 2 - STEP * 4.3, STEP * 8.6), M(0xc9a26a)); path.rotation.x = -Math.PI / 2; path.position.y = 0.03; path.scale.z = -1; worldGroup.add(path);
-    { const p = add(B(1.8, 0.06, RING - 7 - 50, 0xc9a26a), 0, 0.03, -(50 + (RING - 7)) / 2); p.castShadow = false; }
-    /* terrains plats sous les maisons */
-    SLOTS.forEach(([x, z]) => { const f = add(B(15, 0.05, 13, 0x7cc85a), x, -0.5, z); f.visible = false; });
-    const taken = new Set();
-    v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) { taken.add(m.slot); placeHouse(m); } });
-    for (let i = 0; i < MAX; i++) if (!taken.has(i)) plot(i, __t('Terrain libre<br><span style="font-size:11px">invite un ami (/village)</span>'));
-    /* au port : le tableau des notes */
-    const bd = add(new THREE.Group(), -7, 0, R - 9);
-    const bt = (o, a, b, c) => { o.position.set(a, b, c); bd.add(o); return o; };
-    bt(B(0.25, 2.6, 0.25, 0x6b4a2e), -1.4, 1.3, 0); bt(B(0.25, 2.6, 0.25, 0x6b4a2e), 1.4, 1.3, 0); bt(B(3.4, 2, 0.18, 0x9a6a3a), 0, 2.2, 0); bt(B(3, 1.6, 0.05, 0xf3e6c4), 0, 2.2, 0.1);
-    colliders.push({x: -7, z: R - 9, r: 1.2});
-    addLabel(bd, 3.8, __t('⭐ Tableau des notes'), 'npc');
-    interactables.push({pos: new THREE.Vector3(-7, 0, R - 7.6), r: 2.4, label: __t('Tableau des notes des maisons'), action: () => { VIL.board = true; openPanel('village'); load(); }});
+    /* chemins devant les portes des habitants */
+    [[R1, 0, N1], [R2, N1, MAX]].forEach(([r, a, b]) => {
+      if (!lots.some(i => i >= a && i < b)) return;
+      const path = new THREE.Mesh(new THREE.RingGeometry(r - 7.4, r - 5.6, 160), M(0xc9a26a)); path.rotation.x = -Math.PI / 2; path.position.y = 0.03; worldGroup.add(path);
+    });
+    lots.forEach(i => { const [x, z] = slotPos(i), f = add(B(15, 0.05, 13, 0x7cc85a), x, -0.5, z); f.visible = false; }); // terrains plats sous les maisons
+    v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) placeHouse(m); });
+    free.forEach(i => plot(i, __t('Terrain libre<br><span style="font-size:11px">invite un ami (/village)</span>')));
+    /* les arbres et les rochers laissent la place aux stands, aux tableaux et au drapeau (jamais un PNJ ni un objet utile) */
+    const spots = STALLS.map(([x, z]) => [x, z, 3]).concat(BOARDS.map(b => [b[2], b[3], 3]), [[7, 23.5, 2], [-5, -12.5, 1.5]]);
+    const busy = (x, z) => interactables.some(it => Math.hypot(it.pos.x - x, it.pos.z - z) < 1.6);
+    const inSpot = (x, z) => spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) && !busy(x, z);
+    worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && !o.userData.npcName && inSpot(o.position.x, o.position.z)) worldGroup.remove(o); });
+    for (let i = colliders.length - 1; i >= 0; i--) if (inSpot(colliders[i].x, colliders[i].z)) colliders.splice(i, 1);
+    /* au centre : la fontaine, la forge, le blason, les tableaux, les tables d'échange et le marché */
+    fountain(); flag(-5, -12.5, v, 6);
+    boards(); stalls(); secondTable(6.5, 6.5); walkers();
+    /* au port : le tableau des notes et le livre d'or */
+    const R = WORLDS.base.R, pz = R - 9;
+    [[-7, __t('⭐ Tableau des notes'), __t('Tableau des notes des maisons'), 'notes'], [7, __t('📖 Livre d’or'), __t('Lire et écrire dans le livre d’or'), 'book']].forEach(([x, t, lab, tab]) => {
+      const bd = add(new THREE.Group(), x, 0, pz), bt = (o, a, b, c) => { o.position.set(a, b, c); bd.add(o); return o; };
+      bt(B(0.25, 2.6, 0.25, 0x6b4a2e), -1.4, 1.3, 0); bt(B(0.25, 2.6, 0.25, 0x6b4a2e), 1.4, 1.3, 0); bt(B(3.4, 2, 0.18, 0x9a6a3a), 0, 2.2, 0); bt(B(3, 1.6, 0.05, 0xf3e6c4), 0, 2.2, 0.1);
+      colliders.push({x, z: pz, r: 1.2}); addLabel(bd, 3.8, t, 'npc');
+      interactables.push({pos: new THREE.Vector3(x, 0, pz + 1.4), r: 2.4, label: lab, action: () => { VIL.tab = tab; openPanel('village'); reloadShown(); }});
+    });
+    flag(-12, R - 12, v, 5);
+    eventProps();
   }
-  /* la Base d'un habitant : plus grande, sans sa maison au centre, avec le village autour */
+
+  /* la Base d'un habitant (ou d'un visiteur autorisé) : plus grande, sans maison au centre, avec le village autour */
   const origBuildHouse = buildHouse;
   buildHouse = function () { if (VIL.skip) return; return origBuildHouse.apply(this, arguments); };
+  const origForge = buildBaseForge;
+  buildBaseForge = function (x, z) { return VIL.on ? origForge(0, -12) : origForge(x, z); };
+  const origTable = buildBaseTradeTable;
   const origBuildBase = buildBase;
   buildBase = function () { const r = origBuildBase.apply(this, arguments); if (VIL.on) { VIL.skip = false; placeVillage(); } return r; };
   const origBW0 = buildWorld0;
   buildWorld0 = function (id) {
-    VIL.on = id === 'base' && inVil() && !(typeof MP !== 'undefined' && MP.visit); VIL.skip = VIL.on;
-    WORLDS.base.R = VIL.on ? VIL_R : BASE_R;
+    const g = guestVisit();
+    VIL.on = id === 'base' && ((inVil() && !(typeof MP !== 'undefined' && MP.visit)) || !!(g && VIL.guest && VIL.guest.id === g)); VIL.skip = VIL.on;
+    WORLDS.base.R = VIL.on ? islandR(SV()) : BASE_R;
+    if (!VIL.on) { VIL.boardLbl = null; VIL.stallLbl = null; }
     try { return origBW0.apply(this, arguments); } finally { VIL.skip = false; }
   };
+  /* est-on dans un lieu du village ? (sa Base, la grotte, les maisons) */
+  const villagePlace = id => isBasePlace(id) && !!(guestVisit() ? VIL.guest : inVil() && !(MP && MP.visit && !MP.visit.village));
   /* en multijoueur, tous les habitants sont sur la même Base et dans la même grotte */
   const origKey = mpWorldKey;
-  mpWorldKey = function () { if (W && inVil() && !(MP && MP.visit && !MP.visit.village) && (worldId === 'base' || worldId === 'mine_base' || /^maison_/.test(worldId || ''))) return worldId + '@v' + V().id; return origKey.apply(this, arguments); };
+  mpWorldKey = function () { if (W && villagePlace(worldId) && SV() && (worldId === 'base' || worldId === 'mine_base' || /^maison_/.test(worldId || ''))) return worldId + '@v' + SV().id; return origKey.apply(this, arguments); };
+  /* le blason du village à côté du pseudo des habitants */
+  HOOK.state.push(st => { const v = V(); if (v) st.vb = String(v.emblem || '🏘️').slice(0, 4); });
+  const origLabel = mpLabel;
+  mpLabel = function (Rm) { const r = origLabel.apply(this, arguments); try { const vb = Rm.p && Rm.p.vb; if (vb && Rm.label && Rm.html && Rm.label.el.innerHTML === Rm.html) Rm.label.el.innerHTML = `<span>${esc(String(vb).slice(0, 4))}</span> ` + Rm.html; } catch (e) { void e; } return r; };
+  /* bouton « 🏘️ Village » en haut du panneau Multijoueur */
+  const origMpPanel = mpPanel;
+  mpPanel = function () { const h = origMpPanel.apply(this, arguments); return hasAccount() ? row(btn('vilmp', inVil() ? `🏘️ Village : ${esc(V().name)}` : __t('🏘️ Village'), '', 'green')) + h : h; };
+  ACTS.vilmp = () => { VIL.tab = inVil() ? 'main' : 'list'; VIL.confirm = false; openPanel('village'); load(); if (!inVil()) loadList(); };
+
   /* ---------- visiter une maison ---------- */
   function visit(m) {
-    if (!m.house || !m.house.porte) { toast(m.pseudo === account ? __t('Construis d’abord la porte de ta maison (chantier de ta Base)') : __tt`${m.pseudo} n’a pas encore construit la porte de sa maison`, '#ff9a8b'); return; }
+    if (!m.house || !m.house.porte) { toast(m.pseudo === account && !guestVisit() ? __t('Construis d’abord la porte de ta maison (chantier de ta Base)') : __tt`${m.pseudo} n’a pas encore construit la porte de sa maison`, '#ff9a8b'); return; }
     VIL.ret = m.slot;
-    if (m.pseudo === account) { MP.visit = null; visitSave(); }
-    else { MP.visit = {host: m.id, pseudo: m.pseudo, house: JSON.parse(JSON.stringify(m.house)), village: 1}; visitSave(); }
+    if (m.pseudo === account && !guestVisit()) { MP.visit = null; visitSave(); }
+    else { MP.visit = {host: m.id, pseudo: m.pseudo, house: JSON.parse(JSON.stringify(m.house)), village: 1, vguest: guestVisit() || undefined}; visitSave(); }
     enterMyHouse();
   }
+  function guestBack() { const g = VIL.guest; return g ? {host: g.owner, pseudo: g.name, house: {}, village: 1, vguest: g.id} : null; }
   /* en sortant d'une maison visitée depuis le village, on revient devant cette maison, au village */
   const origLeave = leaveMyHouse;
   leaveMyHouse = function () {
-    const mm = me();
-    if (!inVil() || (VIL.ret == null && !mm) || (MP.visit && !MP.visit.village)) return origLeave.apply(this, arguments);
-    const slot = VIL.ret != null ? VIL.ret : mm.slot; VIL.ret = null; MP.visit = null; visitSave();
-    const [x, z] = doorOf(slot), a = SLOTS[slot][2];
+    const mm = me(), g = guestVisit();
+    if (!g && (!inVil() || (VIL.ret == null && !mm) || (MP.visit && !MP.visit.village))) return origLeave.apply(this, arguments);
+    const slot = VIL.ret != null ? VIL.ret : mm ? mm.slot : 0; VIL.ret = null; MP.visit = g ? guestBack() : null; visitSave();
+    const [x, z] = doorOf(slot), a = slotPos(slot)[2];
     travel('base', 'portal', __t('Base'), () => { player.pos.set(x + Math.sin(a) * 0.8, 0, z + Math.cos(a) * 0.8); player.rot = a; }, 'door');
   };
+  /* visiteur autorisé : aller sur l'île d'un autre village */
+  function goGuest(id) {
+    if (!needAccount()) return;
+    api('GET', `/village/${id}/guest`).then(r => {
+      if (!r.ok) return fail(r);
+      VIL.guest = r.data.village; MP.visit = guestBack(); visitSave(); closePanel();
+      travel('base', 'dock', `🏘️ ${VIL.guest.name}`, null, 'boat');
+    }).catch(net);
+  }
+
+  /* ---------- session multijoueur du village ---------- */
+  function sessionCheck() {
+    if (typeof MP === 'undefined' || !MP.on || !hasAccount() || VIL.sessBusy) return;
+    const want = villagePlace(worldId) && SV() ? SV().id : 0;
+    if (want === VIL.sess) return;
+    VIL.sessBusy = true;
+    const keep = MP.visit;
+    api('POST', want ? '/mp/village' : '/mp/village/back', want ? {village: want} : {}).then(r => {
+      if (!r.ok) { VIL.sess = want; if (want) fail(r); return; }
+      VIL.sess = want; mpAfterSwitch(r.data); MP.visit = keep; visitSave();
+      toast(want ? __tt`🏘️ Session du village « ${SV().name} » : tu retrouves les habitants présents` : __t('Tu retrouves ta session d’avant'), '#c9bfff');
+    }).catch(() => {}).finally(() => { VIL.sessBusy = false; });
+  }
+
+  /* ---------- événements spéciaux sur l'île du village ----------
+     Chaque village a ses événements, les mêmes pour tous ses habitants : à certaines heures, pendant 15 minutes,
+     une pluie d'étoiles (à ramasser), une chasse au trésor (5 coffres cachés) ou une fête (+50 % d'argent et d'expérience). */
+  const EV_TYPES = {etoiles: [__t('🌟 Pluie d’étoiles'), __t('Des étoiles tombent sur le village : ramasse-les en marchant dessus !')],
+    tresor: [__t('🗝️ Chasse au trésor'), __t('5 coffres sont cachés dans le village : trouve-les et ouvre-les (E) !')],
+    fete: [__t('🎉 Fête au village'), __t('+50 % d’argent et d’expérience pour tout le monde dans le village !')]};
+  const H_MS = 3600000;
+  function eventAt(ms, v) {
+    if (!v) return null;
+    const h = Math.floor(ms / H_MS), x = strHash(`vev:${v.id}:${h}`);
+    if (x % 3) return null;
+    const start = h * H_MS + 30 * 60000;
+    return {type: ['etoiles', 'tresor', 'fete'][Math.floor(x / 3) % 3], start, end: start + 15 * 60000, h};
+  }
+  function curEvent() { const v = SV(), now = Date.now(), e = eventAt(now, v); return e && now >= e.start && now < e.end ? e : null; }
+  function nextEvent() { const v = SV(); if (!v) return null; const now = Date.now(); for (let k = 0; k < 48; k++) { const e = eventAt(now + k * H_MS, v); if (e && e.end > now) return e; } return null; }
+  const vilMult = () => (VIL.on && worldId === 'base' && curEvent() && curEvent().type === 'fete' ? 1.5 : 1) * (inVil() ? 1 + (vLevel(V().xp) - 1) * 0.01 : 1);
+  HOOK.gold.push(vilMult);
+  HOOK.xp.push(vilMult);
+  const evKey = e => `${SV() ? SV().id : 0}:${e.h}`;
+  function evGot(i) { const e = curEvent(); if (!e) return; const k = evKey(e); if (!S.vilEv || S.vilEv.k !== k) S.vilEv = {k, got: []}; S.vilEv.got.push(i); }
+  function eventProps() {
+    VIL.stars = []; const R = WORLDS.base.R, e = curEvent(); VIL.ev = e ? evKey(e) : null; if (!e) return;
+    const rnd = rng(strHash('vevp:' + evKey(e))), got = (S.vilEv && S.vilEv.k === evKey(e)) ? S.vilEv.got : [];
+    if (e.type === 'etoiles') for (let i = 0; i < 25; i++) {
+      const a = rnd() * Math.PI * 2, d = 12 + rnd() * (R - 22), x = Math.cos(a) * d, z = Math.sin(a) * d; if (got.includes(i)) continue;
+      const s = glowSprite(0xffe27a, 1.4); s.position.set(x, 1, z); worldGroup.add(s); VIL.stars.push({i, x, z, s});
+    }
+    if (e.type === 'tresor') for (let i = 0; i < 5; i++) {
+      const a = rnd() * Math.PI * 2, d = 15 + rnd() * (R - 26), x = Math.cos(a) * d, z = Math.sin(a) * d; if (got.includes(i)) continue;
+      const g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+      const box = B(1, 0.7, 0.7, 0x8b5a2b); box.position.y = 0.35; g.add(box); const lid = B(1.05, 0.25, 0.75, 0xffc933); lid.position.y = 0.8; g.add(lid);
+      const it = {pos: new THREE.Vector3(x, 0, z), r: 2, label: __t('Ouvrir le coffre du village (E)'), action: () => {
+        const k = interactables.indexOf(it); if (k >= 0) interactables.splice(k, 1); worldGroup.remove(g); evGot(i);
+        const gold = 300 + 40 * (S.level || 1); S.gold += gold; S.inv.potion = (S.inv.potion || 0) + 1; refreshHud(true); renderHotbar(); persist(); sfx('chest', 0.4); toast(__tt`🗝️ Coffre du village : +${fmt(gold)} $ et 1 potion`, '#ffc933'); }};
+      interactables.push(it);
+    }
+  }
+  function evTick() {
+    if (!VIL.on || worldId !== 'base') return;
+    const e = curEvent(), k = e ? evKey(e) : null;
+    if (k !== VIL.ev) { VIL.stars.forEach(s => worldGroup.remove(s.s)); eventProps(); if (e) { sfx('level', 0.4); toast(`${EV_TYPES[e.type][0]} : ${EV_TYPES[e.type][1]}`, '#ffe27a'); } }
+    for (let n = VIL.stars.length - 1; n >= 0; n--) {
+      const s = VIL.stars[n]; s.s.position.y = 1 + Math.sin(performance.now() / 300 + s.i) * 0.3;
+      if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 1.6) { worldGroup.remove(s.s); VIL.stars.splice(n, 1); evGot(s.i); const gold = 40 + 6 * (S.level || 1); S.gold += gold; refreshHud(true); sfx('coin', 0.3); toast(`🌟 +${fmt(gold)} $`, '#ffe27a'); }
+    }
+  }
 
   /* ---------- serveur ---------- */
   function set(d) {
     VIL.data = d || null;
     (d && d.invites || []).forEach(iv => { if (!VIL.seen.has(iv.id)) { VIL.seen.add(iv.id); toast(__tt`🏘️ ${iv.by} t’invite dans son village « ${iv.name} » : /village`, '#c9bfff'); } });
-    const mm = me();
+    const mm = me(), v = V();
     if (mm && S && S.house) { const j = JSON.stringify(S.house); if (j !== JSON.stringify(mm.house) && j !== VIL.sentHouse) { VIL.sentHouse = j; api('POST', '/village/house', {house: S.house}).catch(() => {}); } }
+    /* demandes pour rejoindre le village (chef et adjoints) */
+    (v && v.requests || []).forEach(q => { if (!VIL.reqSeen.has(q.id)) { VIL.reqSeen.add(q.id); toast(__tt`🏘️ ${q.pseudo} demande à rejoindre ton village : accepte ou refuse dans /village`, '#c9bfff'); } });
+    /* messages du tchat du village arrivés depuis la dernière fois */
+    if (v && v.chat && v.chat.length) {
+      const last = v.chat[v.chat.length - 1].id;
+      if (VIL.chatSeen && last > VIL.chatSeen) v.chat.filter(c => c.id > VIL.chatSeen && c.pseudo !== account).slice(-3).forEach(c => toast(`💬 Village · ${c.pseudo} : ${c.text} (/village)`, '#c9bfff'));
+      VIL.chatSeen = last;
+    }
+    if (!guestVisit()) stallLabels();
     refresh();
   }
   function load(after) {
     if (!hasAccount()) return;
     api('GET', '/village').then(r => { if (r.ok) { set(r.data); if (after) after(); } }).catch(() => {});
   }
-  function act(method, url, body, ok) {
-    if (VIL.busy || !needAccount()) return; VIL.busy = true;
+  function loadList() {
+    if (!hasAccount()) return;
+    api('GET', '/villages').then(r => { if (r.ok) { VIL.list = r.data.villages || []; refresh(); } }).catch(() => {});
+  }
+  /* le village affiché (le sien, ou celui qu'on visite) */
+  function reloadShown() {
+    const g = guestVisit();
+    if (!g) return load();
+    api('GET', `/village/${g}/guest`).then(r => { if (r.ok) { VIL.guest = r.data.village; stallLabels(); refresh(); } }).catch(() => {});
+  }
+  function act(method, url, body, ok, undo) {
+    if (VIL.busy || !needAccount()) { if (undo) undo(); return; } VIL.busy = true;
     api(method, url, body).then(r => {
-      if (!r.ok) { fail(r); if (r.data && 'village' in r.data) set(r.data); return; }
-      set(r.data); if (ok) ok(r.data);
-    }).catch(net).finally(() => { VIL.busy = false; refresh(); });
+      if (!r.ok) { if (undo) undo(); fail(r); if (r.data && 'village' in r.data && 'invites' in r.data) set(r.data); return; }
+      if (r.data && 'village' in r.data && 'invites' in r.data) set(r.data);
+      if (ok) ok(r.data);
+    }).catch(() => { if (undo) undo(); net(); }).finally(() => { VIL.busy = false; refresh(); });
   }
   function loadFriends() {
     if (!hasAccount()) return;
@@ -47279,79 +47540,235 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     if (!needAccount()) return;
     load(() => {
       if (!V()) { toast(__t('Crée ou rejoins d’abord un village (/village)'), '#ff9a8b'); return; }
-      closePanel();
+      closePanel(); if (MP && MP.visit) { MP.visit = null; visitSave(); }
       const [x, z] = doorOf((me() || {slot: 0}).slot);
-      travel('base', 'portal', `🏘️ ${V().name}`, () => { player.pos.set(x * 0.9, 0, z * 0.9); }, 'portal');
+      travel('base', 'portal', `🏘️ ${V().name}`, () => { player.pos.set(x * 0.95, 0, z * 0.95); }, 'portal');
     });
   }
 
-  /* ---------- fenêtre ---------- */
+  /* ---------- fenêtre du village ---------- */
+  const TABS = [['main', __t('🏘️ Village')], ['people', __t('👥 Habitants')], ['chat', __t('💬 Tchat')], ['bank', __t('🏦 Coffre')], ['notes', __t('⭐ Notes')], ['best', __t('🏆 Meilleurs')], ['book', __t('📖 Livre d’or')]];
+  function tabsHtml() { return row(TABS.map(([k, t]) => btn('viltab', t, ` data-k="${k}"`, VIL.tab === k ? 'green' : 'alt')).join('')); }
+  function listHtml(d) {
+    let h = item(__t('Les villages'), __tt`Demande à rejoindre un village : son chef (ou un adjoint) reçoit ta demande et l’accepte ou la refuse. ${MAX} habitants au plus par village.`);
+    if (VIL.list == null) return h + item(__t('Chargement…'), __t('Un instant.'));
+    h += VIL.list.map(v => `<div class="item"><b>${esc(v.emblem)} ${esc(v.name)} · niveau ${v.level}</b><small>chef : ${esc(v.chef)} · ${v.members} / ${MAX} habitants</small>${row(v.asked ? __t('<small>✅ Demande envoyée</small>') : v.members >= MAX ? '<small>Complet</small>' : btn('vilask2', __t('🙋 Demander à rejoindre'), ` data-v="${v.id}"`, 'green'))}</div>`).join('') || item(__t('Aucun village'), __t('Il n’y a pas encore de village : fonde le premier !'));
+    return h + row(btn('viltab', __t('🏘️ Fonder un village'), ' data-k="main"', 'alt'));
+  }
+  function mainHtml(d, v) {
+    let h = '';
+    if (!v) {
+      h += item(__t('Comment ça marche ?'), __tt`Un village, c’est ta Base partagée avec tes amis (${MAX} habitants au plus) : l’île grandit avec eux, vos maisons en font le tour, et la grotte, la forge, le marché et les maisons des PNJ sont à tout le monde. En arrivant, tu rejoins la session du village. Tu peux quitter le village à tout moment.`);
+      (d.invites || []).forEach(iv => { h += __tt`<div class="item"><b>📩 ${esc(iv.by)} t’invite dans « ${esc(iv.name)} »</b>${row(btn('vilaccept', __t('✅ Rejoindre'), ` data-v="${iv.id}"`, 'green') + btn('vildecline', __t('❌ Refuser'), ` data-v="${iv.id}"`, 'red'))}</div>`; });
+      h += row(btn('viltab', __t('🔎 Voir les villages et demander à rejoindre'), ' data-k="list"', 'green'));
+      h += allowedHtml(d);
+      return h + __tt`<div class="item"><b>🏘️ Fonder un village</b><div class="field"><label for="vilName">Nom du village (2 à 32 lettres)</label><input id="vilName" maxlength="32"></div>${btn('vilcreate', __t('Fonder le village'), ' style="align-self:flex-start"', 'green')}</div>`;
+    }
+    const lv = vLevel(v.xp), w = v.week, cur = curEvent(), e = cur || nextEvent();
+    h += __tt`<div class="item"><b>${esc(v.emblem || '🏘️')} ${esc(v.name)} · niveau ${lv}</b><small>${v.members.length} / ${MAX} habitants · bonus de niveau : +${lv - 1} % d’argent et d’expérience partout</small>${bar(lv >= 30 ? 100 : 100 * (v.xp - lvlXp(lv)) / (lvlXp(lv + 1) - lvlXp(lv)), '#7b6cff')}</div>`;
+    h += row(btn('vilgo', villagePlace(worldId) && !guestVisit() ? __t('🏘️ Tu es au village') : __t('🏘️ Aller sur l’île du village'), '', 'green'));
+    if ((v.requests || []).length) h += __tt`<div class="item"><b>🙋 Demandes pour rejoindre le village</b>${v.requests.map(q => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><span>${esc(q.pseudo)}</span>${btn('vilans', __t('✅ Accepter'), ` data-u="${q.id}" data-ok="1"`, 'green')}${btn('vilans', __t('❌ Refuser'), ` data-u="${q.id}" data-ok="0"`, 'red')}</div>`).join('')}</div>`;
+    h += __tt`<div class="item"><b>🎯 Défi de la semaine : ${fmt(w.kills)} / ${fmt(w.target)} monstres</b><small>Tous les monstres battus par les habitants comptent. S’il est réussi, chaque habitant récupère ${fmt(w.gold)} $.</small>${bar(100 * w.kills / w.target, '#2ecc71')}`
+      + (w.claimed ? __t('<small>✅ Récompense récupérée cette semaine.</small>') : w.kills >= w.target ? row(btn('vilclaim', __tt`🎁 Récupérer ${fmt(w.gold)} $`, '', 'green')) : '') + '</div>';
+    if (e) h += item(cur ? __tt`${EV_TYPES[e.type][0]} : en ce moment !` : __tt`Prochain événement : ${EV_TYPES[e.type][0]}`, cur ? EV_TYPES[e.type][1] : `${new Date(e.start).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})} (15 minutes) · ${EV_TYPES[e.type][1]}`);
+    if (d.earned > 0) h += __tt`<div class="item"><b>🛒 Tes ventes au marché : ${fmt(d.earned)} $</b>${row(btn('vilcollect', __t('Récupérer'), '', 'green'))}</div>`;
+    (d.invites || []).forEach(iv => { h += __tt`<div class="item"><b>📩 ${esc(iv.by)} t’invite dans « ${esc(iv.name)} »</b><small>Quitte d’abord ton village pour le rejoindre.</small>${row(btn('vildecline', __t('❌ Refuser'), ` data-v="${iv.id}"`, 'red'))}</div>`; });
+    h += allowedHtml(d);
+    if (lead()) h += __tt`<div class="item"><b>🚩 Blason du village</b><small>Il flotte sur la place et au port, et s’affiche à côté du pseudo des habitants.</small>${row(EMBLEMS.map(x => btn('vilemb', x, ` data-e="${x}"`, x === v.emblem ? 'green' : 'alt')).join(''))}${row(COLORS.map(c => `<button class="btn" data-act="vilcol" data-c="${c}" style="background:${c};min-width:34px">${c === v.color ? '✓' : '&nbsp;'}</button>`).join(''))}</div>`;
+    h += VIL.confirm ? __tt`<div class="item"><b>Quitter « ${esc(v.name)} » ?</b><small>Tes notes partent avec toi, et ton stand du marché ferme (tes objets te reviennent). Ta Base redevient la tienne seule.</small>${row(btn('villeave', __t('Oui, quitter le village'), '', 'red') + btn('vilnoleave', __t('Non, rester'), '', 'alt'))}</div>` : row(btn('vilask', __t('🚪 Quitter le village'), '', 'red'));
+    return h;
+  }
+  function allowedHtml(d) {
+    const own = V() ? V().id : 0, list = (d.allowed || []).filter(a => a.id !== own);
+    return list.length ? __tt`<div class="item"><b>🎟️ Villages où tu peux aller</b>${row(list.map(a => btn('vilguest', `⛵ ${esc(a.name)}${a.permanent ? '' : ' (24 h)'}`, ` data-v="${a.id}"`, 'alt')).join(''))}</div>` : '';
+  }
+  function peopleHtml(v) {
+    const meId = (me() || {}).id, chefMe = v.owner === meId;
+    let h = `<div class="item"><b>👥 Habitants (${v.members.length} / ${MAX})</b>`;
+    v.members.forEach(m => {
+      const chef = m.id === v.owner, isMe = m.pseudo === account;
+      let b = '';
+      if (!isMe && chefMe && !chef) b += btn('vilrole', m.adjoint ? __t('Retirer adjoint') : __t('Nommer adjoint'), ` data-u="${m.id}" data-a="${m.adjoint ? 0 : 1}"`, 'alt');
+      if (!isMe && lead() && !chef && !(m.adjoint && !chefMe)) b += btn('vilkick', __t('Renvoyer'), ` data-u="${m.id}"`, 'red');
+      h += `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><span>${esc(m.pseudo)} · <small>${chef ? '👑 chef' : m.adjoint ? '⭐ adjoint' : 'habitant'}</small></span>${b}</div>`;
+    });
+    h += '</div>';
+    if (v.pending.length) h += item(__t('Invitations en attente'), v.pending.map(esc).join(', '));
+    if (!lead()) return h + item(__t('Inviter et autoriser'), __t('Seuls le chef et ses adjoints invitent des amis, acceptent les demandes et autorisent des visiteurs.'));
+    if (v.members.length < MAX) {
+      const inV = new Set(v.members.map(m => m.pseudo).concat(v.pending)), fr = (VIL.friends || []).filter(f => !inV.has(f.pseudo));
+      h += __tt`<div class="item"><b>➕ Inviter un ami</b>` + (VIL.friends == null ? __t('<small>Chargement de tes amis…</small>') : fr.length ? row(fr.map(f => btn('vilinvite', '📩 ' + esc(f.pseudo), ` data-u="${f.user}"`, 'alt')).join('')) : __t('<small>Tous tes amis sont déjà invités, ou tu n’as pas encore d’amis (Multijoueur → Amis).</small>')) + '</div>';
+    }
+    h += __tt`<div class="item"><b>🎟️ Autoriser un visiteur</b><small>Un joueur qui n’habite pas le village a besoin d’une autorisation pour venir sur l’île : pour une visite (24 heures) ou permanente.</small><div class="field"><label for="vilPass">Pseudo du joueur</label><input id="vilPass" maxlength="32"></div>${row(btn('vilpass', __t('🎟️ Pour une visite (24 h)'), ' data-p="0"', 'alt') + btn('vilpass', __t('♾️ Permanente'), ' data-p="1"', 'green'))}`
+      + (v.passes.length ? '<small>' + v.passes.map(p => `${esc(p.pseudo)} · ${p.permanent ? 'permanente' : __tt`jusqu’à ${new Date(p.until).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'})}`}`).join('<br>') + '</small>' + row(v.passes.map(p => btn('vilunpass', `❌ ${esc(p.pseudo)}`, ` data-p="${esc(p.pseudo)}"`, 'red')).join('')) : '') + '</div>';
+    return h;
+  }
+  function chatHtml(v) {
+    return __tt`<div class="item"><b>💬 Tchat du village</b><small>Seuls les habitants le lisent, même loin du village.</small><div style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px">${(v.chat || []).map(c => `<small><b>${esc(c.pseudo)}</b> : ${esc(c.text)}</small>`).join('') || __t('<small>Pas encore de message.</small>')}</div>`
+      + `<div class="row" style="gap:6px;margin-top:6px"><input id="vilChat" maxlength="300" style="flex:1" placeholder="Ton message">${btn('vilsay', __t('Envoyer'), '', 'green')}</div></div>`;
+  }
+  function bankHtml(v) {
+    const b = v.bank || {gold: 0, items: []};
+    let h = __tt`<div class="item"><b>🏦 Coffre commun : ${fmt(b.gold)} $</b><small>Tout le monde dépose ; le chef et ses adjoints retirent (pour aider un habitant, par exemple).</small>`;
+    h += b.items.length ? '<small>' + b.items.map((it, i) => `${esc(mkName(it.kind, it.key, it.level))} × ${it.qty}` + (lead() ? ` ${btn('vilwd', 'Retirer 1', ` data-i="${i}" data-q="1"`, 'alt')} ${btn('vilwd', __t('Tout'), ` data-i="${i}" data-q="${it.qty}"`, 'alt')}` : '')).join('<br>') + '</small>' : __t('<small>Pas encore d’objets.</small>');
+    h += `<div class="row" style="gap:6px;margin-top:6px;align-items:center"><input id="vilGold" type="number" min="0" style="width:120px" placeholder="Argent">${btn('vildepg', __t('⬇️ Déposer'), '', 'green')}${lead() ? btn('vilwdg', __t('⬆️ Retirer'), '', 'alt') : ''}</div></div>`;
+    const sell = mkSellable().filter(x => x.kind !== 'mount' && x.kind !== 'pet').slice(0, 30);
+    h += __tt`<div class="item"><b>⬇️ Déposer un objet</b>${sell.length ? row(sell.map(x => btn('vildepi', `${esc(mkName(x.kind, x.key, x.lvl))} (${x.have})`, ` data-k="${x.kind}" data-key="${esc(x.key)}" data-l="${x.lvl}"`, 'alt')).join('')) : __t('<small>Rien à déposer.</small>')}<small>Chaque clic dépose 1 exemplaire.</small></div>`;
+    return h;
+  }
+  function notesHtml(v) {
+    let h = item(__t('Note les maisons des autres'), __t('Visite leurs maisons, puis donne à chacune de 1 à 5 étoiles. Tu peux changer ta note quand tu veux.'));
+    v.members.slice().sort((a, b) => (b.stars || 0) - (a.stars || 0)).forEach((m, i) => {
+      const mine = m.pseudo === account;
+      h += `<div class="item"><b>${i + 1}. ${esc(m.house && m.house.style && m.house.style.name ? m.house.style.name : __tt`Maison de ${m.pseudo}`)}</b><small>${esc(m.pseudo)} · ${starsTxt(m.stars)} (${m.votes} ${m.votes > 1 ? 'votes' : 'vote'})</small>`
+        + (mine ? __t('<small>C’est ta maison : tu ne peux pas la noter.</small>') : row([1, 2, 3, 4, 5].map(n => btn('vilrate', (m.mine && n <= m.mine ? '★' : '☆') + ' ' + n, ` data-u="${m.id}" data-n="${n}"`, m.mine === n ? 'green' : 'alt')).join(''))) + '</div>';
+    });
+    return h;
+  }
+  function bestHtml() {
+    const B0 = VIL.board;
+    if (!B0) return item(__t('Chargement…'), __t('Un instant.'));
+    return BOARDS.map(([k, t]) => item(t, (B0[k] || []).map((r, i) => `${i + 1}. ${esc(r.pseudo)} — ${fmt(r.value)}`).join('<br>') || '—')).join('');
+  }
+  function bookHtml(v, guest) {
+    let h = __tt`<div class="item"><b>📖 Livre d’or de « ${esc(v.name)} »</b><small>Les visiteurs y laissent un petit mot pour les habitants.</small><div style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px">${(v.book || []).map(c => `<small><b>${esc(c.pseudo)}</b> : ${esc(c.text)}</small>`).join('') || __t('<small>Pas encore de mot.</small>')}</div>`;
+    if (guest) h += `<div class="row" style="gap:6px;margin-top:6px"><input id="vilBook" maxlength="300" style="flex:1" placeholder="Ton petit mot">${btn('vilbook', __t('Écrire'), '', 'green')}</div>`;
+    return h + '</div>';
+  }
   PANELS.village = {
-    title: () => VIL.board ? __t('⭐ Tableau des notes') : __t('🏘️ Village entre amis'),
+    title: () => __t('🏘️ Village entre amis'),
     html: () => {
-      let h = '';
       if (!hasAccount()) return item(__t('Il faut un compte'), __t('Les villages marchent avec un compte en ligne.'));
       const d = VIL.data;
       if (!d) return item(__t('Chargement…'), __t('Un instant.'));
+      const g = guestVisit() && VIL.guest;
+      if (g) {
+        if (VIL.tab === 'best') return item(`${esc(g.emblem)} ${esc(g.name)}`, __t('Tu es en visite.')) + bestHtml();
+        return item(__tt`${esc(g.emblem)} ${esc(g.name)} · niveau ${g.level}`, __tt`Tu es en visite sur l’île de ce village (${g.members.length} habitants). Entre dans leurs maisons (E devant la porte), achète au marché et laisse un mot dans le livre d’or. Le bateau du port te ramène chez toi.`) + bookHtml(g, true);
+      }
       const v = d.village;
-      if (VIL.board && v) {
-        h += item(__t('Note les maisons des autres'), __t('Visite leurs maisons, puis donne à chacune de 1 à 5 étoiles. Tu peux changer ta note quand tu veux.'));
-        v.members.slice().sort((a, b) => (b.stars || 0) - (a.stars || 0)).forEach((m, i) => {
-          const mine = m.pseudo === account;
-          h += `<div class="item"><b>${i + 1}. ${esc(m.house && m.house.style && m.house.style.name ? m.house.style.name : __tt`Maison de ${m.pseudo}`)}</b><small>${esc(m.pseudo)} · ${starsTxt(m.stars)} (${m.votes} ${m.votes > 1 ? 'votes' : 'vote'})</small>`
-            + (mine ? __t('<small>C’est ta maison : tu ne peux pas la noter.</small>') : row([1, 2, 3, 4, 5].map(n => btn('vilrate', (m.mine && n <= m.mine ? '★' : '☆') + ' ' + n, ` data-u="${m.id}" data-n="${n}"`, m.mine === n ? 'green' : 'alt')).join(''))) + '</div>';
-        });
-        return h + row(btn('vilmain', __t('🏘️ Mon village'), '', 'alt'));
-      }
-      h += item(__t('Comment ça marche ?'), __tt`Un village, c’est ta Base partagée avec des amis (${MAX} maisons au plus) : elle s’agrandit, vos maisons sont côte à côte au nord, et la grotte, la forge et les maisons des PNJ sont à tout le monde. Chacun peut visiter les maisons des autres et les noter au tableau du port. Tu peux quitter le village à tout moment.`);
-      (d.invites || []).forEach(iv => { h += __tt`<div class="item"><b>📩 ${esc(iv.by)} t’invite dans « ${esc(iv.name)} »</b>${row(btn('vilaccept', __t('✅ Rejoindre'), ` data-v="${iv.id}"`, 'green') + btn('vildecline', __t('❌ Refuser'), ` data-v="${iv.id}"`, 'red'))}</div>`; });
-      if (!v) {
-        return h + __tt`<div class="item"><b>🏘️ Fonder un village</b><div class="field"><label for="vilName">Nom du village (2 à 32 lettres)</label><input id="vilName" maxlength="32"></div>${btn('vilcreate', __t('Fonder le village'), ' style="align-self:flex-start"', 'green')}</div>`;
-      }
-      h += item(`🏘️ ${esc(v.name)}`, `${v.members.length} / ${MAX} maisons · ${v.members.map(m => esc(m.pseudo) + (m.id === v.owner ? ' 👑' : '')).join(', ')}` + (v.pending.length ? `<br>Invitations en attente : ${v.pending.map(esc).join(', ')}` : ''));
-      h += row(btn('vilgo', worldId === 'base' && VIL.on ? __t('🏘️ Tu es au village') : __t('🏘️ Aller au village'), '', 'green') + btn('vilboard', __t('⭐ Tableau des notes'), '', 'alt'));
-      if (v.members.length < MAX) {
-        const inV = new Set(v.members.map(m => m.pseudo).concat(v.pending));
-        const fr = (VIL.friends || []).filter(f => !inV.has(f.pseudo));
-        h += __tt`<div class="item"><b>➕ Inviter un ami</b>` + (VIL.friends == null ? __t('<small>Chargement de tes amis…</small>') : fr.length ? row(fr.map(f => btn('vilinvite', '📩 ' + esc(f.pseudo), ` data-u="${f.user}"`, 'alt')).join('')) : __t('<small>Tous tes amis sont déjà invités, ou tu n’as pas encore d’amis (Multijoueur → Amis).</small>')) + '</div>';
-      }
-      h += VIL.confirm ? __tt`<div class="item"><b>Quitter « ${esc(v.name)} » ?</b><small>Tes notes partent avec toi. Ta maison reste sur ta Base.</small>${row(btn('villeave', __t('Oui, quitter le village'), '', 'red') + btn('vilnoleave', __t('Non, rester'), '', 'alt'))}</div>` : row(btn('vilask', __t('🚪 Quitter le village'), '', 'red'));
-      return h;
+      if (!v) return VIL.tab === 'list' ? listHtml(d) : mainHtml(d, v);
+      const h = tabsHtml();
+      if (VIL.tab === 'people') return h + peopleHtml(v);
+      if (VIL.tab === 'chat') return h + chatHtml(v);
+      if (VIL.tab === 'bank') return h + bankHtml(v);
+      if (VIL.tab === 'notes') return h + notesHtml(v);
+      if (VIL.tab === 'best') return h + bestHtml();
+      if (VIL.tab === 'book') return h + bookHtml(v, false);
+      return h + mainHtml(d, v);
     }
   };
+  ACTS.viltab = b => { VIL.tab = b.dataset.k; VIL.confirm = false; if (VIL.tab === 'people') loadFriends(); if (VIL.tab === 'best') loadBoard(); if (VIL.tab === 'list') loadList(); renderPanel(); };
   ACTS.vilgo = () => go();
-  ACTS.vilboard = () => { VIL.board = true; renderPanel(); };
-  ACTS.vilmain = () => { VIL.board = false; renderPanel(); loadFriends(); };
+  ACTS.vilguest = b => goGuest(+b.dataset.v);
+  ACTS.vilask2 = b => act('POST', '/village/ask', {village: +b.dataset.v}, () => { toast(__t('🙋 Demande envoyée au chef du village'), '#7ee0a1'); loadList(); });
+  ACTS.vilans = b => act('POST', '/village/answer', {user: +b.dataset.u, ok: b.dataset.ok === '1'}, () => toast(b.dataset.ok === '1' ? __t('✅ Nouvel habitant accepté') : __t('Demande refusée'), '#7ee0a1'));
   ACTS.vilcreate = () => { const el = document.getElementById('vilName'), name = el ? el.value.trim() : ''; if (name.length < 2) { toast(__t('Donne un nom à ton village (2 lettres au moins)'), '#ff9a8b'); return; } act('POST', '/village', {name}, d => { toast(__tt`🏘️ Village « ${d.village.name} » fondé ! Invite tes amis.`, '#7ee0a1'); sfx('item', 0.4); loadFriends(); }); };
   ACTS.vilinvite = b => act('POST', '/village/invite', {user: +b.dataset.u}, () => toast(__t('📩 Invitation envoyée'), '#7ee0a1'));
-  ACTS.vilaccept = b => act('POST', '/village/accept', {village: +b.dataset.v}, d => { toast(__tt`🏘️ Bienvenue au village « ${d.village.name} » !`, '#7ee0a1'); sfx('item', 0.4); });
+  ACTS.vilaccept = b => act('POST', '/village/accept', {village: +b.dataset.v}, d => { VIL.tab = 'main'; toast(__tt`🏘️ Bienvenue au village « ${d.village.name} » !`, '#7ee0a1'); sfx('item', 0.4); });
   ACTS.vildecline = b => act('POST', '/village/decline', {village: +b.dataset.v});
   ACTS.vilask = () => { VIL.confirm = true; renderPanel(); };
   ACTS.vilnoleave = () => { VIL.confirm = false; renderPanel(); };
-  ACTS.villeave = () => act('POST', '/village/leave', {}, () => { VIL.confirm = false; toast(__t('Tu as quitté le village'), '#c9bfff'); VIL.ret = null; if (worldId === 'base' || isBasePlace(worldId)) travel('base', 'portal', __t('Retour à ta Base'), null, 'portal'); });
+  ACTS.villeave = () => act('POST', '/village/leave', {}, d => {
+    VIL.confirm = false; giveAll(d.items); if (d.gold > 0) { S.gold += d.gold; refreshHud(true); } persist();
+    toast(__t('Tu as quitté le village'), '#c9bfff'); VIL.ret = null; if (isBasePlace(worldId)) travel('base', 'portal', __t('Retour à ta Base'), null, 'portal');
+  });
   ACTS.vilrate = b => act('POST', '/village/rate', {user: +b.dataset.u, stars: +b.dataset.n}, () => { toast(__tt`⭐ Note donnée : ${b.dataset.n} / 5`, '#ffc933'); sfx('click', 0.3); });
-  CMDS['/village'] = () => { VIL.board = false; VIL.confirm = false; openPanel('village'); load(); loadFriends(); };
-  CMDS['/villages'] = CMDS['/village'];
+  ACTS.vilrole = b => act('POST', '/village/role', {user: +b.dataset.u, adjoint: b.dataset.a === '1'});
+  ACTS.vilkick = b => act('POST', '/village/kick', {user: +b.dataset.u}, () => toast(__t('Habitant renvoyé du village'), '#c9bfff'));
+  ACTS.vilpass = b => { const el = document.getElementById('vilPass'), p = el ? el.value.trim() : ''; if (!p) { toast(__t('Écris le pseudo du joueur'), '#ff9a8b'); return; } act('POST', '/village/pass', {pseudo: p, permanent: b.dataset.p === '1'}, () => toast(__tt`🎟️ ${p} peut venir sur l’île du village`, '#7ee0a1')); };
+  ACTS.vilunpass = b => act('POST', '/village/unpass', {pseudo: b.dataset.p});
+  ACTS.vilsay = () => { const el = document.getElementById('vilChat'), t = el ? el.value.trim() : ''; if (t) act('POST', '/village/chat', {text: t}); };
+  ACTS.vilbook = () => { const el = document.getElementById('vilBook'), t = el ? el.value.trim() : ''; if (t) act('POST', '/village/chat', {text: t, village: guestVisit()}, d => { if (VIL.guest && d.book) VIL.guest.book = d.book; toast(__t('📖 Merci pour ton mot !'), '#7ee0a1'); }); };
+  ACTS.vilemb = b => act('POST', '/village/emblem', {emblem: b.dataset.e, color: V().color || '#7b6cff'});
+  ACTS.vilcol = b => act('POST', '/village/emblem', {emblem: V().emblem || '🏘️', color: b.dataset.c});
+  ACTS.vilclaim = () => act('POST', '/village/claim', {}, d => { S.gold += d.gold; refreshHud(true); persist(); sfx('chest', 0.4); toast(__tt`🎯 Défi de la semaine réussi : +${fmt(d.gold)} $`, '#ffc933'); });
+  ACTS.vilcollect = () => act('POST', '/village/collect', {}, d => { S.gold += d.gold; VIL.sold += d.gold; refreshHud(true); persist(); sfx('coin', 0.4); toast(__tt`🛒 Ventes du marché : +${fmt(d.gold)} $`, '#ffc933'); });
+  ACTS.vildepg = () => {
+    const el = document.getElementById('vilGold'), g = Math.floor(+(el && el.value) || 0); if (g <= 0) return;
+    if (S.gold < g) { toast(__tt`Tu n’as que ${fmt(S.gold)} $`, '#ff9a8b'); return; }
+    S.gold -= g; refreshHud(true); persist();
+    act('POST', '/village/deposit', {gold: g, items: []}, () => toast(__tt`🏦 ${fmt(g)} $ déposés au coffre commun`, '#7ee0a1'), () => { S.gold += g; refreshHud(true); persist(); });
+  };
+  ACTS.vilwdg = () => { const el = document.getElementById('vilGold'), g = Math.floor(+(el && el.value) || 0); if (g > 0) act('POST', '/village/withdraw', {gold: g, idx: null, qty: 0}, d => { S.gold += d.gold; refreshHud(true); persist(); toast(__tt`🏦 ${fmt(d.gold)} $ retirés du coffre commun`, '#7ee0a1'); }); };
+  ACTS.vildepi = b => {
+    const k = b.dataset.k, key = b.dataset.key, l = +b.dataset.l; if (!mkTake(k, key, l, 1)) return; persist();
+    act('POST', '/village/deposit', {gold: 0, items: [{kind: k, key, level: l, qty: 1}]}, () => toast(__t('🏦 Déposé au coffre commun'), '#7ee0a1'), () => { mkGive(k, key, l, 1); persist(); });
+  };
+  ACTS.vilwd = b => act('POST', '/village/withdraw', {gold: 0, idx: +b.dataset.i, qty: +b.dataset.q}, d => { giveAll(d.items); persist(); toast(__t('🏦 Retiré du coffre commun'), '#7ee0a1'); });
 
-  /* ---------- boucle : invitations reçues, maisons à jour ---------- */
+  /* ---------- fenêtre d'un stand du marché ---------- */
+  PANELS.vilstall = {
+    title: () => __tt`🛒 Stand ${VIL.stall + 1} du marché`,
+    html: () => {
+      if (!hasAccount()) return item(__t('Il faut un compte'), __t('Les villages marchent avec un compte en ligne.'));
+      const s = stallOf(VIL.stall), v = SV();
+      if (!v) return item(__t('Chargement…'), __t('Un instant.'));
+      if (s) {
+        const mine = s.pseudo === account && !guestVisit();
+        let h = item(__tt`Stand de ${esc(s.pseudo)}`, mine ? __t('Le marchand vend tes objets même quand tu n’es pas là. Récupère tes ventes dans /village.') : __tt`Le marchand vend les objets de ${esc(s.pseudo)}. Tu as ${fmt(S.gold)} $.`);
+        s.items.forEach((it, i) => { h += __tt`<div class="item"><b>${esc(mkName(it.kind, it.key, it.level))} × ${it.qty}</b><small>${fmt(it.price)} $ l’unité</small>${mine ? '' : row(btn('vilbuy', __t('Acheter 1'), ` data-i="${i}" data-q="1"`, S.gold >= it.price ? 'green' : 'alt') + (it.qty > 1 ? btn('vilbuy', __tt`Tout (${fmt(it.price * it.qty)} $)`, ` data-i="${i}" data-q="${it.qty}"`, S.gold >= it.price * it.qty ? 'green' : 'alt') : ''))}</div>`; });
+        return h + (mine ? row(btn('vilclose', __t('📦 Reprendre mes objets (fermer le stand)'), '', 'red')) : '');
+      }
+      if (guestVisit() || !inVil()) return item(__t('Stand libre'), __t('Seuls les habitants du village peuvent y mettre des objets en vente.'));
+      if ((v.stalls || []).some(x => x.pseudo === account)) return item(__t('Stand libre'), __t('Tu as déjà un stand au marché (un par habitant).'));
+      const list = mkSellable().slice(0, 40); VIL.sellList = list;
+      let h = item(__t('Stand libre'), __t('Confie jusqu’à 6 objets au marchand, avec leur prix à l’unité. Il les vend même quand tu n’es pas là, jusqu’à ce que tout soit vendu ou que tu les reprennes.'));
+      h += list.map((x, i) => `<div class="item" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><label style="flex:1;min-width:140px"><input type="checkbox" class="vilSel" data-i="${i}"> ${esc(mkName(x.kind, x.key, x.lvl))} (${x.have})</label><input class="vilQty" data-i="${i}" type="number" min="1" max="${x.have}" value="1" style="width:60px"><input class="vilPrice" data-i="${i}" type="number" min="1" value="100" style="width:90px"> $</div>`).join('') || item(__t('Rien à vendre'), __t('Tu n’as pas d’objets à vendre.'));
+      return h + row(btn('vilopen', __t('🛒 Ouvrir mon stand'), '', 'green'));
+    }
+  };
+  ACTS.vilopen = () => {
+    const list = VIL.sellList || [], items = [];
+    document.querySelectorAll('.vilSel').forEach(c => {
+      if (!c.checked || items.length >= 6) return; const i = +c.dataset.i, x = list[i]; if (!x) return;
+      const q = Math.max(1, Math.min(x.have, Math.floor(+document.querySelector(`.vilQty[data-i="${i}"]`).value || 1))), p = Math.max(1, Math.floor(+document.querySelector(`.vilPrice[data-i="${i}"]`).value || 1));
+      items.push({kind: x.kind, key: x.key, level: x.lvl, qty: q, price: p});
+    });
+    if (!items.length) { toast(__t('Coche au moins un objet'), '#ff9a8b'); return; }
+    const taken = items.filter(it => mkTake(it.kind, it.key, it.level, it.qty));
+    if (taken.length !== items.length) { giveAll(taken); toast(__t('Tu n’as plus ces objets'), '#ff9a8b'); return; }
+    persist();
+    act('POST', '/village/stall', {slot: VIL.stall, items}, () => { sfx('item', 0.4); toast(__t('🛒 Ton stand est ouvert : le marchand vend tes objets'), '#7ee0a1'); }, () => { giveAll(items); persist(); });
+  };
+  ACTS.vilclose = () => act('POST', '/village/stall/close', {}, d => { giveAll(d.items); persist(); toast(__t('📦 Tes objets invendus sont revenus dans ton sac'), '#7ee0a1'); });
+  ACTS.vilbuy = b => {
+    const s = stallOf(VIL.stall), it = s && s.items[+b.dataset.i], q = +b.dataset.q; if (!it) return;
+    if (S.gold < it.price * q) { toast(__tt`Il te faut ${fmt(it.price * q)} $`, '#ff9a8b'); sfx('error', 0.2); return; }
+    act('POST', '/village/stall/buy', {village: SV().id, slot: VIL.stall, idx: +b.dataset.i, qty: q}, d => {
+      S.gold -= d.cost; giveAll([d.item]); refreshHud(true); persist(); sfx('coin', 0.4);
+      toast(__tt`🛒 Acheté : ${mkName(d.item.kind, d.item.key, d.item.level)} × ${d.item.qty} (−${fmt(d.cost)} $)`, '#7ee0a1'); reloadShown();
+    }, () => reloadShown());
+  };
+  CMDS['/village'] = () => { VIL.tab = 'main'; VIL.confirm = false; openPanel('village'); load(); loadFriends(); };
+  CMDS['/villages'] = () => { VIL.tab = 'list'; openPanel('village'); load(); loadList(); };
+
+  /* ---------- boucle ---------- */
+  HOOK.kill.push(() => { if (inVil()) VIL.kills++; });
   HOOK.tick.push(dt => {
+    evTick();
+    VIL.xpT -= dt;
+    if (VIL.xpT <= 0) { VIL.xpT = 60; if (inVil() && (VIL.kills || VIL.sold)) { const k = Math.min(500, VIL.kills), s = Math.min(1e7, Math.floor(VIL.sold)); VIL.kills -= k; VIL.sold = 0; api('POST', '/village/xp', {kills: k, sold: s}).then(r => { if (r.ok) set(r.data); }).catch(() => {}); } }
     VIL.poll -= dt; if (VIL.poll > 0) return;
-    VIL.poll = worldId === 'base' ? 30 : 90;
-    if (hasAccount()) load(() => { if (worldId === 'base' && W && !W.interior && !(MP && MP.visit)) rebuildIfChanged(); });
+    VIL.poll = villagePlace(worldId) ? 25 : 45;
+    if (hasAccount()) load(() => { sessionCheck(); if (worldId === 'base' && W && !W.interior && VIL.on && !guestVisit()) rebuildIfChanged(); });
   });
   let lastSig = '';
-  const sig = () => JSON.stringify(inVil() ? V().members.map(m => [m.id, m.slot, m.pseudo === account ? 0 : m.house]) : null);
+  const sig = () => JSON.stringify(inVil() ? [V().emblem, V().color, (V().stalls || []).length, V().members.map(m => [m.id, m.slot, m.pseudo === account ? 0 : m.house])] : null);
   function rebuildIfChanged() { const s = sig(); if (s === lastSig) return; lastSig = s; const p = player.pos.clone(), r = player.rot; travel('base', 'portal', '', () => { player.pos.copy(p); player.rot = r; }, 'portal'); }
-  HOOK.world.push(id => { if (id === 'base') lastSig = VIL.on ? sig() : 'null'; else if (!(WORLDS[id] && WORLDS[id].interior === 'chez_moi')) VIL.ret = null; });
-  HOOK.start.push(() => { VIL.poll = 2; VIL.data = null; VIL.friends = null; VIL.seen = new Set(); VIL.sentHouse = ''; VIL.ret = null; });
+  HOOK.world.push(id => {
+    if (id === 'base') lastSig = VIL.on && !guestVisit() ? sig() : 'null'; else if (!(WORLDS[id] && WORLDS[id].interior === 'chez_moi')) VIL.ret = null;
+    setTimeout(sessionCheck, 500);
+  });
+  HOOK.start.push(() => { VIL.poll = 2; VIL.data = null; VIL.guest = null; VIL.friends = null; VIL.list = null; VIL.seen = new Set(); VIL.reqSeen = new Set(); VIL.sentHouse = ''; VIL.ret = null; VIL.sess = 0; VIL.chatSeen = 0; VIL.kills = 0; VIL.sold = 0; });
 
   /* ---------- aide, activités, commandes ---------- */
-  ACT_INFO['/village'] = ['joueurs', __t('🏘️ Village entre amis'), __t('Ta Base devient un village partagé avec tes amis : chacun y a sa maison, on visite celles des autres et on les note au tableau du port.')];
-  HELP_EXTRA.push(__t('<div class="item"><b>🏘️ Villages entre amis</b><small>Menu → Activités ou /village. Fonde un village (ou accepte une invitation) et invite tes amis : 8 maisons au plus. Le village devient la Base de tous ses habitants : l’île s’agrandit, vos maisons sont rangées côte à côte au nord, la place du centre a une fontaine, et la grotte, la forge et les maisons des PNJ sont partagées (en multijoueur, vous êtes sur la même Base et dans la même grotte). Entre chez les autres avec E devant leur porte. Au port, le tableau des notes permet de donner de 1 à 5 étoiles à chaque maison des autres. Tu peux quitter le village à tout moment : ta Base redevient la tienne seule. Il faut un compte en ligne.</small></div>'));
-  AIDE_EXTRA.push(__t('🏘️ Village (/village) : ta Base partagée avec tes amis, visite et note leurs maisons'));
+  ACT_INFO['/village'] = ['joueurs', __t('🏘️ Village entre amis'), __t('Ta Base devient un village partagé avec tes amis (50 habitants au plus) : maisons de chacun, marché, coffre commun, défi de la semaine, événements et visiteurs autorisés.')];
+  HELP_EXTRA.push(__t('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason, les tableaux des meilleurs habitants, 2 tables d’échange et un marché de 5 stands tenus par des PNJ. Des PNJ se promènent, et la grotte et les maisons des PNJ sont partagées. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>'));
+  AIDE_EXTRA.push(__t('🏘️ Village (/village, /villages) : ta Base partagée avec tes amis, marché, coffre, défi, événements'));
   ACTIVITIES.push([__t('🏘️ Village entre amis'), '/village']);
-  CMD_EXTRA.push([__t('Village entre amis'), '/village', false]);
-  TUTO_EXTRA.push({t: __t('🏘️ Villages entre amis'), d: __t('Fonde un village avec tes amis (/village) : ta Base devient celle de tous, avec la maison de chacun. Visite les maisons des autres et note-les au tableau du port !')});
+  CMD_EXTRA.push([__t('Village entre amis'), '/village', false], [__t('Liste des villages'), '/villages', false]);
+  TUTO_EXTRA.push({t: __t('🏘️ Villages entre amis'), d: __t('Fonde un village avec tes amis (/village) ou demande à en rejoindre un (/villages) : ta Base devient celle de tous, avec la maison de chacun, un marché, un coffre commun et des événements. Visite les maisons des autres et note-les au port !')});
 })();
 
 </script>
