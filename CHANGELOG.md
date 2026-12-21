@@ -1,5 +1,19 @@
 # Historique des versions d'Arcane Island
 
+## [2.231.0](https://github.com/Gaspard68/arcane_island/compare/v2.230.0...v2.231.0) (2026-12-21)
+
+### Nouveautés
+
+* village complet : île qui grandit, marché de 5 stands, tableaux des meilleurs, PNJ qui se promènent, événements, session du village, visiteurs autorisés, coffre commun, niveau, défi de la semaine, chef et adjoints, tchat, blason, livre d’or et demandes pour rejoindre ([af4bba3](https://github.com/Gaspard68/arcane_island/commit/af4bba3931b0cd580e9cf65a02d3df955c4f7eb7))
+
+### Technique
+
+* serveur des villages (autorisations, marché, coffre, niveau, défi, adjoints, blason, tchat, session) ([90dc906](https://github.com/Gaspard68/arcane_island/commit/90dc906c5ab9debe1e0425568edd15343c6b321e))
+* traduction anglaise de la note de version ([92ef91f](https://github.com/Gaspard68/arcane_island/commit/92ef91f56b41a45fe9b3c8182a6cf60d08f4bf1c))
+* un habitant qui n’est ni chef ni adjoint ne peut pas inviter ([b8f2b2d](https://github.com/Gaspard68/arcane_island/commit/b8f2b2d6f6b78a4cb49668eb2aa751d10dd4f237))
+* version du fichier de traduction anglaise ([04fe0e7](https://github.com/Gaspard68/arcane_island/commit/04fe0e7b2448a13260990cf31453104c132aa964))
+* villages, demandes pour rejoindre et liste des villages ([cceb51b](https://github.com/Gaspard68/arcane_island/commit/cceb51b9da6798eb3cf372e129bb54546190a302))
+
 ## [2.230.0](https://github.com/Gaspard68/arcane_island/compare/v2.229.0...v2.230.0) (2026-12-21)
 
 ### Nouveautés
