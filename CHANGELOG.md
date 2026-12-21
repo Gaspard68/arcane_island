@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.230.0](https://github.com/Gaspard68/arcane_island/compare/v2.229.0...v2.230.0) (2026-12-21)
+
+### Nouveautés
+
+* le village devient la Base de ses habitants : île agrandie, maisons côte à côte, grotte et Base partagées ([f42ce00](https://github.com/Gaspard68/arcane_island/commit/f42ce0036ab7211666e590029bdca1c95f16f5e8))
+
+### Technique
+
+* traduction anglaise de la note de version ([2412853](https://github.com/Gaspard68/arcane_island/commit/24128533f1c559a20a22388e060effd5a003ed22))
+* traduction anglaise de la note de version ([2236c7e](https://github.com/Gaspard68/arcane_island/commit/2236c7ed73dc2283fbeef693ba128525466b3cc5))
+
 ## [2.229.0](https://github.com/Gaspard68/arcane_island/compare/v2.228.5...v2.229.0) (2026-12-20)
 
 ### Nouveautés
