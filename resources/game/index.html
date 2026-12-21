@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=3c1550bb4c"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=e965d1375e"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -10409,7 +10409,7 @@ function applyArmorLook(sig) {
   const matOf = a => { const m = FORGE_MATS[a.m], c = new THREE.Color(m.color);
     return a.m === 'cristalmine' ? new THREE.MeshPhongMaterial({color: c, emissive: c.clone().multiplyScalar(a.x ? 0.6 : 0.4), specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.8, flatShading: true})
       : new THREE.MeshPhongMaterial({color: c, emissive: a.x ? c.clone().multiplyScalar(0.25) : 0x000000, specular: 0xffffff, shininess: a.m === 'pierre' ? 10 : 80, flatShading: true}); };
-  const put = (par, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); armorAcc.push(m); return m; };
+  const put = (par, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.userData.armorPiece = 1; m.castShadow = true; par.add(m); armorAcc.push(m); return m; };
   const gold = new THREE.MeshPhongMaterial({color: 0xffc933, emissive: 0x553300, shininess: 90, flatShading: true});
   if (ar.casque) { const mt = matOf(ar.casque); put(P.head, 0.86, 0.36, 0.86, mt, 0, 0.3, 0); put(P.head, 0.86, 0.5, 0.12, mt, 0, 0.0, -0.39); [-1, 1].forEach(k => put(P.head, 0.1, 0.55, 0.8, mt, k * 0.42, 0.05, -0.02)); put(P.head, 0.12, 0.3, 0.06, mt, 0, -0.04, 0.42); if (ar.casque.x) put(P.head, 0.1, 0.22, 0.6, gold, 0, 0.58, -0.02); }
   if (ar.plastron) { const mt = matOf(ar.plastron); put(P.torso, 0.98, 0.84, 0.64, mt, 0, 0.04, 0); [-1, 1].forEach(k => put(P.torso, 0.34, 0.18, 0.66, mt, k * 0.55, 0.42, 0)); if (ar.plastron.x) put(P.torso, 0.3, 0.3, 0.05, gold, 0, 0.12, 0.33).rotation.z = Math.PI / 4; }
@@ -22372,6 +22372,39 @@ function startGame(user, save) {
     if (ch) DS.rainbow = (wc === 'arc' ? meshesOf(weaponMesh) : []).concat(ac === 'arc' ? arr : []);
     if (DS.rainbow.length) { const h = (performance.now() / 4000) % 1; DS.rainbow.forEach((o, i) => { if (DYED.has(o)) { tmpC.setHSL((h + i * 0.03) % 1, 0.85, 0.55); o.material.color.copy(tmpC); } }); }
   });
+  /* 2.238 : les autres joueurs voient aussi tes teintures (arme et armure, même l'arc-en-ciel) */
+  const dyeOk = k => (k && DYES[k]) ? k : '';
+  HOOK.state.push(st => {
+    if (!S || !S.teintures) return; const T = tn(), wid = curWeaponId();
+    const wc = wid && T.arme[wid] && T.owned[T.arme[wid]] ? T.arme[wid] : '', ac = T.armure && T.owned[T.armure] ? T.armure : '';
+    if (wc) st.dw = wc; if (ac) st.da = ac;
+  });
+  /* la copie du personnage pour un autre joueur ne doit pas garder TES couleurs : on enlève tes teintures le temps de la copie */
+  if (typeof mpMakeHero === 'function') {
+    const mk0 = mpMakeHero;
+    mpMakeHero = function (...a) {
+      const arr = typeof armorAcc !== 'undefined' ? armorAcc : []; undye(arr); DS.arr = null;
+      return mk0.apply(this, a);
+    };
+  }
+  const RDY = new WeakMap(), RBOW = new Set();
+  const remoteDye = (list, k) => { list.forEach(o => { if (!ORIG.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); } const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); o.material.color.copy(om.color).lerp(dyeC, 0.8); } }); };
+  const remoteUndye = list => { list.forEach(o => { const om = ORIG.get(o); if (om && o.material !== om) o.material.color.copy(om.color); }); };
+  HOOK.remote.push((R, p) => {
+    if (!R || !R.h) return;
+    const dw = dyeOk(p.dw), da = dyeOk(p.da), sig = dw + '|' + da + '|' + (R.wm ? R.wm.uuid : '') + '|' + R.h.g.uuid, old = RDY.get(R);
+    if (old && old.sig === sig) return;
+    const wl = meshesOf(R.wm), al = []; R.h.g.traverse(o => { if (o.isMesh && o.userData.armorPiece && o.material && o.material.color) al.push(o); });
+    remoteUndye(wl); remoteUndye(al);
+    if (dw) remoteDye(wl, dw); if (da) remoteDye(al, da);
+    const bow = (dw === 'arc' ? wl : []).concat(da === 'arc' ? al : []);
+    if (old && old.bow) RBOW.delete(old.bow);
+    const rec = {sig, bow: bow.length ? {R, list: bow} : null}; if (rec.bow) RBOW.add(rec.bow); RDY.set(R, rec);
+  });
+  HOOK.tick.push(() => {
+    if (!RBOW.size) return; const h = (performance.now() / 4000) % 1;
+    RBOW.forEach(b => { if (!b.R.root || !b.R.root.parent) { RBOW.delete(b); return; } b.list.forEach((o, i) => { tmpC.setHSL((h + i * 0.03) % 1, 0.85, 0.55); o.material.color.copy(tmpC); }); });
+  });
 
   /* ================= PNJ dans les mondes ================= */
   HOOK.world.push(id => {
@@ -22393,7 +22426,7 @@ function startGame(user, save) {
   HELP_EXTRA.push(item(__t('🐣 Élevage de montures'), __t('Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Tu choisis à quoi il ressemblera (forme et couleurs de l’un ou l’autre parent, ou tout comme l’un des deux), avec une photo de chaque modèle. Tu peux aussi choisir la couleur du corps, des détails et de chaque partie (tête, dents, cornes…), sa taille (×0,60 à ×1,50), ses pouvoirs (attaque spéciale, vol, vitesse, bonus) et, pour un bébé dragon, ses ailes, ses cornes et 1 à 3 têtes si un parent est une hydre. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)')));
   HELP_EXTRA.push(item(__t('💎 Gemmes'), __t('Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)')));
   HELP_EXTRA.push(item(__t('⛏️ Métier de mineur'), __t('Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)')));
-  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !')));
+  HELP_EXTRA.push(item(__t('🎨 Teintures'), __t('Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel ! Les autres joueurs voient aussi tes couleurs.')));
   AIDE_EXTRA.push(__t('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour'));
   AIDE_EXTRA.push(__t('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce'));
   AIDE_EXTRA.push(__t('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce ; choisis ses couleurs, sa taille, ses pouvoirs et son corps'));
@@ -43034,6 +43067,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('La <b>force</b> augmente tes dégâts. Chaque monstre vaincu donne autant de force que son niveau ; vendre une arme ou une potion en donne aussi.'),
         __t('Dégâts d’un coup = dégâts de l’arme + niveau × 0,1 + force × 0,05.'),
         __t('<b>Talents</b> (/talents) : 1 point par niveau à placer dans Force, Vie, Vitesse, Mana ou Critique. <b>Classe</b> (/classe) : Guerrier (plus de vie), Mage (plus de mana) ou Archer (armes à distance).'),
+        __t('<b>Teintures</b> (/teintures, ou le Teinturier de l’Île de départ) : change la couleur de ton arme et de ton armure (rouge, bleu, vert, or, noir, blanc, violet ou arc-en-ciel animé). Les autres joueurs voient aussi tes couleurs.'),
         __t('On peut aussi <b>acheter des niveaux</b> avec de l’argent (onglet Compte ou /acheterniveau).')
       ], [[__t('Talents'), '/talents'], [__t('Classe'), '/classe']]),
       C('🗡️', __t('Armes, forge et enchantements'), [

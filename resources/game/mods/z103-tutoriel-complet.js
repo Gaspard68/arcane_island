@@ -78,6 +78,7 @@
         'La <b>force</b> augmente tes dégâts. Chaque monstre vaincu donne autant de force que son niveau ; vendre une arme ou une potion en donne aussi.',
         'Dégâts d’un coup = dégâts de l’arme + niveau × 0,1 + force × 0,05.',
         '<b>Talents</b> (/talents) : 1 point par niveau à placer dans Force, Vie, Vitesse, Mana ou Critique. <b>Classe</b> (/classe) : Guerrier (plus de vie), Mage (plus de mana) ou Archer (armes à distance).',
+        '<b>Teintures</b> (/teintures, ou le Teinturier de l’Île de départ) : change la couleur de ton arme et de ton armure (rouge, bleu, vert, or, noir, blanc, violet ou arc-en-ciel animé). Les autres joueurs voient aussi tes couleurs.',
         'On peut aussi <b>acheter des niveaux</b> avec de l’argent (onglet Compte ou /acheterniveau).'
       ], [['Talents', '/talents'], ['Classe', '/classe']]),
       C('🗡️', 'Armes, forge et enchantements', [

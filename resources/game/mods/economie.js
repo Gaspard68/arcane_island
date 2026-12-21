@@ -444,6 +444,39 @@
     if (ch) DS.rainbow = (wc === 'arc' ? meshesOf(weaponMesh) : []).concat(ac === 'arc' ? arr : []);
     if (DS.rainbow.length) { const h = (performance.now() / 4000) % 1; DS.rainbow.forEach((o, i) => { if (DYED.has(o)) { tmpC.setHSL((h + i * 0.03) % 1, 0.85, 0.55); o.material.color.copy(tmpC); } }); }
   });
+  /* 2.238 : les autres joueurs voient aussi tes teintures (arme et armure, même l'arc-en-ciel) */
+  const dyeOk = k => (k && DYES[k]) ? k : '';
+  HOOK.state.push(st => {
+    if (!S || !S.teintures) return; const T = tn(), wid = curWeaponId();
+    const wc = wid && T.arme[wid] && T.owned[T.arme[wid]] ? T.arme[wid] : '', ac = T.armure && T.owned[T.armure] ? T.armure : '';
+    if (wc) st.dw = wc; if (ac) st.da = ac;
+  });
+  /* la copie du personnage pour un autre joueur ne doit pas garder TES couleurs : on enlève tes teintures le temps de la copie */
+  if (typeof mpMakeHero === 'function') {
+    const mk0 = mpMakeHero;
+    mpMakeHero = function (...a) {
+      const arr = typeof armorAcc !== 'undefined' ? armorAcc : []; undye(arr); DS.arr = null;
+      return mk0.apply(this, a);
+    };
+  }
+  const RDY = new WeakMap(), RBOW = new Set();
+  const remoteDye = (list, k) => { list.forEach(o => { if (!ORIG.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); } const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); o.material.color.copy(om.color).lerp(dyeC, 0.8); } }); };
+  const remoteUndye = list => { list.forEach(o => { const om = ORIG.get(o); if (om && o.material !== om) o.material.color.copy(om.color); }); };
+  HOOK.remote.push((R, p) => {
+    if (!R || !R.h) return;
+    const dw = dyeOk(p.dw), da = dyeOk(p.da), sig = dw + '|' + da + '|' + (R.wm ? R.wm.uuid : '') + '|' + R.h.g.uuid, old = RDY.get(R);
+    if (old && old.sig === sig) return;
+    const wl = meshesOf(R.wm), al = []; R.h.g.traverse(o => { if (o.isMesh && o.userData.armorPiece && o.material && o.material.color) al.push(o); });
+    remoteUndye(wl); remoteUndye(al);
+    if (dw) remoteDye(wl, dw); if (da) remoteDye(al, da);
+    const bow = (dw === 'arc' ? wl : []).concat(da === 'arc' ? al : []);
+    if (old && old.bow) RBOW.delete(old.bow);
+    const rec = {sig, bow: bow.length ? {R, list: bow} : null}; if (rec.bow) RBOW.add(rec.bow); RDY.set(R, rec);
+  });
+  HOOK.tick.push(() => {
+    if (!RBOW.size) return; const h = (performance.now() / 4000) % 1;
+    RBOW.forEach(b => { if (!b.R.root || !b.R.root.parent) { RBOW.delete(b); return; } b.list.forEach((o, i) => { tmpC.setHSL((h + i * 0.03) % 1, 0.85, 0.55); o.material.color.copy(tmpC); }); });
+  });
 
   /* ================= PNJ dans les mondes ================= */
   HOOK.world.push(id => {
@@ -465,7 +498,7 @@
   HELP_EXTRA.push(item('🐣 Élevage de montures', 'Choisis deux montures d’espèces différentes, paye 5 000 $ et attends 30 minutes : une toute nouvelle espèce 🧬 naît, avec un nom fait des deux parents, la forme de l’un et les couleurs de l’autre, et les pouvoirs des deux réunis. Tu choisis à quoi il ressemblera (forme et couleurs de l’un ou l’autre parent, ou tout comme l’un des deux), avec une photo de chaque modèle. Tu peux aussi choisir la couleur du corps, des détails et de chaque partie (tête, dents, cornes…), sa taille (×0,60 à ×1,50), ses pouvoirs (attaque spéciale, vol, vitesse, bonus) et, pour un bébé dragon, ses ailes, ses cornes et 1 à 3 têtes si un parent est une hydre. Les autres joueurs la voient aussi. 1 élevage à la fois, 3 en même temps pour les VIP. (/elevage)'));
   HELP_EXTRA.push(item('💎 Gemmes', 'Trouve des gemmes en minant ou sur les boss et monstres dorés, puis sertis-en une sur ton arme : feu, gel, dégâts, argent ou mana. (/gemmes)'));
   HELP_EXTRA.push(item('⛏️ Métier de mineur', 'Chaque filon miné te donne de l’XP de mineur : +2 % de minerais par niveau (max 50), et des pioches à acheter aux niveaux 10, 25 et 40. (/mineur)'));
-  HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel !'));
+  HELP_EXTRA.push(item('🎨 Teintures', 'Achète des teintures chez le Teinturier de l’Île de départ (ou /teintures) pour changer la couleur de ton arme et de ton armure, même en arc-en-ciel ! Les autres joueurs voient aussi tes couleurs.'));
   AIDE_EXTRA.push('🏦 Banque (/banque) : dépose ton argent, il gagne 1 % par jour');
   AIDE_EXTRA.push('🍽️ Restaurant (/restaurant) : cuisine pour les clients de l’Île du Commerce');
   AIDE_EXTRA.push('🐣 Élevage (/elevage) : deux montures d’espèces différentes donnent une toute nouvelle espèce ; choisis ses couleurs, sa taille, ses pouvoirs et son corps');
