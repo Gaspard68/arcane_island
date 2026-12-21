@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.233.0](https://github.com/Gaspard68/arcane_island/compare/v2.232.0...v2.233.0) (2026-12-21)
+
+### Nouveautés
+
+* village : les trois quarts des PNJ de la Base gardent leur maison, place du marché avec 2 marchands PNJ, place des tableaux derrière la forge ([d96c1d6](https://github.com/Gaspard68/arcane_island/commit/d96c1d614dee7abf641bc3ea970be6a7b4428506))
+
+### Technique
+
+* traduction anglaise de la note de version ([568c9da](https://github.com/Gaspard68/arcane_island/commit/568c9da43b0e9dc259f1ed4cce36738e9b4382fa))
+* version du fichier de traduction anglaise ([ea8dbd6](https://github.com/Gaspard68/arcane_island/commit/ea8dbd60d7ca32b4a31f02936b5b856416b9062c))
+
 ## [2.232.0](https://github.com/Gaspard68/arcane_island/compare/v2.231.3...v2.232.0) (2026-12-21)
 
 ### Nouveautés
