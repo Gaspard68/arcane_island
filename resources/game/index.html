@@ -11150,7 +11150,7 @@ async function specStartGuest(n) {
   closePanel(); specBar();
   if (r.data.live) specGuestLive(r.data.live);
   SPEC.loadTimer = setInterval(specLoadSave, 3000);
-  SPEC.timer = setInterval(specGuestPoll, 600);
+  SPEC.buf = []; SPEC.timer = setInterval(specGuestPoll, 400);
   SPEC.watchTimer = setInterval(() => { if (SPEC.on && SPEC.guest) api('POST', `/admin/guests/${SPEC.guest}/watch`).catch(() => {}); }, 10000);
   toast(__tt`👁️ Tu joues pour l’Invité #${n} : son écran apparaît dans quelques secondes (jusqu’à 20 s)`, '#c9bfff');
 }
@@ -11165,9 +11165,10 @@ function specGuestSave(save) {
   specGuestLook();
 }
 function specGuestLook() {
-  const k = JSON.stringify([S.look || {}, S.keepLook || false, wornFor(W), S.ssj || 0]);
+  const k = JSON.stringify([S.look || {}, S.keepLook || false, wornFor(W), S.ssj || 0, armorSig()]);
   if (k === SPEC.lookK) return; SPEC.lookK = k;
-  const r0 = running; running = false; try { outfitKey = null; applyOutfit(wornFor(W)); } finally { running = r0; }
+  /* 2.241 : son armure aussi (avant, on gardait la nôtre sur lui) */
+  const r0 = running; running = false; try { outfitKey = null; applyOutfit(wornFor(W)); armorShown = null; applyArmor(); } finally { running = r0; }
 }
 async function specGuestPoll() {
   if (!SPEC.on || !SPEC.guest || SPEC.gbusy) return; SPEC.gbusy = true; const gen = SPEC.gen;
@@ -11176,7 +11177,12 @@ async function specGuestPoll() {
     if (!SPEC.on || !SPEC.guest || SPEC.gen !== gen) return;
     if (!r.ok) { specWait(__tt`erreur du serveur : ${apiError(r.data)}`); return; }
     const d = r.data;
-    if (d.live && d.now - d.live.t < 6000) { SPEC.lost = 0; specGuestLive(d.live); return; }
+    if (d.live && d.now - d.live.t < 6000) {
+      SPEC.lost = 0; SPEC.off = d.now - Date.now();
+      /* 2.241 : chaque position reçue est gardée avec son heure : on rejoue ses mouvements avec un peu moins d’une seconde de retard, position et point de vue ensemble */
+      const B = SPEC.buf || (SPEC.buf = []); if (!B.length || d.live.t > B[B.length - 1].t) { B.push({t: d.live.t, st: d.live.st}); if (B.length > 40) B.shift(); }
+      specGuestLive(d.live); return;
+    }
     // on explique où ça bloque
     const pa = d.ping_ago, since = Math.round((performance.now() - SPEC.t0) / 1000);
     if (pa == null || pa > 60) specWait(__tt`son jeu ne se signale plus${pa != null ? __tt` (dernier signal il y a ${pa} s)` : ''} : il est peut-être fermé`);
@@ -11203,13 +11209,27 @@ function specGuestLive(lv) {
   mpMonRole(); /* 2.152 : ses monstres */
 }
 // chaque image : on glisse vers sa position, on reprend sa vue, ses fenêtres, sa vie et son mana
+const angLerp = (a, b, f) => { let d = (b || 0) - (a || 0); d = Math.atan2(Math.sin(d), Math.cos(d)); return (a || 0) + d * f; };
+/* 2.241 : position et point de vue au même instant de sa partie (un peu moins d’une seconde de retard, sans à-coups) */
+function specGuestAt() {
+  const B = SPEC.buf; if (!B || B.length < 2) return null;
+  const rt = Date.now() + (SPEC.off || 0) - 800;
+  if (rt <= B[0].t) return B[0].st;
+  for (let i = 1; i < B.length; i++) if (B[i].t >= rt) {
+    const a = B[i - 1], b = B[i]; if (a.st.w !== b.st.w || b.t - a.t > 3000) return b.st;
+    const f = (rt - a.t) / Math.max(1, b.t - a.t), A = a.st, C = b.st;
+    return Object.assign({}, C, {x: A.x + (C.x - A.x) * f, z: A.z + (C.z - A.z) * f, jy: (A.jy || 0) + ((C.jy || 0) - (A.jy || 0)) * f, rot: angLerp(A.rot, C.rot, f), ty: angLerp(A.ty, C.ty, f), vp: (A.vp || 0) + ((C.vp || 0) - (A.vp || 0)) * f});
+  }
+  return null; /* pas encore de position plus récente : on glisse vers la dernière */
+}
 function specGuestFrame(dt) {
-  const st = SPEC.live; if (!st || st.w !== worldId) return;
-  const k = Math.min(1, dt * 6); player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
-  let d = (st.rot || 0) - player.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); player.rot += d * k;
+  const st0 = SPEC.live; if (!st0 || st0.w !== worldId) return;
+  const at = specGuestAt(), st = at && at.w === worldId ? at : SPEC.buf && SPEC.buf.length ? SPEC.buf[SPEC.buf.length - 1].st : st0;
+  const k = at ? 1 : Math.min(1, dt * 6); player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
+  player.rot = angLerp(player.rot, st.rot, k);
   fpv = st.vw === 1; tpv = st.vw === 2;
   if (fpv) fpvPitch += ((st.vp || 0) - fpvPitch) * k;
-  if (tpv) { let e = (st.ty || 0) - tpYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); tpYaw += e * k; }
+  if (tpv) tpYaw = angLerp(tpYaw, st.ty, k);
   const pn = st.pn || ''; if (pn !== SPEC.pn && SPEC.loaded) { SPEC.pn = pn; specMirrorPanel(pn); }
   if (S && (st.hp != null && S.hp !== st.hp || st.mn != null && Math.round(S.mana) !== st.mn)) { if (st.hp != null) S.hp = st.hp; if (st.mn != null) S.mana = st.mn; refreshHud(); }
 }
