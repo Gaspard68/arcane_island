@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.1](https://github.com/Gaspard68/arcane_island/compare/v2.241.0...v2.241.1) (2026-12-22)
+
+### Corrections
+
+* « Place des boutons » déplace tout ce qui peut s’afficher (auto-clic, heure, tchat, annonces, étiquettes, boussole, compteurs d’événements), même ce qui n’est pas à l’écran ; la carte objectif et le passe de saison passent dans le menu ([beeca84](https://github.com/Gaspard68/arcane_island/commit/beeca841fcdbeed293c2f6ab1bb49ecc14d17a8a))
+
+### Technique
+
+* traduction anglaise de la note de version ([3457945](https://github.com/Gaspard68/arcane_island/commit/3457945c0e113b9c853dea36f7a1091688f9063b))
+* version du fichier de traduction anglaise ([5492fc9](https://github.com/Gaspard68/arcane_island/commit/5492fc90523db8f02c30225649b35eafe44fff60))
+
 ## [2.241.0](https://github.com/Gaspard68/arcane_island/compare/v2.240.4...v2.241.0) (2026-12-22)
 
 ### Nouveautés
