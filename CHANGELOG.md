@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.238.2](https://github.com/Gaspard68/arcane_island/compare/v2.238.1...v2.238.2) (2026-12-22)
+
+### Corrections
+
+* les PNJ du village se promènent (sauf les 4 principaux), session du village de 50 joueurs, les visiteurs autorisés et les invités d’un habitant arrivent bien sur l’île du village ([052368a](https://github.com/Gaspard68/arcane_island/commit/052368ae9fff70949619b659c44dafa7cdd50a93))
+
+### Technique
+
+* mise à jour de league/commonmark (faille de sécurité) ([1b1a809](https://github.com/Gaspard68/arcane_island/commit/1b1a80922d5c1aa42596df26d28aa73a2e1aecb1))
+* traduction anglaise de la note de version ([743f44d](https://github.com/Gaspard68/arcane_island/commit/743f44d928ba315de3671c4cdd032ee5ea129928))
+* version du fichier de traduction anglaise ([d6282fd](https://github.com/Gaspard68/arcane_island/commit/d6282fd1156bcb5f63b59703cf696e8b9f4d2887))
+
 ## [2.238.1](https://github.com/Gaspard68/arcane_island/compare/v2.238.0...v2.238.1) (2026-12-21)
 
 ### Corrections
