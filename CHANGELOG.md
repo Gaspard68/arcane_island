@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.240.3](https://github.com/Gaspard68/arcane_island/compare/v2.240.2...v2.240.3) (2026-12-22)
+
+### Corrections
+
+* le brouillard (météo brouillard et brume du matin en automne) est moins épais : on voit de nouveau les PNJ et les maisons de l’île ([57fbbe5](https://github.com/Gaspard68/arcane_island/commit/57fbbe584ec5d97046488eb38c85a405ad1999af))
+
+### Technique
+
+* traduction anglaise de la note de version ([cff6a8e](https://github.com/Gaspard68/arcane_island/commit/cff6a8ea7c6247ee346a015f5b00532850e75773))
+* version du fichier de traduction anglaise ([7630194](https://github.com/Gaspard68/arcane_island/commit/763019481819de08f28f344c671716531dd6331a))
+
 ## [2.240.2](https://github.com/Gaspard68/arcane_island/compare/v2.240.1...v2.240.2) (2026-12-22)
 
 ### Corrections
