@@ -217,7 +217,7 @@
   const C = {d: null, busy: false};
   const CAT = {maison: '🏠 maisons', compagnon: '🐾 compagnons'};
   function conLoad() { if (!(online && account)) return; api('GET', '/contest').then(r => { if (r.ok) { C.d = r.data; refresh('social_concours'); } }).catch(() => {}); }
-  const visiting = () => typeof MP !== 'undefined' && MP.visit && isBasePlace(worldId) ? MP.visit : null;
+  const visiting = () => typeof MP !== 'undefined' && MP.visit && isBasePlace(worldId) && !(MP.visit.vguest && !(W && W.interior)) ? MP.visit : null; /* 2.239 : pas de vote pour « la maison » sur l'île d'un village visité */
   const myPet = () => { const L = petsCur(); return L[0] || (S.pets || [])[0] || null; };
   PANELS.social_concours = {
     title: () => '🏆 Concours de la semaine',

@@ -145,7 +145,8 @@ class MultiplayerController extends Controller
             'owner' => $s->owner_id ? DB::table('users')->where('id', $s->owner_id)->value('pseudo') : null,
             'is_owner' => (int) $s->owner_id === (int) $me->id,
             'online' => $this->onlineCount($s->id),
-            'max' => self::MAX_PLAYERS,
+            'max' => ! empty($s->village_id) ? self::VILLAGE_MAX : self::MAX_PLAYERS,
+            'village' => ! empty($s->village_id),
         ];
     }
 
@@ -220,6 +221,10 @@ class MultiplayerController extends Controller
             if (! $s) {
                 return response()->json(['message' => 'Cette session n’est pas publique : demande son code.'], 404);
             }
+        }
+
+        if (! empty($s->village_id)) {
+            return response()->json(['message' => 'C’est la session d’un village : on y entre en allant sur l’île du village (/village).'], 403);
         }
 
         return $this->joinSession($me, $s);
@@ -743,7 +748,9 @@ class MultiplayerController extends Controller
         if (strlen($house) > 60_000) {
             $house = '{}';
         }
-        $this->event($s->id, $to->user_id, $me->id, 'invite', ['host' => $me->id, 'pseudo' => $me->pseudo, 'house' => json_decode($house, true)]);
+        // 2.239 : un habitant d'un village invite chez lui : on va sur l'île du village
+        $vil = DB::table('village_members')->where('user_id', $me->id)->value('village_id');
+        $this->event($s->id, $to->user_id, $me->id, 'invite', ['host' => $me->id, 'pseudo' => $me->pseudo, 'house' => json_decode($house, true), 'village' => $vil ? (int) $vil : null]);
 
         return response()->json(['ok' => true]);
     }

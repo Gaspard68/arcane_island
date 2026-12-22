@@ -151,13 +151,10 @@
       for (let n = 0; n < 40; n++) { const r = [17, 32, 48.4, R1 - 6.5][n % 4], a = Math.random() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
       return null;
     }
-    [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
-      const h = makeHumanoid({skin, shirt, pants: 0x3a3f5c}); worldGroup.add(h.g); h.g.userData.npcName = name;
-      const a0 = i * 2.1, r0 = [17, 28, R1 - 6.5][i]; let x = Math.cos(a0) * r0, z = Math.sin(a0) * r0, tgt = null, wait = 1 + i, last = 0, n = 0;
-      h.g.position.set(x, 0, z);
-      addLabel(h.g, 3.2, name, 'npc');
-      const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || ['Bonjour !'];
-      interactables.push({get pos() { return pos; }, r: 3, label: `Parler à ${name}`, action: () => { toast(`${name} : « ${lines[n % lines.length]} »`, '#fff7d6'); n++; wait = Math.max(wait, 3); }});
+    /* un PNJ qui se promène : il s'arrête de temps en temps et se tourne vers toi quand tu approches */
+    function roam(h, x, z, pos, wait0, talk) {
+      let tgt = null, wait = wait0, last = 0; h.g.userData.walk = 1;
+      if (talk) talk.hold = () => { wait = Math.max(wait, 3); };
       animated.push(t => {
         const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
         if (player.pos.distanceTo(h.g.position) < 3.2) { h.g.lookAt(player.pos.x, h.g.position.y, player.pos.z); walkAnim(h, t, 0); return; }
@@ -168,6 +165,29 @@
         else { x += dx / d * sp; z += dz / d * sp; h.g.rotation.y = Math.atan2(dx, dz); walkAnim(h, t, 1); }
         h.g.position.set(x, hAt(x, z), z); pos.set(x, 0, z);
       });
+    }
+    [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
+      const h = makeHumanoid({skin, shirt, pants: 0x3a3f5c}); worldGroup.add(h.g); h.g.userData.npcName = name;
+      const a0 = i * 2.1, r0 = [17, 28, R1 - 6.5][i], x = Math.cos(a0) * r0, z = Math.sin(a0) * r0; let n = 0;
+      h.g.position.set(x, 0, z);
+      addLabel(h.g, 3.2, name, 'npc');
+      const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || ['Bonjour !'], talk = {};
+      interactables.push({get pos() { return pos; }, r: 3, label: `Parler à ${name}`, action: () => { toast(`${name} : « ${lines[n % lines.length]} »`, '#fff7d6'); n++; if (talk.hold) talk.hold(); }});
+      roam(h, x, z, pos, 1 + i, talk);
+    });
+    /* 2.239 : tous les autres PNJ de l'île se promènent aussi, sauf les 4 principaux (forgeron, enchanteresse, druidesse, palefrenier)
+       et le Gardien du Sanctuaire, qui reste à côté de son portail. On parle avec eux là où ils sont. */
+    const STAY = [__t('Forgeron du hameau'), __t('Enchanteresse'), __t('Druidesse — quêtes'), __t('Palefrenier — écurie'), __t('Gardien du Sanctuaire')].map(n => String(n).split(' — ')[0]);
+    let k = 0;
+    worldGroup.children.slice().forEach(g => {
+      const nm = g.userData && g.userData.npcName; if (!nm || g.userData.walk || STAY.includes(nm)) return;
+      const x = g.position.x, z = g.position.z;
+      if (Math.hypot(x, z) > 60) return; // le capitaine du port et ta boutique restent à leur place
+      const it = interactables.find(e => { const d = Object.getOwnPropertyDescriptor(e, 'pos'); return d && !d.get && e.pos && e.pos.isVector3 && Math.abs(e.pos.x - x) < 0.01 && Math.abs(e.pos.z - z) < 0.01; });
+      if (!it || typeof NPC_HUM === 'undefined' || !NPC_HUM.get(g)) return;
+      const ci = colliders.findIndex(c => Math.abs(c.x - x) < 0.01 && Math.abs(c.z - z) < 0.01 && c.r === 0.6); if (ci >= 0) colliders.splice(ci, 1);
+      const h = typeof NPC_HUM !== 'undefined' ? NPC_HUM.get(g) : null; if (!h) return;
+      roam(h, x, z, it.pos, 2 + (k++ % 5));
     });
   }
   /* les tableaux des meilleurs habitants (comme ceux de l'Île de départ) */
@@ -392,15 +412,28 @@
     travel('base', 'portal', 'Base', () => { player.pos.set(x + Math.sin(a) * 0.8, 0, z + Math.cos(a) * 0.8); player.rot = a; }, 'door');
   };
   /* visiteur autorisé : aller sur l'île d'un autre village */
-  function goGuest(id) {
+  function goGuest(id, onFail) {
     if (!needAccount()) return;
     api('GET', `/village/${id}/guest`).then(r => {
-      if (!r.ok) return fail(r);
+      if (!r.ok) return onFail ? onFail(r) : fail(r);
       VIL.guest = r.data.village; MP.visit = guestBack(); visitSave(); closePanel();
       travel('base', 'dock', `🏘️ ${VIL.guest.name}`, null, 'boat');
     }).catch(net);
   }
 
+  /* 2.239 : invité par un habitant d'un village : on va sur l'île du village (pas sur une Base ordinaire) */
+  window.vilInviteGo = iv => {
+    if (!iv || !iv.village || !hasAccount()) return false;
+    const mine = V() && V().id === iv.village;
+    if (mine) { closePanel(); go(); return true; }
+    closePanel();
+    goGuest(iv.village, () => { // pas d'autorisation pour ce village : on visite seulement sa maison
+      MP.visit = {host: iv.host, pseudo: iv.pseudo, house: iv.house || {}}; visitSave();
+      toast(`Il te faut l’autorisation d’un habitant pour aller sur l’île du village de ${iv.pseudo} : tu visites seulement sa maison`, '#ff9a8b');
+      travel('base', 'portal', `Base de ${iv.pseudo}`, () => { player.pos.set(0, 0, 4); player.rot = Math.PI; });
+    });
+    return true;
+  };
   /* ---------- session multijoueur du village ---------- */
   function sessionCheck() {
     if (typeof MP === 'undefined' || !MP.on || !hasAccount() || VIL.sessBusy) return;
@@ -410,7 +443,7 @@
     const keep = MP.visit;
     api('POST', want ? '/mp/village' : '/mp/village/back', want ? {village: want} : {}).then(r => {
       if (!r.ok) { VIL.sess = want; if (want) fail(r); return; }
-      VIL.sess = want; mpAfterSwitch(r.data); MP.visit = keep; visitSave();
+      VIL.sess = want; mpAfterSwitch(r.data, {quiet: true}); MP.visit = keep; visitSave(); // 2.239 : sans tout reconstruire (avant, un visiteur se retrouvait sur une Base ordinaire)
       toast(want ? `🏘️ Session du village « ${SV().name} » : tu retrouves les habitants présents` : 'Tu retrouves ta session d’avant', '#c9bfff');
     }).catch(() => {}).finally(() => { VIL.sessBusy = false; });
   }
@@ -758,7 +791,19 @@
     VIL.poll -= dt; if (VIL.poll > 0) return;
     VIL.poll = villagePlace(worldId) ? 25 : 45;
     if (hasAccount()) load(() => { sessionCheck(); if (worldId === 'base' && W && !W.interior && VIL.on && !guestVisit()) rebuildIfChanged(); });
+    guestCheck();
   });
+  /* 2.239 : visiteur revenu dans le jeu (page rechargée) : on retrouve l'île du village, ou sa Base si l'autorisation a expiré */
+  let gcBusy = false;
+  function guestCheck() {
+    const g = guestVisit(); if (!g || !hasAccount() || gcBusy || (VIL.guest && VIL.guest.id === g)) return;
+    gcBusy = true;
+    api('GET', `/village/${g}/guest`).then(r => {
+      const p = player.pos.clone(), rot = player.rot;
+      if (r.ok) { VIL.guest = r.data.village; if (worldId === 'base') travel('base', 'portal', '', () => { player.pos.copy(p); player.rot = rot; }, 'portal'); return; }
+      if (r.status === 403 || r.status === 404) { MP.visit = null; visitSave(); toast('Ton autorisation pour ce village est terminée : retour sur ta Base', '#ff9a8b'); if (worldId === 'base') travel('base', 'portal', 'Base'); }
+    }).catch(() => {}).finally(() => { gcBusy = false; });
+  }
   let lastSig = '';
   const sig = () => JSON.stringify(inVil() ? [V().emblem, V().color, V().want, (V().stalls || []).length, V().members.map(m => [m.id, m.slot, m.pseudo === account ? 0 : m.house])] : null);
   function rebuildIfChanged() { const s = sig(); if (s === lastSig) return; lastSig = s; const p = player.pos.clone(), r = player.rot; travel('base', 'portal', '', () => { player.pos.copy(p); player.rot = r; }, 'portal'); }
