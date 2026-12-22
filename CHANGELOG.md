@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.242.0](https://github.com/Gaspard68/arcane_island/compare/v2.241.6...v2.242.0) (2026-12-22)
+
+### Nouveautés
+
+* série de jours 🔥 avec boucliers, amitié et tours des compagnons, rivaux et défis entre amis, boss du soir à 19 h, le mystère de l’île (un chapitre par semaine), jackpots rares et traînées des armes ([a93d837](https://github.com/Gaspard68/arcane_island/commit/a93d837df497434443b91b64a63031d98c0202de))
+
+### Technique
+
+* traduction anglaise de la note de version ([bc7fb63](https://github.com/Gaspard68/arcane_island/commit/bc7fb63e92ac6702b8618465d6cdf1d4330effca))
+* version du fichier de traduction anglaise ([2f643f8](https://github.com/Gaspard68/arcane_island/commit/2f643f8d866f5f24138ac478f6bf13faa4528686))
+
 ## [2.241.6](https://github.com/Gaspard68/arcane_island/compare/v2.241.5...v2.241.6) (2026-12-22)
 
 ### Corrections
