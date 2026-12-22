@@ -84,13 +84,16 @@ class ReferralController extends Controller
         return response()->json(['ok' => true, 'godfather' => $god->pseudo] + $this->show($request)->getData(true), 201);
     }
 
-    /** Le jeu envoie le niveau du joueur : au niveau 10, le filleul et le parrain sont récompensés (une seule fois). */
+    /** Le jeu prévient que le joueur a monté de niveau : au niveau 10, le filleul et le parrain sont récompensés (une seule fois). */
     public function level(Request $request): JsonResponse
     {
-        $data = $request->validate(['level' => ['required', 'integer', 'min:1', 'max:400']]);
+        $request->validate(['level' => ['required', 'integer', 'min:1', 'max:400']]);
         $me = $request->user();
+        // le niveau vient de la partie enregistrée, pas de ce que le jeu annonce
+        $save = json_decode((string) DB::table('game_saves')->where('user_id', $me->id)->value('data'), true);
+        $level = (int) ($save['level'] ?? 1);
         $rewarded = false;
-        if ($data['level'] >= self::LEVEL) {
+        if ($level >= self::LEVEL) {
             $r = DB::table('referrals')->where('godson_id', $me->id)->whereNull('rewarded_at')->first();
             if ($r && DB::table('referrals')->where('id', $r->id)->whereNull('rewarded_at')->update(['rewarded_at' => now(), 'updated_at' => now()])) {
                 $god = (string) DB::table('users')->where('id', $r->godfather_id)->value('pseudo');

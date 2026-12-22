@@ -269,7 +269,7 @@
     {name: 'Marchande Rosalie', sub: '🧪 potions et provisions', col: 0xff8fb1, show: [0xff4d5e, 0x5f8bff, 0xff4d5e, 0xffc933], look: {skin: 0xf5c99b, shirt: 0xff8fb1, pants: 0x5a4a3a, hair: 0x8b4a22},
       items: [['potion', 'potion', 60]]},
     {name: 'Marchand Gustave', sub: '🪵 bois, pierre et minerais', col: 0x8b5a2b, show: [0x8b5a2b, 0x9a9aa6, 0xb7b7c2, 0x8fd8ff], look: {skin: 0xd9a066, shirt: 0x8b5a2b, pants: 0x3a3a42, hat: 0x5b4636},
-      items: [['res', 'bois', 3], ['res', 'pierre', 4], ['ore', 'fer', 10], ['res', 'cristalmine', 24]]}
+      items: [['res', 'bois', 3], ['res', 'pierre', 4], ['ore', 'fer', 27], ['res', 'cristalmine', 24]]}
   ];
   PANELS.vilvendor = {
     title: () => `🛒 ${VENDORS[VIL.vendor || 0].name}`,

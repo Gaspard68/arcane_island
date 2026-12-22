@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Perms;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Stand de vente perso : chaque joueur pose jusqu'à 6 objets à prix fixe (mêmes objets que l'hôtel des ventes).
  * Les autres achètent même si le vendeur n'est pas connecté : l'acheteur reçoit l'objet par courrier,
- * le vendeur reçoit l'argent par courrier. Le jeu retire l'objet de la sauvegarde avant de le poser.
+ * le vendeur reçoit l'argent par courrier. Le serveur retire l'objet de la partie quand il est posé.
  */
 class StallController extends Controller
 {
@@ -55,15 +56,15 @@ class StallController extends Controller
             return response()->json(['message' => 'Ton stand est plein ('.self::MAX.' objets au maximum)'], 409);
         }
         $it = MailController::cleanItem($data);
-        $id = DB::table('stalls')->insertGetId([
+        [$id, $led] = DB::transaction(fn () => [DB::table('stalls')->insertGetId([
             'seller_id' => $me->id, 'seller_pseudo' => $me->pseudo, 'kind' => $it['kind'], 'key' => $it['key'], 'qty' => $it['qty'], 'label' => $it['label'],
             'price' => $data['price'], 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        ]), Wallet::pay($me, items: [$it])]);
 
-        return response()->json(['ok' => true, 'id' => $id] + $this->index($request)->getData(true), 201);
+        return response()->json(['ok' => true, 'id' => $id, 'led' => $led] + $this->index($request)->getData(true), 201);
     }
 
-    /** Acheter : l'objet arrive par courrier (le jeu retire le prix de l'argent du joueur quand c'est réussi). */
+    /** Acheter : l'objet arrive par courrier (le serveur retire le prix de la partie du joueur). */
     public function buy(Request $request, int $id): JsonResponse
     {
         if ($stop = Perms::deny($request->user(), 'acheter')) {
@@ -82,18 +83,19 @@ class StallController extends Controller
             if ((int) $s->seller_id === (int) $me->id) {
                 return [403, 'Tu ne peux pas acheter ton propre objet', null];
             }
+            $led = Wallet::pay($me, (int) $s->price);
             DB::table('stalls')->where('id', $id)->update(['sold_at' => now(), 'buyer_id' => $me->id, 'buyer_pseudo' => $me->pseudo, 'updated_at' => now()]);
             $item = ['kind' => $s->kind, 'key' => $s->key, 'qty' => (int) $s->qty, 'label' => $s->label];
             MailController::deliver((int) $me->id, null, self::SENDER, "Tu as acheté {$s->label} ×{$s->qty} au stand de {$s->seller_pseudo} !", 0, [$item]);
             MailController::deliver((int) $s->seller_id, null, self::SENDER, "{$me->pseudo} a acheté {$s->label} ×{$s->qty} à ton stand !", (int) $s->price);
 
-            return [200, null, (int) $s->price];
+            return [200, null, (int) $s->price, $led];
         });
         if ($res[0] !== 200) {
             return response()->json(['message' => $res[1]], $res[0]);
         }
 
-        return response()->json(['ok' => true, 'paid' => $res[2]] + $this->index($request)->getData(true));
+        return response()->json(['ok' => true, 'paid' => $res[2], 'led' => $res[3]] + $this->index($request)->getData(true));
     }
 
     /** Retirer un objet de son stand : il revient par courrier. */

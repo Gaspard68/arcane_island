@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Perms;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -89,12 +90,12 @@ class AuctionController extends Controller
             return response()->json(['message' => 'Tu as déjà '.self::MAX_ACTIVE.' objets aux enchères'], 409);
         }
         $it = MailController::cleanItem($data);
-        $id = DB::table('auctions')->insertGetId([
+        [$id, $led] = DB::transaction(fn () => [DB::table('auctions')->insertGetId([
             'seller_id' => $me->id, 'seller_pseudo' => $me->pseudo, 'kind' => $it['kind'], 'key' => $it['key'], 'qty' => $it['qty'], 'label' => $it['label'],
             'start_price' => $data['price'], 'ends_at' => now()->addHours($data['hours']), 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        ]), Wallet::pay($me, items: [$it])]);
 
-        return response()->json(['ok' => true, 'id' => $id] + $this->index($request)->getData(true), 201);
+        return response()->json(['ok' => true, 'id' => $id, 'led' => $led] + $this->index($request)->getData(true), 201);
     }
 
     public function bid(Request $request, int $id): JsonResponse
@@ -123,18 +124,19 @@ class AuctionController extends Controller
             if ($data['amount'] < $min) {
                 return [422, 'Il faut proposer au moins '.number_format($min, 0, ',', ' ').' $'];
             }
+            $led = Wallet::pay($me, $data['amount']);
             DB::table('auctions')->where('id', $id)->update(['bid' => $data['amount'], 'bidder_id' => $me->id, 'bidder_pseudo' => $me->pseudo, 'bids' => $a->bids + 1, 'updated_at' => now()]);
             DB::table('auction_bids')->insert(['auction_id' => $id, 'user_id' => $me->id, 'amount' => $data['amount'], 'created_at' => now(), 'updated_at' => now()]);
             if ($a->bidder_id) {
                 MailController::deliver((int) $a->bidder_id, null, self::SENDER, "Quelqu'un a proposé plus que toi pour {$a->label} : on te rend ton argent.", (int) $a->bid);
             }
 
-            return null;
+            return [200, $led];
         });
-        if ($res) {
+        if ($res[0] !== 200) {
             return response()->json(['message' => $res[1]], $res[0]);
         }
 
-        return response()->json(['ok' => true, 'paid' => $data['amount']] + $this->index($request)->getData(true));
+        return response()->json(['ok' => true, 'paid' => $data['amount'], 'led' => $res[1]] + $this->index($request)->getData(true));
     }
 }

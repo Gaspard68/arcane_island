@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\AdminLog;
 use App\Support\Perms;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * signaler un joueur aux admins (48), prix moyens du marché (50),
  * prêts d'argent avec intérêts de retard (56), coffre partagé avec un ami (57).
  * L'argent et les objets vivent dans la sauvegarde : le serveur garantit que chaque somme
- * n'est donnée qu'une fois (le jeu retire ou ajoute selon la réponse).
+ * n'est donnée qu'une fois, et il la retire lui-même de la partie de celui qui paie (App\Support\Wallet).
  */
 class SocialPlusController extends Controller
 {
@@ -206,9 +207,10 @@ class SocialPlusController extends Controller
 
                 return response()->json(['ok' => true, 'status' => 'refused', 'pay' => 0]);
             }
+            $led = Wallet::pay($me, (int) $l->amount);
             DB::table('loans')->where('id', $id)->update(['status' => 'active', 'due_at' => $due, 'days' => max(1, (int) ceil(now()->diffInSeconds($due, true) / 86400)), 'updated_at' => now()]);
 
-            return response()->json(['ok' => true, 'status' => 'active', 'pay' => (int) $l->amount]);
+            return response()->json(['ok' => true, 'status' => 'active', 'pay' => (int) $l->amount, 'led' => $led]);
         });
     }
 
@@ -240,12 +242,13 @@ class SocialPlusController extends Controller
         return DB::transaction(function () use ($request, $id, $data) {
             $l = $this->lockLoan($id, (int) $request->user()->id, 'borrower', ['active']);
             $n = min((int) $data['amount'], (int) $l->amount - (int) $l->repaid);
+            $led = Wallet::pay($request->user(), $n);
             $repaid = (int) $l->repaid + $n;
             $done = $repaid >= (int) $l->amount;
             DB::table('loans')->where('id', $id)->update(['repaid' => $repaid, 'lender_pending' => (int) $l->lender_pending + $n,
                 'status' => $done ? 'done' : 'active', 'done_at' => $done ? now() : null, 'updated_at' => now()]);
 
-            return response()->json(['paid' => $n, 'done' => $done]);
+            return response()->json(['paid' => $n, 'done' => $done, 'led' => $led]);
         });
     }
 
@@ -256,9 +259,13 @@ class SocialPlusController extends Controller
         return DB::transaction(function () use ($request, $id, $data) {
             $l = $this->lockLoan($id, (int) $request->user()->id, 'borrower', ['active', 'done']);
             $n = min((int) $data['amount'], max(0, self::interestTotal($l) - (int) $l->interest_taken));
+            if ($n < 1) {
+                return response()->json(['paid' => 0]);
+            }
+            $led = Wallet::pay($request->user(), $n);
             DB::table('loans')->where('id', $id)->update(['interest_taken' => (int) $l->interest_taken + $n, 'lender_pending' => (int) $l->lender_pending + $n, 'updated_at' => now()]);
 
-            return response()->json(['paid' => $n]);
+            return response()->json(['paid' => $n, 'led' => $led]);
         });
     }
 
@@ -324,6 +331,7 @@ class SocialPlusController extends Controller
             $c = $this->chest($me, $pseudo, true);
             $items = self::items($c);
             $lvl = (int) ($d['level'] ?? 1);
+            $led = Wallet::pay($me, items: [$d]);
             $i = collect($items)->search(fn ($it) => $it['kind'] === $d['kind'] && $it['key'] === $d['key'] && (int) $it['level'] === $lvl);
             if ($i === false) {
                 abort_if(count($items) >= self::CHEST_SLOTS, 409, 'Le coffre est plein ('.self::CHEST_SLOTS.' cases).');
@@ -334,7 +342,7 @@ class SocialPlusController extends Controller
             }
             DB::table('shared_chests')->where('id', $c->id)->update(['items' => json_encode($items, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
 
-            return response()->json(['items' => $items]);
+            return response()->json(['items' => $items, 'led' => $led]);
         });
     }
 

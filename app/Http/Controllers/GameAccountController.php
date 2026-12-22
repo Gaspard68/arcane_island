@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GameSave;
 use App\Models\User;
 use App\Support\EmailCodes;
 use App\Support\Snapshots;
@@ -108,7 +109,7 @@ class GameAccountController extends Controller
             'admin' => $user->isAdmin(),
             'owner' => $user->isOwner(),
             'root' => $user->isRoot(),
-            'save' => $this->decode($save?->data),
+            'save' => $this->decode($save),
             'saved_at' => $save?->saved_at ?? 0,
         ] + self::emailInfo($user));
     }
@@ -160,20 +161,25 @@ class GameAccountController extends Controller
             $cur = json_decode((string) $current->data, true);
             $mark = is_array($cur) ? ($cur['_reset'] ?? $cur['_restore'] ?? null) : null; // 2.214 : aussi une partie remise à une sauvegarde d'avant
             if ($mark !== null && (string) ($data['save']['_resetId'] ?? '') !== (string) $mark) {
-                return response()->json(['message' => 'Ta partie a été réinitialisée par un admin', 'save' => $this->decode($current->data), 'saved_at' => $current->saved_at], 409);
+                return response()->json(['message' => 'Ta partie a été réinitialisée par un admin', 'save' => $this->decode($current), 'saved_at' => $current->saved_at], 409);
             }
+        }
+        // une partie d'avant le dernier paiement (autre onglet, autre appareil, vieille copie) rendrait ce qui a été vendu ou donné : jamais acceptée, même « forcée »
+        $led = (int) ($data['save']['_led'] ?? 0);
+        if ($current && (int) $current->led !== $led) {
+            return $this->tooOld($current);
         }
 
         // Une sauvegarde plus récente existe déjà (envoyée depuis un autre appareil) : on la renvoie.
         if ($current && $current->saved_at > $data['saved_at'] && empty($data['force'])) {
-            return response()->json([
-                'message' => 'Une sauvegarde plus récente existe',
-                'save' => $this->decode($current->data),
-                'saved_at' => $current->saved_at,
-            ], 409);
+            return $this->tooOld($current);
         }
 
-        $user->gameSave()->updateOrCreate([], ['data' => $raw, 'saved_at' => $data['saved_at']]);
+        if (! $current) {
+            $user->gameSave()->create(['data' => $raw, 'saved_at' => $data['saved_at']]);
+        } elseif (! $user->gameSave()->where('led', $led)->update(['data' => $raw, 'saved_at' => $data['saved_at']]) && (int) $user->gameSave()->value('led') !== $led) {
+            return $this->tooOld($user->gameSave()->first()); // un paiement est passé pendant l'envoi (MySQL compte 0 aussi quand rien n'a changé)
+        }
         Snapshots::maybe($user, $raw, (int) $data['saved_at']); // 2.214 : une copie par heure (sauvegardes d'avant)
         // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
         if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
@@ -202,7 +208,7 @@ class GameAccountController extends Controller
             'admin' => $user->isAdmin(),
             'owner' => $user->isOwner(),
             'root' => $user->isRoot(),
-            'save' => $this->decode($save?->data),
+            'save' => $this->decode($save),
             'saved_at' => $save?->saved_at ?? 0,
         ] + self::emailInfo($user), $status);
     }
@@ -223,11 +229,25 @@ class GameAccountController extends Controller
     }
 
     /**
-     * Relit une sauvegarde en gardant les objets vides « {} » comme objets.
+     * Relit une sauvegarde en gardant les objets vides « {} » comme objets, avec le numéro du dernier paiement (App\Support\Wallet).
      */
-    private function decode(?string $raw): mixed
+    private function decode(?GameSave $save): mixed
     {
-        return $raw === null ? null : json_decode($raw);
+        $s = $save ? json_decode((string) $save->data) : null;
+        if (is_object($s) && ($save->led > 0 || isset($s->_led))) {
+            $s->_led = (int) $save->led;
+        }
+
+        return $s;
+    }
+
+    private function tooOld(GameSave $current): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Une sauvegarde plus récente existe',
+            'save' => $this->decode($current),
+            'saved_at' => $current->saved_at,
+        ], 409);
     }
 
     /** Changer son pseudo (il faut son mot de passe). Les amis, la partie et tout le reste suivent : ils sont liés au compte, pas au pseudo. */

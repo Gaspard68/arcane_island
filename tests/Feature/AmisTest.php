@@ -17,6 +17,7 @@ class AmisTest extends TestCase
     private function player(string $pseudo): string
     {
         $token = $this->postJson('/api/register', ['pseudo' => $pseudo, 'password' => 'secret1'])->json('token');
+        $this->rich($pseudo);
         $this->app['auth']->forgetGuards();
 
         return $token;
@@ -83,7 +84,9 @@ class AmisTest extends TestCase
         DB::table('users')->where('pseudo', 'Chloe')->update(['created_at' => now()->subDays(4)]);
         $this->as($c)->postJson('/api/referral', ['code' => $code])->assertStatus(403);
         // niveau 10 : récompense une seule fois
-        $this->as($b)->postJson('/api/referral/level', ['level' => 9])->assertOk()->assertJsonPath('rewarded', false);
+        $this->rich('Bob', ['level' => 9]);
+        $this->as($b)->postJson('/api/referral/level', ['level' => 50])->assertOk()->assertJsonPath('rewarded', false);
+        $this->rich('Bob', ['level' => 10]);
         $this->as($b)->postJson('/api/referral/level', ['level' => 10])->assertOk()->assertJsonPath('rewarded', true);
         $this->as($b)->postJson('/api/referral/level', ['level' => 12])->assertOk()->assertJsonPath('rewarded', false);
         $this->as($c)->postJson('/api/referral/level', ['level' => 50])->assertOk()->assertJsonPath('rewarded', false);

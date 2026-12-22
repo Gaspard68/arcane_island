@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\Perms;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Courrier entre joueurs : une lettre (200 caractères), de l'argent et des objets, même si le destinataire n'est pas connecté.
- * Les objets et l'argent vivent dans la sauvegarde du jeu : le jeu les retire avant l'envoi et les donne à la récupération.
+ * Les objets et l'argent vivent dans la sauvegarde du jeu : le serveur les retire à l'envoi (App\Support\Wallet), le jeu les donne à la récupération.
  * Le serveur garantit qu'un courrier n'est récupéré qu'une seule fois. Le jeu lui-même envoie aussi du courrier (hôtel des ventes).
  */
 class MailController extends Controller
@@ -108,9 +109,13 @@ class MailController extends Controller
         if (DB::table('mails')->where('from_user_id', $me->id)->where('created_at', '>', now()->subHour())->count() >= self::PER_HOUR) {
             return response()->json(['message' => 'Tu as envoyé beaucoup de lettres : attends un peu'], 429);
         }
-        $id = self::deliver((int) $to->id, (int) $me->id, $me->pseudo, $text, $gold, $items);
+        [$id, $led] = DB::transaction(function () use ($to, $me, $text, $gold, $items) {
+            $led = $gold || $items ? ['led' => Wallet::pay($me, $gold, items: $items)] : [];
 
-        return response()->json(['ok' => true, 'id' => $id, 'to' => $to->pseudo], 201);
+            return [self::deliver((int) $to->id, (int) $me->id, $me->pseudo, $text, $gold, $items), $led];
+        });
+
+        return response()->json(['ok' => true, 'id' => $id, 'to' => $to->pseudo] + $led, 201);
     }
 
     private function mine(Request $request, int $id): ?object

@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=af1b0ad2bd"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=b795ee63c3"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -1738,10 +1738,35 @@ async function api(method, url, body, keepalive) {
   if (SPEC_LOCAL) return {status: 0, ok: false, data: {message: __t('Action envoyée au joueur observé')}};
   const headers = {'Accept': 'application/json', 'Content-Type': 'application/json'};
   if (session && session.token) headers.Authorization = /*fr*/'Bearer ' + session.token;
-  const r = await fetch('/api' + url, {method, headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keepalive}); srvSync(r);
-  let data = {}; try { data = await r.json(); } catch (e) {}
-  return {status: r.status, ok: r.ok, data};
+  const paying = method === 'POST' && online && S && PAY_RE.test(url);
+  if (paying) { PAY.n++; headers['X-Led'] = String(S._led || 0); }
+  try {
+    const r = await fetch('/api' + url, {method, headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keepalive}); srvSync(r);
+    let data = {}; try { data = await r.json(); } catch (e) {}
+    if (paying && data) {
+      if (r.ok && data.led === (S._led || 0) + 1) { S._led = data.led; setTimeout(() => { if (S && (S.gold < 0 || S.power < 0)) payLost(); }, 0); }
+      if (data.stale) setTimeout(() => syncNow(true), 60);
+    }
+    return {status: r.status, ok: r.ok, data};
+  } finally { if (paying) setTimeout(() => { PAY.n--; }, 0); } /* après que l'appelant a retiré l'objet ou l'argent */
 }
+/* Paiements : le serveur retire lui-même de la partie enregistrée ce qu'on vend, donne, mise ou paie (app/Support/Wallet.php).
+   Chaque paiement a un numéro, gardé dans S._led : une partie d'avant ce paiement (autre onglet, vieille copie) est refusée, donc rien ne peut être en double.
+   Avant de payer, la partie est envoyée pour que le serveur connaisse les derniers objets gagnés ; pendant un paiement, aucune sauvegarde ne part. */
+const PAY = {n: 0, wait: false};
+const PAY_RE = /^\/(market|market\/\d+\/buy|auctions|auctions\/\d+\/bid|stalls|stalls\/\d+\/buy|mail|guild\/bank|village\/(deposit|stall|stall\/buy)|loans\/\d+\/(answer|repay|interest)|coffre\/[^/]+\/put|mp\/arena\/enter|mp\/trade\/\d+\/ok)$/;
+/* boutons qui paient : la partie est envoyée avant de les exécuter */
+const PAY_ACTS = new Set(['mksell', 'mkbuy', 'arenter', 'troffer', 'trok', 'trbuy', 'gdeposit', 'social_msend', 'social_asell', 'social_abid', 'amis_ssell', 'amis_sbuy', 'l56yes', 'l56pay', 'c57put', 'vildepg', 'vildepi', 'vilopen', 'vilbuy']);
+async function paySync() {
+  const s0 = S;
+  for (let k = 0; k < 80 && (SYNC.busy || PAY.n); k++) await new Promise(r => setTimeout(r, 100));
+  persist();
+  if (await syncNow(true) && S === s0) return true;
+  if (S === s0) toast(__t('Impossible de joindre le serveur : réessaie dans un instant'), '#ff9a8b');
+  return false; /* si S a changé, la partie vient d'être rechargée : on ne paie pas avec l'ancienne */
+}
+/* la partie de cet onglet ne correspond plus à celle du serveur : on reprend celle du serveur */
+function payLost() { if (!S || !online) return; S._led = -1; SYNC.dirty = true; const go = () => { if (PAY.n || SYNC.busy) setTimeout(go, 100); else syncNow(true); }; setTimeout(go, 0); }
 // déconnecté par un admin (ou banni) : retour à l'écran de connexion ; la partie reste gardée sur l'appareil (2.06)
 let KICKED = false;
 function kickedOut(msg) {
@@ -1865,6 +1890,7 @@ function setSession(token, pseudo) { session = token ? {token, pseudo} : null; i
 // garde la plus récente entre la sauvegarde du serveur et la copie de cet appareil
 function newestSave(serverSave, serverT, pseudo) {
   const c = loadJSON(cacheKey(pseudo), null);
+  if (c && c.save && serverSave && (c.save._led || 0) !== (serverSave._led || 0)) return {save: serverSave, fromCache: false}; /* copie d'avant un paiement */
   if (c && c.save && (!serverSave || (c.t || 0) > (serverT || 0))) return {save: c.save, fromCache: true};
   return {save: serverSave || null, fromCache: false};
 }
@@ -1878,11 +1904,12 @@ async function syncHalt() {
 }
 async function syncNow(force, keepalive) {
   if (!online || !S || !session || SPEC_ON || !sameAccount()) return false;
-  if (SYNC.busy && !keepalive) { scheduleSync(); return false; }
-  SYNC.busy = true; SYNC.dirty = false;
+  if (PAY.n || (SYNC.busy && !keepalive)) { scheduleSync(); return false; }
+  SYNC.busy = true; SYNC.dirty = false; const s0 = S, led0 = S._led || 0;
   try {
     const r = await api('PUT', '/save', {save: S, saved_at: S._t || Date.now(), force: !!force}, keepalive);
     if (r.ok) { SYNC.lastOk = Date.now(); SYNC.error = ''; return true; }
+    if (r.status === 409 && r.data.save && S === s0 && (S._led || 0) !== led0) { scheduleSync(); return false; } /* un échange s'est conclu pendant l'envoi : on renvoie la partie à jour */
     if (r.status === 409 && r.data.save) {
       // une partie plus récente a été jouée sur un autre appareil : on la reprend
       S = r.data.save; S._t = r.data.saved_at; saveJSON(cacheKey(account), {save: S, t: S._t});
@@ -1898,12 +1925,12 @@ async function syncNow(force, keepalive) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { SYNC.hiddenAt = Date.now(); if (online && SYNC.dirty) syncNow(false, true); } else if (SYNC.hiddenAt && Date.now() - SYNC.hiddenAt > 20000) checkNewerElsewhere(); });
 // 2.75 : la partie a-t-elle avancé sur un autre appareil pendant que cet onglet dormait ? Alors on la reprend au lieu de l'écraser
 async function checkNewerElsewhere() {
-  if (!online || !account || !S || SPEC_ON || SYNC.checking) return; SYNC.checking = true;
+  if (!online || !account || !S || SPEC_ON || SYNC.checking || PAY.n) return; SYNC.checking = true;
   try {
     const r = await api('GET', '/save/stamp');
     if (r.ok && r.data.saved_at > (S._t || 0) + 500) {
       const m = await api('GET', '/me');
-      if (m.ok && m.data.save && m.data.saved_at > (S._t || 0)) { const sv = m.data.save; sv._t = m.data.saved_at; if (sv._reset) sv._resetId = sv._reset; saveJSON(cacheKey(account), {save: sv, t: sv._t}); clearTimeout(SYNC.timer); SYNC.timer = null; SYNC.dirty = false; startGame(account, sv); PERSIST_SIG = saveSig(); toast(__t('Ta partie a avancé sur un autre appareil : elle est rechargée'), '#ffc933'); }
+      if (m.ok && !PAY.n && m.data.save && m.data.saved_at > (S._t || 0)) { const sv = m.data.save; sv._t = m.data.saved_at; if (sv._reset) sv._resetId = sv._reset; saveJSON(cacheKey(account), {save: sv, t: sv._t}); clearTimeout(SYNC.timer); SYNC.timer = null; SYNC.dirty = false; startGame(account, sv); PERSIST_SIG = saveSig(); toast(__t('Ta partie a avancé sur un autre appareil : elle est rechargée'), '#ffc933'); }
     }
   } catch (e) {} finally { SYNC.checking = false; }
 }
@@ -6002,7 +6029,7 @@ function buildMarket(rand) {
    Synchronisation avec le serveur 4 fois par seconde.
    ========================================================= */
 const MP = {on: false, me: null, session: null, players: [], chatSince: 0, chatInit: false, timer: null, busy: false, atk: 0, remotes: new Map(), builtFor: null,
-  visit: null, invites: [], table: null, trade: null, offer: null, tradeApplied: new Set(), arena: null, startAt: 0, claiming: false, sessions: null, lastPos: null, hidT: 0, panelSig: '', lastHttp: 0, forceHttp: false, seenEv: new Set(), chatSeen: new Set()};
+  visit: null, invites: [], table: null, trade: null, offer: null, arena: null, startAt: 0, claiming: false, sessions: null, lastPos: null, hidT: 0, panelSig: '', lastHttp: 0, forceHttp: false, seenEv: new Set(), chatSeen: new Set()};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 // lieux qui appartiennent à une Base : la Base, la maison et ses pièces, les maisons du hameau, la Grande mine
 const isBasePlace = id => id === 'base' || id === 'mine_base' || /^maison_/.test(id || '') || !!(WORLDS[id] && WORLDS[id].interior === 'chez_moi');
@@ -6770,17 +6797,20 @@ function mpOnTrade(t) {
   const was = MP.trade; MP.trade = t || null;
   if (t && (!was || was.id !== t.id)) { MP.offer = {gold: 0, power: 0, items: [], note: ''}; if (t.status === 'open') { toast(__tt`${t.partner} s’est assis en face : échange possible`, '#ffc933'); if (panelOpen !== 'trade') openPanel('trade'); } }
   // 2.75 : déjà appliqué (même avant un rechargement) : on le redit seulement au serveur
-  if (t && t.status === 'done' && (MP.tradeApplied.has(t.id) || (S.tradesDone || []).includes(t.id))) { MP.tradeApplied.add(t.id); if (Date.now() - (MP.appliedAt || 0) > 3000) { MP.appliedAt = Date.now(); api('POST', `/mp/trade/${t.id}/applied`).catch(() => {}); } return; }
+  if (t && t.status === 'done' && (S.tradesDone || []).includes(t.id)) { if (!SYNC.dirty && !SYNC.busy && Date.now() - (MP.appliedAt || 0) > 3000) { MP.appliedAt = Date.now(); api('POST', `/mp/trade/${t.id}/applied`).catch(() => {}); } return; }
   // 2.75 : mon offre n'est plus couverte (objet vendu ailleurs, argent dépensé) : on la corrige tout de suite, avant que l'autre l'accepte
   if (t && t.status === 'open' && t.mine && !mpOfferOk(t.mine) && Date.now() - (MP.trimAt || 0) > 1500) { MP.trimAt = Date.now(); mpTrimOffer(t); }
-  if (t && t.status === 'done' && !MP.tradeApplied.has(t.id)) {
-    MP.tradeApplied.add(t.id); S.tradesDone = (S.tradesDone || []).concat(t.id).slice(-50); // gardé dans la partie : jamais appliqué deux fois
+  if (t && t.status === 'done') {
+    /* le serveur a déjà retiré ce que je donne ; si ma partie a été rechargée depuis, il ne reste qu'à recevoir */
+    const led = S._led || 0, given = t.led && led >= t.led;
+    if (t.led && !given && (led !== t.led - 1 || !mpOfferOk(t.mine))) { if (led !== -1) payLost(); return; }
+    if (t.led && !given) S._led = t.led;
+    S.tradesDone = (S.tradesDone || []).concat(t.id).slice(-50); // gardé dans la partie : jamais appliqué deux fois
     const m = t.mine, o = t.theirs;
-    S.gold = Math.max(0, S.gold - (m.gold || 0)); S.power = Math.max(0, S.power - (m.power || 0)); (m.items || []).forEach(it => mkTake(it.kind, it.key, it.level || 1, it.qty));
+    if (!given) { S.gold = Math.max(0, S.gold - (m.gold || 0)); S.power = Math.max(0, S.power - (m.power || 0)); (m.items || []).forEach(it => mkTake(it.kind, it.key, it.level || 1, it.qty)); }
     S.gold += o.gold || 0; S.power += o.power || 0; (o.items || []).forEach(it => mkGive(it.kind, it.key, it.level || 1, it.qty));
-    persist(); syncNow(true); refreshHud(true); sfx('item');
+    persist(); syncNow(true).then(ok => { if (ok) api('POST', `/mp/trade/${t.id}/applied`).catch(() => {}); }); refreshHud(true); sfx('item'); /* « reçu » n'est dit au serveur qu'une fois la partie enregistrée */
     toast(__tt`Échange avec ${t.partner} terminé ! Tu reçois ${mpOfferTxt(o)}`, '#7ee0a1');
-    api('POST', `/mp/trade/${t.id}/applied`).catch(() => {});
     MP.offer = {gold: 0, power: 0, items: [], note: ''};
   }
 }
@@ -10764,7 +10794,7 @@ const SAVE_LABELS = {
   level: __t('Niveau'), xp: __t('Expérience'), gold: __t('Argent sur lui'), power: __t('Force'), hp: __t('Vie'), mana: __t('Mana'), weapons: __t('Armes sur lui'), wstock: __t('Niveaux de ses armes'), slot: __t('Case d’arme choisie'), enchants: __t('Enchantements des armes'), inv: __t('Sac (potions et objets)'), ores: __t('Minerais'), res: __t('Bois, pierre et ressources'),
   boxes: __t('Boîtes de montures'), selMount: __t('Monture choisie'), quests: __t('Quêtes spéciales'), done: __t('Choses déjà faites'), minigames: __t('Mini-jeux réussis'), world: __t('Île où il se trouve'), cheats: __t('Commandes admins activées'), vip: 'VIP', uid: __t('Compteur de numéros (technique)'), unlockedCosmos: __t('Univers Cosmos débloqué'),
   sanct: __t('Montures au Sanctuaire'), wild: __t('Montures relâchées'), chest: __t('Coffre d’armes'), house: __t('Étapes de la maison construites'), lvlBought: __t('Niveaux achetés'), outfits: __t('Tenues achetées'), sanctUntil: __t('Location du Sanctuaire jusqu’au'), chestMounts: __t('Montures dans le coffre'), chestPotions: __t('Potions dans le coffre'), mgWins: __t('Victoires aux mini-jeux'), treasures: __t('Trésors trouvés'), houseLoot: __t('Objets pris dans les maisons du village'),
-  _resetId: __t('Dernière réinitialisation (technique)'), _resetSelf: __t('Réinitialisation par lui-même (technique)'), _t: __t('Moment de la dernière sauvegarde'), ach: __t('Succès'), achInit: __t('Succès initialisés (technique)'), amis: __t('Meilleurs amis'), armor: __t('Armure portée'), armors: __t('Armures forgées'),
+  _resetId: __t('Dernière réinitialisation (technique)'), _resetSelf: __t('Réinitialisation par lui-même (technique)'), _t: __t('Moment de la dernière sauvegarde'), _led: __t('Numéro du dernier paiement (technique)'), ach: __t('Succès'), achInit: __t('Succès initialisés (technique)'), amis: __t('Meilleurs amis'), armor: __t('Armure portée'), armors: __t('Armures forgées'),
   bacasable: __t('Bac à sable'), banque: __t('Banque'), billardBest: __t('Record au billard'), boatOwned: __t('Bateaux achetés'), boatStyle: __t('Style du bateau'), bossKills: __t('Roi Titan vaincu (nombre de fois)'), c2: 'Collection (module 2)', collec: __t('Collections'), combat: __t('Talents, classe et combat'), combat2: 'Combat (module 2)', combat3: 'Combat (module 3)', compa2: __t('Compagnons (module 2)'), confort: __t('Confort (emotes, réglages)'), cook: __t('Cuisine'), custom: __t('Personnalisation'), daily: __t('Défis du jour'), defense: __t('Défense'), donjon: __t('Donjon des Ombres'), dragonKills: __t('Dragons vaincus'), duels: __t('Duels'), eggs: __t('Œufs'), elevage: __t('Élevage'), elixirs: __t('Potions spéciales'), elx: __t('Potions spéciales en cours'), enquete: __t('Enquête de l’inspecteur'), epaves: __t('Épaves'), especes: __t('Espèces créées'), evenements: __t('Événements'), exped: __t('Expéditions des montures'), explo2: 'Exploration (module 2)', explo3: 'Exploration (module 3)',
   ferme: __t('Ferme'), fete: __t('Fêtes'), feteForce: __t('Fête forcée (admin)'), fish: __t('Poissons pêchés'), fishDone: __t('Poissons déjà découverts'), fishLog: __t('Carnet de pêche'), fishWeek: __t('Concours de pêche de la semaine'), fishWeekPrize: __t('Prix du concours de pêche'), fleche: __t('Flèche de guidage'), flyAll: __t('Vol avec toutes les montures (admin)'), forged: __t('Armes forgées'), frame: __t('Cadre de profil'), garden: __t('Potager'), gemmes: __t('Gemmes'), god: __t('Invincible (admin)'), goldBoost: __t('Bonus d’argent'), goldHunt: __t('Monstres dorés vaincus'), grottes: __t('Grottes secrètes'), groupe: __t('Jeux de groupe'), guestGiftsDone: __t('Cadeaux d’invité reçus'), histoire: __t('Histoire'), hunt: __t('Carnet de chasse (monstres vaincus)'), huntDone: __t('Récompenses du carnet de chasse'), huntInit: __t('Carnet de chasse initialisé (technique)'),
   infMana: __t('Mana infini (admin)'), invis: __t('Invisible (admin)'), karma: __t('Gentil ou bandit (karma)'), keepLook: __t('Garder son apparence'), labyrinthe: __t('Labyrinthe du jour'), lang: __t('Langue'), look: __t('Apparence'), maison: __t('Maison (intérieur)'), meteo: __t('Météo'), metiers: __t('Métiers'), mineur: __t('Métier de mineur'), miniKills: __t('Mini-boss vaincus'), minijeux2: 'Mini-jeux (module 2)', montEquip: __t('Équipement des montures'), monturesNiv: __t('Niveaux des montures'), packCount: __t('Paquets de cartes ouverts'), packDay: __t('Jour des paquets de cartes'), pets: __t('Compagnons'), petsOn: __t('Compagnons qui le suivent'), primes: __t('Tableau des primes'), profile: __t('Profil'), race: __t('Courses de montures'), recipes: __t('Recettes trouvées'), renaissance: __t('Renaissance'), reputation: __t('Réputation'), resto: __t('Restaurant'),
@@ -12752,7 +12782,7 @@ function mountUni(id) { for (const w of Object.values(WORLDS)) { if (w.boss === 
 function oreUni(id) { const w = Object.values(WORLDS).find(w2 => w2.ore === id); return w ? w.uni : 'origine'; }
 function resetAccount(id) {
   closePanel(); player.hug = null; setRiding(false);
-  S = defaultSave(); if (id) S._resetId = id; else S._resetSelf = srvNow(); persist(); /* 2.150 : le serveur sait que le joueur a réinitialisé lui-même sa partie */
+  const led = S && S._led; S = defaultSave(); if (led) S._led = led; if (id) S._resetId = id; else S._resetSelf = srvNow(); persist(); /* 2.150 : le serveur sait que le joueur a réinitialisé lui-même sa partie */
   startGame(account, S); if (online) syncNow(true);
   toast(__t('Compte réinitialisé'), '#ffc933');
 }
@@ -13838,8 +13868,12 @@ $('#panelBody').addEventListener('click', e => {
   if (SPEC.on && remoteActOk(b.dataset.act)) { remoteAct(b); return; }
   panelAct(b);
 });
-function panelAct(b) {
+function panelAct(b, paid) {
   const a = b.dataset.act, id = b.dataset.id;
+  if (!paid && online && account && !SPEC_ON && !SPEC_LOCAL && PAY_ACTS.has(a)) {
+    if (PAY.wait) return; PAY.wait = true;
+    paySync().then(ok => { if (ok) panelAct(b, true); }).finally(() => { PAY.wait = false; }); return;
+  }
   if (ACTS[a]) { try { ACTS[a](b); } catch (e) { console.warn(e); } return; } /* 2.166 : actions des modules */
   if (a === 'bestiaire') { BESTI.from = panelOpen; BESTI.sel = null; openPanel('bestiaire'); return; }
   if (a === 'bestiaide') { if (BESTI.from === 'help') openPanel('help'); else runCommand('/aide'); return; }
@@ -17105,6 +17139,7 @@ function tutoEnd() {
 function startGame(user, save) {
   account = user;
   S = fixSaveMaps(Object.assign(defaultSave(), save && save._reset ? {} : save || {})); delete S._reset; // 2.66 : partie réinitialisée par un admin
+  if (save && save._led) S._led = save._led; /* le numéro du dernier paiement survit à une remise à zéro */
   if (save && save._reset && save._reset !== true) S._resetId = save._reset; // 2.75 : numéro de la remise à zéro (le serveur refuse les vieilles copies)
   if (save && save._restore) { S._resetId = save._restore; delete S._restore; } // 2.214 : partie remise à une sauvegarde d'avant par un roi
   if (typeof MP !== 'undefined' && !MP.visit && user && visitRestore()) setTimeout(() => toast(__tt`Tu es toujours chez ${MP.visit.pseudo}`, '#c9bfff'), 1500);
@@ -17251,7 +17286,7 @@ function startGame(user, save) {
     T.busy = true;
     api('POST', '/stalls', {kind, key, qty, label: itName(kind, key), price}).then(r => {
       if (!r.ok) { fail(r); return; }
-      takeItem(kind, key, qty); persist(); renderHotbar(); sfx('coin', 0.2);
+      if (!takeItem(kind, key, qty)) payLost(); persist(); renderHotbar(); sfx('coin', 0.2);
       toast(__tt`🏪 ${itName(kind, key)} ×${qty} est sur ton stand pour ${fmt(price)} $ !`, '#7ee0a1');
       tSet(r.data); T.sel = ''; renderPanel();
     }).catch(net).finally(() => { T.busy = false; });
@@ -17280,7 +17315,8 @@ function startGame(user, save) {
   function refLoad() { if (!logged()) return; api('GET', '/referral').then(r => { if (r.ok) { P.d = r.data; am().filleuls = (r.data.godsons || []).filter(g => g.rewarded).length; refresh('amis_parrain'); } }).catch(() => {}); }
   const refLevel = force => {
     if (!logged() || (S.level || 1) < 10 || (P.sent && !force)) return; P.sent = true;
-    api('POST', '/referral/level', {level: Math.min(400, S.level)}).then(r => {
+    /* la partie part d'abord : le serveur regarde le niveau enregistré */
+    syncNow(true).then(() => api('POST', '/referral/level', {level: Math.min(400, S.level)})).then(r => {
       if (r.ok && r.data.rewarded) { toast(__t('🎁 Niveau 10 : ton cadeau de parrainage est dans ton courrier (/courrier) !'), '#ffc933'); sfx('chest', 0.2); refLoad(); }
     }).catch(() => { P.sent = false; });
   };
@@ -30082,7 +30118,7 @@ function startGame(user, save) {
     M.busy = true;
     api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items}).then(r => {
       if (!r.ok) { fail(r); return; }
-      S.gold -= gold; D.items.forEach(it => takeItem(it.kind, it.key, it.qty));
+      S.gold -= gold; if (!D.items.map(it => takeItem(it.kind, it.key, it.qty)).every(Boolean)) payLost();
       persist(); refreshHud(true); sfx('coin', 0.2); toast(__tt`📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
       M.draft = {to: '', text: '', gold: '', items: []}; M.tab = 'envoyes'; mailLoad(); sentLoad(); renderPanel(); /* 2.201 : on voit tout de suite la lettre dans « Envoyés » */
     }).catch(net).finally(() => { M.busy = false; });
@@ -30150,7 +30186,7 @@ function startGame(user, save) {
     A.busy = true;
     api('POST', '/auctions', {kind, key, qty, label: itName(kind, key), price, hours: A.hours}).then(r => {
       if (!r.ok) { fail(r); return; }
-      takeItem(kind, key, qty); persist(); renderHotbar(); sfx('coin', 0.2);
+      if (!takeItem(kind, key, qty)) payLost(); persist(); renderHotbar(); sfx('coin', 0.2);
       toast(__tt`🔨 ${itName(kind, key)} ×${qty} est en vente pour ${A.hours} h !`, '#7ee0a1');
       aSet(r.data); A.sel = ''; A.tab = 'mine'; renderPanel();
     }).catch(net).finally(() => { A.busy = false; });
@@ -47508,7 +47544,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     {name: __t('Marchande Rosalie'), sub: __t('🧪 potions et provisions'), col: 0xff8fb1, show: [0xff4d5e, 0x5f8bff, 0xff4d5e, 0xffc933], look: {skin: 0xf5c99b, shirt: 0xff8fb1, pants: 0x5a4a3a, hair: 0x8b4a22},
       items: [['potion', 'potion', 60]]},
     {name: __t('Marchand Gustave'), sub: __t('🪵 bois, pierre et minerais'), col: 0x8b5a2b, show: [0x8b5a2b, 0x9a9aa6, 0xb7b7c2, 0x8fd8ff], look: {skin: 0xd9a066, shirt: 0x8b5a2b, pants: 0x3a3a42, hat: 0x5b4636},
-      items: [['res', 'bois', 3], ['res', 'pierre', 4], ['ore', 'fer', 10], ['res', 'cristalmine', 24]]}
+      items: [['res', 'bois', 3], ['res', 'pierre', 4], ['ore', 'fer', 27], ['res', 'cristalmine', 24]]}
   ];
   PANELS.vilvendor = {
     title: () => `🛒 ${VENDORS[VIL.vendor || 0].name}`,

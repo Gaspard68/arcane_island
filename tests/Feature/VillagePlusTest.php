@@ -18,6 +18,7 @@ class VillagePlusTest extends TestCase
     private function player(string $pseudo): array
     {
         $u = User::factory()->create(['pseudo' => $pseudo]);
+        $this->rich($pseudo);
 
         return [$u->createToken('jeu')->plainTextToken, (int) $u->id];
     }
@@ -49,7 +50,7 @@ class VillagePlusTest extends TestCase
     public function test_autorisations_visite_tableaux_et_livre_d_or(): void
     {
         [$vid, [$a], [$b, $bi], [$c], [$d, $di]] = $this->village();
-        DB::table('game_saves')->insert(['user_id' => $bi, 'data' => json_encode(['level' => 40, 'power' => 9, 'gold' => 5]), 'created_at' => now(), 'updated_at' => now()]);
+        $this->rich('Bob', ['level' => 40, 'power' => 9, 'gold' => 5]);
 
         // un visiteur sans autorisation ne voit rien
         $this->as($d)->getJson("/api/village/$vid/guest")->assertStatus(403);

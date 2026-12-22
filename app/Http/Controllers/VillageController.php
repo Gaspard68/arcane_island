@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Wallet;
+use App\Support\WeekClaims;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -96,7 +98,7 @@ class VillageController extends Controller
 
         $bank = json_decode((string) $v->bank, true) ?: ['gold' => 0, 'items' => []];
         $wk = (int) $v->week === self::week() ? (int) $v->week_kills : 0;
-        $week = ['kills' => $wk, 'target' => max(500, 150 * count($members)), 'gold' => self::WEEK_GOLD, 'claimed' => (int) $m->claimed_week === self::week()];
+        $week = ['kills' => $wk, 'target' => max(500, 150 * count($members)), 'gold' => self::WEEK_GOLD, 'claimed' => (int) $m->claimed_week === self::week() || WeekClaims::taken($uid, 'village', self::week())];
 
         $chef = (int) $v->owner_id === $uid;
         $moves = $chef ? DB::table('village_members')->join('users', 'users.id', '=', 'village_members.user_id')->where('village_id', $v->id)->whereNotNull('want_slot')
@@ -288,19 +290,26 @@ class VillageController extends Controller
         if (! $m) {
             return $this->fail('Tu n’es dans aucun village', 404, $uid);
         }
-        $items = $this->remove($m);
+        [$items, $gold] = $this->remove($m);
 
-        return response()->json(['items' => $items, 'gold' => (int) $m->earned] + $this->view($uid));
+        return response()->json(['items' => $items, 'gold' => $gold] + $this->view($uid));
     }
 
-    /** Un habitant part (ou est renvoyé) : son stand ferme (on renvoie ses objets invendus), ses notes partent ; le chef parti est remplacé. */
+    /**
+     * Un habitant part (ou est renvoyé) : son stand ferme, ses notes partent ; le chef parti est remplacé.
+     *
+     * @return array{0: array, 1: int} ses objets invendus et l'argent de ses ventes (une seule fois, même si deux demandes arrivent ensemble)
+     */
     private function remove(object $m): array
     {
-        $st = DB::table('village_stalls')->where('village_id', $m->village_id)->where('user_id', $m->user_id)->first();
-        DB::transaction(function () use ($m) {
+        return DB::transaction(function () use ($m) {
             $vid = (int) $m->village_id;
             $uid = (int) $m->user_id;
-            DB::table('village_members')->where('id', $m->id)->delete();
+            $st = DB::table('village_stalls')->where('village_id', $vid)->where('user_id', $uid)->lockForUpdate()->first();
+            $gold = (int) DB::table('village_members')->where('id', $m->id)->lockForUpdate()->value('earned');
+            if (! DB::table('village_members')->where('id', $m->id)->delete()) {
+                return [[], 0];
+            }
             DB::table('village_stalls')->where('village_id', $vid)->where('user_id', $uid)->delete();
             DB::table('village_ratings')->where('village_id', $vid)->where(fn ($q) => $q->where('rater_id', $uid)->orWhere('target_id', $uid))->delete();
             $next = DB::table('village_members')->where('village_id', $vid)->orderByDesc('adjoint')->orderBy('id')->first();
@@ -309,9 +318,9 @@ class VillageController extends Controller
             } elseif ((int) DB::table('villages')->where('id', $vid)->value('owner_id') === $uid) {
                 DB::table('villages')->where('id', $vid)->update(['owner_id' => $next->user_id, 'updated_at' => now()]);
             }
-        });
 
-        return $st ? json_decode($st->items, true) : [];
+            return [$st ? json_decode($st->items, true) : [], $gold];
+        });
     }
 
     /** Le chef ou un adjoint renvoie un habitant (jamais le chef). */
@@ -328,9 +337,9 @@ class VillageController extends Controller
         if (! $this->lead($m) || (int) $t->user_id === $owner || (int) $t->user_id === $uid || ($t->adjoint && $owner !== $uid)) {
             return $this->fail('Tu ne peux pas renvoyer cet habitant', 403, $uid);
         }
-        $items = $this->remove($t);
-        if ($items || $t->earned) {
-            $this->bankAdd((int) $m->village_id, (int) $t->earned, $items); // ses objets invendus et ses gains vont au coffre commun
+        [$items, $gold] = $this->remove($t);
+        if ($items || $gold) {
+            $this->bankAdd((int) $m->village_id, $gold, $items); // ses objets invendus et ses gains vont au coffre commun
         }
 
         return response()->json($this->view($uid));
@@ -568,25 +577,29 @@ class VillageController extends Controller
             return $this->fail('Tu as déjà un stand au marché', 409, $uid);
         }
         $items = array_map(fn ($i) => ['kind' => $i['kind'], 'key' => $i['key'], 'level' => (int) $i['level'], 'qty' => (int) $i['qty'], 'price' => (int) $i['price']], $data['items']);
-        $ok = DB::table('village_stalls')->insertOrIgnore(['village_id' => $m->village_id, 'slot' => $data['slot'], 'user_id' => $uid, 'items' => json_encode($items), 'created_at' => now(), 'updated_at' => now()]);
-        if (! $ok) {
+        $led = DB::transaction(fn () => DB::table('village_stalls')->insertOrIgnore(['village_id' => $m->village_id, 'slot' => $data['slot'], 'user_id' => $uid, 'items' => json_encode($items), 'created_at' => now(), 'updated_at' => now()])
+            ? Wallet::pay($request->user(), items: $items) : 0);
+        if (! $led) {
             return $this->fail('Ce stand est déjà pris', 409, $uid);
         }
 
-        return response()->json($this->view($uid), 201);
+        return response()->json(['led' => $led] + $this->view($uid), 201);
     }
 
     /** Reprendre ses objets invendus (le stand se libère). */
     public function stallClose(Request $request): JsonResponse
     {
         $uid = (int) $request->user()->id;
-        $st = DB::table('village_stalls')->where('user_id', $uid)->first();
-        if (! $st) {
+        $items = DB::transaction(function () use ($uid) {
+            $st = DB::table('village_stalls')->where('user_id', $uid)->lockForUpdate()->first(); // verrou : rien ne se vend pendant qu'il ferme
+
+            return $st && DB::table('village_stalls')->where('id', $st->id)->delete() ? json_decode($st->items, true) : null;
+        });
+        if ($items === null) {
             return $this->fail('Tu n’as pas de stand au marché', 404, $uid);
         }
-        DB::table('village_stalls')->where('id', $st->id)->delete();
 
-        return response()->json(['items' => json_decode($st->items, true)] + $this->view($uid));
+        return response()->json(['items' => $items] + $this->view($uid));
     }
 
     /** Acheter à un stand : le prix va à l'habitant qui vend (il le récupère quand il veut). */
@@ -597,7 +610,7 @@ class VillageController extends Controller
         if (! $this->canSee($uid, (int) $data['village'])) {
             return response()->json(['message' => 'Il te faut l’autorisation d’un habitant pour aller sur l’île de ce village'], 403);
         }
-        $res = DB::transaction(function () use ($data, $uid) {
+        $res = DB::transaction(function () use ($request, $data, $uid) {
             $st = DB::table('village_stalls')->where('village_id', $data['village'])->where('slot', $data['slot'])->lockForUpdate()->first();
             $items = $st ? json_decode($st->items, true) : [];
             $it = $items[$data['idx']] ?? null;
@@ -607,6 +620,8 @@ class VillageController extends Controller
             if ((int) $st->user_id === $uid) {
                 return 'Tu ne peux pas acheter à ton propre stand';
             }
+            $cost = $it['price'] * $data['qty'];
+            $led = Wallet::pay($request->user(), $cost);
             $items[$data['idx']]['qty'] -= $data['qty'];
             $items = array_values(array_filter($items, fn ($i) => $i['qty'] > 0));
             if ($items) {
@@ -614,10 +629,9 @@ class VillageController extends Controller
             } else {
                 DB::table('village_stalls')->where('id', $st->id)->delete(); // tout est vendu : le stand se libère
             }
-            $cost = $it['price'] * $data['qty'];
             DB::table('village_members')->where('user_id', $st->user_id)->increment('earned', $cost);
 
-            return ['item' => ['kind' => $it['kind'], 'key' => $it['key'], 'level' => $it['level'], 'qty' => $data['qty']], 'cost' => $cost];
+            return ['item' => ['kind' => $it['kind'], 'key' => $it['key'], 'level' => $it['level'], 'qty' => $data['qty']], 'cost' => $cost, 'led' => $led];
         });
         if (is_string($res)) {
             return response()->json(['message' => $res], 409);
@@ -630,8 +644,12 @@ class VillageController extends Controller
     public function collect(Request $request): JsonResponse
     {
         $uid = (int) $request->user()->id;
-        $gold = (int) DB::table('village_members')->where('user_id', $uid)->value('earned');
-        DB::table('village_members')->where('user_id', $uid)->update(['earned' => 0]);
+        $gold = DB::transaction(function () use ($uid) {
+            $gold = (int) DB::table('village_members')->where('user_id', $uid)->lockForUpdate()->value('earned');
+            DB::table('village_members')->where('user_id', $uid)->decrement('earned', $gold);
+
+            return $gold;
+        });
 
         return response()->json(['gold' => $gold] + $this->view($uid));
     }
@@ -673,9 +691,13 @@ class VillageController extends Controller
         if (! $m) {
             return $this->fail('Tu n’es dans aucun village', 404, $uid);
         }
-        $this->bankAdd((int) $m->village_id, (int) $data['gold'], $data['items']);
+        $led = DB::transaction(function () use ($request, $m, $data) {
+            $this->bankAdd((int) $m->village_id, (int) $data['gold'], $data['items']);
 
-        return response()->json($this->view($uid));
+            return Wallet::pay($request->user(), (int) $data['gold'], items: $data['items']);
+        });
+
+        return response()->json(['led' => $led] + $this->view($uid));
     }
 
     /** Le chef et ses adjoints retirent de l'argent ou un objet du coffre commun. */
@@ -740,7 +762,7 @@ class VillageController extends Controller
             return $this->fail('Tu n’es dans aucun village', 404, $uid);
         }
         $week = $this->view($uid)['village']['week'];
-        if ($week['claimed'] || $week['kills'] < $week['target']) {
+        if ($week['claimed'] || $week['kills'] < $week['target'] || ! WeekClaims::take($uid, 'village', self::week())) {
             return $this->fail('Le défi de la semaine n’est pas encore réussi', 409, $uid);
         }
         DB::table('village_members')->where('id', $m->id)->update(['claimed_week' => self::week()]);

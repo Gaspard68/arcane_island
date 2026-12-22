@@ -126,7 +126,7 @@
     M.busy = true;
     api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items}).then(r => {
       if (!r.ok) { fail(r); return; }
-      S.gold -= gold; D.items.forEach(it => takeItem(it.kind, it.key, it.qty));
+      S.gold -= gold; if (!D.items.map(it => takeItem(it.kind, it.key, it.qty)).every(Boolean)) payLost();
       persist(); refreshHud(true); sfx('coin', 0.2); toast(`📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
       M.draft = {to: '', text: '', gold: '', items: []}; M.tab = 'envoyes'; mailLoad(); sentLoad(); renderPanel(); /* 2.201 : on voit tout de suite la lettre dans « Envoyés » */
     }).catch(net).finally(() => { M.busy = false; });
@@ -194,7 +194,7 @@
     A.busy = true;
     api('POST', '/auctions', {kind, key, qty, label: itName(kind, key), price, hours: A.hours}).then(r => {
       if (!r.ok) { fail(r); return; }
-      takeItem(kind, key, qty); persist(); renderHotbar(); sfx('coin', 0.2);
+      if (!takeItem(kind, key, qty)) payLost(); persist(); renderHotbar(); sfx('coin', 0.2);
       toast(`🔨 ${itName(kind, key)} ×${qty} est en vente pour ${A.hours} h !`, '#7ee0a1');
       aSet(r.data); A.sel = ''; A.tab = 'mine'; renderPanel();
     }).catch(net).finally(() => { A.busy = false; });

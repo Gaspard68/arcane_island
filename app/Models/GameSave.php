@@ -17,6 +17,7 @@ class GameSave extends Model
     {
         return [
             'saved_at' => 'integer',
+            'led' => 'integer', // numéro du dernier paiement (App\Support\Wallet)
         ];
     }
 

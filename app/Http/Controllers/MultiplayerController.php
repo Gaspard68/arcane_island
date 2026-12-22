@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AdminLog;
 use App\Support\Perms;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -956,10 +957,11 @@ class MultiplayerController extends Controller
                 }
                 $team = $in->filter(fn ($x) => (int) $x === 0)->count() <= $in->filter(fn ($x) => (int) $x === 1)->count() ? 0 : 1;
             }
+            $led = Wallet::pay($me, $stake['gold'], $stake['power'], empty($stake['item']) ? [] : [$stake['item']]);
             DB::table('arena_entries')->insert(['round_id' => $round->id, 'user_id' => $me->id, 'pseudo' => $me->pseudo, 'stake' => json_encode($stake), 'alive' => true, 'team' => $team, 'created_at' => now(), 'updated_at' => now()]);
             Realtime::pokeSession((int) $s->id, 'arena');
 
-            return response()->json(['ok' => true, 'round' => $round->id], 201);
+            return response()->json(['ok' => true, 'round' => $round->id, 'led' => $led], 201);
         });
     }
 
@@ -1143,6 +1145,7 @@ class MultiplayerController extends Controller
             'my_ok' => (bool) $t->{$side.'_ok'},
             'their_ok' => (bool) $t->{$other.'_ok'},
             'applied' => (bool) $t->{$side.'_applied'},
+            'led' => (int) ($t->{$side.'_led'} ?? 0), // numéro de mon paiement quand l'échange est conclu
             'rev' => crc32(($t->a_offer ?? '').'|'.($t->b_offer ?? '')), // 2.75 : version des deux offres (accepter une offre qui vient de changer est refusé)
         ];
     }
@@ -1258,7 +1261,16 @@ class MultiplayerController extends Controller
                 }
             }
             if ($t->a_ok && $t->b_ok) {
-                DB::table('mp_trades')->where('id', $id)->update(['status' => 'done', 'updated_at' => now()]);
+                // chacun donne vraiment ce qu'il a promis : s'il manque quelque chose à l'un des deux, l'échange ne se fait pas
+                $led = [];
+                foreach (['a', 'b'] as $k) {
+                    $uid = (int) $t->{$k.'_id'};
+                    $o = json_decode((string) $t->{$k.'_offer'}, true) ?: [];
+                    $give = [$o['gold'] ?? 0, $o['power'] ?? 0, $o['items'] ?? []];
+                    $led[$k.'_led'] = $uid === (int) $me->id ? Wallet::pay($me, ...$give)
+                        : Wallet::take($uid, ...$give, other: true);
+                }
+                DB::table('mp_trades')->where('id', $id)->update($led + ['status' => 'done', 'updated_at' => now()]);
                 $t = DB::table('mp_trades')->find($id);
             }
             Realtime::poke([(int) $t->a_id, (int) $t->b_id], 'trade');

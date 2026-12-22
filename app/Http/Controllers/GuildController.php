@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\GameEvents;
 use App\Support\Perms;
+use App\Support\Wallet;
+use App\Support\WeekClaims;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +45,12 @@ class GuildController extends Controller
         return $m ? (object) ['member' => $m, 'guild' => DB::table('guilds')->where('id', $m->guild_id)->first()] : null;
     }
 
+    /** Prime de la semaine déjà prise (même dans une autre guilde, ou avant de quitter celle-ci et de revenir). */
+    private function claimed(object $member): bool
+    {
+        return (int) $member->claimed_week === self::week() || WeekClaims::taken((int) $member->user_id, 'guilde', self::week());
+    }
+
     /**
      * La guilde vue cette semaine : le planificateur remet les compteurs à zéro quand la semaine change (App\Support\GameEvents::guildWeeks) ;
      * en attendant (moins d'une minute), on la montre déjà à zéro, sans rien écrire.
@@ -77,7 +85,7 @@ class GuildController extends Controller
 
         return response()->json([
             'guild' => $sum + ['bank' => (int) $g->bank, 'owner' => (int) $g->owner_id === (int) $me->id, 'done' => $done,
-                'claimable' => $done && (int) $x->member->claimed_week !== $w, 'prize' => self::PRIZE],
+                'claimable' => $done && ! $this->claimed($x->member), 'prize' => self::PRIZE],
             'members' => $members->map(fn ($m) => ['pseudo' => $m->pseudo, 'chef' => (int) $m->id === (int) $g->owner_id, 'week_kills' => (int) $m->week === $w ? (int) $m->week_kills : 0])->values(),
             'messages' => DB::table('guild_messages')->where('guild_id', $g->id)->orderByDesc('id')->limit(30)->get(['pseudo', 'text', 'created_at'])->reverse()->values(),
         ]);
@@ -225,7 +233,7 @@ class GuildController extends Controller
         $g = $this->fresh($x->guild);
         $n = DB::table('guild_members')->where('guild_id', $g->id)->count();
         $w = self::week();
-        if ((int) $g->week_kills < self::goal($n) || (int) $x->member->claimed_week === $w) {
+        if ((int) $g->week_kills < self::goal($n) || $this->claimed($x->member) || ! WeekClaims::take((int) $me->id, 'guilde', $w)) {
             return response()->json(['message' => 'Pas de prime à récupérer pour l’instant'], 409);
         }
         DB::table('guild_members')->where('id', $x->member->id)->update(['claimed_week' => $w]);
@@ -246,15 +254,19 @@ class GuildController extends Controller
             return response()->json(['message' => 'Tu n’es dans aucune guilde'], 404);
         }
         if (! empty($data['deposit'])) {
-            DB::table('guilds')->where('id', $x->guild->id)->increment('bank', $data['deposit']);
+            $led = DB::transaction(function () use ($me, $x, $data) {
+                DB::table('guilds')->where('id', $x->guild->id)->increment('bank', $data['deposit']);
 
-            return response()->json(['deposited' => (int) $data['deposit']] + $this->show($request)->getData(true));
+                return Wallet::pay($me, (int) $data['deposit']);
+            });
+
+            return response()->json(['deposited' => (int) $data['deposit'], 'led' => $led] + $this->show($request)->getData(true));
         }
         $n = (int) ($data['withdraw'] ?? 0);
-        if ((int) $x->guild->owner_id !== (int) $me->id || $n < 1 || $n > (int) $x->guild->bank) {
+        // « bank >= n » dans la même requête : deux retraits en même temps ne sortent pas deux fois le même argent
+        if ((int) $x->guild->owner_id !== (int) $me->id || $n < 1 || ! DB::table('guilds')->where('id', $x->guild->id)->where('bank', '>=', $n)->decrement('bank', $n)) {
             return response()->json(['message' => 'Retrait impossible (réservé au chef, dans la limite du coffre)'], 403);
         }
-        DB::table('guilds')->where('id', $x->guild->id)->decrement('bank', $n);
 
         return response()->json(['withdrawn' => $n] + $this->show($request)->getData(true));
     }

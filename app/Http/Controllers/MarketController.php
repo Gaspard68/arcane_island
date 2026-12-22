@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MarketListing;
 use App\Support\Perms;
 use App\Support\Realtime;
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,10 +107,15 @@ class MarketController extends Controller
             'price_power' => $data['power'],
         ]);
         $listing->session_id = $s->id;
-        $listing->seller()->associate($me)->save();
+        // l'objet quitte sa partie en même temps qu'il arrive sur le stand
+        $led = DB::transaction(function () use ($me, $listing, $data) {
+            $listing->seller()->associate($me)->save();
+
+            return Wallet::pay($me, items: [['level' => $listing->level] + $data]);
+        });
         Realtime::pokeSession((int) $s->id, 'market');
 
-        return response()->json(['listing' => $listing->load('seller')->toGame()], 201);
+        return response()->json(['listing' => $listing->load('seller')->toGame(), 'led' => $led], 201);
     }
 
     public function buy(Request $request, int $id): JsonResponse
@@ -132,11 +138,12 @@ class MarketController extends Controller
             if ((int) $listing->seller_id === (int) $me->id) {
                 return response()->json(['message' => 'Tu ne peux pas acheter ton propre objet.'], 422);
             }
+            $led = Wallet::pay($me, $listing->price_gold, $listing->price_power);
             $listing->fill(['status' => 'sold', 'buyer_id' => $me->id, 'sold_at' => now()])->save();
             Realtime::pokeSession((int) $s->id, 'market');
             Realtime::poke((int) $listing->seller_id, 'sold');
 
-            return response()->json(['listing' => $listing->load(['seller', 'buyer'])->toGame()]);
+            return response()->json(['listing' => $listing->load(['seller', 'buyer'])->toGame(), 'led' => $led]);
         });
     }
 

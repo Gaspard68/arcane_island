@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\WeekClaims;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,7 @@ class GuildRaidController extends Controller
         $mine = $hits->firstWhere('user_id', $me);
         $pct = $mine ? (float) $mine->pct : 0.0;
         $won = $raid->status === 'won';
+        $taken = (bool) ($mine->claimed ?? false) || WeekClaims::taken($me, 'raid', (int) $raid->week);
 
         return ['raid' => [
             'week' => (int) $raid->week, 'boss' => (int) $raid->boss, 'name' => self::BOSSES[(int) $raid->boss],
@@ -54,8 +56,8 @@ class GuildRaidController extends Controller
             'ends_at' => now()->startOfWeek()->addWeek()->getTimestampMs(),
             'top' => $hits->take(10)->map(fn ($h) => ['pseudo' => $h->pseudo, 'pct' => round((float) $h->pct, 2)])->values()->all(),
             'fighters' => $hits->count(), 'mine' => round($pct, 3),
-            'claimed' => (bool) ($mine->claimed ?? false),
-            'claimable' => $won && $pct >= self::MIN_PCT && ! ($mine->claimed ?? false),
+            'claimed' => $taken,
+            'claimable' => $won && $pct >= self::MIN_PCT && ! $taken,
             'reward' => ['gold' => self::GOLD, 'potions' => self::POTIONS, 'egg_chance' => self::EGG_CHANCE, 'min' => self::MIN_PCT],
         ]];
     }
@@ -115,8 +117,11 @@ class GuildRaidController extends Controller
             return response()->json(['message' => 'Tu n’es dans aucune guilde'], 404);
         }
         $raid = $this->raid((int) $m->guild_id);
-        $ok = $raid && $raid->status === 'won' && DB::table('guild_raid_hits')->where('raid_id', $raid->id)->where('user_id', $m->user_id)
-            ->where('claimed', false)->where('pct', '>=', self::MIN_PCT)->update(['claimed' => true, 'updated_at' => now()]);
+        // une récompense par semaine et par joueur : changer de guilde (ou en refaire une) n'en donne pas une deuxième
+        $ok = $raid && $raid->status === 'won' && ! WeekClaims::taken((int) $m->user_id, 'raid', (int) $raid->week)
+            && DB::table('guild_raid_hits')->where('raid_id', $raid->id)->where('user_id', $m->user_id)
+                ->where('claimed', false)->where('pct', '>=', self::MIN_PCT)->update(['claimed' => true, 'updated_at' => now()])
+            && WeekClaims::take((int) $m->user_id, 'raid', (int) $raid->week);
         if (! $ok) {
             return response()->json(['message' => 'Pas de récompense à récupérer'], 409);
         }

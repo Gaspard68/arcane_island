@@ -102,7 +102,7 @@
     T.busy = true;
     api('POST', '/stalls', {kind, key, qty, label: itName(kind, key), price}).then(r => {
       if (!r.ok) { fail(r); return; }
-      takeItem(kind, key, qty); persist(); renderHotbar(); sfx('coin', 0.2);
+      if (!takeItem(kind, key, qty)) payLost(); persist(); renderHotbar(); sfx('coin', 0.2);
       toast(`🏪 ${itName(kind, key)} ×${qty} est sur ton stand pour ${fmt(price)} $ !`, '#7ee0a1');
       tSet(r.data); T.sel = ''; renderPanel();
     }).catch(net).finally(() => { T.busy = false; });
@@ -131,7 +131,8 @@
   function refLoad() { if (!logged()) return; api('GET', '/referral').then(r => { if (r.ok) { P.d = r.data; am().filleuls = (r.data.godsons || []).filter(g => g.rewarded).length; refresh('amis_parrain'); } }).catch(() => {}); }
   const refLevel = force => {
     if (!logged() || (S.level || 1) < 10 || (P.sent && !force)) return; P.sent = true;
-    api('POST', '/referral/level', {level: Math.min(400, S.level)}).then(r => {
+    /* la partie part d'abord : le serveur regarde le niveau enregistré */
+    syncNow(true).then(() => api('POST', '/referral/level', {level: Math.min(400, S.level)})).then(r => {
       if (r.ok && r.data.rewarded) { toast('🎁 Niveau 10 : ton cadeau de parrainage est dans ton courrier (/courrier) !', '#ffc933'); sfx('chest', 0.2); refLoad(); }
     }).catch(() => { P.sent = false; });
   };
