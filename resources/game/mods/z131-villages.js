@@ -20,6 +20,7 @@
   const refresh = () => { if (panelOpen === 'village' || panelOpen === 'vilstall') renderPanel(); };
   const VIL = {on: false, skip: false, data: null, guest: null, friends: null, list: null, busy: false, confirm: false, tab: 'main', ret: null, seen: new Set(), reqSeen: new Set(), sentHouse: '', poll: 8,
     sess: 0, sessBusy: false, board: null, stall: 0, kills: 0, sold: 0, xpT: 60, chatSeen: 0, ev: null, stars: [], sellList: []};
+  window.vil131 = VIL; // pour les tests
   const V = () => VIL.data && VIL.data.village;
   const me = () => V() && V().members.find(m => m.pseudo === account);
   const lead = () => !!(V() && V().lead);
@@ -143,31 +144,48 @@
   function walkers() {
     const R = WORLDS.base.R, ok = (x, z) => Math.hypot(x, z) < R - 6 && !colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.6) + 1.2);
     const clear = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0) || 1; for (let k = 1; k <= 12; k++) { const u = k / 12; if (u * L < 1.8) continue; if (!ok(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u)) return false; } return true; };
-    function pick(x0, z0) {
+    function pick(x0, z0, rnd) {
       for (let n = 0; n < 24; n++) {
-        const kind = Math.random(), a0 = Math.atan2(z0, x0), r0 = Math.hypot(x0, z0);
+        const kind = rnd(), a0 = Math.atan2(z0, x0), r0 = Math.hypot(x0, z0);
         let x, z;
-        if (kind < 0.45) { const r = [17, 32, 48.4, R1 - 6.5].reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (Math.random() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
-        else { const d = 5 + Math.random() * 12, a = Math.random() * Math.PI * 2; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; } // à travers l'herbe
+        if (kind < 0.45) { const r = [17, 32, 48.4, R1 - 6.5].reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (rnd() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
+        else { const d = 5 + rnd() * 12, a = rnd() * Math.PI * 2; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; } // à travers l'herbe
         if (ok(x, z) && clear(x0, z0, x, z)) return [x, z];
       }
       /* coincé : il repart vers un point libre d'un sentier */
-      for (let n = 0; n < 40; n++) { const r = [17, 32, 48.4, R1 - 6.5][n % 4], a = Math.random() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
+      for (let n = 0; n < 40; n++) { const r = [17, 32, 48.4, R1 - 6.5][n % 4], a = rnd() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
       return null;
     }
-    /* un PNJ qui se promène : il s'arrête de temps en temps et se tourne vers toi quand tu approches */
-    function roam(h, x, z, pos, wait0, talk) {
-      let tgt = null, wait = wait0, last = 0; h.g.userData.walk = 1;
-      if (talk) talk.hold = () => { wait = Math.max(wait, 3); };
+    /* 2.240 : un PNJ qui se promène suit un trajet calculé à partir du village et de son nom, et sa place dépend de l'heure du serveur :
+       tous les joueurs présents sur l'île du village voient donc les mêmes PNJ au même endroit, avec les mêmes déplacements.
+       Le trajet est un aller-retour (aller par 6 points, puis retour par les mêmes), avec des pauses. Il se tourne vers toi quand il est arrêté près de toi. */
+    const seedOf = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+    const rngOf = seed => () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const vid = (SV() && SV().id) || 0;
+    function roam(h, x, z, pos, key) {
+      const rnd = rngOf(seedOf(vid + '|' + key + '|' + Math.round(x * 10) + ',' + Math.round(z * 10)));
+      const pts = [[x, z]];
+      for (let n = 0; n < 6; n++) { const q = pick(pts[pts.length - 1][0], pts[pts.length - 1][1], rnd); if (!q) break; pts.push(q); }
+      const route = pts.concat(pts.slice(1, -1).reverse()), legs = []; let T = 0;
+      for (let n = 0; n < route.length; n++) {
+        const a = route[n], b = route[(n + 1) % route.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const wait = 2 + rnd() * 5; legs.push({a, b, t0: T, w: wait, d, mv: d / 1.4}); T += wait + d / 1.4;
+      }
+      h.g.userData.walk = 1; h.g.userData.route = route;
+      const off = rnd() * 1000;
       animated.push(t => {
-        const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
-        if (player.pos.distanceTo(h.g.position) < 3.2) { h.g.lookAt(player.pos.x, h.g.position.y, player.pos.z); walkAnim(h, t, 0); return; }
-        if (wait > 0) { wait -= dt; walkAnim(h, t, 0); if (wait <= 0) tgt = pick(x, z); return; }
-        if (!tgt) { wait = 1; return; }
-        const dx = tgt[0] - x, dz = tgt[1] - z, d = Math.hypot(dx, dz), sp = 1.4 * dt;
-        if (d < sp) { x = tgt[0]; z = tgt[1]; tgt = null; wait = 2 + Math.random() * 5; }
-        else { x += dx / d * sp; z += dz / d * sp; h.g.rotation.y = Math.atan2(dx, dz); walkAnim(h, t, 1); }
-        h.g.position.set(x, hAt(x, z), z); pos.set(x, 0, z);
+        let x1 = x, z1 = z, moving = false, rot = null;
+        if (legs.length > 1 && T > 0) {
+          let u = ((srvNow() / 1000 + off) % T + T) % T, L = legs[0];
+          for (let n = 0; n < legs.length; n++) { if (u < legs[n].t0 + legs[n].w + legs[n].mv) { L = legs[n]; break; } }
+          u -= L.t0;
+          if (u < L.w) { x1 = L.a[0]; z1 = L.a[1]; }
+          else { const k = Math.min(1, (u - L.w) / (L.mv || 1)); x1 = L.a[0] + (L.b[0] - L.a[0]) * k; z1 = L.a[1] + (L.b[1] - L.a[1]) * k; moving = L.d > 0.01; rot = Math.atan2(L.b[0] - L.a[0], L.b[1] - L.a[1]); }
+        }
+        h.g.position.set(x1, hAt(x1, z1), z1); pos.set(x1, 0, z1);
+        if (moving) { h.g.rotation.y = rot; walkAnim(h, t, 1); return; }
+        if (player.pos.distanceTo(h.g.position) < 3.2) h.g.lookAt(player.pos.x, h.g.position.y, player.pos.z);
+        walkAnim(h, t, 0);
       });
     }
     [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
@@ -175,9 +193,9 @@
       const a0 = i * 2.1, r0 = [17, 28, R1 - 6.5][i], x = Math.cos(a0) * r0, z = Math.sin(a0) * r0; let n = 0;
       h.g.position.set(x, 0, z);
       addLabel(h.g, 3.2, name, 'npc');
-      const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || ['Bonjour !'], talk = {};
-      interactables.push({get pos() { return pos; }, r: 3, label: `Parler à ${name}`, action: () => { toast(`${name} : « ${lines[n % lines.length]} »`, '#fff7d6'); n++; if (talk.hold) talk.hold(); }});
-      roam(h, x, z, pos, 1 + i, talk);
+      const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || ['Bonjour !'];
+      interactables.push({get pos() { return pos; }, r: 3, label: `Parler à ${name}`, action: () => { toast(`${name} : « ${lines[n % lines.length]} »`, '#fff7d6'); n++; }});
+      roam(h, x, z, pos, name);
     });
     /* 2.239 : tous les autres PNJ de l'île se promènent aussi, sauf les 4 principaux (forgeron, enchanteresse, druidesse, palefrenier)
        et le Gardien du Sanctuaire, qui reste à côté de son portail. On parle avec eux là où ils sont. */
@@ -191,7 +209,7 @@
       if (!it || typeof NPC_HUM === 'undefined' || !NPC_HUM.get(g)) return;
       const ci = colliders.findIndex(c => Math.abs(c.x - x) < 0.01 && Math.abs(c.z - z) < 0.01 && c.r === 0.6); if (ci >= 0) colliders.splice(ci, 1);
       const h = typeof NPC_HUM !== 'undefined' ? NPC_HUM.get(g) : null; if (!h) return;
-      roam(h, x, z, it.pos, 2 + (k++ % 5));
+      roam(h, x, z, it.pos, nm + '#' + (k++));
     });
   }
   /* les tableaux des meilleurs habitants (comme ceux de l'Île de départ) */
@@ -377,6 +395,8 @@
   buildBase = function () { const r = origBuildBase.apply(this, arguments); if (VIL.on) { VIL.skip = false; placeVillage(); } return r; };
   const origBW0 = buildWorld0;
   buildWorld0 = function (id) {
+    /* 2.240 : visite d'une maison du village restée en mémoire (page rechargée pendant une mise à jour) : dehors, on est au village, pas chez l'autre */
+    if (id === 'base' && typeof MP !== 'undefined' && MP.visit && MP.visit.village && !MP.visit.vguest) { MP.visit = null; visitSave(); }
     const g = guestVisit();
     VIL.on = id === 'base' && ((inVil() && !(typeof MP !== 'undefined' && MP.visit)) || !!(g && VIL.guest && VIL.guest.id === g)); VIL.skip = VIL.on;
     WORLDS.base.R = VIL.on ? islandR(SV()) : BASE_R;
@@ -794,7 +814,13 @@
     if (VIL.xpT <= 0) { VIL.xpT = 60; if (inVil() && (VIL.kills || VIL.sold)) { const k = Math.min(500, VIL.kills), s = Math.min(1e7, Math.floor(VIL.sold)); VIL.kills -= k; VIL.sold = 0; api('POST', '/village/xp', {kills: k, sold: s}).then(r => { if (r.ok) set(r.data); }).catch(() => {}); } }
     VIL.poll -= dt; if (VIL.poll > 0) return;
     VIL.poll = villagePlace(worldId) ? 25 : 45;
-    if (hasAccount()) load(() => { sessionCheck(); if (worldId === 'base' && W && !W.interior && VIL.on && !guestVisit()) rebuildIfChanged(); });
+    if (hasAccount()) load(() => {
+      sessionCheck();
+      if (worldId !== 'base' || !W || W.interior || guestVisit()) return;
+      /* 2.240 : page rechargée (mise à jour du jeu) : la Base s'est construite avant que le village soit chargé ; on reconstruit l'île du village */
+      const want = inVil() && !(typeof MP !== 'undefined' && MP.visit);
+      if (want !== VIL.on) { lastSig = ''; rebuildIfChanged(); } else if (VIL.on) rebuildIfChanged();
+    });
     guestCheck();
   });
   /* 2.239 : visiteur revenu dans le jeu (page rechargée) : on retrouve l'île du village, ou sa Base si l'autorisation a expiré */

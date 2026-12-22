@@ -40,7 +40,17 @@
     + 'body.calm90:not(.touch) #menuBtns{display:none;position:absolute;right:0;top:50px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px;box-shadow:0 4px 0 var(--ink);z-index:40}'
     + 'body.calm90:not(.touch).menuOpen #menuBtns{display:flex}'
     + 'body.calm90:not(.touch) #quickBtns{display:none}body.calm90:not(.touch) #topBar{display:flex!important;justify-content:flex-end}'
-    + 'body.simple134 #chat,body.simple134 #bChat,body.simple134 #bChatVis,body.simple134 #chatChips,body.simple134 #confortWheel,body.simple134 #b088Hud,body.simple134 #quests,body.simple134 #clock,body.simple134 #log{display:none!important}'
+    + 'body.simple134 #quickBtns{display:none!important}body.simple134 #chat,body.simple134 #bChat,body.simple134 #bChatVis,body.simple134 #chatChips,body.simple134 #confortWheel,body.simple134 #b088Hud,body.simple134 #quests,body.simple134 #clock,body.simple134 #log{display:none!important}'
+    /* 2.240.1 : écran simple : fiche du joueur réduite (seulement les nombres), auto-clic à droite, menu en grille sur ordinateur */
+    + 'body.simple134 #stats>.row,body.simple134 #stats>.bar,body.simple134 #stats>.chips{display:none!important}'
+    + 'body.simple134 #stats{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;padding:6px 10px!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center;gap:8px}'
+    + 'body.simple134 #stats #bWeap{position:static!important;flex:0 0 auto}'
+    + '#st134{display:none;font-weight:800;font-size:14px;line-height:1.35;color:#1d2340}body.simple134 #st134{display:flex;flex-wrap:wrap;gap:2px 10px;max-width:min(330px,52vw)}#st134 span{white-space:nowrap}'
+    + 'body.phone.simple134 #st134{font-size:12px;max-width:min(240px,46vw)}'
+    + 'body.simple134:not(.touch) #b105chip{left:auto!important;right:12px!important;transform:none!important;bottom:auto!important;top:calc(230px + env(safe-area-inset-top))!important}'
+    + 'body.simple134:not(.touch).menuOpen #menuBtns{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(560px,70vw);max-height:calc(100vh - 80px);overflow-y:auto;align-items:stretch}'
+    + 'body.simple134:not(.touch) #menuBtns>*{width:100%!important;margin:0!important;justify-content:center;text-align:center;white-space:normal}'
+    + 'body.simple134:not(.touch) #menuBtns>div{display:contents!important}body.simple134:not(.touch) #menuBtns .mgrp>b{display:none!important}'
     + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
     + '#tip92 b{color:#7a4cff}'
     + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';
@@ -55,7 +65,22 @@
   const simpleOn = () => document.body.classList.contains('simple134');
   const toast0 = window.toast;
   window.toast = function () { if (simpleOn() && performance.now() - lastIn > 2000) return; return toast0.apply(this, arguments); };
-  const simpleApply = v => { document.body.classList.toggle('simple134', !!v); calmApply(+get('calm', 0)); };
+  /* les bulles du tchat au-dessus des autres joueurs non plus */
+  if (typeof mpBubble === 'function') { const mb0 = mpBubble; mpBubble = function () { if (simpleOn()) return; return mb0.apply(this, arguments); }; }
+  const simpleApply = v => { document.body.classList.toggle('simple134', !!v); calmApply(+get('calm', 0)); stUpd(); };
+  /* la fiche réduite : niveau, vie, mana, expérience, argent et force, en chiffres */
+  const txt = id => { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; };
+  let stLast = '';
+  function stUpd() {
+    if (!simpleOn() || !S) return;
+    const st = document.getElementById('stats'); if (!st) return;
+    let el = document.getElementById('st134');
+    if (!el) { el = document.createElement('div'); el.id = 'st134'; st.insertBefore(el, st.firstChild); }
+    const lv = (txt('plvl').match(/\d+/) || [S.lvl || 1])[0];
+    const h = `<span>⭐ ${__t('Nv')} ${esc(lv)}</span><span>❤️ ${esc(txt('hpTxt'))}</span><span>🔷 ${esc(txt('mpTxt'))}</span><span>✨ ${esc(txt('xpTxt').replace(/\s*XP$/, ''))} XP</span><span>💰 ${esc(txt('gold'))} $</span><span>💪 ${esc(txt('power'))}</span>`;
+    if (h !== stLast) { stLast = h; el.innerHTML = h; }
+  }
+  setInterval(stUpd, 400);
   CMDS['/simple'] = rest => {
     const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !simpleOn();
     save('simple', v ? 1 : 0); simpleApply(v); inp();
@@ -151,7 +176,7 @@
       + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
       + `<button class="btn ${simple ? 'green' : 'alt'}" data-act="cmd" data-cmd="/simple" aria-pressed="${simple}">🧹 ${__t('Écran simple')} : ${simple ? __t('oui') : __t('non')}</button>`
       + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
-      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements). Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements), et ta fiche ne montre plus que les nombres. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
       + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
   };
   const rp0 = window.renderPanel;

@@ -68,7 +68,8 @@
     const mb = document.getElementById('bMenu'), menuOn = !!(mb && mb.getAttribute('aria-expanded') === 'true') || document.body.classList.contains('menuOpen');
     const vis0 = menuOn ? 'hidden' : ''; if (el.style.visibility !== vis0) el.style.visibility = vis0;
     /* 2.227 : téléphone et tablette : juste sous l’heure du jeu (aligné sur son bord droit) */
-    const ck = IS_TOUCH && document.getElementById('clock'), cr = ck ? ck.getBoundingClientRect() : null;
+    /* 2.240.1 : l'heure cachée (écran calme ou simple) : sous la mini-carte */
+    const ck0 = IS_TOUCH && document.getElementById('clock'), ck = ck0 && ck0.getBoundingClientRect().height ? ck0 : IS_TOUCH && document.getElementById('mini'), cr = ck ? ck.getBoundingClientRect() : null;
     if (cr && cr.height) {
       if (el.parentNode !== document.body) document.body.appendChild(el);
       /* un bouton rond déjà posé sous l’heure (roue des emotes…) : l’auto-clic se met juste à sa gauche */
