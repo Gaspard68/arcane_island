@@ -31,6 +31,8 @@
 
   /* ---------- la session en cours (pour le résumé de fin) ---------- */
   const SES = {t0: 0, chests: 0, surp: 0, near: 0};
+  /* annonce importante : elle s'affiche même avec l'écran simple (qui cache les annonces automatiques) */
+  const big = (txt, col) => { try { if (typeof window.inp134 === 'function') window.inp134(); } catch (e) { void e; } toast(txt, col); };
 
   /* ---------- 2. coffres de session ---------- */
   const uniNow = () => (W && PET_UNI[W.uni] ? W.uni : 'origine');
@@ -97,7 +99,7 @@
     }};
     interactables.push(it);
     SP.o = {kind: 'chest', g, L, it, fn, until: performance.now() + 180000, left: '✨ Le coffre doré a disparu… Le prochain moment surprise viendra plus tard.'};
-    toast('✨ Moment surprise : un coffre doré est apparu près de toi ! (3 minutes pour l’ouvrir)', '#ffd84a'); sfx('magic', 0.4);
+    big('✨ Moment surprise : un coffre doré est apparu près de toi ! (3 minutes pour l’ouvrir)', '#ffd84a'); sfx('magic', 0.4);
     return true;
   }
   function shinyMonster() {
@@ -109,7 +111,7 @@
     const glow = glowSprite(0xffd84a, (e.def.size || 1) * 3.2); glow.position.y = (e.def.h || 1.5) * 0.5; e.g.add(glow);
     const fn = t => { glow.material.opacity = 0.5 + Math.sin(t * 5) * 0.35; }; animated.push(fn);
     SP.o = {kind: 'shiny', e, glow, fn, until: performance.now() + 180000, left: `✨ Le ${e.def.name} brillant s’est enfui…`};
-    toast(`✨ Moment surprise : un ${e.def.name} brillant est près de toi ! Bats-le vite (3 minutes) pour un gros butin`, '#ffd84a'); sfx('magic', 0.4);
+    big(`✨ Moment surprise : un ${e.def.name} brillant est près de toi ! Bats-le vite (3 minutes) pour un gros butin`, '#ffd84a'); sfx('magic', 0.4);
     return true;
   }
   HOOK.kill.push(e => {
@@ -134,7 +136,7 @@
     const it = {pos: new THREE.Vector3(x, 0, z), r: 3, label: 'Parler au marchand ambulant', action: () => openPanel('att135m')};
     interactables.push(it);
     SP.o = {kind: 'merchant', g: h.g, L, it, until: performance.now() + 180000, sold: {}, left: '🧳 Le marchand ambulant est reparti.'};
-    toast('🧳 Moment surprise : un marchand ambulant s’arrête près de toi pendant 3 minutes, avec des objets rares !', '#ffd84a'); sfx('magic', 0.4);
+    big('🧳 Moment surprise : un marchand ambulant s’arrête près de toi pendant 3 minutes, avec des objets rares !', '#ffd84a'); sfx('magic', 0.4);
     return true;
   }
   PANELS.att135m = {
@@ -209,13 +211,15 @@
 
   /* ---------- la petite carte ---------- */
   const css = document.createElement('style');
-  css.textContent = '#att135{position:fixed;left:12px;z-index:18;width:min(230px,46vw);background:#fffdf4;border:3px solid #1d2340;border-radius:14px;box-shadow:0 3px 0 #1d2340;padding:6px 9px;font:700 12px system-ui,sans-serif;color:#1d2340;cursor:pointer;display:none}'
+  css.textContent = 'body:not(.menuOpen) #att135.m135{display:none!important}#att135.m135{position:static!important;grid-column:1/-1;width:auto!important;max-width:none!important;margin:0 0 6px;transform:none!important;translate:none!important}' + '#att135{position:fixed;left:12px;z-index:18;width:min(230px,46vw);background:#fffdf4;border:3px solid #1d2340;border-radius:14px;box-shadow:0 3px 0 #1d2340;padding:6px 9px;font:700 12px system-ui,sans-serif;color:#1d2340;cursor:pointer;display:none}'
     + '#att135 .b{height:7px;border-radius:5px;background:#e4e6ee;overflow:hidden;margin:3px 0}#att135 .b i{display:block;height:100%;background:#7ee081}'
     + '#att135 .r{display:flex;justify-content:space-between;gap:6px;align-items:center}#att135 .c{background:#ffd84a;border:2px solid #1d2340;border-radius:999px;padding:1px 8px;font-size:12px}'
     + '#att135.in{position:static!important;width:auto!important;grid-column:1 / -1;margin-top:5px;box-shadow:none;border-width:2px;padding:4px 7px}'
     + 'body.phone #att135{font-size:11px;padding:4px 7px;width:min(200px,44vw)}body.att135off #att135,body.chatting #att135{display:none!important}';
   document.head.appendChild(css);
   let el = null, sig = '';
+  /* le jeu peut être en pause quand le menu est ouvert (téléphone) : la carte se met à jour quand même */
+  setInterval(() => { try { card(); } catch (e) { void e; } }, 500);
   function card(force) {
     if (!S || !running) { if (el) el.style.display = 'none'; return; }
     const a = A();
@@ -228,18 +232,13 @@
     const nx = a.got + a.ready >= CHEST_MAX ? '' : `🎁 ${mmss(CHEST_S - a.play)}`;
     const h = (g ? `<div class="r"><span>🎯 ${esc(g.n)}</span><span>${fmt(g.p)}/${fmt(g.c)}</span></div><div class="b"><i style="width:${Math.round(g.r * 100)}%"></i></div>` : '')
       + `<div class="r"><span>${a.ready > 0 ? `<span class="c" data-c135="1">🎁 Ouvrir (${a.ready})</span>` : nx ? `<small>Coffre de session dans ${nx.slice(3)}</small>` : '<small>🎁 6/6 coffres aujourd’hui</small>'}</span>${FR ? `<small>👥 +${FR >= 3 ? 10 : 5} %</small>` : ''}</div>`;
-    if (h !== sig || force) { sig = h; el.innerHTML = h; }
-    /* sous la fiche du joueur (et sous le bouton Monture sur ordinateur) */
-    const rr = id => { const e = document.getElementById(id); if (!e || !e.getClientRects().length || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return r.height ? r : null; };
-    /* téléphone et tablette : dans la fiche du joueur (le tchat se place dessous) ; écran simple ou ordinateur : juste sous la fiche */
-    const stEl = document.getElementById('stats'), inside = document.body.classList.contains('touch') && !document.body.classList.contains('simple134') && stEl;
-    if (inside) { if (el.parentNode !== stEl) { stEl.appendChild(el); el.classList.add('in'); el.style.top = ''; el.style.left = ''; } const want = a.show ? 'block' : 'none'; if (el.style.display !== want) el.style.display = want; return; }
-    if (el.parentNode !== document.body) { document.body.appendChild(el); el.classList.remove('in'); }
-    const st = rr('stats'), mb = document.body.classList.contains('touch') ? null : rr('mountBtns');
-    const top = Math.max(st ? st.bottom : 0, mb ? mb.bottom : 0) + 6;
-    const want = (panelOpen ? 'none' : 'block'); if (el.style.display !== want) el.style.display = want;
-    const t = Math.round(top) + 'px'; if (el.style.top !== t) el.style.top = t;
-    const l = (st ? Math.round(st.left) : 12) + 'px'; if (el.style.left !== l) el.style.left = l;
+    const simple = document.body.classList.contains('simple134');
+    const h2 = simple ? (a.ready > 0 ? `<div class="r"><span class="c" data-c135="1">🎁 Ouvrir (${a.ready})</span></div>` : '') : h;
+    if (h2 !== sig || force) { sig = h2; el.innerHTML = h2; }
+    /* la carte vit dans le menu : elle ne passe plus devant la roue des émotes ni les autres boutons */
+    const mb = document.getElementById('menuBtns'), open = document.body.classList.contains('menuOpen') && mb;
+    if (open && el.parentNode !== mb) { mb.insertBefore(el, mb.firstChild); el.classList.add('in', 'm135'); el.style.top = ''; el.style.left = ''; }
+    const want = open && a.show && h2 ? 'block' : 'none'; if (el.style.display !== want) el.style.display = want;
   }
 
   /* ---------- le panneau ---------- */
@@ -293,7 +292,7 @@
     tAcc += dt; if (tAcc < 1) return; const s = tAcc; tAcc = 0;
     const a = A();
     if (active()) {
-      if (a.got + a.ready < CHEST_MAX) { a.play += s; if (a.play >= CHEST_S) { a.play = 0; a.ready++; toast('🎁 Coffre de session prêt ! Touche la carte « objectif » ou tape /coffre pour l’ouvrir', '#ffd84a'); sfx('chest', 0.25); } }
+      if (a.got + a.ready < CHEST_MAX) { a.play += s; if (a.play >= CHEST_S) { a.play = 0; a.ready++; big('🎁 Coffre de session prêt ! Ouvre le menu et touche la carte objectif, ou tape /coffre', '#ffd84a'); sfx('chest', 0.25); } }
       if (outdoors() && !SP.o) { a.surp += s; if (a.surp >= SURP_S && surprise()) a.surp = 0; else if (a.surp >= SURP_S) a.surp = SURP_S - 20; }
     }
     if (SP.o && performance.now() > SP.o.until) clearSurprise(false);
@@ -322,7 +321,7 @@
   });
 
   /* ---------- aide, tuto, commandes ---------- */
-  HELP_EXTRA.push(`<div class="item"><b>🎯 Objectifs, coffres et surprises (/objectifs)</b><small>La carte sous ta fiche montre ce qu’il y a de plus proche à finir : touche-la pour y aller. Un coffre de session toutes les 15 minutes de jeu (6 par jour, de plus en plus beaux). Toutes les 15 minutes dehors, un moment surprise : coffre doré, monstre brillant ou marchand ambulant. +5 % d’XP et d’argent avec un ami près de toi, +10 % avec 3 amis.</small></div>`);
+  HELP_EXTRA.push(`<div class="item"><b>🎯 Objectifs, coffres et surprises (/objectifs)</b><small>La carte en haut du menu montre ce qu’il y a de plus proche à finir : touche-la pour y aller. Un coffre de session toutes les 15 minutes de jeu (6 par jour, de plus en plus beaux). Toutes les 15 minutes dehors, un moment surprise : coffre doré, monstre brillant ou marchand ambulant. +5 % d’XP et d’argent avec un ami près de toi, +10 % avec 3 amis.</small></div>`);
   AIDE_EXTRA.push('🎯 /objectifs : le prochain objectif, les coffres de session et les moments surprise · /coffre : ouvrir un coffre de session');
   ACT_INFO['/objectifs'] = ['jeux', '🎯 Objectifs et coffres', 'Le plus proche à finir, les coffres de session (toutes les 15 minutes de jeu) et les moments surprise.'];
   CMD_EXTRA.push(['Objectifs, coffres de session et surprises', '/objectifs', false], ['Ouvrir un coffre de session', '/coffre', false]);

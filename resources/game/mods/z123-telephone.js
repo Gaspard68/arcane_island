@@ -16,8 +16,15 @@
     ['stats', __t('Fiche du joueur')], ['mini', __t('Mini-carte')], ['topr', __t('Menu')], ['hotbar', __t('Barre des armes')],
     ['mountBtns', __t('Monture et vol')], ['bChat', __t('Tchat')], ['confortWheel', __t('Émotions')], ['bCharge', __t('Coup chargé')],
     ['joyzone', __t('Zone du joystick')], ['bAtk', __t('Attaque')], ['bAct', __t('Action')], ['bMount', __t('Monture')], ['bPot', __t('Potion')],
-    ['bJump', __t('Saut')], ['bRoll', __t('Roulade')], ['bPar', __t('Parade')], ['bUp', '▲'], ['bDown', '▼'], ['bFly', __t('Voler')], ['bSp', __t('Spécial')], ['bSsj', __t('Transformation')], ['bMineTp', 'TP']
+    ['bJump', __t('Saut')], ['bRoll', __t('Roulade')], ['bPar', __t('Parade')], ['bUp', '▲'], ['bDown', '▼'], ['bFly', __t('Voler')], ['bSp', __t('Spécial')], ['bSsj', __t('Transformation')], ['bMineTp', 'TP'],
+    /* 2.241.1 : tout ce qui peut s'afficher se déplace aussi (même ce qui n'est pas à l'écran en ce moment : on le place d'avance) */
+    ['b105chip', __t('Auto-clic'), null, 'g'], ['clock', __t('Heure et météo'), null, 'g'], ['quests', __t('Quêtes spéciales'), 'pc', 'g'], ['chat', __t('Tchat et messages'), null, 'g'],
+    ['toast', __t('Annonces'), 'pc', 'g'], ['tstack', __t('Annonces'), 'touch', 'g'], ['banner', __t('Nom de l’île'), 'pc', 'g'], ['wname', __t('Nom de l’arme'), 'pc', 'g'],
+    ['b086Hud', __t('Faible gravité'), null, 'g'], ['b088Hud', __t('Brouillard (chaud / froid)'), null, 'g'], ['b018_hud', __t('Boussole'), null, 'g'], ['tip92', __t('Astuces'), null, 'g'],
+    ['ev126Hud', __t('Fête des îles'), null, 'g'], ['aventureHud', __t('Aventure'), null, 'g'], ['combat2Hud', __t('Combat'), null, 'g'], ['combat3Hud', __t('Combat (défi)'), null, 'g'], ['defenseHud', __t('Défense'), null, 'g'],
+    ['compa2ObHud', __t('Objectif des compagnons'), null, 'g'], ['mj_regHud', __t('Mini-jeu'), null, 'g']
   ];
+  const pieceOk = p => !p[2] || (p[2] === 'touch') === document.body.classList.contains('touch');
   const layKey = () => (document.body.classList.contains('touch') ? (innerWidth >= innerHeight ? 'TH' : 'TV') : 'PC');
   const LAY = () => { if (!S) return {}; if (!S.lay95 || typeof S.lay95 !== 'object' || Array.isArray(S.lay95)) S.lay95 = {}; return S.lay95; };
   let EDIT = null; /* {draft, key, before} pendant la fenêtre d’essai */
@@ -52,7 +59,7 @@
   }
   function otherRects(id) {
     const me = $id(id), out = [];
-    for (const [oid] of PIECES.concat(EXTRA_OBST.map(x => [x]))) {
+    for (const [oid] of PIECES.filter(pieceOk).concat(EXTRA_OBST.map(x => [x]))) {
       if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
@@ -102,6 +109,7 @@
     + '.lay95h{position:fixed;z-index:61;border:3px dashed #ffd84a;border-radius:12px;background:rgba(255,216,74,.18);cursor:grab;touch-action:none;box-sizing:border-box}'
     + '.lay95h span{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);background:#1d2340;color:#ffd84a;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px;white-space:nowrap;pointer-events:none}'
     + '.lay95h.in span{top:2px;transform:translateX(-50%)}'
+    + '.lay95h.ghost{border-color:#9fdcff;background:rgba(159,220,255,.22)}.lay95h.ghost span{color:#9fdcff}'
     + '.lay95h.drag{cursor:grabbing;background:rgba(255,216,74,.38);border-style:solid}'
     + '#lay95ask{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:63;background:#fff;border:3px solid #1d2340;border-radius:16px;padding:14px;box-shadow:0 5px 0 #1d2340;display:flex;flex-direction:column;gap:8px;width:min(340px,90vw);text-align:center}'
     + '#off100{position:fixed;inset:0;z-index:70;background:#1d2340;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;overflow:hidden}'
@@ -118,7 +126,7 @@
     const before = JSON.parse(JSON.stringify(LAY()));
     EDIT = {draft: JSON.parse(JSON.stringify(before)), before, changed: false};
     ov = document.createElement('div'); ov.id = 'lay95';
-    ov.innerHTML = `<div id="lay95bar"><b>📐 ${__t('Fais glisser les boutons')}</b><button class="btn alt" id="lay95reset">↺ ${__t('Affichage de base')}</button><button class="btn alt" id="lay95resetAll">↺ ${__t('Tout (tous les écrans)')}</button><button class="btn" id="lay95close">${__t('Fermer')}</button></div>`;
+    ov.innerHTML = `<div id="lay95bar"><b>📐 ${__t('Fais glisser les boutons')}</b><small style="flex-basis:100%;text-align:center;color:#3a6ea5">${__t('En bleu : ce qui n’est pas à l’écran en ce moment (auto-clic, annonces, étiquettes…). Place-le d’avance.')}</small><button class="btn alt" id="lay95reset">↺ ${__t('Affichage de base')}</button><button class="btn alt" id="lay95resetAll">↺ ${__t('Tout (tous les écrans)')}</button><button class="btn" id="lay95close">${__t('Fermer')}</button></div>`;
     document.body.appendChild(ov);
     $id('lay95reset').onclick = () => { EDIT.draft[layKey()] = {}; EDIT.changed = true; applyLay(); setTimeout(drawHandles, 30); toast(__t('↺ Affichage de base (pas encore enregistré)'), '#c9bfff'); };
     $id('lay95resetAll').onclick = () => { EDIT.draft = {}; EDIT.changed = true; applyLay(); setTimeout(drawHandles, 30); toast(__t('↺ Tous les boutons à leur place de base, sur tous les écrans (pas encore enregistré)'), '#c9bfff'); };
@@ -128,11 +136,22 @@
   function drawHandles() {
     handles.forEach(h => h.remove()); handles = [];
     if (!ov) return;
-    for (const [id, name] of PIECES) {
-      const el = $id(id); if (!vis(el)) continue;
-      const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
+    let gi = 0; const L = curLayout();
+    for (const pc of PIECES) {
+      if (!pieceOk(pc)) continue;
+      const [id, name] = pc, el = $id(id), r = vis(el) ? el.getBoundingClientRect() : null;
+      if (!r || r.width < 4 || r.height < 4) { /* pas à l'écran en ce moment : une étiquette à déplacer quand même */
+        if (!pc[3]) continue;
+        const gw = 130, gh = 30, cols = Math.max(1, Math.floor((innerWidth - 20) / (gw + 8))), k = gi++;
+        const pos = L[id], cx = pos ? pos.x * innerWidth : 10 + (k % cols) * (gw + 8) + gw / 2, cy = pos ? pos.y * innerHeight : innerHeight * 0.58 + Math.floor(k / cols) * (gh + 22);
+        const h = document.createElement('div'); h.className = 'lay95h ghost in'; h.dataset.id = id; h.dataset.ghost = '1';
+        Object.assign(h.style, {left: (cx - gw / 2) + 'px', top: (cy - gh / 2) + 'px', width: gw + 'px', height: gh + 'px'});
+        h.innerHTML = `<span>${esc(name)}</span>`; h.title = __t('Pas à l’écran en ce moment : il viendra à cette place');
+        h.addEventListener('pointerdown', e => startDrag(e, h, id));
+        ov.appendChild(h); handles.push(h); continue;
+      }
       const h = document.createElement('div'); h.className = 'lay95h'; h.dataset.id = id;
-      Object.assign(h.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
+      Object.assign(h.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: Math.min(r.height, id === 'toast' || id === 'tstack' ? 70 : 9999) + 'px'});
       h.innerHTML = `<span>${esc(name)}</span>`; if (r.top < 22) h.classList.add('in');
       h.addEventListener('pointerdown', e => startDrag(e, h, id));
       ov.appendChild(h); handles.push(h);
@@ -145,6 +164,7 @@
       const k = layKey(); EDIT.draft[k] = EDIT.draft[k] || {};
       const pos = {x: +((ev.clientX - ox) / innerWidth).toFixed(4), y: +((ev.clientY - oy) / innerHeight).toFixed(4)};
       EDIT.draft[k][id] = pos; EDIT.changed = true;
+      if (h.dataset.ghost) { h.style.left = (pos.x * innerWidth - h.offsetWidth / 2) + 'px'; h.style.top = (pos.y * innerHeight - h.offsetHeight / 2) + 'px'; return; }
       placeOne(id, pos);
       const r = $id(id).getBoundingClientRect(); h.style.left = r.left + 'px'; h.style.top = r.top + 'px';
     };
