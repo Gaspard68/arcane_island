@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.240.1](https://github.com/Gaspard68/arcane_island/compare/v2.240.0...v2.240.1) (2026-12-22)
+
+### Corrections
+
+* écran simple plus complet (fiche réduite aux nombres, tchat et boutons cachés, menu en grille sur ordinateur) et, au village, tout le monde voit les mêmes PNJ au même endroit ([4e092e8](https://github.com/Gaspard68/arcane_island/commit/4e092e8a77616139c01aeb9d02c54c4d625b07d2))
+
+### Technique
+
+* traduction anglaise de la note de version ([3555aa5](https://github.com/Gaspard68/arcane_island/commit/3555aa5d20b5ebc1ee66da34cb80cdcd49922210))
+* traduction anglaise de la note de version ([a935958](https://github.com/Gaspard68/arcane_island/commit/a9359580a0958f4e00bbce6459d3c91302a12808))
+
 ## [2.240.0](https://github.com/Gaspard68/arcane_island/compare/v2.239.1...v2.240.0) (2026-12-22)
 
 ### Nouveautés
