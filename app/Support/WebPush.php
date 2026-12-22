@@ -23,14 +23,28 @@ class WebPush
         return self::keys()['public'];
     }
 
+    /** L'adresse est bien celle d'un service de notifications (Google, Mozilla, Apple, Microsoft) : le serveur n'appelle jamais une autre adresse donnée par un joueur. */
+    public static function trusted(string $endpoint): bool
+    {
+        $p = parse_url($endpoint);
+
+        return ($p['scheme'] ?? '') === 'https' && ! isset($p['port']) && ! isset($p['user'])
+            && preg_match('/^([a-z0-9-]+\.)*(googleapis\.com|google\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/D', strtolower($p['host'] ?? '')) === 1;
+    }
+
     /** Envoie un signal à tous les appareils abonnés du joueur. Retourne le nombre d'envois réussis. */
     public static function send(User $u): int
     {
         $ok = 0;
         self::$errors = [];
         foreach (DB::table('push_subscriptions')->where('user_id', $u->id)->get() as $s) {
+            if (! self::trusted($s->endpoint)) {
+                DB::table('push_subscriptions')->where('id', $s->id)->delete();
+
+                continue;
+            }
             try {
-                $r = Http::timeout(5)->withHeaders([
+                $r = Http::timeout(5)->withoutRedirecting()->withHeaders([
                     'TTL' => '86400', 'Urgency' => 'high',
                     'Authorization' => 'vapid t='.self::jwt($s->endpoint).', k='.self::publicKey(),
                 ])->withBody('', 'application/octet-stream')->post($s->endpoint);

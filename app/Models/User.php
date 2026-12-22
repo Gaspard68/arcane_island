@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['pseudo', 'name', 'email', 'password'])]
@@ -68,6 +69,18 @@ class User extends Authenticatable
 
         // pseudo exact (majuscules comprises) : un compte « gaspard » n'est pas admin à la place de « Gaspard »
         return in_array($this->pseudo, config('services.game.admins', []), true);
+    }
+
+    /** Ce compte est ouvert par un roi à la place du joueur (/login) : il peut jouer, mais pas prendre le compte. */
+    public function playedByAdmin(): bool
+    {
+        return str_starts_with((string) ($this->currentAccessToken()->name ?? ''), 'admin:');
+    }
+
+    /** Ferme les comptes de joueurs que ce roi avait ouverts : quand il perd ses pouvoirs, change de pseudo ou s'en va. */
+    public function dropAdminTokens(): void
+    {
+        DB::table('personal_access_tokens')->where('name', 'admin:'.$this->pseudo)->delete();
     }
 
     /** Banni en ce moment ? */

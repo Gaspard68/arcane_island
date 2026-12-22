@@ -32,7 +32,8 @@ class AdminTest extends TestCase
     {
         $g = $this->player('Gaspard');
         $this->as($g)->getJson('/api/me')->assertJsonPath('admin', true);
-        $faux = $this->player('gaspard');
+        $this->postJson('/api/register', ['pseudo' => 'gaspard', 'password' => 'secret1'])->assertStatus(422); // plus personne ne peut prendre ce pseudo
+        $faux = User::create(['pseudo' => 'gaspard', 'name' => 'gaspard', 'password' => 'secret1'])->createToken('jeu')->plainTextToken; // un compte d'avant
         $this->as($faux)->getJson('/api/me')->assertJsonPath('admin', false);
         $this->as($faux)->getJson('/api/admin/user/Gaspard')->assertStatus(403);
     }
@@ -592,8 +593,8 @@ class AdminTest extends TestCase
     public function test_un_admin_de_la_config_reste_admin(): void
     {
         config(['services.game.admins' => ['Gaspard', 'Carl']]);
-        $g = $this->player('Gaspard');
         $this->player('Carl');
+        $g = $this->player('Gaspard');
         $this->as($g)->postJson('/api/admin/user/Carl/admin', ['admin' => false])->assertStatus(422)
             ->assertJsonPath('message', 'Carl reste admin : il est dans la liste ADMIN_PSEUDOS du serveur.');
         $this->as($g)->getJson('/api/admin/user/Carl')->assertJsonPath('user.admin', true)->assertJsonPath('user.admin_config', true);

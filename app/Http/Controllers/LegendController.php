@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\SaveRead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ class LegendController extends Controller
                                 $look[$k] = $s['look'][$k];
                             }
                         }
-                        $rows[] = ['pseudo' => $r->pseudo, 'level' => (int) ($s['level'] ?? 1), 'power' => (float) ($s['power'] ?? 0), 'xp' => (float) ($s['xp'] ?? 0), 'look' => (object) $look];
+                        $rows[] = ['pseudo' => $r->pseudo, 'level' => (int) ($s['level'] ?? 1), 'power' => SaveRead::num($s['power'] ?? 0), 'xp' => SaveRead::num($s['xp'] ?? 0), 'look' => (object) $look];
                     }
                 });
             usort($rows, fn ($a, $b) => [$b['level'], $b['power'], $b['xp']] <=> [$a['level'], $a['power'], $a['xp']]);

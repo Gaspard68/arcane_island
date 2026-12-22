@@ -536,7 +536,7 @@ class MultiplayerController extends Controller
     public function sync(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'world' => ['required', 'string', 'max:60'],
+            'world' => ['required', 'string', 'max:60', 'not_regex:/[<>"\'&\s]/'], // montré aux amis et aux admins
             'state' => ['nullable', 'array'],
             'chat_since' => ['nullable', 'integer', 'min:0'],
             'boss_hit' => ['nullable', 'numeric', 'min:0', 'max:100'],

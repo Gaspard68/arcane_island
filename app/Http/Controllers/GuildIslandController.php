@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +62,7 @@ class GuildIslandController extends Controller
         return response()->json($m ? $this->view($m) : ['island' => null, 'catalog' => self::CATALOG]);
     }
 
-    /** Poser une décoration sur un emplacement libre : le jeu retire son prix de l'argent du joueur. */
+    /** Poser une décoration sur un emplacement libre : le serveur retire son prix de la partie du joueur. */
     public function place(Request $request): JsonResponse
     {
         $data = $request->validate(['slot' => ['required', 'integer', 'min:0', 'max:'.(self::SLOTS - 1)], 'deco' => ['required', 'string', 'in:'.implode(',', array_keys(self::CATALOG))]]);
@@ -69,7 +70,7 @@ class GuildIslandController extends Controller
         if (! $m) {
             return response()->json(['message' => 'Tu n’es dans aucune guilde'], 404);
         }
-        $ok = DB::transaction(function () use ($m, $data, $request) {
+        $led = DB::transaction(function () use ($m, $data, $request) {
             DB::table('guild_islands')->insertOrIgnore(['guild_id' => $m->guild_id, 'layout' => '{}', 'created_at' => now(), 'updated_at' => now()]);
             DB::table('guild_islands')->where('guild_id', $m->guild_id)->lockForUpdate()->first();
             $layout = $this->layout((int) $m->guild_id);
@@ -79,13 +80,13 @@ class GuildIslandController extends Controller
             $layout[(string) $data['slot']] = ['d' => $data['deco'], 'by' => $request->user()->pseudo];
             $this->store((int) $m->guild_id, $layout);
 
-            return true;
+            return Wallet::pay($request->user(), self::CATALOG[$data['deco']]);
         });
-        if (! $ok) {
+        if (! $led) {
             return response()->json(['message' => 'Cet emplacement est déjà pris'] + $this->view($m), 409);
         }
 
-        return response()->json(['price' => self::CATALOG[$data['deco']]] + $this->view($m));
+        return response()->json(['price' => self::CATALOG[$data['deco']], 'led' => $led] + $this->view($m));
     }
 
     /** Enlever une décoration : celui qui l'a posée ou le chef (sans remboursement). */

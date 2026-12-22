@@ -24,7 +24,10 @@ class Perms
     /** Clé d'objet sans la variante dorée ni le détail après « * » (ex. fish:saumon*3 → fish:saumon). */
     public static function itemId(string $kind, string $key): string
     {
-        return $kind.':'.preg_replace('/_dore$/', '', preg_replace('/_nuit$/', '', explode('*', $key)[0])); // 2.203 : aussi les animaux nocturnes
+        // un animal : même ordre que SaveItems::mountKey (doré, nocturne, ombre, pouvoirs, apparence)
+        $variant = $kind === 'mount' ? '/(_dore)?(_nuit)?(_ombre)?(_pw[d0-3]{4})?(_lk[0-9a-z]{3,35})?$/' : '/(_dore)?(_nuit)?$/';
+
+        return $kind.':'.preg_replace($variant, '', explode('*', $key)[0]);
     }
 
     /** @return array<string, list<string>> */

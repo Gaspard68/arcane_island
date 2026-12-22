@@ -48,7 +48,7 @@ class Wallet
         }
         foreach (['gold' => [$gold, 'Tu n’as pas assez d’argent.'], 'power' => [$power, 'Tu n’as pas assez de force.']] as $k => [$n, $message]) {
             if ($n > 0) {
-                $has = is_numeric($s->$k ?? null) ? $s->$k + 0 : 0;
+                $has = is_numeric($s->$k ?? null) && is_finite((float) $s->$k) ? $s->$k + 0 : 0;
                 if ($has < $n) {
                     $no($message);
                 }
@@ -62,7 +62,11 @@ class Wallet
         }
         $led = (int) $row->led + 1;
         $s->_led = $led;
-        DB::table('game_saves')->where('id', $row->id)->update(['data' => json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION), 'led' => $led, 'updated_at' => now()]);
+        $json = json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        if ($json === false) { // un nombre infini dans la partie : on ne l'écrase jamais avec du vide
+            $no('Ta partie contient un nombre impossible : ce paiement est annulé.');
+        }
+        DB::table('game_saves')->where('id', $row->id)->update(['data' => $json, 'led' => $led, 'updated_at' => now()]);
 
         return $led;
     }

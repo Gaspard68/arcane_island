@@ -189,7 +189,10 @@ class TournamentController extends Controller
         if (! $b || ! $b['claimable']) {
             return response()->json(['message' => 'Pas de prix à récupérer'] + $v, 409);
         }
-        DB::table('tournament_players')->where('tournament_id', $t->id)->where('user_id', $me->id)->update(['claimed' => true, 'updated_at' => now()]);
+        // « claimed = false » dans la même requête : deux clics en même temps ne donnent pas deux prix
+        if (! DB::table('tournament_players')->where('tournament_id', $t->id)->where('user_id', $me->id)->where('claimed', false)->update(['claimed' => true, 'updated_at' => now()])) {
+            return response()->json(['message' => 'Pas de prix à récupérer'] + $v, 409);
+        }
         $win = $b['place'] === 'champion';
 
         return response()->json(['gold' => $win ? self::GOLD_WIN : self::GOLD_FINAL, 'title' => $win] + $this->view($t, (int) $me->id));

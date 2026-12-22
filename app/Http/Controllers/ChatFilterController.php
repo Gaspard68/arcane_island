@@ -52,7 +52,7 @@ class ChatFilterController extends Controller
             return response()->json(['message' => ($where === 'lettre' ? 'Lettre bloquée' : 'Message bloqué').' : il contient un mot interdit (« '.$hit->word.' »). Tu es admin : pas de ban.', 'blocked' => true], 422);
         }
         $u->banned_until = $hit->seconds === null ? now()->setDate(9999, 12, 31) : now()->addSeconds((int) $hit->seconds);
-        $u->ban_reason = 'Mot interdit '.($where === 'lettre' ? 'dans une lettre' : 'dans le tchat').' : « '.$hit->word.' »'; // 2.201 : aussi le courrier
+        $u->ban_reason = 'Mot interdit '.($where === 'lettre' ? 'dans une lettre' : ($where === 'village' ? 'dans le tchat du village' : 'dans le tchat')).' : « '.$hit->word.' »'; // 2.201 : aussi le courrier
         $u->banned_by = $where === 'lettre' ? 'Filtre du courrier' : 'Filtre du tchat';
         $u->save();
         $msg = GameAccountController::banMessage($u);

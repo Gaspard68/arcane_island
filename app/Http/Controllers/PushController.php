@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 /** 2.221 : abonnement d'un appareil aux vraies notifications (Web Push) et notification à afficher quand le signal arrive. */
 class PushController extends Controller
 {
+    public const MAX_DEVICES = 10;
+
     public function key(): JsonResponse
     {
         return response()->json(['key' => WebPush::publicKey()]);
@@ -18,9 +20,14 @@ class PushController extends Controller
     public function subscribe(Request $request): JsonResponse
     {
         $data = $request->validate(['endpoint' => ['required', 'string', 'max:1000', 'url:https']]);
+        if (! WebPush::trusted($data['endpoint'])) {
+            return response()->json(['message' => 'Ce service de notifications n’est pas accepté.'], 422);
+        }
         DB::table('push_subscriptions')->updateOrInsert(['hash' => hash('sha256', $data['endpoint'])], [
             'user_id' => $request->user()->id, 'endpoint' => $data['endpoint'], 'updated_at' => now(), 'created_at' => now(),
         ]);
+        $keep = DB::table('push_subscriptions')->where('user_id', $request->user()->id)->orderByDesc('updated_at')->orderByDesc('id')->limit(self::MAX_DEVICES)->pluck('id');
+        DB::table('push_subscriptions')->where('user_id', $request->user()->id)->whereNotIn('id', $keep)->delete(); // les plus vieux appareils sont oubliés
 
         return response()->json(['ok' => true]);
     }

@@ -21,6 +21,9 @@ class EmailController extends Controller
     {
         $data = $request->validate(['email' => ['required', 'string', ...self::RULES]], ['email.required' => 'Entre ton adresse email'] + self::MESSAGES);
         $user = $request->user();
+        if ($user->playedByAdmin()) {
+            return $this->notYours();
+        }
         $email = EmailCodes::normalize($data['email']);
         if ($user->email_verified_at && $user->email === $email) {
             return response()->json(['message' => 'C’est déjà ton email.'], 422);
@@ -38,11 +41,20 @@ class EmailController extends Controller
         return response()->json(['ok' => true, 'pending' => $email]);
     }
 
+    /** Un roi connecté à la place du joueur relierait son propre email, puis changerait le mot de passe : le joueur perdrait son compte. */
+    private function notYours(): JsonResponse
+    {
+        return response()->json(['message' => 'Seul le joueur lui-même peut relier un email à son compte.'], 403);
+    }
+
     /** Taper le code reçu : l'email est relié au compte. */
     public function verify(Request $request): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:12']], ['code.required' => 'Entre le code reçu par email']);
         $user = $request->user();
+        if ($user->playedByAdmin()) {
+            return $this->notYours();
+        }
         $email = EmailCodes::check($user, 'verify', $data['code']);
         if (is_array($email)) {
             return response()->json($email, 422);

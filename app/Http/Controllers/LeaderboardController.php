@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\SaveRead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ class LeaderboardController extends Controller
                         if (! is_array($s)) {
                             continue;
                         }
-                        $rows[] = ['id' => (int) $r->id, 'pseudo' => $r->pseudo, 'power' => (float) ($s['power'] ?? 0), 'gold' => (float) ($s['gold'] ?? 0), 'level' => (int) ($s['level'] ?? 1),
+                        $rows[] = ['id' => (int) $r->id, 'pseudo' => $r->pseudo, 'power' => SaveRead::num($s['power'] ?? 0), 'gold' => SaveRead::num($s['gold'] ?? 0), 'level' => (int) ($s['level'] ?? 1),
                             'tower' => is_array($s['tower'] ?? null) ? (int) ($s['tower']['best'] ?? 0) : 0,
                             'race' => is_array($s['race'] ?? null) ? $s['race'] : [],
                             'fish' => is_array($s['fishWeek'] ?? null) ? $s['fishWeek'] : []];
@@ -51,13 +52,13 @@ class LeaderboardController extends Controller
             $tower = $on('tower')->where('tower', '>', 0)->sortByDesc('tower')->take(self::TOP)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => $r['tower']])->values()->all();
 
             // 2.157 : records des courses de montures (le temps le plus court gagne), avec la monture utilisée
-            $race = fn (string $k) => $on('race_'.$k)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => (int) ($r['race'][$k]['best'] ?? 0), 'mount' => (string) ($r['race'][$k]['mount'] ?? '')])
+            $race = fn (string $k) => $on('race_'.$k)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => (int) ($r['race'][$k]['best'] ?? 0), 'mount' => SaveRead::text($r['race'][$k]['mount'] ?? '')])
                 ->where('value', '>', 0)->sortBy('value')->take(self::TOP)->values()->all();
 
             // concours de pêche de la semaine : le plus gros poisson de la semaine ISO en cours (les autres semaines ne comptent pas)
             $week = (int) now()->format('oW');
             $fish = $on('fish_week')->filter(fn ($r) => (int) ($r['fish']['week'] ?? 0) === $week)
-                ->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => round((float) ($r['fish']['kg'] ?? 0), 2), 'fish' => (string) ($r['fish']['fish'] ?? '')])
+                ->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => round(SaveRead::num($r['fish']['kg'] ?? 0), 2), 'fish' => SaveRead::text($r['fish']['fish'] ?? '')])
                 ->where('value', '>', 0)->sortByDesc('value')->take(self::TOP)->values()->all();
 
             return ['power' => $top('power'), 'gold' => $top('gold'), 'level' => $top('level'), 'tower' => $tower, 'race_sol' => $race('sol'), 'race_ciel' => $race('ciel'),

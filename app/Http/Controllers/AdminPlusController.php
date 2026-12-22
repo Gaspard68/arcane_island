@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\Pseudos;
 use App\Support\Realtime;
+use App\Support\SaveRead;
 use App\Support\Snapshots;
 use App\Support\WebPush;
 use Illuminate\Http\JsonResponse;
@@ -102,12 +104,12 @@ class AdminPlusController extends Controller
         ]);
         $u = $this->find($pseudo);
         $new = $data['pseudo'];
-        $admins = config('services.game.admins', []);
         $error = match (true) {
             $u->isAdmin() && $u->id !== $me->id && ! $me->isOwner() => 'Seul un roi peut changer le pseudo d’un autre admin.',
-            in_array($u->pseudo, $admins, true) => 'Ce compte est admin d’office : son pseudo ne peut pas changer.',
+            $u->isOwner() && $u->id !== $me->id && ! $me->isRoot() => 'Seul '.config('services.game.owner').' peut changer le pseudo d’un roi.',
+            Pseudos::fixed($u) => 'Ce compte est admin d’office : son pseudo ne peut pas changer.',
             $new === $u->pseudo => 'C’est déjà son pseudo.',
-            in_array(mb_strtolower($new), array_map('mb_strtolower', $admins), true) => 'Ce pseudo est réservé.',
+            Pseudos::reserved($new) => 'Ce pseudo est réservé.',
             User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($new)])->where('id', '!=', $u->id)->exists() => 'Ce pseudo est déjà pris',
             default => null,
         };
@@ -115,6 +117,7 @@ class AdminPlusController extends Controller
             return response()->json(['message' => $error], 422);
         }
         $old = $u->pseudo;
+        $u->dropAdminTokens();
         $u->forceFill(['pseudo' => $new, 'name' => $new])->save();
         DB::table('mp_presence')->where('user_id', $u->id)->update(['pseudo' => $new]);
         DB::table('pseudo_renames')->where('old_lower', mb_strtolower($new))->delete(); // ce nom est de nouveau un vrai compte
@@ -312,7 +315,7 @@ class AdminPlusController extends Controller
                 if (! is_string($k) && ! is_int($k)) {
                     return;
                 }
-                $n = is_numeric($n) ? (float) $n : 0;
+                $n = SaveRead::num($n);
                 if ($n > 0) {
                     $bag[(string) $k] = ($bag[(string) $k] ?? 0) + $n;
                 }
@@ -324,10 +327,10 @@ class AdminPlusController extends Controller
                         continue;
                     }
                     $out['players']++;
-                    $out['gold'] += is_numeric($s['gold'] ?? null) ? (float) $s['gold'] : 0;
-                    $out['power'] += is_numeric($s['power'] ?? null) ? (float) $s['power'] : 0;
+                    $out['gold'] += SaveRead::num($s['gold'] ?? 0);
+                    $out['power'] += SaveRead::num($s['power'] ?? 0);
                     foreach ((is_array($s['wstock'] ?? null) ? $s['wstock'] : []) as $id => $lv) {
-                        $add($out['weapons'], $id, is_array($lv) ? array_sum(array_filter($lv, 'is_numeric')) : 0);
+                        $add($out['weapons'], $id, is_array($lv) ? array_sum(array_map(SaveRead::num(...), $lv)) : 0);
                     }
                     foreach (['ores', 'res', 'inv'] as $k) {
                         foreach ((is_array($s[$k] ?? null) ? $s[$k] : []) as $id => $n) {

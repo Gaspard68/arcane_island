@@ -144,20 +144,29 @@ class GuildController extends Controller
     /** Quitter la guilde : si c'était le chef, le plus ancien membre le devient ; si personne ne reste, la guilde disparaît. */
     public function leave(Request $request): JsonResponse
     {
-        $me = $request->user();
-        $x = $this->mine($me);
-        if (! $x) {
+        if (! self::removeMember((int) $request->user()->id)) {
             return response()->json(['message' => 'Tu n’es dans aucune guilde'], 404);
-        }
-        DB::table('guild_members')->where('id', $x->member->id)->delete();
-        $next = DB::table('guild_members')->where('guild_id', $x->guild->id)->orderBy('id')->first();
-        if (! $next) {
-            DB::table('guilds')->where('id', $x->guild->id)->delete();
-        } elseif ((int) $x->guild->owner_id === (int) $me->id) {
-            DB::table('guilds')->where('id', $x->guild->id)->update(['owner_id' => $next->user_id]);
         }
 
         return response()->json(['guild' => null]);
+    }
+
+    /** Un joueur sort de sa guilde (il part, ou son compte est supprimé). false s'il n'en avait pas. */
+    public static function removeMember(int $uid): bool
+    {
+        return DB::transaction(function () use ($uid) {
+            $m = DB::table('guild_members')->where('user_id', $uid)->first();
+            if (! $m) {
+                return false;
+            }
+            DB::table('guild_members')->where('id', $m->id)->delete();
+            $next = DB::table('guild_members')->where('guild_id', $m->guild_id)->orderBy('id')->first();
+            $next
+                ? DB::table('guilds')->where('id', $m->guild_id)->where('owner_id', $uid)->update(['owner_id' => $next->user_id])
+                : DB::table('guilds')->where('id', $m->guild_id)->delete();
+
+            return true;
+        });
     }
 
     /** Le chef : ouvrir ou fermer la guilde, renvoyer un membre. */

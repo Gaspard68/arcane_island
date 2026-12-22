@@ -24,9 +24,7 @@ class RejectBanned
         }
 
         // 2.203 : on garde la date de sa dernière venue sur son compte (au plus une fois par minute ; pas quand un admin joue à sa place)
-        $token = $user?->currentAccessToken();
-        $asAdmin = $token && isset($token->name) && str_starts_with((string) $token->name, 'admin:');
-        if ($user && ! $asAdmin && (! $user->last_seen_at || $user->last_seen_at->lessThan(now()->subMinute()))) {
+        if ($user && ! $user->playedByAdmin() && (! $user->last_seen_at || $user->last_seen_at->lessThan(now()->subMinute()))) {
             DB::table('users')->where('id', $user->id)->update(['last_seen_at' => now()]);
         }
 

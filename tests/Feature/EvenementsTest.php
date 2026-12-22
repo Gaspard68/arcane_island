@@ -104,15 +104,20 @@ class EvenementsTest extends TestCase
         $this->as($a)->postJson('/api/ileguilde/remove', ['slot' => 1])->assertStatus(404);
         $this->as($a)->postJson('/api/guild', ['name' => 'Les Loups', 'tag' => 'LOUP'])->assertCreated();
         $this->as($b)->postJson('/api/guild/join', ['tag' => 'LOUP'])->assertOk();
+        $this->rich('Alice', ['gold' => 15000]);
+        $this->rich('Bob', ['gold' => 5000]);
         $this->as($b)->getJson('/api/ileguilde')->assertOk()->assertJsonPath('island.guild.tag', 'LOUP')->assertJsonPath('island.chef', false)
             ->assertJsonPath('island.slots', 24)->assertJsonPath('island.layout', []);
         $this->as($a)->postJson('/api/ileguilde/place', ['slot' => 1, 'deco' => 'licorne'])->assertStatus(422);
         $this->as($a)->postJson('/api/ileguilde/place', ['slot' => 24, 'deco' => 'arbre'])->assertStatus(422);
-        $this->as($a)->postJson('/api/ileguilde/place', ['slot' => 1, 'deco' => 'fontaine'])->assertOk()->assertJsonPath('price', 15000)
+        $this->as($a)->postJson('/api/ileguilde/place', ['slot' => 1, 'deco' => 'fontaine'])->assertOk()->assertJsonPath('price', 15000)->assertJsonPath('led', 1)
             ->assertJsonPath('island.layout.1.d', 'fontaine')->assertJsonPath('island.layout.1.by', 'Alice')->assertJsonPath('island.chef', true);
         $this->as($b)->postJson('/api/ileguilde/place', ['slot' => 1, 'deco' => 'arbre'])->assertStatus(409);
         $this->as($b)->postJson('/api/ileguilde/place', ['slot' => 2, 'deco' => 'arbre'])->assertOk();
         $this->as($b)->postJson('/api/ileguilde/place', ['slot' => 3, 'deco' => 'banc'])->assertOk();
+        $this->assertEquals([0, 500], [$this->saved('Alice')['gold'], $this->saved('Bob')['gold']]); // payé dans la partie enregistrée
+        $this->as($b)->postJson('/api/ileguilde/place', ['slot' => 4, 'deco' => 'fleurs'])->assertStatus(409)->assertJsonPath('unpaid', true); // plus assez d'argent
+        $this->as($b)->getJson('/api/ileguilde')->assertJsonMissingPath('island.layout.4');
         $this->as($b)->postJson('/api/ileguilde/remove', ['slot' => 1])->assertStatus(403); // pas à lui
         $this->as($b)->postJson('/api/ileguilde/remove', ['slot' => 9])->assertStatus(403); // vide
         $this->as($b)->postJson('/api/ileguilde/remove', ['slot' => 2])->assertOk()->assertJsonMissingPath('island.layout.2');

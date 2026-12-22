@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Perms;
+use App\Support\SaveRead;
 use App\Support\Wallet;
 use App\Support\WeekClaims;
 use Carbon\Carbon;
@@ -323,6 +325,15 @@ class VillageController extends Controller
         });
     }
 
+    /** Son compte est supprimé : le village reste aux autres habitants. */
+    public static function removeUser(int $uid): void
+    {
+        $me = new self;
+        if ($m = $me->membership($uid)) {
+            $me->remove($m);
+        }
+    }
+
     /** Le chef ou un adjoint renvoie un habitant (jamais le chef). */
     public function kick(Request $request): JsonResponse
     {
@@ -549,7 +560,7 @@ class VillageController extends Controller
             ->map(function ($r) {
                 $s = json_decode((string) $r->data, true) ?: [];
 
-                return ['pseudo' => $r->pseudo, 'level' => (int) ($s['level'] ?? 1), 'power' => (float) ($s['power'] ?? 0), 'gold' => (float) ($s['gold'] ?? 0)];
+                return ['pseudo' => $r->pseudo, 'level' => (int) ($s['level'] ?? 1), 'power' => SaveRead::num($s['power'] ?? 0), 'gold' => SaveRead::num($s['gold'] ?? 0)];
             });
         $top = fn (string $k) => $rows->sortByDesc($k)->take(5)->map(fn ($r) => ['pseudo' => $r['pseudo'], 'value' => $r[$k]])->values()->all();
 
@@ -563,11 +574,14 @@ class VillageController extends Controller
             'slot' => ['required', 'integer', 'min:0', 'max:'.(self::STALLS - 1)],
             'items' => ['required', 'array', 'min:1', 'max:6'],
             'items.*.kind' => ['required', 'string', 'in:'.implode(',', self::KINDS)],
-            'items.*.key' => ['required', 'string', 'max:64'],
+            'items.*.key' => ['required', 'string', 'regex:/^[a-z0-9_]{1,64}$/'],
             'items.*.level' => ['required', 'integer', 'min:1', 'max:9999'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:9999'],
             'items.*.price' => ['required', 'integer', 'min:1', 'max:1000000000'],
         ]);
+        if ($stop = Perms::deny($request->user(), 'vendre') ?? Perms::denyItems($request->user(), 'vendre', $data['items'])) {
+            return $stop;
+        }
         $uid = (int) $request->user()->id;
         $m = $this->membership($uid);
         if (! $m) {
@@ -605,6 +619,9 @@ class VillageController extends Controller
     /** Acheter à un stand : le prix va à l'habitant qui vend (il le récupère quand il veut). */
     public function stallBuy(Request $request): JsonResponse
     {
+        if ($stop = Perms::deny($request->user(), 'acheter')) {
+            return $stop;
+        }
         $data = $request->validate(['village' => ['required', 'integer'], 'slot' => ['required', 'integer'], 'idx' => ['required', 'integer', 'min:0'], 'qty' => ['required', 'integer', 'min:1', 'max:9999']]);
         $uid = (int) $request->user()->id;
         if (! $this->canSee($uid, (int) $data['village'])) {
@@ -620,6 +637,9 @@ class VillageController extends Controller
             if ((int) $st->user_id === $uid) {
                 return 'Tu ne peux pas acheter à ton propre stand';
             }
+            if ($stop = Perms::denyItems($request->user(), 'acheter', [$it])) {
+                return $stop;
+            }
             $cost = $it['price'] * $data['qty'];
             $led = Wallet::pay($request->user(), $cost);
             $items[$data['idx']]['qty'] -= $data['qty'];
@@ -633,6 +653,9 @@ class VillageController extends Controller
 
             return ['item' => ['kind' => $it['kind'], 'key' => $it['key'], 'level' => $it['level'], 'qty' => $data['qty']], 'cost' => $cost, 'led' => $led];
         });
+        if ($res instanceof JsonResponse) {
+            return $res;
+        }
         if (is_string($res)) {
             return response()->json(['message' => $res], 409);
         }
@@ -682,10 +705,13 @@ class VillageController extends Controller
             'gold' => ['required', 'integer', 'min:0', 'max:1000000000'],
             'items' => ['present', 'array', 'max:6'],
             'items.*.kind' => ['required', 'string', 'in:'.implode(',', self::KINDS)],
-            'items.*.key' => ['required', 'string', 'max:64'],
+            'items.*.key' => ['required', 'string', 'regex:/^[a-z0-9_]{1,64}$/'],
             'items.*.level' => ['required', 'integer', 'min:1', 'max:9999'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:9999'],
         ]);
+        if (($data['gold'] > 0 || $data['items']) && ($stop = Perms::deny($request->user(), 'donner') ?? Perms::denyItems($request->user(), 'donner', $data['items']))) {
+            return $stop;
+        }
         $uid = (int) $request->user()->id;
         $m = $this->membership($uid);
         if (! $m) {
@@ -743,12 +769,14 @@ class VillageController extends Controller
         if (! $m) {
             return $this->fail('Tu n’es dans aucun village', 404, $uid);
         }
-        $v = DB::table('villages')->where('id', $m->village_id)->first();
-        $week = self::week();
-        DB::table('villages')->where('id', $v->id)->update([
-            'xp' => (int) $v->xp + $data['kills'] * 2 + intdiv($data['sold'], 1000),
-            'week' => $week, 'week_kills' => ((int) $v->week === $week ? (int) $v->week_kills : 0) + $data['kills'],
-        ]);
+        DB::transaction(function () use ($m, $data) {
+            $v = DB::table('villages')->where('id', $m->village_id)->lockForUpdate()->first(); // verrou : deux habitants en même temps comptent tous les deux
+            $week = self::week();
+            DB::table('villages')->where('id', $v->id)->update([
+                'xp' => (int) $v->xp + $data['kills'] * 2 + intdiv($data['sold'], 1000),
+                'week' => $week, 'week_kills' => ((int) $v->week === $week ? (int) $v->week_kills : 0) + $data['kills'],
+            ]);
+        });
 
         return response()->json($this->view($uid));
     }
@@ -794,6 +822,9 @@ class VillageController extends Controller
         $book = $vid && (! $m || (int) $m->village_id !== $vid);
         if ($book ? ! $this->canSee($uid, $vid) : ! $m) {
             return $this->fail($book ? 'Il te faut l’autorisation d’un habitant pour aller sur l’île de ce village' : 'Tu n’es dans aucun village', 403, $uid);
+        }
+        if ($stop = Perms::deny($request->user(), 'tchat') ?? ChatFilterController::check($request->user(), $data['text'], 'village')) {
+            return $stop;
         }
         DB::table('village_messages')->insert(['village_id' => $book ? $vid : $m->village_id, 'user_id' => $uid, 'book' => $book, 'text' => trim(strip_tags($data['text'])) ?: '…', 'created_at' => now(), 'updated_at' => now()]);
 

@@ -35,7 +35,7 @@ class Snapshots
         }
         DB::table('save_snapshots')->insert([
             'user_id' => $u->id, 'data' => $raw, 'saved_at' => $savedAt,
-            'level' => max(1, (int) ($s['level'] ?? 1)), 'gold' => is_numeric($s['gold'] ?? null) ? (float) $s['gold'] : 0,
+            'level' => max(1, (int) min(1_000_000, SaveRead::num($s['level'] ?? 1))), 'gold' => SaveRead::num($s['gold'] ?? 0),
             'note' => $note, 'created_at' => now(),
         ]);
         self::prune($u);

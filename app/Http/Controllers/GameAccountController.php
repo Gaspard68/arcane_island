@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\GameSave;
 use App\Models\User;
+use App\Support\AccountClosing;
 use App\Support\EmailCodes;
+use App\Support\Pseudos;
 use App\Support\Snapshots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,12 @@ class GameAccountController extends Controller
             'pseudo.unique' => 'Ce pseudo est déjà pris',
             'password.min' => 'Mot de passe : 4 caractères minimum',
         ] + EmailController::MESSAGES);
+        if (Pseudos::closed($data['pseudo'])) {
+            return response()->json(['message' => 'Ce pseudo est réservé.', 'errors' => ['pseudo' => ['Ce pseudo est réservé.']]], 422);
+        }
+        if (User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($data['pseudo'])])->exists()) { // pas deux pseudos qui ne diffèrent que par les majuscules
+            return response()->json(['message' => 'Ce pseudo est déjà pris', 'errors' => ['pseudo' => ['Ce pseudo est déjà pris']]], 422);
+        }
         $email = isset($data['email']) ? EmailCodes::normalize($data['email']) : null;
         if ($email && EmailCodes::takenByOther($email, null)) {
             return response()->json(['message' => 'Cet email est déjà relié à un autre compte.', 'errors' => ['email' => ['Cet email est déjà relié à un autre compte.']]], 422);
@@ -97,9 +105,7 @@ class GameAccountController extends Controller
     {
         $user = $request->user();
         // 2.204 : connexion automatique (jeu rouvert) : le message d'un admin la bloque aussi une fois
-        $token = $user->currentAccessToken();
-        $asAdmin = $token && isset($token->name) && str_starts_with((string) $token->name, 'admin:');
-        if (! $asAdmin && ($notice = self::takeNotice($user))) {
+        if (! $user->playedByAdmin() && ($notice = self::takeNotice($user))) {
             return response()->json(['message' => $notice, 'notice' => true], 403);
         }
         $save = $user->gameSave()->first();
@@ -270,11 +276,10 @@ class GameAccountController extends Controller
             return response()->json(['message' => 'C’est déjà ton pseudo.'], 422);
         }
         // les admins d'office (Gaspard…) perdraient leurs droits : leur pseudo ne change pas, et personne ne peut le prendre
-        $reserved = array_map('mb_strtolower', config('services.game.admins', []));
-        if (in_array($user->pseudo, config('services.game.admins', []), true)) {
+        if (Pseudos::fixed($user)) {
             return response()->json(['message' => 'Ce compte est admin d’office : son pseudo ne peut pas changer.'], 422);
         }
-        if (in_array(mb_strtolower($new), $reserved, true)) {
+        if (Pseudos::reserved($new)) {
             return response()->json(['message' => 'Ce pseudo est réservé.'], 422);
         }
         // pas deux pseudos qui ne diffèrent que par les majuscules (sauf le sien, pour changer juste la casse)
@@ -283,6 +288,7 @@ class GameAccountController extends Controller
             return response()->json(['message' => 'Ce pseudo est déjà pris'], 422);
         }
         $old = $user->pseudo;
+        $user->dropAdminTokens();
         $user->pseudo = $new;
         $user->name = $new;
         $user->save();
@@ -322,9 +328,10 @@ class GameAccountController extends Controller
         if (! Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => 'Mot de passe incorrect.'], 422);
         }
-        MarketController::closeStandOf($user->id);
-        $user->tokens()->delete();
-        $user->delete();
+        if ($user->isRoot()) {
+            return response()->json(['message' => 'Le compte du propriétaire du jeu ne peut pas être supprimé.'], 422);
+        }
+        AccountClosing::close($user);
 
         return response()->json(['ok' => true]);
     }

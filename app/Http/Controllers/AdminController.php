@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AccountClosing;
 use App\Support\AdminLog;
 use App\Support\Perms;
 use App\Support\Realtime;
+use App\Support\SaveRead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -68,8 +70,8 @@ class AdminController extends Controller
                 'banned' => $u->isBanned(),
                 'banned_until' => $u->isBanned() ? ($u->banned_until->year >= 9000 ? 'definitif' : $u->banned_until->toIso8601String()) : null,
                 'level' => (int) ($s['level'] ?? 0),
-                'gold' => (float) ($s['gold'] ?? 0),
-                'power' => (int) ($s['power'] ?? 0),
+                'gold' => SaveRead::num($s['gold'] ?? 0),
+                'power' => SaveRead::num($s['power'] ?? 0),
                 'vip' => (bool) ($s['vip'] ?? false),
                 'boards_hidden' => $u->hiddenBoards(), // 2.179 : panneaux de classement où il n'apparaît pas
             ];
@@ -196,6 +198,9 @@ class AdminController extends Controller
         if ($u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas bloquer ta propre connexion.'], 422);
         }
+        if (($u->isAdmin() && ! $me->isOwner()) || ($u->isOwner() && ! $me->isRoot())) { // un admin ne bloque pas un admin, un roi ne bloque pas un roi
+            return response()->json(['message' => 'Impossible sur le compte de '.$u->pseudo.'.'], 403);
+        }
         $msg = trim($data['message'] ?? '') ?: null;
         $u->forceFill(['login_notice' => $msg, 'login_notice_by' => $msg ? $me->pseudo : null])->save();
 
@@ -222,6 +227,9 @@ class AdminController extends Controller
             $u->is_king = false; // Gaspard retire tout d'un coup
         }
         $u->save();
+        if (! $u->isOwner()) {
+            $u->dropAdminTokens();
+        }
         if (! $data['admin'] && $u->isAdmin()) {
             return response()->json(['message' => $u->pseudo.' reste admin : il est dans la liste ADMIN_PSEUDOS du serveur.'], 422);
         }
@@ -514,7 +522,7 @@ class AdminController extends Controller
         $name = $u->pseudo;
         AdminPlusController::rememberDeleted($u, $me); // 2.216 : « Compte supprimé » (et la raison) s'il essaie de se reconnecter
         $this->disconnect($u, (string) AdminPlusController::deletedMessage($name));
-        $u->delete(); // partie, amis, objets en vente, etc. sont effacés avec lui
+        AccountClosing::close($u); // partie, amis, objets en vente, etc. sont effacés avec lui (sa guilde et son village restent aux autres)
 
         return response()->json(['ok' => true, 'pseudo' => $name]);
     }
@@ -619,6 +627,9 @@ class AdminController extends Controller
         }
         $u->is_king = $data['king'];
         $u->save();
+        $data['king']
+            ? $u->tokens()->where('name', 'like', 'admin:%')->delete() // un autre roi qui jouait à sa place n'a pas le droit d'être sur le compte d'un roi
+            : $u->dropAdminTokens();
         Realtime::poke($u->id, 'role'); // ses pouvoirs changent tout de suite s'il joue
 
         return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'king' => (bool) $u->is_king, 'admin' => $u->isAdmin()]);
@@ -637,6 +648,7 @@ class AdminController extends Controller
         $me->is_king = false;
         $me->is_admin = false;
         $me->save();
+        $me->dropAdminTokens();
 
         return response()->json(['ok' => true, 'admin' => $me->isAdmin(), 'owner' => $me->isOwner(), 'root' => false]);
     }

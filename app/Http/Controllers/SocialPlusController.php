@@ -312,7 +312,7 @@ class SocialPlusController extends Controller
     {
         return [
             'kind' => ['required', 'string', 'in:'.implode(',', self::KINDS)],
-            'key' => ['required', 'string', 'max:60'],
+            'key' => ['required', 'string', 'regex:/^[a-z0-9_]{1,60}$/'], // jamais « * » : le niveau d'un animal est à part
             'level' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'qty' => ['required', 'integer', 'min:1', 'max:1000000'],
             'label' => ['nullable', 'string', 'max:80'],
