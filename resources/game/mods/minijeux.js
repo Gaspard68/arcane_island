@@ -255,6 +255,8 @@
     }
     phBar();
   }
+  /* ouvrir une fenêtre quitte le mode photo (sinon la fenêtre restait cachée et le jeu semblait bloqué) */
+  { const op0 = window.openPanel; window.openPanel = function () { if (PH.on) phSet(false); return op0.apply(this, arguments); }; }
   function phSave() {
     try {
       const src = renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
