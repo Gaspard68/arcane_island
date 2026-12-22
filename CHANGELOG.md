@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.243.1](https://github.com/Gaspard68/arcane_island/compare/v2.243.0...v2.243.1) (2026-12-22)
+
+### Corrections
+
+* ouvrir une fenêtre quitte le mode photo (avant, la fenêtre restait cachée et le jeu semblait bloqué) ([89e8f3c](https://github.com/Gaspard68/arcane_island/commit/89e8f3c616315ed5c5a8f1db5a6d9f9872faf09b))
+
+### Technique
+
+* traduction anglaise de la note de version ([73f81af](https://github.com/Gaspard68/arcane_island/commit/73f81af18887cceb8a126659caa52724cde37a7a))
+* version du fichier de traduction anglaise ([172c901](https://github.com/Gaspard68/arcane_island/commit/172c901438242cd7bd8bb730d69f0bbbde555ddc))
+
 ## [2.243.0](https://github.com/Gaspard68/arcane_island/compare/v2.242.0...v2.243.0) (2026-12-22)
 
 ### Nouveautés
