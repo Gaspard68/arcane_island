@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.0](https://github.com/Gaspard68/arcane_island/compare/v2.240.4...v2.241.0) (2026-12-22)
+
+### Nouveautés
+
+* un jeu plus attachant : le prochain objectif toujours visible, des coffres de session toutes les 15 minutes de jeu, « Presque fini ! », des moments surprise (coffre doré, monstre brillant, marchand ambulant), un bonus avec tes amis et un « Bon retour ! » ([fcd0410](https://github.com/Gaspard68/arcane_island/commit/fcd04108f218096a52623fa5f6b3a299d28c6b97))
+
+### Technique
+
+* traduction anglaise de la note de version ([2536963](https://github.com/Gaspard68/arcane_island/commit/253696364216ba4be9dbfc83db7b4b7103dcd374))
+* version du fichier de traduction anglaise ([c4bcaf5](https://github.com/Gaspard68/arcane_island/commit/c4bcaf5a9944b4bac2633fe1993d07c367b8e033))
+
 ## [2.240.4](https://github.com/Gaspard68/arcane_island/compare/v2.240.3...v2.240.4) (2026-12-22)
 
 ### Corrections
