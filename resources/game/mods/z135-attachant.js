@@ -211,7 +211,7 @@
 
   /* ---------- la petite carte ---------- */
   const css = document.createElement('style');
-  css.textContent = 'body:not(.menuOpen) #att135.m135{display:none!important}#att135.m135{position:static!important;grid-column:1/-1;width:auto!important;max-width:none!important;margin:0 0 6px;transform:none!important;translate:none!important}' + '#att135{position:fixed;left:12px;z-index:18;width:min(230px,46vw);background:#fffdf4;border:3px solid #1d2340;border-radius:14px;box-shadow:0 3px 0 #1d2340;padding:6px 9px;font:700 12px system-ui,sans-serif;color:#1d2340;cursor:pointer;display:none}'
+  css.textContent = 'body.menuOpen:not(.att135off):not(.chatting) #att135.m135{display:block!important;order:0}body.menuOpen #b105chip,body.menuOpen #b086Hud,body.menuOpen #b088Hud{visibility:hidden!important}body:not(.menuOpen) #att135.m135{display:none!important}#att135.m135{position:static!important;grid-column:1/-1;width:auto!important;max-width:none!important;margin:0 0 6px;transform:none!important;translate:none!important}' + '#att135{position:fixed;left:12px;z-index:18;width:min(230px,46vw);background:#fffdf4;border:3px solid #1d2340;border-radius:14px;box-shadow:0 3px 0 #1d2340;padding:6px 9px;font:700 12px system-ui,sans-serif;color:#1d2340;cursor:pointer;display:none}'
     + '#att135 .b{height:7px;border-radius:5px;background:#e4e6ee;overflow:hidden;margin:3px 0}#att135 .b i{display:block;height:100%;background:#7ee081}'
     + '#att135 .r{display:flex;justify-content:space-between;gap:6px;align-items:center}#att135 .c{background:#ffd84a;border:2px solid #1d2340;border-radius:999px;padding:1px 8px;font-size:12px}'
     + '#att135.in{position:static!important;width:auto!important;grid-column:1 / -1;margin-top:5px;box-shadow:none;border-width:2px;padding:4px 7px}'
@@ -233,7 +233,7 @@
     const h = (g ? `<div class="r"><span>🎯 ${esc(g.n)}</span><span>${fmt(g.p)}/${fmt(g.c)}</span></div><div class="b"><i style="width:${Math.round(g.r * 100)}%"></i></div>` : '')
       + `<div class="r"><span>${a.ready > 0 ? `<span class="c" data-c135="1">🎁 Ouvrir (${a.ready})</span>` : nx ? `<small>Coffre de session dans ${nx.slice(3)}</small>` : '<small>🎁 6/6 coffres aujourd’hui</small>'}</span>${FR ? `<small>👥 +${FR >= 3 ? 10 : 5} %</small>` : ''}</div>`;
     const simple = document.body.classList.contains('simple134');
-    const h2 = simple ? (a.ready > 0 ? `<div class="r"><span class="c" data-c135="1">🎁 Ouvrir (${a.ready})</span></div>` : '') : h;
+    const h2 = h; void simple;
     if (h2 !== sig || force) { sig = h2; el.innerHTML = h2; }
     /* la carte vit dans le menu : elle ne passe plus devant la roue des émotes ni les autres boutons */
     const mb = document.getElementById('menuBtns'), open = document.body.classList.contains('menuOpen') && mb;
