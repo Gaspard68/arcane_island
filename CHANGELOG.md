@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.3](https://github.com/Gaspard68/arcane_island/compare/v2.241.2...v2.241.3) (2026-12-22)
+
+### Corrections
+
+* des failles et des bugs sont corrigés pour protéger les comptes, les guildes, les villages et les animaux ([0ad68e5](https://github.com/Gaspard68/arcane_island/commit/0ad68e5c896004bb58c5a4b94e68ac458b84e5ff))
+
+### Technique
+
+* traduction anglaise de la note de version ([bdb189a](https://github.com/Gaspard68/arcane_island/commit/bdb189a73ea120ac0a2cc80f1889f483bb267db0))
+* version du fichier de traduction anglaise ([208401f](https://github.com/Gaspard68/arcane_island/commit/208401fe22ec6aac80db0971990043d65c2f3505))
+
 ## [2.241.2](https://github.com/Gaspard68/arcane_island/compare/v2.241.1...v2.241.2) (2026-12-22)
 
 ### Corrections
