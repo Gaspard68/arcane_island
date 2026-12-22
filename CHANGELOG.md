@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.240.4](https://github.com/Gaspard68/arcane_island/compare/v2.240.3...v2.240.4) (2026-12-22)
+
+### Corrections
+
+* le menu ouvert passe au-dessus des boutons que tu as déplacés ([2ac9fa5](https://github.com/Gaspard68/arcane_island/commit/2ac9fa5a406362fe162f8431028f08bb64ff20fd))
+
+### Technique
+
+* traduction anglaise de la note de version ([d635c0f](https://github.com/Gaspard68/arcane_island/commit/d635c0f54c7e0848089b3e05de4685a8d345c194))
+* version du fichier de traduction anglaise ([549530d](https://github.com/Gaspard68/arcane_island/commit/549530db771ec2452f61d250f893ea3d9b54b5a5))
+
 ## [2.240.3](https://github.com/Gaspard68/arcane_island/compare/v2.240.2...v2.240.3) (2026-12-22)
 
 ### Corrections
