@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=739c93f274"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=b9bb85cf4f"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -43263,7 +43263,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.'),
         __t('Pendant un <b>combat de boss</b>, une musique à part se lance : chaque boss a la sienne, et elle s’emballe quand il est presque battu. Les <b>bruits de pas</b> changent selon le sol (herbe, sable de la plage, bois des pontons et des maisons, pierre, neige), et sur une monture on entend ses sabots.'),
         __t('Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).'),
-        __t('<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu), l’<b>écran simple</b> (/simple : comme l’écran calme, mais il enlève aussi le tchat, les bulles au-dessus des joueurs, la roue des emotes et les boutons Sac et Quêtes à côté du menu ; ta fiche ne montre plus que les nombres : niveau, vie, mana, expérience, argent et force ; et les annonces qui s’affichent toutes seules, comme « l’invasion commence dans 5 minutes », n’apparaissent plus : tu les retrouves dans 🔔 Notifications. Une action de la manette l’allume ou l’éteint) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.'),
+        __t('<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu), l’<b>écran simple</b> (/simple : comme l’écran calme, mais il enlève aussi le tchat, les bulles au-dessus des joueurs, la roue des emotes et les boutons Sac et Quêtes à côté du menu ; ta fiche ne montre plus que les nombres : niveau, vie, mana, expérience, argent et force ; et les annonces qui s’affichent toutes seules, comme « l’invasion commence dans 5 minutes », n’apparaissent plus : tu les retrouves dans 🔔 Notifications. Une action de la manette l’allume ou l’éteint. Les petites étiquettes comme « Faible gravité » se rangent sous le bouton de l’auto-clic, et sur téléphone les annonces s’affichent en haut de l’écran) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.'),
         __t('Le <b>mode daltonien</b> (Compte) change maintenant <b>toutes les couleurs de l’écran</b>. Choisis Deutéranopie, Protanopie, Tritanopie ou Achromatopsie (noir et blanc bien contrasté), puis règle la <b>force</b> avec la barre.'),
         __t('Le <b>Sac</b> se trie au choix (en haut du Sac ou dans Compte) : aucun tri, par type, par prix, par nom ou par dégâts.'),
         __t('Pendant les voyages et les changements d’île, une <b>astuce</b> s’affiche en bas de l’écran. /astuce en montre une quand tu veux.'),
@@ -43600,6 +43600,25 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   AIDE_EXTRA.push(__t('⚡ /autoclic ou touche N (VIP) : attaquer tout seul pendant 5 minutes, puis 30 minutes de recharge (heure réelle) ; dans les arènes PvP : 1 minute, une fois par combat'));
   ACT_INFO['/autoclic'] = ['combat', '⚡ Auto-clic (VIP)', __t('Ton personnage attaque tout seul pendant 5 minutes. Ensuite, 30 minutes de recharge (heure réelle).')];
   CMD_EXTRA.push([__t('Auto-clic VIP (touche N) : attaquer tout seul 5 min (recharge 30 min)'), '/autoclic', false]);
+  /* 2.240.2 : les petites étiquettes (faible gravité, brouillard…) se rangent juste sous le bouton de l'auto-clic, alignées sur son bord droit */
+  const SMALL = ['b086Hud', 'b088Hud'];
+  setInterval(() => {
+    const els = SMALL.map(id => document.getElementById(id)).filter(e => e && e.isConnected);
+    if (!els.length) return;
+    const c = document.getElementById('b105chip'), cr = c && c.getClientRects().length && getComputedStyle(c).display !== 'none' ? c.getBoundingClientRect() : null;
+    if (!cr || !cr.height) { els.forEach(e => { if (e.dataset.u105) { delete e.dataset.u105; e.style.top = ''; e.style.right = ''; e.style.left = '50%'; e.style.transform = 'translateX(-50%)'; e.style.bottom = e.id === 'b088Hud' ? 'calc(178px + env(safe-area-inset-bottom))' : 'calc(150px + env(safe-area-inset-bottom))'; } }); return; }
+    /* bouton en bas de l'écran (ordinateur, juste au-dessus de la barre d'armes) : pas de place dessous, on les pose juste au-dessus, centrées */
+    const low = cr.top > innerHeight / 2;
+    let top = low ? cr.top - 4 : cr.bottom + 4;
+    const right = Math.max(4, Math.round(innerWidth - cr.right)) + 'px';
+    els.forEach(e => {
+      e.dataset.u105 = '1';
+      const h = e.offsetHeight || 22; if (low) top -= h;
+      const st = low ? {top: Math.round(top) + 'px', right: 'auto', left: '50%', bottom: 'auto', transform: 'translateX(-50%)'} : {top: Math.round(top) + 'px', right, left: 'auto', bottom: 'auto', transform: 'none'};
+      for (const k in st) if (e.style[k] !== st[k]) e.style[k] = st[k];
+      top = low ? top - 4 : top + h + 4;
+    });
+  }, 300);
 })();
 
 </script>
@@ -45669,6 +45688,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     + 'body.simple134:not(.touch).menuOpen #menuBtns{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(560px,70vw);max-height:calc(100vh - 80px);overflow-y:auto;align-items:stretch}'
     + 'body.simple134:not(.touch) #menuBtns>*{width:100%!important;margin:0!important;justify-content:center;text-align:center;white-space:normal}'
     + 'body.simple134:not(.touch) #menuBtns>div{display:contents!important}body.simple134:not(.touch) #menuBtns .mgrp>b{display:none!important}'
+    /* 2.240.2 : sur téléphone, les annonces s'affichent en haut (avant, à la verticale, elles tombaient au milieu de l'écran) */
+    + 'body.touch #tstack{justify-content:flex-start!important}'
     + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
     + '#tip92 b{color:#7a4cff}'
     + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';

@@ -120,4 +120,23 @@
   AIDE_EXTRA.push('⚡ /autoclic ou touche N (VIP) : attaquer tout seul pendant 5 minutes, puis 30 minutes de recharge (heure réelle) ; dans les arènes PvP : 1 minute, une fois par combat');
   ACT_INFO['/autoclic'] = ['combat', '⚡ Auto-clic (VIP)', 'Ton personnage attaque tout seul pendant 5 minutes. Ensuite, 30 minutes de recharge (heure réelle).'];
   CMD_EXTRA.push(['Auto-clic VIP (touche N) : attaquer tout seul 5 min (recharge 30 min)', '/autoclic', false]);
+  /* 2.240.2 : les petites étiquettes (faible gravité, brouillard…) se rangent juste sous le bouton de l'auto-clic, alignées sur son bord droit */
+  const SMALL = ['b086Hud', 'b088Hud'];
+  setInterval(() => {
+    const els = SMALL.map(id => document.getElementById(id)).filter(e => e && e.isConnected);
+    if (!els.length) return;
+    const c = document.getElementById('b105chip'), cr = c && c.getClientRects().length && getComputedStyle(c).display !== 'none' ? c.getBoundingClientRect() : null;
+    if (!cr || !cr.height) { els.forEach(e => { if (e.dataset.u105) { delete e.dataset.u105; e.style.top = ''; e.style.right = ''; e.style.left = '50%'; e.style.transform = 'translateX(-50%)'; e.style.bottom = e.id === 'b088Hud' ? 'calc(178px + env(safe-area-inset-bottom))' : 'calc(150px + env(safe-area-inset-bottom))'; } }); return; }
+    /* bouton en bas de l'écran (ordinateur, juste au-dessus de la barre d'armes) : pas de place dessous, on les pose juste au-dessus, centrées */
+    const low = cr.top > innerHeight / 2;
+    let top = low ? cr.top - 4 : cr.bottom + 4;
+    const right = Math.max(4, Math.round(innerWidth - cr.right)) + 'px';
+    els.forEach(e => {
+      e.dataset.u105 = '1';
+      const h = e.offsetHeight || 22; if (low) top -= h;
+      const st = low ? {top: Math.round(top) + 'px', right: 'auto', left: '50%', bottom: 'auto', transform: 'translateX(-50%)'} : {top: Math.round(top) + 'px', right, left: 'auto', bottom: 'auto', transform: 'none'};
+      for (const k in st) if (e.style[k] !== st[k]) e.style[k] = st[k];
+      top = low ? top - 4 : top + h + 4;
+    });
+  }, 300);
 })();

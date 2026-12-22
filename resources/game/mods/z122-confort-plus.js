@@ -51,6 +51,8 @@
     + 'body.simple134:not(.touch).menuOpen #menuBtns{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(560px,70vw);max-height:calc(100vh - 80px);overflow-y:auto;align-items:stretch}'
     + 'body.simple134:not(.touch) #menuBtns>*{width:100%!important;margin:0!important;justify-content:center;text-align:center;white-space:normal}'
     + 'body.simple134:not(.touch) #menuBtns>div{display:contents!important}body.simple134:not(.touch) #menuBtns .mgrp>b{display:none!important}'
+    /* 2.240.2 : sur téléphone, les annonces s'affichent en haut (avant, à la verticale, elles tombaient au milieu de l'écran) */
+    + 'body.touch #tstack{justify-content:flex-start!important}'
     + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
     + '#tip92 b{color:#7a4cff}'
     + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';
