@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.239.0](https://github.com/Gaspard68/arcane_island/compare/v2.238.2...v2.239.0) (2026-12-22)
+
+### Nouveautés
+
+* au village, ta maison peut aller sur 6 terrains entre les maisons des PNJ, et la session du village accepte 50 joueurs connectés (on peut aussi la rejoindre avec son code) ([a728289](https://github.com/Gaspard68/arcane_island/commit/a7282897dbfecff68412e8970b6bc13488862025))
+
+### Technique
+
+* traduction anglaise de la note de version ([8928acb](https://github.com/Gaspard68/arcane_island/commit/8928acb831b4cbeae11d63877475edb5e5e1a2dd))
+* traduction anglaise de la note de version ([78807dd](https://github.com/Gaspard68/arcane_island/commit/78807dd49d01c84b9c5b3bf02a54df2157c20c71))
+
 ## [2.238.2](https://github.com/Gaspard68/arcane_island/compare/v2.238.1...v2.238.2) (2026-12-22)
 
 ### Corrections
