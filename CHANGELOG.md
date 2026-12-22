@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.5](https://github.com/Gaspard68/arcane_island/compare/v2.241.4...v2.241.5) (2026-12-22)
+
+### Corrections
+
+* observer un invité : on voit ses animations (marche, coups, emotes) et son personnage bouge tout de suite quand on le déplace ([52510f6](https://github.com/Gaspard68/arcane_island/commit/52510f6909b740af4c713289ff60a926f9cafa5c))
+
+### Technique
+
+* traduction anglaise de la note de version ([66edc17](https://github.com/Gaspard68/arcane_island/commit/66edc17a2ba9c2b032ef6409978cd19fc6642294))
+* version du fichier de traduction anglaise ([d35bc50](https://github.com/Gaspard68/arcane_island/commit/d35bc50c0d03bb848f682d7e460ba4e79947e068))
+
 ## [2.241.4](https://github.com/Gaspard68/arcane_island/compare/v2.241.3...v2.241.4) (2026-12-22)
 
 ### Corrections
