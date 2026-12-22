@@ -15725,7 +15725,9 @@ setInterval(checkVersion, 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 checkVersion();
 // au rechargement après une mise à jour : on reprend la partie là où elle était
-setTimeout(async function resumeAfterUpdate() {
+/* 2.241 : on attend que TOUS les modules soient chargés (sinon le monde se construisait sans eux : PNJ, pierre de téléportation… absents après une mise à jour ou en ouvrant la partie d’un invité) */
+const whenModsReady = fn => { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(fn, 0), {once: true}); else setTimeout(fn, 0); };
+whenModsReady(async function resumeAfterUpdate() {
   if (ONLINE) $('#loginNote').textContent = __t('Ton compte est sauvegardé en ligne : retrouve ta partie sur n’importe quel appareil.');
   let r = null; try { r = JSON.parse(sessionStorage.getItem(RESUME_KEY)); sessionStorage.removeItem(RESUME_KEY); } catch (e) {}
   if (r && Date.now() - r.t > 5 * 60 * 1000) r = null;
@@ -15742,7 +15744,7 @@ setTimeout(async function resumeAfterUpdate() {
   if (WORLDS[r.world] && worldId === r.world) { player.pos.set(r.x, 0, r.z); player.rot = r.rot; camPos.copy(player.pos).add(new THREE.Vector3(0, 17, 14)); }
   if (r.riding) setRiding(true);
   toast(__t('Nouvelle version installée ✨'), '#7ee0a1');
-}, 0); // après la fin du chargement du script
+}); // après la fin du chargement de tous les scripts (modules compris)
 
 /* =========================================================
    CONNEXION / DÉMARRAGE
