@@ -231,7 +231,7 @@
     const g = best(); el._g = g;
     const nx = a.got + a.ready >= CHEST_MAX ? '' : `🎁 ${mmss(CHEST_S - a.play)}`;
     const h = (g ? `<div class="r"><span>🎯 ${esc(g.n)}</span><span>${fmt(g.p)}/${fmt(g.c)}</span></div><div class="b"><i style="width:${Math.round(g.r * 100)}%"></i></div>` : '')
-      + `<div class="r"><span>${a.ready > 0 ? `<span class="c" data-c135="1">🎁 Ouvrir (${a.ready})</span>` : nx ? `<small>Coffre de session dans ${nx.slice(3)}</small>` : '<small>🎁 6/6 coffres aujourd’hui</small>'}</span>${FR ? `<small>👥 +${FR >= 3 ? 10 : 5} %</small>` : ''}</div>`;
+      + `<div class="r"><span>${a.ready > 0 ? `<span class="c" data-c135="1">🎁 Ouvrir (${a.ready})</span>` : nx ? `<small>Coffre de session dans ${nx.slice(3)}</small>` : '<small>🎁 6/6 coffres aujourd’hui</small>'}</span>${FR ? `<small>👥 +${FR >= 3 ? 10 : 5} %</small>` : ''}${window.att136s && window.att136s() ? `<small>${window.att136s()}</small>` : ''}</div>`;
     const simple = document.body.classList.contains('simple134');
     const h2 = h; void simple;
     if (h2 !== sig || force) { sig = h2; el.innerHTML = h2; }

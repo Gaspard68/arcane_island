@@ -57,6 +57,25 @@ class FriendsAndAccountTest extends TestCase
         $this->as($b)->getJson('/api/mp/friends')->assertJsonCount(0, 'friends');
     }
 
+    public function test_amis_avec_niveau_force_et_serie_pour_les_rivalites(): void
+    {
+        $a = $this->player('Alice');
+        $b = $this->player('Bob');
+        $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Bob'])->assertCreated();
+        $req = $this->as($b)->getJson('/api/mp/friends')->json('incoming.0.id');
+        $this->as($b)->postJson("/api/mp/friends/{$req}/accept")->assertOk();
+        $bob = DB::table('users')->where('pseudo', 'Bob')->value('id');
+
+        // sans partie enregistrée : niveau 1
+        $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('friends.0.stats', ['lvl' => 1, 'pow' => 0, 'streak' => 0]);
+
+        DB::table('game_saves')->updateOrInsert(['user_id' => $bob], ['data' => json_encode(['level' => 7, 'power' => 120, 'att136' => ['st' => ['n' => 4]]]), 'saved_at' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('friends.0.stats', ['lvl' => 7, 'pow' => 120, 'streak' => 4]);
+
+        DB::table('game_saves')->where('user_id', $bob)->update(['data' => '"abime"']); // partie abîmée
+        $this->as($a)->getJson('/api/mp/friends')->assertJsonPath('friends.0.stats', ['lvl' => 1, 'pow' => 0, 'streak' => 0]);
+    }
+
     public function test_pseudo_approchant_suggestions_et_ajout_par_joueur(): void
     {
         $a = $this->player('Alice');

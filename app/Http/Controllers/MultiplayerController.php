@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AdminLog;
 use App\Support\Perms;
 use App\Support\Realtime;
+use App\Support\SaveRead;
 use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -305,6 +306,15 @@ class MultiplayerController extends Controller
         return in_array($st, ['on', 'busy', 'dnd'], true) ? $st : 'on';
     }
 
+    /** 2.242 : ce que les rivalités entre amis comparent (niveau, force, série de jours) */
+    private static function friendStats(?string $raw): array
+    {
+        $sv = json_decode((string) $raw, true);
+        $sv = is_array($sv) ? $sv : [];
+
+        return ['lvl' => max(1, (int) SaveRead::num($sv['level'] ?? 1)), 'pow' => (int) SaveRead::num($sv['power'] ?? 0), 'streak' => (int) SaveRead::num($sv['att136']['st']['n'] ?? 0)];
+    }
+
     public function friends(Request $request): JsonResponse
     {
         $me = $request->user();
@@ -313,6 +323,7 @@ class MultiplayerController extends Controller
         $ids = $rows->map(fn ($f) => (int) $f->user_id === (int) $me->id ? (int) $f->friend_id : (int) $f->user_id)->unique()->values();
         $users = DB::table('users')->whereIn('id', $ids)->get(['id', 'pseudo', 'mp_session_id'])->keyBy('id');
         $pres = DB::table('mp_presence')->whereIn('user_id', $ids)->get()->keyBy('user_id');
+        $saves = DB::table('game_saves')->whereIn('user_id', $ids)->pluck('data', 'user_id'); // 2.242 : niveau, force et série de jours (rivalités entre amis)
         $friends = [];
         $incoming = [];
         $outgoing = [];
@@ -328,7 +339,7 @@ class MultiplayerController extends Controller
             if ($f->status === 'accepted') {
                 $on = $p && $p->seen_at > $now - 60_000;
                 $friends[] = $row + ['online' => $on, 'world' => $on ? $p->world : null, 'status' => $on ? self::statusOf($p) : null, 'same_session' => $u->mp_session_id && (int) $u->mp_session_id === (int) $me->mp_session_id,
-                    'session' => $u->mp_session_id ? DB::table('mp_sessions')->where('id', $u->mp_session_id)->value('name') : null];
+                    'session' => $u->mp_session_id ? DB::table('mp_sessions')->where('id', $u->mp_session_id)->value('name') : null, 'stats' => self::friendStats($saves[$otherId] ?? null)];
             } elseif ((int) $f->friend_id === (int) $me->id) {
                 $incoming[] = $row;
             } else {
