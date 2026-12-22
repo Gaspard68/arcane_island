@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.240.0](https://github.com/Gaspard68/arcane_island/compare/v2.239.1...v2.240.0) (2026-12-22)
+
+### Nouveautés
+
+* bouton « Écran simple » dans Compte : plus de tchat, plus d’annonces automatiques et les boutons rangés dans le menu ([40ebceb](https://github.com/Gaspard68/arcane_island/commit/40ebcebac9359eaff339ed570d169b2eaa72e6b7))
+
+### Technique
+
+* traduction anglaise de la note de version ([f2d8af6](https://github.com/Gaspard68/arcane_island/commit/f2d8af6281b01547ec053441935528af57542c28))
+
 ## [2.239.1](https://github.com/Gaspard68/arcane_island/compare/v2.239.0...v2.239.1) (2026-12-22)
 
 ### Corrections
