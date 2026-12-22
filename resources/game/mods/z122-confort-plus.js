@@ -3,6 +3,7 @@
    90 : mode « écran calme » (/calme) : cache tout sauf l'essentiel ;
    92 : écran de chargement (voyages, changements d'île) avec des astuces ;
    96 : taille des boutons réglable (/boutons) ;
+   134 : écran simple (/simple) : écran calme + plus de tchat ni d'annonces automatiques ;
    98 : mode économie de batterie (/batterie) : 30 images par seconde, image moins fine, pas d'ombres. */
 (() => {
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
@@ -39,11 +40,28 @@
     + 'body.calm90:not(.touch) #menuBtns{display:none;position:absolute;right:0;top:50px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px;box-shadow:0 4px 0 var(--ink);z-index:40}'
     + 'body.calm90:not(.touch).menuOpen #menuBtns{display:flex}'
     + 'body.calm90:not(.touch) #quickBtns{display:none}body.calm90:not(.touch) #topBar{display:flex!important;justify-content:flex-end}'
+    + 'body.simple134 #chat,body.simple134 #bChat,body.simple134 #bChatVis,body.simple134 #chatChips,body.simple134 #confortWheel,body.simple134 #b088Hud,body.simple134 #quests,body.simple134 #clock,body.simple134 #log{display:none!important}'
     + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
     + '#tip92 b{color:#7a4cff}'
     + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';
   document.head.appendChild(css);
-  const calmApply = v => document.body.classList.toggle('calm90', !!v);
+  const calmApply = v => document.body.classList.toggle('calm90', !!v || !!+get('simple', 0));
+  /* écran simple : écran calme + pas de tchat, et les annonces qui arrivent toutes seules (invasion, boss, événements…) ne s'affichent plus.
+     Les messages qui répondent à ce que tu fais (juste après une touche, un clic ou la manette) restent. */
+  let lastIn = -1e9;
+  const inp = () => { lastIn = performance.now(); };
+  window.inp134 = inp;
+  ['keydown', 'pointerdown', 'touchstart', 'mousedown'].forEach(ev => window.addEventListener(ev, inp, {capture: true, passive: true}));
+  const simpleOn = () => document.body.classList.contains('simple134');
+  const toast0 = window.toast;
+  window.toast = function () { if (simpleOn() && performance.now() - lastIn > 2000) return; return toast0.apply(this, arguments); };
+  const simpleApply = v => { document.body.classList.toggle('simple134', !!v); calmApply(+get('calm', 0)); };
+  CMDS['/simple'] = rest => {
+    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !simpleOn();
+    save('simple', v ? 1 : 0); simpleApply(v); inp();
+    toast(v ? __t('🧹 Écran simple : plus de tchat ni d’annonces automatiques, les boutons sont rangés dans ☰ Menu. /simple pour revenir') : __t('Écran simple désactivé'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
   CMDS['/calme'] = rest => {
     const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !document.body.classList.contains('calm90');
     save('calm', v ? 1 : 0); calmApply(v);
@@ -126,13 +144,14 @@
 
   /* ---------------- section dans Compte ---------------- */
   const accHtml = () => {
-    const bz = +get('bz', 100) || 100, calm = document.body.classList.contains('calm90'), eco = window.ECO98.on;
+    const bz = +get('bz', 100) || 100, calm = !!+get('calm', 0), simple = simpleOn(), eco = window.ECO98.on;
     return `<div class="item" id="c122_acc"><b>🎛️ ${__t('Écran et boutons')}</b>`
       + `<label class="row" style="gap:8px;align-items:center;margin-top:4px"><small>${__t('Taille des boutons')}</small><input type="range" id="c122bz" min="70" max="150" step="5" value="${bz}" style="flex:1"><b id="c122bzv">${bz} %</b></label>`
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">`
       + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
+      + `<button class="btn ${simple ? 'green' : 'alt'}" data-act="cmd" data-cmd="/simple" aria-pressed="${simple}">🧹 ${__t('Écran simple')} : ${simple ? __t('oui') : __t('non')}</button>`
       + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
-      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements). Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
       + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
   };
   const rp0 = window.renderPanel;
@@ -147,12 +166,13 @@
     return r;
   };
 
-  function applyAll() { calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
+  function applyAll() { simpleApply(+get('simple', 0)); calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
   applyAll();
-  HOOK.start.push(() => { try { const c = C(); ['calm', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
+  HOOK.start.push(() => { try { const c = C(); ['calm', 'simple', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
 
+  ACT_INFO['/simple'] = ['jeux', '🧹 Écran simple', __t('Enlève le tchat, les boutons inutiles et les annonces automatiques. Réglage aussi dans Compte.')];
   ACT_INFO['/calme'] = ['jeux', '🧘 Écran calme', __t('Cache tout sauf l’essentiel. Réglage aussi dans Compte.')];
-  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
-  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
+  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
+  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
   window.m122 = {TIPS, bzApply, ecoApply, calmApply};
 })();

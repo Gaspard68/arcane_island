@@ -3,7 +3,7 @@
 <head>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=552a611b81"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d842603261"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -43261,7 +43261,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.'),
         __t('Pendant un <b>combat de boss</b>, une musique à part se lance : chaque boss a la sienne, et elle s’emballe quand il est presque battu. Les <b>bruits de pas</b> changent selon le sol (herbe, sable de la plage, bois des pontons et des maisons, pierre, neige), et sur une monture on entend ses sabots.'),
         __t('Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).'),
-        __t('<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.'),
+        __t('<b>Écran et boutons</b> (dans Compte) : la <b>taille des boutons</b> (de 70 à 150 %), l’<b>écran calme</b> (/calme : cache les quêtes, les messages et l’heure, et range les boutons dans ☰ Menu), l’<b>écran simple</b> (/simple : comme l’écran calme, mais il enlève aussi le tchat et la roue des emotes, et les annonces qui s’affichent toutes seules, comme « l’invasion commence dans 5 minutes », n’apparaissent plus : tu les retrouves dans 🔔 Notifications. Une action de la manette l’allume ou l’éteint) et l’<b>économie de batterie</b> (/batterie : 30 images par seconde, image moins fine, pas d’ombres). Quand la batterie passe sous 20 %, le jeu te le propose.'),
         __t('Le <b>mode daltonien</b> (Compte) change maintenant <b>toutes les couleurs de l’écran</b>. Choisis Deutéranopie, Protanopie, Tritanopie ou Achromatopsie (noir et blanc bien contrasté), puis règle la <b>force</b> avec la barre.'),
         __t('Le <b>Sac</b> se trie au choix (en haut du Sac ou dans Compte) : aucun tri, par type, par prix, par nom ou par dégâts.'),
         __t('Pendant les voyages et les changements d’île, une <b>astuce</b> s’affiche en bas de l’écran. /astuce en montre une quand tu veux.'),
@@ -43951,7 +43951,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
@@ -43979,8 +43979,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   /* ---------- une action (appui ou relâchement) ---------- */
   function doAct(a, down) {
     if (!a) return;
+    if (down && typeof window.inp134 === 'function') window.inp134();
     if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
-    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs')) return;
+    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs' || a === 'simple')) return;
+    if (a === 'simple') { if (running && !panelOpen && CMDS['/simple']) try { CMDS['/simple'](); } catch (e) { void e; } return; }
     if (a === 'notifs') { if (running && !panelOpen && window.nc129) try { window.nc129.open(); } catch (e) { void e; } return; }
     if (a === 'village') { if (running && !panelOpen && CMDS['/village']) try { CMDS['/village'](); } catch (e) { void e; } return; }
     if (a === 'armePrec' || a === 'armeSuiv') {
@@ -45616,6 +45618,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
    90 : mode « écran calme » (/calme) : cache tout sauf l'essentiel ;
    92 : écran de chargement (voyages, changements d'île) avec des astuces ;
    96 : taille des boutons réglable (/boutons) ;
+   134 : écran simple (/simple) : écran calme + plus de tchat ni d'annonces automatiques ;
    98 : mode économie de batterie (/batterie) : 30 images par seconde, image moins fine, pas d'ombres. */
 (() => {
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
@@ -45652,11 +45655,28 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     + 'body.calm90:not(.touch) #menuBtns{display:none;position:absolute;right:0;top:50px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px;box-shadow:0 4px 0 var(--ink);z-index:40}'
     + 'body.calm90:not(.touch).menuOpen #menuBtns{display:flex}'
     + 'body.calm90:not(.touch) #quickBtns{display:none}body.calm90:not(.touch) #topBar{display:flex!important;justify-content:flex-end}'
+    + 'body.simple134 #chat,body.simple134 #bChat,body.simple134 #bChatVis,body.simple134 #chatChips,body.simple134 #confortWheel,body.simple134 #b088Hud,body.simple134 #quests,body.simple134 #clock,body.simple134 #log{display:none!important}'
     + '#tip92{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:31;max-width:min(560px,90vw);background:rgba(255,255,255,.95);color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 0 #1d2340}'
     + '#tip92 b{color:#7a4cff}'
     + 'body.bz96 #topr,body.bz96 #mbtns,body.bz96 #mountBtns,body.bz96 #hotbar,body.bz96 #bChat,body.bz96 #bCharge,body.bz96 #confortWheel,body.bz96 #bWeap{zoom:var(--bz96,1)}';
   document.head.appendChild(css);
-  const calmApply = v => document.body.classList.toggle('calm90', !!v);
+  const calmApply = v => document.body.classList.toggle('calm90', !!v || !!+get('simple', 0));
+  /* écran simple : écran calme + pas de tchat, et les annonces qui arrivent toutes seules (invasion, boss, événements…) ne s'affichent plus.
+     Les messages qui répondent à ce que tu fais (juste après une touche, un clic ou la manette) restent. */
+  let lastIn = -1e9;
+  const inp = () => { lastIn = performance.now(); };
+  window.inp134 = inp;
+  ['keydown', 'pointerdown', 'touchstart', 'mousedown'].forEach(ev => window.addEventListener(ev, inp, {capture: true, passive: true}));
+  const simpleOn = () => document.body.classList.contains('simple134');
+  const toast0 = window.toast;
+  window.toast = function () { if (simpleOn() && performance.now() - lastIn > 2000) return; return toast0.apply(this, arguments); };
+  const simpleApply = v => { document.body.classList.toggle('simple134', !!v); calmApply(+get('calm', 0)); };
+  CMDS['/simple'] = rest => {
+    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !simpleOn();
+    save('simple', v ? 1 : 0); simpleApply(v); inp();
+    toast(v ? __t('🧹 Écran simple : plus de tchat ni d’annonces automatiques, les boutons sont rangés dans ☰ Menu. /simple pour revenir') : __t('Écran simple désactivé'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
   CMDS['/calme'] = rest => {
     const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !document.body.classList.contains('calm90');
     save('calm', v ? 1 : 0); calmApply(v);
@@ -45739,13 +45759,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 
   /* ---------------- section dans Compte ---------------- */
   const accHtml = () => {
-    const bz = +get('bz', 100) || 100, calm = document.body.classList.contains('calm90'), eco = window.ECO98.on;
+    const bz = +get('bz', 100) || 100, calm = !!+get('calm', 0), simple = simpleOn(), eco = window.ECO98.on;
     return `<div class="item" id="c122_acc"><b>🎛️ ${__t('Écran et boutons')}</b>`
       + `<label class="row" style="gap:8px;align-items:center;margin-top:4px"><small>${__t('Taille des boutons')}</small><input type="range" id="c122bz" min="70" max="150" step="5" value="${bz}" style="flex:1"><b id="c122bzv">${bz} %</b></label>`
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">`
       + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
+      + `<button class="btn ${simple ? 'green' : 'alt'}" data-act="cmd" data-cmd="/simple" aria-pressed="${simple}">🧹 ${__t('Écran simple')} : ${simple ? __t('oui') : __t('non')}</button>`
       + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
-      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements). Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
       + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
   };
   const rp0 = window.renderPanel;
@@ -45760,13 +45781,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     return r;
   };
 
-  function applyAll() { calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
+  function applyAll() { simpleApply(+get('simple', 0)); calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
   applyAll();
-  HOOK.start.push(() => { try { const c = C(); ['calm', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
+  HOOK.start.push(() => { try { const c = C(); ['calm', 'simple', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
 
+  ACT_INFO['/simple'] = ['jeux', __t('🧹 Écran simple'), __t('Enlève le tchat, les boutons inutiles et les annonces automatiques. Réglage aussi dans Compte.')];
   ACT_INFO['/calme'] = ['jeux', __t('🧘 Écran calme'), __t('Cache tout sauf l’essentiel. Réglage aussi dans Compte.')];
-  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
-  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
+  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
+  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
   window.m122 = {TIPS, bzApply, ecoApply, calmApply};
 })();
 
