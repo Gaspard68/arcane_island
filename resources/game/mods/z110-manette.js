@@ -22,7 +22,7 @@
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['duo', __t('Jouer à deux sur cet écran'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
@@ -52,7 +52,8 @@
     if (!a) return;
     if (down && typeof window.inp134 === 'function') window.inp134();
     if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
-    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs' || a === 'simple' || a === 'coffre' || a === 'serie')) return;
+    if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs' || a === 'simple' || a === 'coffre' || a === 'serie' || a === 'duo')) return;
+    if (a === 'duo') { if (running && !panelOpen && CMDS['/deuxjoueurs']) try { CMDS['/deuxjoueurs'](); } catch (e) { void e; } return; }
     if (a === 'serie') { if (running && !panelOpen && CMDS['/serie']) try { CMDS['/serie'](); } catch (e) { void e; } return; }
     if (a === 'coffre') { if (running && !panelOpen && CMDS['/coffre']) try { CMDS['/coffre'](); } catch (e) { void e; } return; }
     if (a === 'simple') { if (running && !panelOpen && CMDS['/simple']) try { CMDS['/simple'](); } catch (e) { void e; } return; }
@@ -126,7 +127,8 @@
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.1, lastT ? ((ts || performance.now()) - lastT) / 1000 : 0.016); lastT = ts || performance.now();
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = Array.from(pads || []).find(p => p && p.connected);
+    const p2 = window.coop137 && window.coop137.on ? window.coop137.padP2 : null; /* 2.243 : la manette du joueur 2 n'est pas au joueur 1 */
+    const gp = Array.from(pads || []).find(p => p && p.connected && p.index !== p2);
     if (!gp) { if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay), rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, rm = Math.hypot(rx, ry);
     /* déplacement : on ne touche pas au joystick tactile s'il est utilisé */

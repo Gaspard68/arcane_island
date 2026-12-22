@@ -204,4 +204,12 @@
   HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
   CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
   window.m122 = {TIPS, bzApply, ecoApply, calmApply};
+
+// la liste des quêtes ne dépasse jamais du bas de l’écran (petits écrans d’ordinateur)
+setInterval(() => {
+  const q = document.getElementById('quests');
+  if (!q || !q.getClientRects().length) return;
+  const top = q.getBoundingClientRect().top;
+  q.style.maxHeight = Math.max(60, Math.min(innerHeight - 380, innerHeight - top - 12)) + 'px';
+}, 1000);
 })();

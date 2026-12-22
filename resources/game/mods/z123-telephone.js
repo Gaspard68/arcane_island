@@ -20,7 +20,7 @@
     /* 2.241.1 : tout ce qui peut s'afficher se déplace aussi (même ce qui n'est pas à l'écran en ce moment : on le place d'avance) */
     ['b105chip', __t('Auto-clic'), null, 'g'], ['clock', __t('Heure et météo'), null, 'g'], ['quests', __t('Quêtes spéciales'), 'pc', 'g'], ['chat', __t('Tchat et messages'), null, 'g'],
     ['toast', __t('Annonces'), 'pc', 'g'], ['tstack', __t('Annonces'), 'touch', 'g'], ['banner', __t('Nom de l’île'), 'pc', 'g'], ['wname', __t('Nom de l’arme'), 'pc', 'g'],
-    ['b086Hud', __t('Faible gravité'), null, 'g'], ['b088Hud', __t('Brouillard (chaud / froid)'), null, 'g'], ['b018_hud', __t('Boussole'), null, 'g'], ['tip92', __t('Astuces'), null, 'g'],
+    ['coop137', __t('Joueur 2 (vie)'), null, 'g'], ['b086Hud', __t('Faible gravité'), null, 'g'], ['b088Hud', __t('Brouillard (chaud / froid)'), null, 'g'], ['b018_hud', __t('Boussole'), null, 'g'], ['tip92', __t('Astuces'), null, 'g'],
     ['ev126Hud', __t('Fête des îles'), null, 'g'], ['aventureHud', __t('Aventure'), null, 'g'], ['combat2Hud', __t('Combat'), null, 'g'], ['combat3Hud', __t('Combat (défi)'), null, 'g'], ['defenseHud', __t('Défense'), null, 'g'],
     ['compa2ObHud', __t('Objectif des compagnons'), null, 'g'], ['mj_regHud', __t('Mini-jeu'), null, 'g']
   ];
