@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.2](https://github.com/Gaspard68/arcane_island/compare/v2.241.1...v2.241.2) (2026-12-22)
+
+### Corrections
+
+* bouton « 🎟️ Passe de saison » dans le menu, carte objectif visible dans le menu en écran simple, l’auto-clic ne passe plus devant le menu ouvert ([3e01411](https://github.com/Gaspard68/arcane_island/commit/3e014112cac6d11619d57fbdc1dd1943b485aa22))
+
+### Technique
+
+* traduction anglaise de la note de version ([b700cd0](https://github.com/Gaspard68/arcane_island/commit/b700cd00f86921a8d80b0124bb47873c140302fb))
+* version du fichier de traduction anglaise ([af5a00a](https://github.com/Gaspard68/arcane_island/commit/af5a00a54465e463c13c6c9d60312ac346936cbf))
+
 ## [2.241.1](https://github.com/Gaspard68/arcane_island/compare/v2.241.0...v2.241.1) (2026-12-22)
 
 ### Corrections
