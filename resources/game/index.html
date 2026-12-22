@@ -11150,7 +11150,7 @@ async function specStartGuest(n) {
   closePanel(); specBar();
   if (r.data.live) specGuestLive(r.data.live);
   SPEC.loadTimer = setInterval(specLoadSave, 3000);
-  SPEC.buf = []; SPEC.timer = setInterval(specGuestPoll, 400);
+  SPEC.buf = []; SPEC.pollAt = 0; SPEC.timer = setInterval(() => { const fast = performance.now() - (SPEC.ctrlAt || -1e9) < 3000, now = performance.now(); if (now - SPEC.pollAt >= (fast ? 300 : 400)) { SPEC.pollAt = now; specGuestPoll(); } }, 100);
   SPEC.watchTimer = setInterval(() => { if (SPEC.on && SPEC.guest) api('POST', `/admin/guests/${SPEC.guest}/watch`).catch(() => {}); }, 10000);
   toast(__tt`👁️ Tu joues pour l’Invité #${n} : son écran apparaît dans quelques secondes (jusqu’à 20 s)`, '#c9bfff');
 }
@@ -11209,6 +11209,14 @@ function specGuestLive(lv) {
   mpMonRole(); /* 2.152 : ses monstres */
 }
 // chaque image : on glisse vers sa position, on reprend sa vue, ses fenêtres, sa vie et son mana
+/* 2.241 : ses animations chez celui qui l'observe : marche (vitesse), coups (compteur), emote */
+function specAnim(spd, a, as, em) {
+  SPEC.spd = (SPEC.spd || 0) * 0.8 + spd * 0.2;
+  if (a != null) { if (SPEC.lastA == null) SPEC.lastA = a; else if (a !== SPEC.lastA) { SPEC.lastA = a; const style = as && ATK_DUR[as] ? as : (WEAPONS[curWeaponId()] ? atkStyle(WEAPONS[curWeaponId()]) : 'slashR'); player.atkStyle = style; player.atkDur = ATK_DUR[style]; player.atkT = 0; } }
+  const ek = player.emote && player.emote.k;
+  if (em && em !== ek && EMOTES[em]) { player.emote = {k: em, t: 0}; } else if (!em && ek && SPEC.emSet) { player.emote = null; P.g.rotation.set(0, 0, 0); P.g.position.y = 0; jointsReset(P); }
+  SPEC.emSet = !!em;
+}
 const angLerp = (a, b, f) => { let d = (b || 0) - (a || 0); d = Math.atan2(Math.sin(d), Math.cos(d)); return (a || 0) + d * f; };
 /* 2.241 : position et point de vue au même instant de sa partie (un peu moins d’une seconde de retard, sans à-coups) */
 function specGuestAt() {
@@ -11224,8 +11232,18 @@ function specGuestAt() {
 }
 function specGuestFrame(dt) {
   const st0 = SPEC.live; if (!st0 || st0.w !== worldId) return;
-  const at = specGuestAt(), st = at && at.w === worldId ? at : SPEC.buf && SPEC.buf.length ? SPEC.buf[SPEC.buf.length - 1].st : st0;
-  const k = at ? 1 : Math.min(1, dt * 6); player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
+  const last = SPEC.buf && SPEC.buf.length ? SPEC.buf[SPEC.buf.length - 1].st : st0, since = performance.now() - (SPEC.ctrlAt || -1e9);
+  if (since < 2800 && last.w === worldId) { /* le roi le déplace (ou vient de le lâcher) : on garde notre prédiction et on se recale doucement sur sa dernière position */
+    const dx = last.x - player.pos.x, dz = last.z - player.pos.z, far = Math.hypot(dx, dz) > 5, kk = far ? 1 : Math.min(1, dt * (since < 1200 ? 0.8 : 3));
+    const ox = player.pos.x, oz = player.pos.z; player.pos.x += dx * kk; player.pos.z += dz * kk; if (since >= 1200) { player.jy = last.jy || 0; player.vy = 0; }
+    specAnim(since < 1200 ? 0 : Math.hypot(player.pos.x - ox, player.pos.z - oz) / Math.max(dt, 0.001), last.a, last.as, last.em);
+    if (since >= 1200) { const k2 = Math.min(1, dt * 4); player.rot = angLerp(player.rot, last.rot, k2); if (last.vw === 2) tpYaw = angLerp(tpYaw, last.ty, k2); }
+    if (S && last.hp != null && S.hp !== last.hp) { S.hp = last.hp; refreshHud(); }
+    return;
+  }
+  const at = specGuestAt(), st = at && at.w === worldId ? at : last;
+  const k = at ? 1 : Math.min(1, dt * 6), ox = player.pos.x, oz = player.pos.z; player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
+  specAnim(Math.hypot(player.pos.x - ox, player.pos.z - oz) / Math.max(dt, 0.001), st.a, st.as, st.em);
   player.rot = angLerp(player.rot, st.rot, k);
   fpv = st.vw === 1; tpv = st.vw === 2;
   if (fpv) fpvPitch += ((st.vp || 0) - fpvPitch) * k;
@@ -14917,13 +14935,15 @@ function update(dt) {
   }
   if (SPEC.on) { // 2.60 : le roi déplace le joueur observé (la direction est envoyée, son corps à lui ne bouge pas)
     const tn = (fpv || tpv) ? (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0) - (fpv && joy.active ? joy.x : 0) : 0;
-    specSendMove(mx, mz, tn); mx = 0; mz = 0;
+    specSendMove(mx, mz, tn);
+    /* 2.241 : un invité met presque 1 s à recevoir l'ordre : on le fait bouger tout de suite chez nous, puis on recale doucement sur sa vraie position */
+    if (SPEC.guest && (mx || mz || tn)) SPEC.ctrlAt = performance.now(); else { mx = 0; mz = 0; }
   } else if (REMOTE.mv && performance.now() < REMOTE.mv.until) { // un roi me déplace
     mx += REMOTE.mv.x; mz += REMOTE.mv.z;
     if (REMOTE.mv.t) { if (fpv) player.rot += REMOTE.mv.t * 2.4 * dt; else if (tpv) tpYaw += REMOTE.mv.t * 2.2 * dt; }
   }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  const moving = ml > 0.1;
+  const moving = ml > 0.1 || (SPEC.on && (SPEC.spd || 0) > 0.8); /* 2.241 : en observation, son personnage marche quand il marche */
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
@@ -15811,7 +15831,7 @@ function guestLiveStop() { clearInterval(GL.timer); GL.timer = null; GL.msgs = [
 function guestLive() {
   if (!ONLINE || account || GEDIT || !running || !S) { guestLiveStop(); return; }
   if (GL.busy) return; GL.busy = true;
-  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || '', msgs: GL.msgs};
+  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || '', msgs: GL.msgs, a: MP.atk, as: player.atkStyle || undefined, em: player.emote && player.emote.k || undefined, sw: player.swim ? 1 : undefined};
   { const mon = mpMonSnapshot(true); if (mon && mon.length) st.mon = mon; const sx = specSxOut(true); if (sx) st.sx = sx; st.ss = S.ssj || 0; }
   const body = {key: guestId(), st}, t = S._t || 0;
   if (t !== GL.t && Date.now() - GL.saveAt > 1500) body.save = S; // 2.71 : sa partie remonte au roi dès qu'elle change
@@ -15822,6 +15842,7 @@ function guestLive() {
       if (d.watch === false) { guestLiveStop(); return; }
       // 2.71 : les ordres du roi (déplacement, attaque, saut, E, potion, armes, monture, fenêtres)
       REMOTE.watcher = {id: -1, until: performance.now() + 30000};
+      if ((d.cmds || []).length) GL.fast = performance.now();
       (d.cmds || []).forEach(c => { try { remoteExec(c, -1); if (c && c.k === 'mv' && REMOTE.mv) REMOTE.mv.until = performance.now() + 1100; } catch (e) {} });
     }).catch(() => { GL.busy = false; });
 }
@@ -15843,7 +15864,7 @@ function guestPing() {
       (d.gift_list || []).forEach(g => { S.guestGiftsDone = S.guestGiftsDone || []; if (!S.guestGiftsDone.includes(g.id)) { S.guestGiftsDone = S.guestGiftsDone.concat(g.id).slice(-200); if (g.take) takeApply(g); else giftApply(g); } if (!GP.ack.includes(g.id)) GP.ack.push(g.id); });
       if ((d.gift_list || []).length) { persist(); setTimeout(guestPing, 1500); }
       if (d.watch && updateShown) { applyUpdate(); return; } // 2.69 : un admin veut le regarder et une nouvelle version attend : on l'installe tout de suite
-      if (d.watch && !GL.timer) { GL.timer = setInterval(guestLive, 500); guestLive(); } // 2.66 : un admin le regarde
+      if (d.watch && !GL.timer) { GL.last = 0; GL.timer = setInterval(() => { const now = performance.now(); if (now - (GL.last || 0) >= (now - (GL.fast || -1e9) < 3000 ? 300 : 500)) { GL.last = now; guestLive(); } }, 100); GL.last = performance.now(); guestLive(); } // 2.66 : un admin le regarde
     }).catch(() => { GP.busy = false; });
 }
 // 2.64 : un admin a modifié ma partie : je la reprends
