@@ -55,6 +55,8 @@
     return s;
   }
   const tierOf = ps => Math.min(TIERS, Math.floor(ps / PER));
+  /* 2.241 : pour « le prochain objectif » (module z135) */
+  window.saison135 = () => { const s = SN(); return s ? {ps: s.ps, per: PER, tiers: TIERS, days: daysLeft(), name: seasonName(SID)} : null; };
   const bestTier = () => { const s = SN(); if (!s) return 0; return Math.max(tierOf(s.ps), ...Object.values(s.hist).map(h => (h && h.t) || 0)); };
 
   function addPs(n, why) {
