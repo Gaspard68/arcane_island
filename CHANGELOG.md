@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.240.2](https://github.com/Gaspard68/arcane_island/compare/v2.240.1...v2.240.2) (2026-12-22)
+
+### Corrections
+
+* les petites étiquettes (faible gravité…) se rangent sous le bouton de l’auto-clic, et sur téléphone les annonces s’affichent en haut de l’écran ([9f8d490](https://github.com/Gaspard68/arcane_island/commit/9f8d490e2690d7bee4ff67c606d3ed75eadd2fb7))
+
+### Technique
+
+* traduction anglaise de la note de version ([b2393e0](https://github.com/Gaspard68/arcane_island/commit/b2393e0c4f194a3de3ced70a6777ae91f7a5e6d9))
+* version du fichier de traduction anglaise ([fa43e9a](https://github.com/Gaspard68/arcane_island/commit/fa43e9abdfc5fab9274ec6d1842b46d101b8606e))
+
 ## [2.240.1](https://github.com/Gaspard68/arcane_island/compare/v2.240.0...v2.240.1) (2026-12-22)
 
 ### Corrections
