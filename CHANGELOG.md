@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.243.0](https://github.com/Gaspard68/arcane_island/compare/v2.242.0...v2.243.0) (2026-12-22)
+
+### Nouveautés
+
+* jouer à deux sur un seul écran (manettes ou clavier), nouveau chapitre du tuto et chasse aux bugs ([d617a3a](https://github.com/Gaspard68/arcane_island/commit/d617a3a97c9c6ff941d93083a7227e7c66f162d2))
+
+### Technique
+
+* traduction anglaise de la note de version ([7bd692e](https://github.com/Gaspard68/arcane_island/commit/7bd692e3d85bdd72a8b4c1c3cb5fc22c49e7a516))
+* version du fichier de traduction anglaise ([9162b55](https://github.com/Gaspard68/arcane_island/commit/9162b55a7931b5e08a7f1bd6c2fafa14af17c5ba))
+
 ## [2.242.0](https://github.com/Gaspard68/arcane_island/compare/v2.241.6...v2.242.0) (2026-12-22)
 
 ### Nouveautés
