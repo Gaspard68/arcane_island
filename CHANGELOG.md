@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.6](https://github.com/Gaspard68/arcane_island/compare/v2.241.5...v2.241.6) (2026-12-22)
+
+### Corrections
+
+* les PNJ et la pierre de téléportation ne disparaissent plus de l’Île de départ après une mise à jour, une connexion automatique ou en ouvrant la partie d’un invité ([ce7d786](https://github.com/Gaspard68/arcane_island/commit/ce7d786332818bc12f8a9868988889d1b9df3cd2))
+
+### Technique
+
+* traduction anglaise de la note de version ([96d1ca8](https://github.com/Gaspard68/arcane_island/commit/96d1ca89ac10f08182bd94afbb4b7371afbee79a))
+* version du fichier de traduction anglaise ([d5ab70b](https://github.com/Gaspard68/arcane_island/commit/d5ab70b7b3d09f37842ba7d71ba422d3d917b4a4))
+
 ## [2.241.5](https://github.com/Gaspard68/arcane_island/compare/v2.241.4...v2.241.5) (2026-12-22)
 
 ### Corrections
