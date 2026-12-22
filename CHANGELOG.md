@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.239.1](https://github.com/Gaspard68/arcane_island/compare/v2.239.0...v2.239.1) (2026-12-22)
+
+### Corrections
+
+* fini les objets et l’argent en double : ce que tu vends, donnes, mises ou paies est maintenant vérifié et retiré par le serveur, et les primes de la semaine ne se prennent qu’une seule fois ([098140a](https://github.com/Gaspard68/arcane_island/commit/098140ab346c972bed312df85fe603e12abea6a5))
+
+### Technique
+
+* traduction anglaise de la note de version ([5373a45](https://github.com/Gaspard68/arcane_island/commit/5373a454beed5493ec8bab44820681034c44f6e8))
+* version du fichier de traduction anglaise ([d86e041](https://github.com/Gaspard68/arcane_island/commit/d86e04189d933e467ec5062411cf0bca092e7f94))
+
 ## [2.239.0](https://github.com/Gaspard68/arcane_island/compare/v2.238.2...v2.239.0) (2026-12-22)
 
 ### Nouveautés
