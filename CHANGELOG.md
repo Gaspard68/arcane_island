@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.241.4](https://github.com/Gaspard68/arcane_island/compare/v2.241.3...v2.241.4) (2026-12-22)
+
+### Corrections
+
+* quand un roi observe un invité, il voit l’armure de l’invité (plus la sienne) et ses mouvements suivent son point de vue, sans à-coups ([bc527c4](https://github.com/Gaspard68/arcane_island/commit/bc527c494f0b606ee5ca4ab2e3580f21f0f573af))
+
+### Technique
+
+* traduction anglaise de la note de version ([1b82734](https://github.com/Gaspard68/arcane_island/commit/1b82734be3bea190dc37215d3fb33c4f432250b4))
+
 ## [2.241.3](https://github.com/Gaspard68/arcane_island/compare/v2.241.2...v2.241.3) (2026-12-22)
 
 ### Corrections
