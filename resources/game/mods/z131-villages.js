@@ -38,13 +38,17 @@
      Les maisons des habitants font le tour de l'île, côte à côte (16 m entre deux maisons), porte tournée vers le centre :
      un premier cercle de 24 maisons, puis un second. L'île grandit à chaque nouvel habitant. */
   const BASE_R = 62, R1 = 70, R2 = 88, N1 = 24;
+  /* 2.240 : 6 terrains de plus (n° 51 à 56), à côté des maisons des PNJ : là où étaient les maisons des PNJ enlevées du village */
+  const NEAR_N = 6, NEAR_POS = (() => { try { return [OUTER_HOUSES[6], RING3[6], RING3[7], RING3[8], RING3[11], RING3[14]].map(h => [Math.cos(h.a) * h.r, Math.sin(h.a) * h.r]); } catch (e) { return []; } })();
+  const isNear = i => i >= MAX && i < MAX + NEAR_N;
   function slotPos(i) {
+    if (isNear(i) && NEAR_POS[i - MAX]) { const [x, z] = NEAR_POS[i - MAX]; return [x, z, Math.atan2(-x, -z)]; }
     const r = i < N1 ? R1 : R2, j = i < N1 ? i : i - N1, k = Math.ceil(j / 2) * (j % 2 ? 1 : -1), t = -Math.PI / 2 + k * 16 / r;
     const x = Math.cos(t) * r, z = Math.sin(t) * r; return [x, z, Math.atan2(-x, -z)];
   }
   const doorOf = i => { const [x, z, a] = slotPos(i); return [x + Math.sin(a) * 4.6, z + Math.cos(a) * 4.6]; };
   function islandR(v) {
-    const n = v ? v.members.length : 1, top = v ? Math.max(0, ...v.members.map(m => m.slot)) : 0;
+    const n = v ? v.members.length : 1, top = v ? Math.max(0, ...v.members.map(m => m.slot).filter(s => s < MAX)) : 0;
     /* 2.235.1 : l'île grandit nettement avec les habitants : environ 81 m de rayon pour 1 habitant, 92 m pour 10, 140 m pour 50 */
     return Math.max(80 + 1.2 * n, top >= N1 ? 102 : 0);
   }
@@ -101,7 +105,7 @@
   /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord le 1er cercle, puis le 2e), et leur direction */
   const DIRS = () => [__t('nord'), __t('nord-est'), __t('est'), __t('sud-est'), __t('sud'), __t('sud-ouest'), __t('ouest'), __t('nord-ouest')];
   const dirOf = i => { const [x, z] = slotPos(i); return DIRS()[Math.round(((Math.atan2(x, -z) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
-  const freeSlots = v => { const used = new Set(v.members.map(m => m.slot)), out = []; for (let i = 0; i < MAX; i++) if (!used.has(i)) out.push(i); const r1 = out.filter(i => i < N1); return r1.length ? r1 : out; };
+  const freeSlots = v => { const used = new Set(v.members.map(m => m.slot)), out = []; for (let i = 0; i < MAX; i++) if (!used.has(i)) out.push(i); const r1 = out.filter(i => i < N1), near = []; for (let i = MAX; i < MAX + NEAR_N; i++) if (!used.has(i) && NEAR_POS[i - MAX]) near.push(i); return (r1.length ? r1 : out).concat(near); };
   function plot(i, txt) {
     const [x, z, a] = slotPos(i), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; worldGroup.add(g);
     const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
@@ -304,10 +308,10 @@
       const path = new THREE.Mesh(new THREE.RingGeometry(r - 7.4, r - 5.6, 160), M(0xc9a26a)); path.rotation.x = -Math.PI / 2; path.position.y = 0.03; worldGroup.add(path);
     });
     lots.forEach(i => { const [x, z] = slotPos(i), f = add(B(15, 0.05, 13, 0x7cc85a), x, -0.5, z); f.visible = false; }); // terrains plats sous les maisons
-    v.members.forEach(m => { if (m.slot >= 0 && m.slot < MAX) placeHouse(m); });
+    v.members.forEach(m => { if (m.slot >= 0 && (m.slot < MAX || isNear(m.slot))) placeHouse(m); });
     const want = guestVisit() ? null : V() && V().want;
     free.forEach(i => {
-      plot(i, want === i ? `🏠 Terrain n°${i + 1}<br><span style="font-size:11px">demandé : en attente du chef</span>` : `Terrain libre n°${i + 1}<br><span style="font-size:11px">E : y mettre ta maison</span>`);
+      plot(i, want === i ? `🏠 Terrain n°${i + 1}<br><span style="font-size:11px">demandé : en attente du chef</span>` : `Terrain libre n°${i + 1}${isNear(i) ? ' · à côté des PNJ' : ''}<br><span style="font-size:11px">E : y mettre ta maison</span>`);
       const [x, z] = slotPos(i);
       interactables.push({pos: new THREE.Vector3(x, 0, z), r: 4, label: `Choisir le terrain n°${i + 1} pour ta maison`, action: () => { VIL.moveTo = i; openPanel('vilmove'); }});
     });
@@ -579,7 +583,7 @@
       const mm = me(), chef = mm && v.owner === mm.id, fs = freeSlots(v).slice(0, 24);
       h += `<div class="item"><b>🏠 Ta maison : terrain n°${mm ? mm.slot + 1 : '?'}${mm ? ` (${dirOf(mm.slot)})` : ''}</b><small>${chef ? 'Choisis un terrain libre pour y déplacer ta maison.' : 'Pour changer de place, choisis un terrain libre : le chef doit accepter.'} Tu peux aussi aller sur un terrain libre de l’île et appuyer sur E.</small>`
         + (v.want != null ? `<small>⏳ Demande pour le terrain n°${v.want + 1} : en attente du chef.</small>${row(btn('vilmovecancel', 'Annuler la demande', '', 'red'))}` : '')
-        + row(fs.map(i => btn('vilmovepick', `n°${i + 1} · ${dirOf(i)}`, ` data-s="${i}"`, 'alt')).join('')) + '</div>';
+        + row(fs.map(i => btn('vilmovepick', `n°${i + 1} · ${dirOf(i)}${isNear(i) ? __t(' · 🏡 PNJ') : ''}`, ` data-s="${i}"`, 'alt')).join('')) + '</div>';
     }
     if ((v.requests || []).length) h += `<div class="item"><b>🙋 Demandes pour rejoindre le village</b>${v.requests.map(q => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><span>${esc(q.pseudo)}</span>${btn('vilans', '✅ Accepter', ` data-u="${q.id}" data-ok="1"`, 'green')}${btn('vilans', '❌ Refuser', ` data-u="${q.id}" data-ok="0"`, 'red')}</div>`).join('')}</div>`;
     h += `<div class="item"><b>🎯 Défi de la semaine : ${fmt(w.kills)} / ${fmt(w.target)} monstres</b><small>Tous les monstres battus par les habitants comptent. S’il est réussi, chaque habitant récupère ${fmt(w.gold)} $.</small>${bar(100 * w.kills / w.target, '#2ecc71')}`
@@ -770,7 +774,7 @@
       const v = V(), i = VIL.moveTo || 0, chef = v && me() && v.owner === me().id;
       if (!v) return item('Il faut un village', 'Rejoins d’abord un village (/village).');
       if (v.members.some(m => m.slot === i)) return item('Terrain déjà pris', 'Choisis un autre terrain libre.');
-      return item(`Terrain n°${i + 1} (${dirOf(i)} de l’île)`, chef ? 'Tu es le chef : ta maison peut s’y installer tout de suite.' : 'Pour changer de place, il faut l’accord du chef du village. Il reçoit ta demande et l’accepte ou la refuse.')
+      return item(`Terrain n°${i + 1} (${dirOf(i)} de l’île${isNear(i) ? ', à côté des maisons des PNJ' : ''})`, chef ? 'Tu es le chef : ta maison peut s’y installer tout de suite.' : 'Pour changer de place, il faut l’accord du chef du village. Il reçoit ta demande et l’accepte ou la refuse.')
         + (v.want != null && !chef ? item('Demande en cours', `Tu as déjà demandé le terrain n°${v.want + 1}. Une nouvelle demande la remplace.`) : '')
         + row(btn('vilmovego', chef ? '🏠 Déplacer ma maison ici' : '🙋 Demander au chef', '', 'green'));
     }

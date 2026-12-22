@@ -197,9 +197,9 @@ class VillagePlusTest extends TestCase
         $this->assertNotEquals($old, $vs);
         $this->assertSame($vid, (int) DB::table('mp_sessions')->where('id', $vs)->value('village_id'));
         $this->as($a)->postJson('/api/mp/village', ['village' => $vid])->assertOk()->assertJsonPath('session.id', $vs); // déjà dedans
-        // la session du village garde 50 places, et on ne la rejoint pas avec son code
+        // la session du village garde 50 places
         $code = $this->as($a)->postJson('/api/mp/hello')->assertJsonPath('session.max', 50)->assertJsonPath('session.village', true)->json('session.code');
-        $this->as($d)->postJson('/api/mp/join', ['code' => $code])->assertStatus(403);
+        $this->as($d)->postJson('/api/mp/join', ['code' => $code])->assertOk()->assertJsonPath('session.max', 50); // avec son code aussi, 50 places
         $this->as($b)->postJson('/api/mp/village', ['village' => $vid])->assertOk()->assertJsonPath('session.id', $vs); // sans session avant
         // on retrouve sa session d'avant en partant
         $this->as($a)->postJson('/api/mp/village/back')->assertOk()->assertJsonPath('session.id', $old);
@@ -258,8 +258,11 @@ class VillagePlusTest extends TestCase
     {
         [$vid, [$a, $ai], [$b, $bi], [$c, $ci], [$d, $di]] = $this->village();
         $this->as($d)->postJson('/api/village/move', ['slot' => 9])->assertStatus(404);
-        $this->as($b)->postJson('/api/village/move', ['slot' => 50])->assertStatus(422);
+        $this->as($b)->postJson('/api/village/move', ['slot' => 56])->assertStatus(422);
         $this->as($b)->postJson('/api/village/move', ['slot' => 2])->assertStatus(409);
+        // à côté des maisons des PNJ (terrains 50 à 55) : le chef s'y installe tout de suite
+        $this->as($a)->postJson('/api/village/move', ['slot' => 52])->assertOk()->assertJsonPath('moved', true);
+        $this->assertSame(52, (int) DB::table('village_members')->where('user_id', $ai)->value('slot'));
         // un habitant demande, le chef voit la demande
         $this->as($b)->postJson('/api/village/move', ['slot' => 9])->assertOk()->assertJsonPath('moved', false)->assertJsonPath('village.want', 9);
         $this->as($c)->postJson('/api/village/move', ['slot' => 10])->assertOk();

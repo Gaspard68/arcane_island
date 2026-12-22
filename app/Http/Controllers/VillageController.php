@@ -16,6 +16,9 @@ class VillageController extends Controller
 {
     public const MAX = 50;
 
+    /** 2.240 : 6 terrains de plus, entre les maisons des PNJ (numéros 50 à 55). */
+    public const NEAR_NPC = 6;
+
     public const STALLS = 5;
 
     public const KINDS = ['weapon', 'ore', 'res', 'potion', 'mount', 'pet'];
@@ -353,7 +356,7 @@ class VillageController extends Controller
     /** Déplacer sa maison sur un terrain libre : le chef le fait tout de suite, les autres habitants le demandent au chef. */
     public function move(Request $request): JsonResponse
     {
-        $data = $request->validate(['slot' => ['required', 'integer', 'min:0', 'max:'.(self::MAX - 1)]]);
+        $data = $request->validate(['slot' => ['required', 'integer', 'min:0', 'max:'.(self::MAX + self::NEAR_NPC - 1)]]); // 2.240 : + les terrains à côté des maisons des PNJ
         $uid = (int) $request->user()->id;
         $m = $this->membership($uid);
         if (! $m) {

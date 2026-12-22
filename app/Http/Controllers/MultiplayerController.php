@@ -223,10 +223,6 @@ class MultiplayerController extends Controller
             }
         }
 
-        if (! empty($s->village_id)) {
-            return response()->json(['message' => 'C’est la session d’un village : on y entre en allant sur l’île du village (/village).'], 403);
-        }
-
         return $this->joinSession($me, $s);
     }
 
@@ -235,8 +231,9 @@ class MultiplayerController extends Controller
         if ((int) $s->id === (int) $me->mp_session_id) {
             return response()->json(['session' => $this->sessionInfo($this->sessionOf($me), $me), 'market_returned' => []]);
         }
-        if ($this->onlineCount($s->id, $me->id) >= self::MAX_PLAYERS) {
-            return response()->json(['message' => 'Session pleine ('.self::MAX_PLAYERS.' joueurs maximum).'], 422);
+        $max = ! empty($s->village_id) ? self::VILLAGE_MAX : self::MAX_PLAYERS; // 2.240 : la session d'un village garde 50 places
+        if ($this->onlineCount($s->id, $me->id) >= $max) {
+            return response()->json(['message' => 'Session pleine ('.$max.' joueurs maximum).'], 422);
         }
         $returned = $this->leaveSession($me);
         $me->forceFill(['mp_session_id' => $s->id])->save();
