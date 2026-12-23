@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.248.0](https://github.com/Gaspard68/arcane_island/compare/v2.247.0...v2.248.0) (2026-12-23)
+
+### Nouveautés
+
+* 33 commandes admin (tableau de bord, animations en direct, construction, outils) ([741f994](https://github.com/Gaspard68/arcane_island/commit/741f994351b459b7f6ecdce827681e429f672626))
+
+### Technique
+
+* traduction anglaise de la note de version ([7db76f4](https://github.com/Gaspard68/arcane_island/commit/7db76f4cb31e5a700693e07a0e94ee534263521f))
+* traduction anglaise des commandes admin ([105f70b](https://github.com/Gaspard68/arcane_island/commit/105f70b76c01d31eb025c86c9915b4e2d0b1450a))
+
 ## [2.247.0](https://github.com/Gaspard68/arcane_island/compare/v2.246.0...v2.247.0) (2026-12-23)
 
 ### Nouveautés
