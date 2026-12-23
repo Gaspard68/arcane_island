@@ -210,7 +210,7 @@ class PartyGameController extends Controller
             'host' => (int) $g->host_id === $me, 'it_id' => $g->it_id && ! $spy ? (int) $g->it_id : null,
             'started_at' => $started, 'ends_at' => $g->ends_at ? Carbon::parse($g->ends_at)->getTimestampMs() : null,
             'hide_until' => $g->type === 'cache' && $started ? $started + self::HIDE_SEC * 1000 : null,
-            'zone' => $g->type === 'roi' ? ['x' => (float) $g->zone_x, 'z' => (float) $g->zone_z, 'r' => self::ZONE_R] : null,
+            'zone' => in_array($g->type, ['roi', 'corde'], true) ? ['x' => (float) $g->zone_x, 'z' => (float) $g->zone_z, 'r' => self::ZONE_R] : null,
             'rope' => $g->type === 'corde' ? round(max(-1, min(1, self::rope(self::players((int) $g->id)) / self::ROPE)), 3) : null,
             'boat' => $d ? ['x' => (float) $g->zone_x, 'z' => (float) $g->zone_z, 'spots' => self::spots($g), 'done' => $d['done'], 'need' => $d['need'], 'out' => $d['out'],
                 'called' => in_array($me, $d['called'], true), 'sabotage_at' => (int) $g->it_id === $me ? $d['sab'] + self::SABOTAGE_MS : null, 'last' => $d['last'],

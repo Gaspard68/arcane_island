@@ -192,10 +192,13 @@
   const TYPES = {
     chat: {name: '🐱 Chat perché', d: 'Un joueur est le chat. Touche quelqu’un (à 2 m) pour qu’il devienne le chat ! Au bout de 3 minutes, celui qui a été le chat le moins longtemps gagne.'},
     cache: {name: '🙈 Cache-cache', d: 'Un chercheur compte 30 secondes sans bouger pendant que les autres se cachent. Ensuite, il trouve les joueurs en s’approchant à 4 m. 3 minutes pour trouver tout le monde !'},
-    roi: {name: '👑 Roi de la colline', d: 'Un cercle lumineux apparaît. Reste dedans le plus longtemps possible pendant 2 minutes : celui qui y est resté le plus gagne.'}
+    roi: {name: '👑 Roi de la colline', d: 'Un cercle lumineux apparaît. Reste dedans le plus longtemps possible pendant 2 minutes : celui qui y est resté le plus gagne.'},
+    corde: {name: '🪢 Tir à la corde', d: 'Deux équipes tirent sur la corde. Appuie sur « Tire ! » quand l’anneau touche le cercle : en rythme, ton équipe tire plus fort. Les perdants finissent dans la boue !'},
+    imposteur: {name: '🕵️ Qui est l’imposteur ?', d: 'Tout le monde répare le bateau, mais un joueur le sabote en secret. Demandez un vote pour le démasquer avant la fin des 5 minutes ! (3 joueurs au moins)'}
   };
-  const ROLE = {chat: '🐱 le chat', chercheur: '🔎 le chercheur', cache: '🙈 caché', trouve: '😅 trouvé', joueur: '🏃 joueur'};
+  const ROLE = {chat: '🐱 le chat', chercheur: '🔎 le chercheur', cache: '🙈 caché', trouve: '😅 trouvé', joueur: '🏃 joueur', rouge: '🔴 dans l’équipe rouge', bleu: '🔵 dans l’équipe bleue', imposteur: '🕵️ l’imposteur'};
   const PG = {g: null, open: [], seenOpen: new Set(), t: 0, poll: 0, busy: false, tagT: 0, itSince: 0, zoneAcc: 0, zoneT: 0, rings: new Map(), zone: null, zoneFor: null, lastRole: null};
+  window.GROUPE = {PG, TYPES, ROLE, here: () => pgOn() && hereGame(), set: (g, o) => pgSet(g, o), run: (m, u, b, f) => pgDo(m, u, b, f), sub: {}, done: []}; /* z151 : corde et imposteur */
   const mpOn = () => typeof MP !== 'undefined' && MP.on;
   const pgActive = () => PG.g && (PG.g.status === 'lobby' || PG.g.status === 'on');
   const pgOn = () => PG.g && PG.g.status === 'on';
@@ -210,6 +213,7 @@
     if (g && g.status === 'on' && (!was || was.id !== g.id || was.status !== 'on')) { toast(`${TYPES[g.type].name} : c’est parti ! Tu es ${ROLE[g.role] || 'joueur'}`, '#ffc933'); sfx('special', 0.2); PG.zoneT = 0; PG.zoneAcc = 0; }
     if (g && g.role !== PG.lastRole) { if (g.role === 'chat' || g.role === 'chercheur') PG.itSince = performance.now(); if (was && was.id === g.id && g.status === 'on' && g.role === 'chat') toast('🐱 Tu es le chat ! Touche quelqu’un !', '#ff9a8b'); if (was && was.id === g.id && g.role === 'trouve') toast('😅 Tu as été trouvé !', '#c9bfff'); PG.lastRole = g.role; }
     if (g && g.status === 'done' && gr().paid !== g.id) {
+      GROUPE.done.forEach(f => f(g));
       gr().paid = g.id; gr().games++;
       if (g.won) { S.gold += g.prize; gr().wins++; refreshHud(true); toast(`🏆 Tu as gagné la partie de ${TYPES[g.type].name} ! +${fmt(g.prize)} $`, '#ffd84a'); sfx('level', 0.25); }
       else toast(g.winners && g.winners.length ? `Partie finie ! Gagnant : ${g.winners.join(', ')}` : 'Partie finie : pas de gagnant cette fois', '#c9bfff');
@@ -234,6 +238,7 @@
     let sub = `Tu es ${ROLE[g.role] || 'joueur'}`;
     if (g.type === 'chat') sub += ` · ${Math.round(g.score)} s en chat${it ? ` · Le chat : ${esc(it)}` : ''}`;
     else if (g.type === 'cache') sub = hide ? (g.role === 'chercheur' ? '🔎 Compte jusqu’à 30… sans bouger !' : '🙈 Cache-toi vite !') : g.role === 'chercheur' ? `🔎 ${Math.round(g.score)} trouvé${g.score > 1 ? 's' : ''} · encore ${g.players.filter(p => p.role === 'cache').length} caché(s)` : sub;
+    else if (GROUPE.sub[g.type]) sub = GROUPE.sub[g.type](g);
     else { const inZ = pgInZone(); sub = `${inZ ? '✅ Dans le cercle' : '⚠️ Va dans le cercle !'} · ${Math.round(g.score + PG.zoneAcc)} s`; }
     topHud('groupeJeuHud', `<div style="display:flex;justify-content:space-between;gap:8px"><b>${TYPES[g.type].name}</b><span>⏱️ ${hide ? 'cachette ' : ''}${mmss(left)}</span></div><div style="font-size:12px">${sub}</div>`, g.role === 'chat' || g.role === 'chercheur' ? '#ff6b6b' : '#7ee0a1');
   }
@@ -306,10 +311,10 @@
       if (g && g.status === 'lobby') {
         h += item(`${TYPES[g.type].name} · en attente`, TYPES[g.type].d);
         h += item(`Joueurs (${g.players.length})`, g.players.map(p => esc(p.pseudo)).join(', '));
-        return h + row((g.host ? btn('groupe_jstart', '▶️ Lancer la partie', '', g.players.length >= 2 ? 'green' : 'alt') : '<small>L’hôte va lancer la partie…</small>') + btn('groupe_jleave', 'Quitter', '', 'red'));
+        return h + row((g.host ? btn('groupe_jstart', '▶️ Lancer la partie', '', g.players.length >= (g.type === 'imposteur' ? 3 : 2) ? 'green' : 'alt') : '<small>L’hôte va lancer la partie…</small>') + btn('groupe_jleave', 'Quitter', '', 'red'));
       }
       if (g && g.status === 'on') {
-        const sc = p => g.type === 'chat' ? `${Math.round(p.score)} s en chat` : g.type === 'roi' ? `${Math.round(p.score)} s dans le cercle` : p.role === 'chercheur' ? `${Math.round(p.score)} trouvé(s)` : ROLE[p.role];
+        const sc = p => g.type === 'corde' ? ROLE[p.role] : g.type === 'imposteur' ? (g.boat && g.boat.out.includes(p.id) ? '❌ éliminé' : 'à bord') : g.type === 'chat' ? `${Math.round(p.score)} s en chat` : g.type === 'roi' ? `${Math.round(p.score)} s dans le cercle` : p.role === 'chercheur' ? `${Math.round(p.score)} trouvé(s)` : ROLE[p.role];
         h += item(`${TYPES[g.type].name} · en cours`, `Tu es ${ROLE[g.role] || 'joueur'} · encore ${mmss((g.ends_at - srvNow()) / 1000)}${g.world !== mpWorldKey() ? ' · ⚠️ va dans le monde de la partie : ' + esc(mpWorldName(g.world)) : ''}`);
         h += item('Joueurs', g.players.map(p => `${p.id === g.it_id ? '🔴 ' : ''}${esc(p.pseudo)} : ${sc(p)}`).join('<br>'));
         return h + row(btn('groupe_jleave', '🏳️ Quitter la partie', '', 'red'));
@@ -341,14 +346,14 @@
 
   /* ================= Aide, activités, tutoriel, succès ================= */
   ACT_INFO['/raid'] = ['joueurs', '⚔️ Raid de guilde', 'Chaque semaine, ta guilde affronte un boss géant à la vie commune. Quand il tombe, chaque membre qui lui a enlevé au moins 1 % gagne 50 000 $, 3 potions et peut-être un œuf doré.'];
-  ACT_INFO['/jeux'] = ['joueurs', '🎲 Jeux de groupe', 'En multijoueur, dans le même monde : chat perché, cache-cache ou roi de la colline. Le gagnant gagne 5 000 $.'];
+  ACT_INFO['/jeux'] = ['joueurs', '🎲 Jeux de groupe', 'En multijoueur, dans le même monde : chat perché, cache-cache, roi de la colline, tir à la corde ou « Qui est l’imposteur ? ». Le gagnant gagne 5 000 $.'];
   HELP_EXTRA.push(
     '<div class="item"><b>⚔️ Raid de guilde</b><small>Chaque semaine, un boss géant (Hydre des glaces, Golem du volcan, Kraken des abysses ou Dragon d’ombre) attaque ta guilde (/raid → Combattre). Sa vie est commune à tous les membres. Quand il tombe, chaque membre qui lui a enlevé au moins 1 % récupère 50 000 $, 3 potions et a 30 % de chance d’avoir un œuf doré.</small></div>',
-    '<div class="item"><b>🎲 Jeux de groupe</b><small>En multijoueur, lance une partie dans ton monde (/jeux) : 🐱 Chat perché (touche quelqu’un pour qu’il devienne le chat), 🙈 Cache-cache (le chercheur trouve les autres à 4 m) ou 👑 Roi de la colline (reste dans le cercle). Le gagnant gagne 5 000 $.</small></div>'
+    '<div class="item"><b>🎲 Jeux de groupe</b><small>En multijoueur, lance une partie dans ton monde (/jeux) : 🐱 Chat perché (touche quelqu’un pour qu’il devienne le chat), 🙈 Cache-cache (le chercheur trouve les autres à 4 m) , 👑 Roi de la colline (reste dans le cercle), 🪢 Tir à la corde (tire en rythme avec ton équipe) ou 🕵️ Qui est l’imposteur ? (répare le bateau et démasque le saboteur, 3 joueurs au moins). Le gagnant gagne 5 000 $.</small></div>'
   );
   AIDE_EXTRA.push(
     '⚔️ Raid de guilde (/raid) : le boss géant de ta guilde cette semaine, vie commune, grosse récompense',
-    '🎲 Jeux de groupe (/jeux) : chat perché, cache-cache et roi de la colline avec les joueurs de ta session'
+    '🎲 Jeux de groupe (/jeux) : chat perché, cache-cache, roi de la colline, tir à la corde et imposteur avec les joueurs de ta session'
   );
   ACTIVITIES.push(['⚔️ Raid de guilde', '/raid'], ['🎲 Jeux de groupe', '/jeux']);
   CMD_EXTRA.push(['Raid de guilde', '/raid', false], ['Jeux de groupe', '/jeux', false],
