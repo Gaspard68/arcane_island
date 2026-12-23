@@ -1,5 +1,23 @@
 # Historique des versions d'Arcane Island
 
+## [2.247.0](https://github.com/Gaspard68/arcane_island/compare/v2.246.0...v2.247.0) (2026-12-23)
+
+### Nouveautés
+
+* 29 nouveautés : planeur, skate, traîneau, karts, échecs avec des monstres, bataille navale, château, mercenaires, codes cadeaux, parcours et quêtes des joueurs, calendrier de l’Avent… ([74ba8db](https://github.com/Gaspard68/arcane_island/commit/74ba8dbf294112432ac92be9fb2c7490cb47fa49))
+* côté serveur des nouvelles idées (codes cadeaux, créations, mur, jeux à deux, locations, cartes postales, corde, imposteur) ([b66c523](https://github.com/Gaspard68/arcane_island/commit/b66c52357e1166b74f5f631ef097c0b5a22172a3))
+* nouveaux modèles 3D pour 147 monstres et décor embelli ([fa03766](https://github.com/Gaspard68/arcane_island/commit/fa0376617ad06be4132cd9fff5a575fbc6a45427))
+* pièces d'échecs sculptées, manette dans tous les jeux, tuto complet et photos des montures ([65792bd](https://github.com/Gaspard68/arcane_island/commit/65792bd3a4c9a80d3abe766244c0d89e8998fca5))
+
+### Corrections
+
+* votes et actions simultanés jamais perdus, ralenti des combats bien éclairé ([b73ce5d](https://github.com/Gaspard68/arcane_island/commit/b73ce5d506ddc83ea76c9d5f00b81438009d7b43))
+
+### Technique
+
+* traduction anglaise de la note de version ([ba0750b](https://github.com/Gaspard68/arcane_island/commit/ba0750b26f02fa3e67a3d3e24d39bc3f61e02957))
+* version du fichier de traduction anglaise ([d41d886](https://github.com/Gaspard68/arcane_island/commit/d41d8869bafb2d3380d47367bd5ca5d8000d3e3b))
+
 ## [2.246.0](https://github.com/Gaspard68/arcane_island/compare/v2.245.1...v2.246.0) (2026-12-23)
 
 ### Nouveautés
