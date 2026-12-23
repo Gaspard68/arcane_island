@@ -16,7 +16,8 @@
   window.duo137info = () => ({online: !!online, account: online ? account : '', code: MP && MP.session && MP.session.code ? String(MP.session.code) : '', world: S ? S.world : ''});
 
   /* ---------- moitié 2 : touches envoyées par la moitié 1 (flèches et pavé numérique) ---------- */
-  const MOVE = {ArrowUp: ['w', 'KeyW'], ArrowDown: ['s', 'KeyS'], ArrowLeft: ['a', 'KeyA'], ArrowRight: ['d', 'KeyD']};
+  /* les flèches restent des flèches : avec la souris dans sa moitié, ↑ va vers la souris, ↓ à l'opposé, ← et → tournent autour */
+  const MOVE = {ArrowUp: ['ArrowUp', 'ArrowUp'], ArrowDown: ['ArrowDown', 'ArrowDown'], ArrowLeft: ['ArrowLeft', 'ArrowLeft'], ArrowRight: ['ArrowRight', 'ArrowRight']};
   const ACT = {ControlRight: 'attaque', Numpad0: 'attaque', ShiftRight: 'saut', Numpad1: 'saut', PageDown: 'armeSuiv', Numpad2: 'armeSuiv', PageUp: 'potion', Numpad3: 'potion', End: 'interagir', NumpadEnter: 'interagir', Numpad4: 'monture', Numpad5: 'menu'};
   function apply(code, down) {
     if (MOVE[code]) { const [key, c2] = MOVE[code]; window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {key, code: c2, bubbles: true})); return; }
@@ -51,14 +52,14 @@
   const ctl = () => { let c = null; try { c = JSON.parse(window.top.localStorage.getItem(CTL_KEY) || 'null'); } catch (e) { c = null; } return {1: c && c[1] === 'manette' ? 'manette' : 'clavier', 2: c && c[2] === 'manette' ? 'manette' : 'clavier'}; };
   const setCtl = (n, v) => { if (window.duoSetCtl) { window.duoSetCtl(n, v); return; } const c = ctl(); c[n] = v === 'manette' ? 'manette' : 'clavier'; try { window.top.localStorage.setItem(CTL_KEY, JSON.stringify(c)); } catch (e) { void e; } };
   const ctlNote = c => c[1] === 'clavier' && c[2] === 'clavier'
-    ? 'Les deux au clavier : le joueur 1 a ZQSD (ou WASD) et la souris, le joueur 2 les flèches et le pavé numérique.'
+    ? 'Les deux au clavier : le joueur 1 a ZQSD (ou WASD), le joueur 2 les flèches, le pavé numérique et la souris (avec la souris dans sa moitié : ↑ vers la souris, ↓ à l’opposé, ← et → pour tourner autour).'
     : c[1] === 'manette' && c[2] === 'manette' ? 'Les deux à la manette : la 1re manette pour le joueur 1, la 2e pour le joueur 2. Le clavier sert au joueur 1 pour les fenêtres.'
-      : `Le joueur ${c[1] === 'clavier' ? 1 : 2} a tout le clavier (ZQSD ou WASD, souris, toutes les touches habituelles) ; le joueur ${c[1] === 'clavier' ? 2 : 1} prend la manette.`;
+      : `Le joueur ${c[1] === 'clavier' ? 1 : 2} a tout le clavier et la souris (ZQSD ou WASD, toutes les touches habituelles) ; le joueur ${c[1] === 'clavier' ? 2 : 1} prend la manette.`;
   const ctlHtml = () => {
     const c = ctl(), row = n => `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><b style="min-width:150px">${n === 1 ? 'Joueur 1 joue avec :' : 'Joueur 2 joue avec :'}</b>`
       + `<button class="btn ${c[n] === 'clavier' ? 'green' : 'alt'}" data-act="coop137ctl" data-n="${n}" data-k="clavier">⌨️ Clavier</button><button class="btn ${c[n] === 'manette' ? 'green' : 'alt'}" data-act="coop137ctl" data-n="${n}" data-k="manette">🎮 Manette</button></div>`;
     return `<div class="item"><b>⌨️🎮 Chacun choisit avec quoi il joue</b>${row(1)}${row(2)}<small style="margin-top:6px">${ctlNote(c)} Manettes branchées : ${padsOn()}.</small>`
-      + '<small>Un 2e clavier branché sur le même ordinateur marche, mais le navigateur ne sait pas distinguer deux claviers : ses touches comptent comme celles du 1er. Le joueur 2 joue donc avec les flèches et le pavé numérique de son clavier (ou prend tout le clavier si le joueur 1 joue à la manette).</small></div>';
+      + '<small>Un 2e clavier branché sur le même ordinateur marche, mais le navigateur ne sait pas distinguer deux claviers : ses touches comptent comme celles du 1er. Le joueur 2 joue donc avec les flèches et le pavé numérique de son clavier (ou prend tout le clavier si le joueur 1 joue à la manette). C’est pareil pour la souris : il n’y en a qu’une, et elle joue dans la moitié où elle se trouve.</small></div>';
   };
   ACTS.coop137ctl = b => { setCtl(+b.dataset.n === 2 ? 2 : 1, b.dataset.k); renderPanel(); const o = other(); try { if (o && o.duo137rerender) o.duo137rerender(); } catch (e) { void e; } };
   window.duo137rerender = () => { if (panelOpen === 'coop137') renderPanel(); };
@@ -78,7 +79,7 @@
         h += '<div class="item"><b>🌐 Jouer dans le même monde</b><small>Connectez chacun votre compte, puis appuyez sur « Rejoindre l’autre joueur » : vous serez dans la même session en ligne, et vous vous verrez dans le jeu.</small></div>';
         h += `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${btn('coop137join', '🤝 Rejoindre l’autre joueur', 'green')}${btn('coop137quit', '⏹️ Quitter l’écran partagé', 'alt')}</div>`;
       }
-      h += '<div class="item"><small><b>Clavier du joueur 2 (quand les deux jouent au clavier)</b> : flèches pour bouger, Ctrl droite ou 0 (pavé numérique) attaquer, Maj droite ou 1 sauter, Page↓ ou 2 arme suivante, Page↑ ou 3 potion, Fin ou Entrée (pavé numérique) parler, 4 monture, 5 menu. Le joueur 1 utilise ZQSD (ou WASD) et la souris.</small></div>';
+      h += '<div class="item"><small><b>Clavier du joueur 2 (quand les deux jouent au clavier)</b> : flèches pour bouger (avec la souris : ↑ vers elle, ↓ à l’opposé, ← et → autour d’elle), Ctrl droite ou 0 (pavé numérique) attaquer, Maj droite ou 1 sauter, Page↓ ou 2 arme suivante, Page↑ ou 3 potion, Fin ou Entrée (pavé numérique) parler, 4 monture, 5 menu. Le joueur 1 utilise ZQSD (ou WASD).</small></div>';
       h += '<div class="item"><small><b>Manette du joueur 2</b> : les mêmes touches que d’habitude (stick gauche, A sauter, X attaquer…). Sur un téléphone, l’écran est trop petit : l’écran partagé est fait pour un ordinateur, une télé ou une tablette.</small></div>';
       return h;
     }
@@ -92,13 +93,28 @@
 
   { const st = document.createElement('style'); st.textContent = 'body.phone:not(.duo137) #menuBtns [data-open="coop137"]{display:none}'; document.head.appendChild(st); }
   if (SLOT) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('duo137'));
+  /* écran partagé : affichage compact, comme sur téléphone (seulement ☰ Menu et Sac en haut ; le reste est dans le menu) */
+  if (SLOT) {
+    const st2 = document.createElement('style');
+    st2.textContent = 'body.duo137:not(.touch) #topBar{display:flex}'
+      + 'body.duo137 #quickBtns [data-open="quests"],body.duo137 #quickBtns [data-open="stable"]{display:none}'
+      + 'body.duo137 #bMenu{display:block;min-height:42px;padding:6px 12px;font-size:14px}'
+      + 'body.duo137:not(.touch) #menuBtns{display:none;position:absolute;right:0;top:54px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;width:min(360px,calc(100vw - 16px));max-width:none;max-height:calc(100vh - 74px);overflow:auto;box-sizing:border-box;padding:10px;gap:12px 10px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);z-index:40}'
+      + 'body.duo137.menuOpen:not(.touch) #menuBtns{display:grid}'
+      + 'body.duo137:not(.touch) #menuBtns .mgrp{display:flex;flex-direction:column;gap:6px;min-width:0}'
+      + 'body.duo137:not(.touch) #menuBtns .mgrp > b{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}'
+      + 'body.duo137:not(.touch) #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:40px;width:100%;text-align:left;overflow-wrap:anywhere}'
+      + 'body.duo137:not(.touch) #menuBtns [data-open="activites"]{display:block}'
+      + 'body.duo137 #quests,body.duo137 #pcMount{display:none}';
+    document.head.appendChild(st2);
+  }
   /* petit repère « J1 / J2 » en haut de chaque moitié */
   if (SLOT) {
     const tag = document.createElement('div'); tag.id = 'duo137tag'; tag.textContent = SLOT === 1 ? 'J1' : 'J2';
     tag.addEventListener('click', () => openPanel('coop137'));
     document.addEventListener('DOMContentLoaded', () => document.body.appendChild(tag));
     const css = document.createElement('style');
-    css.textContent = `#duo137tag{position:fixed;left:calc(4px + env(safe-area-inset-left));top:calc(2px + env(safe-area-inset-top));z-index:40;background:${SLOT === 1 ? '#3f7fe0' : '#e0493f'};color:#fff;font-weight:900;font-size:12px;padding:2px 10px;border-radius:10px;border:2px solid #1d2340;cursor:pointer;opacity:.9}body.menuOpen #duo137tag{display:none}`;
+    css.textContent = `#duo137tag{position:fixed;right:calc(6px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));z-index:40;background:${SLOT === 1 ? '#3f7fe0' : '#e0493f'};color:#fff;font-weight:900;font-size:12px;padding:2px 10px;border-radius:10px;border:2px solid #1d2340;cursor:pointer;opacity:.9}body.menuOpen #duo137tag{display:none}`;
     document.head.appendChild(css);
   }
 
