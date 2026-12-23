@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.246.0](https://github.com/Gaspard68/arcane_island/compare/v2.245.1...v2.246.0) (2026-12-23)
+
+### Nouveautés
+
+* écran partagé : les joueurs choisissent qui prend ZQSD et qui prend les flèches et la souris ([24a1df8](https://github.com/Gaspard68/arcane_island/commit/24a1df849342278aba28b89b862dcf9a93e65c52))
+
+### Technique
+
+* traduction anglaise de la note de version ([a994031](https://github.com/Gaspard68/arcane_island/commit/a994031d21e0176118a355e108287ceec6d13469))
+* version du fichier de traduction anglaise ([07ba90d](https://github.com/Gaspard68/arcane_island/commit/07ba90d789c0ef5ac1fa30925fd329d9fb59ec57))
+
 ## [2.245.1](https://github.com/Gaspard68/arcane_island/compare/v2.245.0...v2.245.1) (2026-12-23)
 
 ### Corrections
