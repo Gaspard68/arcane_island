@@ -88,8 +88,9 @@
     interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.4, label: 'Sortir', action: K2.back});
   };
   /* pendant un jeu en plein écran, on cache les boutons du jeu (nojoy : aussi le joystick) */
-  { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#stats,#mountBtns,#topr,#quests,#hotbar,#banner,#wname,#prompt){display:none!important}body.k2clean #mbtns{display:none!important}body.k2pan :is(#k2bar,#k2cat,#k2kb,#k2gr,#k2ctrl,#k2eb){display:none!important}body.k2clean :is(#k2eh,#k2ka,#k2rv,#k2ch,#groupeJeuHud){top:calc(8px + env(safe-area-inset-top))!important}body.k2nojoy :is(#mobile,#chat){display:none!important}'; document.head.appendChild(st); }
-  K2.clean = (on, nojoy) => { document.body.classList.toggle('k2clean', !!on); document.body.classList.toggle('k2nojoy', !!(on && nojoy)); };
+  { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#stats,#mountBtns,#topr,#quests,#hotbar,#banner,#wname,#prompt){display:none!important}body.k2clean:not(.k2keep) #mbtns,body.k2keep #mbtns>:not(.k2k){display:none!important}body.k2keep #mbtns>.k2k{display:block!important}body.k2pan :is(#k2bar,#k2cat,#k2kb,#k2gr,#k2ctrl,#k2eb){display:none!important}body.k2clean :is(#k2eh,#k2ka,#k2rv,#k2ch,#groupeJeuHud){top:calc(8px + env(safe-area-inset-top))!important}body.k2nojoy :is(#mobile,#chat){display:none!important}'; document.head.appendChild(st); }
+  /* keep : sur téléphone, les boutons à garder (ex. ['bJump']) */
+  K2.clean = (on, nojoy, keep) => { document.body.classList.toggle('k2clean', !!on); const k = on && keep || []; document.body.classList.toggle('k2keep', k.length > 0); document.querySelectorAll('#mbtns>*').forEach(b => b.classList.toggle('k2k', k.includes(b.id))); document.body.classList.toggle('k2nojoy', !!(on && nojoy)); };
   HOOK.travel.push(() => K2.clean(false));
   HOOK.tick.push(() => { const o = !!(panelOpen || mapOpen); if (o !== K2.pan) { K2.pan = o; document.body.classList.toggle('k2pan', o); } });
   /* la page a été rechargée pendant un de ces jeux : on revient sur une vraie île */

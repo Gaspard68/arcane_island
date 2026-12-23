@@ -18,7 +18,7 @@
   const mate = (t, n) => { const h = makeHumanoid({skin: [0xf5c99b, 0xc98a5a, 0x8b5a3a][n % 3], shirt: t ? BLUE : RED, pants: 0xffffff, hair: [0x4a2f1b, 0x1d1d28, 0xc9a26a][n % 3]}); worldGroup.add(h.g); return h; };
   const race = NX.race({id: ID, panel: 'k2_foot', msg: '⚽ Le stade', ready: (r, solo) => {
     F.bots.forEach(b => worldGroup.remove(b.h.g)); F.bots = []; F.s = [0, 0]; F.goalT = 0; F.team = solo ? 0 : Math.max(0, teamOf(MP.me)); const n = solo ? [1, 0] : [Math.ceil(ids().length / 2), Math.floor(ids().length / 2)]; [0, 1].forEach(t => { for (let i = n[t]; i < 3; i++) { const p = spotOf(t, i); F.bots.push({t, n: i, x: p.x, z: p.z, h: mate(t, i), sp: 6 + i * 0.5}); } });
-    const k = solo ? 0 : Math.floor(ids().indexOf(MP.me) / 2), p = spotOf(F.team, k); player.pos.set(p.x, 0, p.z); player.rot = F.team ? Math.PI : 0; center(); K.clean(true); toast(F.team ? '🟦 Tu joues avec les bleus : marque chez les rouges !' : '🟥 Tu joues avec les rouges : marque chez les bleus !', F.team ? '#3a8dff' : '#ff9a8b');
+    const k = solo ? 0 : Math.floor(ids().indexOf(MP.me) / 2), p = spotOf(F.team, k); player.pos.set(p.x, 0, p.z); player.rot = F.team ? Math.PI : 0; center(); K.clean(true, false, ['bAtk', 'bMount', 'bJump']); toast(F.team ? '🟦 Tu joues avec les bleus : marque chez les rouges !' : '🟥 Tu joues avec les rouges : marque chez les bleus !', F.team ? '#3a8dff' : '#ff9a8b');
   }, go: () => {}, stop: () => { K.clean(false); K.hud('nxfb', null); }, tick: (r, dt) => {
     if (!F.b || !F.g) return; const b = F.b; F.goalT -= dt; F.kick -= dt; const run = r.phase === 'on';
     if (boss()) { if (run) bots(dt); phys(dt, run && F.goalT <= 0); }

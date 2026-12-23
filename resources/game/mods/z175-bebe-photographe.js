@@ -31,8 +31,8 @@
     g.rotation.z = lerp(g.rotation.z, busy === 's' ? 1.3 : 0, 0.1); p.y = y; if (g.userData.c) g.userData.c.anim(time, mv);
     BB.cry = (BB.cry == null ? 20 : BB.cry) - dt; if (BB.cry <= 0) { BB.cry = 45; const k = Object.keys(NEED).sort((q, r) => lvl(b, q) - lvl(b, r))[0]; if (lvl(b, k) < 40) say(k === 'f' ? '🍼 ?' : k === 's' ? '😴' : '🎾 ?'); }
   });
-  HOOK.state.push(st => { if (BB.g && BB.k) st.nxb = BB.k; });
-  HOOK.remote.push((R, p) => { if (!R || !R.root) return; const k = typeof p.nxb === 'string' && ENEMIES[p.nxb] && !ENEMIES[p.nxb].boss ? p.nxb : ''; if ((R.nxbk || '') !== k) { if (R.nxbg && R.nxbg.parent) R.nxbg.parent.remove(R.nxbg); R.nxbg = null; R.nxbk = k; if (k) try { R.nxbg = mesh(k); R.nxbg.position.set(-1.2, 0, -0.9); R.root.add(R.nxbg); } catch (e) { void e; } } });
+  HOOK.state.push(st => { if (BB.g && BB.k) st.nxbb = BB.k; });
+  HOOK.remote.push((R, p) => { if (!R || !R.root) return; const k = typeof p.nxbb === 'string' && ENEMIES[p.nxbb] && !ENEMIES[p.nxbb].boss ? p.nxbb : ''; if ((R.nxbk || '') !== k) { if (R.nxbg && R.nxbg.parent) R.nxbg.parent.remove(R.nxbg); R.nxbg = null; R.nxbk = k; if (k) try { R.nxbg = mesh(k); R.nxbg.position.set(-1.2, 0, -0.9); R.root.add(R.nxbg); } catch (e) { void e; } } });
   HOOK.tick.push(() => MP.remotes.forEach(R => { if (R.nxbg && R.nxbg.userData.c) R.nxbg.userData.c.anim(time, false); }));
   PANELS.nx_bebe = {title: () => '🐣 Mon bébé', html: () => {
     const d = D(), b = d.b;

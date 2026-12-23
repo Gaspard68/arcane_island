@@ -253,7 +253,7 @@
         '<b>Un compte par joueur</b> : la moitié du joueur 2 garde ses données à part. Il peut s’y connecter avec son propre compte, ou jouer en invité, sans toucher au compte du joueur 1. Le bouton « 🤝 Rejoindre l’autre joueur » vous met dans la même session en ligne : vous vous voyez et jouez dans le même monde.',
         '<b>Les commandes</b> : deux manettes, une par joueur. Une seule manette : elle va au joueur 2, et le joueur 1 joue au clavier (ZQSD ou WASD) et à la souris. Les deux au clavier : le joueur 1 joue avec ZQSD (ou WASD), le joueur 2 avec les flèches et la souris (↑ vers la souris, ↓ à l’opposé, ← et → pour tourner autour), Ctrl droite (ou 0 du pavé numérique) pour attaquer, Maj droite (ou 1) pour sauter, Page↓ (ou 2) pour changer d’arme, Page↑ (ou 3) pour une potion. Vous choisissez qui prend les flèches et la souris (« Flèches et souris : Joueur 1 / Joueur 2 » dans la fenêtre 🎮 2 joueurs) : l’autre prend ZQSD. Il n’y a qu’une souris : elle joue dans la moitié où elle se trouve. Si le joueur 1 prend une manette, le joueur 2 a le clavier et la souris en entier.',
         'Un petit repère <b>J1</b> / <b>J2</b> en bas à droite de chaque moitié ouvre la fenêtre du jeu à deux ; « ⏹️ Quitter l’écran partagé » revient à l’écran normal. La « Place des boutons » de l’écran partagé est à part : celle du plein écran ne change pas. Sur un téléphone, l’écran est trop petit : l’écran partagé est fait pour un ordinateur, une télé ou une tablette.',
-        '<b>Les nouveaux jeux à deux</b> : échecs, bataille navale, chifoumi, karts, dessins et château marchent aussi dans chaque moitié, au clavier, à la souris ou à la manette. Aux échecs, sans souris : les flèches déplacent le cadre jaune et Entrée joue la case.',
+        '<b>Les nouveaux jeux à deux</b> : échecs, bataille navale, chifoumi, karts, dessins, château, taverne, football et jeux de plein air marchent aussi dans chaque moitié, au clavier, à la souris ou à la manette. Aux échecs, sans souris : les flèches déplacent le cadre jaune et Entrée joue la case.',
         'Tout ça marche aussi avec l’<b>écran simple</b> (Compte → Écran et boutons, ou /simple), qui enlève les annonces automatiques et les boutons inutiles.'
       ], [['Objectifs', '/objectifs'], ['Série de jours', '/serie'], ['Mystère', '/mystere'], ['Rivaux', '/rivaux'], ['2 joueurs', '/deuxjoueurs']]),
       C('🎄', 'Fêtes, souvenirs et cadeaux', [
@@ -290,6 +290,39 @@
         'Ces trois jeux se jouent contre le jeu, ou contre un ami avec un compte : la partie l’attend, même si vous n’êtes pas connectés en même temps.',
         '<b>Tir à la corde</b> et <b>Qui est l’imposteur ?</b> (/jeux) : à plusieurs, dans la même session. À la corde, appuie sur « Tire ! » quand le cercle devient vert.'
       ], [['Échecs', '/echecs'], ['Bataille navale', '/bataillenavale'], ['Chifoumi', '/chifoumi'], ['Jeux de groupe', '/jeux']]),
+      C('🍻', 'La taverne et les jeux de plein air', [
+        '<b>La taverne du Dragon qui ronfle</b> (/taverne) : une porte sur l’Île de départ. À l’intérieur : fléchettes, flipper du dragon, bras de fer et dessine et devine.',
+        '<b>Fléchettes</b> (/flechettes) : pars de 301 points et arrive pile à zéro. <b>Flipper</b> (/flipper) : trois billes, allume les lettres D-R-A-G-O-N. <b>Bras de fer</b> (/brasdefer) : appuie quand le repère est dans le vert. <b>Dessine et devine</b> (/dessine) : un joueur dessine, les autres écrivent la réponse.',
+        '<b>Football</b> (/foot) : deux équipes, un ballon géant, à pied ou sur ta monture. Attaque tout près du ballon pour un grand tir ; des robots complètent les équipes.',
+        '<b>Course en sac</b> (/sac), <b>lancer de slime</b> (/lancer), <b>descente en bouée</b> (/bouee) et <b>parcours du ninja</b> (/ninja, un nouveau chaque lundi) : seul ou à plusieurs, avec un classement.',
+        '<b>Montagnes russes</b> (/montagnesrusses) : construis ton circuit morceau par morceau, puis monte dedans.',
+        'Pour jouer à plusieurs, allez dans le même jeu : quand un joueur lance la partie, tous ceux qui sont là partent en même temps.'
+      ], [['Taverne', '/taverne'], ['Football', '/foot']]),
+      C('🚀', 'La Lune, les gobelins et les lieux secrets', [
+        '<b>Le Double</b> (/double) : sur son île de niveau 200, il copie ton arme et tes habits. Il a tes attaques et 30 à lui, et change trois fois de forme.',
+        '<b>La Lune</b> (/lune) : monte dans la fusée et saute très haut. <b>Le livre magique</b> (/livremagique) : tu entres dans une histoire et tu choisis la suite.',
+        '<b>La banque des gobelins</b> (/braquage) : coupe les trois alarmes, ouvre le coffre et ressors sans te faire voir. À plusieurs, partagez-vous les alarmes.',
+        '<b>La ville dans les arbres</b> (/cimes) et <b>l’Île-Tortue</b> (/tortue), qui change de mer chaque jour. <b>Le marché de minuit</b> (/minuit) : ouvert de 23 h à 1 h, à l’heure de Paris.',
+        'Fais aussi attention à <b>l’ombre qui te suit</b> (/ombre) et à la <b>tornade</b> (/tornade) : on peut la chevaucher !',
+        '<b>Potions de taille</b> (/tailles) : très rares. Minuscule, tu entres chez les souris ; géant, tu passes la rivière. Il y a un coffre par semaine dans chaque endroit.'
+      ], [['Le Double', '/double'], ['Lune', '/lune'], ['Banque', '/braquage'], ['Tailles', '/tailles']]),
+      C('🎪', 'Entre amis et au village', [
+        '<b>Le maire</b> (/mairie) : chaque mois, les habitants du village votent. Le maire est l’adjoint du chef : il choisit la couleur du drapeau et lance les fêtes. Le chef reste le chef.',
+        '<b>La colocation</b> (/coloc) : une maison pour toi et tes amis, bien plus grande à l’intérieur. Un salon commun, et une chambre pour chacun.',
+        '<b>Bracelets d’amitié</b> (/bracelets) : tu choisis la moitié des fils, ton ami l’autre moitié. <b>Échange de corps</b> (/echange) : prends l’apparence d’un ami pendant un moment.',
+        '<b>Soirée pyjama</b> (/pyjama) : raconte une histoire autour du feu. <b>Photo de classe</b> (/photodeclasse) : une grande photo de tous les joueurs, chaque mois.',
+        '<b>Cadeau surprise</b> (/cadeausurprise) : choisis le papier et le ruban. Celui qui le reçoit le secoue, devine, puis l’ouvre.',
+        '<b>Boules à neige</b> (/bouleaneige), <b>cerf-volant</b> (/cerfvolant) et <b>cirque</b> (/cirque) : le grand spectacle, avec ta monture, c’est le dimanche.'
+      ], [['Mairie', '/mairie'], ['Colocation', '/coloc'], ['Bracelets', '/bracelets'], ['Cirque', '/cirque']]),
+      C('🐣', 'Bébé, photos, combat et sacs prêts', [
+        '<b>Un bébé à élever</b> (/bebe) : choisis l’animal que tu veux. Nourris-le, couche-le et joue avec lui. Après 12 soins, il devient une monture : dorée si tu t’es occupé de tout, énorme, nocturne ou colorée selon tes soins.',
+        '<b>Le compagnon photographe</b> (/photosdujour) : ton compagnon te prend en photo en cachette et te montre ses photos à partir de 19 h.',
+        '<b>Attaque à deux</b> (/combatplus) : frappe le même monstre au même moment qu’un ami. <b>Bouclier miroir</b> : fais la parade (touche O) quand une boule de magie violette arrive, elle repart sur le monstre.',
+        '<b>Armure vivante</b> (/combatplus) : elle apprend l’attaque que tu reçois le plus et t’en protège, jusqu’à −30 %.',
+        '<b>Voix rigolote</b> (/voix) : pendant 2 minutes, tu parles en pirate, en robot ou en chat dans le tchat.',
+        '<b>Le calendrier des fêtes</b> (/agenda) : tout le mois, avec les événements des admins en rose. Active un rappel pour ne rien rater.',
+        '<b>Sacs prêts</b> (/sacs) : garde jusqu’à 6 équipements complets et change en un clic. À la manette, choisis un bouton pour « Prendre le sac prêt suivant » dans /manette.'
+      ], [['Bébé', '/bebe'], ['Combat plus', '/combatplus'], ['Calendrier', '/agenda'], ['Sacs prêts', '/sacs']]),
       C('⭐', 'Le VIP', [
         `Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
         'Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.',
@@ -305,6 +338,7 @@
       ], [['Commandes', '/commandes'], ['Recherche', '/cherche']])
     ];
     if (adm()) list.push(C('🛡️', 'Commandes admins', [
+      '<b>Le tableau de bord</b> (/admin) : tous tes boutons d’admin sur une seule page, rangés par sorte, avec tes préférés (★) en haut. Tu y trouves les bonus, les annonces, le mode maintenance, le quiz en direct, le boss joué par un admin, la chasse au trésor, le tirage au sort, le compte à rebours, les décors, et les personnages et monstres à qui tu choisis jusqu’à 6 fonctions.',
       'Ce chapitre n’est visible que par les admins. Les commandes de test (donner des objets, faire apparaître des monstres…) demandent d’abord <b>/activate</b> ; /desactivate les coupe.',
       'Dans les commandes, <b>Pseudo</b> veut dire le pseudo du joueur visé, collé après le _. Par exemple, pour Bob : <b>/tp_Bob</b>, <b>/ban_Bob 2h triche</b>, <b>/argent_Bob 5000</b>.',
       '/tp_Pseudo : se téléporter sur le joueur · /user_Pseudo : infos du compte · /kick_Pseudo : le déconnecter · /ban_Pseudo durée : le bannir (30s, 30m, 2h, 3j, 2sem, 1mois ou def) · /unban_Pseudo : le débannir · /admin_Pseudo : le nommer admin · /argent_Pseudo montant · /force_Pseudo montant.',
