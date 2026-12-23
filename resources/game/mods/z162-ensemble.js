@@ -44,7 +44,7 @@
     if (!el) { el = document.createElement('div'); el.id = id; el.className = 'nxbar'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px)'; el.addEventListener('pointerdown', ev => { const b = ev.target.closest('[data-b]'); if (b) { ev.preventDefault(); el._on(b.dataset.b); } }); document.body.appendChild(el); }
     el._on = on; if (el._h !== html) { el._h = html; el.innerHTML = html; } return el;
   };
-  { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#nxsacH,#nxthH,#nxbo,#nxni,#nxfb,#nxrl,#nxlu,#nxbq){top:calc(8px + env(safe-area-inset-top))!important}body.k2pan .nxbar{display:none!important}.nxbar .btn{touch-action:none}'; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#nxsacH,#nxthH,#nxbo,#nxni,#nxfb,#nxrl,#nxlu,#nxbq,#nxkv,#nxcq){top:calc(8px + env(safe-area-inset-top))!important}body.k2pan .nxbar{display:none!important}.nxbar .btn{touch-action:none}'; document.head.appendChild(st); }
 
   /* ---------- une course ou un match dans un monde à part : quelqu'un lance, tous ceux qui sont là partent en même temps ----------
      c = {id, name, ready(at, solo), go(), tick(dt), stop()} ; r.phase : null, 'pret', 'on', 'fini' */
@@ -78,7 +78,8 @@
   NX.stick = () => { if (busy()) return {x: 0, y: 0}; let x = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['q'] || keys['a'] || keys['arrowleft'] ? 1 : 0), y = (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0); if (joy.active) { x += joy.x * 1.2; y -= joy.y * 1.2; } return {x: clamp(x, -1, 1), y: clamp(y, -1, 1)}; };
   /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null */
   const CAMS = []; NX.cam = f => CAMS.push(f); const up0 = update;
-  update = function (dt) { const r = up0(dt); if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camPos.copy(camera.position); break; } } return r; };
+  NX.camGo = dt => { if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); break; } } };
+  update = function (dt) { const r = up0(dt); NX.camGo(dt); return r; };
   /* direction « en avant » quand la caméra du jeu tourne : f() renvoie un angle ou null */
   const TURN = []; NX.turns = TURN; NX.turn = () => { for (const f of TURN) { const a = f(); if (a != null) return a; } return null; };
   NX.sit = h => { h.legL.rotation.x = h.legR.rotation.x = -1.45; limbJoints(h, 0.5, 0.5, -0.5); };

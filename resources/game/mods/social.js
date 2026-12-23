@@ -46,7 +46,7 @@
   };
 
   /* ================= 16. COURRIER ================= */
-  const M = {mails: [], unread: 0, loaded: false, busy: false, tab: 'boite', draft: {to: '', text: '', gold: '', items: []}, known: -1, open: 0};
+  const M = {mails: [], unread: 0, loaded: false, busy: false, tab: 'boite', draft: {to: '', text: '', gold: '', items: [], wrap: null}, known: -1, open: 0};
   const mailBtn = () => { const b = document.getElementById('bMail'); if (b) b.textContent = '📬 ' + __t('Courrier') + (M.unread ? ` (${M.unread})` : ''); }; /* 2.200 : le bouton du menu montre les lettres non lues */
   const mailSet = d => { M.mails = d.mails || []; M.unread = d.unread || 0; M.loaded = true; if (d.last > so().lastMail) so().lastMail = d.last; mailBtn(); };
   function mailLoad(quiet) {
@@ -73,7 +73,9 @@
         h += field('socGold', `Argent à envoyer (tu as ${fmt(S.gold)} $)`, 'type="number" min="0" step="1"', D.gold);
         h += item('Objets joints', D.items.length ? D.items.map((it, i) => `${itemTxt(it)} ${btn('social_munpick', '✖', ` data-k="${i}"`, 'red')}`).join('<br>') : 'Aucun. Clique sur un objet ci-dessous pour en ajouter un.');
         if (D.items.length < 5) h += `<div class="field"><label for="socQty">Combien ?</label><input id="socQty" type="number" min="1" value="1"></div>` + pickGrid('social_mpick');
-        return h + row(btn('social_msend', '📨 Envoyer', '', 'green'));
+        /* 2.249 : cadeau surprise emballé : papier et ruban au choix, ton ami secoue la boîte pour deviner */
+        if (D.items.length || D.wrap || +D.gold > 0) h += item('🎁 Cadeau surprise', D.wrap ? 'Le contenu reste secret : ton ami peut secouer la boîte et deviner avant de l’ouvrir.' : 'Emballe ton cadeau : ton ami ne verra pas ce qu’il y a dedans.') + (D.wrap ? `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${boxSvg(D.wrap, 90)}<div style="flex:1;min-width:200px"><small>Papier</small>${window.NX.swatch('social_mpaper', D.wrap.paper)}<small>Ruban</small>${window.NX.swatch('social_mribbon', D.wrap.ribbon)}</div></div>` : '') + row(btn('social_mwrap', D.wrap ? 'Ne pas emballer' : '🎀 Emballer', '', D.wrap ? 'alt' : 'green'));
+        return h + row(btn('social_msend', D.wrap ? '🎁 Envoyer le cadeau' : '📨 Envoyer', '', 'green'));
       }
       if (!M.loaded) return h + item('Chargement…', 'Un instant.');
       if (!M.mails.length) return h + item('Ta boîte est vide', 'Personne ne t’a encore écrit. Écris le premier !');
@@ -81,12 +83,18 @@
         const stuff = (m.gold ? `💰 ${fmt(m.gold)} $` : '') + (m.items || []).map(it => ' · ' + itemTxt(it)).join('');
         const full = m.gold > 0 || (m.items || []).length > 0;
         const opened = M.open === m.id;
+        if (m.wrap && m.wrap.shut) { const w = m.wrap; return `<div class="item" style="background:#fff0fb"><b>🎁 Cadeau surprise de ${esc(m.from)}</b><small>${esc(m.text || '')}</small><div id="socbox${m.id}" style="width:120px;margin:4px auto">${boxSvg(w, 120)}</div>${w.guess ? `<small>${w.right ? '🎉 Bien deviné !' : '🙈 Raté, ce n’est pas ça !'} Tu as dit : ${GUESS[w.guess] || ''}</small>` : SHOOK[m.id] ? `<small>${HINT[w.sound] || HINT.leger}<br>À ton avis, c’est quoi ?</small>` + row(Object.entries(GUESS).map(([k, n]) => btn('social_mguess', n, ` data-k="${m.id}" data-n="${k}"`, 'alt')).join('')) : ''}` + row(btn('social_mshake', '📦 Secouer', ` data-k="${m.id}" data-n="${esc(w.sound || '')}"`) + btn('social_mclaim', '🎀 Ouvrir', ` data-k="${m.id}"`, 'green')) + '</div>'; }
         return `<div class="item" style="${m.read ? '' : 'background:#fff7d6'}"><b>${m.read ? '' : '🆕 '}${m.system ? '🏛️ ' : '✉️ '}${esc(m.from)}</b><small>${opened || m.text.length < 60 ? esc(m.text) : esc(m.text.slice(0, 60)) + '…'}${stuff ? '<br>' + stuff : ''}${m.claimed ? ' (récupéré)' : ''}</small>`
           + row((!m.read || (!opened && m.text.length >= 60) ? btn('social_mread', '📖 Lire', ` data-k="${m.id}"`, 'alt') : '') + (full && !m.claimed ? btn('social_mclaim', '🎁 Récupérer', ` data-k="${m.id}"`, 'green') : '')
             + (!m.system ? btn('social_mreply', '↩️ Répondre', ` data-k="${esc(m.from)}"`, 'alt') : '') + (!full || m.claimed ? btn('social_mdel', '🗑️', ` data-k="${m.id}"`, 'red') : '')) + '</div>';
       }).join('');
     }
   };
+  const GUESS = {gold: '💰 De l’argent', potion: '🧪 Une potion', mpotion: '🔷 Du mana', ore: '⛏️ Un minerai', fish: '🐟 Un poisson', egg: '🥚 Un œuf', card: '🃏 Une carte', mount: '🐾 Une monture', pet: '🐶 Un compagnon'}, HINT = {tinte: '🔔 Ça tinte : cling, cling !', glouglou: '💧 Ça fait glou-glou…', vivant: '👀 Oh ! Quelque chose a bougé dedans !', leger: '🍃 C’est tout léger, on n’entend presque rien.'}, SHOOK = {};
+  const boxSvg = (w, s) => { const p = window.K2.pal[w.paper] || '#e53935', r = window.K2.pal[w.ribbon] || '#ffc933'; return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><rect x="12" y="38" width="76" height="54" rx="5" fill="${p}" stroke="#1d2340" stroke-width="3"/><rect x="7" y="26" width="86" height="17" rx="4" fill="${p}" stroke="#1d2340" stroke-width="3"/><rect x="43" y="26" width="14" height="66" fill="${r}"/><path d="M50 26C30 2 14 14 24 24c6 5 18 3 26 2 8 1 20 3 26-2C86 14 70 2 50 26z" fill="${r}" stroke="#1d2340" stroke-width="3"/></svg>`; };
+  ACTS.social_mwrap = () => { keepDraft(); M.draft.wrap = M.draft.wrap ? null : {paper: 3, ribbon: 5}; renderPanel(); }; ACTS.social_mpaper = b => { keepDraft(); if (M.draft.wrap) M.draft.wrap.paper = +b.dataset.k; renderPanel(); }; ACTS.social_mribbon = b => { keepDraft(); if (M.draft.wrap) M.draft.wrap.ribbon = +b.dataset.k; renderPanel(); };
+  ACTS.social_mshake = b => { const id = +b.dataset.k, k = b.dataset.n; SHOOK[id] = 1; renderPanel(); const el = document.getElementById('socbox' + id); if (el && el.animate) el.animate([0, -14, 13, -11, 9, -5, 0].map(a => ({transform: `rotate(${a}deg) translateX(${a / 2}px)`})), {duration: 700}); [0, 0.14, 0.3, 0.44].forEach((t, i) => { if (k === 'tinte') tone(1500 + i * 190, 0.12, {type: 'triangle', vol: 0.08, at: t}); else if (k === 'glouglou') tone(240 - i * 25, 0.13, {type: 'sine', slide: 420, vol: 0.12, at: t}); else if (k === 'vivant') tone(520 + (i % 2) * 260, 0.09, {type: 'square', slide: 700, vol: 0.05, at: t}); else noise(0.05, {type: 'highpass', freq: 3000, vol: 0.05, at: t}); }); };
+  ACTS.social_mguess = b => { if (M.busy) return; M.busy = true; api('POST', `/mail/${+b.dataset.k}/guess`, {kind: b.dataset.n}).then(r => { if (!r.ok) { fail(r); return; } toast(r.data.right ? '🎉 Bien deviné !' : '🙈 Raté ! Ouvre-le pour savoir', r.data.right ? '#7ee0a1' : '#ff9a8b'); if (r.data.right) sfx('level', 0.2); mailLoad(); }).catch(net).finally(() => { M.busy = false; }); };
   ACTS.social_mtab = b => { keepDraft(); M.tab = b.dataset.k; if (M.tab === 'boite') mailLoad(); if (M.tab === 'envoyes') sentLoad(); renderPanel(); };
   /* 2.201 : « Envoyés » : mes lettres déjà envoyées et leur état (pas encore lue, lue, cadeau récupéré, jetée) */
   const SENT = {list: [], loaded: false};
@@ -122,13 +130,14 @@
     if (!needAccount() || M.busy) return; keepDraft(); const D = M.draft, gold = Math.max(0, Math.floor(+D.gold || 0));
     if (!D.to.trim()) { toast('Écris le pseudo de ton ami', '#ff9a8b'); return; }
     if (gold > S.gold) { toast(`Tu n’as que ${fmt(S.gold)} $`, '#ff9a8b'); return; }
+    if (D.wrap && !gold && !D.items.length) { toast('Mets quelque chose dans le cadeau', '#ff9a8b'); return; }
     if (D.items.some(it => have(it.kind, it.key) < D.items.filter(x => x.kind === it.kind && x.key === it.key).reduce((a, x) => a + x.qty, 0))) { toast('Tu n’as plus certains objets', '#ff9a8b'); return; }
     M.busy = true;
-    api('POST', '/mail', {to: D.to.trim(), text: D.text, gold, items: D.items}).then(r => {
+    api('POST', '/mail', Object.assign({to: D.to.trim(), text: D.text, gold, items: D.items}, D.wrap ? {wrap: D.wrap} : {})).then(r => {
       if (!r.ok) { fail(r); return; }
       S.gold -= gold; if (!D.items.map(it => takeItem(it.kind, it.key, it.qty)).every(Boolean)) payLost();
-      persist(); refreshHud(true); sfx('coin', 0.2); toast(`📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
-      M.draft = {to: '', text: '', gold: '', items: []}; M.tab = 'envoyes'; mailLoad(); sentLoad(); renderPanel(); /* 2.201 : on voit tout de suite la lettre dans « Envoyés » */
+      persist(); refreshHud(true); sfx('coin', 0.2); toast(D.wrap ? `🎁 Cadeau envoyé à ${r.data.to} !` : `📨 Lettre envoyée à ${r.data.to} !`, '#7ee0a1');
+      M.draft = {to: '', text: '', gold: '', items: [], wrap: null}; M.tab = 'envoyes'; mailLoad(); sentLoad(); renderPanel(); /* 2.201 : on voit tout de suite la lettre dans « Envoyés » */
     }).catch(net).finally(() => { M.busy = false; });
   };
   ACTS.social_mread = b => { const id = +b.dataset.k; M.open = id; api('POST', `/mail/${id}/read`).then(r => { if (r.ok) { mailSet(r.data); renderPanel(); } }).catch(net); };
@@ -145,6 +154,7 @@
   };
   const openMail = to => { if (!needAccount()) return; if (to) { M.tab = 'ecrire'; M.draft.to = to; } openPanel('social_courrier'); mailLoad(); };
   CMDS['/courrier'] = rest => openMail((rest || '').trim());
+  window.K2_CADEAU = to => { if (!needAccount()) return; M.draft.wrap = M.draft.wrap || {paper: 3, ribbon: 5}; openMail(to || ' '); };
   CMDS['/lettre'] = rest => openMail((rest || '').trim());
   CMDS['/envoyes'] = () => { if (!needAccount()) return; M.tab = 'envoyes'; openPanel('social_courrier'); sentLoad(); mailLoad(); }; /* 2.201 */
 
