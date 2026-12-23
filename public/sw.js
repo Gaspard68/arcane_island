@@ -2,7 +2,7 @@
    - la page du jeu : d'abord en ligne (toujours la dernière version), sinon la copie gardée ;
    - les fichiers du jeu (three.js, sons, modèles, icônes, anglais) : gardés pour s'ouvrir vite et sans réseau ;
    - les échanges avec le serveur (/api, /version) ne sont jamais gardés. */
-const CACHE = 'arcane-v2';
+const CACHE = 'arcane-v3'; /* 2.245 : v3 vide l'ancien cache (il pouvait garder l'écran partagé à la place du jeu) */
 const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,8 @@ self.addEventListener('fetch', e => {
   const same = url.origin === self.location.origin;
   if (same && (url.pathname.startsWith('/api') || url.pathname === '/version' || url.pathname === '/sw.js')) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => { const copy = res.clone(); if (res.ok) caches.open(CACHE).then(c => c.put('/', copy)); return res; })
+    /* seule la page du jeu (/) est gardée pour jouer sans réseau : pas l'écran partagé (/duo), qui s'afficherait sinon à la place du jeu */
+    e.respondWith(fetch(req).then(res => { if (res.ok && url.pathname === '/') { const copy = res.clone(); caches.open(CACHE).then(c => c.put('/', copy)); } return res; })
       .catch(() => caches.match('/').then(r => r || caches.match(req))));
     return;
   }

@@ -105,7 +105,9 @@
       + 'body.duo137:not(.touch) #menuBtns .mgrp > b{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}'
       + 'body.duo137:not(.touch) #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:40px;width:100%;text-align:left;overflow-wrap:anywhere}'
       + 'body.duo137:not(.touch) #menuBtns [data-open="activites"]{display:block}'
-      + 'body.duo137 #quests,body.duo137 #pcMount{display:none}';
+      + 'body.duo137 #quests,body.duo137 #pcMount{display:none}'
+      + 'body.duo137.simple134 #quickBtns{display:flex!important}' /* écran simple : on garde Sac à côté du menu */
+      + 'body.duo137 #toast{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}body.duo137 #toast .toast{max-width:min(420px,calc(100vw - 24px));font-size:13px}';
     document.head.appendChild(st2);
   }
   /* petit repère « J1 / J2 » en haut de chaque moitié */

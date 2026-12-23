@@ -13,6 +13,8 @@ Route::get('/', function () {
         // le jeu ne peut être mis dans un cadre que par lui-même (écran partagé /duo), pas par un autre site
         'X-Frame-Options' => 'SAMEORIGIN',
         'Content-Security-Policy' => "frame-ancestors 'self'",
+        'X-Content-Type-Options' => 'nosniff',
+        'Referrer-Policy' => 'strict-origin-when-cross-origin',
     ]);
 });
 
@@ -24,6 +26,8 @@ Route::get('/duo', function () {
         // le jeu ne peut être mis dans un cadre que par lui-même (écran partagé /duo), pas par un autre site
         'X-Frame-Options' => 'SAMEORIGIN',
         'Content-Security-Policy' => "frame-ancestors 'self'",
+        'X-Content-Type-Options' => 'nosniff',
+        'Referrer-Policy' => 'strict-origin-when-cross-origin',
     ]);
 });
 

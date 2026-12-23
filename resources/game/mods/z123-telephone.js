@@ -25,7 +25,8 @@
     ['compa2ObHud', __t('Objectif des compagnons'), null, 'g'], ['mj_regHud', __t('Mini-jeu'), null, 'g']
   ];
   const pieceOk = p => !p[2] || (p[2] === 'touch') === document.body.classList.contains('touch');
-  const layKey = () => (document.body.classList.contains('touch') ? (innerWidth >= innerHeight ? 'TH' : 'TV') : 'PC');
+  /* 2.245 : en écran partagé, une place des boutons à part (celle du plein écran ne va pas dans une moitié) */
+  const layKey = () => (document.body.classList.contains('duo137') ? 'DUO' : document.body.classList.contains('touch') ? (innerWidth >= innerHeight ? 'TH' : 'TV') : 'PC');
   const LAY = () => { if (!S) return {}; if (!S.lay95 || typeof S.lay95 !== 'object' || Array.isArray(S.lay95)) S.lay95 = {}; return S.lay95; };
   let EDIT = null; /* {draft, key, before} pendant la fenêtre d’essai */
   const curLayout = () => { const k = layKey(); if (EDIT) return EDIT.draft[k] || {}; const L = LAY()[k]; return L && typeof L === 'object' && !Array.isArray(L) ? L : {}; };

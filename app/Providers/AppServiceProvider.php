@@ -25,7 +25,11 @@ class AppServiceProvider extends ServiceProvider
         // Limites de requêtes, chacune avec son propre compteur : la synchronisation multijoueur
         // (plusieurs fois par seconde) ne doit pas épuiser la limite de la sauvegarde, du chat, etc.
         $by = fn (string $name, int $perMinute) => RateLimiter::for($name, fn (Request $r) => Limit::perMinute($perMinute)->by($name.'|'.($r->user()?->id ?: $r->ip())));
-        $by('auth', 10);        // inscription, connexion
+        // inscription, connexion : 10 par minute pour un appareil, et 30 par heure pour un même pseudo (deviner un mot de passe depuis plusieurs appareils)
+        RateLimiter::for('auth', fn (Request $r) => [
+            Limit::perMinute(10)->by('auth|'.($r->user()?->id ?: $r->ip())),
+            Limit::perHour(30)->by('auth-u|'.(mb_strtolower(trim((string) ($r->input('pseudo') ?? $r->input('login') ?? ''))) ?: $r->ip())),
+        ]);
         $by('save', 120);       // sauvegarde de la partie
         $by('account', 10);     // suppression du compte
         $by('admin', 60);       // commandes d'administration

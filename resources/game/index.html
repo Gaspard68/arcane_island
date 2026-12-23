@@ -67,7 +67,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d57435a221"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=0277039267"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -6682,7 +6682,7 @@ function st39Ico(f) { return !f.online ? '⚪' : f.status === 'dnd' ? '⛔' : f.
 function st39Name(s) { return s === 'dnd' ? __t('Ne pas déranger') : s === 'busy' ? __t('Occupé') : __t('En ligne'); }
 function mpLabel(R) {
   const p = R.p, fight = W && W.arena && mpFighterIds().has(p.id);
-  let h = W && W.arena ? '' : `${p.gt ? `<b style="color:#ffc933">[${esc(String(p.gt).slice(0, 5))}]</b> ` : ''}<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${p.lvl || 1}</span>${p.ti ? `<br><span style="font-size:10px;color:#ffc933">🏅 ${esc(String(p.ti).slice(0, 48))}</span>` : ''}${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}${p.st === 'busy' ? ' 🟠' : p.st === 'dnd' ? ' ⛔' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
+  let h = W && W.arena ? '' : `${p.gt ? `<b style="color:#ffc933">[${esc(String(p.gt).slice(0, 5))}]</b> ` : ''}<b>${esc(p.pseudo)}</b> <span style="font-size:10px">Nv ${Math.max(1, Math.floor(+p.lvl) || 1)}</span>${p.ti ? `<br><span style="font-size:10px;color:#ffc933">🏅 ${esc(String(p.ti).slice(0, 48))}</span>` : ''}${p.iv ? ' <span style="font-size:10px">👻 invisible</span>' : ''}${p.st === 'busy' ? ' 🟠' : p.st === 'dnd' ? ' ⛔' : ''}`; // Arène : pas de pseudo au-dessus des joueurs
   if (fight) h += `<div class="hp" style="width:70px"><i style="width:${Math.max(0, Math.min(100, 100 * (p.hp || 0) / (p.max || 1)))}%"></i></div>`;
   if (R.bubble) h = `<div style="background:#fff;color:#1d2340;border:2px solid #1d2340;border-radius:10px;padding:2px 8px;margin-bottom:2px;max-width:220px;white-space:normal;font-size:12px">${esc(R.bubble)}</div>` + h;
   if (h !== R.html) { R.html = h; R.label.el.innerHTML = h; }
@@ -43419,7 +43419,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>🎮 Jouer à deux sur un seul écran</b> (menu → 🎮 2 joueurs, ou /deuxjoueurs → « Ouvrir l’écran partagé ») : l’écran se coupe en deux (côte à côte, ou l’un au-dessus de l’autre sur un écran en hauteur). Chaque joueur a sa moitié, avec sa caméra, sa fiche, son menu et ses fenêtres. L’affichage est rangé comme sur un téléphone : en haut, seulement ☰ Menu et Sac.'),
         __t('<b>Un compte par joueur</b> : la moitié du joueur 2 garde ses données à part. Il peut s’y connecter avec son propre compte, ou jouer en invité, sans toucher au compte du joueur 1. Le bouton « 🤝 Rejoindre l’autre joueur » vous met dans la même session en ligne : vous vous voyez et jouez dans le même monde.'),
         __t('<b>Les commandes</b> : deux manettes, une par joueur. Une seule manette : elle va au joueur 2, et le joueur 1 joue au clavier (ZQSD ou WASD) et à la souris. Les deux au clavier : le joueur 1 joue avec ZQSD (ou WASD), le joueur 2 avec les flèches et la souris (↑ vers la souris, ↓ à l’opposé, ← et → pour tourner autour), Ctrl droite (ou 0 du pavé numérique) pour attaquer, Maj droite (ou 1) pour sauter, Page↓ (ou 2) pour changer d’arme, Page↑ (ou 3) pour une potion. Il n’y a qu’une souris : elle joue dans la moitié où elle se trouve. Si le joueur 1 prend une manette, le joueur 2 a le clavier et la souris en entier.'),
-        __t('Un petit repère <b>J1</b> / <b>J2</b> en haut de chaque moitié ouvre la fenêtre du jeu à deux ; « ⏹️ Quitter l’écran partagé » revient à l’écran normal. Sur un téléphone, l’écran est trop petit : l’écran partagé est fait pour un ordinateur, une télé ou une tablette.'),
+        __t('Un petit repère <b>J1</b> / <b>J2</b> en bas à droite de chaque moitié ouvre la fenêtre du jeu à deux ; « ⏹️ Quitter l’écran partagé » revient à l’écran normal. La « Place des boutons » de l’écran partagé est à part : celle du plein écran ne change pas. Sur un téléphone, l’écran est trop petit : l’écran partagé est fait pour un ordinateur, une télé ou une tablette.'),
         __t('Tout ça marche aussi avec l’<b>écran simple</b> (Compte → Écran et boutons, ou /simple), qui enlève les annonces automatiques et les boutons inutiles.')
       ], [[__t('Objectifs'), '/objectifs'], [__t('Série de jours'), '/serie'], [__t('Mystère'), '/mystere'], [__t('Rivaux'), '/rivaux'], [__t('2 joueurs'), '/deuxjoueurs']]),
       C('⭐', __t('Le VIP'), [
@@ -46030,7 +46030,8 @@ setInterval(() => {
     ['compa2ObHud', __t('Objectif des compagnons'), null, 'g'], ['mj_regHud', __t('Mini-jeu'), null, 'g']
   ];
   const pieceOk = p => !p[2] || (p[2] === 'touch') === document.body.classList.contains('touch');
-  const layKey = () => (document.body.classList.contains('touch') ? (innerWidth >= innerHeight ? 'TH' : 'TV') : 'PC');
+  /* 2.245 : en écran partagé, une place des boutons à part (celle du plein écran ne va pas dans une moitié) */
+  const layKey = () => (document.body.classList.contains('duo137') ? 'DUO' : document.body.classList.contains('touch') ? (innerWidth >= innerHeight ? 'TH' : 'TV') : 'PC');
   const LAY = () => { if (!S) return {}; if (!S.lay95 || typeof S.lay95 !== 'object' || Array.isArray(S.lay95)) S.lay95 = {}; return S.lay95; };
   let EDIT = null; /* {draft, key, before} pendant la fenêtre d’essai */
   const curLayout = () => { const k = layKey(); if (EDIT) return EDIT.draft[k] || {}; const L = LAY()[k]; return L && typeof L === 'object' && !Array.isArray(L) ? L : {}; };
@@ -49296,7 +49297,9 @@ setInterval(() => {
       + 'body.duo137:not(.touch) #menuBtns .mgrp > b{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}'
       + 'body.duo137:not(.touch) #menuBtns .btn{font-size:13px;padding:6px 8px;min-height:40px;width:100%;text-align:left;overflow-wrap:anywhere}'
       + 'body.duo137:not(.touch) #menuBtns [data-open="activites"]{display:block}'
-      + 'body.duo137 #quests,body.duo137 #pcMount{display:none}';
+      + 'body.duo137 #quests,body.duo137 #pcMount{display:none}'
+      + 'body.duo137.simple134 #quickBtns{display:flex!important}' /* écran simple : on garde Sac à côté du menu */
+      + 'body.duo137 #toast{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}body.duo137 #toast .toast{max-width:min(420px,calc(100vw - 24px));font-size:13px}';
     document.head.appendChild(st2);
   }
   /* petit repère « J1 / J2 » en haut de chaque moitié */
