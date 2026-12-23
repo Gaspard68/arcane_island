@@ -392,9 +392,10 @@ class AdminPlusController extends Controller
             return null;
         }
         $r = ['id' => $e->id, 'name' => $e->name, 'message' => $e->message, 'effects' => array_values(array_filter(explode(',', $e->effects))), 'extras' => json_decode($e->extras ?? '[]', true), 'gift' => (int) $e->gift,
-            'start' => $w[0] ?? null, 'end' => $w[1] ?? null, 'official' => ! $e->once_at];
+            'start' => $w[0] ?? null, 'end' => $w[1] ?? null, 'official' => ! $e->once_at,
+            'days' => $e->once_at ? [] : array_map('intval', array_filter(explode(',', (string) $e->days), fn ($d) => $d !== ''))]; // les jours de la semaine, pour le calendrier du mois
         if ($admin) {
-            $r += ['duration_min' => (int) $e->duration_min, 'days' => $e->days, 'hour' => (int) $e->hour, 'minute' => (int) $e->minute, 'once_at' => $e->once_at ? (int) $e->once_at : null, 'created_by' => $e->created_by];
+            $r = ['days' => $e->days] + $r + ['duration_min' => (int) $e->duration_min, 'hour' => (int) $e->hour, 'minute' => (int) $e->minute, 'once_at' => $e->once_at ? (int) $e->once_at : null, 'created_by' => $e->created_by];
         }
 
         return $r;
