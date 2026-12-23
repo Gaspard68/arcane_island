@@ -22,6 +22,9 @@ class MailController extends Controller
 
     public const MAX_GOLD = 1_000_000_000_000;
 
+    /** Le bruit d'un cadeau emballé quand on le secoue : un indice, jamais la réponse exacte. */
+    public const SOUNDS = ['gold' => 'tinte', 'ore' => 'tinte', 'potion' => 'glouglou', 'mpotion' => 'glouglou', 'fish' => 'glouglou', 'egg' => 'vivant', 'pet' => 'vivant', 'mount' => 'vivant', 'card' => 'leger'];
+
     public const PER_HOUR = 30; // lettres envoyées par heure au plus, par joueur
 
     /** Règles de validation d'une liste d'objets. */
@@ -41,11 +44,11 @@ class MailController extends Controller
     }
 
     /** Dépose un courrier dans la boîte d'un joueur (et le prévient tout de suite s'il est connecté). */
-    public static function deliver(int $to, ?int $fromId, string $fromPseudo, string $text, int $gold = 0, array $items = []): int
+    public static function deliver(int $to, ?int $fromId, string $fromPseudo, string $text, int $gold = 0, array $items = [], ?array $wrap = null): int
     {
         $id = DB::table('mails')->insertGetId([
             'user_id' => $to, 'from_user_id' => $fromId, 'from_pseudo' => mb_substr($fromPseudo, 0, 40), 'text' => mb_substr($text, 0, 200),
-            'gold' => max(0, $gold), 'items' => $items ? json_encode(array_values($items)) : null, 'created_at' => now(), 'updated_at' => now(),
+            'gold' => max(0, $gold), 'items' => $items ? json_encode(array_values($items)) : null, 'wrap' => $wrap ? json_encode($wrap) : null, 'created_at' => now(), 'updated_at' => now(),
         ]);
         Realtime::poke($to, 'mail');
 
@@ -54,8 +57,34 @@ class MailController extends Controller
 
     private static function toGame(object $m): array
     {
-        return ['id' => (int) $m->id, 'from' => $m->from_pseudo, 'system' => $m->from_user_id === null, 'text' => $m->text, 'gold' => (int) $m->gold,
-            'items' => $m->items ? json_decode($m->items, true) : [], 'read' => $m->read_at !== null, 'claimed' => $m->claimed_at !== null, 'at' => $m->created_at];
+        $items = $m->items ? json_decode($m->items, true) : [];
+        $wrap = $m->wrap ? json_decode($m->wrap, true) : null;
+        $shut = $wrap && $m->claimed_at === null; // pas encore déballé : le contenu reste secret
+
+        return ['id' => (int) $m->id, 'from' => $m->from_pseudo, 'system' => $m->from_user_id === null, 'text' => $m->text, 'gold' => $shut ? 0 : (int) $m->gold,
+            'items' => $shut ? [] : $items, 'read' => $m->read_at !== null, 'claimed' => $m->claimed_at !== null, 'at' => $m->created_at,
+            'wrap' => $wrap ? ['paper' => $wrap['paper'], 'ribbon' => $wrap['ribbon'], 'shut' => $shut, 'guess' => $wrap['guess'] ?? null, 'right' => isset($wrap['guess']) ? $wrap['guess'] === self::inside($m) : null,
+                'sound' => self::SOUNDS[self::inside($m)]] : null];
+    }
+
+    /** Ce qu'il y a surtout dans le cadeau : le premier objet, sinon de l'argent. */
+    private static function inside(object $m): string
+    {
+        return $m->items ? json_decode($m->items, true)[0]['kind'] : 'gold';
+    }
+
+    /** Celui qui reçoit un cadeau emballé secoue la boîte et devine ce qu'il y a dedans, une seule fois. */
+    public function guess(Request $request, int $id): JsonResponse
+    {
+        $kind = $request->validate(['kind' => ['required', 'in:gold,'.implode(',', self::KINDS)]])['kind'];
+        $m = $this->mine($request, $id);
+        $wrap = $m?->wrap ? json_decode($m->wrap, true) : null;
+        if (! $wrap || $m->claimed_at !== null || isset($wrap['guess'])) {
+            return response()->json(['message' => 'Tu as déjà deviné ou ouvert ce cadeau'], 409);
+        }
+        DB::table('mails')->where('id', $id)->update(['wrap' => json_encode(['guess' => $kind] + $wrap), 'read_at' => $m->read_at ?? now()]);
+
+        return response()->json(['right' => $kind === self::inside($m)] + $this->list($request->user())->getData(true));
     }
 
     private function list(User $me): JsonResponse
@@ -85,6 +114,9 @@ class MailController extends Controller
             'text' => ['nullable', 'string', 'max:200'],
             'gold' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_GOLD],
             'items' => ['nullable', 'array', 'max:5'],
+            'wrap' => ['nullable', 'array:paper,ribbon'],
+            'wrap.paper' => ['required_with:wrap', 'integer', 'between:0,15'],
+            'wrap.ribbon' => ['required_with:wrap', 'integer', 'between:0,15'],
         ] + self::itemRules());
         $me = $request->user();
         if ($stop = Perms::denyItems($me, 'donner', $data['items'] ?? [])) {
@@ -103,16 +135,20 @@ class MailController extends Controller
         if ($text === '' && $gold === 0 && ! $items) {
             return response()->json(['message' => 'Ta lettre est vide'], 422);
         }
+        $wrap = $data['wrap'] ?? null;
+        if ($wrap && $gold === 0 && ! $items) {
+            return response()->json(['message' => 'Mets quelque chose dans ton cadeau'], 422);
+        }
         if ($text !== '' && ($stop = ChatFilterController::check($me, $text, 'lettre'))) {
             return $stop; // 2.201 : les mots interdits comptent aussi dans les lettres
         }
         if (DB::table('mails')->where('from_user_id', $me->id)->where('created_at', '>', now()->subHour())->count() >= self::PER_HOUR) {
             return response()->json(['message' => 'Tu as envoyé beaucoup de lettres : attends un peu'], 429);
         }
-        [$id, $led] = DB::transaction(function () use ($to, $me, $text, $gold, $items) {
+        [$id, $led] = DB::transaction(function () use ($to, $me, $text, $gold, $items, $wrap) {
             $led = $gold || $items ? ['led' => Wallet::pay($me, $gold, items: $items)] : [];
 
-            return [self::deliver((int) $to->id, (int) $me->id, $me->pseudo, $text, $gold, $items), $led];
+            return [self::deliver((int) $to->id, (int) $me->id, $me->pseudo, $text, $gold, $items, $wrap), $led];
         });
 
         return response()->json(['ok' => true, 'id' => $id, 'to' => $to->pseudo] + $led, 201);

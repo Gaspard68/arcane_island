@@ -28,6 +28,7 @@ Schedule::call(fn () => GameEvents::worldBoss())->name('boss-de-la-semaine')->ev
 Schedule::call(fn () => GameEvents::tournaments())->name('tournoi-de-la-semaine')->everyMinute()->timezone('Europe/Paris')->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::guildWeeks())->name('guildes-nouvelle-semaine')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::guildRaids())->name('raids-de-guilde')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::mayors())->name('maires-des-villages')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::emptySessions())->name('sessions-vides')->everyMinute()->withoutOverlapping(2);
 
 // le ménage des vieilles données

@@ -14,6 +14,7 @@ use App\Http\Controllers\CreationController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
+use App\Http\Controllers\GameScoreController;
 use App\Http\Controllers\GiftCodeController;
 use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GuestbookController;
@@ -23,11 +24,13 @@ use App\Http\Controllers\GuildIslandController;
 use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\InvasionController;
+use App\Http\Controllers\KeepsakeController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\LegendController;
 use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
+use App\Http\Controllers\MayorController;
 use App\Http\Controllers\MountRentalController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
@@ -40,6 +43,7 @@ use App\Http\Controllers\PushController;
 use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\ServerController;
+use App\Http\Controllers\SharedHomeController;
 use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
@@ -118,6 +122,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/mail', [MailController::class, 'index']);
         Route::post('/mail', [MailController::class, 'store']);
         Route::post('/mail/{id}/read', [MailController::class, 'read'])->whereNumber('id');
+        Route::post('/mail/{id}/guess', [MailController::class, 'guess'])->whereNumber('id'); // cadeau emballé : deviner ce qu'il y a dedans
         Route::post('/mail/{id}/claim', [MailController::class, 'claim'])->whereNumber('id');
         Route::post('/mail/{id}/delete', [MailController::class, 'destroy'])->whereNumber('id');
         Route::get('/mail/sent', [MailController::class, 'sent']); // 2.201 : lettres envoyées et leur état
@@ -363,6 +368,28 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/postcards', [PostcardController::class, 'index']);
         Route::post('/postcards', [PostcardController::class, 'store']);
         Route::post('/postcards/{id}/delete', [PostcardController::class, 'destroy'])->whereNumber('id');
+        // Noël 2026 : records des petits jeux, maire du village, colocation, bracelets, histoires, photo de classe
+        Route::get('/scores/{game}', [GameScoreController::class, 'show'])->whereIn('game', array_keys(GameScoreController::GAMES));
+        Route::post('/scores/{game}', [GameScoreController::class, 'store'])->whereIn('game', array_keys(GameScoreController::GAMES));
+        Route::get('/mairie', [MayorController::class, 'show']);
+        Route::post('/mairie/vote', [MayorController::class, 'vote']);
+        Route::post('/mairie', [MayorController::class, 'decide']);
+        Route::get('/coloc', [SharedHomeController::class, 'show']);
+        Route::post('/coloc', [SharedHomeController::class, 'store']);
+        Route::post('/coloc/invite', [SharedHomeController::class, 'invite']);
+        Route::post('/coloc/answer', [SharedHomeController::class, 'answer']);
+        Route::post('/coloc/leave', [SharedHomeController::class, 'leave']);
+        Route::post('/coloc/decor', [SharedHomeController::class, 'decor']);
+        Route::get('/bracelets', [KeepsakeController::class, 'bracelets']);
+        Route::post('/bracelets', [KeepsakeController::class, 'storeBracelet']);
+        Route::post('/bracelets/{id}/finish', [KeepsakeController::class, 'finishBracelet'])->whereNumber('id');
+        Route::post('/bracelets/{id}/delete', [KeepsakeController::class, 'deleteBracelet'])->whereNumber('id');
+        Route::get('/histoires', [KeepsakeController::class, 'stories']);
+        Route::post('/histoires', [KeepsakeController::class, 'storeStory']);
+        Route::post('/histoires/{id}/delete', [KeepsakeController::class, 'deleteStory'])->whereNumber('id');
+        Route::get('/classe', [KeepsakeController::class, 'classPhoto']);
+        Route::post('/classe', [KeepsakeController::class, 'joinClass']);
+        Route::post('/classe/leave', [KeepsakeController::class, 'leaveClass']);
     });
     Route::middleware('throttle:admin')->prefix('admin')->group(function () {
         Route::get('/codes', [GiftCodeController::class, 'index']);

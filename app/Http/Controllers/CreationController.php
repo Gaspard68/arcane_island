@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Ce que les joueurs créent pour les autres :
  * - un parcours (plateformes, pièges, arrivée) : en ligne tout de suite, noté par ceux qui l'ont fini ;
+ * - des montagnes russes (rails) : pareil, noté par ceux qui ont fait un tour ;
  * - une quête (personnage, texte, but, récompense) : le créateur paie toutes les récompenses d'avance (Wallet) et un admin la valide.
  *   Refusée ou effacée : l'argent qui reste est rendu.
  */
@@ -23,6 +24,8 @@ class CreationController extends Controller
     public const MAX = 5; // créations par joueur et par sorte
 
     public const PARTS = ['plat', 'mobile', 'pic', 'ressort', 'fin'];
+
+    public const RAILS = ['droit', 'monte', 'descend', 'gauche', 'droite', 'boucle', 'vrille', 'turbo'];
 
     public const QUEST_WAIT_S = 20; // on ne finit pas une quête en moins de 20 s
 
@@ -51,7 +54,7 @@ class CreationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate(['kind' => ['required', 'in:parcours,quete']]);
+        $data = $request->validate(['kind' => ['required', 'in:parcours,quete,rails']]);
         $me = $request->user();
         $rows = DB::table('creations')->where('kind', $data['kind'])->where(fn ($q) => $q->where('status', 'on')->orWhere('user_id', $me->id))
             ->orderByRaw('case when votes > 0 then stars * 1.0 / votes else 3 end desc')->orderByDesc('id')->limit(60)->get();
@@ -71,13 +74,17 @@ class CreationController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate(['kind' => ['required', 'in:parcours,quete'], 'name' => ['required', 'string', 'max:40']]);
+        $data = $request->validate(['kind' => ['required', 'in:parcours,quete,rails'], 'name' => ['required', 'string', 'max:40']]);
         $me = $request->user();
         if (DB::table('creations')->where('user_id', $me->id)->where('kind', $data['kind'])->whereIn('status', ['on', 'wait'])->count() >= self::MAX) {
             return response()->json(['message' => 'Tu as déjà '.self::MAX.' créations de cette sorte : efface-en une.'], 409);
         }
 
-        return $data['kind'] === 'parcours' ? $this->storeCourse($request, $me, $data['name']) : $this->storeQuest($request, $me, $data['name']);
+        return match ($data['kind']) {
+            'parcours' => $this->storeCourse($request, $me, $data['name']),
+            'rails' => $this->storeRails($request, $me, $data['name']),
+            default => $this->storeQuest($request, $me, $data['name']),
+        };
     }
 
     private function insert(User $me, string $kind, string $name, array $data, array $more = []): array
@@ -106,6 +113,21 @@ class CreationController extends Controller
         $parts = array_map(fn ($p) => ['t' => $p['t'], 'x' => round($p['x'], 1), 'y' => round($p['y'], 1), 'z' => round($p['z'], 1)], $data['parts']);
 
         return response()->json($this->insert($me, 'parcours', $name, ['parts' => array_values($parts)]), 201);
+    }
+
+    /** Montagnes russes : la suite des morceaux de rail (le jeu en fait un circuit). */
+    private function storeRails(Request $request, User $me, string $name): JsonResponse
+    {
+        $data = $request->validate([
+            'parts' => ['required', 'array', 'min:6', 'max:80'],
+            'parts.*' => ['required', 'in:'.implode(',', self::RAILS)],
+            'color' => ['required', 'integer', 'between:0,15'],
+        ]);
+        if ($stop = ChatFilterController::check($me, $name, 'lettre')) {
+            return $stop;
+        }
+
+        return response()->json($this->insert($me, 'rails', $name, ['parts' => array_values($data['parts']), 'color' => (int) $data['color']]), 201);
     }
 
     private function storeQuest(Request $request, User $me, string $name): JsonResponse
@@ -158,7 +180,7 @@ class CreationController extends Controller
             if (! $m || $c->status !== 'on') {
                 return response()->json(['message' => 'Commence d’abord.'], 409);
             }
-            if ($c->kind === 'parcours') {
+            if ($c->kind !== 'quete') {
                 $ms = $data['ms'] ?? 3600000;
                 if ($ms > now()->diffInMilliseconds(Carbon::parse($m->created_at), true) + 2000) {
                     return response()->json(['message' => 'Ce temps n’est pas possible.'], 422);

@@ -11,6 +11,7 @@ use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\LiveShowController;
+use App\Http\Controllers\MayorController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
@@ -118,6 +119,12 @@ class GameEvents
         DuelController::tidy();
         PartyGameController::tidy();
         LiveShowController::tidy();
+    }
+
+    /** Villages : les élections du maire qui sont finies. */
+    public static function mayors(): void
+    {
+        MayorController::settle();
     }
 
     /** Sessions multijoueur où il n'y a plus personne depuis 5 minutes. */
