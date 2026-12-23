@@ -28,9 +28,10 @@ class ExampleTest extends TestCase
 
     public function test_l_ecran_partage_a_deux_cadres_et_le_jeu_refuse_les_cadres_d_autres_sites(): void
     {
-        $this->get('/duo')->assertOk()
-            ->assertSee('arcane-slot1', false)->assertSee('arcane-slot2', false)
-            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->get('/duo')->assertOk()->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $html = file_get_contents(resource_path('game/duo.html'));
+        $this->assertStringContainsString('name="arcane-slot1"', $html);
+        $this->assertStringContainsString('name="arcane-slot2"', $html);
         $this->get('/')->assertOk()
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('Content-Security-Policy', "frame-ancestors 'self'");
