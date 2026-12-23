@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.245.0](https://github.com/Gaspard68/arcane_island/compare/v2.244.0...v2.245.0) (2026-12-23)
+
+### Nouveautés
+
+* écran partagé rangé comme sur téléphone (Menu et Sac), et flèches qui vont par rapport à la souris ([9f86bb1](https://github.com/Gaspard68/arcane_island/commit/9f86bb1f50c47c0f12c83718f98b81cfaa27905b))
+
+### Technique
+
+* traduction anglaise de la note de version ([83acd2c](https://github.com/Gaspard68/arcane_island/commit/83acd2ce9ee5d96634ef3a650b2b437bd52441f2))
+* version du fichier de traduction anglaise ([63407ac](https://github.com/Gaspard68/arcane_island/commit/63407ac82340a0e27a2f6fbf13d9cbdcd2e129b9))
+
 ## [2.244.0](https://github.com/Gaspard68/arcane_island/compare/v2.243.1...v2.244.0) (2026-12-23)
 
 ### Nouveautés
