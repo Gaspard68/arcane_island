@@ -17,7 +17,7 @@
   const today = () => Math.floor(pNow() / 864e5);
   const lv = () => Math.max(1, (S && S.level) || 1);
   const rer = () => { if (panelOpen === 'b071') renderPanel(); };
-  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
+  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.jeu && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
   const bar = (pc, col) => `<div style="height:12px;border-radius:6px;background:#e3e0f5;overflow:hidden;border:2px solid var(--ink)"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pc))}%;background:${col}"></i></div>`;
   function gold(n, why) { n = Math.round(n); S.gold += n; toast(`${why} +${fmt(n)} $`, '#ffd84a'); hud(); }
   function giveTitle(t) { const p = P(); if (!p.titles[t]) { p.titles[t] = 1; if (!S.title) S.title = t; } }

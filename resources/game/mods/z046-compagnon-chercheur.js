@@ -17,7 +17,7 @@
   const MANUAL_CD = 10 * 60000, DIG_T = 2.4;
   const D = {walk: 0, need: 300 + Math.random() * 200, lx: null, lz: null, dig: null, chests: []};
 
-  const outdoors = () => !!(W && !W.interior && !W.arena);
+  const outdoors = () => !!(W && !W.jeu && !W.interior && !W.arena);
   function pets() { try { return petsCur(); } catch (e) { return []; } }
 
   function startDig(manual) {

@@ -21,7 +21,7 @@
   const now = () => { try { return srvNow(); } catch (e) { return Date.now(); } };
   const lv = () => Math.max(1, (S && S.level) || 1);
   const typing = ev => { const t = ev.target; return !!(t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)); };
-  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart && !W.underwater;
+  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.jeu && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart && !W.underwater;
   const pay = (n, what) => {
     if (S.gold < n) { toast(`Il te faut ${fmt(n)} $ pour ${what}`, '#ff9a8b'); sfx('error'); return false; }
     S.gold -= n; sfx('coin', 0.2); hud(); return true;

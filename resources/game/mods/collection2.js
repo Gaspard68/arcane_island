@@ -20,7 +20,7 @@
   const lv = () => Math.max(1, (S && S.level) || 1);
   const rer = name => { if (panelOpen === name) renderPanel(); };
   const night = () => { try { return nightAmount(); } catch (e) { return 0; } };
-  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
+  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.jeu && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
   const bar = (pc, col) => `<div style="height:12px;border-radius:6px;background:#e3e0f5;overflow:hidden;border:2px solid var(--ink)"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pc))}%;background:${col}"></i></div>`;
   const pickW = (list, r) => { let tot = 0; list.forEach(x => { tot += x.w; }); let v = r() * tot; for (const x of list) { if (v < x.w) return x; v -= x.w; } return list[list.length - 1]; };
   function giveTitle(t) { const c = C(); if (!c.titles[t]) { c.titles[t] = 1; if (!S.title) S.title = t; } }

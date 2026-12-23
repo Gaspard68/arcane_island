@@ -18,7 +18,7 @@
   };
   const btn = (act, txt, extra, cls) => `<button class="btn ${cls || ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
   const bar = (r, col) => `<div style="height:8px;border-radius:6px;background:#e8e3d4;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(Math.max(0, Math.min(1, r)) * 100)}%;background:${col || '#ffb84a'}"></div></div>`;
-  const outdoors = () => W && !W.interior && !voyage && !W.arena && !W.tower && !W.space;
+  const outdoors = () => W && !W.jeu && !W.interior && !voyage && !W.arena && !W.tower && !W.space;
   const big = (txt, col) => { try { if (typeof window.inp134 === 'function') window.inp134(); } catch (e) { void e; } toast(txt, col); };
   const refresh = () => { try { refreshHud(true); renderHotbar(); } catch (e) { void e; } };
   const uniNow = () => (W && PET_UNI[W.uni] ? W.uni : 'origine');

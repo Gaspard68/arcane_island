@@ -51,7 +51,7 @@
       const d = WL.d; if (!d) return item('Chargement…', 'Un instant.');
       const now = d.month === d.now, c = document.createElement('canvas'); c.width = COLS * 48; c.height = ROWS * 48; drawWall(c.getContext('2d'), d, 4); const mine = d.tiles.find(t => t.mine);
       return item(now ? `Le mur de ${monthTxt(d.month)}` : `📷 Souvenir : ${monthTxt(d.month)}`, now ? 'Un petit carré par joueur et par mois. Touche un carré vide pour dessiner. Le 1er du mois, le mur est effacé, et la photo reste ici en souvenir.' : 'Le mur de ce mois-là, comme il était à la fin.')
-        + `<div class="item"><img id="k2wall" src="${c.toDataURL()}" alt="" style="width:100%;image-rendering:pixelated;cursor:pointer;touch-action:manipulation"><small id="k2wallt">${now ? (mine ? 'Ton dessin est sur le mur. Touche-le pour le changer.' : 'Touche un carré vide pour dessiner.') : ''}</small></div>`
+        + `<div class="item"><img id="k2wall" ${now ? `data-pgrid="${COLS},${ROWS}"` : ""} src="${c.toDataURL()}" alt="" style="width:100%;image-rendering:pixelated;cursor:pointer;touch-action:manipulation"><small id="k2wallt">${now ? (mine ? 'Ton dessin est sur le mur. Touche-le pour le changer.' : 'Touche un carré vide pour dessiner.') : ''}</small></div>`
         + (now && IS_ADMIN && S.cheats ? row(btn('k2_muradm', WL.admin ? '🧽 Touche le dessin à effacer…' : '🧽 Effacer un dessin (admin)', '', WL.admin ? 'red' : 'alt')) : '')
         + (d.months.length || !now ? `<div class="item"><b>Les murs d’avant</b><div class="bgrid">${(now ? [] : [btn('k2_murm', 'Le mur de ce mois', ` data-k="${d.now}"`, 'green')]).concat(d.months.map(m => btn('k2_murm', '📷 ' + monthTxt(m), ` data-k="${m}"`, 'alt'))).join('')}</div></div>` : '');
     }

@@ -75,6 +75,11 @@
   /* à la catapulte, on voit le château de haut */
   const update0 = update; update = function (dt) { const r = update0(dt); if (worldId === ID && C.cur && C.on && !voyage) { const c = C.cur; camera.position.set(c.x, 21, c.z + 17); camera.lookAt(c.x * 0.4, 0, -10); camPos.copy(camera.position); } return r; };
   HOOK.world.push(id => { if (id === ID) return; [...C.rocks, ...C.arrows].forEach(o => scene.remove(o.m)); C.rocks = []; C.arrows = []; C.cur = null; C.on = false; ctrl(); K.hud('k2ch', null); });
+  K.pad.push((i, p) => { /* manette : croix pour viser, A ou X pour tirer, B pour lâcher la catapulte */
+    if (worldId !== ID || !C.cur) return false; const a = {12: 'p', 13: 'm', 14: 'l', 15: 'r'}[i];
+    if (a) { if (p) C.hold = a; else if (C.hold === a) C.hold = null; return true; }
+    if (i === 0 || i === 2 || i === 7) { if (p) fire(); return true; } if (i === 1) { if (p) { C.cur = null; C.hold = null; ctrl(); } return true; } return false;
+  });
   HOOK.key.push(k => { if (worldId === ID && C.cur && (k === 'g' || k === 'enter')) { fire(); return true; } });
   PANELS.k2_chateau = {title: () => '🏰 Attaque du château', html: () => item('Prends le château !', '1. Va à une catapulte et vise le mur (le cercle rouge montre où tombe le rocher). 2. Quand un mur est cassé, bats les gardes et leur chef. 3. Prends le drapeau avant la fin du temps ! Attention aux archers des tours : bouge quand tu vois un rond rouge.') + (D().wins ? item(`Châteaux pris : ${D().wins}`, `Ton meilleur temps : ${K.mmss(D().best)}`) : '') + row(btn('k2_chgo', worldId === ID ? '🔄 Nouvelle attaque' : '⚔️ À l’attaque !', '', 'green'))};
   ACTS.k2_chgo = () => { closePanel(); if (worldId === ID) { buildWorld(ID); player.pos.set(0, 0, 30); begin(); } else K.go(ID, '🏰 Attaque du château', () => { player.pos.set(0, 0, 30); begin(); }); };

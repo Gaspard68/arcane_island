@@ -15,7 +15,7 @@
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
   const lv = () => Math.max(1, (S && S.level) || 1);
   const rer = () => { if (panelOpen === 'b075') renderPanel(); };
-  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
+  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.jeu && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
   const FIND_RW = () => 800 + lv() * 10, PLAY_RW = () => 1500 + lv() * 15, PERFECT_RW = () => 1000 + lv() * 10, ALL_RW = 60000;
 
   /* ---------- les partitions : notes 0 à 7 = Do Ré Mi Fa Sol La Si Do (comme les touches 1 à 8 des instruments) ---------- */

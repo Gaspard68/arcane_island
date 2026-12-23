@@ -53,10 +53,11 @@
   K2.daily = (key, max) => { const d = K2.data('jour', {}), t = K2.ymd(); if (d.d !== t) { Object.keys(d).forEach(k => delete d[k]); d.d = t; } if ((d[key] || 0) >= max) return false; d[key] = (d[key] || 0) + 1; return true; };
 
   /* ---------- grande fenêtre de jeu, par-dessus l'écran ---------- */
+  K2.pad = []; /* manette : (bouton, appuyé) => true si le jeu en cours s’en occupe */
   K2.overlay = (id, title, html, onClose) => {
     if (panelOpen) closePanel();
     mgOpen = true; atkHeld = false; Object.keys(keys).forEach(k => { keys[k] = false; });
-    const wrap = document.createElement('div'); wrap.id = id; wrap.className = 'pe';
+    const wrap = document.createElement('div'); wrap.id = id; wrap.className = 'pe k2ov';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.72);padding:8px;box-sizing:border-box';
     wrap.innerHTML = `<div class="card pe" style="max-width:min(560px,100%);width:100%;max-height:100%;overflow:auto;padding:12px;box-sizing:border-box"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap"><h2 style="margin:0;font-size:19px">${title}</h2><button class="btn red" data-x style="min-height:40px">Fermer</button></div><div data-body style="margin-top:8px">${html || ''}</div></div>`;
     document.body.appendChild(wrap);
@@ -69,7 +70,7 @@
 
   /* ---------- un monde à part, avec un portail de sortie et le retour là où on était ---------- */
   K2.world = (id, name, sub, radius, theme, build) => {
-    WORLDS[id] = {name, uni: 'origine', builder: 'k2_' + id, theme: id, R: radius, req: 1, sub, flat: true}; /* flat : sol tout plat */
+    WORLDS[id] = {name, uni: 'origine', builder: 'k2_' + id, theme: id, R: radius, req: 1, sub, flat: true, jeu: true}; /* flat : sol tout plat ; jeu : ni trésor, ni plante, ni insecte, ni plume à ramasser */
     THEMES[id] = theme;
     WORLD_BUILDERS['k2_' + id] = build;
   };
@@ -108,7 +109,7 @@
   K2.draw = (g, px, w, x, y, s) => { for (let i = 0; i < px.length; i++) { g.fillStyle = K2.pal[parseInt(px[i], 16)] || '#ffffff'; g.fillRect(x + (i % w) * s, y + Math.floor(i / w) * s, s, s); } };
   K2.pixelEditor = (title, w, h, start, help, done) => {
     let px = (start && start.length === w * h ? start : '0'.repeat(w * h)).split(''), col = 1, down = false;
-    const o = K2.overlay('k2px', title, `<small>${help}</small><div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0">${K2.pal.map((c, i) => `<button data-c="${i}" aria-label="Couleur ${i + 1}" style="width:34px;height:34px;border-radius:8px;border:3px solid #1d2340;background:${c}"></button>`).join('')}</div><canvas width="${w * 32}" height="${h * 32}" style="width:100%;max-height:52vh;object-fit:contain;touch-action:none;display:block;cursor:crosshair"></canvas><div class="row" style="gap:6px;margin-top:8px"><button class="btn green" data-ok>✅ Valider le dessin</button><button class="btn alt" data-fill>🪣 Tout remplir</button></div>`);
+    const o = K2.overlay('k2px', title, `<small>${help}</small><div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0">${K2.pal.map((c, i) => `<button data-c="${i}" aria-label="Couleur ${i + 1}" style="width:34px;height:34px;border-radius:8px;border:3px solid #1d2340;background:${c}"></button>`).join('')}</div><canvas data-pgrid="${w},${h}" width="${w * 32}" height="${h * 32}" style="width:100%;max-height:52vh;object-fit:contain;touch-action:none;display:block;cursor:crosshair"></canvas><div class="row" style="gap:6px;margin-top:8px"><button class="btn green" data-ok>✅ Valider le dessin</button><button class="btn alt" data-fill>🪣 Tout remplir</button></div>`);
     const cv = o.body.querySelector('canvas'), g = cv.getContext('2d');
     const paint = () => { K2.draw(g, px, w, 0, 0, 32); g.strokeStyle = 'rgba(29,35,64,.25)'; for (let i = 0; i <= w; i++) g.strokeRect(i * 32, 0, 0, h * 32); for (let i = 0; i <= h; i++) g.strokeRect(0, i * 32, w * 32, 0); o.body.querySelectorAll('[data-c]').forEach(b => { b.style.outline = +b.dataset.c === col ? '3px solid #ffc933' : 'none'; }); };
     const put = ev => { const r = cv.getBoundingClientRect(), k = Math.min(r.width / (w * 32), r.height / (h * 32)), ox = (r.width - w * 32 * k) / 2, oy = (r.height - h * 32 * k) / 2, x = Math.floor((ev.clientX - r.left - ox) / (32 * k)), y = Math.floor((ev.clientY - r.top - oy) / (32 * k)); if (x >= 0 && y >= 0 && x < w && y < h) { px[y * w + x] = col.toString(16); paint(); } };

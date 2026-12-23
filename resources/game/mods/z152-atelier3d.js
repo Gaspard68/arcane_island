@@ -40,9 +40,11 @@
       const hs = {}, c = new THREE.Color(def.color); c.getHSL(hs); c.setHSL(hs.h, Math.min(1, hs.s * 1.1 + 0.03), Math.max(0.17, hs.l)); this.c = c.getHex(); this.a = def.accent || 0xffd84a;
     }
     /* matière : kind = texture du jeu (fur, scales, metal, cloth, skin, rock, feather, bone, crystal, gel, wet, bark, chitin) */
-    m(kind, color, extra) { const id = kind + color + (extra ? JSON.stringify(extra) : ''); let s = this.ids.get(id); if (!s) { const mt = smat(kind, color, this.mats, extra); if (kind === 'cloth') mt.bumpScale = 0.018; mt.vertexColors = true; mt.skinning = true; s = {mt, ops: [], ink: !mt.transparent}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    m(kind, color, extra) { const id = kind + color + (extra ? JSON.stringify(extra) : ''); let s = this.ids.get(id); if (!s) { const mt = smat(kind, this.teinte(color), this.mats, extra); if (kind === 'cloth') mt.bumpScale = 0.018; mt.vertexColors = true; mt.skinning = true; s = {mt, ops: [], ink: !mt.transparent}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    /* bébés d'élevage : couleur de l'autre parent ou couleurs choisies, aussi sur les modèles qui ont leurs propres couleurs (voir couleursDe) */
+    teinte(color) { const i = this.slots.length, T = this.T; if (!T || this.oeil) return color; const c = T.plan[i] === 'c' ? T.c : T.plan[i] === 'a' ? T.a : null; if (c == null) return color; const h = {}; new THREE.Color(color).getHSL(h); return new THREE.Color(c).offsetHSL(0, 0, (h.l - 0.5) * 0.2).lerp(new THREE.Color(color), 0.15).getHex(); }
     /* matière lumineuse */
-    g(color, op) { const id = 'g' + color + '|' + (op || 1); let s = this.ids.get(id); if (!s) { s = {mt: new THREE.MeshBasicMaterial({color, transparent: !!op, opacity: op || 1, skinning: true, depthWrite: !op}), ops: [], glow: true}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    g(color, op) { if (this.lueur) color = this.teinte(color); const id = 'g' + color + '|' + (op || 1); let s = this.ids.get(id); if (!s) { s = {mt: new THREE.MeshBasicMaterial({color, transparent: !!op, opacity: op || 1, skinning: true, depthWrite: !op}), ops: [], glow: true}; this.ids.set(id, s); this.slots.push(s); } return s; }
     b(par, x, y, z, rx, ry, rz) { const b = new THREE.Bone(); b.position.set(x || 0, y || 0, z || 0); b.rotation.set(rx || 0, ry || 0, rz || 0); b.userData.i = this.bones.length; b.userData.r = [rx || 0, ry || 0, rz || 0]; b.userData.p = [x || 0, y || 0, z || 0]; (par || this.root).add(b); this.bones.push(b); return b; }
     op(b, m, f, p, r) { if (!this.done) m.ops.push([(b || this.root), f, p, r]); }
     s(b, m, h, p, o) { o = o || {}; this.op(b, m, sg => geoS(h, o, sg), p, o.r); }
@@ -56,7 +58,7 @@
     halo(b, color, size, x, y, z) { const s = glowSprite(color, size); s.position.set(x || 0, y || 0, z || 0); (b || this.root).add(s); return s; }
     /* yeux : deux yeux ronds avec iris, pupille, reflet et paupières qui clignent ; o.angry incline les paupières */
     eyes(b, x, y, z, r, o) {
-      o = o || {}; const w = this.m('wet', o.white || 0xf8f5ee, {roughness: 0.1}), ir = this.m('wet', o.iris || 0x3a6ea8, {roughness: 0.1}), bk = this.g(0x0b0a10), hl = this.g(0xffffff), xs = o.one ? [0] : [-1, 1], yaw = o.yaw || 0;
+      o = o || {}; this.oeil = true; const w = this.m('wet', o.white || 0xf8f5ee, {roughness: 0.1}), ir = this.m('wet', o.iris || 0x3a6ea8, {roughness: 0.1}), bk = this.g(0x0b0a10), hl = this.g(0xffffff); this.oeil = false; [w, ir, bk, hl].forEach(q => { q.oeil = true; }); const xs = o.one ? [0] : [-1, 1], yaw = o.yaw || 0;
       xs.forEach(k => { const at = (dx, dy, dz) => { const a = k * yaw, X = dx * Math.cos(a) + dz * Math.sin(a), Z = -dx * Math.sin(a) + dz * Math.cos(a); return [k * x + X, y + dy, z + Z]; }, ry = {r: [0, k * yaw, 0], q: 0.7}; this.s(b, w, [r, r * (o.tall || 1), r * 0.8], at(0, 0, 0), ry); this.s(b, ir, [r * 0.62, r * 0.68, r * 0.22], at(0, 0, r * 0.66), ry); this.s(b, bk, [r * (o.slit ? 0.14 : 0.36), r * 0.46, r * 0.14], at(0, 0, r * 0.82), ry); this.s(b, hl, [r * 0.15, r * 0.15, r * 0.06], at(r * 0.22, r * 0.26, r * 0.9), ry);
         if (o.angry) this.s(b, o.lid || w, [r * 1.12, r * 0.42, r * 0.9], at(0, r * 0.72, r * 0.08), {r: [0, k * yaw, k * o.angry], q: 0.7}); });
       if (o.lid) { const L = this.b(b, 0, y, z); xs.forEach(k => this.s(L, o.lid, [r * 1.1, r * 1.1 * (o.tall || 1), r * 0.98], [k * x, 0, 0], {r: [0, k * yaw, 0], q: 0.7})); (this.lids = this.lids || []).push(L); L.scale.y = 0.02; L.userData.up = r * 0.7; }
@@ -83,7 +85,7 @@
       if (!this.done) { this.done = this.bake(); CACHE.set(this.ck, this.done); }
       const D = this.done, sk = new THREE.Skeleton(this.bones, D.inv);
       const put = (geo, mt, cast) => { const o = new THREE.SkinnedMesh(geo, mt); o.castShadow = cast; o.receiveShadow = cast; o.bind(sk, new THREE.Matrix4()); g.add(o); return o; };
-      this.slots.forEach((s, i) => { if (D.geo[i]) put(D.geo[i], s.mt, !s.glow && s.mt.opacity > 0.5); }); if (D.ink && HQ()) { const o = put(D.ink, INK, false); o.userData.ink = o.userData.trait = true; /* trait : jamais repeint à l'élevage */ }
+      this.slots.forEach((s, i) => { if (D.geo[i]) { const o = put(D.geo[i], s.mt, !s.glow && s.mt.opacity > 0.5); if (this.lueur && s.glow && s.corps) o.userData.lueur = true; } }); if (this.lueur) g.userData.lueur = true; if (D.ink && HQ()) { const o = put(D.ink, INK, false); o.userData.ink = o.userData.trait = true; /* trait : jamais repeint à l'élevage */ }
       g.scale.setScalar(def.size); g.userData.k3d = true; if (seat) g.userData.seat = seat;
       const lids = this.lids || [], fx = this.fx, ph = Math.random() * 4;
       return {g, mats: this.mats, bones: this.bones, anim: (t, mv, fly) => { anim(t, mv, fly); if (lids.length) { const b = (t + ph) % 4.1 < 0.13; lids.forEach(l => { l.scale.y = b ? 1 : 0.02; l.position.y = l.userData.p[1] + (b ? 0 : l.userData.up); }); } fx.forEach(f => f(t, mv)); }};
@@ -112,7 +114,28 @@
 
   /* un monstre qui a un modèle ici le prend, dans tous les réglages graphiques */
   const keyOf = def => { const d = def.baseDef || def; return (d.baseKind || enemyKeyOf(d)); };
+  /* quelles matières d'un modèle suivent la couleur du monstre ? On le construit deux fois « à blanc » avec d'autres couleurs :
+     celles qui ne bougent pas sont repeintes chez les bébés (la plus grande en couleur du corps, la suivante en couleur des détails). */
+  const PLAN = new Map();
+  class Essai extends Kit { end() { throw this; }
+    m(kind, color, extra) { const id = kind + color + (extra ? JSON.stringify(extra) : ''); let s = this.ids.get(id); if (!s) { s = {mt: {userData: {}}, col: color, kind, ops: []}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    g(color, op) { const id = 'g' + color + '|' + (op || 1); let s = this.ids.get(id); if (!s) { s = {mt: {userData: {}}, col: color, ops: [], glow: true}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    halo() { return {material: {}, position: new V(), scale: new V()}; } }
+  function essai(k, def, color, accent) { const q = new Essai(k, Object.assign({}, def, {color, accent})); q.done = null; try { R[k](q, q.def); } catch (e) { if (e !== q) throw e; } return q.slots; }
+  function couleursDe(k, def) {
+    let P = PLAN.get(k); if (P) return P;
+    const A = essai(k, def, 0xc03030, 0x30c030), B = essai(k, def, 0x3040c0, 0x30c030), D = essai(k, def, 0xc03030, 0xc030c0), hx = s => s && new THREE.Color(s.col).getHex(), poids = s => s.ops.reduce((n, o) => { const g = o[1](6); g.computeBoundingSphere(); const r = g.boundingSphere.radius; g.dispose(); return n + r * r; }, 0);
+    const os = s => /^bone/.test(s.kind || ''), P0 = A.map(poids), papier = P0.reduce((n, w, i) => n + (os(A[i]) ? w : 0), 0) > P0.reduce((n, w) => n + w, 0) * 0.5; /* tout en papier ou en os : on repeint quand même */
+    const L = A.map((s, i) => ({i, n: P0[i], ok: !s.oeil && (papier || !os(s)) && (!s.glow || s.corps), c: hx(s) !== hx(B[i]), a: hx(s) !== hx(D[i])}));
+    const tot = L.reduce((n, q) => n + (q.ok ? q.n : 0), 0) || 1, suitC = L.reduce((n, q) => n + (q.ok && q.c ? q.n : 0), 0) / tot, suitA = L.some(q => q.ok && q.a), F = L.filter(q => q.ok && !q.c && !q.a).sort((x, y) => y.n - x.n), plan = {};
+    F.forEach((q, j) => { if (suitC < 0.35) plan[q.i] = j % 2 ? 'a' : 'c'; else if (!suitA && j < 2) plan[q.i] = 'a'; });
+    P = {plan, seulA: suitC >= 0.35}; PLAN.set(k, P); return P;
+  }
+  function teintes(k, def) {
+    const b = def.baseDef; if (!b || def.miniboss) return null; const c = def.color !== b.color ? def.color : null, a = def.accent != null && def.accent !== b.accent ? def.accent : null; if (c == null && a == null) return null;
+    return {plan: couleursDe(k, b).plan, c, a: a != null ? a : c != null ? shade(c, -0.14) : null};
+  }
   const core0 = makeCreatureCore;
-  makeCreatureCore = function (def) { const k = def.lowpoly ? null : keyOf(def), f = k && R[k]; if (f) { try { return f(new Kit(k, def), def); } catch (e) { console.warn('modele', k, e); } } return core0(def); };
+  makeCreatureCore = function (def) { const k = def.lowpoly ? null : keyOf(def), f = k && R[k]; if (f) { try { const q = new Kit(k, def); q.T = teintes(k, def); return f(q, def); } catch (e) { console.warn('modele', k, e); } } return core0(def); };
   window.K3D = {R, Kit, two, rot, up, shade, mix, PI, reg(keys, f) { keys.split(' ').forEach(k => { R[k] = f; }); }};
 })();

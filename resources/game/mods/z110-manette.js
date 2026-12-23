@@ -72,9 +72,23 @@
   const fcss = document.createElement('style');
   fcss.textContent = '.padFocus{outline:4px solid #ffd84a!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(29,35,64,.55)!important}';
   document.head.appendChild(fcss);
+  /* la fenêtre du dessus : une fenêtre du menu, ou une grande fenêtre à part (dessin, mélodie, bataille navale…) */
+  const winRoot = () => { const L = document.querySelectorAll('.k2ov'); return L.length ? L[L.length - 1] : panelOpen ? document.getElementById('panel') : null; };
+  /* les barres de boutons pendant le jeu : la croix choisit, A appuie (Y dans l’atelier des parcours, où A sert à sauter) */
+  const barRoot = () => winRoot() || winOpen() ? null : document.querySelector('#k2ctrl, #k2bar');
+  const rootNow = () => winRoot() || barRoot();
+  const scroller = () => { const r = winRoot(); return !r ? null : r.id === 'panel' ? document.getElementById('panelBody') : r.querySelector('.card'); };
+  let lastBox = null, cell = {x: 0, y: 0}, cellEl = null; /* le carré choisi dans un dessin (data-pgrid="colonnes,lignes") */
+  const gridOf = el => { const g = el && el.dataset && el.dataset.pgrid; if (!g) return null; const [w, h] = g.split(',').map(Number), r = el.getBoundingClientRect(), k = Math.min(r.width / w, r.height / h); return {w, h, k, x: r.left + (r.width - w * k) / 2, y: r.top + (r.height - h * k) / 2}; };
+  function showCell() {
+    const g = gridOf(focusEl); if (!g) { if (cellEl) { cellEl.remove(); cellEl = null; } return; }
+    cell.x = Math.max(0, Math.min(g.w - 1, cell.x)); cell.y = Math.max(0, Math.min(g.h - 1, cell.y));
+    if (!cellEl) { cellEl = document.createElement('div'); cellEl.id = 'padCell'; document.body.appendChild(cellEl); }
+    cellEl.style.cssText = `position:fixed;pointer-events:none;box-sizing:border-box;z-index:60;border:3px solid #ffd84a;box-shadow:0 0 0 2px #1d2340,inset 0 0 0 2px #1d2340;left:${g.x + cell.x * g.k}px;top:${g.y + cell.y * g.k}px;width:${g.k}px;height:${g.k}px`;
+  }
   function focusables() {
-    const root = document.getElementById('panel'); if (!root || !panelOpen) return [];
-    return [...root.querySelectorAll('button, input, select, textarea, a[href], [data-act]')].filter(el => {
+    const root = rootNow(); if (!root) return [];
+    return [...root.querySelectorAll('button, input, select, textarea, a[href], [data-act], [data-pgrid]')].filter(el => {
       if (el.disabled) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
       const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none';
     });
@@ -84,10 +98,17 @@
     focusEl = el; if (!el) return;
     el.classList.add('padFocus');
     try { el.scrollIntoView({block: 'nearest', inline: 'nearest'}); } catch (e) { void e; }
+    lastBox = el.getBoundingClientRect();
   }
   function moveFocus(dx, dy) {
     const L = focusables(); if (!L.length) return;
-    if (!focusEl || !L.includes(focusEl)) { setFocus(L.find(el => el.id !== 'panelClose') || L[0]); return; }
+    if (!focusEl || !L.includes(focusEl)) { /* la fenêtre vient d’être redessinée : on reprend au même endroit */
+      const b = lastBox, near = b && L.map(el => { const r = el.getBoundingClientRect(); return [Math.hypot(r.left + r.width / 2 - b.left - b.width / 2, r.top + r.height / 2 - b.top - b.height / 2), el]; }).sort((p, q) => p[0] - q[0])[0];
+      setFocus(near && near[0] < 24 ? near[1] : L.find(el => el.id !== 'panelClose' && !('x' in el.dataset)) || L[0]); if (!near || near[0] >= 24) return;
+    }
+    const g = gridOf(focusEl);
+    if (g) { const nx = cell.x + dx, ny = cell.y + dy; if (nx >= 0 && ny >= 0 && nx < g.w && ny < g.h) { cell.x = nx; cell.y = ny; return; } }
+    if (dx && focusEl.type === 'range') { const st = (+focusEl.max - +focusEl.min) / 20 || 1; focusEl.value = +focusEl.value + dx * Math.max(st, +focusEl.step || 0); ['input', 'change'].forEach(n => focusEl.dispatchEvent(new Event(n, {bubbles: true}))); return; }
     const r0 = focusEl.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
     let best = null, bs = 1e9;
     for (const el of L) {
@@ -98,19 +119,24 @@
     if (best) setFocus(best);
   }
   function pressFocus() {
-    if (!focusEl || !document.body.contains(focusEl)) { moveFocus(0, 1); return; }
+    if (!focusEl || !document.body.contains(focusEl)) {
+      const b = lastBox, el = b && focusables().find(q => { const r = q.getBoundingClientRect(); return Math.hypot(r.left - b.left, r.top - b.top) < 8; });
+      if (el) setFocus(el); else { moveFocus(0, 1); return; }
+    }
+    const g = gridOf(focusEl);
+    if (g) { const at = {clientX: g.x + (cell.x + 0.5) * g.k, clientY: g.y + (cell.y + 0.5) * g.k, bubbles: true, cancelable: true}, el = focusEl; el.dispatchEvent(new PointerEvent('pointerdown', at)); el.dispatchEvent(new PointerEvent('pointerup', at)); el.dispatchEvent(new MouseEvent('click', at)); return; }
     const tag = focusEl.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { focusEl.focus(); if (tag === 'SELECT') try { focusEl.showPicker(); } catch (e) { void e; } return; }
     focusEl.click();
   }
   function scrollPanel(v, dt) {
-    const pb = document.getElementById('panelBody'); if (!pb || !panelOpen) return;
+    const pb = scroller(); if (!pb) return;
     pb.scrollTop += v * 1100 * dt;
   }
 
   /* ---------- regarder avec le joystick droit ---------- */
   function look(rx, ry, dt) {
-    if (!running || panelOpen || voyage) return;
+    if (!running || winOpen() || voyage) return;
     const s = 0.4 + OPT.sens * 0.42, iy = OPT.inv ? -1 : 1;
     if (!fpv && !tpv) {
       if (Math.abs(rx) > 0.6) { try { tpv = true; tpYaw = player.rot + Math.PI; localStorage.setItem(VIEW_KEY, 'tp'); } catch (e) { void e; } if (!viewHint) { viewHint = true; toast(__t('🎥 Vue de derrière : le joystick droit fait tourner la caméra (croix ↑ pour changer de vue)'), '#c9bfff'); } }
@@ -135,11 +161,13 @@
       if (m > DEAD && running && !winOpen()) { const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; joy.active = true; joy.id = 'pad'; joy.x = ax * k; joy.y = ay * k; usingJoy = true; try { mouse.active = false; } catch (e) { void e; } }
       else if (usingJoy) { joy.active = false; joy.x = joy.y = 0; joy.id = null; usingJoy = false; }
     }
-    if (panelOpen) {
+    if (winRoot()) {
       const v = Math.abs(ay) > DEAD ? ay : Math.abs(ry) > DEAD ? ry : 0;
       if (v) scrollPanel(Math.sign(v) * Math.pow((Math.abs(v) - DEAD) / (1 - DEAD), 1.5), dt);
     } else if (rm > DEAD) look(Math.abs(rx) > DEAD * 0.7 ? rx : 0, Math.abs(ry) > DEAD * 0.7 ? ry : 0, dt);
-    if (focusEl && (!panelOpen || !document.body.contains(focusEl))) setFocus(null);
+    if (focusEl && (!rootNow() || !rootNow().contains(focusEl))) setFocus(null);
+    if (!rootNow()) lastBox = null;
+    showCell();
     /* boutons */
     gp.buttons.forEach((b, i) => {
       const p = pressed(b); if (p === !!prev[i]) return; prev[i] = p;
@@ -152,15 +180,22 @@
         saveBind(); toast(__tt`🎮 ${ACT[waitAct][1]} : ${BTN[i] || __tt`bouton ${i}`}`, '#7ee0a1'); sfx('click', 0.05);
         waitAct = null; prev[i] = true; if (panelOpen === 'b110') renderPanel(); return;
       }
-      if (panelOpen) { /* fenêtre : croix = aller d'un bouton à l'autre, A = appuyer, B = fermer, LB/RB = page */
+      if (winRoot()) { /* fenêtre : croix = aller d'un bouton à l'autre, A = appuyer, B = fermer, LB/RB = page */
         if (!p) return;
         if (i === 12) return moveFocus(0, -1); if (i === 13) return moveFocus(0, 1); if (i === 14) return moveFocus(-1, 0); if (i === 15) return moveFocus(1, 0);
         if (i === 0) return pressFocus();
-        if (i === 1 || i === 9) return key('escape', true);
-        if (i === 4 || i === 5) { const pb = document.getElementById('panelBody'); if (pb) pb.scrollTop += (i === 5 ? 1 : -1) * pb.clientHeight * 0.85; return; }
+        if (i === 1 || i === 9) { const r = winRoot(), x = r.id !== 'panel' && r.querySelector('[data-x]'); if (x) x.click(); else key('escape', true); return; }
+        if (i === 4 || i === 5) { const pb = scroller(); if (pb) pb.scrollTop += (i === 5 ? 1 : -1) * pb.clientHeight * 0.85; return; }
         return;
       }
       if (winOpen()) { if (p && (i === 1 || i === 9)) key('escape', true); return; } /* carte, mini-jeu : B ou Start ferme */
+      /* les jeux qui ont leurs propres boutons (échecs, catapulte, karts) */
+      if (typeof K2 !== 'undefined' && K2.pad && K2.pad.some(f => { try { return f(i, p); } catch (e) { void e; return false; } })) return;
+      const bar = barRoot();
+      if (bar) {
+        if (i >= 12 && i <= 15) { if (p) moveFocus(i === 14 ? -1 : i === 15 ? 1 : 0, i === 12 ? -1 : i === 13 ? 1 : 0); return; }
+        if (i === (bar.id === 'k2bar' ? 3 : 0)) { if (p) pressFocus(); return; }
+      }
       doAct(actOf(i), p);
     });
   }
@@ -179,7 +214,8 @@
       let ok = false; try { ok = Array.from(navigator.getGamepads() || []).some(p => p && p.connected); } catch (e) { void e; }
       let h = `<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? __t('🎮 Une manette est branchée') : __t('Aucune manette détectée')}</b><small>${__t('Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.')}</small></div>`;
       h += `<div class="item" style="gap:4px"><b>${__t('Toujours pareil')}</b><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
-        + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small></div>`;
+        + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`;
+      h += `<div class="item" style="gap:4px"><b>${__t('Dans les jeux')}</b><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small></div>`;
       h += `<div class="item" style="gap:6px"><b>${__t('Réglages')}</b>`
         + `<label class="row" style="gap:6px;align-items:center"><small>${__t('Vitesse du joystick droit')}</small><input id="b110sens" type="range" min="1" max="10" value="${OPT.sens}" style="flex:1"><b>${OPT.sens}</b></label>`
         + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('b110inv', OPT.inv ? __t('↕️ Haut / bas inversés : oui') : __t('↕️ Haut / bas inversés : non'), '', OPT.inv ? 'green' : 'alt')}${btn('b110vib', OPT.vib ? __t('📳 Vibrations : oui') : __t('📳 Vibrations : non'), '', OPT.vib ? 'green' : 'alt')}</div></div>`;

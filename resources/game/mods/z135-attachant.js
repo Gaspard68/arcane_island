@@ -20,7 +20,7 @@
   const CHEST_MAX = 6, CHEST_S = 900, SURP_S = 900;
   const btn = (act, txt, extra, cls) => `<button class="btn ${cls || ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const outdoors = () => W && !W.interior && !voyage && !W.arena && !W.tower && !W.space;
+  const outdoors = () => W && !W.jeu && !W.interior && !voyage && !W.arena && !W.tower && !W.space;
 
   /* ---------- jeu actif : une touche, un clic ou la manette depuis moins de 90 secondes ---------- */
   let lastIn = 0;

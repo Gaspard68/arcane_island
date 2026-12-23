@@ -15,7 +15,7 @@
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
   const lv = () => Math.max(1, (S && S.level) || 1);
   const rer = () => { if (panelOpen === 'b076') renderPanel(); };
-  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
+  const outdoorOk = () => W && W.uni && UNIVERSES[W.uni] && !W.jeu && !W.interior && !W.arena && !W.tower && !W.boss && !W.depart;
   const LIB = 'maison_bibliotheque';
   const atLib = () => worldId === LIB || (IS_ADMIN && S && S.cheats);
   const BACK_RW = () => 1200 + lv() * 15, ALL_RW = 70000;
