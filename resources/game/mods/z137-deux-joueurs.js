@@ -3,7 +3,7 @@
    Chaque moitié est un jeu complet : sa caméra, son affichage, ses fenêtres et SA connexion.
    La moitié 2 garde ses données à part : on peut y connecter un autre compte (ou jouer en invité) sans toucher au joueur 1.
    Manettes : deux manettes = une par joueur ; une seule = elle va au joueur 2 (le joueur 1 garde le clavier et la souris).
-   Sans manette, le joueur 2 joue avec les flèches et le pavé numérique (la moitié 1 les lui envoie). */
+   Sans manette, un joueur prend ZQSD, l'autre les flèches, le pavé numérique et la souris (au choix). */
 (() => {
   'use strict';
   SAVE_MAPS.push('coop137'); /* anciennes parties (mode à deux de la 2.243) : on garde la place, on n'en fait plus rien */
@@ -23,12 +23,14 @@
     if (MOVE[code]) { const [key, c2] = MOVE[code]; window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {key, code: c2, bubbles: true})); return; }
     if (ACT[code] && window.m110) { try { window.m110.doAct(ACT[code], down); } catch (err) { void err; } }
   }
-  if (SLOT === 2) {
+  if (SLOT) { /* le joueur « flèches et souris » peut être dans l'une ou l'autre moitié */
     window.addEventListener('message', e => {
       if (e.origin !== location.origin || e.source !== other() || !e.data || typeof e.data !== 'object' || !e.data.duoKey) return;
       apply(String(e.data.duoKey.code || ''), !!e.data.duoKey.down);
     });
     window.duo137apply = apply;
+  }
+  if (SLOT === 2) {
     /* après un clic dans la moitié 2, le clavier revient au joueur 1 (sauf pour écrire dans un champ, comme le pseudo) */
     window.addEventListener('pointerup', () => setTimeout(() => {
       const a = document.activeElement; if (a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable)) return;
@@ -49,18 +51,25 @@
 
   /* qui joue avec quoi (clavier ou manette) : une seule réponse pour les deux moitiés */
   const CTL_KEY = 'arcane_duo_ctl';
-  const ctl = () => { let c = null; try { c = JSON.parse(window.top.localStorage.getItem(CTL_KEY) || 'null'); } catch (e) { c = null; } return {1: c && c[1] === 'manette' ? 'manette' : 'clavier', 2: c && c[2] === 'manette' ? 'manette' : 'clavier'}; };
-  const setCtl = (n, v) => { if (window.duoSetCtl) { window.duoSetCtl(n, v); return; } const c = ctl(); c[n] = v === 'manette' ? 'manette' : 'clavier'; try { window.top.localStorage.setItem(CTL_KEY, JSON.stringify(c)); } catch (e) { void e; } };
+  const ctl = () => { let c = null; try { c = JSON.parse(window.top.localStorage.getItem(CTL_KEY) || 'null'); } catch (e) { c = null; } return {1: c && c[1] === 'manette' ? 'manette' : 'clavier', 2: c && c[2] === 'manette' ? 'manette' : 'clavier', fl: c && c.fl === 1 ? 1 : 2}; };
+  const save = c => { try { window.top.localStorage.setItem(CTL_KEY, JSON.stringify(c)); } catch (e) { void e; } };
+  const setCtl = (n, v) => { if (window.duoSetCtl) { window.duoSetCtl(n, v); return; } const c = ctl(); c[n] = v === 'manette' ? 'manette' : 'clavier'; save(c); };
+  const setFl = n => { if (window.duoSetFl) { window.duoSetFl(n); return; } const c = ctl(); c.fl = n === 1 ? 1 : 2; save(c); };
   const ctlNote = c => c[1] === 'clavier' && c[2] === 'clavier'
-    ? 'Les deux au clavier : le joueur 1 a ZQSD (ou WASD), le joueur 2 les flèches, le pavé numérique et la souris (avec la souris dans sa moitié : ↑ vers la souris, ↓ à l’opposé, ← et → pour tourner autour).'
+    ? `Les deux au clavier : le joueur ${c.fl === 1 ? 2 : 1} a ZQSD (ou WASD), le joueur ${c.fl} les flèches, le pavé numérique et la souris (avec la souris dans sa moitié : ↑ vers la souris, ↓ à l’opposé, ← et → pour tourner autour).`
     : c[1] === 'manette' && c[2] === 'manette' ? 'Les deux à la manette : la 1re manette pour le joueur 1, la 2e pour le joueur 2. Le clavier sert au joueur 1 pour les fenêtres.'
       : `Le joueur ${c[1] === 'clavier' ? 1 : 2} a tout le clavier et la souris (ZQSD ou WASD, toutes les touches habituelles) ; le joueur ${c[1] === 'clavier' ? 2 : 1} prend la manette.`;
   const ctlHtml = () => {
     const c = ctl(), row = n => `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><b style="min-width:150px">${n === 1 ? 'Joueur 1 joue avec :' : 'Joueur 2 joue avec :'}</b>`
       + `<button class="btn ${c[n] === 'clavier' ? 'green' : 'alt'}" data-act="coop137ctl" data-n="${n}" data-k="clavier">⌨️ Clavier</button><button class="btn ${c[n] === 'manette' ? 'green' : 'alt'}" data-act="coop137ctl" data-n="${n}" data-k="manette">🎮 Manette</button></div>`;
-    return `<div class="item"><b>⌨️🎮 Chacun choisit avec quoi il joue</b>${row(1)}${row(2)}<small style="margin-top:6px">${ctlNote(c)} Manettes branchées : ${padsOn()}.</small>`
-      + '<small>Un 2e clavier branché sur le même ordinateur marche, mais le navigateur ne sait pas distinguer deux claviers : ses touches comptent comme celles du 1er. Le joueur 2 joue donc avec les flèches et le pavé numérique de son clavier (ou prend tout le clavier si le joueur 1 joue à la manette). C’est pareil pour la souris : il n’y en a qu’une, et elle joue dans la moitié où elle se trouve.</small></div>';
+    const fl = c[1] === 'clavier' && c[2] === 'clavier'
+      ? `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><b style="min-width:150px">Flèches et souris :</b>`
+        + [1, 2].map(n => `<button class="btn ${c.fl === n ? 'green' : 'alt'}" data-act="coop137fl" data-n="${n}">${n === 1 ? '🖱️ Joueur 1' : '🖱️ Joueur 2'}</button>`).join('') + `<small style="flex-basis:100%">L’autre joueur prend ZQSD (ou WASD).</small></div>`
+      : '';
+    return `<div class="item"><b>⌨️🎮 Chacun choisit avec quoi il joue</b>${row(1)}${row(2)}${fl}<small style="margin-top:6px">${ctlNote(c)} Manettes branchées : ${padsOn()}.</small>`
+      + '<small>Un 2e clavier branché sur le même ordinateur marche, mais le navigateur ne sait pas distinguer deux claviers : ses touches comptent comme celles du 1er. Un joueur joue donc avec les flèches et le pavé numérique de son clavier (ou prend tout le clavier si l’autre joue à la manette). C’est pareil pour la souris : il n’y en a qu’une, et elle joue dans la moitié où elle se trouve.</small></div>';
   };
+  ACTS.coop137fl = b => { setFl(+b.dataset.n === 1 ? 1 : 2); renderPanel(); const o = other(); try { if (o && o.duo137rerender) o.duo137rerender(); } catch (e) { void e; } };
   ACTS.coop137ctl = b => { setCtl(+b.dataset.n === 2 ? 2 : 1, b.dataset.k); renderPanel(); const o = other(); try { if (o && o.duo137rerender) o.duo137rerender(); } catch (e) { void e; } };
   window.duo137rerender = () => { if (panelOpen === 'coop137') renderPanel(); };
   window.coop137ctl = {ctl, setCtl};
@@ -79,7 +88,7 @@
         h += '<div class="item"><b>🌐 Jouer dans le même monde</b><small>Connectez chacun votre compte, puis appuyez sur « Rejoindre l’autre joueur » : vous serez dans la même session en ligne, et vous vous verrez dans le jeu.</small></div>';
         h += `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${btn('coop137join', '🤝 Rejoindre l’autre joueur', 'green')}${btn('coop137quit', '⏹️ Quitter l’écran partagé', 'alt')}</div>`;
       }
-      h += '<div class="item"><small><b>Clavier du joueur 2 (quand les deux jouent au clavier)</b> : flèches pour bouger (avec la souris : ↑ vers elle, ↓ à l’opposé, ← et → autour d’elle), Ctrl droite ou 0 (pavé numérique) attaquer, Maj droite ou 1 sauter, Page↓ ou 2 arme suivante, Page↑ ou 3 potion, Fin ou Entrée (pavé numérique) parler, 4 monture, 5 menu. Le joueur 1 utilise ZQSD (ou WASD).</small></div>';
+      h += '<div class="item"><small><b>Clavier du joueur « flèches et souris » (quand les deux jouent au clavier)</b> : flèches pour bouger (avec la souris : ↑ vers elle, ↓ à l’opposé, ← et → autour d’elle), Ctrl droite ou 0 (pavé numérique) attaquer, Maj droite ou 1 sauter, Page↓ ou 2 arme suivante, Page↑ ou 3 potion, Fin ou Entrée (pavé numérique) parler, 4 monture, 5 menu. L’autre joueur utilise ZQSD (ou WASD).</small></div>';
       h += '<div class="item"><small><b>Manette du joueur 2</b> : les mêmes touches que d’habitude (stick gauche, A sauter, X attaquer…). Sur un téléphone, l’écran est trop petit : l’écran partagé est fait pour un ordinateur, une télé ou une tablette.</small></div>';
       return h;
     }
