@@ -127,8 +127,7 @@
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.1, lastT ? ((ts || performance.now()) - lastT) / 1000 : 0.016); lastT = ts || performance.now();
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const p2 = window.coop137 && window.coop137.on ? window.coop137.padP2 : null; /* 2.243 : la manette du joueur 2 n'est pas au joueur 1 */
-    const gp = Array.from(pads || []).find(p => p && p.connected && p.index !== p2);
+    const gp = Array.from(pads || []).find(p => p && p.connected);
     if (!gp) { if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay), rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, rm = Math.hypot(rx, ry);
     /* déplacement : on ne touche pas au joystick tactile s'il est utilisé */

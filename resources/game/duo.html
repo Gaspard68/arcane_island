@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arcane Island · à deux</title>
+<style>
+html,body{margin:0;height:100%;background:#1d2340;overflow:hidden}
+#w{display:flex;height:100%;gap:4px}
+#w iframe{flex:1 1 0;border:0;min-width:0;min-height:0;background:#000;display:block}
+@media (orientation:portrait){#w{flex-direction:column}}
+</style>
+</head>
+<body>
+<!-- Écran partagé : chaque moitié est le jeu complet. La moitié 2 garde ses données à part (autre compte possible). -->
+<div id="w">
+<iframe id="f1" name="arcane-slot1" src="/" title="Joueur 1" allow="gamepad; fullscreen; autoplay; clipboard-write"></iframe>
+<iframe id="f2" name="arcane-slot2" src="/" title="Joueur 2" allow="gamepad; fullscreen; autoplay; clipboard-write"></iframe>
+</div>
+<script>
+(function () {
+  var f1 = document.getElementById('f1');
+  function focus1() { try { f1.contentWindow.focus(); } catch (e) {} }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.duo === 'focus1') focus1();
+    else if (e.data.duo === 'quit') location.href = '/';
+  });
+  f1.addEventListener('load', focus1);
+})();
+</script>
+</body>
+</html>

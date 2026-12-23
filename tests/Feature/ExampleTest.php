@@ -25,4 +25,14 @@ class ExampleTest extends TestCase
             ->assertJsonPath('version', md5($html))
             ->assertJsonPath('name', end($all[1]));
     }
+
+    public function test_l_ecran_partage_a_deux_cadres_et_le_jeu_refuse_les_cadres_d_autres_sites(): void
+    {
+        $this->get('/duo')->assertOk()
+            ->assertSee('arcane-slot1', false)->assertSee('arcane-slot2', false)
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->get('/')->assertOk()
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'self'");
+    }
 }

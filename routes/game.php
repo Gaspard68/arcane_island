@@ -10,6 +10,20 @@ Route::get('/', function () {
     return response()->file(resource_path('game/index.html'), [
         'Content-Type' => 'text/html; charset=UTF-8',
         'Cache-Control' => 'no-cache',
+        // le jeu ne peut être mis dans un cadre que par lui-même (écran partagé /duo), pas par un autre site
+        'X-Frame-Options' => 'SAMEORIGIN',
+        'Content-Security-Policy' => "frame-ancestors 'self'",
+    ]);
+});
+
+// Écran partagé : deux moitiés de jeu côte à côte (deux joueurs, deux comptes, un seul écran)
+Route::get('/duo', function () {
+    return response()->file(resource_path('game/duo.html'), [
+        'Content-Type' => 'text/html; charset=UTF-8',
+        'Cache-Control' => 'no-cache',
+        // le jeu ne peut être mis dans un cadre que par lui-même (écran partagé /duo), pas par un autre site
+        'X-Frame-Options' => 'SAMEORIGIN',
+        'Content-Security-Policy' => "frame-ancestors 'self'",
     ]);
 });
 
