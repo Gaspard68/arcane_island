@@ -7,6 +7,7 @@ use App\Support\AdminLog;
 use App\Support\Perms;
 use App\Support\Realtime;
 use App\Support\SaveRead;
+use App\Support\ServerSettings;
 use App\Support\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -733,6 +734,14 @@ class MultiplayerController extends Controller
         $text = trim(preg_replace('/\s+/u', ' ', $data['text']));
         if ($text === '') {
             return response()->json(['message' => 'Message vide'], 422);
+        }
+        $slow = (int) (ServerSettings::get('slow')['seconds'] ?? 0); // tchat au ralenti (les admins et aide-admins ne sont pas ralentis)
+        if ($slow && ! $me->isMod()) {
+            $last = DB::table('mp_messages')->where('user_id', $me->id)->max('created_at');
+            $wait = $last ? $slow - (int) \Carbon\Carbon::parse($last)->diffInSeconds(now(), true) : 0;
+            if ($wait > 0) {
+                return response()->json(['message' => '🐢 Tchat au ralenti : attends encore '.$wait.' s.', 'slow' => $wait], 429);
+            }
         }
         if ($stop = ChatFilterController::check($me, $text)) {
             return $stop; // 2.192 : mot interdit : le message n'est pas affiché, l'auteur est banni

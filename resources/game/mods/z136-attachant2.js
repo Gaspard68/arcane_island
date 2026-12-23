@@ -313,7 +313,7 @@
   CMDS['/mystere'] = CMDS['/mystère'] = open('mys');
   CMDS['/bossdusoir'] = CMDS['/jackpot'] = open('soir');
   CMDS['/tours'] = CMDS['/amitie'] = open('pets');
-  CMDS['/assis'] = () => trick('assis'); CMDS['/danse'] = () => trick('danse'); CMDS['/saut'] = () => trick('saut');
+  CMDS['/compagnonassis'] = () => trick('assis'); CMDS['/compagnondanse'] = () => trick('danse'); CMDS['/compagnonsaut'] = () => trick('saut'); /* 2.248 : /danse ouvre de nouveau la piste de danse et /assis fait asseoir le joueur */
 
   /* ---------- tests (admins) ---------- */
   window.att136t = {streakDay, jackpot, bossSpawn, petGift, friendAdd, rivalCheck, duelCheck, clueBuild, clueUse, trick, chP, chWorld, A};

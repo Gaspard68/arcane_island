@@ -21,9 +21,11 @@ use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildIslandController;
 use App\Http\Controllers\GuildRaidController;
+use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\LegendController;
+use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MountRentalController;
@@ -37,6 +39,7 @@ use App\Http\Controllers\ProfileCardController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\ReferralController;
+use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
@@ -60,6 +63,11 @@ Route::get('/push/cle', [PushController::class, 'key'])->middleware('throttle:we
 Route::post('/push/derniere', [PushController::class, 'latest'])->middleware('throttle:weather'); // le service worker de l'appareil : quoi afficher
 Route::get('/evenements', [AdminPlusController::class, 'events'])->middleware('throttle:weather'); // 2.214 : événements programmés par les admins
 Route::get('/compte-supprime/{pseudo}', [AdminPlusController::class, 'deletedCheck'])->middleware('throttle:weather'); // 2.216
+
+// Décembre 2026 : l'état du serveur (maintenance, bonus, îles fermées, animations en direct) et ce que les admins ont posé dans les mondes
+Route::get('/serveur', [ServerController::class, 'show'])->middleware('throttle:serveur');
+Route::get('/monde/{world}/choses', [ServerController::class, 'things'])->where('world', '[a-z0-9_]+')->middleware('throttle:serveur');
+Route::post('/pardon', [HelpdeskController::class, 'appeal'])->middleware('throttle:auth'); // un joueur banni demande pardon
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -363,6 +371,45 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/creations', [CreationController::class, 'waiting']);
         Route::post('/creations/{id}', [CreationController::class, 'review'])->whereNumber('id');
         Route::post('/wall/{slot}/clear', [WallController::class, 'destroy'])->whereNumber('slot');
+    });
+
+    // Commandes admin de décembre 2026 (c'est le contrôleur qui vérifie les droits : admin, ou aide-admin)
+    Route::middleware('throttle:admin')->prefix('admin')->group(function () {
+        Route::post('/serveur/maintenance', [ServerController::class, 'maintenance']);
+        Route::post('/serveur/tchat', [ServerController::class, 'slow']);
+        Route::post('/serveur/ile', [ServerController::class, 'island']);
+        Route::post('/serveur/bonus', [ServerController::class, 'bonus']);
+        Route::post('/serveur/regles', [ServerController::class, 'rules']);
+        Route::post('/choses/{id?}', [ServerController::class, 'put'])->whereNumber('id');
+        Route::post('/choses/{id}/enlever', [ServerController::class, 'drop'])->whereNumber('id');
+        Route::get('/tchat', [ServerController::class, 'messages']);
+        Route::post('/tchat/effacer/{id?}', [ServerController::class, 'erase'])->whereNumber('id');
+        Route::post('/rassembler', [ServerController::class, 'gather']);
+        Route::post('/fairedire', [ServerController::class, 'speak']);
+        Route::post('/direct', [LiveShowController::class, 'store']);
+        Route::post('/direct/{id}/stop', [LiveShowController::class, 'stop'])->whereNumber('id');
+        Route::post('/cadeautous', [HelpdeskController::class, 'giveAll']);
+        Route::post('/cadeautous/{batch}/annuler', [HelpdeskController::class, 'undoAll'])->where('batch', '[A-Za-z0-9]{16}');
+        Route::post('/cadeau/{id}/annuler', [HelpdeskController::class, 'undoGift'])->whereNumber('id');
+        Route::post('/avertissement/{id}/annuler', [HelpdeskController::class, 'undoWarn'])->whereNumber('id');
+        Route::get('/user/{pseudo}/historique', [HelpdeskController::class, 'history']);
+        Route::post('/echange/{id}/annuler', [HelpdeskController::class, 'undoTrade'])->whereNumber('id');
+        Route::get('/doubles', [HelpdeskController::class, 'doubles']);
+        Route::get('/questions', [HelpdeskController::class, 'questions']);
+        Route::post('/questions/{id}', [HelpdeskController::class, 'answer'])->whereNumber('id');
+        Route::get('/pardons', [HelpdeskController::class, 'appeals']);
+        Route::post('/pardons/{id}', [HelpdeskController::class, 'judge'])->whereNumber('id');
+        Route::get('/surveiller', [HelpdeskController::class, 'watched']);
+        Route::post('/user/{pseudo}/surveiller', [HelpdeskController::class, 'watch']);
+        Route::get('/moderateurs', [HelpdeskController::class, 'moderators']);
+        Route::post('/user/{pseudo}/moderateur', [HelpdeskController::class, 'moderator']);
+        Route::get('/tableau', [HelpdeskController::class, 'dashboard']);
+    });
+    Route::middleware('throttle:mp')->group(function () {
+        Route::post('/appareil', [HelpdeskController::class, 'device']);
+        Route::get('/questions', [HelpdeskController::class, 'myQuestions']);
+        Route::post('/questions', [HelpdeskController::class, 'ask']);
+        Route::post('/direct/{id}/jouer', [LiveShowController::class, 'play'])->whereNumber('id');
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.

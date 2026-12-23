@@ -6,6 +6,8 @@
 var DUO_SLOT = 0;
 (function () {
   try { var m = /^arcane-slot([12])$/.exec(window.name || ''); if (m && window.top !== window && window.top.location.origin === location.origin) DUO_SLOT = +m[1]; } catch (e) { DUO_SLOT = 0; }
+  /* 2.248 : « voir comme un débutant » (/vuejoueur) : une partie neuve dans un cadre, gardée seulement en mémoire */
+  try { if (window.name === 'arcane-debutant' && window.top !== window && window.top.location.origin === location.origin) { window.AX_NEW = true; ['localStorage', 'sessionStorage'].forEach(function (n) { var m = new Map(), o = {getItem: function (k) { k = String(k); return m.has(k) ? m.get(k) : null; }, setItem: function (k, v) { m.set(String(k), String(v)); }, removeItem: function (k) { m.delete(String(k)); }, clear: function () { m.clear(); }, key: function (i) { return Array.from(m.keys())[i] || null; }, get length() { return m.size; }}; Object.defineProperty(window, n, {configurable: true, get: function () { return o; }}); }); } } catch (e) {}
   if (!DUO_SLOT) return;
   function ns(real, pre) {
     var mine = function () { var out = []; for (var i = 0; i < real.length; i++) { var k = real.key(i); if (k && k.indexOf(pre) === 0) out.push(k); } return out; };
@@ -76,7 +78,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=b7c47dc183"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c097e893be"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -4379,7 +4381,7 @@ function nightAmount() {
   return 1 - (h - 5.5);
 }
 // heure forcée : celle qu'un admin a choisie pour la session passe avant celle que le joueur a choisie pour lui seul
-const timeForced = () => (typeof WX !== 'undefined' && WX.global && (WX.global.time === 'day' || WX.global.time === 'night') ? WX.global.time : null) || (S && S.timeMode) || null;
+const timeForced = () => (window.AX && AX.night && AX.night() ? 'night' : null) || (typeof WX !== 'undefined' && WX.global && (WX.global.time === 'day' || WX.global.time === 'night') ? WX.global.time : null) || (S && S.timeMode) || null;
 function setTimeMode(m) {
   if (IS_ADMIN && online) { // admin : le jour ou la nuit pour toute sa session (les autres sessions gardent l'heure commune)
     if (S.timeMode) { S.timeMode = null; persist(); }
@@ -12201,7 +12203,7 @@ function mineOre(o) {
 function invisOn() { return !!(S && S.invis && IS_ADMIN && S.cheats); } // 2.38 : /invisible — caché aux autres joueurs, aux monstres et sur les cartes
 function speedMult() { return S && S.speedX > 1 && IS_ADMIN && S.cheats ? S.speedX : 1; } // 2.37 : /vitesse — aller plus vite (×2 à ×10)
 function flyOn() { return !!(S && (IS_ADMIN || elxOn('vol'))); } // les admins volent partout avec F, avec ou sans monture (avant : seulement avec /vol et les commandes admin)
-function canFlyNow() { return !!((player.riding && mountObj && mountObj.def.fly) || flyOn() || (IS_ADMIN && typeof WX !== 'undefined' && WX.tor && WX.tor.caught)); } // un admin pris dans une tornade peut s'envoler même sans monture
+function canFlyNow() { return !!((window.AX && AX.ghost) || (player.riding && mountObj && mountObj.def.fly) || flyOn() || (IS_ADMIN && typeof WX !== 'undefined' && WX.tor && WX.tor.caught)); } // un admin pris dans une tornade peut s'envoler même sans monture
 const godOn = () => !!(S && S.god && IS_ADMIN && S.cheats), manaOn = () => !!(S && S.infMana && IS_ADMIN && S.cheats);
 function hurtPlayer(dmg, src) {
   if (player.soar && (player.jy || 0) > 4) return; // en plein survol : hors d'atteinte (2.22 : mais on peut attaquer du ciel)
@@ -12837,7 +12839,7 @@ function travel(target, spawn, msg, after, mode) {
 /* survol de l'île à dos de monture volante : on monte en altitude et on passe au-dessus de tout (2.02) */
 const SOAR_Y = 9, SOAR_MAX = 64; let FLY_UP = false, FLY_DOWN = false; // en vol : Maj pour monter (jusqu'aux nuages), Option (Alt) pour descendre ; ▲ ▼ sur mobile
 function soarSet(on) {
-  on = !!on && canFlyNow() && W && (!W.interior || W.interior === 'mine'); // 2.19 : la Grande mine se survole aussi
+  on = !!on && canFlyNow() && W && (!W.interior || W.interior === 'mine' || (window.AX && AX.ghost)); // 2.19 : la Grande mine se survole aussi
   if (on === !!player.soar) return;
   player.soar = on; if (on) player.soarY = Math.max(SOAR_Y, (player.jy || 0) + 2);
   if (on) { player.glide = false; sfx('swish'); toast(player.riding && mountObj && mountObj.def.fly ? __tt`${mountObj.def.name} s’élève — attaque pour cracher des boules de feu sur les monstres en bas (G : souffle depuis le ciel)` : __t('Tu t’envoles ! (F ou /vol pour redescendre)'), '#c9bfff'); }
@@ -15057,7 +15059,7 @@ function update(dt) {
   if (moving && MP.table != null) mpStand(); // bouger = se lever de la table d'échange
   if (moving && !(player.riding && mountObj.def.fly) && !THEMES[W.theme].water) { player.dustT = (player.dustT || 0) - dt; if (player.dustT <= 0) { player.dustT = player.riding ? 0.07 : 0.13; puff(player.pos.x, player.pos.z, THEMES[W.theme].fam === 'glace' || THEMES[W.theme].sky2 ? 0xffffff : new THREE.Color(THEMES[W.theme].ground).lerp(new THREE.Color(0xffffff), 0.5).getHex()); } }
   player.slowT = (player.slowT || 0) - dt; // assourdi par le rugissement du dragon : 2 fois plus lent
-  if (player.soar && (!canFlyNow() || (W.interior && W.interior !== 'mine'))) soarSet(false);
+  if (player.soar && (!canFlyNow() || (W.interior && W.interior !== 'mine' && !(window.AX && AX.ghost)))) soarSet(false);
   const swimming = !player.soar && inSea(player.pos.x, player.pos.z) && (player.jy || 0) < SWIM_Y + 0.4; if (swimming !== !!player.swim && running && !voyage) sfx(swimming ? 'wade' : 'waterOut', 0.4); /* 2.160 : on entre dans l'eau, on en sort */ player.swim = swimming;
   const spd = 7 * (player.riding ? mountObj.def.speed : 1) * saiyanSpeed() * speedMult() * (cookOn('vite') ? 1.2 : 1) * (elxOn('vitesse') ? 1.4 : 1) * hookMul('speed') * (player.slowT > 0 ? 0.5 : 1) * (player.soar ? 1.6 : 1) * (swimming ? 0.55 * swimThrust() * (elxOn('nage') ? 2 : 1) : 1); // on nage plus lentement, par à-coups comme à la brasse
   if (moving) {
@@ -15075,7 +15077,7 @@ function update(dt) {
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
-  for (const c of colliders) { if ((player.soar && jy0 > 2.5) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
+  for (const c of colliders) { if ((player.soar && jy0 > 2.5) || (window.AX && AX.ghost) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
   // saut : gravité, atterrissage sur le sol ou sur un rocher
   if (player.soar) { player.vy = 0; const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, gmin = groundAt(player.pos.x, player.pos.z) + 1.2;
     if (player.soarY == null) player.soarY = SOAR_Y; if (up) player.soarY = Math.min(SOAR_MAX, player.soarY + 16 * dt); if (dn) player.soarY = Math.max(gmin, player.soarY - 16 * dt);
@@ -15097,10 +15099,10 @@ function update(dt) {
     uwTick(dt, inS && (player.jy || 0) < -2.2);
     if (inS !== !!player.inSeaB) { player.inSeaB = inS; const sh = inS || player.soar ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; if (inS && !UW.tip) { UW.tip = true; toast(IS_TOUCH ? __t('Dans l’eau : ▼ pour plonger, ▲ pour remonter') : __t('Dans l’eau : Option (Alt) pour plonger, Maj pour remonter'), '#9fdcff'); } } }
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart || W.race) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
-  const pd = Math.hypot(player.pos.x, player.pos.z), lim = edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
+  const pd = Math.hypot(player.pos.x, player.pos.z), lim = (window.AX && AX.ghost ? 60 : 0) + edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
   lavaTick(dt); // la lave brûle
   if (player.kbv) { player.pos.addScaledVector(player.kbv, dt); player.kbv.multiplyScalar(Math.pow(0.02, dt)); if (player.kbv.lengthSq() < 0.05) player.kbv = null; } // repoussé par une onde de choc
-  if (W.interior === 'chez_moi') { /* 2.229 : ta maison est rectangulaire : on va jusque dans les coins et devant les portes */ const hx = 7 * HOUSE_K - 0.75, hz = 6 * HOUSE_K - 0.75; player.pos.x = clamp(player.pos.x, -hx, hx); player.pos.z = clamp(player.pos.z, -hz, hz); }
+  if (W.interior === 'chez_moi' && !(window.AX && AX.ghost)) { /* 2.229 : ta maison est rectangulaire : on va jusque dans les coins et devant les portes */ const hx = 7 * HOUSE_K - 0.75, hz = 6 * HOUSE_K - 0.75; player.pos.x = clamp(player.pos.x, -hx, hx); player.pos.z = clamp(player.pos.z, -hz, hz); }
   else if (pd > lim && !onDock) { player.pos.x *= lim / pd; player.pos.z *= lim / pd; }
   if (!W.interior && canSwim() && !player.soar && (player.jy || 0) < SWIM_Y - 0.4) { // sous l'eau : le pied de l'île est un mur, on ne passe plus dessous (il faut remonter à la surface pour rejoindre la plage)
     const d2 = Math.hypot(player.pos.x, player.pos.z), dep = Math.min(1, Math.max(0, (-3 - player.jy) / (-3 - SEABED))), minD = edgeAt(player.pos.x, player.pos.z) + 5.4 + dep * 8.4;
@@ -15223,8 +15225,8 @@ function update(dt) {
       const roll = clamp(-turn / Math.max(dt, 0.001) * 0.03, -0.18, 0.18) * e.gait;
       e.g.rotation.z += (roll - e.g.rotation.z) * Math.min(1, dt * 6);
       e.g.rotation.x = 0.06 * e.gait - (e.flash > 0 ? e.flash * 0.9 : 0); }
-    if (e.flash > 0) { e.flash -= dt; const s = e.def.size * (1 + e.flash * 0.8); e.g.scale.set(s, e.def.size * (1 - e.flash * 0.5), s); if (e.mats) { const k = Math.max(0, e.flash) * 5; e.mats.forEach(m => m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.15, m.userData.baseE.b + k * 0.15)); e.flashOn = true; } }
-    else { const s0 = e.def.size; e.g.scale.set(s0, s0 * (1 + (1 - (e.gait || 0)) * Math.sin(e.t * 2.4 + (e.home ? e.home.x : 0)) * 0.02), s0); /* 2.185 : à l'arrêt, il respire */ if (e.flashOn) { if (e.mats) e.mats.forEach(m => m.emissive && m.userData.baseE && m.emissive.copy(m.userData.baseE)); e.flashOn = false; } } /* 2.192 : certains « monstres » (voitures du circuit…) n'ont pas de matériaux */
+    if (e.flash > 0) { e.flash -= dt; const zs = e.def.size * (e.axG || 1), s = zs * (1 + e.flash * 0.8); e.g.scale.set(s, zs * (1 - e.flash * 0.5), s); if (e.mats) { const k = Math.max(0, e.flash) * 5; e.mats.forEach(m => m.emissive.setRGB(m.userData.baseE.r + k * 0.9, m.userData.baseE.g + k * 0.15, m.userData.baseE.b + k * 0.15)); e.flashOn = true; } }
+    else { const s0 = e.def.size * (e.axG || 1); e.g.scale.set(s0, s0 * (1 + (1 - (e.gait || 0)) * Math.sin(e.t * 2.4 + (e.home ? e.home.x : 0)) * 0.02), s0); /* 2.185 : à l'arrêt, il respire */ if (e.flashOn) { if (e.mats) e.mats.forEach(m => m.emissive && m.userData.baseE && m.emissive.copy(m.userData.baseE)); e.flashOn = false; } } /* 2.192 : certains « monstres » (voitures du circuit…) n'ont pas de matériaux */
   }
   // minerais
   for (const h of harvest) { if (h.shake > 0) { h.shake -= dt; h.obj.rotation.z = h.rz + Math.sin(h.shake * 60) * 0.06; if (h.shake <= 0) h.obj.rotation.z = h.rz; } if (h.respawn > 0) { h.respawn -= dt; if (h.respawn <= 0) { h.obj.visible = true; h.col.r = h.r0; h.hp = h.max; if (h.extra) h.extra.visible = true; } } }
@@ -18480,7 +18482,7 @@ function startGame(user, save) {
   }
   function feteSpawn(e) {
     const f = feteCur(); if (!f || !e || e.tame || e.released || !W || !(W.hub || W.lvl)) return;
-    const d = e.def; if (!d || d.boss || d.miniboss || e.D || Math.random() >= 0.1) return;
+    const d = e.def; if (!d || d.boss || d.miniboss || d.ax || e.D || Math.random() >= 0.1) return;
     const F = FETES[f]; e.collFete = f; e.def = Object.assign({}, d, {name: `${F.mobIco} ${F.mob}`});
     const col = new THREE.Color(F.emi).multiplyScalar(0.35);
     (e.mats || []).forEach(m => { if (!m || !m.emissive) return; const be = (m.userData && m.userData.baseE) ? m.userData.baseE.clone() : m.emissive.clone(); be.add(col); if (m.userData) m.userData.baseE = be; m.emissive.copy(be); });
@@ -19404,7 +19406,7 @@ function startGame(user, save) {
   function eligible(e) {
     if (!e || e.dead || e.elite) return false;
     const d = e.def || {};
-    if (d.boss || d.miniboss || e.spawned || e.tame || e.gold != null || e.released || e.D || e.sboss || e.net) return false;
+    if (d.boss || d.miniboss || d.ax || e.spawned || e.tame || e.gold != null || e.released || e.D || e.sboss || e.net) return false;
     if (W && (W.depart || W.tower)) return false;
     return e.def === ENEMIES[e.kind];
   }
@@ -31515,7 +31517,7 @@ function startGame(user, save) {
 
   /* qui peut être malin : les monstres normaux d’un monde de combat (pas les boss, les animaux paisibles, les monstres d’autres modules…) */
   function eligible(e) {
-    if (!e || e.dead || e.b005r || e.b008) return false;
+    if (!e || e.dead || e.b005r || e.b008 || (e.def && e.def.ax)) return false;
     const d = e.def || {};
     if (d.boss || d.miniboss || e.tame || e.released || e.gold != null || e.D || e.sboss || e.net || e.spawned) return false;
     return !!(W && W.enemies && W.lvl && !W.depart && !W.tower && !W.arena);
@@ -43465,7 +43467,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>👥 Jouer avec des amis</b> : +5 % d’XP et d’argent quand un ami est près de toi, +10 % avec 3 amis ou plus.'),
         __t('<b>🔥 Série de jours</b> (/serie) : chaque jour où tu joues, ta flamme grandit et te rapporte de l’argent. Aux paliers (3, 7, 14, 30, 60 et 100 jours), un gros cadeau : argent, potions et un œuf. Si tu rates un jour, un <b>bouclier</b> protège ta série tout seul (2 par mois).'),
         __t('<b>⚔️ Traînées des armes</b> : tes armes qui grandissent (/armes) laissent une traînée lumineuse de la couleur de leur étape (verte, bleue, violette, puis dorée). On peut l’enlever dans /bossdusoir.'),
-        __t('<b>🐾 Amitié des compagnons</b> (/tours) : ton compagnon gagne de l’amitié quand vous jouez ensemble. À 20, il sait s’asseoir (/assis) ; à 40, danser (/danse) ; à 60, il te rapporte des cadeaux ; à 80, il fête ton retour ; à 100, c’est ton meilleur ami (+5 % d’XP).'),
+        __t('<b>🐾 Amitié des compagnons</b> (/tours) : ton compagnon gagne de l’amitié quand vous jouez ensemble. À 20, il sait s’asseoir (/compagnonassis) ; à 40, danser (/compagnondanse) ; à 60, il te rapporte des cadeaux ; à 80, il fête ton retour ; à 100, c’est ton meilleur ami (+5 % d’XP).'),
         __t('<b>🏁 Rivaux</b> (/rivaux) : le jeu te prévient quand un ami te dépasse en niveau, en force ou en série de jours. Lance-lui un <b>défi d’une semaine</b> : celui qui gagne le plus d’ici lundi remporte un prix.'),
         __t('<b>👑 Rendez-vous du soir</b> : tous les soirs entre 19 h et 20 h (heure de ton appareil), un boss du soir apparaît près de toi dans un monde avec des monstres. Gros butin et œuf doré, une fois par jour.'),
         __t('<b>📖 Le mystère de l’île</b> (/mystere) : une histoire en chapitres, un nouveau chaque semaine. Bats des monstres, trouve l’indice qui brille dans un monde, puis rapporte-le à la pierre du mystère sur l’Île de départ.'),
@@ -43535,6 +43537,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       __t('<b>Annonce à tous les joueurs</b> : /annoncejeu Ton message (de la part du jeu) ou /annonceadmins Ton message (de la part des admins). Le message s’affiche en grand sur l’écran de tout le monde. /annoncetous ouvre une fenêtre pour choisir. /annoncestop l’arrête.'),
       __t('<b>Changer le pseudo d’un joueur</b> : dans sa fiche Infos, « ✏️ Changer son pseudo » (sans son mot de passe). S’il joue, son jeu se recharge avec le nouveau pseudo. S’il essaie de se connecter avec l’ancien pseudo et le bon mot de passe, le jeu lui affiche « Nom d’utilisateur modifié, votre nouveau pseudo est : … ». Seul un roi peut changer le pseudo d’un autre admin.'),
       __t('<b>Notification personnalisée</b> : dans la fiche Infos d’un joueur, choisis un emoji, une couleur, un titre et ton message, puis « Envoyer la notification ». Elle s’ouvre en grand dans son jeu et arrive aussi sur son téléphone (même jeu fermé, écran verrouillé) s’il a activé les notifications.'),
+      __t('<b>/admin</b> ouvre le tableau de bord : les joueurs connectés, ce qu’il y a à traiter, tes boutons préférés et toutes les commandes ci-dessous.'),
+      ...(window.AX ? AX.list.map(x => `<b>${x.title}</b> (${x.cmd}) : ${x.desc}`) : []),
       __t('<b>Journal des actions admin</b> (/journaladmin, rois seulement) : tout ce que les admins ont fait sur les comptes, avec qui, quoi et quand.'),
       __t('L’onglet <b>📊 Stats</b> du tableau des comptes (ou /statsjoueurs) montre les joueurs connectés en ce moment, le record de joueurs connectés en même temps (du jour et de tous les temps), les nouveaux comptes et les joueurs actifs.'),
       __t('<b>Droits d’un joueur</b> : dans sa fiche Infos (tableau des comptes), « Ce qu’il a le droit de faire » autorise ou interdit, pour lui seul, de vendre, d’acheter, de donner, de miser en combat, d’échanger et d’écrire dans le tchat. Le bouton « 🎒 Objets » permet aussi de choisir quels objets il ne peut pas vendre, acheter, donner, miser ou échanger (un objet précis ou tout un type, avec une recherche).'),
@@ -49289,7 +49293,7 @@ setInterval(() => {
   CMDS['/mystere'] = CMDS['/mystère'] = open('mys');
   CMDS['/bossdusoir'] = CMDS['/jackpot'] = open('soir');
   CMDS['/tours'] = CMDS['/amitie'] = open('pets');
-  CMDS['/assis'] = () => trick('assis'); CMDS['/danse'] = () => trick('danse'); CMDS['/saut'] = () => trick('saut');
+  CMDS['/compagnonassis'] = () => trick('assis'); CMDS['/compagnondanse'] = () => trick('danse'); CMDS['/compagnonsaut'] = () => trick('saut'); /* 2.248 : /danse ouvre de nouveau la piste de danse et /assis fait asseoir le joueur */
 
   /* ---------- tests (admins) ---------- */
   window.att136t = {streakDay, jackpot, bossSpawn, petGift, friendAdd, rivalCheck, duelCheck, clueBuild, clueUse, trick, chP, chWorld, A};
@@ -51702,6 +51706,839 @@ setInterval(() => {
     if (S0.peau && !blanc) k.teinte = c => ROI_NOIR[c] || c;
     return S0.f(k, C);
   };
+})();
+
+</script>
+<script id="mod-z158-admin-serveur">
+/* ===== Commandes admin (1/4) : l’état du serveur (maintenance, tchat, îles fermées, bonus, règles) et tout ce qui aide ou surveille les joueurs ===== */
+(() => {
+  'use strict';
+  const K = K2, {item, btn, row} = K;
+  const AX = window.AX = {st: null, list: [], v: {}, on: [], remote: {}, undo: []};
+  const adm = () => IS_ADMIN && !!S && S.cheats;
+  AX.mod = () => !!(AX.st && AX.st.mod) || adm();
+
+  /* ---------- petits outils ---------- */
+  AX.cmd = (cmd, title, desc, run, cat) => {
+    CMDS[cmd] = (rest, parts) => { if (K.admin()) run(String(rest || '').trim(), parts); };
+    CMD_EXTRA.push([title, cmd, true]); AX.list.push({cmd, title, desc, cat: cat || __t('Gérer')});
+  };
+  /* /historique_Bob marche comme /historique Bob */
+  AX.pseudo = ['historique', 'surveiller', 'moderateur'];
+  CMD_PRE.push(p => { const m = String(p[0] || '').match(/^\/([a-z]+)_(.+)$/i); if (!m || !AX.pseudo.includes(m[1].toLowerCase())) return false; CMDS['/' + m[1].toLowerCase()](m[2], ['/' + m[1], m[2]]); return true; });
+  const ip = 'min-height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px;width:100%;box-sizing:border-box';
+  AX.lab = (l, h) => `<label style="display:flex;flex-direction:column;gap:3px;flex:1;min-width:150px"><small>${l}</small>${h}</label>`;
+  AX.in = (key, l, more, def) => { if (AX.v[key] === undefined) AX.v[key] = def === undefined ? '' : def; return AX.lab(l, `<input id="ax_${key}" ${more || ''} value="${esc(String(AX.v[key]))}" oninput="AX.v.${key} = this.value" autocomplete="off" style="${ip}">`); };
+  AX.sel = (key, l, list, def, redraw) => { if (AX.v[key] === undefined) AX.v[key] = def === undefined ? String(list[0][0]) : def; return AX.lab(l, `<select id="ax_${key}" onchange="AX.v.${key} = this.value;${redraw ? 'renderPanel()' : ''}" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${String(k) === String(AX.v[key]) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`); };
+  AX.box = (key, l) => `<button class="btn ${AX.v[key] ? 'green' : 'alt'}" data-act="ax_box" data-k="${key}" aria-pressed="${!!AX.v[key]}">${AX.v[key] ? '☑' : '☐'} ${l}</button>`;
+  ACTS.ax_box = b => { AX.v[b.dataset.k] = !AX.v[b.dataset.k]; renderPanel(); };
+  AX.open = (name, v) => { AX.v = v || {}; openPanel(name); };
+  AX.worlds = () => Object.keys(WORLDS).filter(k => !isBasePlace(k) && !k.startsWith('k2')).map(k => [k, WORLDS[k].name]).sort((a, b) => a[1].localeCompare(b[1]));
+  AX.durations = [['0', __t('Jusqu’à ce que je l’arrête')], ['10', '10 minutes'], ['30', '30 minutes'], ['60', '1 heure'], ['180', '3 heures'], ['1440', __t('1 jour')], ['10080', '1 semaine']];
+  AX.when = d => new Date(String(d).includes('T') ? d : String(d).replace(' ', 'T') + 'Z').toLocaleString([], {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  AX.players = () => `<datalist id="axPl">${(MP.players || []).map(p => `<option value="${esc(p.pseudo)}">`).join('')}</datalist>`;
+  AX.name = (key, l) => AX.in(key, l || __t('Pseudo du joueur'), 'list="axPl" maxlength="16"') + AX.players();
+  const enc = encodeURIComponent;
+  AX.goTo = (world, x, z, msg) => {
+    const put = () => { player.pos.x = +x; player.pos.z = +z; player.jy = groundAt(+x, +z); player.vy = 0; };
+    if (!WORLDS[world]) { K.bad(__t('Cette île n’existe pas')); return; }
+    closePanel(); if (worldId === world) { puff(player.pos.x, player.pos.z, 0xc9bfff); put(); sfx('portal'); if (msg) toast(msg, '#c9bfff'); } else travel(world, 'center', msg || WORLDS[world].name, put, 'portal');
+  };
+
+  /* ---------- la liste « Donner », réutilisée pour les cadeaux et les prix ---------- */
+  AX.basket = (who, o) => { ADM.bk = {who, take: false, list: [], kind: 'gold', key: '', lvl: 1, qty: '', msg: '', ax: o}; openPanel('ax_basket'); };
+  AX.payload = () => {
+    const B1 = ADM.bk, sum = k => B1.list.filter(x => x.kind === k).reduce((a, x) => a + x.qty, 0);
+    const items = B1.list.filter(x => x.kind !== 'gold' && x.kind !== 'power').map(x => Object.assign({kind: x.kind, key: x.key, qty: Math.min(100, x.qty)}, x.level ? {level: x.level} : {}));
+    return {gold: Math.round(sum('gold') * 100) / 100 || undefined, power: sum('power') || undefined, items: items.length ? items : undefined, note: B1.msg.trim() || undefined};
+  };
+  PANELS.ax_basket = {
+    title: () => (ADM.bk && ADM.bk.ax ? ADM.bk.ax.title : __t('Cadeau')),
+    html: () => {
+      const B1 = ADM.bk; if (!B1 || !B1.ax) return item(__t('Rien à afficher'), __t('Recommence la commande.'));
+      let h = admBasketHtml().replace(/<button[^>]*data-act="admopen"[^>]*>[^<]*<\/button>/, '').replace(/data-act="admbksend"/, 'data-act="ax_send"');
+      h = h.replace(/(data-act="ax_send"[^>]*>)[^<]*</, (m, a) => a + esc(B1.ax.ok) + ` (${B1.list.length})<`);
+      const cut = h.indexOf('</div>') + 6;
+      return h.slice(0, cut) + `<div class="item" style="border-width:3px">${B1.ax.top ? B1.ax.top() : ''}${B1.ax.free ? row(btn('ax_send', esc(B1.ax.free), ' data-free="1"', 'green')) : ''}</div>` + h.slice(cut).replace(/^<small>[\s\S]*?<\/small>/, '');
+    }
+  };
+  ACTS.ax_send = async b => {
+    const B1 = ADM.bk; if (!B1 || !B1.ax || !K.admin()) return;
+    if (!B1.list.length && !b.dataset.free) { K.bad(__t('Ajoute au moins une chose à la liste')); return; }
+    b.disabled = true; const done = await B1.ax.send(AX.payload()); b.disabled = false; if (done) ADM.bk = null;
+  };
+
+  /* ---------- l’état du serveur, lu par tous les joueurs ---------- */
+  let busy = false, again = false;
+  AX.poll = async () => {
+    if (busy) { again = true; return; } busy = true;
+    try { const r = await api('GET', '/serveur'); if (r.ok) { const old = AX.st; AX.st = r.data; apply(old); AX.on.forEach(f => { try { f(r.data, old); } catch (e) { console.warn('ax', e); } }); } } catch (e) { void e; }
+    busy = false; if (again) { again = false; setTimeout(AX.poll, 300); }
+  };
+  K.poke.serveur = () => AX.poll();
+  setInterval(() => { if (!document.hidden) AX.poll(); }, 15000); setTimeout(AX.poll, 1200); HOOK.start.push(() => setTimeout(AX.poll, 1500));
+
+  const mult = k => { const b = AX.st && AX.st.bonus && AX.st.bonus[k]; return b && (!b.until || b.until > srvNow()) ? b.mult : 1; };
+  AX.mult = mult;
+  const BONUS = {or: __t('💰 Argent'), xp: __t('⭐ Expérience'), butin: __t('🎁 Butin des monstres')};
+  function apply(old) {
+    for (const k in BONUS) { const a = old && old.bonus[k] ? old.bonus[k].mult : 1, b = mult(k); if (a !== b && running) { if (b > 1) { toast(__tt`${BONUS[k]} × ${b} pour tout le monde !`, '#ffd84a'); sfx('level', 0.3); } else toast(__tt`${BONUS[k]} : le bonus est fini`, '#c9bfff'); } }
+    if (old && old.slow !== AX.st.slow && running) log(AX.st.slow ? __tt`🐢 Tchat au ralenti : un message toutes les ${AX.st.slow} secondes` : __t('💬 Le tchat est revenu à la normale'), '#ffc933');
+    (AX.st.gone || []).forEach(erase); maint();
+    if (old && old.mod !== AX.st.mod && panelOpen === 'ax_mod') renderPanel();
+  }
+  HOOK.gold.push(() => mult('or')); HOOK.xp.push(() => mult('xp'));
+  HOOK.kill.push(e => { const m = mult('butin'); if (m <= 1 || e.tame || Math.random() > 0.3 * (m - 1)) return; const ores = Object.keys(ORES).slice(0, 4), g = [['potion', 'potion'], ['mpotion', 'mpotion'], ['res', 'bois'], ['res', 'pierre'], ['ore', ores[Math.floor(Math.random() * ores.length)]]][Math.floor(Math.random() * 5)]; mkGive(g[0], g[1], 1, 1); dmgNum(e.pos, '🎁 ' + mkName(g[0], g[1], 1), '#ffd84a', 2.6); });
+
+  /* maintenance : compte à rebours, puis une page qui attend la fin toute seule */
+  let saved = false;
+  function maint() {
+    const m = AX.st && AX.st.maintenance, left = m ? m.at - srvNow() : 0, shut = !!m && left <= 0 && !IS_ADMIN && !AX.enter;
+    K.hud('axMt', m && running && !shut ? (left > 0 ? __tt`🔧 Le jeu ferme dans ${K.mmss(left / 1000)} : ${esc(m.message)}` : __t('🔧 Maintenance : seuls les admins peuvent jouer (/maintenance)')) : '', '#ffc933');
+    if (m && left < 4000 && !saved && S && running) { saved = true; try { persist(); syncNow(true); } catch (e) { void e; } } if (!m) { saved = false; AX.enter = false; }
+    let el = document.getElementById('axShut');
+    if (shut && !el) {
+      el = document.createElement('div'); el.id = 'axShut'; el.setAttribute('role', 'alertdialog');
+      el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:linear-gradient(#27408b,#1d2340);padding:16px;box-sizing:border-box';
+      el.innerHTML = __tt`<div class="card" style="max-width:420px;text-align:center;padding:20px"><div style="font-size:46px">🔧</div><h2>Le jeu revient bientôt</h2><p id="axShutT"></p><small>Ta partie est enregistrée. Cette page se rouvre toute seule.</small><p>${btn('ax_enter', __t('Je suis admin'), ' id="axShutB"', 'alt')}</p></div>`;
+      document.body.appendChild(el); document.getElementById('axShutB').onclick = () => { AX.enter = true; el.remove(); };
+      if (running) { mgOpen = true; el._mg = true; }
+    } else if (!shut && el) { if (el._mg) mgOpen = false; el.remove(); }
+    if (shut) document.getElementById('axShutT').textContent = m.message;
+  }
+  setInterval(maint, 1000);
+  /* « Je suis admin » ne sert qu’à se connecter : un joueur qui n’est pas admin revoit la page */
+  HOOK.start.push(() => { AX.enter = false; setTimeout(maint, 50); });
+
+  /* îles fermées */
+  const closed = w => { const c = !IS_ADMIN && AX.st && AX.st.closed && AX.st.closed[w]; return c && (!c.until || c.until > srvNow()) ? c : null; };
+  const why = (w, c) => __tt`🚧 ${WORLDS[w].name} est fermée${c.reason ? ' : ' + c.reason : ''}`;
+  const travel0 = travel;
+  travel = function (target) { const c = closed(target); if (c) { player.portalLock = 2; toast(why(target, c), '#ff9a8b'); return; } return travel0.apply(this, arguments); };
+
+  /* règles d’une île : gravité, vitesse, nuit, taille des monstres */
+  const rule = () => (W && AX.st && AX.st.rules && AX.st.rules[worldId]) || null;
+  HOOK.speed.push(() => { const r = rule(); return r ? r.speed : 1; });
+  AX.night = () => { const r = rule(); return !!(r && r.night); };
+  let slowT = 0, told = null;
+  HOOK.tick.push(dt => {
+    const r = rule();
+    if (r && r.grav !== 1 && !player.soar && !player.swim && !player.glide && player.vy && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.02) player.vy += GRAVITY * (1 - r.grav) * dt;
+    slowT -= dt; if (slowT > 0) return; slowT = 0.5;
+    const c = !voyage && closed(worldId); if (c) { const w = worldId; travel0('ile_depart', 'center', why(w, c), null, 'portal'); toast(why(w, c), '#ff9a8b'); return; }
+    const g = r ? r.giant : 1;
+    for (const e of enemies) { if (e.dead || e.D || e.sboss) continue; const want = g * (e.axScale || 1); if ((e.axG || 1) !== want) { e.axG = want; e.g.scale.setScalar(e.def.size * want); } }
+    if (r && told !== worldId) { told = worldId; const t = [r.grav < 1 ? __t('🪶 gravité légère') : r.grav > 1 ? __t('🪨 gravité lourde') : '', r.speed > 1 ? __t('💨 tu cours plus vite') : r.speed < 1 ? __t('🐌 tu cours moins vite') : '', r.night ? __t('🌙 toujours la nuit') : '', r.giant > 1 ? __t('👹 monstres géants') : r.giant < 1 ? __t('🐜 mini-monstres') : ''].filter(Boolean).join(', '); toast(__tt`Ici, les règles changent : ${t}`, '#ffd84a'); } else if (!r) told = null;
+  });
+  const re0 = resetEnemy; resetEnemy = function (e) { re0(e); e.axG = 1; };
+
+  /* messages du tchat effacés */
+  const chatIn0 = mpChatIn;
+  mpChatIn = function (m) {
+    const seen = m && MP.chatSeen.has(m.id); chatIn0(m); if (!m || seen) return;
+    const L = $('#log'), t = `${m.pseudo} : ${m.text}`, d = [...L.children].reverse().find(x => !x.dataset.mid && x.textContent === t); if (d) d.dataset.mid = m.id;
+  };
+  const erased = new Set();
+  function erase(id) {
+    if (erased.has(id)) return; erased.add(id); MP.chatSeen.add(id);
+    document.querySelectorAll(`#log [data-mid="${+id}"]`).forEach(d => { const text = d.textContent; d.remove(); MP.remotes.forEach(R => { if (R.bubble && text === `${R.p.pseudo} : ${R.bubble}`) { R.bubble = ''; mpLabel(R); } }); });
+  }
+
+  /* ordres reçus d’un admin */
+  const rem0 = window.adm124remote;
+  window.adm124remote = cmd => { const f = AX.remote[cmd.k]; if (f) { f(cmd); return true; } return rem0(cmd); };
+  AX.remote.resync = cmd => { toast('↩️ ' + cmd.text, '#ffc933'); if (online) syncNow(true); };
+
+  /* =========================== fenêtres : gérer le serveur =========================== */
+  const post = (url, body) => K.call('POST', '/admin' + url, body);
+  AX.post = post;
+  const setting = async (url, body, old, label) => { const d = await post(url, body); if (!d) return false; if (old) AX.did(label, () => post(url, old)); await AX.poll(); if (panelOpen) renderPanel(); return true; };
+  AX.did = (label, fn) => { AX.undo.unshift({label, fn, at: Date.now()}); AX.undo.length = Math.min(AX.undo.length, 15); };
+
+  AX.cmd('/cadeautous', __t('🎁 Cadeau à tous les joueurs'), __t('Donne de l’argent, des objets, des œufs ou des montures à tous les joueurs d’un coup, même à ceux qui ne sont pas connectés.'), () => {
+    AX.v = {online: false};
+    AX.basket(__t('tous les joueurs'), {title: __t('🎁 Cadeau à tous'), ok: __t('🎁 Donner à tout le monde'), top: () => __tt`<b>Pour qui ?</b>${row(AX.box('online', __t('Seulement les joueurs connectés')))}<small>Sinon, tous les comptes le reçoivent, et les invités venus depuis 30 jours.</small>`,
+      send: async p => {
+        const d = await post('/cadeautous', Object.assign({online: !!AX.v.online}, p)); if (!d) return false;
+        AX.did(__tt`Cadeau à tous (${d.players} joueurs)`, async () => { const r = await post(`/cadeautous/${d.batch}/annuler`, {}); if (r) toast(__tt`${r.n} cadeaux pas encore ouverts sont annulés`, '#c9bfff'); return r; });
+        K.ok(__tt`🎁 Cadeau envoyé à ${d.players} joueurs et ${d.guests} invités`); closePanel(); return true;
+      }});
+  });
+
+  PANELS.ax_maint = {title: () => __t('🔧 Maintenance'), html: () => {
+    const m = AX.st && AX.st.maintenance;
+    if (m) return item(m.at > srvNow() ? __tt`Le jeu ferme dans ${K.mmss((m.at - srvNow()) / 1000)}` : __t('Le jeu est fermé'), __tt`« ${esc(m.message)} »<br>Par ${esc(m.by)}. Seuls les admins peuvent jouer.`) + row(btn('ax_maintoff', __t('✅ Rouvrir le jeu'), '', 'green'));
+    return item(__t('Fermer le jeu aux joueurs'), __t('Les joueurs voient ton message et un compte à rebours, leur partie est enregistrée, puis le jeu se ferme. Les admins peuvent toujours entrer.'))
+      + `<div class="item">${row(AX.in('msg', __t('Ton message'), __t('maxlength="300" placeholder="Mise à jour : on revient dans 10 minutes !"')) + AX.sel('min', __t('Quand ?'), [['0', __t('Tout de suite')], ['1', __t('Dans 1 minute')], ['5', __t('Dans 5 minutes')], ['10', __t('Dans 10 minutes')], ['30', __t('Dans 30 minutes')]], '5'))}${row(btn('ax_mainton', __t('🔧 Fermer le jeu'), '', 'red'))}</div>`;
+  }};
+  ACTS.ax_mainton = async () => { if (await setting('/serveur/maintenance', {on: true, message: AX.v.msg, minutes: +AX.v.min}, {on: false}, __t('Maintenance'))) K.ok(__t('Les joueurs sont prévenus')); };
+  ACTS.ax_maintoff = async () => { if (await setting('/serveur/maintenance', {on: false})) K.ok(__t('Le jeu est rouvert')); };
+  AX.cmd('/maintenance', __t('🔧 Mode maintenance'), __t('Ferme le jeu aux joueurs pendant une mise à jour, avec ton message et un compte à rebours. Les admins peuvent quand même entrer.'), () => { AX.open('ax_maint'); AX.poll(); });
+
+  PANELS.ax_slow = {title: () => __t('🐢 Tchat au ralenti'), html: () => { const s = (AX.st && AX.st.slow) || 0; return item(s ? __tt`Un message toutes les ${s} secondes` : __t('Le tchat est normal'), __t('Chaque joueur doit attendre entre deux messages. Les admins et les aide-admins ne sont pas ralentis.')) + row([[0, __t('Normal')], [5, '5 s'], [10, '10 s'], [30, '30 s'], [60, '1 min']].map(([n, l]) => btn('ax_slow', l, ` data-n="${n}"`, s === n ? 'green' : 'alt')).join('')); }};
+  ACTS.ax_slow = b => setting('/serveur/tchat', {seconds: +b.dataset.n}, {seconds: (AX.st && AX.st.slow) || 0}, __t('Tchat au ralenti'));
+  AX.cmd('/tchatlent', __t('🐢 Tchat au ralenti'), __t('Chaque joueur ne peut écrire qu’un message toutes les 5, 10, 30 ou 60 secondes.'), r => { if (/^\d+$/.test(r)) setting('/serveur/tchat', {seconds: Math.min(300, +r)}, {seconds: AX.st.slow}, __t('Tchat au ralenti')).then(ok => { if (ok) K.ok(+r ? __tt`Un message toutes les ${Math.min(300, +r)} secondes` : __t('Tchat normal')); }); else AX.open('ax_slow'); });
+
+  const CH = {list: null};
+  const loadChat = async () => { const d = await K.call('GET', '/admin/tchat'); if (d) { CH.list = d.messages; if (['ax_chat', 'ax_mod'].includes(panelOpen)) renderPanel(); } };
+  const chatHtml = () => (!CH.list ? item(__t('Chargement…'), '') : !CH.list.length ? item(__t('Le tchat est vide'), '') : row(btn('ax_chatall', __t('🧹 Vider tout le tchat'), '', 'red')) + CH.list.map(m => `<div class="item"><b>${esc(m.pseudo)}</b><small>${esc(m.text)}</small>${btn('ax_chatdel', __t('🗑️ Effacer'), ` data-k="${m.id}"`, 'alt')}</div>`).join(''));
+  PANELS.ax_chat = {title: () => __t('🧽 Effacer des messages'), html: () => item(__t('Tchat de ta session'), __t('Touche « Effacer » : le message disparaît chez tout le monde en quelques secondes.')) + chatHtml()};
+  const wipe = async url => { const d = await post(url, {}); if (d) { d.ids.forEach(erase); loadChat(); } };
+  ACTS.ax_chatdel = b => wipe('/tchat/effacer/' + +b.dataset.k); ACTS.ax_chatall = () => wipe('/tchat/effacer');
+  AX.cmd('/effacer', __t('🧽 Effacer des messages du tchat'), __t('Choisis un message pour le faire disparaître chez tout le monde, ou vide tout le tchat.'), () => { CH.list = null; AX.open('ax_chat'); loadChat(); });
+
+  PANELS.ax_isle = {title: () => __t('🚧 Fermer ou ouvrir une île'), html: () => {
+    const c = Object.entries((AX.st && AX.st.closed) || {});
+    return `<div class="item">${row(AX.sel('w', __t('Quelle île ?'), AX.worlds().filter(x => x[0] !== 'ile_depart'), worldId === 'ile_depart' ? undefined : worldId) + AX.sel('min', __t('Combien de temps ?'), AX.durations))}${row(AX.in('why', __t('La raison (les joueurs la voient)'), 'maxlength="200"'))}${row(btn('ax_close', __t('🚧 Fermer cette île'), '', 'red'))}</div>`
+      + (c.length ? c.map(([w, x]) => __tt`<div class="item"><b>🚧 ${esc(WORLDS[w] ? WORLDS[w].name : w)}</b><small>${esc(x.reason || __t('Sans raison'))} · ${x.until ? __t('jusqu’à ') + new Date(x.until).toLocaleString() : __t('jusqu’à ce qu’un admin l’ouvre')} · par ${esc(x.by)}</small>${btn('ax_reopen', __t('✅ Rouvrir'), ` data-w="${esc(w)}"`, 'green')}</div>`).join('') : item(__t('Toutes les îles sont ouvertes'), __t('Les joueurs présents sur une île que tu fermes reviennent à l’Île de départ.')));
+  }};
+  ACTS.ax_close = () => setting('/serveur/ile', {world: AX.v.w, closed: true, reason: AX.v.why, minutes: +AX.v.min}, {world: AX.v.w, closed: false}, __t('Île fermée'));
+  ACTS.ax_reopen = b => setting('/serveur/ile', {world: b.dataset.w, closed: false});
+  AX.cmd('/fermerile', __t('🚧 Fermer ou ouvrir une île'), __t('Ferme un monde pendant un moment, avec la raison. Les joueurs qui y sont rentrent à l’Île de départ.'), () => AX.open('ax_isle'));
+
+  PANELS.ax_bonus = {title: () => __t('🎉 Bonus du serveur'), html: () => {
+    const on = Object.keys(BONUS).filter(k => mult(k) > 1);
+    return `<div class="item">${row(AX.sel('k', 'Quel bonus ?', Object.entries(BONUS)) + AX.sel('m', __t('Combien ?'), [[1.5, '× 1,5'], ['2', '× 2'], ['3', '× 3'], ['4', '× 4'], ['5', '× 5']], '2') + AX.sel('min', __t('Pendant'), [['10', '10 minutes'], ['30', '30 minutes'], ['60', '1 heure'], ['180', '3 heures'], ['1440', __t('1 jour')], ['10080', '1 semaine']], '60'))}${row(btn('ax_bonus', __t('🎉 Lancer pour tout le monde'), '', 'green'))}</div>`
+      + (on.length ? on.map(k => { const b = AX.st.bonus[k]; return __tt`<div class="item"><b>${BONUS[k]} × ${b.mult}</b><small>Jusqu’à ${new Date(b.until).toLocaleString()} · par ${esc(b.by)}</small>${btn('ax_bonoff', __t('⛔ Arrêter'), ` data-k="${k}"`, 'red')}</div>`; }).join('') : item(__t('Aucun bonus en ce moment'), __t('Tu peux en lancer plusieurs en même temps.')));
+  }};
+  ACTS.ax_bonus = () => setting('/serveur/bonus', {k: AX.v.k, mult: +AX.v.m, minutes: +AX.v.min}, {k: AX.v.k, mult: 1}, __t('Bonus du serveur'));
+  ACTS.ax_bonoff = b => setting('/serveur/bonus', {k: b.dataset.k, mult: 1});
+  AX.cmd('/bonus', __t('🎉 Bonus du serveur'), __t('Lance un bonus pour tous : argent, expérience ou butin, de × 1,5 à × 5, pendant le temps que tu veux.'), () => AX.open('ax_bonus'));
+
+  PANELS.ax_rules = {title: () => __t('⚖️ Règles d’une île'), html: () => {
+    const all = (AX.st && AX.st.rules) || {}, w = AX.v.w || worldId, r = all[w] || {grav: 1, speed: 1, night: false, giant: 1};
+    if (AX.v.for !== w) { AX.v = {w, for: w, grav: String(r.grav), speed: String(r.speed), giant: String(r.giant), night: r.night}; }
+    return `<div class="item">${row(AX.sel('w', __t('Quelle île ?'), AX.worlds(), w, true))}${row(AX.sel('grav', __t('Gravité'), [[0.3, __t('🌙 Comme sur la Lune')], [0.6, __t('🪶 Légère')], ['1', __t('Normale')], [1.6, __t('🪨 Lourde')]]) + AX.sel('speed', __t('Vitesse des joueurs'), [[0.6, __t('🐌 Lente')], ['1', __t('Normale')], [1.5, __t('💨 Rapide')], ['2', __t('⚡ Très rapide')]]) + AX.sel('giant', __t('Taille des monstres'), [[0.5, __t('🐜 Mini')], ['1', __t('Normale')], ['2', __t('👹 Géants')], ['3', __t('🏔️ Énormes')]]))}${row(AX.box('night', __t('🌙 Toujours la nuit')))}${row(btn('ax_rules', __t('✅ Appliquer pour tous'), '', 'green') + (all[w] ? btn('ax_rulesoff', __t('↩️ Règles normales'), '', 'alt') : ''))}</div>`
+      + (Object.keys(all).length ? item(__t('Îles changées'), Object.keys(all).map(k => esc(WORLDS[k] ? WORLDS[k].name : k)).join(', ')) : '');
+  }};
+  const rulesOf = w => { const r = AX.st && AX.st.rules && AX.st.rules[w]; return Object.assign({world: w}, r || {grav: 1, speed: 1, night: false, giant: 1}); };
+  ACTS.ax_rules = () => setting('/serveur/regles', {world: AX.v.w, grav: +AX.v.grav, speed: +AX.v.speed, night: !!AX.v.night, giant: +AX.v.giant}, rulesOf(AX.v.w), __t('Règles d’une île'));
+  ACTS.ax_rulesoff = () => { const w = AX.v.w; setting('/serveur/regles', {world: w, grav: 1, speed: 1, night: false, giant: 1}, rulesOf(w), __t('Règles d’une île')).then(() => { AX.v.for = null; if (panelOpen === 'ax_rules') renderPanel(); }); };
+  AX.cmd('/reglesile', __t('⚖️ Règles d’une île'), __t('Sur une île, choisis la gravité, la vitesse, la nuit permanente ou la taille des monstres, pour tous.'), () => AX.open('ax_rules', {w: isBasePlace(worldId) ? 'ile_depart' : worldId}), __t('Construire'));
+
+  /* =========================== fenêtres : aider et surveiller =========================== */
+  const H = {p: '', list: null, f: 'tout'};
+  const KI = {echange: __t('🤝 Échange'), vente: __t('💰 Vente'), achat: __t('🛒 Achat'), cadeau: __t('🎁 Cadeau d’un admin'), retrait: __t('➖ Retiré par un admin'), envoi: __t('📤 Courrier envoyé'), courrier: __t('📥 Courrier reçu'), jeu: __t('🎮 En jouant')};
+  const what = o => { const l = [+o.gold ? `${fmt(o.gold)} $` : '', +o.power ? __tt`${fmt(o.power)} de force` : '', ...(o.items || []).map(i => `${i.qty} × ${i.label || mkName(i.kind, i.key, i.level || 1)}`)].filter(Boolean); return l.length ? esc(l.join(', ')) : 'rien'; };
+  const askName = (act, txt) => item(__t('Quel joueur ?'), txt) + `<div class="item">${row(AX.name('p') + btn(act, __t('🔎 Voir'), '', 'green'))}</div>`;
+  const loadH = async p => { H.p = p; H.list = null; AX.open('ax_hist', {p}); const d = await K.call('GET', `/admin/user/${enc(p)}/historique`); if (d) { H.p = d.pseudo; H.list = d.history; } else H.p = ''; K.refresh('ax_hist'); };
+  PANELS.ax_hist = {title: () => __t('📜 Historique') + (H.p ? __tt` de ${esc(H.p)}` : ''), html: () => {
+    if (!H.p) return askName('ax_hist', __t('Tu verras ce qu’il a gagné, acheté, vendu et échangé.')); if (!H.list) return item(__t('Chargement…'), '');
+    const L = H.list.filter(o => H.f === 'tout' || o.k === H.f);
+    return row(AX.sel('hf', __t('Montrer'), [['tout', __t('Tout')]].concat(Object.entries(KI)), H.f) + btn('ax_histf', 'OK', '', 'alt') + btn('ax_histx', __t('Autre joueur'), '', 'alt')) + (L.length ? L.map(o => `<div class="item"><b>${KI[o.k]}${o.who ? ' · ' + esc(o.who) : ''}</b><small>${AX.when(o.at)}<br>${o.k === 'echange' ? __tt`Il a donné : ${what(o.gave)}<br>Il a reçu : ${what(o.got)}` : o.k === 'jeu' ? __tt`${o.gold >= 0 ? '+' : ''}${fmt(o.gold)} $${o.levels ? __tt` · ${o.levels > 0 ? '+' : ''}${o.levels} niveau(x)` : ''} depuis la sauvegarde d’avant` : o.item ? __tt`${what({items: [o.item]})} pour ${what(o)}` : what(o) + (o.note ? `<br>« ${esc(o.note)} »` : '') + (o.waiting ? __t('<br>Pas encore reçu') : '')}</small>${o.k === 'echange' ? (o.undone ? __t('<b>↩️ Annulé</b>') : btn('ax_untrade', __t('↩️ Annuler cet échange'), ` data-k="${o.id}"`, 'red')) : ''}</div>`).join('') : item(__t('Rien ici'), __t('Le serveur garde seulement une partie du passé.')));
+  }};
+  ACTS.ax_hist = () => { if (AX.v.p.trim()) loadH(AX.v.p.trim()); }; ACTS.ax_histf = () => { H.f = AX.v.hf; renderPanel(); }; ACTS.ax_histx = () => { H.p = ''; AX.open('ax_hist'); };
+  ACTS.ax_untrade = async b => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = __t('Sûr ? Touche encore'); return; } b.disabled = true; const d = await post(`/echange/${+b.dataset.k}/annuler`, {}); b.disabled = false; if (d) { K.ok(__t('Échange annulé : chacun a retrouvé ses objets')); loadH(H.p); } };
+  AX.cmd('/historique', __t('📜 Historique d’un joueur'), __t('Tout ce qu’il a gagné, acheté, vendu et échangé, avec la date et l’autre joueur. Exemple : /historique_Bob'), r => { H.f = 'tout'; H.p = ''; if (r) loadH(r); else AX.open('ax_hist'); }, __t('Joueurs'));
+  AX.cmd('/annulerechange', __t('↩️ Annuler un échange'), __t('Un joueur s’est fait avoir ? Remets les objets et l’argent chez chacun, s’ils les ont encore.'), r => { H.f = 'echange'; H.p = ''; if (r) loadH(r); else AX.open('ax_hist'); }, __t('Joueurs'));
+
+  /* une liste lue sur le serveur, montrée dans une fenêtre */
+  const lists = {};
+  AX.listPanel = (name, title, url, key, draw, empty, top) => {
+    lists[name] = async () => { const d = await K.call('GET', url); if (d) { lists[name].data = d[key]; K.refresh(name); } };
+    PANELS[name] = {title: () => title, html: () => (top ? top() : '') + (!lists[name].data ? item(__t('Chargement…'), '') : lists[name].data.length ? lists[name].data.map(draw).join('') : item(empty, ''))};
+    return () => { lists[name].data = null; AX.open(name); lists[name](); };
+  };
+  AX.cmd('/doubles', __t('👥 Comptes liés'), __t('Repère les comptes qui jouent sur le même appareil, pour trouver ceux qui contournent un ban.'), AX.listPanel('ax_twins', __t('👥 Comptes liés'), '/admin/doubles', 'groups', g => __tt`<div class="item"><b>${g.accounts.map(a => (a.banned ? '🔨 ' : a.admin ? '👑 ' : '') + esc(a.pseudo)).join(' · ')}</b><small>Même appareil · dernière fois : ${AX.when(g.last)}${g.accounts.some(a => a.banned) ? __t('<br>⚠️ Un de ces comptes est banni') : ''}</small></div>`, __t('Aucun appareil n’a servi à deux comptes'), () => item(__t('À savoir'), __t('Deux frères et sœurs peuvent jouer sur le même ordinateur : ce n’est pas une preuve de triche.'))), __t('Joueurs'));
+  HOOK.start.push(() => { if (!K.online()) return; let id = null; try { id = localStorage.getItem('arcane_appareil'); if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('arcane_appareil', id); } } catch (e) { return; } setTimeout(() => api('POST', '/appareil', {id}).catch(() => {}), 4000); });
+
+  /* questions aux admins */
+  const QS = {new: __t('🔴 Nouvelle'), open: __t('🟡 En cours'), done: __t('🟢 Réglée')};
+  const qa = AX.listPanel('ax_quest', __t('💬 Questions des joueurs'), '/admin/questions', 'questions', q => `<div class="item"><b>${QS[q.status]} · ${esc(q.pseudo)}</b><small>${AX.when(q.created_at)}<br>« ${esc(q.text)} »${q.reply ? __tt`<br><b>Réponse de ${esc(q.handled_by)} :</b> ${esc(q.reply)}` : ''}</small>${q.status === 'done' ? '' : row(K.input('axq' + q.id, __t('Ta réponse'), 500) + btn('ax_qok', __t('📨 Répondre'), ` data-k="${q.id}"`, 'green') + (q.status === 'new' ? btn('ax_qst', __t('🟡 Je m’en occupe'), ` data-k="${q.id}" data-s="open"`, 'alt') : '') + btn('ax_qst', __t('🟢 Réglée'), ` data-k="${q.id}" data-s="done"`, 'alt'))}</div>`, __t('Aucune question'));
+  const qset = async (id, body) => { const d = await post('/questions/' + id, body); if (d) { lists.ax_quest.data = d.questions; K.refresh('ax_quest'); } };
+  ACTS.ax_qok = b => { const t = K.val('axq' + b.dataset.k); if (!t) { K.bad(__t('Écris ta réponse')); return; } qset(+b.dataset.k, {status: 'done', reply: t}); }; ACTS.ax_qst = b => qset(+b.dataset.k, {status: b.dataset.s});
+  const mine = AX.listPanel('ax_ask', __t('💬 Question aux admins'), '/questions', 'questions', q => `<div class="item"><b>${QS[q.status]}</b><small>« ${esc(q.text)} »${q.reply ? `<br><b>${esc(q.handled_by)} :</b> ${esc(q.reply)}` : ''}</small></div>`, __t('Tu n’as pas encore posé de question'), () => __tt`<div class="item"><b>Pose ta question</b><small>Un bug, un problème avec un joueur, une idée ? Un admin te répond ici.</small>${row(AX.in('q', __t('Ta question'), 'maxlength="500"') + btn('ax_ask', __t('📨 Envoyer'), '', 'green'))}</div>`);
+  ACTS.ax_ask = async () => { const t = String(AX.v.q || '').trim(); if (t.length < 3) { K.bad(__t('Écris ta question')); return; } const d = await K.call('POST', '/questions', {text: t}); if (d) { AX.v.q = ''; lists.ax_ask.data = d.questions; K.ok(__t('Question envoyée aux admins')); renderPanel(); } };
+  K.add({cmd: '/question', run: () => { if (K.needAccount()) mine(); }, cat: 'amis', title: __t('💬 Question aux admins'), desc: __t('Écris aux admins pour signaler un bug ou poser une question. Leur réponse arrive dans ton jeu.')});
+  AX.cmd('/questions', __t('💬 Boîte à questions'), __t('Les joueurs écrivent aux admins avec /question. Chaque question est nouvelle, en cours ou réglée, et ta réponse arrive dans leur jeu.'), qa, __t('Joueurs'));
+
+  /* demandes de pardon */
+  const PS = {new: __t('🔴 À lire'), yes: __t('🟢 Acceptée'), no: __t('⚫ Refusée')};
+  AX.cmd('/pardons', __t('🙏 Demandes de pardon'), __t('Un joueur banni peut écrire une seule demande par ban. Tu la lis, puis tu acceptes ou tu refuses.'), AX.listPanel('ax_pard', __t('🙏 Demandes de pardon'), '/admin/pardons', 'appeals', a => `<div class="item"><b>${PS[a.status]} · ${esc(a.pseudo)}</b><small>${AX.when(a.at)}<br>« ${esc(a.text)} »<br>${a.banned ? __tt`Banni par ${esc(a.banned_by || '?')}${a.reason ? ' : ' + esc(a.reason) : ''}` : __t('Il n’est plus banni')}${a.by ? __tt`<br>Réponse de ${esc(a.by)}` : ''}</small>${a.status === 'new' ? row(btn('ax_judge', __t('✅ Pardonner'), ` data-k="${a.id}" data-ok="1"`, 'green') + btn('ax_judge', __t('⛔ Refuser'), ` data-k="${a.id}"`, 'red')) : ''}</div>`, __t('Aucune demande')), __t('Joueurs'));
+  ACTS.ax_judge = async b => { const d = await post('/pardons/' + +b.dataset.k, {ok: !!b.dataset.ok}); if (d) { lists.ax_pard.data = d.appeals; renderPanel(); } };
+
+  /* joueurs à surveiller */
+  const watch = async (p, on) => { const d = await post(`/user/${enc(p)}/surveiller`, {on}); if (d) { lists.ax_watch.data = d.players; K.ok(on ? __tt`👀 Tu seras prévenu quand ${p} arrive` : __tt`Tu ne surveilles plus ${p}`); K.refresh('ax_watch'); } };
+  const openWatch = AX.listPanel('ax_watch', __t('👀 Joueurs à surveiller'), '/admin/surveiller', 'players', p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Vu : ${p.last_seen_at ? AX.when(p.last_seen_at) : 'jamais'}</small>${btn('ax_unwatch', __t('Ne plus surveiller'), ` data-p="${esc(p.pseudo)}"`, 'alt')}</div>`, __t('Tu ne surveilles personne'), () => __tt`<div class="item"><small>Tu reçois une notification quand ce joueur se connecte.</small>${row(AX.name('p') + btn('ax_watch', __t('👀 Surveiller'), '', 'green'))}</div>`);
+  ACTS.ax_watch = () => { if (AX.v.p.trim()) watch(AX.v.p.trim(), true); }; ACTS.ax_unwatch = b => watch(b.dataset.p, false);
+  AX.cmd('/surveiller', __t('👀 Joueurs à surveiller'), __t('Tu reçois une notification quand ce joueur se connecte. Exemple : /surveiller_Bob'), r => { openWatch(); if (r) watch(r, true); }, __t('Joueurs'));
+
+  /* aide-admins : nommés par les admins et les rois */
+  const MO = {list: null}; const loadMo = async () => { const d = await K.call('GET', '/admin/moderateurs'); if (d) { MO.list = d.players; K.refresh('ax_mod'); } };
+  const setMod = async (p, on) => { const d = await post(`/user/${enc(p)}/moderateur`, {on}); if (d) { K.ok(on ? __tt`🛡️ ${d.pseudo} est maintenant aide-admin` : __tt`${d.pseudo} n’est plus aide-admin`); AX.did(on ? __tt`Aide-admin : ${d.pseudo}` : __tt`Aide-admin retiré : ${d.pseudo}`, () => post(`/user/${enc(d.pseudo)}/moderateur`, {on: !on})); loadMo(); } };
+  PANELS.ax_mod = {title: () => __t('🛡️ Aide-admin'), html: () => {
+    if (!AX.mod()) return item(__t('Réservé aux aide-admins'), __t('Un admin ou un roi peut te nommer.'));
+    let h = item(__t('Ce qu’un aide-admin peut faire'), __t('Avertir un joueur, effacer des messages du tchat et répondre aux questions. Il ne peut pas bannir, donner des objets ni supprimer un compte.'));
+    if (adm()) h += __tt`<div class="item"><b>Nommer un aide-admin</b>${row(AX.name('mp') + btn('ax_modadd', __t('🛡️ Nommer'), '', 'green'))}${(MO.list || []).map(p => row(`<b>🛡️ ${esc(p)}</b>` + btn('ax_moddel', __t('Retirer'), ` data-p="${esc(p)}"`, 'red'))).join('') || __t('<small>Aucun aide-admin pour l’instant.</small>')}</div>`;
+    return h + __tt`<div class="item"><b>⚠️ Avertir un joueur</b>${row(AX.name('wp') + AX.in('wr', __t('La raison'), 'maxlength="300"') + btn('ax_warn', __t('⚠️ Avertir'), '', 'red'))}</div>` + row(btn('ax_modq', __t('💬 Questions des joueurs'), '', 'violet')) + __t('<b>🧽 Messages du tchat</b>') + chatHtml();
+  }};
+  ACTS.ax_modadd = () => { if (AX.v.mp.trim()) setMod(AX.v.mp.trim(), true); }; ACTS.ax_moddel = b => setMod(b.dataset.p, false); ACTS.ax_modq = () => qa();
+  ACTS.ax_warn = async () => { const p = AX.v.wp.trim(), r = AX.v.wr.trim(); if (!p || r.length < 2) { K.bad(__t('Écris le pseudo et la raison')); return; } const d = await post(`/user/${enc(p)}/warn`, {reason: r}); if (d) { AX.v.wr = ''; K.ok(__tt`⚠️ ${p} a reçu son avertissement n° ${d.n}`); renderPanel(); } };
+  const openMod = () => { CH.list = null; AX.open('ax_mod'); if (!AX.mod()) return; loadChat(); if (adm()) loadMo(); };
+  AX.cmd('/moderateur', __t('🛡️ Aide-admin'), __t('Un rôle entre joueur et admin : il peut avertir, effacer des messages et répondre aux questions. Les admins et les rois peuvent en nommer. Exemple : /moderateur_Bob'), r => { openMod(); if (r) setMod(r, true); }, __t('Joueurs'));
+  { const f = CMDS['/moderateur']; CMDS['/moderateur'] = (r, p) => (adm() ? f(r, p) : openMod()); } /* l’aide-admin ouvre aussi cette fenêtre */
+
+  /* agir sur plusieurs joueurs */
+  const PL = {list: null, on: new Set()};
+  PANELS.ax_many = {title: () => __t('☑️ Agir sur plusieurs joueurs'), html: () => {
+    if (!PL.list) return item(__t('Chargement…'), ''); const f = norm(String(AX.v.f || ''));
+    const L = PL.list.filter(u => !u.admin && (!f || norm(u.pseudo).includes(f))).slice(0, 60), n = PL.on.size;
+    return `<div class="item">${row(AX.in('f', __t('Chercher un pseudo')) + btn('ax_manyf', '🔎', ' aria-label="Chercher"', 'alt') + btn('ax_manyon', __t('🟢 Cocher les connectés'), '', 'alt') + btn('ax_manyno', __t('Tout décocher'), '', 'alt'))}</div>`
+      + row(L.map(u => btn('ax_manyt', `${PL.on.has(u.pseudo) ? '☑' : '☐'} ${u.online ? '🟢 ' : ''}${u.banned ? '🔨 ' : ''}${esc(u.pseudo)}`, ` data-p="${esc(u.pseudo)}" aria-pressed="${PL.on.has(u.pseudo)}"`, PL.on.has(u.pseudo) ? 'green' : 'alt')).join('') || __t('Aucun joueur'))
+      + __tt`<div class="item"><b>${n} joueur${n > 1 ? 's' : ''} coché${n > 1 ? 's' : ''}</b>${row(AX.sel('a', __t('Que faire ?'), [['warn', __t('⚠️ Avertir')], ['freeze', __t('🧊 Geler')], ['ban', __t('🔨 Bannir')], ['kick', __t('👢 Déconnecter')], ['gift', __t('🎁 Récompenser')]], 'warn', true) + (['freeze', 'ban'].includes(AX.v.a) ? AX.sel('t', __t('Combien de temps ?'), [['60', '1 minute'], ['600', '10 minutes'], ['3600', '1 heure'], ['86400', __t('1 jour')], ['604800', '1 semaine']], '600') : '') + (AX.v.a === 'gift' ? '' : AX.in('r', __t('La raison'), 'maxlength="200"')))}${row(btn('ax_manygo', n > 1 ? __tt`✅ Faire pour ces ${n} joueurs` : __t('✅ Faire'), n ? '' : ' disabled', AX.v.a === 'gift' ? 'green' : 'red'))}</div>`;
+  }};
+  ACTS.ax_manyf = () => renderPanel(); ACTS.ax_manyt = b => { const p = b.dataset.p; if (!PL.on.delete(p)) { if (PL.on.size >= 30) { K.bad(__t('30 joueurs au plus à la fois')); return; } PL.on.add(p); } renderPanel(); };
+  ACTS.ax_manyno = () => { PL.on.clear(); renderPanel(); }; ACTS.ax_manyon = () => { PL.list.filter(u => u.online && !u.admin).slice(0, 30).forEach(u => PL.on.add(u.pseudo)); renderPanel(); };
+  const each = async (url, body) => { let ok = 0; for (const p of [...PL.on]) { const r = await api('POST', `/admin/user/${enc(p)}/${url}`, body); if (r.ok) ok++; else log(`${p} : ${apiError(r.data)}`, '#ff9a8b'); } K.ok(__tt`✅ Fait pour ${ok} joueur${ok > 1 ? 's' : ''} sur ${PL.on.size}`); PL.on.clear(); closePanel(); return true; };
+  ACTS.ax_manygo = async b => {
+    const a = AX.v.a, r = String(AX.v.r || '').trim(), t = +AX.v.t || 600; if (!PL.on.size) return;
+    if (a === 'gift') { AX.basket(`${PL.on.size} joueur(s)`, {title: __t('🎁 Récompenser plusieurs joueurs'), ok: __t('🎁 Donner à chacun'), send: p => each('money', p)}); return; }
+    if (a === 'warn' && r.length < 2) { K.bad(__t('Écris la raison')); return; }
+    b.disabled = true; await each(a, a === 'freeze' ? {seconds: t, reason: r || undefined} : a === 'ban' ? {seconds: t, reason: r || undefined} : {reason: r || undefined});
+  };
+  AX.cmd('/plusieurs', __t('☑️ Agir sur plusieurs joueurs'), __t('Coche plusieurs joueurs, puis avertis, gèle, bannis, déconnecte ou récompense-les ensemble.'), async () => { PL.on.clear(); PL.list = null; AX.open('ax_many'); const d = await K.call('GET', '/admin/users'); if (d) { PL.list = d.users.sort((a, b) => b.online - a.online || a.pseudo.localeCompare(b.pseudo)); K.refresh('ax_many'); } }, __t('Joueurs'));
+
+  /* un joueur banni demande pardon depuis l’écran de connexion */
+  const api0 = api;
+  api = async function (method, url, body) {
+    const r = await api0.apply(this, arguments);
+    if (url === '/login' && r.data && r.data.banned && body) askPardon(body, r.data.message);
+    if (r.status === 503 && r.data && r.data.maintenance) AX.poll();
+    if (AX.after && method === 'POST' && r.ok) try { AX.after(url, body, r.data); } catch (e) { console.warn('ax', e); }
+    return r;
+  };
+  function askPardon(who, msg) {
+    if (document.getElementById('axPar')) return;
+    const el = document.createElement('div'); el.id = 'axPar'; el.className = 'pe'; el.setAttribute('role', 'dialog');
+    el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.72);padding:12px;box-sizing:border-box';
+    el.innerHTML = __tt`<div class="card pe" style="max-width:440px;width:100%;padding:16px;box-sizing:border-box"><h2 style="margin:0 0 6px">🙏 Demander pardon</h2><p id="axParM"></p><small>Tu peux écrire une seule demande. Explique ce qui s’est passé : un admin la lira.</small><textarea id="axParT" maxlength="500" rows="4" style="width:100%;box-sizing:border-box;font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px;margin:8px 0" aria-label="Ta demande"></textarea>${row(__t('<button class="btn green" id="axParO">📨 Envoyer</button><button class="btn alt" id="axParX">Fermer</button>'))}</div>`;
+    document.body.appendChild(el); document.getElementById('axParM').textContent = msg; document.getElementById('axParX').onclick = () => el.remove();
+    document.getElementById('axParO').onclick = async () => { const text = document.getElementById('axParT').value.trim(); if (text.length < 5) { document.getElementById('axParM').textContent = __t('Écris quelques mots de plus.'); return; } const r = await api0('POST', '/pardon', {pseudo: who.pseudo, password: who.password, text}); document.getElementById('axParM').textContent = r.ok ? __t('✅ Ta demande est envoyée. Reviens plus tard pour voir si tu es pardonné.') : apiError(r.data); if (r.ok) document.getElementById('axParO').remove(); };
+  }
+})();
+
+</script>
+<script id="mod-z159-admin-direct">
+/* ===== Commandes admin (2/4) : les animations en direct (rassembler, quiz, trésor, boss joué par l’admin, tirage au sort, compte à rebours, faire parler) ===== */
+(() => {
+  'use strict';
+  const K = K2, {item, btn, row} = K;
+  const post = AX.post;
+  const st0 = document.createElement('style');
+  st0.textContent = `.axCard{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);z-index:29;width:min(430px,calc(100vw - 24px));box-sizing:border-box;background:#fffdf6;color:#1d2340;border:4px solid #1d2340;border-radius:18px;padding:10px 12px;font:600 15px system-ui,sans-serif;text-align:center;box-shadow:0 6px 0 #1d2340}
+.axCard h3{margin:2px 0 8px;font-size:18px;line-height:1.25}.axCard .btn{min-height:46px}.axAns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.axAns .btn{white-space:normal;color:#1d2340}
+.axBar{height:8px;border-radius:9px;background:#d9dcec;overflow:hidden;margin-top:9px}.axBar i{display:block;height:100%;background:#8f7bff}
+#axBoss{position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:28;width:min(560px,calc(100vw - 24px));pointer-events:none;text-align:center;font:800 17px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #1d2340,0 0 6px #1d2340}
+#axBoss div{height:24px;border:4px solid #1d2340;border-radius:14px;background:#3a2233;overflow:hidden;margin-top:4px}#axBoss i{display:block;height:100%;background:linear-gradient(#ff8a6b,#e2382f);transition:width .3s}
+#axCount{position:fixed;inset:0;z-index:28;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#fff;text-align:center;padding:16px;box-sizing:border-box;text-shadow:0 5px 0 #1d2340,0 0 22px #1d2340}
+#axCount b{font:900 min(46vw,250px)/1 system-ui,sans-serif}#axCount span{font:800 24px system-ui,sans-serif}@media(prefers-reduced-motion:no-preference){#axCount b.pop{animation:axpop .9s ease-out}}@keyframes axpop{0%{transform:scale(1.6);opacity:.2}30%{transform:scale(1);opacity:1}100%{opacity:.85}}
+@media(max-height:480px){.axCard,#axBoss{top:8px}#axCount b{font-size:48vh}}`;
+  document.head.appendChild(st0);
+  const card = (id, html) => { let el = document.getElementById(id); if (!html) { if (el) el.remove(); return null; } if (!el) { el = document.createElement('div'); el.id = id; el.className = 'axCard pe'; el.setAttribute('role', 'status'); document.body.appendChild(el); } if (el._h !== html) { el._h = html; el.innerHTML = html; } return el; };
+  const shows = () => (AX.st && AX.st.shows) || [];
+  const show = (type, on) => shows().find(s => s.type === type && (on === undefined || s.on === on));
+  const names = l => (l.length ? l.map(esc).join(', ') : 'personne');
+  const prize = g => (g ? [g.gold ? `${fmt(g.gold)} $` : '', g.power ? __tt`${fmt(g.power)} de force` : '', ...(g.items || []).map(i => `${i.qty} × ${i.label || mkName(i.kind, i.key, i.level || 1)}`)].filter(Boolean).join(', ') : '');
+  AX.prize = prize;
+  const start = async (body, ok) => { const d = await post('/direct', body); if (!d) return false; AX.did(ok, () => post(`/direct/${d.id}/stop`, {})); K.ok(ok + __t(' : c’est parti !')); closePanel(); AX.poll(); return true; };
+  const stopBtn = s => item(__tt`En cours, lancé par ${esc(s.by)}`, __t('Il faut l’arrêter ou attendre la fin pour en lancer un autre.')) + row(btn('ax_stop', __t('⛔ Arrêter'), ` data-k="${s.id}"`, 'red'));
+  ACTS.ax_stop = async b => { if (await post(`/direct/${+b.dataset.k}/stop`, {})) { K.ok(__t('Arrêté')); await AX.poll(); renderPanel(); } };
+  const nWin = () => AX.sel('win', __t('Combien de gagnants ?'), [1, 2, 3, 5, 10].map(n => [String(n), String(n)]));
+  const giftTo = (title, ok, free, top, send) => AX.basket('gagnants', {title, ok, free, top, send});
+
+  /* =========================== 19 : rassembler =========================== */
+  let call = null;
+  AX.remote.gather = c => { call = Object.assign({until: performance.now() + 60000}, c); sfx('level', 0.3); };
+  const drawCall = () => {
+    if (call && performance.now() > call.until) call = null;
+    const busy = ['axQuiz', 'axWheel'].some(i => document.getElementById(i)); /* une seule carte à la fois */
+    const ok = call && !busy && running && !mgOpen && !voyage && !panelOpen;
+    card('axCall', ok ? __tt`<h3>📣 ${esc(call.by)} rassemble tout le monde</h3>${call.text ? `<p style="margin:0 0 8px">« ${esc(call.text)} »</p>` : ''}<small>Sur ${esc(WORLDS[call.world] ? WORLDS[call.world].name : __t('une île'))}</small>${row(__t('<button class="btn green" style="flex:1" onclick="AX.come(true)">✅ J’y vais</button><button class="btn alt" style="flex:1" onclick="AX.come(false)">Non merci</button>'))}` : '');
+  };
+  AX.come = yes => { const c = call; call = null; drawCall(); if (!c || !yes) return; if (player.riding) setRiding(false); const a = Math.random() * 6.28, p = {x: c.x + Math.cos(a) * 3, z: c.z + Math.sin(a) * 3}; AX.goTo(c.world, p.x, p.z, __tt`📣 Avec ${c.by}`); };
+  AX.cmd('/rassembler', __t('📣 Rassembler les joueurs'), __t('Envoie une invitation à tous les joueurs de ta session : chacun choisit de venir près de toi ou de refuser.'), async r => {
+    if (isBasePlace(worldId) || String(worldId).startsWith('k2')) { K.bad(__t('Pas depuis une maison ou un jeu : va sur une île')); return; }
+    const d = await post('/rassembler', {world: worldId, x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1), text: r.slice(0, 120)}); if (d) K.ok(__tt`📣 Invitation envoyée à ${d.n} joueur${d.n > 1 ? 's' : ''}`);
+  }, __t('Animer'));
+
+  /* =========================== 20 : quiz en direct =========================== */
+  const LET = ['🔴', '🔵', '🟡', '🟢'], COL = ['#ffb3a7', '#a9d1ff', '#ffe59a', '#b6efb0'], mine = {};
+  PANELS.ax_quiz = {title: () => __t('❓ Quiz en direct'), html: () => {
+    const s = show('quiz', true); if (s) return stopBtn(s);
+    return `<div class="item">${row(AX.in('question', __t('Ta question'), 'maxlength="160"'))}${row([0, 1, 2, 3].map(i => AX.in('a' + i, __tt`${LET[i]} Réponse ${i + 1}`, 'maxlength="60"')).join(''))}${row(AX.sel('good', __t('La bonne réponse'), LET.map((l, i) => [String(i), __tt`${l} Réponse ${i + 1}`])) + AX.sel('seconds', __t('Temps pour répondre'), [['10', '10 secondes'], ['20', '20 secondes'], ['30', '30 secondes'], ['60', '1 minute']], '20') + nWin())}${row(btn('ax_quiz', __t('➡️ Choisir le prix'), '', 'green'))}</div>` + item(__t('Comment ça marche'), __t('La question s’affiche chez tous les joueurs du serveur. Les plus rapides à trouver la bonne réponse gagnent le prix.'));
+  }};
+  ACTS.ax_quiz = () => {
+    const v = AX.v, a = [0, 1, 2, 3].map(i => String(v['a' + i] || '').trim()); if (String(v.question || '').trim().length < 3 || a.some(x => !x)) { K.bad(__t('Écris la question et les 4 réponses')); return; }
+    const body = {type: 'quiz', question: v.question.trim(), answers: a, good: +v.good, seconds: +v.seconds, winners: +v.win};
+    giftTo(__t('❓ Le prix du quiz'), __t('❓ Lancer le quiz'), __t('Lancer sans prix'), () => __tt`<b>${esc(body.question)}</b><small>Choisis ce que gagnent les plus rapides.</small>`, p => start(Object.assign(body, p), __t('Quiz en direct')));
+  };
+  AX.cmd('/quizdirect', __t('❓ Quiz en direct'), __t('Pose une question avec 4 réponses à tout le serveur. Les plus rapides gagnent ce que tu as choisi.'), () => { AX.open('ax_quiz'); AX.poll(); }, __t('Animer'));
+  AX.answer = async i => { const s = show('quiz', true); if (!s || s.mine || mine[s.id] !== undefined) return; mine[s.id] = i; sfx('select', 0.2); draw(); const d = await K.call('POST', `/direct/${s.id}/jouer`, {v: i}); if (!d) delete mine[s.id]; draw(); };
+  K.pad.push((i, p) => { const s = show('quiz', true), a = {12: 0, 15: 1, 13: 2, 14: 3}[i]; if (a === undefined || !s || s.mine || mine[s.id] !== undefined || srvNow() < s.start || srvNow() > s.end) return false; if (p) AX.answer(a); return true; });
+  const hasPad = () => { try { return [...navigator.getGamepads()].some(Boolean); } catch (e) { return false; } };
+  function drawQuiz(now) {
+    const s = show('quiz'); if (!s || !running) return card('axQuiz', '');
+    if (s.on && now < s.start) return card('axQuiz', __tt`<h3>❓ Quiz en direct !</h3><small>Prépare-toi, la question arrive…</small>`);
+    if (s.on) {
+      const left = s.end - now, my = mine[s.id], pad = hasPad() ? ['⬆️ ', '➡️ ', '⬇️ ', '⬅️ '] : ['', '', '', ''];
+      const el = card('axQuiz', `<h3>${esc(s.data.question)}</h3><div class="axAns">${s.data.answers.map((a, i) => `<button class="btn" style="background:${COL[i]};${my === undefined || my === i ? '' : 'opacity:.4'}" ${my !== undefined || s.mine || left <= 0 ? 'disabled' : ''} onclick="AX.answer(${i})">${pad[i]}${LET[i]} ${esc(a)}</button>`).join('')}</div><small>${s.mine ? __t('C’est ton quiz : tu ne joues pas.') : my !== undefined ? __t('Réponse envoyée !') : s.gift ? __t('🎁 À gagner : ') + esc(prize(s.gift)) : __t('Sois le plus rapide !')}</small><div class="axBar"><i></i></div>`);
+      el.querySelector('i').style.width = Math.max(0, 100 * left / (s.end - s.start)) + '%'; return el;
+    }
+    if (!s.result) return card('axQuiz', '');
+    const ok = s.data.good === mine[s.id];
+    return card('axQuiz', __tt`<h3>${LET[s.data.good]} ${esc(s.data.answers[s.data.good])}</h3><p style="margin:0">${mine[s.id] === undefined ? '' : ok ? __t('✅ Bonne réponse !<br>') : __t('❌ Raté !<br>')}🏆 ${names(s.result.won)}</p><small>${s.result.n} réponse${s.result.n > 1 ? 's' : ''}</small>`);
+  }
+
+  /* =========================== 21 : cacher un trésor =========================== */
+  const chest = {id: 0, g: null, it: null, world: null};
+  const dropChest = () => { if (!chest.g) return; if (chest.g.parent) chest.g.parent.remove(chest.g); const i = interactables.indexOf(chest.it); if (i >= 0) interactables.splice(i, 1); chest.g = null; chest.id = 0; };
+  const openChest = async () => { const s = show('tresor', true); if (!s) return; if (s.mine) { K.bad(__t('C’est toi qui l’as caché !')); return; } const d = await K.call('POST', `/direct/${s.id}/jouer`, {v: 1}); if (d && d.won) { sfx('chest', 0.4); sparks(chest.g.position, 0xffd84a, 30, 2); toast(__t('🎉 Tu as trouvé le trésor ! Le prix arrive.'), '#ffd84a'); AX.poll(); } };
+  function placeChest() {
+    const s = show('tresor', true), here = s && s.data.world === worldId && s.data.x !== undefined && W && !voyage;
+    if (!here || (chest.g && (chest.id !== s.id || chest.world !== worldGroup))) dropChest(); if (!here || chest.g) return;
+    const g = new THREE.Group(), {x, z} = s.data; g.position.set(x, groundAt(x, z), z);
+    const b1 = B(1.3, 0.7, 0.85, 0x8b5a2b); b1.position.y = 0.35; g.add(b1); const lid = CYL(0.43, 0.43, 1.3, 0x6b4a2e, 12); lid.rotation.z = Math.PI / 2; lid.position.y = 0.7; g.add(lid);
+    [-0.45, 0.45].forEach(bx => { const r = CYL(0.46, 0.46, 0.12, 0xffc933, 12); r.rotation.z = Math.PI / 2; r.position.set(bx, 0.7, 0); g.add(r); const f = B(0.12, 0.72, 0.89, 0xffc933); f.position.set(bx, 0.35, 0); g.add(f); });
+    const lock = B(0.24, 0.3, 0.1, 0xffe27a); lock.position.set(0, 0.62, 0.45); g.add(lock); const gl = glowSprite(0xffe27a, 2.2); gl.position.y = 0.9; g.add(gl);
+    worldGroup.add(g); animated.push(t => { gl.material.opacity = 0.35 + Math.sin(t * 3) * 0.25; });
+    chest.id = s.id; chest.g = g; chest.world = worldGroup; chest.it = {pos: new THREE.Vector3(x, 0, z), r: 3, label: __t('Ouvrir le trésor caché'), action: openChest}; interactables.push(chest.it);
+  }
+  const hudChest = now => {
+    const s = show('tresor'); if (!s || !running) { K.hud('axTr', ''); return; }
+    if (s.on) K.hud('axTr', __tt`🗝️ Trésor caché ! Indice : « ${esc(s.data.hint)} »<br><small>${s.gift ? '🎁 ' + esc(prize(s.gift)) + ' · ' : ''}encore ${K.mmss((s.end - now) / 1000)}</small>`, '#ffd84a');
+    else K.hud('axTr', s.result ? (s.result.won.length ? __tt`🏆 ${names(s.result.won)} a trouvé le trésor !` : __t('🗝️ Personne n’a trouvé le trésor')) : '', '#ffd84a');
+  };
+  PANELS.ax_chest = {title: () => __t('🗝️ Cacher un trésor'), html: () => {
+    const s = show('tresor', true); if (s) return stopBtn(s);
+    return __tt`<div class="item"><small>Le coffre apparaît exactement là où tu es (${esc(WORLDS[worldId] ? WORLDS[worldId].name : '')}). Le premier joueur qui l’ouvre gagne.</small>${row(AX.in('hint', __t('Ton indice'), __t('maxlength="160" placeholder="Cherche près du grand arbre…"')) + AX.sel('seconds', __t('Temps pour trouver'), [['300', '5 minutes'], ['900', '15 minutes'], ['1800', '30 minutes'], ['3600', '1 heure']], '900'))}${row(btn('ax_chest', __t('➡️ Choisir ce qu’il contient'), '', 'green'))}</div>`;
+  }};
+  ACTS.ax_chest = () => {
+    const hint = String(AX.v.hint || '').trim(); if (hint.length < 3) { K.bad(__t('Écris un indice')); return; }
+    const body = {type: 'tresor', hint, seconds: +AX.v.seconds, world: worldId, x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1)};
+    giftTo(__t('🗝️ Dans le coffre'), __t('🗝️ Cacher le trésor ici'), null, () => `<b>« ${esc(hint)} »</b>`, p => start(Object.assign(body, p), __t('Trésor caché')));
+  };
+  AX.cmd('/cachertresor', __t('🗝️ Cacher un trésor'), __t('Pose un coffre là où tu es et donne un indice à tous. Le premier qui le trouve gagne ce que tu as mis dedans.'), () => { if (isBasePlace(worldId) || String(worldId).startsWith('k2')) { K.bad(__t('Pas dans une maison ou un jeu : va sur une île')); return; } AX.open('ax_chest'); AX.poll(); }, __t('Animer'));
+
+  /* =========================== 23 : l’admin devient un boss =========================== */
+  const BIG = 3.2, boss = {hits: 0, t: 0, atk: null, ratk: null, left: null, big: null};
+  const bossShow = () => { const s = show('boss', true), n = srvNow(); return s && n >= s.start && n <= s.end ? s : null; };
+  const bossAt = s => { if (s.data.world !== worldId || voyage) return null; if (s.mine) return {pos: player.pos, scale: P.g.scale}; const R1 = MP.remotes.get(s.host); return R1 ? {pos: R1.root.position, scale: R1.root.scale, R: R1} : null; };
+  const slam = p => { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; puff(p.x + Math.cos(a) * 5, p.z + Math.sin(a) * 5, 0xffb38a); } sfx('meteor', 0.25); };
+  function tickBoss(dt) {
+    const s = bossShow(), at = s && bossAt(s), sc = at ? at.scale : null;
+    if (boss.big && boss.big !== sc) { boss.big.setScalar(1); boss.big = null; }
+    if (!at) { boss.atk = null; boss.ratk = null; return; }
+    if (!boss.big || Math.abs(sc.x - BIG) > 0.01) { sc.setScalar(lerp(sc.x, BIG, Math.min(1, dt * 4))); boss.big = sc; }
+    if (s.mine) { if (MP.atk !== boss.atk) { if (boss.atk !== null) slam(at.pos); boss.atk = MP.atk; } return; }
+    const d = Math.hypot(at.pos.x - player.pos.x, at.pos.z - player.pos.z), w = WEAPONS[curWeaponId()] || {range: 3};
+    if (at.R.a !== boss.ratk) { if (boss.ratk !== null) { slam(at.pos); if (d < 8 && !W.depart) hurtPlayer(Math.max(3, maxHp() * 0.09), {pos: at.pos}); } boss.ratk = at.R.a; }
+    if (MP.atk !== boss.atk) { if (boss.atk !== null && d < Math.max(6, (w.range || 3) + 3.5)) { boss.hits += Math.min(5, (MP.atk - boss.atk + 1000) % 1000); dmgNum(at.pos, '💥', '#ffd84a', 6); } boss.atk = MP.atk; }
+    boss.t -= dt;
+    if (boss.hits && boss.t <= 0) { const v = Math.min(5, boss.hits); boss.hits = 0; boss.t = 1; api('POST', `/direct/${s.id}/jouer`, {v}).then(r => { if (r.ok && r.data.left !== undefined) { boss.left = {id: s.id, n: r.data.left}; if (r.data.left <= 0) AX.poll(); } else if (r.status >= 500) boss.hits += v; }).catch(() => { boss.hits += v; }); }
+  }
+  HOOK.hurt.push(() => { const s = show('boss', true); return s && s.mine ? 0 : 1; }); /* le boss ne perd que sa grande barre de vie */
+  function drawBoss(now) {
+    let el = document.getElementById('axBoss'); const s = show('boss'); if (!s || !running || (s.on && now > s.end)) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'axBoss'; document.body.appendChild(el); }
+    if (!s.on) { el.innerHTML = s.result ? (s.result.beaten ? __tt`🏆 ${esc(s.data.name)} est battu ! Bravo ${names(s.result.won)}` : __tt`👹 ${esc(s.data.name)} a gagné…`) : ''; return; }
+    const left = boss.left && boss.left.id === s.id ? Math.min(boss.left.n, s.data.left) : s.data.left, pc = Math.max(0, 100 * left / s.data.hp);
+    el.innerHTML = now < s.start ? `👹 ${esc(s.data.name)} arrive…` : `👹 ${esc(s.data.name)}${s.data.world === worldId ? '' : __t(' · sur ') + esc(WORLDS[s.data.world] ? WORLDS[s.data.world].name : '?')}<div><i style="width:${pc}%"></i></div><small>${left} / ${s.data.hp} coups · ${K.mmss((s.end - now) / 1000)}</small>`;
+  }
+  PANELS.ax_boss = {title: () => __t('👹 Devenir un boss'), html: () => {
+    const s = show('boss', true); if (s) return stopBtn(s);
+    return __tt`<div class="item"><small>Tu deviens géant, avec une énorme barre de vie que tout le monde voit. Chaque coup d’un joueur compte pour 1. Tes attaques blessent les joueurs autour de toi.</small>${row(AX.in('name', __t('Nom du boss'), 'maxlength="30"', account ? __t('Le terrible ') + account : '') + AX.sel('hp', __t('Sa vie'), [['50', '50 coups'], ['100', '100 coups'], ['200', '200 coups'], ['500', '500 coups'], ['1000', '1 000 coups'], ['3000', '3 000 coups']], '200') + AX.sel('seconds', __t('Durée'), [['180', '3 minutes'], ['300', '5 minutes'], ['600', '10 minutes'], ['1200', '20 minutes']], '600'))}${row(btn('ax_boss', __t('➡️ Choisir la récompense'), '', 'green'))}</div>`;
+  }};
+  ACTS.ax_boss = () => { const body = {type: 'boss', name: String(AX.v.name || '').trim(), hp: +AX.v.hp, seconds: +AX.v.seconds, world: worldId}; giftTo(__t('👹 S’ils te battent'), __t('👹 Devenir le boss'), __t('Commencer sans récompense'), () => __t('<b>Chaque joueur qui t’a touché la reçoit.</b>'), p => { if (player.riding) setRiding(false); return start(Object.assign(body, p), __t('Boss')); }); };
+  AX.cmd('/devenirboss', __t('👹 Devenir un boss'), __t('Tu deviens un boss géant avec une énorme barre de vie, et les joueurs de ta session doivent te battre ensemble.'), () => { if (W.depart || isBasePlace(worldId) || String(worldId).startsWith('k2')) { K.bad(__t('Va d’abord sur une île où on peut se battre')); return; } AX.open('ax_boss'); AX.poll(); }, __t('Animer'));
+
+  /* =========================== 24 : tirage au sort =========================== */
+  PANELS.ax_draw = {title: () => __t('🎡 Tirage au sort'), html: () => { const s = show('tirage', true); return s ? stopBtn(s) : __tt`<div class="item"><small>Une roue tourne chez tous les joueurs, puis montre les gagnants. Les admins ne participent pas.</small>${row(nWin())}${row(btn('ax_draw', __t('➡️ Choisir le prix'), '', 'green'))}</div>`; }};
+  ACTS.ax_draw = () => { const winners = +AX.v.win; giftTo(__t('🎡 Le prix du tirage'), __t('🎡 Faire tourner la roue'), null, () => __tt`<b>${winners} gagnant${winners > 1 ? 's' : ''} parmi les joueurs connectés</b>`, p => start(Object.assign({type: 'tirage', winners}, p), __t('Tirage au sort'))); };
+  AX.cmd('/tirage', __t('🎡 Tirage au sort'), __t('Choisit un ou plusieurs gagnants au hasard parmi les joueurs connectés. Une roue tourne devant tout le monde.'), () => { AX.open('ax_draw'); AX.poll(); }, __t('Animer'));
+  const WC = ['#ff8a6b', '#ffd84a', '#7ee0a1', '#7cc7ff', '#b48cff', '#ff9ac0'];
+  function drawWheel(now) {
+    const s = show('tirage'); if (!s || !running || document.getElementById('axQuiz')) return card('axWheel', '');
+    const end = now >= s.end, el = card('axWheel', `<h3>${end ? '🏆 ' + names(s.data.won) : __t('🎡 Tirage au sort')}</h3><canvas width="440" height="440" style="width:min(220px,40vh)" aria-label="Roue"></canvas><br><small>${s.gift ? '🎁 ' + esc(prize(s.gift)) : ''}</small>`), c = el.querySelector('canvas'), g = c.getContext('2d');
+    const L = s.data.names.length ? s.data.names : ['?'], n = L.length, seg = 2 * Math.PI / n, target = L.indexOf(s.data.won[0]), u = clamp((now - s.start) / (s.end - s.start - 400), 0, 1), e = 1 - Math.pow(1 - u, 3), a = e * (12 * Math.PI) + e * (-Math.PI / 2 - (Math.max(0, target) + 0.5) * seg);
+    g.clearRect(0, 0, 440, 440); g.save(); g.translate(220, 228); g.rotate(a);
+    for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 200, i * seg, (i + 1) * seg); g.fillStyle = WC[i % 6 === 0 && i === n - 1 && n > 1 ? 1 : i % 6]; g.fill(); g.lineWidth = 4; g.strokeStyle = '#1d2340'; g.stroke(); g.save(); g.rotate((i + 0.5) * seg); g.fillStyle = '#1d2340'; g.font = __tt`800 ${Math.min(26, 12 + 90 / n)}px system-ui,sans-serif`; g.textAlign = 'right'; g.fillText(L[i], 188, 8); g.restore(); }
+    g.restore(); g.fillStyle = '#1d2340'; g.beginPath(); g.moveTo(196, 2); g.lineTo(244, 2); g.lineTo(220, 48); g.fill(); g.beginPath(); g.arc(220, 228, 22, 0, 7); g.fill();
+    return el;
+  }
+
+  /* =========================== 25 : compte à rebours géant, la fin au choix =========================== */
+  const END = {feux: __t('🎆 Feu d’artifice'), message: __t('💬 Message géant'), cadeau: __t('🎁 Cadeau pour tous'), musique: __t('🎵 Musique'), etoiles: __t('🌠 Pluie d’étoiles'), monstres: __t('👾 Vague de monstres'), boss: __t('👑 Un boss apparaît'), coffre: __t('🧰 Coffre au trésor'), nuit: __t('🌙 La nuit tombe'), voyage: __t('🌀 Voyage sur une île')};
+  const kinds = b => Object.keys(ENEMIES).filter(k => !!ENEMIES[k].boss === b && !ENEMIES[k].miniboss && ENEMIES[k].name && !ENEMIES[k].hidden).map(k => [k, ENEMIES[k].name]).sort((a, c) => a[1].localeCompare(c[1]));
+  AX.kinds = kinds;
+  PANELS.ax_count = {title: () => __t('⏳ Compte à rebours'), html: () => {
+    const s = show('rebours', true); if (s) return stopBtn(s); const e = AX.v.e || (AX.v.e = ['feux']), has = k => e.includes(k);
+    return `<div class="item">${row(AX.sel('seconds', __t('Combien de temps ?'), [['5', '5 secondes'], ['10', '10 secondes'], ['30', '30 secondes'], ['60', '1 minute'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 heure']], '10') + AX.in('text', __t('Ton message (pendant et à la fin)'), 'maxlength="160"'))}</div>`
+      + __tt`<div class="item"><b>Que se passe-t-il à la fin ?</b><small>Choisis une ou plusieurs choses.</small>${row(Object.entries(END).map(([k, l]) => `<button class="btn ${has(k) ? 'green' : 'alt'}" data-act="ax_end" data-k="${k}" aria-pressed="${has(k)}">${has(k) ? '☑' : '☐'} ${l}</button>`).join(''))}${row((has('monstres') || has('boss') ? AX.sel('monster', has('boss') ? __t('Quel boss ?') : __t('Quel monstre ?'), has('boss') ? kinds(true) : kinds(false)) : '') + (has('musique') ? AX.sel('music', __t('Quelle musique ?'), Object.keys(STYLES).map(k => [k, STYLES[k].name])) : '') + (has('voyage') ? AX.sel('to', __t('Quelle île ?'), AX.worlds()) : ''))}</div>` + row(btn('ax_count', has('cadeau') ? __t('➡️ Choisir le cadeau') : __t('⏳ Lancer'), '', 'green'));
+  }};
+  ACTS.ax_end = b => { const e = AX.v.e, k = b.dataset.k, i = e.indexOf(k); if (i >= 0) e.splice(i, 1); else { e.push(k); if (k === 'boss' && e.includes('monstres')) e.splice(e.indexOf('monstres'), 1); if (k === 'monstres' && e.includes('boss')) e.splice(e.indexOf('boss'), 1); delete AX.v.monster; } renderPanel(); };
+  ACTS.ax_count = () => {
+    const v = AX.v, has = k => v.e.includes(k), body = {type: 'rebours', seconds: +v.seconds, endings: v.e.slice(), text: String(v.text || '').trim(), monster: has('monstres') || has('boss') ? v.monster : '', music: has('musique') ? v.music : '', to: has('voyage') ? v.to : ''};
+    if (has('message') && !body.text) { K.bad(__t('Écris ton message')); return; }
+    if (has('cadeau')) giftTo(__t('⏳ Le cadeau de la fin'), __t('⏳ Lancer'), null, () => __t('<b>Tous les joueurs connectés de ta session le reçoivent.</b>'), p => start(Object.assign(body, p), __t('Compte à rebours'))); else start(body, __t('Compte à rebours'));
+  };
+  AX.cmd('/rebours', __t('⏳ Compte à rebours géant'), __t('Un grand 3, 2, 1 chez tout le monde. Tu choisis ce qui se passe à la fin : feu d’artifice, message, cadeau, musique, monstres, boss, coffre, nuit, voyage…'), () => { AX.open('ax_count'); AX.poll(); }, __t('Animer'));
+  const ends = {}, fx = {msg: null, music: null, night: 0, fw: 0, fwN: 0};
+  const music0 = musicFor; musicFor = function () { if (fx.music && fx.music.until > performance.now() && STYLES[fx.music.k]) return fx.music.k; return music0(); };
+  const night0 = AX.night; AX.night = () => fx.night > performance.now() || night0();
+  function finale(s) {
+    const d = s.data, has = k => d.endings.includes(k), t = performance.now(), wild = W && !W.interior && !voyage && !isBasePlace(worldId) && !String(worldId).startsWith('k2'); sfx('level', 0.4);
+    if (has('feux')) { fx.fwN = 16; fx.fw = 0; } if (has('message') || d.text) fx.msg = {t: d.text, until: t + 7000};
+    if (has('musique')) fx.music = {k: d.music, until: t + 60000}; if (has('nuit')) fx.night = t + 300000; if (has('etoiles') && window.m121) window.m121.startShower(true);
+    if (has('cadeau')) toast(__t('🎁 Un cadeau pour tout le monde arrive !'), '#ffd84a');
+    if (has('voyage') && WORLDS[d.to] && !mgOpen && worldId !== d.to) { travel(d.to, 'center', '🌀 ' + WORLDS[d.to].name, null, 'portal'); return; }
+    if (!wild || mgOpen) return; const f = freeSpot(Math.random, 4, 12, [{x: 0, z: 0, r: 0}]);
+    const near = k => { const a = k * 1.05 + 0.6, x = player.pos.x + Math.cos(a) * 8, z = player.pos.z + Math.sin(a) * 8; return Math.hypot(x, z) < edgeAt(x, z) - 3 ? {x, z} : f; };
+    if (has('monstres') && ENEMIES[d.monster]) for (let i = 0; i < 6; i++) { const p = near(i); applySpawn({world: worldId, what: 'm:' + d.monster, n: 1, x: p.x, z: p.z, seed: s.id * 10 + i + 1, at: srvNow()}, i ? undefined : s.by); }
+    if (has('boss') && ENEMIES[d.monster]) { const p = near(0); applySpawn({world: worldId, what: 'm:' + d.monster, n: 1, x: p.x, z: p.z, seed: s.id * 10 + 1, at: srvNow()}, s.by); }
+    if (has('coffre')) { const p = near(1); applySpawn({world: worldId, what: 'coffre', n: 1, x: p.x, z: p.z, seed: s.id * 10 + 7, at: srvNow()}, s.by); }
+  }
+  function drawCount(now) {
+    const s = show('rebours'), t = performance.now(); let el = document.getElementById('axCount'), big = '', small = '';
+    if (s && s.on && running && now < s.end) { ends[s.id] = 1; const l = Math.ceil((s.end - now) / 1000); if (l <= 10) big = String(l); else K.hud('axRb', `⏳ ${s.data.text ? esc(s.data.text) + ' · ' : ''}${K.mmss(l)}`, '#ffd84a'); small = l <= 10 ? s.data.text : ''; }
+    if (!s || !s.on || now >= s.end || s.end - now <= 10000) K.hud('axRb', '');
+    if (s && now >= s.end && ends[s.id] === 1 && (s.on || !s.result || s.end - s.start > 0)) { ends[s.id] = 2; if (running) finale(s); }
+    if (fx.msg && fx.msg.until > t && !big) small = fx.msg.t || '';
+    if (!big && !small) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'axCount'; el.innerHTML = '<b></b><span></span>'; document.body.appendChild(el); }
+    const b1 = el.firstChild, s1 = el.lastChild; if (b1.textContent !== big) { b1.textContent = big; b1.className = ''; void b1.offsetWidth; b1.className = 'pop'; if (big) sfx('select', 0.35); }
+    if (s1.textContent !== small) s1.textContent = small; s1.style.fontSize = big ? '' : 'min(9vw,56px)';
+  }
+
+  /* =========================== 28 : faire parler =========================== */
+  const say = {list: []};
+  AX.sayBubble = (obj, y, text, secs) => {
+    const old = say.list.find(b => b.obj === obj); if (old) { old.t = 0; clean(); }
+    const l = addLabel(obj, y, `<div style="background:#fff;color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:5px 12px;width:max-content;max-width:240px;white-space:normal;font-size:14px;text-shadow:none">${esc(text)}</div>`, ''); say.list.push({l, obj, t: performance.now() + (secs || 7) * 1000});
+  };
+  const clean = () => { for (let i = say.list.length - 1; i >= 0; i--) { const b = say.list[i]; if (b.t > performance.now()) continue; const j = labels.indexOf(b.l); if (j >= 0) labels.splice(j, 1); b.l.el.remove(); say.list.splice(i, 1); } };
+  const talkers = (x, z, r) => {
+    const L = []; for (const e of enemies) if (!e.dead && e.g.visible) L.push({obj: e.g, name: e.def.name, y: (e.def.h || 2) + 1.6, d: Math.hypot(e.pos.x - x, e.pos.z - z)});
+    worldGroup.children.forEach(o => { if (o.userData.npcName) L.push({obj: o, name: o.userData.npcName, y: 4.6, d: Math.hypot(o.position.x - x, o.position.z - z)}); });
+    return L.filter(o => o.d < r).sort((a, b) => a.d - b.d);
+  };
+  const speak = (c, quiet) => { if (c.world !== worldId || voyage) return; const L = talkers(c.x, c.z, 25), o = L.find(q => q.name === c.name) || L[0]; if (o) AX.sayBubble(o.obj, o.y, c.text); log(`${c.name} : ${c.text}`, '#fff3b0'); if (!quiet) sfx('select', 0.15); };
+  AX.remote.speak = c => speak(c);
+  PANELS.ax_talk = {title: () => __t('🗣️ Faire parler'), html: () => {
+    const L = AX.v.L || (AX.v.L = talkers(player.pos.x, player.pos.z, 25).slice(0, 12).map(o => ({name: o.name, x: o.obj.position.x, z: o.obj.position.z, d: o.d}))); if (!L.length) return item(__t('Personne près de toi'), __t('Approche-toi d’un personnage ou d’un monstre, puis recommence.'));
+    return `<div class="item">${row(AX.sel('who', __t('Qui parle ?'), L.map((o, i) => [String(i), __tt`${o.name} (à ${Math.round(o.d)} pas)`])) + AX.in('text', __t('Ce qu’il dit'), 'maxlength="160"'))}${row(btn('ax_talk', __t('🗣️ Parler'), '', 'green'))}</div>`;
+  }};
+  const doTalk = async (o, text) => { const c = {world: worldId, x: +o.x.toFixed(1), z: +o.z.toFixed(1), name: o.name.slice(0, 40), text: text.slice(0, 160)}; if (await post('/fairedire', c)) { speak(c, true); return true; } return false; };
+  ACTS.ax_talk = async () => { const o = AX.v.L[+AX.v.who], t = String(AX.v.text || '').trim(); if (!t) { K.bad(__t('Écris une phrase')); return; } if (await doTalk(o, t)) { AX.v.text = ''; closePanel(); } };
+  AX.cmd('/fairedire', __t('🗣️ Faire parler un personnage'), __t('Le personnage ou le monstre près de toi dit ta phrase dans une bulle que tous les joueurs voient. Exemple : /fairedire Attention au dragon !'), r => { if (!r) { AX.open('ax_talk'); return; } const o = talkers(player.pos.x, player.pos.z, 25)[0]; if (!o) { K.bad(__t('Personne près de toi')); return; } doTalk({name: o.name, x: o.obj.position.x, z: o.obj.position.z}, r); }, __t('Animer'));
+
+  /* =========================== tout dessiner =========================== */
+  function draw() { const now = srvNow(); drawQuiz(now); drawWheel(now); drawCall(); hudChest(now); drawBoss(now); drawCount(now); clean(); }
+  let dT = 0, pT = 0;
+  HOOK.tick.push(dt => {
+    tickBoss(dt); if (fx.fwN > 0 && window.fwLaunch && W && !W.interior) { fx.fw -= dt; if (fx.fw <= 0) { fx.fw = 0.45; fx.fwN--; const a = Math.random() * 6.28, d = 8 + Math.random() * 14; window.fwLaunch(player.pos.x + Math.cos(a) * d, player.pos.z + Math.sin(a) * d, Math.floor(Math.random() * 1e6)); } }
+    dT -= dt; if (dT > 0) return; dT = show('tirage', true) ? 0.03 : 0.2; placeChest(); draw();
+    /* quand une animation vient de finir, on demande vite le résultat */
+    pT -= dT; if (pT <= 0 && shows().some(s => s.on && srvNow() > s.end)) { pT = 2; AX.poll(); }
+    if (pT <= 0 && show('boss', true)) { pT = 3; AX.poll(); }
+  });
+  setInterval(() => { if (mgOpen || panelOpen) draw(); }, 500);
+  AX.on.push(() => { if (panelOpen && /^ax_(quiz|chest|boss|draw|count)$/.test(panelOpen) && !document.activeElement.matches('#panelBody input, #panelBody select')) renderPanel(); });
+})();
+
+</script>
+<script id="mod-z160-admin-construire">
+/* ===== Commandes admin (3/4) : construire sur les îles (décors, personnages et monstres créés par un admin, avec une ou plusieurs fonctions) ===== */
+(() => {
+  'use strict';
+  const K = K2, {item, btn, row} = K;
+  const post = AX.post;
+  const COLS = [['', __t('Couleur normale')], ['16777215', __t('⚪ Blanc')], ['2235956', __t('⚫ Noir')], ['9079446', __t('🩶 Gris')], ['14693933', __t('🔴 Rouge')], ['16747069', __t('🟠 Orange')], ['16763187', __t('🟡 Jaune')], ['6274890', __t('🟢 Vert')], ['2063949', __t('🌲 Vert foncé')], ['6287615', __t('🩵 Bleu clair')], ['3837439', __t('🔵 Bleu')], ['11832575', __t('🟣 Violet')], ['16751296', __t('🩷 Rose')], ['9132587', __t('🟤 Marron')], ['16766026', __t('✨ Doré')]];
+  const HAIR = COLS.slice(1), SKIN = [['16111003', __t('Claire')], ['14725248', __t('Mate')], ['10183744', __t('Brune')], ['6965804', __t('Foncée')], ['10279813', __t('🟢 Verte')], ['10275066', __t('🔵 Bleue')], ['12228863', __t('🟣 Violette')]];
+  const num = v => (v === '' || v === undefined || v === null ? undefined : +v);
+  const wild = () => { if (isBasePlace(worldId) || String(worldId).startsWith('k2') || !W || W.interior) { K.bad(__t('Pas dans une maison ou un jeu : va sur une île')); return false; } return true; };
+
+  /* =========================== les fonctions (30 et 31) =========================== */
+  const games = () => { const bad = /^\/(touches|feux)$/; return Object.keys(ACT_INFO).filter(c => ACT_INFO[c][0] === 'jeux' && CMDS[c] && !bad.test(c)).map(c => [c, ACT_INFO[c][1]]).sort((a, b) => a[1].replace(/^\S+\s/, '').localeCompare(b[1].replace(/^\S+\s/, ''))); };
+  const secs = l => l.map(n => [String(n), n < 60 ? `${n} secondes` : `${n / 60} minute${n > 60 ? 's' : ''}`]);
+  const FN = {
+    parler: [__t('💬 Dire ses phrases'), null],
+    jeu: [__t('🎮 Ouvrir un mini-jeu'), games],
+    geler: [__t('🧊 Geler le joueur'), () => secs([3, 5, 10, 20, 30])],
+    soigner: [__t('❤️ Soigner le joueur'), null],
+    blesser: [__t('💥 Blesser le joueur'), () => [['10', __t('Un peu')], ['25', __t('Moyen')], ['50', __t('Beaucoup')]]],
+    cadeau: [__t('🎁 Donner un cadeau (1 fois par jour)'), () => [['or:500', '500 $'], ['or:5000', '5 000 $'], ['or:50000', '50 000 $'], ['potion:3', __t('3 potions de soin')], ['mpotion:3', __t('3 potions de mana')], ['bois:20', __t('20 bois')], ['pierre:20', '20 pierres'], ['egg:1', __t('Un œuf')]]],
+    voyage: [__t('🌀 Envoyer sur une île'), () => AX.worlds()],
+    effet: [__t('✨ Changer le joueur (1 minute)'), () => [['geant', __t('🦒 Il devient géant')], ['mini', __t('🐜 Il devient minuscule')], ['saut', __t('🦘 Il saute très haut')], ['danse', __t('💃 Il se met à danser')]]],
+    vitesse: [__t('💨 Changer sa vitesse (30 secondes)'), () => [[1.6, __t('Plus rapide')], [2.2, __t('Très rapide')], [0.5, __t('Plus lent')]]],
+    suivre: [__t('🐾 Suivre le joueur (1 minute)'), null],
+    pousser: [__t('🌬️ Pousser le joueur au loin'), null]
+  };
+  AX.FN = FN;
+  const fx = {speed: 1, speedT: 0, jumpT: 0, size: 1, sizeT: 0};
+  AX.fx = fx;
+  HOOK.speed.push(() => (fx.speedT > 0 ? fx.speed : 1));
+  let jy = 0;
+  HOOK.tick.push(dt => {
+    fx.speedT -= dt; fx.jumpT -= dt; fx.sizeT -= dt;
+    if (fx.jumpT > 0 && player.vy > 0 && jy <= 0 && !player.soar && !player.swim) player.vy *= 1.7; jy = player.vy || 0;
+    const want = fx.sizeT > 0 ? fx.size : 1; if (P && P.g && Math.abs((P.g.userData.axS || 1) - want) > 0.01) { const s = lerp(P.g.userData.axS || 1, want, Math.min(1, dt * 5)); P.g.userData.axS = Math.abs(s - want) < 0.03 ? want : s; P.g.scale.setScalar(P.g.userData.axS); }
+  });
+  /* o : {id, by, name, pos, say(text), follow(secs)} */
+  AX.runFns = (o, data) => {
+    const F = data.fns || [], fns = F.length ? F : data.lines && data.lines.length ? [{k: 'parler'}] : [];
+    let wait = 0; const L = data.lines || [];
+    fns.forEach(f => {
+      const v = String(f.v || '');
+      if (f.k === 'parler' && L.length) { o.n = ((o.n === undefined ? -1 : o.n) + 1) % L.length; o.say(L[o.n]); wait = 1200; }
+      else if (f.k === 'soigner') { S.hp = maxHp(); S.mana = maxMana(); dmgNum(player.pos, '❤️', '#7ee0a1', 3); sfx('level', 0.3); }
+      else if (f.k === 'blesser') { if (W && W.depart) dmgNum(player.pos, '💥', '#ff9a8b', 3); else hurtPlayer(maxHp() * Math.min(50, +v || 10) / 100, {pos: o.pos}); }
+      else if (f.k === 'geler') { const until = srvNow() + 1000 * Math.min(30, +v || 5); if (!godOn()) window.adm124remote({k: 'freeze', until, reason: null, by: o.name}); }
+      else if (f.k === 'vitesse') { fx.speed = clamp(+v || 1.6, 0.4, 2.5); fx.speedT = 30; dmgNum(player.pos, fx.speed > 1 ? '💨' : '🐌', '#9fdcff', 3); }
+      else if (f.k === 'pousser') { const a = Math.atan2(player.pos.x - o.pos.x, player.pos.z - o.pos.z); player.kbv = new THREE.Vector3(Math.sin(a) * 26, 0, Math.cos(a) * 26); player.vy = 9; puff(player.pos.x, player.pos.z, 0xffffff); }
+      else if (f.k === 'effet') { if (v === 'danse') { if (!player.riding) startEmote('dance'); } else if (v === 'saut') { fx.jumpT = 60; toast(__t('🦘 Pendant 1 minute, tu sautes très haut'), '#7ee0a1'); } else { fx.size = v === 'mini' ? 0.4 : 2; fx.sizeT = 60; sfx('level', 0.3); } }
+      else if (f.k === 'suivre') { if (o.follow) o.follow(60); }
+      else if (f.k === 'cadeau') {
+        if (!K.daily('ax' + o.id, 1)) { toast(__tt`${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
+        const [k, q] = v.split(':'), n = Math.max(1, +q || 1); if (k === 'or') S.gold += n; else if (k === 'bois' || k === 'pierre') mkGive('res', k, 1, Math.min(50, n)); else if (k === 'egg') mkGive('egg', 'origine', 1, 1); else mkGive(k, k, 1, Math.min(10, n));
+        toast(__tt`🎁 ${o.name} te donne : ${k === 'or' ? fmt(n) + ' $' : k === 'egg' ? __t('un œuf') : `${n} × ${k === 'bois' || k === 'pierre' ? k : k === 'potion' ? __t('potion de soin') : __t('potion de mana')}`}`, '#ffd84a'); sfx('chest', 0.3); K.save();
+      } else if (f.k === 'jeu' && /^\/[a-z0-9_-]+$/.test(v) && ACT_INFO[v]) setTimeout(() => { if (!mgOpen && !voyage && !panelOpen) runCommand(v); }, wait + 100);
+      else if (f.k === 'voyage' && WORLDS[v]) setTimeout(() => { if (!mgOpen && !voyage) travel(v, 'center', '🌀 ' + WORLDS[v].name, null, 'portal'); }, wait + 100);
+    });
+  };
+  const fnsHtml = () => {
+    const f = AX.v.f || (AX.v.f = {parler: ''}), n = Object.keys(f).length;
+    return __tt`<div class="item"><b>⚙️ Ce qu’il fait (${n} sur 6)</b><small>Choisis une ou plusieurs fonctions : elles marchent toutes ensemble.</small>${Object.entries(FN).map(([k, [l, opts]]) => { const on = f[k] !== undefined; let h = `<button class="btn ${on ? 'green' : 'alt'}" data-act="ax_fn" data-k="${k}" aria-pressed="${on}">${on ? '☑' : '☐'} ${l}</button>`; if (on && opts) { const L = opts(); if (!f[k]) f[k] = String(L[0][0]); h += `<select aria-label="${l}" onchange="AX.v.f['${k}'] = this.value" style="flex:1;min-width:140px;min-height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit">${L.map(([a, b]) => `<option value="${esc(String(a))}"${String(a) === f[k] ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`; } return row(h); }).join('')}</div>`;
+  };
+  ACTS.ax_fn = b => { const f = AX.v.f, k = b.dataset.k; if (f[k] !== undefined) delete f[k]; else if (Object.keys(f).length >= 6) { K.bad(__t('6 fonctions au plus')); return; } else f[k] = ''; renderPanel(); };
+  const fnsOf = () => Object.entries(AX.v.f || {}).map(([k, v]) => (v ? {k, v} : {k}));
+  const linesHtml = () => __tt`<div class="item"><b>💬 Ses phrases</b>${row([0, 1, 2, 3].map(i => AX.in('l' + i, `Phrase ${i + 1}`, 'maxlength="160"')).join(''))}</div>`;
+  const linesOf = () => [0, 1, 2, 3].map(i => String(AX.v['l' + i] || '').trim()).filter(Boolean);
+
+  /* =========================== fabriquer ce qui est posé =========================== */
+  const paint = (c, d) => (c === undefined || c === null || c === '' ? d : +c);
+  const DEC = {
+    arbre: [__t('🌳 Arbre'), (g, c) => { const t = CYL(0.28, 0.38, 1.6, 0x8b5a2b, 7); t.position.y = 0.8; g.add(t); [[0, 2.5, 0, 1.3], [0.7, 2.1, 0.3, 0.8], [-0.6, 2.2, -0.3, 0.85]].forEach(([x, y, z, r]) => { const f = mesh(new THREE.IcosahedronGeometry(r, 1), paint(c, 0x4caf50)); f.position.set(x, y, z); g.add(f); }); return 0.6; }],
+    sapin: [__t('🌲 Sapin'), (g, c) => { const t = CYL(0.25, 0.34, 1.2, 0x7a4a26, 7); t.position.y = 0.6; g.add(t); for (let i = 0; i < 3; i++) { const k = mesh(new THREE.ConeGeometry(1.5 - i * 0.36, 1.5, 9), paint(c, 0x2f7d3f)); k.position.y = 1.7 + i * 0.85; g.add(k); } return 0.6; }],
+    banc: [__t('🪑 Banc'), (g, c) => { const col = paint(c, 0xa8703a); [0, 0.32].forEach(z => { const p = B(2.2, 0.12, 0.28, col); p.position.set(0, 0.62, z - 0.12); g.add(p); }); [0.95, 1.25].forEach(y => { const p = B(2.2, 0.22, 0.1, col); p.position.set(0, y, -0.36); g.add(p); }); [-0.9, 0.9].forEach(x => { const p = B(0.14, 0.62, 0.6, 0x3d4252); p.position.set(x, 0.31, 0); g.add(p); const q = B(0.12, 0.85, 0.12, 0x3d4252); q.position.set(x, 0.95, -0.42); g.add(q); }); return 0.9; }],
+    lampe: [__t('💡 Lampadaire'), (g, c) => { const col = paint(c, 0xffe27a), p = CYL(0.09, 0.14, 3.4, 0x3d4252, 8); p.position.y = 1.7; g.add(p); const b = CYL(0.3, 0.36, 0.3, 0x3d4252, 8); b.position.y = 0.15; g.add(b); const l = SPH(0.34, col, {basic: true}, 12, 10); l.position.y = 3.6; g.add(l); const h = CYL(0.1, 0.42, 0.24, 0x3d4252, 8); h.position.y = 3.98; g.add(h); const s = glowSprite(col, 4.6); s.position.y = 3.6; g.add(s); animated.push(() => { s.material.opacity = 0.25 + nightAmount * 0.65; }); return 0.35; }],
+    statue: [__t('🗿 Statue'), (g, c) => { const col = paint(c, 0xb9bcc9), b = B(1.7, 0.6, 1.7, 0x8a8f9f); b.position.y = 0.3; g.add(b); const h = makeHumanoid({skin: col, shirt: col, pants: col, hair: col, eyes: 0x6d7080}); h.g.position.y = 0.6; h.g.userData.isHuman = false; h.armR.rotation.x = -2.7; h.g.scale.setScalar(1.05); g.add(h.g); const sw = B(0.12, 1.3, 0.12, col); sw.position.y = -0.7; h.hand.add(sw); return 1; }],
+    panneau: [__t('🪧 Panneau avec ton texte'), (g, c, d) => { const p = CYL(0.1, 0.12, 1.7, 0x7a4a26, 7); p.position.y = 0.85; g.add(p); const b = B(2.4, 1.2, 0.14, paint(c, 0xb07a3e)); b.position.y = 1.9; g.add(b); const m = K.canvasMesh(2.2, 1.02, 440, 204), x = m.g; x.fillStyle = '#f6e7c2'; x.fillRect(0, 0, 440, 204); x.fillStyle = '#3a2412'; x.textAlign = 'center'; const words = String(d.text || d.name || '…').split(/\s+/); let size = 46, L; for (; size > 18; size -= 4) { x.font = __tt`800 ${size}px system-ui,sans-serif`; L = ['']; words.forEach(w => { const t = (L[L.length - 1] + ' ' + w).trim(); if (x.measureText(t).width > 410 && L[L.length - 1]) L.push(w); else L[L.length - 1] = t; }); if (L.length * size * 1.15 < 190 && L.every(t => x.measureText(t).width < 420)) break; } L.forEach((t, i) => x.fillText(t, 220, 102 + (i - (L.length - 1) / 2) * size * 1.15 + size * 0.34)); m.tex.needsUpdate = true; m.mesh.position.set(0, 1.9, 0.08); g.add(m.mesh); return 0.5; }],
+    fontaine: [__t('⛲ Fontaine'), (g, c) => { const col = paint(c, 0xc9ccd6), a = CYL(1.8, 1.9, 0.6, col, 18); a.position.y = 0.3; g.add(a); const w = CYL(1.6, 1.6, 0.06, 0x5fc8e6, 18, {transparent: true, opacity: 0.85}); w.position.y = 0.61; g.add(w); const p = CYL(0.22, 0.32, 1.5, col, 10); p.position.y = 1.2; g.add(p); const u = CYL(0.8, 0.35, 0.3, col, 14); u.position.y = 1.9; g.add(u); const dr = []; for (let i = 0; i < 10; i++) { const q = SPH(0.09, 0x9fe6ff, {basic: true}, 6, 5); g.add(q); dr.push(q); } animated.push(t => dr.forEach((q, i) => { const k = (t * 0.8 + i / 10) % 1, an = i * 0.63 * 3; q.position.set(Math.cos(an) * k * 1.3, 2.1 + 1.6 * k - 3.1 * k * k, Math.sin(an) * k * 1.3); })); return 1.9; }],
+    fleurs: [__t('🌷 Massif de fleurs'), (g, c) => { const C = c ? [+c] : [0xff7aa8, 0xffd84a, 0xffffff, 0xb48cff, 0xff8a3d]; for (let i = 0; i < 16; i++) { const a = i * 2.4, d = 0.28 * Math.sqrt(i), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.4 + (i % 4) * 0.1; const s = CYL(0.03, 0.03, h, 0x3f9a45, 5); s.position.set(x, h / 2, z); g.add(s); const f = mesh(new THREE.DodecahedronGeometry(0.15, 0), C[i % C.length]); f.position.set(x, h, z); g.add(f); } return 0; }],
+    feu: [__t('🔥 Feu de camp'), (g, c) => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, r = mesh(new THREE.DodecahedronGeometry(0.2, 0), 0x8a8f9f); r.position.set(Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75); g.add(r); } for (let i = 0; i < 4; i++) { const l = CYL(0.09, 0.09, 1.1, 0x6b4a2e, 6); l.rotation.set(1.25, i * 0.8, 0); l.position.y = 0.22; g.add(l); } const F = [0xff7a1a, paint(c, 0xffb03a), 0xffe27a].map((k, i) => { const f = mesh(new THREE.ConeGeometry(0.42 - i * 0.12, 1.1 - i * 0.25, 7), k, {basic: true}); f.position.y = 0.6 - i * 0.05; f.castShadow = false; g.add(f); return f; }); const s = glowSprite(0xff9a4a, 3.4); s.position.y = 0.7; g.add(s); animated.push(t => { F.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * (9 + i * 3)) * 0.18; f.rotation.y = t * (1 + i); }); s.material.opacity = 0.5 + Math.sin(t * 11) * 0.12; }); return 0.8; }],
+    barriere: [__t('🚧 Barrière'), (g, c) => { const col = paint(c, 0xa8703a); [-1.2, 0, 1.2].forEach(x => { const p = B(0.18, 1.1, 0.18, col); p.position.set(x, 0.55, 0); g.add(p); }); [0.45, 0.85].forEach(y => { const p = B(2.8, 0.14, 0.1, col); p.position.set(0, y, 0.08); g.add(p); }); return 0.9; }],
+    rocher: [__t('🪨 Rocher'), (g, c) => { [[0, 0.5, 0, 1], [0.9, 0.3, 0.3, 0.55], [-0.7, 0.25, 0.5, 0.45]].forEach(([x, y, z, r], i) => { const m = mesh(new THREE.DodecahedronGeometry(r, 0), paint(c, 0x9aa0ad)); m.position.set(x, y, z); m.rotation.set(i, i * 2, 0); g.add(m); }); return 1.1; }],
+    tente: [__t('⛺ Tente'), (g, c) => { const col = paint(c, 0xe2574c), m = mesh(new THREE.CylinderGeometry(0.01, 2, 2.2, 4, 1), col); m.rotation.y = Math.PI / 4; m.position.y = 1.1; g.add(m); const o = mesh(new THREE.CylinderGeometry(0.01, 0.75, 1.5, 3, 1), 0x2a2030); o.position.set(0, 0.72, 0.86); o.scale.z = 0.35; g.add(o); return 1.5; }],
+    arche: [__t('🎈 Arche de ballons'), (g, c) => { const C = c ? [+c, 0xffffff] : [0xff5f6d, 0xffc933, 0x5fc8e6, 0xb48cff, 0x7ee0a1]; for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI, b = SPH(0.36, C[i % C.length], undefined, 10, 8); b.position.set(Math.cos(a) * 2.3, Math.sin(a) * 3.2 + 0.3, (i % 2) * 0.16); b.scale.y = 1.15; g.add(b); } return 0; }],
+    bonhomme: [__t('⛄ Bonhomme de neige'), (g, c) => { [[0.55, 0.75], [1.5, 0.52], [2.2, 0.36]].forEach(([y, r]) => { const s = SPH(r, 0xfafcff, undefined, 14, 10); s.position.y = y; g.add(s); }); const n = mesh(new THREE.ConeGeometry(0.08, 0.45, 6), 0xff8a3d); n.rotation.x = Math.PI / 2; n.position.set(0, 2.2, 0.5); g.add(n); [-0.12, 0.12].forEach(x => { const e = SPH(0.05, 0x1b1b2a); e.position.set(x, 2.32, 0.32); g.add(e); }); const h = CYL(0.27, 0.27, 0.4, paint(c, 0x2a2a3a), 12); h.position.y = 2.68; g.add(h); const br = CYL(0.45, 0.45, 0.06, paint(c, 0x2a2a3a), 12); br.position.y = 2.48; g.add(br); return 0.7; }]
+  };
+  const ON = {world: null, ids: new Map(), seq: 0}; /* id → {obj, remove()} */
+  const off = (arr, x) => { const i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); };
+  const speakTo = (obj, y, name) => text => { AX.sayBubble(obj, y, text, 6); log(`${name} : ${text}`, '#fff3b0'); };
+  const makeDecor = t => {
+    const d = t.data, k = DEC[d.type]; if (!k) return null; const g = new THREE.Group(), s = d.size || 1, a0 = animated.length, r = k[1](g, d.color === undefined ? '' : d.color, d); g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; g.scale.setScalar(s); worldGroup.add(g);
+    const an = animated.slice(a0), col = r ? {x: t.x, z: t.z, r: r * s} : null; if (col) colliders.push(col); let it = null;
+    if (d.type === 'banc') { it = {pos: new THREE.Vector3(t.x, 0, t.z), r: 2.4 * Math.max(1, s), label: __t('S’asseoir'), action: () => sitAt(t.x, t.z, t.rot || 0, 0.3 * s)}; interactables.push(it); }
+    return {remove() { worldGroup.remove(g); an.forEach(f => off(animated, f)); if (col) off(colliders, col); if (it) off(interactables, it); }};
+  };
+  const makePnj = t => {
+    const d = t.data, L = d.look || {}, h = makeHumanoid({skin: L.skin || 0xf5d59b, shirt: L.shirt || 0x3a8dff, pants: L.pants || 0x2e3561, hair: L.hair, hat: L.hat}), g = h.g, s = d.size || 1, name = d.name || __t('Personnage');
+    g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; g.scale.setScalar(s); g.userData.npcName = name; NPC_HUM.set(g, h); worldGroup.add(g);
+    const col = {x: t.x, z: t.z, r: 0.6 * s}; colliders.push(col); const lb = addLabel(g, 3.4, esc(name), 'npc'), o = {id: t.id, name, pos: g.position, say: speakTo(g, 4.8, name), until: 0, follow(n) { o.until = performance.now() + n * 1000; }}; let near = false, cd = 0;
+    const act = () => { cd = performance.now() + 3000; g.rotation.y = Math.atan2(player.pos.x - g.position.x, player.pos.z - g.position.z); AX.runFns(o, d); };
+    const it = {pos: g.position.clone().setY(0), r: 2.6 + s * 0.6, label: __tt`Parler à ${name}`, action: act}; interactables.push(it);
+    const an = tm => {
+      const dx = player.pos.x - g.position.x, dz = player.pos.z - g.position.z, dd = Math.hypot(dx, dz), run = o.until > performance.now(), hx = t.x - g.position.x, hz = t.z - g.position.z, back = !run && Math.hypot(hx, hz) > 0.3; let mv = 0;
+      if (run && dd > 2.6) { const st = Math.min(0.16, dd * 0.03); g.position.x += dx / dd * st; g.position.z += dz / dd * st; g.rotation.y = Math.atan2(dx, dz); mv = 1; } else if (back) { const q = Math.hypot(hx, hz), st = Math.min(q, 0.07); g.position.x += hx / q * st; g.position.z += hz / q * st; g.rotation.y = Math.atan2(hx, hz); mv = 1; } else if (dd < 4) g.rotation.y = Math.atan2(dx, dz);
+      if (mv) { g.position.y = groundAt(g.position.x, g.position.z); it.pos.set(g.position.x, 0, g.position.z); col.x = g.position.x; col.z = g.position.z; col.r = run ? 0 : 0.6 * s; } walkAnim(h, tm, mv); if (!mv) h.armL.rotation.z = Math.sin(tm * 2 + t.z) * 0.08;
+      const n = dd < 3.5; if (d.when === 'approche' && n && !near && performance.now() > cd + 5000 && !mgOpen && !panelOpen) act(); near = n;
+    };
+    animated.push(an);
+    return {remove() { worldGroup.remove(g); off(colliders, col); off(interactables, it); off(labels, lb); lb.el.remove(); off(animated, an); }};
+  };
+  const makeMon = t => {
+    const d = t.data, b = ENEMIES[d.base]; if (!b || !W) return null; const key = 'ax_monstre', s = clamp(d.size || 1, 0.3, 6), def = Object.assign({}, b, {baseDef: b.baseDef || b, name: d.name || b.name, size: b.size * s, h: (b.h || 2) * s, speed: b.speed * (d.speed || 1), boss: false, miniboss: false, ax: 1}, d.color !== undefined && d.color !== null ? {color: d.color} : {}, d.color2 !== undefined && d.color2 !== null ? {accent: d.color2} : {});
+    let e; ENEMIES[key] = def; try { spawnEnemy(key, false, Math.random); e = enemies[enemies.length - 1]; } finally { delete ENEMIES[key]; }
+    e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow: null}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); power(e); updateEnemyLabel(e);
+    return {e, remove() { const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); worldGroup.remove(e.g); if (e.label) { off(labels, e.label); e.label.el.remove(); } }};
+  };
+  function power(e) { const d = e.ax.data; if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
+  const re0 = resetEnemy; resetEnemy = function (e) { re0(e); if (e.ax) power(e); };
+
+  /* les monstres créés : calmes, fonctions, butin, retour au même endroit */
+  HOOK.enemyTick.push(e => { if (!e.ax) return; if (e.ax.data.calm) e.aggro = false; const d = e.ax.data; if (d.when !== 'approche' || !d.fns || !d.fns.length) return; const q = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z), n = q < 5; if (n && !e.axNear && (e.axCd || 0) < performance.now() && !mgOpen && !panelOpen) { e.axCd = performance.now() + 20000; AX.runFns(e.axFn, d); } e.axNear = n; });
+  HOOK.hurt.push((dmg, src) => { if (src && src.ax && (src.ax.data.when || 'toucher') === 'toucher' && (src.axCd || 0) < performance.now()) { src.axCd = performance.now() + 8000; setTimeout(() => { if (S.hp > 0) AX.runFns(src.axFn, src.ax.data); }, 50); } return 1; });
+  HOOK.kill.push(e => {
+    if (!e.ax) return; const d = e.ax.data; if (d.gold) { S.gold += d.gold; dmgNum(e.pos, `+${fmt(d.gold)} $`, '#ffd84a', 3.4); }
+    if (d.item && Math.random() * 100 < d.item.pct) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); toast(__tt`🎁 ${e.def.name} a laissé : ${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`, '#ffd84a'); sfx('item', 0.2); }
+    if (d.when === 'mort') setTimeout(() => AX.runFns(e.axFn, d), 700);
+  });
+  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { e.axBack = 45; e.respawn = 1e9; } if (e.axBack > 0 && !(e.deathT > 0)) { e.axBack -= dt; if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
+
+  /* lire et dessiner ce qui est posé sur cette île */
+  let sig = null, list = [], loading = false;
+  const load = async () => {
+    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') || W.interior || loading) return; loading = true;
+    const w = worldId, g = worldGroup; let r; try { r = await api('GET', `/monde/${encodeURIComponent(w)}/choses`); } catch (e) { r = null; } loading = false;
+    if (worldGroup !== g || w !== worldId) { sig = null; return; } if (!r || !r.ok) { sig = null; return; }
+    if (ON.world !== g) { ON.world = g; ON.ids.clear(); } list = r.data.things; const keep = new Set(list.map(t => t.id));
+    ON.ids.forEach((o, id) => { if (!keep.has(id)) { if (o) o.remove(); ON.ids.delete(id); } });
+    for (const t of list) if (!ON.ids.has(t.id)) { let o = null; try { o = t.kind === 'decor' ? makeDecor(t) : t.kind === 'pnj' ? makePnj(t) : makeMon(t); } catch (e) { console.warn('ax chose', e); } ON.ids.set(t.id, o); }
+    K.refresh('ax_build'); K.refresh('ax_npcs'); K.refresh('ax_mons');
+  };
+  AX.things = () => list; AX.reload = load;
+  const check = st => { const s = `${st.things}|${worldId}`; if (s === sig && ON.world === worldGroup) return; if (String(st.things).startsWith('0') && !ON.ids.size) { sig = s; list = []; ON.world = worldGroup; return; } sig = s; load(); };
+  AX.on.push(check); HOOK.world.push(() => { sig = null; setTimeout(() => { if (AX.st) check(AX.st); }, 900); }); HOOK.tick.push(() => { if (AX.st && !voyage && sig === null && !loading && time % 3 < 0.05) check(AX.st); });
+
+  /* =========================== les trois fenêtres =========================== */
+  const put = async (kind, data, label) => {
+    const v = AX.v, at = v.id ? {x: v.px, z: v.pz} : spawnFront(4), rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
+    const body = {world: worldId, kind, x: +(+at.x).toFixed(2), z: +(+at.z).toFixed(2), rot: +rot.toFixed(2), data}; const d = await post('/choses' + (v.id ? '/' + v.id : ''), body); if (!d) return false;
+    if (!v.id) AX.did(label, async () => { const r = await post(`/choses/${d.id}/enlever`, {}); AX.poll(); return r; });
+    K.ok(v.id ? __t('✅ Changé pour tout le monde') : __tt`${label} : tout le monde le voit`); await AX.poll(); sfx('item', 0.3); return true;
+  };
+  const near = kind => list.filter(t => t.kind === kind).map(t => [t, Math.hypot(t.x - player.pos.x, t.z - player.pos.z)]).sort((a, b) => a[1] - b[1]);
+  const mineHtml = (kind, nameOf) => { const L = near(kind); return __tt`<div class="item"><b>Déjà sur cette île : ${L.length}</b>${L.slice(0, 20).map(([t, d]) => row(__tt`<small style="flex:1;min-width:120px">${esc(nameOf(t.data))} · à ${Math.round(d)} pas · ${esc(t.by)}</small>` + (kind === 'decor' ? '' : btn('ax_edit', __t('✏️ Modifier'), ` data-k="${t.id}"`, 'alt')) + btn('ax_del', __t('🗑️ Enlever'), ` data-k="${t.id}"`, 'red'))).join('') || __t('<small>Rien pour l’instant.</small>')}</div>`; };
+  ACTS.ax_del = async b => { const t = list.find(x => x.id === +b.dataset.k); if (!t) return; if (await post(`/choses/${t.id}/enlever`, {})) { AX.did(__t('Enlevé : ') + (t.data.name || (DEC[t.data.type] || [''])[0] || 'chose'), async () => { const r = await post('/choses', {world: worldId, kind: t.kind, x: t.x, z: t.z, rot: t.rot, data: t.data}); AX.poll(); return r; }); await AX.poll(); if (panelOpen) renderPanel(); } };
+  const SIZE = [[0.5, __t('Petit')], ['1', __t('Normal')], [1.5, __t('Grand')], [2.5, __t('Très grand')], ['4', __t('Géant')]];
+
+  PANELS.ax_build = {title: () => __t('🌳 Poser des décors'), html: () => __tt`<div class="item">${row(AX.sel('type', __t('Quoi ?'), Object.entries(DEC).map(([k, d]) => [k, d[0]]), 'arbre', true) + AX.sel('size', __t('Taille'), SIZE, '1') + AX.sel('color', __t('Couleur'), COLS))}${AX.v.type === 'panneau' ? row(AX.in('text', __t('Le texte du panneau'), 'maxlength="120"')) : ''}${row(btn('ax_put', __t('✅ Poser devant moi'), '', 'green'))}<small>Il se tourne vers toi. Tous les joueurs le voient, et il reste jusqu’à ce qu’un admin l’enlève.</small></div>` + mineHtml('decor', d => (DEC[d.type] || ['?'])[0] + (d.text ? ` « ${d.text} »` : ''))};
+  ACTS.ax_put = async b => { const v = AX.v; if (v.type === 'panneau' && !String(v.text || '').trim()) { K.bad(__t('Écris le texte du panneau')); return; } const data = {type: v.type, size: +v.size}; if (v.color) data.color = +v.color; if (v.type === 'panneau') data.text = v.text.trim(); b.disabled = true; if (await put('decor', data, DEC[v.type][0])) closePanel(); else b.disabled = false; };
+  AX.cmd('/poser', __t('🌳 Poser des décors'), __t('Pose des arbres, bancs, lampadaires, statues, panneaux avec ton texte, fontaines, tentes… Tout le monde les voit, et tu peux les enlever.'), () => { if (wild()) { AX.open('ax_build'); AX.poll(); } }, __t('Construire'));
+
+  const WHEN = {pnj: [['parler', __t('Quand on lui parle')], ['approche', __t('Dès qu’on s’approche')]], monstre: [['toucher', __t('Quand il touche un joueur')], ['approche', __t('Dès qu’on s’approche')], ['mort', __t('Quand il est battu')]]};
+  PANELS.ax_npcs = {title: () => (AX.v.id ? __t('✏️ Modifier le personnage') : __t('🧑 Créer un personnage')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Capitaine Moustache"') + AX.sel('size', __t('Taille'), SIZE, '1'))}${row(AX.sel('skin', __t('Peau'), SKIN) + AX.sel('shirt', __t('Haut'), HAIR, '3837439') + AX.sel('pants', __t('Pantalon'), HAIR, '2235956') + AX.sel('hair', __t('Cheveux'), [['', __t('Aucun')]].concat(HAIR), '9132587') + AX.sel('hat', __t('Chapeau'), [['', __t('Aucun')]].concat(HAIR)))}</div>` + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.pnj))}${row(btn('ax_mkpnj', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_npcs"', 'alt') : ''))}</div>` + mineHtml('pnj', d => d.name)};
+  ACTS.ax_mkpnj = async b => { const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) { K.bad(__t('Écris au moins une phrase, ou enlève « Dire ses phrases »')); return; } const look = {}; ['skin', 'shirt', 'pants', 'hair', 'hat'].forEach(k => { if (v[k]) look[k] = +v[k]; }); b.disabled = true; if (await put('pnj', {name: v.name.trim(), size: +v.size, look, lines, fns, when: v.when}, '🧑 ' + v.name.trim())) closePanel(); else b.disabled = false; };
+  AX.cmd('/creerpnj', __t('🧑 Créer un personnage'), __t('Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_npcs'); AX.poll(); } }, __t('Construire'));
+
+  const loots = () => [['', __t('Rien de plus')], ['potion:potion', __t('Potion de soin')], ['mpotion:mpotion', __t('Potion de mana')], ['res:bois', __t('Bois')], ['res:pierre', __t('Pierre')]].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, __tt`Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
+  PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.sel('size', __t('Taille'), SIZE, '1'))}${row(AX.sel('color', __t('Couleur'), COLS) + AX.sel('color2', __t('Deuxième couleur'), COLS))}</div>`
+    + __tt`<div class="item"><b>Sa force</b>${row(AX.in('hp', __t('Vie'), 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', __t('Dégâts'), 'inputmode="numeric" maxlength="6"', '10') + AX.sel('speed', __t('Vitesse'), [[0.5, __t('Lent')], ['1', __t('Normal')], [1.6, __t('Rapide')], [2.5, __t('Très rapide')]], '1'))}${row(AX.box('calm', __t('😌 Il n’attaque pas')))}</div>`
+    + __tt`<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', __t('Argent en plus'), 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', __t('Objet'), loots(), '', true) + (AX.v.loot ? AX.in('qty', __t('Combien ? (1 à 20)'), 'inputmode="numeric" maxlength="2"', '1') + AX.sel('pct', __t('Chance'), [['5', '5 %'], ['20', '20 %'], ['50', '50 %'], ['100', __t('À chaque fois')]], '20') : ''))}</div>`
+    + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => d.name || (ENEMIES[d.base] || {}).name || '?')};
+  const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
+  ACTS.ax_mkmon = async b => {
+    const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) fns.splice(fns.findIndex(f => f.k === 'parler'), 1);
+    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), lines, fns, when: v.when}; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
+    if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: +v.pct}; }
+    b.disabled = true; if (await put('monstre', data, '👾 ' + data.name)) closePanel(); else b.disabled = false;
+  };
+  AX.cmd('/creermonstre', __t('👾 Créer un monstre'), __t('Choisis son modèle, son nom, sa taille, ses couleurs, sa force, son butin, et ce qu’il fait aux joueurs : geler, pousser, parler, ouvrir un mini-jeu… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_mons'); AX.poll(); } }, __t('Construire'));
+  ACTS.ax_new = b => AX.open(b.dataset.k);
+  ACTS.ax_edit = b => {
+    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold)};
+    Object.entries(d.look || {}).forEach(([k, x]) => { v[k] = s(x); }); if (t.kind === 'pnj') ['hair', 'hat'].forEach(k => { if (v[k] === undefined) v[k] = ''; }); (d.lines || []).forEach((l, i) => { v['l' + i] = l; }); (d.fns || []).forEach(f => { v.f[f.k] = f.v || ''; }); if (d.item) { v.loot = `${d.item.kind}:${d.item.key}`; v.qty = s(d.item.qty); v.pct = s(d.item.pct); }
+    Object.keys(v).forEach(k => v[k] === undefined && delete v[k]); AX.open(t.kind === 'pnj' ? 'ax_npcs' : 'ax_mons', v);
+  };
+
+  /* =========================== 34 : enlever les monstres =========================== */
+  const as0 = applySpawn0; applySpawn0 = function (ev, by) { if (ev.what !== 'kill_spawned') return as0(ev, by); let n = 0; for (const e of enemies) { if (e.dead || !e.spawned) continue; if (e.D) drgCleanup(e); enemySilentDeath(e, 1e9); n++; } toast(by ? __tt`💨 ${by} a enlevé les monstres ajoutés par les admins` : __tt`💨 ${n} monstre${n > 1 ? 's' : ''} d’admin enlevé${n > 1 ? 's' : ''}`, '#c9bfff'); return true; };
+  PANELS.ax_clear = {title: () => __t('💨 Enlever les monstres'), html: () => { const a = enemies.filter(e => !e.dead).length, s = enemies.filter(e => !e.dead && e.spawned).length, c = near('monstre').length; return item(__tt`Il y a ${a} monstre${a > 1 ? 's' : ''} ici`, __tt`${s} ajouté${s > 1 ? 's' : ''} par un admin avec /spawn, ${c} créé${c > 1 ? 's' : ''} avec /creermonstre.`) + row(btn('ax_clear', __t('💨 Tous les monstres autour'), ' data-k="kill_monsters"', 'red') + btn('ax_clear', __t('✨ Seulement ceux des admins'), ' data-k="kill_spawned"', 'violet') + (c ? btn('ax_clearmk', __t('👾 Supprimer les monstres créés'), '', 'alt') : '')) + __t('<small>Les monstres normaux reviennent tout seuls un peu plus tard.</small>'); }};
+  ACTS.ax_clear = b => { const ev = {world: worldId, what: b.dataset.k, n: 1, x: 0, z: 0, seed: Math.floor(Math.random() * 1e9), at: srvNow()}; if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: 1, x: 0, z: 0, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); }).catch(() => {}); applySpawn(ev); closePanel(); };
+  ACTS.ax_clearmk = async b => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = __t('Sûr ? Touche encore'); return; } b.disabled = true; for (const [t] of near('monstre')) if (!(await post(`/choses/${t.id}/enlever`, {}))) break; await AX.poll(); closePanel(); K.ok(__t('Les monstres créés sont supprimés')); };
+  AX.cmd('/videmonstres', __t('💨 Enlever les monstres'), __t('Enlève tous les monstres autour de toi, ou seulement ceux qu’un admin a fait apparaître.'), () => AX.open('ax_clear'), __t('Construire'));
+})();
+
+</script>
+<script id="mod-z161-admin-outils">
+/* ===== Commandes admin (4/4) : les outils rapides (tableau de bord, traverser les murs, lieux, raccourcis, annuler, voir comme un joueur, infos techniques) ===== */
+(() => {
+  'use strict';
+  const K = K2, {item, btn, row} = K;
+  const enc = encodeURIComponent;
+
+  /* =========================== 35 : traverser les murs =========================== */
+  AX.ghost = false;
+  const ghostHud = () => K.hud('axGh', AX.ghost ? __tt`👻 Tu traverses tout · ${IS_TOUCH ? '▲ monter, ▼ descendre' : __t('Maj pour monter, Alt pour descendre')} · /traverser pour arrêter` : '', '#b48cff');
+  const setGhost = on => { if (on && player.riding) setRiding(false); AX.ghost = !!on; soarSet(!!on); ghostHud(); if (on) K.ok(__t('👻 Tu voles à travers les murs')); else K.ok(__t('Tu ne traverses plus les murs')); };
+  AX.cmd('/traverser', __t('👻 Traverser les murs'), __t('Tu voles librement et tu passes à travers les murs, les arbres et les maisons. Retape la commande pour arrêter.'), () => { closePanel(); setGhost(!AX.ghost); }, __t('Outils'));
+  HOOK.tick.push(() => { if (!AX.ghost) return; if (!IS_ADMIN || !S.cheats) { setGhost(false); return; } if (!player.soar && !voyage) soarSet(true); });
+
+  /* =========================== 36 : lieux enregistrés =========================== */
+  const LI = () => K.data('axLieux', {l: []}).l;
+  const go = p => AX.goTo(p.w, p.x, p.z, '📍 ' + p.n);
+  PANELS.ax_places = {title: () => __t('📍 Mes lieux'), html: () => { const L = LI(); return `<div class="item">${row(AX.in('n', __t('Nom de cet endroit'), __t('maxlength="30" placeholder="Ma cachette"')) + btn('ax_padd', __t('➕ Garder l’endroit où je suis'), '', 'green'))}</div>` + (L.length ? L.map((p, i) => row(btn('ax_pgo', `📍 ${esc(p.n)}`, ` data-k="${i}" style="flex:1;min-width:150px"`, 'violet') + `<small>${esc(WORLDS[p.w] ? WORLDS[p.w].name : '?')}</small>` + btn('ax_pdel', '🗑️', ` data-k="${i}" aria-label="Oublier ${esc(p.n)}"`, 'alt'))).join('') : item(__t('Aucun lieu gardé'), __t('Va quelque part, donne-lui un nom, puis reviens-y quand tu veux.'))); }};
+  const addPlace = n => { if (isBasePlace(worldId) || String(worldId).startsWith('k2')) { K.bad(__t('Pas dans une maison ou un jeu : va sur une île')); return; } const L = LI(); n = n.slice(0, 30) || WORLDS[worldId].name; if (L.length >= 40) { K.bad(__t('40 lieux au plus : oublies-en un')); return; } L.push({n, w: worldId, x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1)}); K.save(); K.ok(__tt`📍 « ${n} » est gardé`); };
+  ACTS.ax_padd = () => { addPlace(String(AX.v.n || '').trim()); AX.v.n = ''; renderPanel(); };
+  ACTS.ax_pgo = b => { const p = LI()[+b.dataset.k]; if (p) go(p); }; ACTS.ax_pdel = b => { LI().splice(+b.dataset.k, 1); K.save(); renderPanel(); };
+  AX.cmd('/lieux', __t('📍 Lieux enregistrés'), __t('Garde un endroit avec un nom, puis retournes-y en un clic, même sur une autre île. Exemple : /lieux Ma cachette'), r => { if (!r) { AX.open('ax_places'); return; } const p = LI().find(x => norm(x.n) === norm(r)); if (p) go(p); else addPlace(r); }, __t('Outils'));
+
+  /* =========================== 37 : raccourcis =========================== */
+  const RA = () => K.data('axRac', {l: []}).l;
+  const play = async r => { closePanel(); for (const c of r.c) { runCommand(c); await new Promise(f => setTimeout(f, 350)); } };
+  PANELS.ax_short = {title: () => __t('⚡ Mes raccourcis'), html: () => { const L = RA(); return `<div class="item">${row(AX.in('n', __t('Nom du bouton'), __t('maxlength="30" placeholder="Fête"')))}${row([0, 1, 2, 3, 4, 5].map(i => AX.in('c' + i, `Commande ${i + 1}`, `maxlength="120"${i ? '' : ' placeholder="/bonus"'}`)).join(''))}${row(btn('ax_radd', AX.v.i === undefined ? __t('➕ Créer ce bouton') : __t('✅ Enregistrer'), '', 'green'))}</div>` + (L.length ? L.map((r, i) => `<div class="item">${row(btn('ax_rgo', `⚡ ${esc(r.n)}`, ` data-k="${i}" style="flex:1;min-width:150px"`, 'violet') + btn('ax_redit', '✏️', ` data-k="${i}" aria-label="Modifier ${esc(r.n)}"`, 'alt') + btn('ax_rdel', '🗑️', ` data-k="${i}" aria-label="Supprimer ${esc(r.n)}"`, 'alt'))}<small>${r.c.map(esc).join(' · ')}</small></div>`).join('') : item(__t('Aucun raccourci'), __t('Écris jusqu’à 6 commandes : elles se lancent l’une après l’autre avec un seul bouton. Tes raccourcis sont aussi dans /admin.'))); }};
+  ACTS.ax_radd = () => { const v = AX.v, c = [0, 1, 2, 3, 4, 5].map(i => String(v['c' + i] || '').trim()).filter(Boolean).map(x => (x.startsWith('/') ? x : '/' + x)), n = String(v.n || '').trim(); if (!n || !c.length) { K.bad(__t('Écris un nom et au moins une commande')); return; } if (c.some(x => /^\/raccourcis/i.test(x))) { K.bad(__t('Un raccourci ne peut pas lancer un raccourci')); return; } const L = RA(); if (v.i === undefined && L.length >= 20) { K.bad(__t('20 raccourcis au plus')); return; } if (v.i === undefined) L.push({n, c}); else L[v.i] = {n, c}; K.save(); AX.v = {}; renderPanel(); };
+  ACTS.ax_rgo = b => { const r = RA()[+b.dataset.k]; if (r) play(r); }; ACTS.ax_rdel = b => { RA().splice(+b.dataset.k, 1); K.save(); AX.v = {}; renderPanel(); };
+  ACTS.ax_redit = b => { const i = +b.dataset.k, r = RA()[i], v = {i, n: r.n}; r.c.forEach((c, j) => { v['c' + j] = c; }); AX.v = v; renderPanel(); };
+  AX.cmd('/raccourcis', __t('⚡ Mes raccourcis'), __t('Lance plusieurs commandes d’un coup avec un seul bouton que tu crées toi-même. Exemple : /raccourcis Fête'), r => { if (!r) { AX.open('ax_short'); return; } const x = RA().find(q => norm(q.n) === norm(r)); if (x) play(x); else K.bad(__t('Ce raccourci n’existe pas')); }, __t('Outils'));
+
+  /* =========================== 38 : annuler =========================== */
+  AX.after = (url, body, d) => {
+    const m = /^\/admin\/user\/([^/]+)\/(money|ban|freeze|warn)$/.exec(url); if (!m || !d) return; const p = decodeURIComponent(m[1]);
+    if (m[2] === 'money' && d.gift) AX.did(__tt`Donné à ${p} : ${AX.prize(body || {}) || __t('des choses')}`, async () => { const r = await AX.post(`/cadeau/${d.gift}/annuler`, {}); if (r) toast(r.taken ? __tt`Ce que ${p} avait reçu est repris` : __tt`${p} ne l’avait pas encore reçu : c’est annulé`, '#c9bfff'); return r; });
+    else if (m[2] === 'ban') AX.did(__tt`Ban de ${p}`, () => AX.post(`/user/${enc(p)}/unban`, {}));
+    else if (m[2] === 'freeze' && body && body.seconds) AX.did(__tt`${p} gelé`, () => AX.post(`/user/${enc(p)}/freeze`, {seconds: 0}));
+    else if (m[2] === 'warn' && d.id) AX.did(__tt`Avertissement de ${p}`, () => AX.post(`/avertissement/${d.id}/annuler`, {}));
+  };
+  /* argent, force et niveaux que l’admin se donne à lui-même */
+  const run0 = runCommand; runCommand = function (raw) {
+    const own = IS_ADMIN && S && S.cheats && /^\/(argent|power|force|niveau|plusniveau|xp|experience)/i.test(String(raw).trim()), b = own && {gold: S.gold, power: S.power, level: S.level, xp: S.xp}, out = run0.apply(this, arguments);
+    if (b && ['gold', 'power', 'level'].some(k => S[k] !== b[k])) AX.did(__tt`Pour toi : ${String(raw).trim()}`, () => { Object.assign(S, b); S.hp = Math.min(S.hp, maxHp()); K.save(); return true; }); return out;
+  };
+  const undo = async i => { const u = AX.undo[i]; if (!u) { K.bad(__t('Rien à annuler')); return; } AX.undo.splice(i, 1); const r = await u.fn(); if (r) K.ok(__tt`↩️ Annulé : ${u.label}`); else AX.undo.splice(i, 0, u); await AX.poll(); K.refresh('ax_undo'); };
+  PANELS.ax_undo = {title: () => __t('↩️ Annuler'), html: () => (AX.undo.length ? AX.undo.map((u, i) => `<div class="item"><b>${esc(u.label)}</b><small>${new Date(u.at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</small>${btn('ax_undo1', __t('↩️ Annuler ça'), ` data-k="${i}"`, i ? 'alt' : 'red')}</div>`).join('') : item(__t('Rien à annuler'), __t('Tes 15 dernières actions d’admin depuis que tu as ouvert le jeu apparaissent ici : cadeaux, bans, gels, avertissements, règles, choses posées…')))};
+  ACTS.ax_undo1 = b => { b.disabled = true; undo(+b.dataset.k); };
+  AX.cmd('/annuler', __t('↩️ Annuler ma dernière action'), __t('Une erreur ? Annule ce que tu viens de faire : trop d’argent donné, un mauvais ban, une île fermée, un décor posé…'), () => AX.open('ax_undo'), __t('Outils'));
+
+  /* =========================== 39 : voir comme un joueur =========================== */
+  let kept = null;
+  const backBtn = on => { let el = document.getElementById('axBackAdm'); if (!on) { if (el) el.remove(); return; } if (el) return; el = document.createElement('button'); el.id = 'axBackAdm'; el.className = 'btn violet'; el.textContent = __t('↩️ Redevenir admin'); el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:29'; el.onclick = () => AX.viewBack(); document.body.appendChild(el); };
+  AX.viewBack = () => { if (!kept) return; const k = kept; kept = null; IS_ADMIN = k.a; IS_OWNER = k.o; IS_ROOT = k.r; S.cheats = k.c; const bs = document.getElementById('bSpawn'); if (bs) bs.style.display = IS_ADMIN ? '' : 'none'; renderChips(); refreshHud(true); backBtn(false); K.ok(__t('👑 Tu es de nouveau admin')); };
+  const asPlayer = () => { if (kept) return; if (AX.ghost) setGhost(false); if (player.soar && !(player.riding && mountObj && mountObj.def.fly)) soarSet(false); kept = {a: IS_ADMIN, o: IS_OWNER, r: IS_ROOT, c: S.cheats}; IS_OWNER = IS_ROOT = IS_ADMIN = false; const bs = document.getElementById('bSpawn'); if (bs) bs.style.display = 'none'; closePanel(); renderChips(); refreshHud(true); backBtn(true); toast(__t('👀 Tu vois le jeu comme un joueur normal'), '#c9bfff'); };
+  /* débutant : une vraie nouvelle partie dans un cadre à part, qui n’enregistre rien */
+  const asNew = () => {
+    if (document.getElementById('axNew')) return; closePanel(); mgOpen = true; Object.keys(keys).forEach(k => { keys[k] = false; });
+    const el = document.createElement('div'); el.id = 'axNew'; el.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#1d2340;display:flex;flex-direction:column';
+    el.innerHTML = __tt`<div class="row" style="padding:6px 10px;gap:8px;align-items:center;color:#fff"><b style="flex:1">🐣 Le jeu d’un débutant : rien n’est enregistré</b><button class="btn red" style="min-height:44px">Fermer</button></div><iframe name="arcane-debutant" title="Le jeu d’un débutant" allow="gamepad; autoplay; fullscreen" style="flex:1;border:0;width:100%"></iframe>`;
+    el.querySelector('button').onclick = () => { el.remove(); mgOpen = false; }; document.body.appendChild(el); const f = el.querySelector('iframe'); f.src = location.pathname === '/duo' ? '/' : location.pathname; f.onload = () => { try { f.contentWindow.focus(); } catch (e) { void e; } };
+  };
+  if (window.AX_NEW) { let n = 0; const t = setInterval(() => { const g = document.getElementById('guestGo'); if (running || ++n > 40) { clearInterval(t); return; } if (g && g.offsetParent) g.click(); }, 500); }
+  PANELS.ax_view = {title: () => __t('👀 Voir comme un joueur'), html: () => __tt`<div class="item"><b>Un joueur normal</b><small>Ta partie, mais sans aucun pouvoir d’admin : les boutons, les commandes et le nom d’admin disparaissent. Un bouton te rend tes pouvoirs.</small>${btn('ax_asp', __t('👀 Voir comme un joueur'), '', 'green')}</div><div class="item"><b>Un débutant</b><small>Une nouvelle partie au niveau 1, avec le tutoriel. Ta partie à toi ne change pas.</small>${btn('ax_asn', __t('🐣 Voir comme un débutant'), '', 'green')}</div>`};
+  ACTS.ax_asp = asPlayer; ACTS.ax_asn = asNew;
+  AX.cmd('/vuejoueur', __t('👀 Voir comme un joueur'), __t('Cache tes pouvoirs d’admin pour voir le jeu comme un joueur normal, ou ouvre la partie d’un débutant.'), () => AX.open('ax_view'), __t('Outils'));
+
+  /* =========================== 40 : infos techniques =========================== */
+  const T = {on: false, n: 0, fps: 0, t: performance.now(), ping: null, errs: 0};
+  window.addEventListener('error', () => { T.errs++; });
+  const lines = () => { const r = renderer.info.render; return [[__t('Jeu'), 'v' + GAME_VERSION], [__t('Images par seconde'), T.fps], [__t('Position'), `x ${player.pos.x.toFixed(1)} · y ${(player.jy || 0).toFixed(1)} · z ${player.pos.z.toFixed(1)}`], [__t('Île'), `${WORLDS[worldId] ? WORLDS[worldId].name : '?'} (${worldId})`], [__t('Monstres'), __tt`${enemies.filter(e => !e.dead).length} vivants sur ${enemies.length}`], [__t('Joueurs ici'), MP.remotes.size + 1], [__t('Réponse du serveur'), T.ping === null ? __t('pas de connexion') : `${T.ping} ms`], [__t('Dessin'), `${r.calls} appels · ${r.triangles.toLocaleString()} triangles`], [__t('Mémoire'), `${renderer.info.memory.geometries} formes · ${renderer.info.memory.textures} images${performance.memory ? __tt` · ${Math.round(performance.memory.usedJSHeapSize / 1048576)} Mo` : ''}`], [__t('Écran'), `${innerWidth} × ${innerHeight} · ×${devicePixelRatio}`], [__t('Erreurs'), T.errs]]; };
+  const drawInfo = () => {
+    let el = document.getElementById('axInfo'); if (!T.on || !running || !W) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'axInfo'; el.style.cssText = 'position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(120px + env(safe-area-inset-bottom));z-index:29;background:#1d2340ee;color:#fff;border:3px solid #7cc7ff;border-radius:12px;padding:8px 10px;font:600 12px/1.5 ui-monospace,Menlo,Consolas,monospace;max-width:min(330px,calc(100vw - 20px));box-sizing:border-box'; el.innerHTML = `<div data-t></div>${row(__t('<button class="btn green" style="min-height:36px;margin-top:6px" onclick="AX.copyInfo()">📋 Tout copier</button><button class="btn alt" style="min-height:36px;margin-top:6px" onclick="AX.info(false)">Fermer</button>'))}`; document.body.appendChild(el); }
+    el.querySelector('[data-t]').innerHTML = lines().map(([a, b]) => `<b style="color:#9fdcff">${a}</b> ${esc(String(b))}`).join('<br>');
+  };
+  AX.info = on => { T.on = on; drawInfo(); };
+  AX.copyInfo = async () => { const t = lines().map(l => l.join(' : ')).concat([__t('Navigateur : ') + navigator.userAgent, __t('Heure : ') + new Date().toLocaleString()]).join('\n'); try { await navigator.clipboard.writeText(t); K.ok(__t('📋 Copié : colle-le dans ton message')); } catch (e) { const o = K.overlay('axCopy', __t('Copie ce texte'), `<textarea rows="12" style="width:100%;box-sizing:border-box" readonly>${esc(t)}</textarea>`); o.body.querySelector('textarea').select(); } };
+  HOOK.tick.push(() => { T.n++; });
+  setInterval(() => { const n = performance.now(); T.fps = Math.round(T.n * 1000 / (n - T.t)); T.n = 0; T.t = n; if (T.on) drawInfo(); }, 1000);
+  setInterval(async () => { if (!T.on || document.hidden) return; const a = performance.now(); try { const r = await fetch('/api/serveur', {cache: 'no-store', headers: {Accept: 'application/json'}}); T.ping = r.ok ? Math.round(performance.now() - a) : null; } catch (e) { T.ping = null; } }, 5000);
+  AX.cmd('/infos', __t('📊 Infos techniques'), __t('Images par seconde, position, nombre de monstres, temps de réponse du serveur, avec un bouton pour tout copier et me signaler un bug.'), () => { closePanel(); AX.info(!T.on); }, __t('Outils'));
+
+  CMDS['/creationsavalider'] = () => { if (!K.admin()) return; runCommand('/quetesjoueurs'); ACTS.k2_qtab({dataset: {k: 'admin'}}); };
+
+  /* =========================== 8 : le tableau de bord =========================== */
+  const D = {d: null}, FAV = () => K.data('axFav', {l: ['/bonus', '/quizdirect', '/poser', '/annuler']}).l;
+  const load = async () => { const d = await K.call('GET', '/admin/tableau'); if (d) { D.d = d; K.refresh('ax_home'); } };
+  const run1 = (cmd, txt, cls) => btn('ax_run', txt, ` data-c="${esc(cmd)}"`, cls || 'alt');
+  PANELS.ax_home = {title: () => __t('🧭 Tableau de bord'), html: () => {
+    const d = D.d, wait = (n, txt, cmd) => run1(cmd, `${n ? '🔴' : '🟢'} ${txt} : ${n}`, n ? 'red' : 'alt'), f = FAV(), cats = [...new Set(AX.list.map(x => x.cat))];
+    return (d ? __tt`<div class="item"><b>🟢 ${d.online.length} joueur${d.online.length > 1 ? 's' : ''} connecté${d.online.length > 1 ? 's' : ''} · ${d.guests} invité${d.guests > 1 ? 's' : ''}</b><small>${d.accounts} comptes, ${d.new_today} nouveau${d.new_today > 1 ? 'x' : ''} aujourd’hui</small>${row(d.online.slice(0, 30).map(p => run1('/user_' + p.pseudo, `${esc(p.pseudo)} · ${esc(WORLDS[p.world] ? WORLDS[p.world].name : 'maison')}`)).join('') || __t('<small>Personne d’autre pour l’instant.</small>'))}</div>
+      <div class="item"><b>À traiter</b>${row(wait(d.reports, __t('Signalements'), '/signalements') + wait(d.questions, __t('Questions'), '/questions') + wait(d.appeals, __t('Demandes de pardon'), '/pardons') + wait(d.creations, __t('Créations à valider'), '/creationsavalider') + run1('/suspects', __t('🕵️ Comptes suspects')) + run1('/surveiller', __t('👀 Joueurs surveillés')))}</div>` : item(__t('Chargement…'), ''))
+      + __tt`<div class="item"><b>⭐ Mes boutons préférés</b>${row(f.map(c => { const x = AX.list.find(q => q.cmd === c); return x ? run1(c, x.title, 'violet') : ''; }).join('') + RA().map((r, i) => btn('ax_rgo', `⚡ ${esc(r.n)}`, ` data-k="${i}"`, 'violet')).join('') || __t('<small>Touche une étoile en dessous.</small>'))}</div>`
+      + cats.map(c => `<div class="item"><b>${c}</b>${AX.list.filter(x => x.cat === c && x.cmd !== '/admin').map(x => row(btn('ax_star', f.includes(x.cmd) ? '★' : '☆', __tt` data-c="${x.cmd}" aria-label="Préféré : ${esc(x.title)}" aria-pressed="${f.includes(x.cmd)}"`, f.includes(x.cmd) ? 'green' : 'alt') + run1(x.cmd, x.title, 'alt') + `<small style="flex:1;min-width:180px">${x.desc}</small>`)).join('')}</div>`).join('');
+  }};
+  ACTS.ax_run = b => { const c = b.dataset.c; closePanel(); runCommand(c); };
+  ACTS.ax_star = b => { const f = FAV(), c = b.dataset.c, i = f.indexOf(c); if (i >= 0) f.splice(i, 1); else if (f.length >= 12) { K.bad(__t('12 boutons préférés au plus')); return; } else f.push(c); K.save(); renderPanel(); };
+  AX.cmd('/admin', __t('🧭 Tableau de bord'), __t('Une seule page avec les joueurs connectés, ce qu’il y a à traiter, et tous tes boutons d’admin.'), r => { if (r) { runCommand('/admin_' + r); return; } D.d = null; AX.open('ax_home'); load(); }, __t('Gérer'));
 })();
 
 </script>

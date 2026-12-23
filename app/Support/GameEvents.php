@@ -10,6 +10,7 @@ use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\InvasionController;
+use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
@@ -111,11 +112,12 @@ class GameEvents
         }
     }
 
-    /** Duels et jeux de groupe : invitations trop vieilles, combats et parties dont le temps est fini. */
+    /** Duels, jeux de groupe et animations des admins : invitations trop vieilles, combats et parties dont le temps est fini. */
     public static function fights(): void
     {
         DuelController::tidy();
         PartyGameController::tidy();
+        LiveShowController::tidy();
     }
 
     /** Sessions multijoueur où il n'y a plus personne depuis 5 minutes. */
@@ -135,6 +137,7 @@ class GameEvents
         DB::table('world_spawns')->where('at', '<', $now - 10 * SpawnController::FRESH_MS)->delete(); // plus de 10 minutes
         DB::table('invasions')->where('ends_ms', '<', $now - 86_400_000)->delete();
         BoardGameController::tidy(); // parties à deux oubliées
+        DB::table('live_shows')->where('ends_ms', '<', $now - 86_400_000)->delete(); // animations d'hier
         DB::table('mount_rentals')->where('ends_at', '<', now()->subDay())->delete(); // locations finies
         DB::table('guests')->where('last_seen_at', '<', now()->subDays(90))->delete(); // invités disparus depuis 3 mois
         DB::table('ground_messages')->where('created_at', '<', now()->subDays(GroundMessageController::DAYS))->delete(); // 2.177 : mots au sol de plus de 7 jours

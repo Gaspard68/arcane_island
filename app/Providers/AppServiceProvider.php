@@ -41,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         $by('remote', 600);     // ordres d'un roi au joueur qu'il observe (attaques…)       // classements de l'Île de départ
         $by('guest', 12);
         $by('weather', 30);     // météo commune (lue toutes les 15 s)
+        $by('serveur', 90);     // état du serveur et choses posées (lus toutes les 15 s, et quand un admin change quelque chose)
         $by('spawns', 40);      // apparitions des admins (lues toutes les 3 s)
         // emails (codes) : 3 par minute et 10 par heure au plus, par joueur (ou par adresse IP sans compte)
         RateLimiter::for('mail', fn (Request $r) => [Limit::perMinute(3)->by('mail-m|'.($r->user()?->id ?: $r->ip())), Limit::perHour(10)->by('mail-h|'.($r->user()?->id ?: $r->ip()))]);

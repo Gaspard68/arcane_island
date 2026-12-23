@@ -143,7 +143,7 @@
   function eligible(e) {
     if (!e || e.dead || e.elite) return false;
     const d = e.def || {};
-    if (d.boss || d.miniboss || e.spawned || e.tame || e.gold != null || e.released || e.D || e.sboss || e.net) return false;
+    if (d.boss || d.miniboss || d.ax || e.spawned || e.tame || e.gold != null || e.released || e.D || e.sboss || e.net) return false;
     if (W && (W.depart || W.tower)) return false;
     return e.def === ENEMIES[e.kind];
   }

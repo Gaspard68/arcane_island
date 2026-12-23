@@ -11,7 +11,7 @@
 
   /* qui peut être malin : les monstres normaux d’un monde de combat (pas les boss, les animaux paisibles, les monstres d’autres modules…) */
   function eligible(e) {
-    if (!e || e.dead || e.b005r || e.b008) return false;
+    if (!e || e.dead || e.b005r || e.b008 || (e.def && e.def.ax)) return false;
     const d = e.def || {};
     if (d.boss || d.miniboss || e.tame || e.released || e.gold != null || e.D || e.sboss || e.net || e.spawned) return false;
     return !!(W && W.enemies && W.lvl && !W.depart && !W.tower && !W.arena);

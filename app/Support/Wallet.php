@@ -38,9 +38,9 @@ class Wallet
     }
 
     /** Retire de la partie enregistrée d'un joueur. $other : c'est l'autre joueur d'un échange (le message n'est pas pour lui). */
-    public static function take(int $userId, int|float $gold = 0, int|float $power = 0, array $items = [], bool $other = false): int
+    public static function take(int $userId, int|float $gold = 0, int|float $power = 0, array $items = [], bool $other = false, string $missing = 'L’autre joueur n’a plus tout ce qu’il propose.'): int
     {
-        $no = fn (string $message) => self::stop($other ? 'L’autre joueur n’a plus tout ce qu’il propose.' : $message);
+        $no = fn (string $message) => self::stop($other ? $missing : $message);
         $row = DB::table('game_saves')->where('user_id', $userId)->lockForUpdate()->first();
         $s = $row ? json_decode($row->data) : null;
         if (! is_object($s)) {

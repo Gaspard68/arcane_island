@@ -65,6 +65,7 @@ class AdminController extends Controller
                 'online' => $online->has($u->id),
                 'world' => $online->get($u->id),
                 'admin' => $u->isAdmin(),
+                'mod' => (bool) $u->is_mod,
                 'king' => (bool) $u->is_king,
                 'root' => $u->isRoot(),
                 'banned' => $u->isBanned(),
@@ -300,11 +301,11 @@ class AdminController extends Controller
         } else {
             $u = $this->find($pseudo);
         }
-        DB::table('admin_gifts')->insert(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'take' => $take, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
+        $gift = DB::table('admin_gifts')->insertGetId(['user_id' => $u->id, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items ? json_encode($items) : null, 'take' => $take, 'from_pseudo' => $me->pseudo, 'note' => trim($data['note'] ?? '') ?: null, 'created_at' => now(), 'updated_at' => now()]);
         Realtime::player($u->id, 'poke', ['what' => 'gift']);
         $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', MultiplayerController::nowMs() - 30_000)->exists();
 
-        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'take' => $take, 'online' => $online]);
+        return response()->json(['ok' => true, 'pseudo' => $u->pseudo, 'gold' => $data['gold'], 'power' => $data['power'], 'items' => $items, 'take' => $take, 'online' => $online, 'gift' => $gift]);
     }
 
     /** 2.64 : un cadeau pour un invité (son jeu le reçoit à son prochain signal, toutes les 20 s) */

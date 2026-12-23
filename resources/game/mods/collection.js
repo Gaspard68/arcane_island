@@ -339,7 +339,7 @@
   }
   function feteSpawn(e) {
     const f = feteCur(); if (!f || !e || e.tame || e.released || !W || !(W.hub || W.lvl)) return;
-    const d = e.def; if (!d || d.boss || d.miniboss || e.D || Math.random() >= 0.1) return;
+    const d = e.def; if (!d || d.boss || d.miniboss || d.ax || e.D || Math.random() >= 0.1) return;
     const F = FETES[f]; e.collFete = f; e.def = Object.assign({}, d, {name: `${F.mobIco} ${F.mob}`});
     const col = new THREE.Color(F.emi).multiplyScalar(0.35);
     (e.mats || []).forEach(m => { if (!m || !m.emissive) return; const be = (m.userData && m.userData.baseE) ? m.userData.baseE.clone() : m.emissive.clone(); be.add(col); if (m.userData) m.userData.baseE = be; m.emissive.copy(be); });

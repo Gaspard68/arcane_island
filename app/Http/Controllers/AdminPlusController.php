@@ -58,7 +58,7 @@ class AdminPlusController extends Controller
 
     public function warn(Request $request, string $pseudo): JsonResponse
     {
-        $me = $this->admin($request);
+        $me = ServerController::mod($request); // les aide-admins aussi
         $data = $request->validate(['reason' => ['required', 'string', 'min:2', 'max:300']]);
         $u = $this->target($me, $pseudo);
         if ($u instanceof JsonResponse) {

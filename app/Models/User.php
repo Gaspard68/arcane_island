@@ -33,6 +33,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'is_king' => 'boolean',
+            'is_mod' => 'boolean', // aide-admin
             'banned_until' => 'datetime',
             'board_hide' => 'array',
             'blocked' => 'array',
@@ -69,6 +70,12 @@ class User extends Authenticatable
 
         // pseudo exact (majuscules comprises) : un compte « gaspard » n'est pas admin à la place de « Gaspard »
         return in_array($this->pseudo, config('services.game.admins', []), true);
+    }
+
+    /** Peut avertir, effacer des messages du tchat et répondre aux questions : aide-admin, ou admin. */
+    public function isMod(): bool
+    {
+        return $this->is_mod || $this->isAdmin();
     }
 
     /** Ce compte est ouvert par un roi à la place du joueur (/login) : il peut jouer, mais pas prendre le compte. */
