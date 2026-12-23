@@ -45,7 +45,7 @@
     for (let d = 20; d <= 130; d += 10) { const m = B(44, 0.04, 0.25, d % 50 ? 0xffffff : 0xffc933); m.position.set(0, 0.07, -60 + d); m.castShadow = false; W0(m); const s = new THREE.Group(); s.position.set(-23, 0, -60 + d); put(s, B(0.15, 1.6, 0.15, 0x8b5a2b), 0, 0.8, 0); W0(s); addLabel(s, 2, d + ' m', ''); }
     const l = []; for (let i = 0; i < 10; i++) l.push([-9 - (i % 3) * 1.6, -66 + i * 2], [9 + (i % 3) * 1.6, -66 + i * 2]); crowd(l, x => x < 0 ? Math.PI / 2 : -Math.PI / 2); for (let i = 0; i < 16; i++) tree1(i % 2 ? 30 : -31, -56 + i * 7, i); K.exit(6, -70, 0x7ee0ff);
     TH.pen = []; for (let i = 0; i < 4; i++) { const s = slimeMesh([0x6fdc5a, 0x5ab8ff, 0xff9ac0, 0xffc933][i]); s.position.set(-5 - i * 0.2, 0, -64 + i * 1.8); W0(s); animated.push(t => { const u = Math.abs(Math.sin(t * 3 + i)); s.scale.set(1 + 0.1 * (1 - u), 0.85 + 0.25 * u, 1 + 0.1 * (1 - u)); s.position.y = u * 0.3; }); } TH.fly = []; TH.st = null; TH.held = null;
-    interactables.push({pos: new THREE.Vector3(-4.6, 0, -61), r: 3.4, label: 'Attraper un slime (E)', action: grab});
+    interactables.push({pos: new THREE.Vector3(-4.6, 0, -61), r: 3.4, label: 'Attraper un slime', action: grab});
   });
   WORLDS[LA].dedans = true;
   function grab() { if (TH.st) return; K.clean(true); TH.st = 'pris'; TH.held = slimeMesh(0x6fdc5a); W0(TH.held); player.pos.set(0, 0, -60); TH.a = 0; TH.v = 0; TH.t = 0; sfx('item', 0.1); ui2(); toast('🟢 Tu l’as ! Appuie pour tourner, puis relâche quand la flèche montre le terrain.', '#7ee0a1'); }

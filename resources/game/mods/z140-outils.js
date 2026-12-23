@@ -85,7 +85,7 @@
     const y = hAt(x, z), add = (m, dx, dy) => { m.position.set(x + dx, y + dy, z); worldGroup.add(m); return m; };
     add(B(0.6, 4.2, 0.6, 0x3a3450), -1.9, 2.1); add(B(0.6, 4.2, 0.6, 0x3a3450), 1.9, 2.1); add(B(4.6, 0.6, 0.7, 0x3a3450), 0, 4.4); add(B(3.2, 3.8, 0.1, col || 0x7ee0ff, {basic: true, transparent: true, opacity: 0.45}), 0, 1.95);
     addLabel(add(new THREE.Group(), 0, 0), 5.2, 'Sortie', 'portal');
-    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.4, label: 'Sortir (E)', action: K2.back});
+    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.4, label: 'Sortir', action: K2.back});
   };
   /* pendant un jeu en plein écran, on cache les boutons du jeu (nojoy : aussi le joystick) */
   { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#stats,#mountBtns,#topr,#quests,#hotbar,#banner,#wname,#prompt){display:none!important}body.k2clean #mbtns{display:none!important}body.k2pan :is(#k2bar,#k2cat,#k2kb,#k2gr,#k2ctrl,#k2eb){display:none!important}body.k2clean :is(#k2eh,#k2ka,#k2rv,#k2ch,#groupeJeuHud){top:calc(8px + env(safe-area-inset-top))!important}body.k2nojoy :is(#mobile,#chat){display:none!important}'; document.head.appendChild(st); }
