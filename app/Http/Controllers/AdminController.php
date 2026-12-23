@@ -455,7 +455,7 @@ class AdminController extends Controller
     }
 
     /** validation commune des cadeaux (comptes et invités) */
-    private function giftData(Request $request): array
+    public static function giftData(Request $request): array
     {
         $data = $request->validate([
             'gold' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:1000000000000'], // 2.73 : centimes permis

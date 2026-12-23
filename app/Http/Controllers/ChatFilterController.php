@@ -172,4 +172,12 @@ class ChatFilterController extends Controller
             'words' => DB::table('banned_words')->where('active', true)->count(),
         ]);
     }
+
+    /** Un petit mot que les autres joueurs verront (gravé sur une arme) : vérifié et nettoyé. */
+    public function word(Request $request): JsonResponse
+    {
+        $text = $request->validate(['text' => ['required', 'string', 'max:40']])['text'];
+
+        return self::check($request->user(), $text, 'lettre') ?? response()->json(['text' => GuestbookController::clean($text)]);
+    }
 }

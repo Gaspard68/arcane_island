@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Controllers\AuctionController;
+use App\Http\Controllers\BoardGameController;
 use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\GroundMessageController;
@@ -133,6 +134,8 @@ class GameEvents
         DB::table('session_bosses')->where('slot', '<', intdiv($now, MultiplayerController::BOSS_EVERY_MS) - 24)->delete();
         DB::table('world_spawns')->where('at', '<', $now - 10 * SpawnController::FRESH_MS)->delete(); // plus de 10 minutes
         DB::table('invasions')->where('ends_ms', '<', $now - 86_400_000)->delete();
+        BoardGameController::tidy(); // parties à deux oubliées
+        DB::table('mount_rentals')->where('ends_at', '<', now()->subDay())->delete(); // locations finies
         DB::table('guests')->where('last_seen_at', '<', now()->subDays(90))->delete(); // invités disparus depuis 3 mois
         DB::table('ground_messages')->where('created_at', '<', now()->subDays(GroundMessageController::DAYS))->delete(); // 2.177 : mots au sol de plus de 7 jours
         DB::table('poll_votes')->where('created_at', '<', now()->subDays(PollController::KEEP_DAYS))->delete(); // votes de plus de 30 jours

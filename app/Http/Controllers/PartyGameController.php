@@ -14,11 +14,13 @@ use Illuminate\Support\Facades\DB;
  * - chat perché (chat) : le chat touche un joueur à 2 m, il devient le chat ; au bout de 3 min, celui qui a été chat le moins longtemps gagne ;
  * - cache-cache (cache) : 30 s pour se cacher, puis le chercheur trouve les joueurs à 4 m ; 3 min de recherche ;
  * - roi de la colline (roi) : celui qui reste le plus longtemps dans le cercle en 2 min gagne.
+ * - tir à la corde (corde) : deux équipes tirent en rythme ; la corde passe la ligne, ou la meilleure équipe au bout de 90 s gagne ;
+ * - qui est l'imposteur ? (imposteur, 3 joueurs au moins) : tout le monde répare le bateau, un joueur tiré au sort sabote en secret ; on vote.
  * Les positions sont celles que le jeu envoie à la synchro multijoueur (mp_presence, state x et z) : le serveur vérifie les distances.
  */
 class PartyGameController extends Controller
 {
-    public const TYPES = ['chat' => 180, 'cache' => 180, 'roi' => 120]; // durée de jeu (s)
+    public const TYPES = ['chat' => 180, 'cache' => 180, 'roi' => 120, 'corde' => 90, 'imposteur' => 300]; // durée de jeu (s)
 
     public const HIDE_SEC = 30;        // cache-cache : temps pour se cacher
 
@@ -37,6 +39,24 @@ class PartyGameController extends Controller
     public const LOBBY_SEC = 600;      // une partie pas commencée disparaît au bout de 10 min
 
     public const SHOW_SEC = 20;        // le résultat reste visible 20 s
+
+    public const ROPE = 25;            // tir à la corde : avance (en tirs par joueur) pour gagner d'un coup
+
+    public const PULLS_SEC = 3;        // au plus 3 tirs comptés par seconde et par joueur
+
+    public const TASKS = 4;            // imposteur : réparations par joueur honnête
+
+    public const SPOTS = 6;            // les endroits à réparer, en cercle autour du bateau
+
+    public const SPOT_R = 9.0;
+
+    public const SPOT_M = 4.0;         // distance pour réparer
+
+    public const TASK_MS = 4000;       // une réparation prend au moins 4 s
+
+    public const SABOTAGE_MS = 20000;  // un sabotage toutes les 20 s
+
+    public const VOTE_SEC = 30;
 
     public const MAX_PLAYERS = 12;
 
@@ -59,7 +79,14 @@ class PartyGameController extends Controller
         $scores = [];
         if ($g->status === 'on' && $ps->count() >= 1) {
             $now = min(MultiplayerController::nowMs(), Carbon::parse($g->ends_at)->getTimestampMs());
-            if ($g->type === 'chat') {
+            if ($g->type === 'corde') {
+                $gap = self::rope($ps);
+                $winners = abs($gap) < 0.001 ? [] : $ps->where('role', $gap > 0 ? 'rouge' : 'bleu')->pluck('pseudo')->all();
+            } elseif ($g->type === 'imposteur') {
+                $d = json_decode($g->data, true);
+                $crew = $d['done'] >= $d['need'] || in_array((int) $g->it_id, $d['out'], true) || ! $ps->contains('user_id', $g->it_id);
+                $winners = $ps->filter(fn ($p) => ((int) $p->user_id !== (int) $g->it_id) === $crew)->pluck('pseudo')->all();
+            } elseif ($g->type === 'chat') {
                 $it = $ps->firstWhere('user_id', $g->it_id);
                 if ($it) {
                     $it->score = $scores[$it->id] = (float) $it->score + max(0, $now - (int) $g->it_ms) / 1000;
@@ -79,6 +106,19 @@ class PartyGameController extends Controller
         }
 
         return [array_values($winners), $scores];
+    }
+
+    /** Tir à la corde : avance des rouges (moyenne par joueur, pour que des équipes inégales restent justes). */
+    private static function rope(Collection $ps): float
+    {
+        return (float) $ps->where('role', 'rouge')->avg('score') - (float) $ps->where('role', 'bleu')->avg('score');
+    }
+
+    /** Les endroits à réparer autour du bateau (imposteur). */
+    private static function spots(object $g): array
+    {
+        return array_map(fn ($i) => ['x' => round((float) $g->zone_x + cos($i * 2 * M_PI / self::SPOTS) * self::SPOT_R, 2),
+            'z' => round((float) $g->zone_z + sin($i * 2 * M_PI / self::SPOTS) * self::SPOT_R, 2)], range(0, self::SPOTS - 1));
     }
 
     /** Fin de partie : on calcule les gagnants. */
@@ -115,6 +155,7 @@ class PartyGameController extends Controller
     /** Termine les parties trop longues et les invitations trop vieilles (planificateur, toutes les 5 s : App\Support\GameEvents::fights). */
     public static function tidy(): void
     {
+        DB::table('party_games')->where('status', 'on')->where('type', 'imposteur')->get()->each(fn ($g) => self::voteEnd($g));
         DB::table('party_games')->where('status', 'on')->where('ends_at', '<', now())->get()->each(fn ($g) => self::finish($g));
         DB::table('party_games')->where('status', 'lobby')->where('created_at', '<', now()->subSeconds(self::LOBBY_SEC))->update(['status' => 'done', 'winners' => '[]', 'ended_at' => now()]);
         DB::table('party_games')->where('status', 'done')->where('ended_at', '<', now()->subDay())->delete();
@@ -156,15 +197,24 @@ class PartyGameController extends Controller
             return ['id' => (int) $p->user_id, 'pseudo' => $p->pseudo, 'role' => $p->role, 'score' => round($score, 1)];
         });
         $mine = $ps->firstWhere('id', $me);
+        $spy = $g->type === 'imposteur' && $g->status === 'on';
+        if ($spy) { // le rôle des autres reste secret jusqu'à la fin
+            $ps = $ps->map(fn ($p) => $p['id'] === $me ? $p : ['role' => 'joueur', 'score' => 0] + $p);
+        }
+        $d = json_decode($g->data ?? '[]', true);
         $winners = json_decode($g->winners ?? '[]', true) ?: [];
         $started = $g->started_at ? Carbon::parse($g->started_at)->getTimestampMs() : null;
 
         return ['game' => [
             'id' => (int) $g->id, 'type' => $g->type, 'status' => $g->status, 'world' => $g->world,
-            'host' => (int) $g->host_id === $me, 'it_id' => $g->it_id ? (int) $g->it_id : null,
+            'host' => (int) $g->host_id === $me, 'it_id' => $g->it_id && ! $spy ? (int) $g->it_id : null,
             'started_at' => $started, 'ends_at' => $g->ends_at ? Carbon::parse($g->ends_at)->getTimestampMs() : null,
             'hide_until' => $g->type === 'cache' && $started ? $started + self::HIDE_SEC * 1000 : null,
             'zone' => $g->type === 'roi' ? ['x' => (float) $g->zone_x, 'z' => (float) $g->zone_z, 'r' => self::ZONE_R] : null,
+            'rope' => $g->type === 'corde' ? round(max(-1, min(1, self::rope(self::players((int) $g->id)) / self::ROPE)), 3) : null,
+            'boat' => $d ? ['x' => (float) $g->zone_x, 'z' => (float) $g->zone_z, 'spots' => self::spots($g), 'done' => $d['done'], 'need' => $d['need'], 'out' => $d['out'],
+                'called' => in_array($me, $d['called'], true), 'sabotage_at' => (int) $g->it_id === $me ? $d['sab'] + self::SABOTAGE_MS : null, 'last' => $d['last'],
+                'vote' => $d['vote'] ? ['until' => $d['vote']['until'], 'by' => $d['vote']['by'], 'voted' => isset($d['vote']['votes'][$me]), 'count' => count($d['vote']['votes'])] : null] : null,
             'players' => $ps->values()->all(), 'role' => $mine['role'] ?? null, 'score' => $mine['score'] ?? 0,
             'winners' => $winners, 'won' => $mine && in_array($mine['pseudo'], $winners, true), 'prize' => self::PRIZE,
         ]];
@@ -197,7 +247,7 @@ class PartyGameController extends Controller
     /** Créer une partie dans le monde où je suis (les autres joueurs de ce monde sont invités). */
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate(['type' => ['required', 'in:chat,cache,roi']]);
+        $data = $request->validate(['type' => ['required', 'in:'.implode(',', array_keys(self::TYPES))]]);
         $me = $request->user();
         $s = app(MultiplayerController::class)->sessionOf($me);
         $pos = self::presence((int) $me->id);
@@ -249,9 +299,19 @@ class PartyGameController extends Controller
         if ($ps->count() < 2) {
             return response()->json(['message' => 'Il faut au moins 2 joueurs'], 409);
         }
+        if ($g->type === 'imposteur' && $ps->count() < 3) {
+            return response()->json(['message' => 'Il faut au moins 3 joueurs pour chercher l’imposteur'], 409);
+        }
         $it = $ps->random();
         $up = ['status' => 'on', 'started_at' => now(), 'ends_at' => now()->addSeconds(self::TYPES[$g->type] + ($g->type === 'cache' ? self::HIDE_SEC : 0)), 'updated_at' => now()];
-        if ($g->type !== 'roi') {
+        if ($g->type === 'corde') {
+            foreach ($ps->shuffle()->values() as $i => $p) {
+                DB::table('party_players')->where('id', $p->id)->update(['role' => $i % 2 ? 'bleu' : 'rouge']);
+            }
+        } elseif ($g->type === 'imposteur') {
+            $up += ['it_id' => $it->user_id, 'data' => json_encode(['done' => 0, 'need' => ($ps->count() - 1) * self::TASKS, 'out' => [], 'called' => [], 'sab' => MultiplayerController::nowMs(), 'vote' => null, 'last' => null])];
+            DB::table('party_players')->where('id', $it->id)->update(['role' => 'imposteur']);
+        } elseif ($g->type !== 'roi') {
             $up += ['it_id' => $it->user_id, 'it_ms' => MultiplayerController::nowMs()];
             DB::table('party_players')->where('game_id', $g->id)->update(['role' => $g->type === 'chat' ? 'joueur' : 'cache']);
             DB::table('party_players')->where('id', $it->id)->update(['role' => $g->type === 'chat' ? 'chat' : 'chercheur']);
@@ -270,7 +330,7 @@ class PartyGameController extends Controller
         $me = (int) $request->user()->id;
         $now = MultiplayerController::nowMs();
         $g = self::current($me);
-        if (! $g || $g->status !== 'on' || $g->type === 'roi' || (int) $g->it_id !== $me) {
+        if (! $g || $g->status !== 'on' || ! in_array($g->type, ['chat', 'cache'], true) || (int) $g->it_id !== $me) {
             return response()->json(['message' => 'Tu ne peux toucher personne maintenant'], 409);
         }
         $chat = $g->type === 'chat';
@@ -338,7 +398,8 @@ class PartyGameController extends Controller
             if ((int) $g->host_id === $me) {
                 DB::table('party_games')->where('id', $g->id)->update(['host_id' => $ps->first()->user_id]);
             }
-        } elseif ($ps->count() < 2 || ((int) $g->it_id === $me && $g->type === 'cache')) {
+        } elseif ($ps->count() < ($g->type === 'imposteur' ? 3 : 2) || ((int) $g->it_id === $me && $g->type !== 'chat')
+            || ($g->type === 'corde' && $ps->unique('role')->count() < 2)) {
             self::finish($g);
         } elseif ((int) $g->it_id === $me) {
             $next = $ps->first();
@@ -347,5 +408,112 @@ class PartyGameController extends Controller
         }
 
         return response()->json(['game' => null]);
+    }
+
+    /** Tir à la corde : les tirs en rythme depuis le dernier envoi. */
+    public function pull(Request $request): JsonResponse
+    {
+        $data = $request->validate(['pulls' => ['required', 'integer', 'between:0,20']]);
+        $me = (int) $request->user()->id;
+        $now = MultiplayerController::nowMs();
+        $g = self::current($me);
+        if (! $g || $g->status !== 'on' || $g->type !== 'corde') {
+            return response()->json(['message' => 'Pas de tir à la corde en cours'], 409);
+        }
+        $p = DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->first();
+        $sec = ($now - max((int) $p->last_ms, Carbon::parse($g->started_at)->getTimestampMs())) / 1000;
+        DB::table('party_players')->where('id', $p->id)->update(['score' => (float) $p->score + min($data['pulls'], (int) ceil($sec * self::PULLS_SEC)), 'last_ms' => $now]);
+        if (abs(self::rope(self::players((int) $g->id))) >= self::ROPE) {
+            self::finish($g);
+            self::notify($g, 'fin', $me);
+        }
+
+        return response()->json(self::view(DB::table('party_games')->find($g->id), $me));
+    }
+
+    /** Imposteur : réparer, saboter en secret, demander un vote, voter. */
+    public function crew(Request $request): JsonResponse
+    {
+        $data = $request->validate(['do' => ['required', 'in:repare,sabote,appel,vote'], 'spot' => ['nullable', 'integer', 'between:0,'.(self::SPOTS - 1)], 'target' => ['nullable', 'integer']]);
+        $me = (int) $request->user()->id;
+
+        return DB::transaction(function () use ($data, $me) {
+            $now = MultiplayerController::nowMs();
+            $g = self::current($me);
+            $g = $g && $g->type === 'imposteur' && $g->status === 'on' ? DB::table('party_games')->where('id', $g->id)->lockForUpdate()->first() : null;
+            $no = fn (string $m) => response()->json(['message' => $m] + self::view($g, $me), 409);
+            $d = $g ? json_decode($g->data, true) : null;
+            if (! $g || in_array($me, $d['out'], true)) {
+                return $no('Tu ne peux rien faire maintenant');
+            }
+            $spy = (int) $g->it_id === $me;
+            if ($d['vote'] && $data['do'] !== 'vote') {
+                return $no('Un vote est en cours');
+            }
+            if ($data['do'] === 'repare') { // l'imposteur peut faire semblant : ça ne répare rien
+                $p = DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->first();
+                $spot = self::spots($g)[$data['spot'] ?? 0];
+                $pos = self::presence($me);
+                if (! $pos || $pos->world !== $g->world || hypot($pos->x - $spot['x'], $pos->z - $spot['z']) > self::SPOT_M + self::SLACK_M || $now - (int) $p->last_ms < self::TASK_MS) {
+                    return $no('Approche-toi de la pièce à réparer');
+                }
+                DB::table('party_players')->where('id', $p->id)->update(['last_ms' => $now, 'score' => (float) $p->score + 1]);
+                $d['done'] += $spy ? 0 : 1;
+            } elseif ($data['do'] === 'sabote') {
+                if (! $spy || $now < $d['sab'] + self::SABOTAGE_MS || $d['done'] < 1) {
+                    return $no('Tu ne peux pas saboter maintenant');
+                }
+                $d['sab'] = $now;
+                $d['done'] = max(0, $d['done'] - 2);
+                $d['last'] = ['what' => 'sabotage', 'at' => $now];
+            } elseif ($data['do'] === 'appel') {
+                if (in_array($me, $d['called'], true)) {
+                    return $no('Tu as déjà demandé un vote');
+                }
+                $d['called'][] = $me;
+                $d['vote'] = ['until' => $now + self::VOTE_SEC * 1000, 'by' => DB::table('users')->where('id', $me)->value('pseudo'), 'votes' => []];
+            } else {
+                $ids = self::players((int) $g->id)->pluck('user_id')->map(fn ($i) => (int) $i)->diff($d['out']);
+                $target = (int) ($data['target'] ?? 0); // 0 : personne
+                if (! $d['vote'] || isset($d['vote']['votes'][$me]) || ($target && ! $ids->contains($target))) {
+                    return $no('Ce vote ne compte pas');
+                }
+                $d['vote']['votes'][$me] = $target;
+            }
+            DB::table('party_games')->where('id', $g->id)->update(['data' => json_encode($d)]);
+            $g->data = json_encode($d);
+            if ($d['done'] >= $d['need']) {
+                self::finish($g);
+            }
+            self::voteEnd($g);
+            $data['do'] === 'repare' || self::notify($g, $data['do'], $me);
+
+            return response()->json(self::view(DB::table('party_games')->find($g->id), $me));
+        });
+    }
+
+    /** Fin du vote (tout le monde a voté, ou les 30 s sont passées) : celui qui a le plus de voix sort ; égalité ou « personne » : rien. */
+    private static function voteEnd(object $g): void
+    {
+        $d = json_decode($g->data, true);
+        $ps = self::players((int) $g->id);
+        $alive = $ps->pluck('user_id')->map(fn ($i) => (int) $i)->diff($d['out']);
+        if (! $d['vote'] || (count($d['vote']['votes']) < $alive->count() && MultiplayerController::nowMs() < $d['vote']['until'])) {
+            return;
+        }
+        $n = array_count_values($d['vote']['votes']);
+        arsort($n);
+        $top = array_keys($n, reset($n), true);
+        $out = count($top) === 1 && $top[0] ? (int) $top[0] : null;
+        $d['vote'] = null;
+        $d['last'] = ['what' => 'vote', 'at' => MultiplayerController::nowMs(), 'out' => $out ? $ps->firstWhere('user_id', $out)->pseudo ?? null : null, 'spy' => $out === (int) $g->it_id];
+        if ($out) {
+            $d['out'][] = $out;
+        }
+        $g->data = json_encode($d);
+        DB::table('party_games')->where('id', $g->id)->update(['data' => $g->data]);
+        if ($out === (int) $g->it_id || ($out && $alive->count() - 1 <= 2)) { // démasqué, ou plus qu'un seul joueur honnête
+            self::finish($g);
+        }
     }
 }

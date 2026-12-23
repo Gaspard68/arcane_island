@@ -6,12 +6,15 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
 use App\Http\Controllers\BirthdayController;
+use App\Http\Controllers\BoardGameController;
 use App\Http\Controllers\ChatFilterController;
 use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\ContestController;
+use App\Http\Controllers\CreationController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
+use App\Http\Controllers\GiftCodeController;
 use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GuestbookController;
 use App\Http\Controllers\GuestController;
@@ -23,11 +26,13 @@ use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\LegendController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
+use App\Http\Controllers\MountRentalController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PollController;
+use App\Http\Controllers\PostcardController;
 use App\Http\Controllers\ProfileCardController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\RaceGhostController;
@@ -37,6 +42,7 @@ use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\TournamentController;
 use App\Http\Controllers\VillageController;
+use App\Http\Controllers\WallController;
 use App\Http\Controllers\WeatherController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\Route;
@@ -137,6 +143,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/party', [PartyGameController::class, 'show']); // lu chaque seconde pendant une partie
         Route::post('/party/tag', [PartyGameController::class, 'tag']);
         Route::post('/party/zone', [PartyGameController::class, 'zone']);
+        Route::post('/party/pull', [PartyGameController::class, 'pull']); // tir à la corde
+        Route::post('/party/crew', [PartyGameController::class, 'crew']); // imposteur : réparer, saboter, voter
     });
     // module amis : stand de vente perso, parrainage, livre d'or, statues des légendes
     Route::middleware('throttle:mp')->group(function () {
@@ -320,6 +328,42 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     });
     Route::get('/admin/reports', [SocialPlusController::class, 'reports'])->middleware('throttle:admin');
     Route::post('/admin/reports/{id}/close', [SocialPlusController::class, 'closeReport'])->whereNumber('id')->middleware('throttle:admin');
+
+    // Décembre 2026 : codes cadeaux, créations des joueurs, mur de graffitis, jeux à deux, montures à louer, cartes postales
+    Route::middleware('throttle:mp')->group(function () {
+        Route::post('/codes', [GiftCodeController::class, 'redeem'])->middleware('throttle:10,1');
+        Route::get('/creations', [CreationController::class, 'index']);
+        Route::post('/creations', [CreationController::class, 'store']);
+        Route::get('/creations/{id}', [CreationController::class, 'show'])->whereNumber('id');
+        Route::post('/creations/{id}/start', [CreationController::class, 'start'])->whereNumber('id');
+        Route::post('/creations/{id}/finish', [CreationController::class, 'finish'])->whereNumber('id');
+        Route::post('/creations/{id}/rate', [CreationController::class, 'rate'])->whereNumber('id');
+        Route::post('/creations/{id}/delete', [CreationController::class, 'destroy'])->whereNumber('id');
+        Route::post('/words', [ChatFilterController::class, 'word']); // un petit mot à montrer aux autres (arme gravée)
+        Route::get('/wall', [WallController::class, 'show']);
+        Route::post('/wall', [WallController::class, 'store']);
+        Route::get('/boards', [BoardGameController::class, 'index']);
+        Route::post('/boards', [BoardGameController::class, 'store']);
+        Route::get('/boards/{id}', [BoardGameController::class, 'show'])->whereNumber('id');
+        Route::post('/boards/{id}/accept', [BoardGameController::class, 'accept'])->whereNumber('id');
+        Route::post('/boards/{id}/leave', [BoardGameController::class, 'leave'])->whereNumber('id');
+        Route::post('/boards/{id}/play', [BoardGameController::class, 'play'])->whereNumber('id');
+        Route::get('/rentals', [MountRentalController::class, 'index']);
+        Route::post('/rentals', [MountRentalController::class, 'store']);
+        Route::post('/rentals/{id}/rent', [MountRentalController::class, 'rent'])->whereNumber('id');
+        Route::post('/rentals/{id}/cancel', [MountRentalController::class, 'destroy'])->whereNumber('id');
+        Route::get('/postcards', [PostcardController::class, 'index']);
+        Route::post('/postcards', [PostcardController::class, 'store']);
+        Route::post('/postcards/{id}/delete', [PostcardController::class, 'destroy'])->whereNumber('id');
+    });
+    Route::middleware('throttle:admin')->prefix('admin')->group(function () {
+        Route::get('/codes', [GiftCodeController::class, 'index']);
+        Route::post('/codes', [GiftCodeController::class, 'store']);
+        Route::post('/codes/{id}/stop', [GiftCodeController::class, 'stop'])->whereNumber('id');
+        Route::get('/creations', [CreationController::class, 'waiting']);
+        Route::post('/creations/{id}', [CreationController::class, 'review'])->whereNumber('id');
+        Route::post('/wall/{slot}/clear', [WallController::class, 'destroy'])->whereNumber('slot');
+    });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
     Route::middleware('throttle:market')->group(function () {
