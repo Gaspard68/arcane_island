@@ -14,7 +14,7 @@
   const isBig = type => type === 'dragon_ancien' || !!(type && mountResolve(type) && ENEMIES[type] && (ENEMIES[type].size || 1) >= BIG);
   const bigNames = () => Object.keys(MOUNTS).filter(k => isBig(k) && MOUNTS[k].name).map(k => MOUNTS[k].name);
   /* hauteur de la selle (même calcul que setRiding) et place du passager, un peu derrière */
-  const seatOf = (g, type) => (HQ() && ((g && g.userData.seat) || SEAT_HD[ENEMIES[type].shape]) || MOUNTS[type].seat) * ENEMIES[type].size;
+  const seatOf = (g, type) => ((HQ() || (g && g.userData.k3d)) && ((g && g.userData.seat) || SEAT_HD[ENEMIES[type].shape]) || MOUNTS[type].seat) * ENEMIES[type].size;
   const backOf = type => type === 'dragon_ancien' ? 1.3 : Math.max(0.6, Math.min(1.4, 0.5 * ((ENEMIES[type] && ENEMIES[type].size) || 1)));
   const myBig = () => player.riding && mountObj && isBig(mountObj.type);
   const pseudoOf = id => { const R = MP.remotes && MP.remotes.get(id); return (R && R.p && R.p.pseudo) || ((MP.players || []).find(p => +p.id === +id) || {}).pseudo || '?'; };
