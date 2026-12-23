@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.245.1](https://github.com/Gaspard68/arcane_island/compare/v2.245.0...v2.245.1) (2026-12-23)
+
+### Corrections
+
+* écran partagé : le joueur 1 garde un affichage propre (boutons, menu et mini-carte à leur place), Sac toujours visible en écran simple, et plus de sécurité pour les comptes ([b76b4b9](https://github.com/Gaspard68/arcane_island/commit/b76b4b99bf4524f195dad9d8ee01b1e6e58203de))
+
+### Technique
+
+* traduction anglaise de la note de version ([ee8af0a](https://github.com/Gaspard68/arcane_island/commit/ee8af0a52473488fe531c75bb09236e7f5b05889))
+* version du fichier de traduction anglaise ([2f49f04](https://github.com/Gaspard68/arcane_island/commit/2f49f04e08b75df04ebc24748de02049f2845686))
+
 ## [2.245.0](https://github.com/Gaspard68/arcane_island/compare/v2.244.0...v2.245.0) (2026-12-23)
 
 ### Nouveautés
