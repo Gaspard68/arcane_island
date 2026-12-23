@@ -172,7 +172,7 @@ class BoardGameController extends Controller
             }
 
             return self::reply($id, $me);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     /** @return array{0: array, 1: string, 2: ?string} état, à qui de jouer, gagnant (« nul » : égalité ; null : la partie continue) */

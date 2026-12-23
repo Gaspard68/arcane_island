@@ -113,6 +113,6 @@ class GiftCodeController extends Controller
             Realtime::player((int) $me->id, 'poke', ['what' => 'gift']);
 
             return response()->json(['ok' => true, 'code' => $c->code]);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 }

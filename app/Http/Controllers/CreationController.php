@@ -132,7 +132,7 @@ class CreationController extends Controller
 
             return response()->json(['led' => $led, 'paid' => $data['reward'] * $data['places']]
                 + $this->insert($me, 'quete', $name, $quest, ['status' => 'wait', 'reward' => $data['reward'], 'places' => $data['places']]), 201);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     /** Commencer une quête (ou un parcours) : l'heure de départ est gardée. */
@@ -177,7 +177,7 @@ class CreationController extends Controller
             }
 
             return response()->json(['creation' => self::view(DB::table('creations')->find($id), (int) $me->id, self::mark($id, (int) $me->id))]);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     private static function give(int $userId, int $gold, string $from, string $note): void
@@ -202,7 +202,7 @@ class CreationController extends Controller
             DB::table('creations')->where('id', $id)->update(['stars' => $c->stars + $data['stars'] - (int) $m->stars, 'votes' => $c->votes + ($m->stars ? 0 : 1)]);
 
             return response()->json(['creation' => self::view(DB::table('creations')->find($id), (int) $me->id, self::mark($id, (int) $me->id))]);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     /** Effacer (le créateur ou un admin) : les récompenses pas encore gagnées sont rendues au créateur. */
@@ -220,7 +220,7 @@ class CreationController extends Controller
             }
 
             return response()->json(['ok' => true]);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     private static function refund(object $c): void
@@ -253,6 +253,6 @@ class CreationController extends Controller
             Realtime::player((int) $c->user_id, 'poke', ['what' => 'creation']);
 
             return $this->waiting($request);
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 }

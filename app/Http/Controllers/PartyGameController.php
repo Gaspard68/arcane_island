@@ -489,7 +489,7 @@ class PartyGameController extends Controller
             $data['do'] === 'repare' || self::notify($g, $data['do'], $me);
 
             return response()->json(self::view(DB::table('party_games')->find($g->id), $me));
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     /** Fin du vote (tout le monde a voté, ou les 30 s sont passées) : celui qui a le plus de voix sort ; égalité ou « personne » : rien. */

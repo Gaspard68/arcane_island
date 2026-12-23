@@ -79,7 +79,7 @@ class MountRentalController extends Controller
             Realtime::player((int) $r->owner_id, 'poke', ['what' => 'location']);
 
             return response()->json(['led' => $led, 'paid' => (int) $r->price] + $this->view($me));
-        });
+        }, 5); // réessaie si deux joueurs écrivent au même instant
     }
 
     /** Retirer sa proposition (tant que personne ne l'a louée). */
