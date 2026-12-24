@@ -1,5 +1,26 @@
 # Historique des versions d'Arcane Island
 
+## [2.249.0](https://github.com/Gaspard68/arcane_island/compare/v2.248.0...v2.249.0) (2026-12-24)
+
+### Nouveautés
+
+* dix nouveaux jeux (taverne, football, montagnes russes, sac, slime, bouée, ninja) ([45788c0](https://github.com/Gaspard68/arcane_island/commit/45788c07f2186268bbefaaaf13f229467a7b9d86))
+* le Double, un boss qui copie ton arme et tes habits, avec 30 attaques ([0ae6aeb](https://github.com/Gaspard68/arcane_island/commit/0ae6aeb555147d30b4d3184de0c3d6bd8d03c05f))
+* Lune, livre magique, banque des gobelins, ombre, tornade, ville dans les arbres, marché de minuit et île-tortue ([bbfc8f7](https://github.com/Gaspard68/arcane_island/commit/bbfc8f75c463f8544326d776778540d0812a195b))
+* mairie, colocation, bracelets d'amitié, soirée pyjama, photo de classe, échange de corps, cadeau surprise, boules à neige, cerf-volant et cirque ([cd065cb](https://github.com/Gaspard68/arcane_island/commit/cd065cb960408aa206844ee0263960481ad62e49))
+* potions de taille, attaque à deux, bouclier miroir, armure vivante, voix rigolotes, bébé à élever, compagnon photographe, calendrier des fêtes et sacs prêts ([2ecc7d3](https://github.com/Gaspard68/arcane_island/commit/2ecc7d33f66ee60779b876c3ccae71c732519be7))
+* serveur des idées de Noël (records, maire, colocation, cadeaux emballés, bracelets, histoires, photo de classe) ([e705f42](https://github.com/Gaspard68/arcane_island/commit/e705f4237d204ae7ce3b07acc185ef841ab5680a))
+* tutoriel, manette, téléphone et anglais à jour pour les nouvelles idées ([0fcbdf7](https://github.com/Gaspard68/arcane_island/commit/0fcbdf771e6942dde3518ef7d1ab7aa83a28d3ea))
+
+### Corrections
+
+* photos du compagnon mieux cadrées ([6669751](https://github.com/Gaspard68/arcane_island/commit/66697518bc2681be907ebdb1a8bafc8aeac43c4d))
+* recherche du bébé traduite en anglais ([b0047a2](https://github.com/Gaspard68/arcane_island/commit/b0047a2c4c6f5c199e2e5db7b41dc59fee1fb2a9))
+
+### Technique
+
+* traduction anglaise de la note de version ([594baff](https://github.com/Gaspard68/arcane_island/commit/594baff6736e002162ff16414438f7ed7d23f37c))
+
 ## [2.248.0](https://github.com/Gaspard68/arcane_island/compare/v2.247.0...v2.248.0) (2026-12-23)
 
 ### Nouveautés
