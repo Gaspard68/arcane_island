@@ -8,6 +8,7 @@ use App\Support\AdminLog;
 use App\Support\Perms;
 use App\Support\Realtime;
 use App\Support\SaveRead;
+use App\Support\Snapshots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -605,12 +606,18 @@ class AdminController extends Controller
             return response()->json(['message' => 'On ne peut pas se connecter au compte de '.$u->pseudo.'.'], 403);
         }
         $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', (int) floor(microtime(true) * 1000) - 30_000)->exists();
+        $view = $request->boolean('view'); // 2.255 : « regarder seulement » : le roi ne peut rien changer sur ce compte
+        $cur = $u->gameSave()->first();
+        if ($cur && ! $view) {
+            Snapshots::store($u, (string) $cur->data, (int) $cur->saved_at, 'avant la visite de '.$me->pseudo); // 2.255 : copie de secours avant qu'un roi joue sur le compte
+        }
 
         return response()->json([
             'ok' => true,
-            'token' => $u->createToken('admin:'.$me->pseudo)->plainTextToken,
+            'token' => $u->createToken('admin:'.$me->pseudo, $view ? ['voir'] : ['*'])->plainTextToken,
             'pseudo' => $u->pseudo,
             'online' => $online,
+            'view' => $view,
         ]);
     }
 

@@ -321,13 +321,20 @@
         + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124dr" maxlength="300" value="${esc(v.delete_reason || '')}" placeholder="${esc(__t('Raison (ex. triche)'))}" style="flex:1;min-width:160px">${btn('m124dr', '💾 ' + __t('Enregistrer'), pa, 'alt')}</div></div>`;
     }
     if (IS_OWNER && !me && !U.root && (IS_ROOT || !U.king)) {
-      h += `<div class="item" style="gap:6px"><b>⏪ ${__t('Sauvegardes d’avant')}</b><small>${__t('Une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). Choisis celle à remettre.')}</small>`;
+      h += `<div class="item" style="gap:6px"><b>⏪ ${__t('Sauvegardes d’avant')}</b><small>${__t('Une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). Choisis celle à remettre.')} ${__t('🔑 : un roi a joué sur son compte (une copie est aussi gardée juste avant qu’il arrive).')}</small>`;
       if (MOD.savesFor !== U.pseudo || !MOD.saves) h += `<div class="row">${btn('m124saves', '📂 ' + __t('Voir ses sauvegardes'), pa, 'alt')}</div>`;
-      else h += MOD.saves.length ? MOD.saves.map(s => `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><small style="flex:1">${fmtWhen(s.created_at)} · ${__t('niveau')} ${fmt(s.level)} · ${fmtG(s.gold)} $${s.note ? ' · ' + esc(s.note) : ''}</small>${btn('m124restore', '⏪ ' + __t('Remettre'), `${pa} data-id="${s.id}" data-w="${esc(fmtWhen(s.created_at))}"`, 'red')}</div>`).join('') : `<small>${__t('Aucune sauvegarde gardée pour l’instant.')}</small>`;
+      else h += MOD.saves.length ? MOD.saves.map(s => `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><small style="flex:1">${fmtWhen(s.created_at)} · ${__t('niveau')} ${fmt(s.level)} · ${fmtG(s.gold)} $${s.note ? ' · ' + saveNote(s.note) : ''}</small>${btn('m124restore', '⏪ ' + __t('Remettre'), `${pa} data-id="${s.id}" data-w="${esc(fmtWhen(s.created_at))}"`, 'red')}</div>`).join('') : `<small>${__t('Aucune sauvegarde gardée pour l’instant.')}</small>`;
       h += '</div>';
     }
     return h;
   };
+  /* 2.255 : la note dit qui a changé la partie (le joueur, ou un roi connecté sur son compte) */
+  function saveNote(n) {
+    let m = /^avant la visite de (.+)$/.exec(n); if (m) return __tt`🔑 juste avant la visite de <b>${esc(m[1])}</b>`;
+    m = /^pendant la visite de (.+)$/.exec(n); if (m) return __tt`🔑 jouée par <b>${esc(m[1])}</b> sur son compte`;
+    if (n === 'avant retour') return __t('⏪ avant une remise en arrière');
+    return esc(n);
+  }
   const reloadInfo = p => { try { admInfoLoad(p); } catch (e) { void e; } };
   async function call(method, url, body, okMsg, p) {
     if (MOD.busy) return null; MOD.busy = true;

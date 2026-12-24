@@ -25,6 +25,11 @@ class RejectBanned
             return response()->json(['message' => GameAccountController::banMessage($user), 'banned' => true], 403);
         }
 
+        // 2.255 : un roi en mode « regarder seulement » ne peut rien changer sur le compte (seulement lire et se déconnecter)
+        if ($user && ! $request->isMethod('GET') && ! $request->is('api/logout') && $user->viewOnly()) {
+            return response()->json(['message' => 'Mode « regarder seulement » : rien n’est changé sur ce compte.', 'view_only' => true], 403);
+        }
+
         // maintenance : seuls les admins jouent ; la partie en cours peut encore être enregistrée
         if ($user && ! $request->is('api/save', 'api/save/*', 'api/logout') && ($message = ServerSettings::shut($user))) {
             return response()->json(['message' => $message, 'maintenance' => true], 503);

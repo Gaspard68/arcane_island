@@ -18,13 +18,13 @@ class Snapshots
     public const KEEP_DAYS = 30;
 
     /** Appelé à chaque sauvegarde du joueur : garde une copie si la dernière a plus d'une heure. */
-    public static function maybe(User $u, string $raw, int $savedAt): void
+    public static function maybe(User $u, string $raw, int $savedAt, ?string $note = null): void
     {
         $last = DB::table('save_snapshots')->where('user_id', $u->id)->max('created_at');
         if ($last && now()->diffInSeconds($last, true) < self::EVERY_SECONDS) {
             return;
         }
-        self::store($u, $raw, $savedAt);
+        self::store($u, $raw, $savedAt, $note);
     }
 
     public static function store(User $u, string $raw, int $savedAt, ?string $note = null): void

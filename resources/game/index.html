@@ -78,7 +78,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=dd05d7284c"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=90e1b0da70"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -1789,7 +1789,7 @@ var SPEC_ON = false, SPEC_LOCAL = false, REMOTE_EXEC = false, GEDIT = null;
 var PERSIST_SIG = '';
 function saveSig() { const keep = {t: S._t, hp: S.hp, mana: S.mana}; delete S._t; delete S.hp; delete S.mana; let sg = ''; try { sg = JSON.stringify(S); } catch (e) {} S._t = keep.t; S.hp = keep.hp; S.mana = keep.mana; return sg; }
 function persist() {
-  if (!S || SPEC_ON) return;
+  if (!S || SPEC_ON || VIEW_ONLY) return; /* 2.255 : en « regarder seulement », rien n'est gardé, ni ici ni sur le serveur */
   // 2.75 : un onglet resté ouvert sans jouer ne doit pas paraître « plus récent » qu'un autre appareil
   const sg = saveSig(), changed = !S._t || sg !== PERSIST_SIG; PERSIST_SIG = sg;
   if (!changed) { visitSave(); if (online && account) saveJSON(cacheKey(account), {save: S, t: S._t}); return; }
@@ -1860,6 +1860,7 @@ function kickedOut(msg) {
   alert(msg || __t('Tu as été déconnecté. Reconnecte-toi pour continuer.'));
   location.reload();
 }
+let VIEW_ONLY = false; /* 2.255 : un roi regarde le compte d'un joueur sans rien changer (rien n'est enregistré) */
 let IS_ADMIN = false; // admin du jeu (le serveur le dit à la connexion et le revérifie à chaque commande)
 let IS_OWNER = false, IS_ROOT = false; // 2.31 : IS_OWNER = tous les pouvoirs de Gaspard (Gaspard ou un roi nommé avec /king) · IS_ROOT = Gaspard lui-même
 function setRole(d) { IS_ADMIN = !!(d && d.admin); IS_OWNER = !!(d && d.owner); IS_ROOT = !!(d && d.root); { const bs = document.getElementById('bSpawn'); if (bs) bs.style.display = IS_ADMIN ? '' : 'none'; } if (!IS_ADMIN && S) S.cheats = false; if (!IS_OWNER && typeof SPEC !== 'undefined' && SPEC.on) specStop(true); renderChips(); } // 2.75
@@ -1873,25 +1874,27 @@ function impBanner() {
   const back = loadJSON(IMP_KEY, null); let el = document.getElementById('impBar');
   if (!back || !session || session.pseudo !== back.as) { if (back && session && session.pseudo === back.pseudo) try { localStorage.removeItem(IMP_KEY); } catch (e) {} if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'impBar'; el.className = 'pe'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#fff7d6;border:3px solid #1d2340;border-radius:999px;padding:3px 4px 3px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;font:600 12px Fredoka,system-ui,sans-serif;color:#1d2340;box-shadow:0 4px 0 #1d2340;max-width:calc(100vw - 24px)'; document.body.appendChild(el); }
-  el.innerHTML = __tt`<span>🔑 Compte de <b>${esc(back.as)}</b></span><button class="btn green" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="impReturn()" title="Revenir sur le compte de ${esc(back.pseudo)}">↩ Revenir sur ${esc(back.pseudo)}</button>`;
+  el.innerHTML = (VIEW_ONLY ? __tt`<span>👀 Tu regardes le compte de <b>${esc(back.as)}</b> (rien n’est enregistré)</span>` : __tt`<span>🔑 Compte de <b>${esc(back.as)}</b></span>`) + __tt`<button class="btn green" style="min-height:28px;padding:0 10px;font-size:12px;border-radius:999px" onclick="impReturn()" title="Revenir sur le compte de ${esc(back.pseudo)}">↩ Revenir sur ${esc(back.pseudo)}</button>`;
 }
 async function impReturn() {
   const back = loadJSON(IMP_KEY, null); if (!back) return;
+  if (back.view || VIEW_ONLY) try { localStorage.removeItem(cacheKey(back.as)); } catch (e) {} /* 2.255 : rien de ce qui a été regardé ne reste sur l'appareil */
   try { if (typeof mpStop === 'function') mpStop(); for (let k = 0; k < 40 && SYNC.busy; k++) await new Promise(r => setTimeout(r, 100)); await syncNow(true); } catch (e) {}
   await syncHalt(); /* plus rien n'est envoyé : la partie du joueur ne peut pas aller sur le compte du roi */
   try { await api('POST', '/logout'); } catch (e) {} // le jeton « admin » est supprimé
   setSession(back.token, back.pseudo); try { localStorage.removeItem(IMP_KEY); } catch (e) {}
   location.reload();
 }
-async function impLogin(pseudo) {
+async function impLogin(pseudo, view) {
   if (!IS_OWNER) { toast(__t('Réservé à Gaspard et aux rois'), '#ff9a8b'); return; }
   if (loadJSON(IMP_KEY, null)) { toast(__t('Reviens d’abord sur ton compte'), '#ff9a8b'); return; }
-  if (!confirm(__tt`Te connecter au compte de ${pseudo} ? Tu joueras avec sa partie (tout ce que tu fais est sauvegardé sur son compte). Un bouton te permettra de revenir sur ton compte.`)) return;
-  const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/login`); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
-  if (r.data.online && !confirm(__tt`${r.data.pseudo} est en train de jouer. Si vous jouez tous les deux en même temps, vos sauvegardes peuvent s’écraser. Continuer ?`)) { try { await fetch('/api/logout', {method: 'POST', headers: {Authorization: /*fr*/'Bearer ' + r.data.token, Accept: 'application/json'}}); } catch (e) {} return; }
+  if (view ? !confirm(__tt`Regarder le compte de ${pseudo} sans rien changer ? Tu vois sa partie, mais rien de ce que tu fais n’est enregistré. Un bouton te permettra de revenir sur ton compte.`)
+    : !confirm(__tt`Te connecter au compte de ${pseudo} ? Tu joueras avec sa partie (tout ce que tu fais est sauvegardé sur son compte). Une copie de sa partie est gardée juste avant. Un bouton te permettra de revenir sur ton compte.`)) return;
+  const r = await api('POST', `/admin/user/${encodeURIComponent(pseudo)}/login`, view ? {view: true} : null); if (!r.ok) { toast(apiError(r.data), '#ff9a8b'); return; }
+  if (!view && r.data.online && !confirm(__tt`${r.data.pseudo} est en train de jouer. Si vous jouez tous les deux en même temps, vos sauvegardes peuvent s’écraser. Continuer ?`)) { try { await fetch('/api/logout', {method: 'POST', headers: {Authorization: /*fr*/'Bearer ' + r.data.token, Accept: 'application/json'}}); } catch (e) {} return; }
   try { if (typeof mpStop === 'function') mpStop(); for (let k = 0; k < 40 && SYNC.busy; k++) await new Promise(r => setTimeout(r, 100)); await syncNow(true); } catch (e) {}
   await syncHalt(); /* plus rien n'est envoyé : la partie du roi ne peut pas écraser celle du joueur */
-  saveJSON(IMP_KEY, {token: session.token, pseudo: session.pseudo, as: r.data.pseudo});
+  saveJSON(IMP_KEY, {token: session.token, pseudo: session.pseudo, as: r.data.pseudo, view: !!view});
   setSession(r.data.token, r.data.pseudo); location.reload();
 }
 /* 2.64 : Gaspard (ou un roi) ouvre la partie d'un invité, joue avec, puis la lui renvoie */
@@ -1987,7 +1990,7 @@ async function syncHalt() {
   online = false; clearTimeout(SYNC.timer); SYNC.timer = null; SYNC.dirty = false;
 }
 async function syncNow(force, keepalive) {
-  if (!online || !S || !session || SPEC_ON || !sameAccount()) return false;
+  if (!online || !S || !session || SPEC_ON || VIEW_ONLY || !sameAccount()) return false;
   if (PAY.n || (SYNC.busy && !keepalive)) { scheduleSync(); return false; }
   SYNC.busy = true; SYNC.dirty = false; const s0 = S, led0 = S._led || 0;
   try {
@@ -2064,9 +2067,10 @@ async function autoLogin() {
     if (r.status === 403 && r.data && r.data.banned) { setSession(null); setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; }
     if (r.status === 403 && r.data && r.data.notice) { setTimeout(() => { try { loginErr(r.data.message); } catch (e) { alert(r.data.message); } }, 50); return false; } /* 2.204 : message d'un admin (une seule fois) */
     if (!r.ok) throw new Error('serveur');
+    VIEW_ONLY = !!r.data.view_only; if (VIEW_ONLY) try { localStorage.removeItem(cacheKey(r.data.pseudo)); } catch (e) {} /* 2.255 : on regarde la vraie partie du serveur */
     const pick = newestSave(r.data.save, r.data.saved_at, r.data.pseudo); setRole(r.data); setEmailInfo(r.data); impBanner();
-    online = true; startGame(r.data.pseudo, pick.save); mpStart(); setTimeout(giftClaim, 1500);
-    if (pick.fromCache) { persist(); syncNow(); }
+    online = true; startGame(r.data.pseudo, pick.save); if (!VIEW_ONLY) { mpStart(); setTimeout(giftClaim, 1500); }
+    if (pick.fromCache && !VIEW_ONLY) { persist(); syncNow(); }
     return true;
   } catch (e) {
     const c = loadJSON(cacheKey(session.pseudo), null);
@@ -11012,7 +11016,7 @@ function admInfoHtml() {
   h += __t('<b style="display:block;margin-top:8px;font-size:17px">🛠️ Commandes utilisables sur ce joueur</b>');
   h += admFormsHtml();
   h += grp(__t('🎁 Donner et retirer'), [!me && B('admbk', __t('➕ Donner (argent, force, armes, tenues, animaux, objets…)'), 'green', ' data-k="give"'), canOwn && B('admbk', __t('➖ Retirer'), 'red', ' data-k="take"')]);
-  h += grp(__t('🧭 Aller le voir'), [!me && U.online && B('admtp', __t('⚡ Se téléporter sur lui'), 'violet'), !me && B('admjoin', U.online ? __t('Rejoindre sa session') : __t('Sa session'), 'green'), !me && !friend && `<button class="btn alt" data-act="admfriend" data-id="${U.id}"${pa}>+ Ami</button>`, canOwn && (U.online ? __tt`<button class="btn violet" data-act="admwatch" data-id="${U.id}"${pa}>👁️ Regarder (à travers ses yeux)</button>` : B('admlogin', __t('🔑 Se connecter à son compte'), 'violet'))]);
+  h += grp(__t('🧭 Aller le voir'), [!me && U.online && B('admtp', __t('⚡ Se téléporter sur lui'), 'violet'), !me && B('admjoin', U.online ? __t('Rejoindre sa session') : __t('Sa session'), 'green'), !me && !friend && `<button class="btn alt" data-act="admfriend" data-id="${U.id}"${pa}>+ Ami</button>`, canOwn && (U.online ? __tt`<button class="btn violet" data-act="admwatch" data-id="${U.id}"${pa}>👁️ Regarder (à travers ses yeux)</button>` : B('admlogin', __t('🔑 Se connecter à son compte'), 'violet')), canOwn && !U.online && B('admlookonly', __t('👀 Regarder son compte (sans rien changer)'), 'alt')]);
   h += grp(__t('🏆 Classements'), [!(U.root || U.king) && B('admboards', (U.boards_hidden || []).length ? __tt`🏆 Classements (🙈 ${U.boards_hidden.length} cachés)` : __t('🏆 Choisir ses classements'))]);
   h += grp(__t('🛡️ Sanctions'), [!U.admin && B('admkick', __t('🚪 Kick (le déconnecter)')), !U.admin && (U.banned ? B('admunban', __t('Débannir'), 'green') : B('admban', __t('⛔ Bannir'), 'red'))]);
   if (typeof admPermsHtml === 'function') h += admPermsHtml(v, U); /* 2.196 : ce qu'il a le droit de faire */
@@ -14279,6 +14283,7 @@ function panelAct(b, paid) {
   else if (a === 'tuto') { closePanel(); setTimeout(tutoStart, 250); return; }
   else if (a === 'admwatch') { specStart(b.dataset.p, b.dataset.id); return; }
   else if (a === 'admlogin') { impLogin(b.dataset.p); return; }
+  else if (a === 'admlookonly') { impLogin(b.dataset.p, true); return; } /* 2.255 : regarder seulement */
   else if (a === 'admking') { const k = b.dataset.k ? b.dataset.k === 'on' : /Faire/.test(b.textContent); if (k && !confirm(__tt`Nommer ${b.dataset.p} roi ? Il aura tous tes pouvoirs (sauf nommer d’autres rois).`)) return; runCommand((k ? '/king ' : '/unking ') + b.dataset.p); setTimeout(admLoad, 1200); return; }
   else if (a === 'abdicate') { runCommand('/abandon'); return; }
   else if (a === 'admdel') { runCommand('/clear_compte ' + b.dataset.p); setTimeout(admLoad, 1200); return; }
@@ -17361,6 +17366,7 @@ function tutoEnd() {
 function startGame(user, save) {
   account = user;
   S = fixSaveMaps(Object.assign(defaultSave(), save && save._reset ? {} : save || {})); delete S._reset; // 2.66 : partie réinitialisée par un admin
+  { const D = defaultSave(); for (const k of Object.keys(D)) if (D[k] != null && (S[k] == null || (Array.isArray(D[k]) && !Array.isArray(S[k])))) S[k] = D[k]; } /* 2.255 : une vieille sauvegarde abîmée (valeur vide ou d'un autre type) reprend la valeur de départ */
   if (save && save._led) S._led = save._led; /* le numéro du dernier paiement survit à une remise à zéro */
   if (save && save._reset && save._reset !== true) S._resetId = save._reset; // 2.75 : numéro de la remise à zéro (le serveur refuse les vieilles copies)
   if (save && save._restore) { S._resetId = save._restore; delete S._restore; } // 2.214 : partie remise à une sauvegarde d'avant par un roi
@@ -46984,13 +46990,20 @@ setInterval(() => {
         + `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="m124dr" maxlength="300" value="${esc(v.delete_reason || '')}" placeholder="${esc(__t('Raison (ex. triche)'))}" style="flex:1;min-width:160px">${btn('m124dr', '💾 ' + __t('Enregistrer'), pa, 'alt')}</div></div>`;
     }
     if (IS_OWNER && !me && !U.root && (IS_ROOT || !U.king)) {
-      h += `<div class="item" style="gap:6px"><b>⏪ ${__t('Sauvegardes d’avant')}</b><small>${__t('Une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). Choisis celle à remettre.')}</small>`;
+      h += `<div class="item" style="gap:6px"><b>⏪ ${__t('Sauvegardes d’avant')}</b><small>${__t('Une copie de sa partie est gardée chaque heure (toutes celles des 2 derniers jours, puis une par jour pendant 30 jours). Choisis celle à remettre.')} ${__t('🔑 : un roi a joué sur son compte (une copie est aussi gardée juste avant qu’il arrive).')}</small>`;
       if (MOD.savesFor !== U.pseudo || !MOD.saves) h += `<div class="row">${btn('m124saves', '📂 ' + __t('Voir ses sauvegardes'), pa, 'alt')}</div>`;
-      else h += MOD.saves.length ? MOD.saves.map(s => `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><small style="flex:1">${fmtWhen(s.created_at)} · ${__t('niveau')} ${fmt(s.level)} · ${fmtG(s.gold)} $${s.note ? ' · ' + esc(s.note) : ''}</small>${btn('m124restore', '⏪ ' + __t('Remettre'), `${pa} data-id="${s.id}" data-w="${esc(fmtWhen(s.created_at))}"`, 'red')}</div>`).join('') : `<small>${__t('Aucune sauvegarde gardée pour l’instant.')}</small>`;
+      else h += MOD.saves.length ? MOD.saves.map(s => `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><small style="flex:1">${fmtWhen(s.created_at)} · ${__t('niveau')} ${fmt(s.level)} · ${fmtG(s.gold)} $${s.note ? ' · ' + saveNote(s.note) : ''}</small>${btn('m124restore', '⏪ ' + __t('Remettre'), `${pa} data-id="${s.id}" data-w="${esc(fmtWhen(s.created_at))}"`, 'red')}</div>`).join('') : `<small>${__t('Aucune sauvegarde gardée pour l’instant.')}</small>`;
       h += '</div>';
     }
     return h;
   };
+  /* 2.255 : la note dit qui a changé la partie (le joueur, ou un roi connecté sur son compte) */
+  function saveNote(n) {
+    let m = /^avant la visite de (.+)$/.exec(n); if (m) return __tt`🔑 juste avant la visite de <b>${esc(m[1])}</b>`;
+    m = /^pendant la visite de (.+)$/.exec(n); if (m) return __tt`🔑 jouée par <b>${esc(m[1])}</b> sur son compte`;
+    if (n === __t('avant retour')) return __t('⏪ avant une remise en arrière');
+    return esc(n);
+  }
   const reloadInfo = p => { try { admInfoLoad(p); } catch (e) { void e; } };
   async function call(method, url, body, okMsg, p) {
     if (MOD.busy) return null; MOD.busy = true;

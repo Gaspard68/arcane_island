@@ -117,6 +117,7 @@ class GameAccountController extends Controller
             'root' => $user->isRoot(),
             'save' => $this->decode($save),
             'saved_at' => $save?->saved_at ?? 0,
+            'view_only' => $user->viewOnly(),
         ] + self::emailInfo($user));
     }
 
@@ -186,7 +187,8 @@ class GameAccountController extends Controller
         } elseif (! $user->gameSave()->where('led', $led)->update(['data' => $raw, 'saved_at' => $data['saved_at']]) && (int) $user->gameSave()->value('led') !== $led) {
             return $this->tooOld($user->gameSave()->first()); // un paiement est passé pendant l'envoi (MySQL compte 0 aussi quand rien n'a changé)
         }
-        Snapshots::maybe($user, $raw, (int) $data['saved_at']); // 2.214 : une copie par heure (sauvegardes d'avant)
+        // 2.214 : une copie par heure (sauvegardes d'avant) ; 2.255 : on note quand c'est un roi qui joue sur le compte
+        Snapshots::maybe($user, $raw, (int) $data['saved_at'], $user->playedByAdmin() ? 'pendant la visite de '.substr((string) $user->currentAccessToken()->name, 6) : null);
         // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
         if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
             $user->forceFill(['board_hidden_at' => null])->save();

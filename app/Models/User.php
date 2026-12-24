@@ -84,6 +84,12 @@ class User extends Authenticatable
         return str_starts_with((string) ($this->currentAccessToken()->name ?? ''), 'admin:');
     }
 
+    /** 2.255 : un roi regarde ce compte sans rien pouvoir changer (jeton « admin: » avec le seul droit « voir »). */
+    public function viewOnly(): bool
+    {
+        return $this->playedByAdmin() && ($this->currentAccessToken()->abilities ?? null) === ['voir'];
+    }
+
     /** Ferme les comptes de joueurs que ce roi avait ouverts : quand il perd ses pouvoirs, change de pseudo ou s'en va. */
     public function dropAdminTokens(): void
     {
