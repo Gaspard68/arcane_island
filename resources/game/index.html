@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=613f3818cb"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=26ba6b1bb3"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -42443,7 +42443,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
 
   SAVE_MAPS.push('b095');
   /* le jeu écrit ses tailles en pixels : on agrandit le contenu avec « zoom » (la taille des fenêtres ne bouge pas, le texte passe à la ligne) */
-  const SIZES = [[0.85, __t('Petit')], [1, __t('Normal')], [1.15, __t('Grand')], [1.3, __t('Très grand')]];
+  const SIZES = [[0.85, __t('Petit')], [1, __t('Normal')], [1.15, __t('Grand')], [1.3, __t('Très grand')], [1.5, __t('Énorme')]]; /* 2.262 : « Énorme » en plus */
   const okZ = z => SIZES.some(s => s[0] === z);
   const B = () => { if (!S.b095 || typeof S.b095 !== 'object' || Array.isArray(S.b095)) S.b095 = {}; if (!okZ(S.b095.z)) S.b095.z = 1; if (S.b095.hud == null) S.b095.hud = 1; return S.b095; };
   const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
@@ -42453,7 +42453,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   /* --b095z : fenêtres ; --b095h : messages du jeu (tchat, toasts, invite d’action) */
   const st = document.createElement('style'); st.id = 'b095_css';
   st.textContent = 'html.b095_on #panelBody,html.b095_on #panelTitle,html.b095_on #mgCard{zoom:var(--b095z,1)}'
-    + 'html.b095_hud #log,html.b095_hud #toast,html.b095_hud #prompt,html.b095_hud #wname,html.b095_hud #envWarn{zoom:var(--b095h,1)}';
+    + 'html.b095_hud #log,html.b095_hud #toast,html.b095_hud #prompt,html.b095_hud #wname,html.b095_hud #envWarn{zoom:var(--b095h,1)}'
+    /* 2.262 : les noms au-dessus des personnages et des monstres, la liste des quêtes et les chiffres des dégâts */
+    + 'html.b095_names .lbl{font-size:calc(12px * var(--b095h,1))}html.b095_names #quests{zoom:var(--b095h,1)}html.b095_names .dmg{font-size:calc(20px * var(--b095h,1))}';
   document.head.appendChild(st);
 
   function apply(z, hud) {
@@ -42464,6 +42466,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     R.style.setProperty('--b095h', String(z > 1 ? 1 + (z - 1) * 0.7 : z));
     R.classList.toggle('b095_on', z !== 1);
     R.classList.toggle('b095_hud', z !== 1 && !!hud);
+    R.classList.toggle('b095_names', z !== 1 && lsGet('b095_names', '1') !== '0');
     try { if (typeof touchLayout === 'function') setTimeout(touchLayout, 50); } catch (e) { void e; }
   }
   apply(+lsGet('b095_z', '1') || 1, lsGet('b095_hud', '1') !== '0');
@@ -42480,7 +42483,10 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const c = S ? B() : {z: 1, hud: 1};
     return __t('<div class="item" id="b095_acc"><b>🔠 Taille du texte</b><small>Grossis (ou réduis) le texte des fenêtres et des messages du jeu.</small>')
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SIZES.map(([z, n]) => `<button class="btn ${c.z === z ? 'green' : 'alt'}" data-act="b095_set" data-z="${z}" aria-pressed="${c.z === z}" style="font-size:${Math.round(15 * z)}px">${n}</button>`).join('')}</div>`
-      + __tt`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn ${c.hud ? 'green' : 'alt'}" data-act="b095_hud" aria-pressed="${!!c.hud}">${c.hud ? '✅' : '⬜'} Aussi les messages à l’écran (tchat, annonces)</button></div></div>`;
+      + __tt`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn ${c.hud ? 'green' : 'alt'}" data-act="b095_hud" aria-pressed="${!!c.hud}">${c.hud ? '✅' : '⬜'} Aussi les messages à l’écran (tchat, annonces)</button>`
+      + `<button class="btn ${names() ? 'green' : 'alt'}" data-act="b095_names" aria-pressed="${names()}">${names() ? '✅' : '⬜'} ${__t('Aussi les noms, les quêtes et les dégâts')}</button></div>`
+      /* un exemple pour voir tout de suite la taille choisie */
+      + `<div style="margin-top:6px;border:2px dashed #c9bfff;border-radius:10px;padding:6px 10px;font-size:${Math.round(15 * c.z)}px"><b>${__t('Exemple :')}</b> ${__t('Voici la taille du texte des fenêtres.')}</div></div>`;
   };
   const rp0 = window.renderPanel;
   if (typeof rp0 === 'function') {
@@ -42496,12 +42502,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     };
   }
   ACTS.b095_set = b => { const z = +b.dataset.z; setZ(z); toast(`🔠 Texte : ${label(z)}`, '#c9bfff'); renderPanel(); };
+  const names = () => lsGet('b095_names', '1') !== '0';
+  ACTS.b095_names = () => { const v = !names(); lsSet('b095_names', v ? '1' : '0'); if (S) { B().names = v ? 1 : 0; persist(); } apply(S ? B().z : +lsGet('b095_z', '1') || 1, lsGet('b095_hud', '1') !== '0'); renderPanel(); };
   ACTS.b095_hud = () => { const c = B(); setZ(c.z, !c.hud); renderPanel(); };
   HOOK.start.push(() => {
     try {
       const raw = S.b095 && S.b095.z, c = B();
       if (!okZ(raw)) { const z = +lsGet('b095_z', '1'); c.z = okZ(z) ? z : 1; c.hud = lsGet('b095_hud', '1') !== '0' ? 1 : 0; }
-      lsSet('b095_z', String(c.z)); lsSet('b095_hud', c.hud ? '1' : '0'); apply(c.z, !!c.hud);
+      lsSet('b095_z', String(c.z)); lsSet('b095_hud', c.hud ? '1' : '0'); if (c.names != null) lsSet('b095_names', c.names ? '1' : '0'); apply(c.z, !!c.hud);
     } catch (e) { void e; }
   });
 
@@ -42512,7 +42520,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     if (a === '+' || a === 'plus') z = SIZES[Math.min(SIZES.length - 1, i + 1)][0];
     else if (a === '-' || a === 'moins') z = SIZES[Math.max(0, i - 1)][0];
     else { const f = SIZES.find(s => norm(s[1]) === a); if (f) z = f[0]; }
-    if (z == null) { openPanel('account'); log(__t('Taille du texte : /texte petit, normal, grand, tres grand (ou /texte + et /texte -). Réglage aussi dans Compte.'), '#c9bfff'); return; }
+    if (z == null) { openPanel('account'); log(__t('Taille du texte : /texte petit, normal, grand, tres grand, enorme (ou /texte + et /texte -). Réglage aussi dans Compte.'), '#c9bfff'); return; }
     setZ(z); toast(`🔠 Texte : ${label(z)}`, '#c9bfff');
   };
   CMDS['/textetest'] = () => {
@@ -56836,6 +56844,121 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const open = () => { if (!IS_OWNER) { toast(__t('Réservé aux rois'), '#ff9a8b'); return; } E.list = null; openPanel('err197'); };
   if (window.AX && AX.cmd) AX.cmd('/erreursjeu', __t('🐞 Erreurs des joueurs'), __t('Les erreurs du jeu sur les appareils des joueurs, pour les réparer vite (rois).'), () => open(), __t('Outils'));
   else { CMDS['/erreursjeu'] = () => open(); CMD_EXTRA.push([__t('🐞 Erreurs des joueurs'), '/erreursjeu', true]); }
+})();
+
+</script>
+<script id="mod-z198-lisibilite">
+/* ===== Module 198 (liste 5, 2.262) : lire et entendre plus facilement (réglages dans Compte) —
+   🌓 contraste fort : textes noirs sur fond blanc, bords épais, noms au-dessus des personnages sur fond sombre (/contraste) ;
+   💬 sous-titres des sons : les bruits importants s’écrivent à l’écran (coup, pièces, coffre, portail…), et un monstre qui arrive derrière toi est signalé (/soustitres) ===== */
+(() => {
+  'use strict';
+
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { void e; } };
+  SAVE_MAPS.push('lis198');
+  const L = () => { if (!S.lis198 || typeof S.lis198 !== 'object' || Array.isArray(S.lis198)) S.lis198 = {}; return S.lis198; };
+  const get = k => (S && S.lis198 && S.lis198[k] != null ? !!S.lis198[k] : lsGet('lis198_' + k, '0') === '1');
+  const set = (k, v) => { lsSet('lis198_' + k, v ? '1' : '0'); if (S) { L()[k] = v ? 1 : 0; persist(); } };
+
+  /* ================= contraste fort ================= */
+  const st = document.createElement('style');
+  st.textContent = [
+    'html.hc198 .card,html.hc198 #panel,html.hc198 .item{background:#fff!important;color:#000!important;border-color:#000!important}',
+    'html.hc198 .item,html.hc198 .card{border-width:3px!important}',
+    'html.hc198 small,html.hc198 .item small{color:#111!important;opacity:1!important}',
+    'html.hc198 .btn{border:3px solid #000!important;color:#000!important;font-weight:800!important;text-shadow:none!important}',
+    'html.hc198 .btn.alt{background:#fff!important}html.hc198 .btn.green{background:#5dff9f!important}html.hc198 .btn.red{background:#ff8f8f!important}',
+    'html.hc198 #panelHead{background:#000!important}html.hc198 #panelTitle{color:#fff!important;text-shadow:none!important}',
+    'html.hc198 .lbl{background:rgba(0,0,0,.82);padding:1px 6px;border-radius:6px;text-shadow:none!important;color:#fff!important}',
+    'html.hc198 #log{background:rgba(0,0,0,.88)!important;color:#fff!important}html.hc198 #log *{opacity:1!important}',
+    'html.hc198 #toast>*{border:3px solid #000!important;color:#000!important;font-weight:800!important}',
+    'html.hc198 .bar{border:2px solid #000!important}html.hc198 .bar span{color:#000!important;text-shadow:0 0 3px #fff!important}',
+    'html.hc198 :focus-visible{outline:4px solid #ffbf00!important;outline-offset:2px}',
+    'html.hc198 .dmg{text-shadow:0 0 4px #000,0 0 4px #000,0 2px 0 #000!important}'
+  ].join('');
+  document.head.appendChild(st);
+  const hcApply = v => document.documentElement.classList.toggle('hc198', !!v);
+  hcApply(lsGet('lis198_hc', '0') === '1');
+  CMDS['/contraste'] = rest => {
+    const a = norm(rest || ''), v = a === 'oui' || a === 'on' ? true : a === 'non' || a === 'off' ? false : !get('hc');
+    set('hc', v); hcApply(v);
+    toast(v ? __t('🌓 Contraste fort : textes noirs sur fond blanc et bords épais') : __t('🌓 Contraste normal'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+
+  /* ================= sous-titres des sons ================= */
+  const CAP = {
+    level: '🎉 ' + __t('Fanfare'), error: '❌ ' + __t('Bip d’erreur'), coin: '💰 ' + __t('Pièces'), item: '✨ ' + __t('Objet ramassé'), chest: '📦 ' + __t('Coffre qui s’ouvre'),
+    heavy: '💥 ' + __t('Gros coup'), special: '🌟 ' + __t('Attaque spéciale'), magic: '🔮 ' + __t('Magie'), hit: '⚔️ ' + __t('Coup'), splash: '💦 ' + __t('Plouf'),
+    hurt: '🤕 ' + __t('Tu es touché'), tame: '🐾 ' + __t('Animal apprivoisé'), potion: '🧪 ' + __t('Potion bue'), portal: '🌀 ' + __t('Portail'), meteor: '☄️ ' + __t('Météorite qui tombe'),
+    die: '💀 ' + __t('Défaite'), thunder: '⛈️ ' + __t('Tonnerre'), horn: '📯 ' + __t('Cor'), win: '🏆 ' + __t('Victoire'), seaRumble: '🌊 ' + __t('La mer gronde'),
+    windHowl: '🌬️ ' + __t('Le vent hurle'), impact: '💥 ' + __t('Choc'), kill: '✅ ' + __t('Monstre battu'), crack: '🪨 ' + __t('Craquement'), mount: '🐴 ' + __t('Monture'), mgstart: '🎮 ' + __t('Le mini-jeu commence')
+  };
+  const cst = document.createElement('style');
+  cst.textContent = '#cap198{position:fixed;left:50%;bottom:calc(250px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}'
+    + '#cap198 div{background:rgba(0,0,0,.8);color:#fff;font-weight:700;font-size:14px;padding:2px 10px;border-radius:8px;white-space:nowrap}'
+    + 'body.touch #cap198{bottom:auto;top:calc(120px + env(safe-area-inset-top))}';
+  document.head.appendChild(cst);
+  let box = null;
+  const lines = new Map(); /* texte → {el, n, t} */
+  function caption(txt) {
+    if (!box) { box = document.createElement('div'); box.id = 'cap198'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+    let l = lines.get(txt);
+    if (l) { l.n++; l.el.textContent = `[${txt}] ×${l.n}`; clearTimeout(l.t); }
+    else {
+      if (lines.size >= 3) { const [k, o] = lines.entries().next().value; clearTimeout(o.t); o.el.remove(); lines.delete(k); }
+      l = {el: document.createElement('div'), n: 1}; l.el.textContent = `[${txt}]`; box.appendChild(l.el); lines.set(txt, l);
+    }
+    l.t = setTimeout(() => { l.el.remove(); lines.delete(txt); }, 2500);
+  }
+  window.caption198 = caption;
+  let capOn = lsGet('lis198_cap', '0') === '1';
+  const sfx0 = sfx;
+  sfx = function (name) { try { if (capOn && running && CAP[name]) caption(CAP[name]); } catch (e) { void e; } return sfx0.apply(this, arguments); };
+  /* un monstre en colère juste derrière toi (on ne le voit pas, on ne l’entend peut-être pas) */
+  let behindT = 0, behindLast = 0;
+  HOOK.tick.push(dt => {
+    if (!capOn || !running || !player || panelOpen) return;
+    behindT -= dt; if (behindT > 0) return; behindT = 0.5;
+    const fx = Math.sin(player.rot), fz = Math.cos(player.rot);
+    const e = enemies.find(m => !m.dead && !m.tame && m.aggro && m.pos.distanceTo(player.pos) < 7 && ((m.pos.x - player.pos.x) * fx + (m.pos.z - player.pos.z) * fz) < -1);
+    if (e && performance.now() - behindLast > 4000) { behindLast = performance.now(); caption('⚠️ ' + __tt`${e.def.name} arrive derrière toi`); }
+  });
+  CMDS['/soustitres'] = rest => {
+    const a = norm(rest || ''), v = a === 'oui' || a === 'on' ? true : a === 'non' || a === 'off' ? false : !capOn;
+    capOn = v; set('cap', v);
+    toast(v ? __t('💬 Sous-titres des sons : les bruits importants s’écrivent à l’écran') : __t('💬 Sous-titres des sons désactivés'), '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+
+  /* ================= dans Compte ================= */
+  const accHtml = () => {
+    const hc = document.documentElement.classList.contains('hc198');
+    return `<div class="item" id="lis198_acc"><b>👓 ${__t('Lire et entendre')}</b>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><button class="btn ${hc ? 'green' : 'alt'}" data-act="cmd" data-cmd="/contraste" aria-pressed="${hc}">🌓 ${__t('Contraste fort')} : ${hc ? __t('oui') : __t('non')}</button>`
+      + `<button class="btn ${capOn ? 'green' : 'alt'}" data-act="cmd" data-cmd="/soustitres" aria-pressed="${capOn}">💬 ${__t('Sous-titres des sons')} : ${capOn ? __t('oui') : __t('non')}</button></div>`
+      + `<small>${__t('Contraste fort : textes noirs sur fond blanc, bords épais et noms des personnages sur fond sombre. Sous-titres des sons : les bruits importants (coups, pièces, coffres, portails…) s’écrivent à l’écran, et un monstre qui arrive derrière toi est signalé.')}</small></div>`;
+  };
+  const rp0 = window.renderPanel;
+  window.renderPanel = function () {
+    const r = rp0.apply(this, arguments);
+    try {
+      if (panelOpen === 'account' && S && !document.getElementById('lis198_acc')) {
+        const body = document.getElementById('panelBody');
+        const ref = document.getElementById('b095_acc') || document.getElementById('c122_acc');
+        if (ref) ref.insertAdjacentHTML('afterend', accHtml()); else if (body) body.insertAdjacentHTML('afterbegin', accHtml());
+      }
+    } catch (e) { void e; }
+    return r;
+  };
+  HOOK.start.push(() => { try { if (S.lis198) { if (S.lis198.hc != null) lsSet('lis198_hc', S.lis198.hc ? '1' : '0'); if (S.lis198.cap != null) lsSet('lis198_cap', S.lis198.cap ? '1' : '0'); } hcApply(lsGet('lis198_hc', '0') === '1'); capOn = lsGet('lis198_cap', '0') === '1'; } catch (e) { void e; } });
+
+  HELP_EXTRA.push(`<div class="item"><b>👓 ${__t('Lire et entendre')}</b><small>${__t('Dans Compte : contraste fort (/contraste) pour des textes noirs sur fond blanc et des bords épais, et sous-titres des sons (/soustitres) pour voir les bruits importants écrits à l’écran. La taille du texte (/texte) va maintenant jusqu’à « Énorme » et peut aussi grossir les noms, les quêtes et les dégâts.')}</small></div>`);
+  AIDE_EXTRA.push(__t('🌓 Contraste fort (/contraste) et 💬 sous-titres des sons (/soustitres), dans Compte'));
+  ACT_INFO['/contraste'] = ['jeux', '🌓 ' + __t('Contraste fort'), __t('Textes noirs sur fond blanc et bords épais. Réglage aussi dans Compte.')];
+  ACT_INFO['/soustitres'] = ['jeux', '💬 ' + __t('Sous-titres des sons'), __t('Les bruits importants s’écrivent à l’écran. Réglage aussi dans Compte.')];
+  CMD_EXTRA.push([__t('Contraste fort (oui / non)'), '/contraste', false], [__t('Sous-titres des sons (oui / non)'), '/soustitres', false]);
 })();
 
 </script>
