@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.256.0](https://github.com/Gaspard68/arcane_island/compare/v2.255.0...v2.256.0) (2026-12-24)
+
+### Nouveautés
+
+* fenêtre Chercher (Ctrl+K) pour trouver toutes les fenêtres et commandes et les épingler en favoris, commandes qui se complètent et corrigent les fautes, et messages qui reviennent regroupés (×3) ([4a323ce](https://github.com/Gaspard68/arcane_island/commit/4a323cec76c15a16da885151ca469f640f34f686))
+* un roi peut regarder le compte d'un joueur sans rien changer, une copie de sa partie est gardée avant chaque visite, et une vieille sauvegarde abîmée ne casse plus le jeu ([1f70254](https://github.com/Gaspard68/arcane_island/commit/1f702545e09fcae400762ce766df72dc95a651ae))
+
+### Technique
+
+* traduction anglaise de la note de version ([996e933](https://github.com/Gaspard68/arcane_island/commit/996e9334d5b624f4f1b9cdcd55b136089e56b25e))
+
 ## [2.255.0](https://github.com/Gaspard68/arcane_island/compare/v2.254.1...v2.255.0) (2026-12-24)
 
 ### Nouveautés
