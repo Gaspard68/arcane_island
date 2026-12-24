@@ -143,44 +143,66 @@
     const v = +e.target.value; const o = document.getElementById('c122bzv'); if (o) o.textContent = v + ' %';
     bzApply(v); save('bz', v);
   });
+  window.bzSet96 = v => { v = Math.max(70, Math.min(150, Math.round(+v / 5) * 5 || 100)); save('bz', v); bzApply(v); return v; }; /* 2.258 : utilisé par /tailleboutons (module 194) */
   CMDS['/boutons'] = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { save('bz', n); bzApply(n); toast(__tt`Taille des boutons : ${n} %`, '#c9bfff'); } else openPanel('account'); };
 
-  /* ---------------- 98 : économie de batterie ---------------- */
-  window.ECO98 = {on: false};
+  /* ---------------- 98 : économie de batterie ----------------
+     3 choix : non (0), oui (1), automatique (2, le choix de départ) : le jeu s’économise tout seul
+     quand la batterie passe sous 20 % sans être en charge, et revient à la normale quand on la branche.
+     En économie, si personne ne touche à rien pendant 40 secondes, le jeu ralentit encore (15 images par seconde). */
+  window.ECO98 = {on: false, ms: 31};
+  const ecoMode = () => { const m = +get('eco', 2); return m === 0 || m === 1 ? m : 2; };
+  let bat = null; /* {level, charging} si le navigateur la donne */
   function ecoApply(v) {
+    const was = window.ECO98.on;
     window.ECO98.on = !!v;
+    if (was === !!v && renderer.__eco98 === !!v) return;
+    renderer.__eco98 = !!v;
     try {
       renderer.setPixelRatio(v ? 1 : pxRatio()); resize();
       sun.castShadow = !v;
     } catch (e) { void e; }
   }
+  const batLow = () => !!(bat && bat.level < 0.2 && !bat.charging);
+  function ecoEval(fromBattery) {
+    const m = ecoMode(), want = m === 1 || (m === 2 && batLow());
+    if (fromBattery && m === 2 && want !== window.ECO98.on) toast(want ? __t('🔋 Batterie faible : le jeu s’économise tout seul (moins d’effets). Tape /batterie pour changer.') : __t('🔋 Batterie en charge : le jeu revient à la normale'), '#ffd84a');
+    ecoApply(want);
+    if (panelOpen === 'account') { try { const el = document.getElementById('c122eco'); if (el) el.outerHTML = ecoHtml(); } catch (e) { void e; } }
+  }
   CMDS['/batterie'] = rest => {
-    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !window.ECO98.on;
-    save('eco', v ? 1 : 0); ecoApply(v);
-    toast(v ? __t('🔋 Économie de batterie : 30 images par seconde, image moins fine, pas d’ombres') : __t('🔋 Économie de batterie désactivée'), '#c9bfff');
+    const a = norm(rest || '');
+    const m = a === 'on' || a === 'oui' ? 1 : a === 'off' || a === 'non' ? 0 : a === 'auto' || a === 'automatique' ? 2 : (ecoMode() + 1) % 3;
+    save('eco', m); ecoEval(false);
+    toast(m === 1 ? __t('🔋 Économie de batterie : 30 images par seconde, image moins fine, pas d’ombres') : m === 2 ? __t('🔋 Économie de batterie automatique : elle s’allume toute seule sous 20 % de batterie') : __t('🔋 Économie de batterie désactivée'), '#c9bfff');
     if (panelOpen === 'account') renderPanel();
   };
-  /* batterie faible (moins de 20 %, pas en charge) : on le propose une fois par partie */
-  let ecoAsked = false;
-  function ecoWatch() {
-    if (ecoAsked || window.ECO98.on || !navigator.getBattery) return;
+  if (navigator.getBattery) {
     navigator.getBattery().then(b => {
-      if (ecoAsked || window.ECO98.on) return;
-      if (b.level < 0.2 && !b.charging) { ecoAsked = true; toast(__t('🔋 Batterie faible : tape /batterie (ou Compte) pour l’économiser'), '#ffd84a'); }
+      const upd = () => { bat = {level: b.level, charging: b.charging}; ecoEval(true); };
+      b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
     }).catch(() => {});
   }
-  setInterval(ecoWatch, 60000);
+  /* personne ne joue depuis 40 s : encore moins d’images par seconde (seulement en économie) */
+  let lastInput = performance.now();
+  ['keydown', 'pointerdown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, () => { lastInput = performance.now(); window.ECO98.ms = 31; }, {passive: true, capture: true}));
+  setInterval(() => { window.ECO98.ms = window.ECO98.on && performance.now() - lastInput > 40000 ? 66 : 31; }, 2000);
+  const ecoHtml = () => {
+    const m = ecoMode(), b = (v, t) => `<button class="btn ${m === v ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="cmd" data-cmd="/batterie ${['non', 'oui', 'auto'][v]}" aria-pressed="${m === v}">${t}</button>`;
+    const st = window.ECO98.on ? __t('allumée') : __t('éteinte'), lv = bat ? ` · ${__t('batterie')} ${Math.round(bat.level * 100)} %${bat.charging ? ' ⚡' : ''}` : '';
+    return `<div id="c122eco" style="margin-top:6px"><small>🔋 ${__t('Économie de batterie')} (${st}${lv}) :</small><div class="row" style="flex-wrap:wrap;gap:6px">${b(2, '🤖 ' + __t('Automatique'))}${b(1, __t('Toujours'))}${b(0, __t('Jamais'))}</div></div>`;
+  };
 
   /* ---------------- section dans Compte ---------------- */
   const accHtml = () => {
-    const bz = +get('bz', 100) || 100, calm = !!+get('calm', 0), simple = simpleOn(), eco = window.ECO98.on;
+    const bz = +get('bz', 100) || 100, calm = !!+get('calm', 0), simple = simpleOn();
     return `<div class="item" id="c122_acc"><b>🎛️ ${__t('Écran et boutons')}</b>`
       + `<label class="row" style="gap:8px;align-items:center;margin-top:4px"><small>${__t('Taille des boutons')}</small><input type="range" id="c122bz" min="70" max="150" step="5" value="${bz}" style="flex:1"><b id="c122bzv">${bz} %</b></label>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px">${[[85, __t('Petits')], [100, __t('Normaux')], [120, __t('Grands')], [140, __t('Très grands')]].map(([v, t]) => `<button class="btn ${bz === v ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="cmd" data-cmd="/tailleboutons ${v}" aria-pressed="${bz === v}">${t}</button>`).join('')}</div>`
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">`
       + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
       + `<button class="btn ${simple ? 'green' : 'alt'}" data-act="cmd" data-cmd="/simple" aria-pressed="${simple}">🧹 ${__t('Écran simple')} : ${simple ? __t('oui') : __t('non')}</button>`
-      + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
-      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements), et ta fiche ne montre plus que les nombres. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `</div>${ecoHtml()}<small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements), et ta fiche ne montre plus que les nombres. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres ; en automatique, elle s’allume toute seule sous 20 % de batterie.')}</small>`
       + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
   };
   const rp0 = window.renderPanel;
@@ -195,14 +217,14 @@
     return r;
   };
 
-  function applyAll() { simpleApply(+get('simple', 0)); calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
+  function applyAll() { simpleApply(+get('simple', 0)); calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoEval(false); }
   applyAll();
   HOOK.start.push(() => { try { const c = C(); ['calm', 'simple', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
 
   ACT_INFO['/simple'] = ['jeux', '🧹 Écran simple', __t('Enlève le tchat, les boutons inutiles et les annonces automatiques. Réglage aussi dans Compte.')];
   ACT_INFO['/calme'] = ['jeux', '🧘 Écran calme', __t('Cache tout sauf l’essentiel. Réglage aussi dans Compte.')];
-  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
-  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
+  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %, ou /tailleboutons 120), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
+  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non / auto)'), '/batterie auto', false], [__t('Taille des boutons (70 à 150)'), '/tailleboutons 120', false], [__t('Une astuce'), '/astuce', false]);
   window.m122 = {TIPS, bzApply, ecoApply, calmApply};
 
 // la liste des quêtes ne dépasse jamais du bas de l’écran (petits écrans d’ordinateur)

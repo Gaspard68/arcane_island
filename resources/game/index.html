@@ -78,7 +78,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=f22932025d"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eb33b83aaf"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -15459,7 +15459,7 @@ function poseAttack(st, t, h, riding) {
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  if (window.ECO98 && window.ECO98.on && !voyage && now - (loop.last || 0) < 31) return; /* 2.212 : économie de batterie, 30 images par seconde */
+  if (window.ECO98 && window.ECO98.on && !voyage && now - (loop.last || 0) < (window.ECO98.ms || 31)) return; /* 2.212 : économie de batterie, 30 images par seconde (15 si personne ne joue) */
   let dt = Math.min(0.05, (now - (loop.last || now)) / 1000); loop.last = now;
   if (hitStop > 0) { hitStop -= dt; dt *= 0.12; }
   if (voyage) { voyTick(dt); renderer.render(vScene, vCam); return; }
@@ -46255,44 +46255,66 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const v = +e.target.value; const o = document.getElementById('c122bzv'); if (o) o.textContent = v + ' %';
     bzApply(v); save('bz', v);
   });
+  window.bzSet96 = v => { v = Math.max(70, Math.min(150, Math.round(+v / 5) * 5 || 100)); save('bz', v); bzApply(v); return v; }; /* 2.258 : utilisé par /tailleboutons (module 194) */
   CMDS['/boutons'] = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { save('bz', n); bzApply(n); toast(__tt`Taille des boutons : ${n} %`, '#c9bfff'); } else openPanel('account'); };
 
-  /* ---------------- 98 : économie de batterie ---------------- */
-  window.ECO98 = {on: false};
+  /* ---------------- 98 : économie de batterie ----------------
+     3 choix : non (0), oui (1), automatique (2, le choix de départ) : le jeu s’économise tout seul
+     quand la batterie passe sous 20 % sans être en charge, et revient à la normale quand on la branche.
+     En économie, si personne ne touche à rien pendant 40 secondes, le jeu ralentit encore (15 images par seconde). */
+  window.ECO98 = {on: false, ms: 31};
+  const ecoMode = () => { const m = +get('eco', 2); return m === 0 || m === 1 ? m : 2; };
+  let bat = null; /* {level, charging} si le navigateur la donne */
   function ecoApply(v) {
+    const was = window.ECO98.on;
     window.ECO98.on = !!v;
+    if (was === !!v && renderer.__eco98 === !!v) return;
+    renderer.__eco98 = !!v;
     try {
       renderer.setPixelRatio(v ? 1 : pxRatio()); resize();
       sun.castShadow = !v;
     } catch (e) { void e; }
   }
+  const batLow = () => !!(bat && bat.level < 0.2 && !bat.charging);
+  function ecoEval(fromBattery) {
+    const m = ecoMode(), want = m === 1 || (m === 2 && batLow());
+    if (fromBattery && m === 2 && want !== window.ECO98.on) toast(want ? __t('🔋 Batterie faible : le jeu s’économise tout seul (moins d’effets). Tape /batterie pour changer.') : __t('🔋 Batterie en charge : le jeu revient à la normale'), '#ffd84a');
+    ecoApply(want);
+    if (panelOpen === 'account') { try { const el = document.getElementById('c122eco'); if (el) el.outerHTML = ecoHtml(); } catch (e) { void e; } }
+  }
   CMDS['/batterie'] = rest => {
-    const a = norm(rest || ''), v = a === 'on' || a === 'oui' ? true : a === 'off' || a === 'non' ? false : !window.ECO98.on;
-    save('eco', v ? 1 : 0); ecoApply(v);
-    toast(v ? __t('🔋 Économie de batterie : 30 images par seconde, image moins fine, pas d’ombres') : __t('🔋 Économie de batterie désactivée'), '#c9bfff');
+    const a = norm(rest || '');
+    const m = a === 'on' || a === 'oui' ? 1 : a === 'off' || a === 'non' ? 0 : a === 'auto' || a === 'automatique' ? 2 : (ecoMode() + 1) % 3;
+    save('eco', m); ecoEval(false);
+    toast(m === 1 ? __t('🔋 Économie de batterie : 30 images par seconde, image moins fine, pas d’ombres') : m === 2 ? __t('🔋 Économie de batterie automatique : elle s’allume toute seule sous 20 % de batterie') : __t('🔋 Économie de batterie désactivée'), '#c9bfff');
     if (panelOpen === 'account') renderPanel();
   };
-  /* batterie faible (moins de 20 %, pas en charge) : on le propose une fois par partie */
-  let ecoAsked = false;
-  function ecoWatch() {
-    if (ecoAsked || window.ECO98.on || !navigator.getBattery) return;
+  if (navigator.getBattery) {
     navigator.getBattery().then(b => {
-      if (ecoAsked || window.ECO98.on) return;
-      if (b.level < 0.2 && !b.charging) { ecoAsked = true; toast(__t('🔋 Batterie faible : tape /batterie (ou Compte) pour l’économiser'), '#ffd84a'); }
+      const upd = () => { bat = {level: b.level, charging: b.charging}; ecoEval(true); };
+      b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
     }).catch(() => {});
   }
-  setInterval(ecoWatch, 60000);
+  /* personne ne joue depuis 40 s : encore moins d’images par seconde (seulement en économie) */
+  let lastInput = performance.now();
+  ['keydown', 'pointerdown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, () => { lastInput = performance.now(); window.ECO98.ms = 31; }, {passive: true, capture: true}));
+  setInterval(() => { window.ECO98.ms = window.ECO98.on && performance.now() - lastInput > 40000 ? 66 : 31; }, 2000);
+  const ecoHtml = () => {
+    const m = ecoMode(), b = (v, t) => `<button class="btn ${m === v ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="cmd" data-cmd="/batterie ${['non', 'oui', 'auto'][v]}" aria-pressed="${m === v}">${t}</button>`;
+    const st = window.ECO98.on ? __t('allumée') : __t('éteinte'), lv = bat ? ` · ${__t('batterie')} ${Math.round(bat.level * 100)} %${bat.charging ? ' ⚡' : ''}` : '';
+    return `<div id="c122eco" style="margin-top:6px"><small>🔋 ${__t('Économie de batterie')} (${st}${lv}) :</small><div class="row" style="flex-wrap:wrap;gap:6px">${b(2, '🤖 ' + __t('Automatique'))}${b(1, __t('Toujours'))}${b(0, __t('Jamais'))}</div></div>`;
+  };
 
   /* ---------------- section dans Compte ---------------- */
   const accHtml = () => {
-    const bz = +get('bz', 100) || 100, calm = !!+get('calm', 0), simple = simpleOn(), eco = window.ECO98.on;
+    const bz = +get('bz', 100) || 100, calm = !!+get('calm', 0), simple = simpleOn();
     return `<div class="item" id="c122_acc"><b>🎛️ ${__t('Écran et boutons')}</b>`
       + `<label class="row" style="gap:8px;align-items:center;margin-top:4px"><small>${__t('Taille des boutons')}</small><input type="range" id="c122bz" min="70" max="150" step="5" value="${bz}" style="flex:1"><b id="c122bzv">${bz} %</b></label>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px">${[[85, __t('Petits')], [100, __t('Normaux')], [120, __t('Grands')], [140, __t('Très grands')]].map(([v, t]) => `<button class="btn ${bz === v ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="cmd" data-cmd="/tailleboutons ${v}" aria-pressed="${bz === v}">${t}</button>`).join('')}</div>`
       + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">`
       + `<button class="btn ${calm ? 'green' : 'alt'}" data-act="cmd" data-cmd="/calme" aria-pressed="${calm}">🧘 ${__t('Écran calme')} : ${calm ? __t('oui') : __t('non')}</button>`
       + `<button class="btn ${simple ? 'green' : 'alt'}" data-act="cmd" data-cmd="/simple" aria-pressed="${simple}">🧹 ${__t('Écran simple')} : ${simple ? __t('oui') : __t('non')}</button>`
-      + `<button class="btn ${eco ? 'green' : 'alt'}" data-act="cmd" data-cmd="/batterie" aria-pressed="${eco}">🔋 ${__t('Économie de batterie')} : ${eco ? __t('oui') : __t('non')}</button>`
-      + `</div><small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements), et ta fiche ne montre plus que les nombres. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres.')}</small>`
+      + `</div>${ecoHtml()}<small>${__t('Écran calme : cache les quêtes, les messages, l’heure et range les boutons dans ☰ Menu. Écran simple : en plus, enlève le tchat, la roue des emotes et les annonces qui s’affichent toutes seules (invasion, boss, événements), et ta fiche ne montre plus que les nombres. Économie de batterie : 30 images par seconde, image moins fine et pas d’ombres ; en automatique, elle s’allume toute seule sous 20 % de batterie.')}</small>`
       + `<small>${__t('Trier le sac')} :</small><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SORTS).map(([k, nm]) => `<button class="btn ${sortK() === k ? 'green' : 'alt'}" style="padding:4px 10px;font-size:13px" data-act="c122sort" data-k="${k}" aria-pressed="${sortK() === k}">${nm}</button>`).join('')}</div></div>`;
   };
   const rp0 = window.renderPanel;
@@ -46307,14 +46329,14 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     return r;
   };
 
-  function applyAll() { simpleApply(+get('simple', 0)); calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoApply(+get('eco', 0)); }
+  function applyAll() { simpleApply(+get('simple', 0)); calmApply(+get('calm', 0)); bzApply(+get('bz', 100)); ecoEval(false); }
   applyAll();
   HOOK.start.push(() => { try { const c = C(); ['calm', 'simple', 'bz', 'eco', 'sort'].forEach(k => { if (c[k] == null) { const v = lsGet('c122_' + k, null); if (v != null) c[k] = k === 'sort' ? v : +v; } else lsSet('c122_' + k, String(c[k])); }); applyAll(); } catch (e) { void e; } });
 
   ACT_INFO['/simple'] = ['jeux', __t('🧹 Écran simple'), __t('Enlève le tchat, les boutons inutiles et les annonces automatiques. Réglage aussi dans Compte.')];
   ACT_INFO['/calme'] = ['jeux', __t('🧘 Écran calme'), __t('Cache tout sauf l’essentiel. Réglage aussi dans Compte.')];
-  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
-  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non)'), '/batterie', false], [__t('Taille des boutons (70 à 150)'), '/boutons 120', false], [__t('Une astuce'), '/astuce', false]);
+  HELP_EXTRA.push(`<div class="item"><b>🎛️ ${__t('Écran et boutons')}</b><small>${__t('Dans Compte : taille des boutons (70 à 150 %, ou /tailleboutons 120), écran calme (/calme), écran simple (/simple), économie de batterie (/batterie), tri du sac. Pendant les voyages et les changements d’île, une astuce s’affiche (/astuce pour en lire une).')}</small></div>`);
+  CMD_EXTRA.push([__t('Écran calme (oui / non)'), '/calme', false], [__t('Écran simple (oui / non)'), '/simple', false], [__t('Économie de batterie (oui / non / auto)'), '/batterie auto', false], [__t('Taille des boutons (70 à 150)'), '/tailleboutons 120', false], [__t('Une astuce'), '/astuce', false]);
   window.m122 = {TIPS, bzApply, ecoApply, calmApply};
 
 // la liste des quêtes ne dépasse jamais du bas de l’écran (petits écrans d’ordinateur)
@@ -56368,6 +56390,98 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   HELP_EXTRA.push(__t('<div class="item"><b>🎯 Viser un monstre</b><small>Touche Tab (ou /viser) : un anneau rouge entoure le monstre le plus proche et toutes tes attaques partent vers lui. Tab encore pour passer au suivant, puis pour arrêter. Les boss, mini-boss et monstres d’élite proches ont maintenant leur barre de vie en haut de l’écran sur toutes les îles, avec un trait au milieu : c’est là que commence la phase 2.</small></div>'));
   AIDE_EXTRA.push(__t('🎯 Viser (Tab ou /viser) : tes attaques vont toujours vers le monstre choisi'));
   CMD_EXTRA.push([__t('Viser le monstre le plus proche (Tab)'), '/viser', false]);
+})();
+
+</script>
+<script id="mod-z194-telephone-plus">
+/* ===== Module 194 (liste 5, 2.258) : téléphone et tablette plus confortables —
+   🕹️ le joystick suit le pouce : si le doigt va plus loin que le bord du joystick, le joystick glisse avec lui
+   (la zone où on pose le pouce ne change pas : aucun bouton n’est caché ni bloqué) ;
+   taille du joystick (70 à 150 %) ; /tailleboutons pour la taille des boutons (les deux sont dans Compte) ===== */
+(() => {
+  'use strict';
+
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { void e; } };
+  /* réglages gardés sur l’appareil : un téléphone et un ordinateur n’ont pas les mêmes besoins */
+  const follow = () => lsGet('joy194_follow', '1') !== '0';
+  const jsize = () => Math.max(70, Math.min(150, +lsGet('joy194_size', '100') || 100));
+  const R = 55; /* le bord du joystick, comme dans le jeu */
+
+  const st = document.createElement('style');
+  st.textContent = '#joyBase{transform:scale(var(--joy194,1));transform-origin:50% 50%;pointer-events:none}'; /* le dessin du joystick ne prend jamais un doigt */
+  document.head.appendChild(st);
+  const sizeApply = () => document.documentElement.style.setProperty('--joy194', jsize() / 100);
+  sizeApply();
+
+  /* le joystick suit le pouce : on déplace son centre derrière le doigt */
+  window.addEventListener('touchmove', e => {
+    if (typeof joy === 'undefined' || !joy.active || !follow()) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier !== joy.id) continue;
+      const r = R * jsize() / 100, dx = t.clientX - joy.ox, dy = t.clientY - joy.oy, d = Math.hypot(dx, dy);
+      if (d <= r) return;
+      const jb = document.getElementById('joyBase'), z = document.getElementById('joyzone'); if (!jb || !z) return;
+      /* le centre reste dans la zone du joystick : il ne passe jamais sur les boutons */
+      const zr = z.getBoundingClientRect(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+      joy.ox = cl(t.clientX - dx * r / d, zr.left + 20, zr.right - 20); joy.oy = cl(t.clientY - dy * r / d, zr.top + 20, zr.bottom - 20);
+      jb.style.left = (joy.ox - zr.left) + 'px'; jb.style.top = (joy.oy - zr.top) + 'px';
+    }
+  }, {passive: true});
+
+  /* ---------- commandes ---------- */
+  CMDS['/joystick'] = rest => {
+    const a = norm(rest || ''), n = parseInt(a, 10);
+    if (n >= 70 && n <= 150) { lsSet('joy194_size', String(Math.round(n / 5) * 5)); sizeApply(); toast(__tt`🕹️ Taille du joystick : ${jsize()} %`, '#c9bfff'); }
+    else {
+      const v = a === 'oui' || a === 'on' ? true : a === 'non' || a === 'off' ? false : !follow();
+      lsSet('joy194_follow', v ? '1' : '0');
+      toast(v ? __t('🕹️ Le joystick suit ton pouce') : __t('🕹️ Le joystick reste où tu as posé le pouce'), '#c9bfff');
+    }
+    if (panelOpen === 'account') renderPanel();
+  };
+  CMDS['/tailleboutons'] = rest => {
+    const n = parseInt(rest, 10);
+    if (!(n >= 70 && n <= 150) || !window.bzSet96) { openPanel('account'); return; }
+    const v = window.bzSet96(n);
+    toast(__tt`Taille des boutons : ${v} %`, '#c9bfff');
+    if (panelOpen === 'account') renderPanel();
+  };
+  /* « /boutons 120 » marchait avant que /boutons ouvre « Choisir mes boutons » : avec un nombre, il change de nouveau la taille */
+  const bt0 = CMDS['/boutons'];
+  CMDS['/boutons'] = (rest, parts) => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) return CMDS['/tailleboutons'](rest); return bt0 ? bt0(rest, parts) : openPanel('account'); };
+
+  /* ---------- dans Compte (seulement sur écran tactile) ---------- */
+  ACTS.joy194 = () => CMDS['/joystick']();
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'joy194sz') return;
+    const v = +e.target.value; lsSet('joy194_size', String(v)); sizeApply();
+    const o = document.getElementById('joy194v'); if (o) o.textContent = v + ' %';
+    if (typeof joyRest === 'function') joyRest();
+  });
+  const accHtml = () => {
+    const f = follow(), s = jsize();
+    return `<div class="item" id="joy194_acc"><b>🕹️ ${__t('Joystick')}</b>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><button class="btn ${f ? 'green' : 'alt'}" data-act="joy194" aria-pressed="${f}">${__t('Suit mon pouce')} : ${f ? __t('oui') : __t('non')}</button></div>`
+      + `<label class="row" style="gap:8px;align-items:center;margin-top:6px"><small>${__t('Taille du joystick')}</small><input type="range" id="joy194sz" min="70" max="150" step="5" value="${s}" style="flex:1"><b id="joy194v">${s} %</b></label>`
+      + `<small>${__t('Pose ton pouce n’importe où dans le bas à gauche de l’écran : le joystick apparaît dessous. S’il suit ton pouce, il glisse avec ton doigt quand tu vas trop loin, sans jamais passer sur les boutons.')}</small></div>`;
+  };
+  const rp0 = window.renderPanel;
+  window.renderPanel = function () {
+    const r = rp0.apply(this, arguments);
+    try {
+      if (panelOpen === 'account' && S && IS_TOUCH && !document.getElementById('joy194_acc')) {
+        const ref = document.getElementById('c122_acc');
+        if (ref) ref.insertAdjacentHTML('afterend', accHtml());
+      }
+    } catch (e) { void e; }
+    return r;
+  };
+
+  HELP_EXTRA.push(`<div class="item"><b>🕹️ ${__t('Téléphone et tablette')}</b><small>${__t('Le joystick apparaît sous ton pouce et le suit si tu vas trop loin (/joystick pour changer, /joystick 120 pour sa taille). Taille des boutons : /tailleboutons 120. Économie de batterie automatique : elle s’allume toute seule sous 20 % de batterie (/batterie). Tout est aussi dans Compte.')}</small></div>`);
+  AIDE_EXTRA.push(__t('🕹️ Joystick (/joystick) : il suit ton pouce, /joystick 120 pour sa taille ; /tailleboutons 120 pour les boutons'));
+  CMD_EXTRA.push([__t('Joystick qui suit le pouce (oui / non)'), '/joystick', false], [__t('Taille du joystick (70 à 150)'), '/joystick 120', false]);
+  ACT_INFO['/joystick'] = ['jeux', __t('🕹️ Joystick'), __t('Le joystick suit ton pouce, et tu choisis sa taille. Réglage aussi dans Compte.')];
 })();
 
 </script>
