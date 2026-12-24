@@ -257,6 +257,16 @@
         '<b>Les nouveaux jeux à deux</b> : échecs, bataille navale, chifoumi, karts, dessins, château, taverne, football et jeux de plein air marchent aussi dans chaque moitié, au clavier, à la souris ou à la manette. Aux échecs, sans souris : les flèches déplacent le cadre jaune et Entrée joue la case.',
         'Tout ça marche aussi avec l’<b>écran simple</b> (Compte → Écran et boutons, ou /simple), qui enlève les annonces automatiques et les boutons inutiles.'
       ], [['Objectifs', '/objectifs'], ['Série de jours', '/serie'], ['Mystère', '/mystere'], ['Rivaux', '/rivaux'], ['2 joueurs', '/deuxjoueurs']]),
+      C('🧭', 'Plus facile et plus pratique', [ /* 2.263 : les améliorations de la liste 5 */
+        '<b>🔎 Chercher</b> (Ctrl+K ou /chercher) : tape un mot pour trouver une fenêtre, une activité ou une commande, et épingle-la en favori. Dans le tchat, les commandes se complètent avec Tab et les fautes de frappe sont corrigées.',
+        '<b>📒 Mon suivi</b> (/monsuivi) : tes quêtes, tes défis du jour et tes primes au même endroit, ce qui est presque fini en haut. <b>🧭 Je suis perdu</b> (/perdu) te ramène à l’Île de départ et te dit quoi faire ensuite.',
+        '<b>🎒 Le Sac</b> : cherche une arme par son nom, filtre-les (près, loin, magie), et regarde les ▲ ▼ qui comparent chaque arme avec celle que tu tiens. Sur la grande carte, les ⭐ montrent les monstres de tes quêtes.',
+        '<b>🎯 Viser</b> (touche Tab, ou le bouton 🎯 sur téléphone) : un anneau rouge entoure le monstre choisi et toutes tes attaques partent vers lui. Les boss, mini-boss et monstres d’élite ont leur barre de vie en haut de l’écran.',
+        '<b>📱 Téléphone</b> : le joystick suit ton pouce sans jamais passer sur les boutons (/joystick), la taille des boutons se choisit en un clic, et l’économie de batterie s’allume toute seule quand la batterie est faible.',
+        '<b>👓 Lire et entendre</b> (Compte) : contraste fort (/contraste), sous-titres des sons (/soustitres) et taille du texte jusqu’à « Énorme » (/texte).',
+        '<b>📶 Jouer à plusieurs</b> : le point à gauche de l’heure montre ta connexion (vert, orange, rouge). Dans la liste des joueurs, « ⋯ » ouvre toutes les actions. Un signalement joint les derniers messages du joueur (/messignalements pour voir ce qu’ils deviennent).',
+        '<b>📸 Mon album</b> (/monalbum) : le jeu photographie tout seul tes grands moments. <b>⏱️ Course du jour</b> (/coursedujour) : le plus de monstres de ton niveau en 3 minutes, avec un classement de tous les joueurs.'
+      ], [['Chercher', '/chercher'], ['Mon suivi', '/monsuivi'], ['Je suis perdu', '/perdu'], ['Course du jour', '/coursedujour'], ['Mon album', '/monalbum']]),
       C('🎄', 'Fêtes, souvenirs et cadeaux', [
         '<b>Calendrier de l’Avent</b> (/avent) : en décembre, une porte par jour avec un cadeau, et la grande surprise le 24. Une porte ratée peut encore s’ouvrir jusqu’au 31 décembre.',
         '<b>Poisson d’avril</b> (/poisson) : le 1er avril, les monstres marchent à l’envers et tu colles des poissons dans le dos des autres. <b>14 juillet</b> (/14juillet) : bal et lampions sur l’Île de départ, et feu d’artifice à 22 h.',
