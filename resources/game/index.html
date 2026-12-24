@@ -78,7 +78,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=983aa47941"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=efe469c09a"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -55542,6 +55542,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
 (() => {
   'use strict';
   const K = window.K2, {item, btn, row} = K, B = window.nxAssistant = {log: [], before: '', draft: '', busy: false};
+  const PH = __t('Ex. : les tricheurs signalés cette semaine');
   const EX = [__t('Les comptes problématiques'), __t('Les tricheurs'), __t('Ceux qui insultent'), __t('Signalés cette semaine'), __t('Le spam aujourd’hui'), __t('Nouveaux comptes déjà signalés'), __t('Qui a écrit « mot de passe » ?'), __t('Les bannis')];
   const PB = {triche: __t('soupçonnés de triche'), insultes: __t('soupçonnés d’insultes'), spam: __t('soupçonnés de spam'), arnaque: __t('arnaque ou dette'), signale: __t('signalés'), averti: __t('déjà avertis')}, ET = {inactif: __t('les inactifs'), banni: __t('les bannis'), gele: __t('gelés'), nouveau: __t('comptes récemment créés'), enligne: __t('connectés en ce moment'), admin: __t('les admins'), vip: 'VIP', renomme: __t('pseudo changé')};
   const CH = {gold: __t('l’argent'), level: __t('le niveau'), power: __t('la force'), count: __t('nombre de fois')}, OP = {'>': __t('plus de'), '>=': __t('au moins'), '<': __t('moins de')}, TRI = {gold: __t('les plus riches d’abord'), level: __t('le plus haut niveau d’abord'), power: __t('les plus forts d’abord')};
@@ -55557,7 +55558,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const bub = (me, h) => `<div style="align-self:${me ? 'flex-end' : 'stretch'};${me ? 'max-width:85%;background:#6a4fd8;color:#fff' : 'background:#f2efff;color:#1d2340'};border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere">${h}</div>`;
   B.html = () => __tt`<div class="item" style="gap:8px;border-width:3px;flex-shrink:0"><b style="font-size:17px">🤖 L’assistant des admins</b><small>Dis-moi quels comptes tu cherches. Je regarde les signalements, les avertissements, les tchats des 7 derniers jours et les gains trop rapides.</small>`
     + (B.log.length ? `<div id="axBotLog" role="log" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:min(52vh,520px);overflow:auto">${B.log.map(l => bub(l.me, l.me ? esc(l.t) : answer(l.r))).join('')}${B.busy ? bub(false, '<small>Je cherche…</small>') : ''}</div>` : '')
-    + `<div class="row" style="gap:6px"><input id="axBotQ" maxlength="200" autocomplete="off" aria-label="Ce que tu cherches" placeholder="Ex. : les tricheurs signalés cette semaine" value="${esc(B.draft)}" style="flex:1;min-width:140px;height:44px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px">${btn('ax_botgo', __t('Chercher'), ` style="min-height:44px"${B.busy ? ' disabled' : ''}`, 'green')}</div>`
+    + `<div class="row" style="gap:6px"><input id="axBotQ" maxlength="200" autocomplete="off" aria-label="${PH}" placeholder="${PH}" value="${esc(B.draft)}" style="flex:1;min-width:140px;height:44px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 10px">${btn('ax_botgo', __t('Chercher'), ` style="min-height:44px"${B.busy ? ' disabled' : ''}`, 'green')}</div>`
     + `<div class="row" style="gap:6px;flex-wrap:wrap">${EX.map((t, i) => btn('ax_botex', t, ` data-k="${i}" style="min-height:40px;font-size:13px;padding:4px 10px"`, 'alt')).join('')}</div>`
     + (B.log.length ? row(btn('ax_botclr', __t('🧹 Nouvelle recherche'), ' style="min-height:40px"', 'alt')) : '') + '</div>';
   const shown = () => panelOpen === 'cmds' || panelOpen === 'ax_bot', show = () => { if (!shown()) return; renderPanel(); const l = document.getElementById('axBotLog'); if (l) { const m = l.children[l.children.length - 1]; l.scrollTop = m ? Math.max(0, m.offsetTop - l.offsetTop - 60) : 0; } };
