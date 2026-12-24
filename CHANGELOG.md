@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.252.0](https://github.com/Gaspard68/arcane_island/compare/v2.251.0...v2.252.0) (2026-12-24)
+
+### Nouveautés
+
+* graphismes plus beaux en Ultra, Élevés et Normaux (lumières qui brillent, eau avec reflets, lave vivante, nuits éclairées), jeu plus fluide sur téléphone et nouvelle fenêtre Graphismes (/graphismes) ([46cdfc8](https://github.com/Gaspard68/arcane_island/commit/46cdfc826107812175018b5459b299124f13dcb5))
+
+### Technique
+
+* traduction anglaise de la note de version ([8f5cca8](https://github.com/Gaspard68/arcane_island/commit/8f5cca884118701df1904b0a2d4cea94b9a649fd))
+
 ## [2.251.0](https://github.com/Gaspard68/arcane_island/compare/v2.250.0...v2.251.0) (2026-12-24)
 
 ### Nouveautés
