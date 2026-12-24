@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Controllers\AuctionController;
+use App\Http\Controllers\BingoController;
 use App\Http\Controllers\BoardGameController;
 use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\DuelController;
@@ -125,6 +126,12 @@ class GameEvents
     public static function mayors(): void
     {
         MayorController::settle();
+    }
+
+    /** Bingo du dimanche : la cagnotte part dès que la première ligne est sortie. */
+    public static function bingo(): void
+    {
+        BingoController::settle();
     }
 
     /** Sessions multijoueur où il n'y a plus personne depuis 5 minutes. */

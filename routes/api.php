@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminPlusController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
+use App\Http\Controllers\BingoController;
 use App\Http\Controllers\BirthdayController;
 use App\Http\Controllers\BoardGameController;
 use App\Http\Controllers\ChatFilterController;
@@ -390,8 +391,12 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/classe', [KeepsakeController::class, 'classPhoto']);
         Route::post('/classe', [KeepsakeController::class, 'joinClass']);
         Route::post('/classe/leave', [KeepsakeController::class, 'leaveClass']);
+        // liste 4 : bingo du dimanche
+        Route::get('/bingo', [BingoController::class, 'show']);
+        Route::post('/bingo', [BingoController::class, 'buy']);
     });
     Route::middleware('throttle:admin')->prefix('admin')->group(function () {
+        Route::post('/bingo', [BingoController::class, 'start']);
         Route::get('/codes', [GiftCodeController::class, 'index']);
         Route::post('/codes', [GiftCodeController::class, 'store']);
         Route::post('/codes/{id}/stop', [GiftCodeController::class, 'stop'])->whereNumber('id');
