@@ -23657,7 +23657,7 @@ function startGame(user, save) {
       else if (b.p === 'champi') { add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), new THREE.MeshLambertMaterial({color: 0xf2ead2})), 0, 1, 0, g); add(new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), m), 0, 2, 0, g); }
       else if (b.p === 'cristal') { add(new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), m), 0, 1.4, 0, g).scale.set(0.6, 1.6, 0.6); }
       else if (b.p === 'rocher') { add(new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), m), 0, 0.8, 0, g); }
-      else if (b.p === 'palmier') { add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), trunk), 0, 1.7, 0, g); add(new THREE.Mesh(new THREE.ConeGeometry(1.8, 0.8, 6), m), 0, 3.6, 0, g); }
+      else if (b.p === 'palmier') { const t = add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), trunk), 0, 1.7, 0, g); if (window.nxArbres) window.nxArbres.palmier(g, t, m.color.getHex()); else add(new THREE.Mesh(new THREE.ConeGeometry(1.8, 0.8, 6), m), 0, 3.6, 0, g); }
       else { add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 5), new THREE.MeshLambertMaterial({color: 0xffffff})), 0, 1.1, 0, g); add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.25, 10), m), 0, 2.4, 0, g).rotation.x = Math.PI / 2; }
       colliders.push({x, z, r: 0.7 * s});
     };
@@ -51682,12 +51682,12 @@ setInterval(() => {
   const join = L => { let n = 0; L = L.map(g => { const q = g.index ? g.toNonIndexed() : g; n += q.attributes.position.count; return q; }); const P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0; L.forEach(g => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g; };
 
   /* de vraies feuilles posées sur les boules : de près (1re personne, vue du dragon), on voit un feuillage et pas un ballon */
-  const foliage = v => {
-    const P = [], N = [], per = LOW() ? 18 : PHONE ? 26 : 44, ca = Math.cos(v * 1.7), sa = Math.sin(v * 1.7), LB = LOBES.slice(0, LOW() ? 6 : 8).map(q => [q[0] * ca - q[2] * sa, q[1], q[0] * sa + q[2] * ca, q[3]]), n = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const foliage = (v, big) => {
+    const P = [], N = [], per = (LOW() ? 18 : PHONE ? 26 : 44) * (big ? 3 : 1), ca = Math.cos(v * 1.7), sa = Math.sin(v * 1.7), LB = LOBES.slice(0, LOW() ? 6 : 8).map(q => [q[0] * ca - q[2] * sa, q[1], q[0] * sa + q[2] * ca, q[3]]), n = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     LB.forEach((q, i) => { for (let j = 0; j < per; j++) {
       const y = 1 - (j + 0.5) / per * 2, r = Math.sqrt(1 - y * y), a = j * 2.39996 + i; n.set(Math.cos(a) * r, y, Math.sin(a) * r);
       const c = [q[0] + n.x * q[3] * 1.03, q[1] + n.y * q[3] * 0.98, q[2] + n.z * q[3] * 1.03]; if (LB.some((o, k) => k !== i && Math.hypot(c[0] - o[0], c[1] - o[1], c[2] - o[2]) < o[3] * 0.92)) continue;
-      const t = hash(j, i, v) * 6.283, s = (LOW() ? 0.2 : 0.155) * (0.8 + hash(i, j, v + 3) * 0.6); u.crossVectors(up, n); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); w.crossVectors(n, u); const lx = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)), ly = new THREE.Vector3().crossVectors(n, lx);
+      const t = hash(j, i, v) * 6.283, s = (LOW() ? 0.2 : 0.155) * (big ? 0.55 : 1) * (0.8 + hash(i, j, v + 3) * 0.6); u.crossVectors(up, n); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); w.crossVectors(n, u); const lx = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)), ly = new THREE.Vector3().crossVectors(n, lx);
       const at = (p, o, h) => [c[0] + lx.x * p * s + ly.x * o * s + n.x * h * s, c[1] + lx.y * p * s + ly.y * o * s + n.y * h * s, c[2] + lx.z * p * s + ly.z * o * s + n.z * h * s], A = at(-0.9, 0, -0.1), B1 = at(0.1, 0.55, 0.25), B2 = at(0.1, -0.55, 0.25), D = at(1.25, 0, 0.75);
       [A, B2, B1, B1, B2, D].forEach(p => { P.push(...p); N.push(n.x * 0.75 + c[0] * 0.4, n.y * 0.75 + c[1] * 0.4 + 0.1, n.z * 0.75 + c[2] * 0.4); });
     } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g;
@@ -51695,7 +51695,7 @@ setInterval(() => {
   /* feuillage : une grappe de boules bosselées, sombre dessous, lumineuse dessus */
   const LOW = () => !HQ() ? 1 : 0, LITE = () => !HQ() || PHONE ? 1 : 0;
   const LOBES = [[0, 0.12, 0, 0.72], [0.58, -0.12, 0.12, 0.5], [-0.54, -0.08, 0.2, 0.52], [0.12, -0.16, -0.58, 0.5], [-0.1, -0.14, 0.6, 0.48], [0.3, 0.42, 0.26, 0.44], [-0.32, 0.46, -0.14, 0.44], [0.34, 0.3, -0.36, 0.42]];
-  const leafGeo = (r, v) => cached('feuilles' + v + LOW(), () => { const leaves = foliage(v), L = (LOW() ? LOBES.slice(0, 6) : LOBES).map((q, i) => { const g = new THREE.IcosahedronGeometry(q[3] * (0.92 + hash(i, v, 1) * 0.2), LOW() ? 1 : 2), p = g.attributes.position, nn = new THREE.Vector3(), a = v * 1.7, x0 = q[0] * Math.cos(a) - q[2] * Math.sin(a), z0 = q[0] * Math.sin(a) + q[2] * Math.cos(a), N = g.attributes.normal; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), z = p.getZ(j), k = 0.86 + soft(x * 6 + i * 9, y * 6 + v * 5, z * 6) * 0.34; p.setXYZ(j, x * k + x0, y * k * 0.94 + q[1], z * k + z0); nn.set(x, y, z).normalize().multiplyScalar(0.75); const w = Math.hypot(x + x0, y + q[1], z + z0) || 1; nn.x += (x + x0) / w * 0.45; nn.y += (y + q[1]) / w * 0.45; nn.z += (z + z0) / w * 0.45; nn.normalize(); N.setXYZ(j, nn.x, nn.y, nn.z); } return g; }); L.push(leaves); const g = join(L); return paint(g, (x, y, z) => { const d = Math.min(1.1, Math.hypot(x, y, z)), s = soft(x * 9, y * 9, z * 9); const k = 0.62 + Math.max(0, Math.min(1, (y + 0.65) / 1.45)) * 0.38 + (d - 0.6) * 0.42 + (s - 0.5) * 0.34; return new THREE.Color(k * 0.98, k, k * 0.88); }); });
+  const leafGeo = (r, v) => cached('feuilles' + v + LOW() + (r > 1.95 ? 'g' : ''), () => { const leaves = foliage(v, r > 1.95 /* très grand arbre : plus de feuilles, plus petites */), L = (LOW() ? LOBES.slice(0, 6) : LOBES).map((q, i) => { const g = new THREE.IcosahedronGeometry(q[3] * (0.92 + hash(i, v, 1) * 0.2), LOW() ? 1 : 2), p = g.attributes.position, nn = new THREE.Vector3(), a = v * 1.7, x0 = q[0] * Math.cos(a) - q[2] * Math.sin(a), z0 = q[0] * Math.sin(a) + q[2] * Math.cos(a), N = g.attributes.normal; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), z = p.getZ(j), k = 0.86 + soft(x * 6 + i * 9, y * 6 + v * 5, z * 6) * 0.34; p.setXYZ(j, x * k + x0, y * k * 0.94 + q[1], z * k + z0); nn.set(x, y, z).normalize().multiplyScalar(0.75); const w = Math.hypot(x + x0, y + q[1], z + z0) || 1; nn.x += (x + x0) / w * 0.45; nn.y += (y + q[1]) / w * 0.45; nn.z += (z + z0) / w * 0.45; nn.normalize(); N.setXYZ(j, nn.x, nn.y, nn.z); } return g; }); L.push(leaves); const g = join(L); return paint(g, (x, y, z) => { const d = Math.min(1.1, Math.hypot(x, y, z)), s = soft(x * 9, y * 9, z * 9); const k = 0.62 + Math.max(0, Math.min(1, (y + 0.65) / 1.45)) * 0.38 + (d - 0.6) * 0.42 + (s - 0.5) * 0.34; return new THREE.Color(k * 0.98, k, k * 0.88); }); });
   /* étage de sapin : branches en étoile qui retombent */
   const pineGeo = (r, h, white) => { const g = cached('sapin' + (white ? 1 : 0) + LOW(), () => { const n = LOW() ? 14 : 22, rows = LOW() ? 3 : 5, P = [], I = [], col = []; for (let j = 0; j <= rows; j++) { const u = j / rows; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, tip = i % 2 ? 1 : 0.76, rr = Math.pow(u, 0.85) * (1 + (tip - 1) * u) * (1.04 + (hash(i, 3, 1) - 0.5) * 0.14 * u), y = 0.5 - u - (i % 2 ? 0.1 : -0.03) * u * u + Math.sin(u * Math.PI) * -0.07; P.push(Math.cos(a) * rr, y, Math.sin(a) * rr); const k = white ? 0.9 + u * 0.1 : 0.95 + u * 0.55 + (i % 2 ? 0.14 : -0.14) * u; col.push(k * 0.97, k, k * 0.93); } } for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n, c = a + n, d = b + n; I.push(a, b, c, b, d, c); } const c0 = P.length / 3; P.push(0, -0.3, 0); col.push(0.35, 0.36, 0.35); for (let i = 0; i < n; i++) I.push(c0, rows * n + i, rows * n + (i + 1) % n); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }); g.type = 'ConeGeometry'; /* la météo reconnaît les sapins à ce nom : ils restent verts en hiver */ void r; void h; return g; };
   /* tronc : écorce en côtes, racines qui s'élargissent */
@@ -51708,12 +51708,62 @@ setInterval(() => {
   const cloudGeo = () => cached('nuage' + LOW(), () => new THREE.IcosahedronGeometry(1, LOW() ? 2 : 3));
 
   const params = m => (m.geometry && m.geometry.parameters) || {};
+
+  /* ---------- palmiers, arbres préhistoriques, bambous, cactus et grands sapins : de vraies formes, à hauteur d'yeux comme de loin ---------- */
+  const buf = (P, N, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; };
+  /* couronne de palmes (longueur 1) : chaque palme monte, se courbe et retombe, avec ses folioles de chaque côté comme une plume */
+  const crownGeo = (v, fern) => { const g = cached('couronne' + v + (fern ? 'f' : 'p') + LOW(), () => {
+    const P = [], N = [], col = [], nF = (fern ? 15 : 12) - LOW() * 3, m = LOW() ? 7 : PHONE ? 9 : 12;
+    const tri = (a, b, c, n, ka, kb, kc) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) N.push(...n); [ka, kb, kc].forEach(k => col.push(k * 0.98, k, k * 0.82)); };
+    for (let f = 0; f < nF; f++) {
+      const lay = f % 3, a = f / nF * Math.PI * 2 + (hash(f, v, 1) - 0.5) * 0.35, len = (0.92 + hash(f, v, 2) * 0.2) * (lay ? 1 : 0.86), e0 = (fern ? [1.05, 0.7, 0.35] : [1.15, 0.72, 0.28])[lay] + (hash(f, v, 3) - 0.5) * 0.15, bend = (fern ? 1.35 : [1.95, 1.8, 1.7][lay]) + hash(f, v, 4) * 0.25, dx = Math.cos(a), dz = Math.sin(a), R = [];
+      let r = 0.03, y = 0; for (let i = 0; i <= m; i++) { const u = i / m, e = e0 - bend * Math.pow(u, 1.25); R.push([dx * r, y, dz * r, e]); r += Math.cos(e) * len / m; y += Math.sin(e) * len / m; }
+      const n = (out, side) => { const q = new THREE.Vector3(dx * out - dz * side, 0.85, dz * out + dx * side).normalize(); return [q.x, q.y, q.z]; };
+      for (let i = 0; i < m; i++) {
+        const A = R[i], Bq = R[i + 1], u = (i + 0.5) / m, w0 = 0.014 * (1.3 - u), k = 0.72 + u * 0.4;
+        /* la nervure */
+        const s1 = [A[0] - dz * w0, A[1] + 0.006, A[2] + dx * w0], s2 = [A[0] + dz * w0, A[1] + 0.006, A[2] - dx * w0]; tri(s1, s2, [Bq[0], Bq[1] + 0.006, Bq[2]], n(0.3, 0), k * 1.25, k * 1.25, k * 1.3);
+        /* deux folioles, une de chaque côté, un peu tombantes */
+        const w = (fern ? 0.2 : 0.3) * Math.sin(Math.min(1, u * 1.15 + 0.16) * Math.PI * 0.86) * (0.9 + hash(f, i, v) * 0.2) + 0.02;
+        [1, -1].forEach(sd => { const fw = 0.5 * w + 0.05, ce = Math.cos(A[3]), se = Math.sin(A[3]), T = [Bq[0] - dz * sd * w + dx * ce * fw, Bq[1] + se * fw - w * (0.42 + u * 0.35), Bq[2] + dx * sd * w + dz * ce * fw], M = [A[0] + (T[0] - A[0]) * 0.5 + (Bq[0] - A[0]) * 0.45, A[1] + (T[1] - A[1]) * 0.42 + (Bq[1] - A[1]) * 0.45 + w * 0.05, A[2] + (T[2] - A[2]) * 0.5 + (Bq[2] - A[2]) * 0.45], nn = n(0.25, sd * 0.55); tri([A[0], A[1], A[2]], M, [Bq[0], Bq[1], Bq[2]], nn, k * 0.86, k, k * 0.9); tri([A[0], A[1], A[2]], T, M, nn, k * 0.86, k * 1.22, k); });
+      }
+      { const A = R[m - 1], Bq = R[m]; tri([A[0] - dz * 0.03, A[1], A[2] + dx * 0.03], [A[0] + dz * 0.03, A[1], A[2] - dx * 0.03], [Bq[0] + (Bq[0] - A[0]) * 0.9, Bq[1] + (Bq[1] - A[1]) * 0.9, Bq[2] + (Bq[2] - A[2]) * 0.9], n(0.4, 0), 1.05, 1.05, 1.25); }
+    }
+    return buf(P, N, col); }); g.type = 'ConeGeometry'; /* la météo le reconnaît comme un arbre toujours vert */ return g; };
+  /* tronc de palmier : courbé, plus large au pied, avec les anneaux laissés par les vieilles palmes, et des noix de coco sous la couronne */
+  const palmTrunk = (H, dx, dz, r0, r1, L, fern) => cached(['stipe', H.toFixed(1), dx.toFixed(1), dz.toFixed(1), r0.toFixed(2), r1.toFixed(2), L.toFixed(1), fern ? 1 : 0].join(), () => {
+    const P = [], I = [], col = [], n = LOW() ? 7 : 10, rows = Math.max(5, Math.round(H * (LOW() ? 2 : 3.2)));
+    const at = u => [dx * Math.pow(u, 1.7), H * u, dz * Math.pow(u, 1.7)];
+    for (let j = 0; j <= rows * 2; j++) { const u = Math.min(1, Math.ceil(j / 2) / rows), up = j % 2, c = at(u), r = (r0 + (r1 - r0) * Math.pow(u, 0.7) + r0 * 0.7 * Math.pow(1 - u, 9)) * (up ? 0.9 : 1.1) * (fern && u > 0.9 ? 0.92 : 1); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = fern ? 1 + ((i + Math.ceil(j / 2)) % 2 ? 0.1 : -0.06) : 1; P.push(c[0] + Math.cos(a) * r * b, c[1], c[2] + Math.sin(a) * r * b); const k = (up ? 0.72 : 1.08) + (hash(i, Math.ceil(j / 2), 5) - 0.5) * 0.16; col.push(k, k, k * 0.96); } }
+    for (let j = 0; j < rows * 2; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, a + n, b, b, a + n, b + n); }
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const c0 = []; for (const q of I) c0.push(col[q * 3], col[q * 3 + 1], col[q * 3 + 2]);
+    const T = at(1), parts = [g], ball = (x, y, z, r, sy, k) => { const b = new THREE.SphereGeometry(r, 7, 5); b.scale(1, sy, 1); b.translate(T[0] + x, T[1] + y, T[2] + z); parts.push(b); for (let i = 0; i < b.index.count; i++) c0.push(k, k * 0.92, k * 0.8); };
+    ball(0, r1 * 0.2, 0, r1 * 1.35, 1.1, 0.8); if (!fern) for (let i = 0; i < 4; i++) { const a = i * 1.7 + H; ball(Math.cos(a) * (r1 + L * 0.055), -L * 0.05 - (i % 2) * L * 0.04, Math.sin(a) * (r1 + L * 0.055), L * 0.068, 1.15, 0.62); }
+    g = join(parts); g.setAttribute('color', new THREE.Float32BufferAttribute(c0, 3)); return g; });
+  /* remplace un palmier fait de cylindres et de planches : un tronc et une couronne, donc bien moins de pièces à dessiner */
+  const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), pv = new THREE.Vector3();
+  function palmify(box, cyl, fr) {
+    box.updateMatrixWorld(true); inv.copy(box.matrixWorld).invert(); const pos = (m, y) => { rel.multiplyMatrices(inv, m.matrixWorld); return new THREE.Vector3(0, y, 0).applyMatrix4(rel); };
+    let lo = null, hi = null, r0 = 0, r1 = 9; cyl.forEach(m => { const q = params(m), a = pos(m, -q.height / 2), b = pos(m, q.height / 2); if (!lo || a.y < lo.y) { lo = a; } if (!hi || b.y > hi.y) hi = b; r0 = Math.max(r0, q.radiusBottom); r1 = Math.min(r1, q.radiusTop); });
+    const c = new THREE.Vector3(); fr.forEach(m => c.add(pos(m, 0))); c.divideScalar(fr.length); let L = 0; fr.forEach(m => { const q = params(m), p = pos(m, 0); L = Math.max(L, Math.hypot(p.x - c.x, p.z - c.z) + Math.max(q.width, q.depth) * 0.5); });
+    const H0 = hi.y - lo.y, fern = r0 / H0 > 0.17, H = H0 * (fern ? 1.05 : 1.18), one = cyl.length === 1, dx = (one ? hi.x - lo.x : c.x - lo.x) + (one && !fern ? 0.35 : 0), dz = (one ? hi.z - lo.z : c.z - lo.z); L *= fern ? 1.12 : 1.25;
+    const v = Math.floor(Math.abs(cyl[0].id)) % 3, t = cyl[0], f = fr[0], rr = Math.max(0.12, r1 * (fern ? 0.95 : 0.78)), put = (m, x, y, zz, k) => { if (m.parent !== box) { m.parent.remove(m); box.add(m); } m.position.set(x, y, zz); m.rotation.set(0, 0, 0); m.scale.setScalar(k); };
+    t.material = smoothOf(t, false); t.geometry = palmTrunk(H, dx, dz, r0 * (fern ? 1 : 0.9), rr, L, fern); put(t, lo.x, lo.y, lo.z, 1);
+    const fc = f.material.color.getHex(); f.material = mat(fc, false, {side: THREE.DoubleSide, emissive: C(fc).multiplyScalar(0.2).getHex()}); /* le dessous des palmes reste vert, pas noir */ f.geometry = crownGeo(v, fern); f.castShadow = true; put(f, lo.x + dx, lo.y + H + rr * 0.5, lo.z + dz, L); f.rotation.y = v * 2 + H;
+    cyl.slice(1).concat(fr.slice(1)).forEach(m => { if (m.parent) m.parent.remove(m); });
+  }
+  /* bouquet de feuilles de bambou : petits rameaux tout autour du haut de la tige */
+  const bambooGeo = v => cached('bambou' + v + LOW(), () => { const P = [], N = [], col = [], lv = LOW() ? 6 : 10; for (let j = 0; j < lv; j++) { const y = -j * 0.42 - hash(j, v, 1) * 0.2, a = j * 2.4 + v, len = 0.4 + (1 - Math.abs(j / lv - 0.45)) * 0.55, dx = Math.cos(a), dz = Math.sin(a); for (let i = 0; i < (LOW() ? 4 : 6); i++) { const u = 0.25 + i * 0.15, b = a + (i % 2 ? 0.7 : -0.7) * (1 - i * 0.08), l = 0.5 + hash(i, j, v) * 0.25, ex = Math.cos(b), ez = Math.sin(b), o = [dx * len * u, y + u * 0.28, dz * len * u], w = 0.055, md = [o[0] + ex * l * 0.4, o[1] + 0.02, o[2] + ez * l * 0.4], tp = [o[0] + ex * l, o[1] - l * 0.38, o[2] + ez * l], m1 = [md[0] - ez * w, md[1], md[2] + ex * w], m2 = [md[0] + ez * w, md[1], md[2] - ex * w], k = 0.85 + hash(j, i, 7) * 0.3; [[o, m1, m2], [m1, tp, m2]].forEach(t3 => t3.forEach(p => { P.push(...p); N.push(ex * 0.35, 0.87, ez * 0.35); col.push(k, k, k * 0.85); })); } } return buf(P, N, col); });
+  /* cactus : côtes, bout arrondi */
+  const cactusGeo = (r, h) => cached(['cactus', r.toFixed(2), h.toFixed(2), LOW()].join(), () => { const n = LOW() ? 14 : 20, P = [], I = [], col = [], cap = 4, rows = 2 * cap + 1; for (let j = 0; j <= rows; j++) { const e = j <= cap ? -Math.PI / 2 + j / cap * Math.PI / 2 : (j - cap - 1) / cap * Math.PI / 2, y = (j <= cap ? -h / 2 : h / 2) + Math.sin(e) * r * 0.8, rr = Math.max(0.01, Math.cos(e)) * r; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, o = i % 2; P.push(Math.cos(a) * rr * (o ? 1.1 : 0.86), y, Math.sin(a) * rr * (o ? 1.1 : 0.86)); const k = (o ? 1.18 : 0.66) + Math.max(0, e) * 0.12; col.push(k, k, k * 0.85); } } for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, a + n, b, b, a + n, b + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(I); g.computeVertexNormals(); return g; });
+  /* grand sapin d'un seul bloc (un simple cône au départ) : quatre étages de branches */
+  const firGeo = () => { const g = cached('grandsapin' + LOW(), () => { const base = pineGeo(1, 1, false), P = [], N = [], col = [], q = base.toNonIndexed(), p = q.attributes.position, n = q.attributes.normal, c = q.attributes.color; [[1, 0.42, -0.3, 0], [0.8, 0.38, -0.05, 1.1], [0.58, 0.34, 0.18, 2.1], [0.36, 0.32, 0.36, 0.5]].forEach(([r, h, y, a]) => { const ca = Math.cos(a), sa = Math.sin(a); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), nx = n.getX(i), nz = n.getZ(i); P.push((x * ca - z * sa) * r, p.getY(i) * h + y, (x * sa + z * ca) * r); N.push(nx * ca - nz * sa, n.getY(i), nx * sa + nz * ca); col.push(c.getX(i), c.getY(i), c.getZ(i)); } }); return buf(P, N, col); }); g.type = 'ConeGeometry'; return g; };
   const smoothOf = (m, flat, o) => mat(m.material.color.getHex(), flat, o);
   /* branche d'arbre mort : un rameau pointu avec deux brindilles, au lieu d'une planche */
   const twigGeo = (w, L) => cached(['rameau', w.toFixed(2), L.toFixed(2)].join(), () => { const a = limb(L * 0.42, w * 0.42, 0.7, 0, L * 0.38), b = limb(L * 0.34, w * 0.36, -0.75, 0.5, L * 0.55); return paint(join([limb(L * 0.85, w * 0.8, 0, 0, 0), a, b]), (x, y) => 0.85 + y / L * 0.25); });
   function dress(m, i, kind, br) {
     const g = m.geometry, q = params(m); if (!g || !m.material || Array.isArray(m.material) || !m.material.isMeshPhongMaterial || m.material.transparent || m.material.vertexColors) return;
-    if (g.type === 'IcosahedronGeometry' && !q.detail) { const r = q.radius; m.material = smoothOf(m, false); m.geometry = leafGeo(r, i % 4); m.scale.multiplyScalar(r * 1.12); return; }
+    if (g.type === 'IcosahedronGeometry' && (!q.detail || (kind === 'bois' && q.detail === 1))) { const r = q.radius; m.material = smoothOf(m, false); m.geometry = leafGeo(r, i % 4); m.scale.multiplyScalar(r * 1.12); return; }
     if (kind === 'bois' && g.type === 'ConeGeometry' && !(q.thetaLength < 6) && q.radius > 0.4) { m.material = mat(m.material.color.getHex(), false, {side: THREE.DoubleSide}); const wh = m.material.color.r > 0.9 && m.material.color.b > 0.9; m.geometry = pineGeo(q.radius, q.height, wh); m.scale.x *= q.radius * (wh ? 1.1 : 1.14); m.scale.z *= q.radius * (wh ? 1.1 : 1.14); m.scale.y *= q.height * (wh ? 1.35 : 1.25); m.rotation.y += i * 0.9; return; }
     if (kind === 'bois' && g.type === 'CylinderGeometry' && q.radialSegments < 9 && q.radiusBottom > q.radiusTop && q.height > q.radiusBottom * 2.4) { m.material = smoothOf(m, false); m.geometry = trunkGeo(q.radiusTop, q.radiusBottom, q.height, br); return; }
     if (kind === 'bois' && br && g.type === 'BoxGeometry' && q.height > q.width * 6 && Math.abs(q.width - q.depth) < 0.01 && m.rotation.z) { m.material = smoothOf(m, false); m.geometry = twigGeo(q.width, q.height); return; }
@@ -51722,21 +51772,49 @@ setInterval(() => {
   }
   /* un arbre entier : le tronc est plus haut sous un feuillage rond, sinon à hauteur d'yeux on ne voit qu'une boule posée par terre */
   function shape(obj, L, kind, next) {
-    const ty = m => m.geometry && m.geometry.type, ball = kind === 'bois' ? L.filter(m => ty(m) === 'IcosahedronGeometry' && !params(m).detail) : [], bar = L.filter(m => ty(m) === 'BoxGeometry' && params(m).height > 1 && m.rotation.z), fr = L.filter(m => ty(m) === 'BoxGeometry' && params(m).height < 0.1), tr = L.filter(m => ty(m) === 'CylinderGeometry');
+    const ty = m => m.geometry && m.geometry.type, ball = kind === 'bois' ? L.filter(m => ty(m) === 'IcosahedronGeometry' && !(params(m).detail > 1)) : [], bar = L.filter(m => ty(m) === 'BoxGeometry' && params(m).height > 1 && m.rotation.z), fr = L.filter(m => ty(m) === 'BoxGeometry' && params(m).height < 0.1), tr = L.filter(m => ty(m) === 'CylinderGeometry');
     const t = tr[0], q = t && params(t), one = kind === 'bois' && tr.length === 1;
     if (one && ball.length === 1 && L.length === 2 && q.height < 5 * q.radiusBottom) { t.scale.y *= 1.4; t.position.y *= 1.4; ball[0].position.y += q.height * 0.36; }
-    if (one && fr.length > 5 && !ball.length) { const c = new THREE.Mesh(new THREE.SphereGeometry(q.radiusTop * 1.15, 9, 6), smoothOf(fr[0], false)); c.material = new THREE.MeshPhongMaterial({color: 0x6a7a3a, shininess: 4}); c.position.set(t.position.x, t.position.y + q.height * 0.5, t.position.z); c.scale.y = 0.9; c.castShadow = true; obj.add(c); }
+    if (kind === 'bois' && fr.length > 4 && tr.length && !ball.length) { palmify(obj, tr, fr); return; }
     L.forEach(m => dress(m, next(), kind, one && (ball.length || bar.length)));
   }
   /* les arbres qu'on ne coupe pas (cerisiers, oliviers, jardins, îles au loin...) : mêmes feuillages que les autres */
   const BRUN = c => { const h = {}; c.getHSL(h); return h.h < 0.14 && h.s > 0.12 && h.l < 0.62; };
-  function others() {
-    if (!worldGroup || !W || worldId === 'k2_gris') return; const cut = new Set(harvest.map(h => h.obj)), P = new Set();
-    worldGroup.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.geometry && m.geometry.type === 'CylinderGeometry' && m.material && m.material.color && m.parent !== worldGroup && !cut.has(m.parent) && !m.parent.userData.arbre && params(m).radiusTop < 0.8 && BRUN(m.material.color)) P.add(m.parent); });
-    P.forEach(o => { const L = o.children.filter(m => m.isMesh && m.geometry && m.material && m.material.color && !m.material.transparent), tr = L.filter(m => m.geometry.type === 'CylinderGeometry'), top = L.filter(m => { const q = params(m), t = m.geometry.type, r = q.radius || 0, h = {}; m.material.color.getHSL(h); const leaf = (h.h > 0.16 && h.h < 0.45 && h.s > 0.08) || (h.h > 0.88 && h.l > 0.75); return leaf && r > 0.45 && tr.some(k => k.position.y < m.position.y && params(k).radiusTop < r * 0.6 && Math.hypot(k.position.x - m.position.x, k.position.z - m.position.z) < r * 1.6 + 0.6) && (t === 'IcosahedronGeometry' && !q.detail || t === 'SphereGeometry' && !q.thetaLength || t === 'SphereGeometry' && q.thetaLength > 3 || t === 'ConeGeometry'); });
-      if (!top.length || tr.length > 3) return; o.userData.arbre = 1; let i = Math.floor(Math.abs(o.position.x * 7.3 + o.position.z * 3.1));
-      top.forEach(m => { if (!m.material.isMeshPhongMaterial || m.material.vertexColors) return; if (m.geometry.type === 'ConeGeometry') { dress(m, i++, 'bois'); return; } const r = params(m).radius; m.material = smoothOf(m, false); m.geometry = leafGeo(r, i++ % 4); m.scale.multiplyScalar(r * 1.12); }); });
+  const VERT = c => { const h = {}; c.getHSL(h); return h.h > 0.16 && h.h < 0.45 && h.s > 0.08; }, ROSE = c => { const h = {}; c.getHSL(h); return h.h > 0.88 && h.l > 0.75; };
+  const simple = m => m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && m.geometry && m.material && m.material.color && !m.material.transparent && !m.material.map && !m.material.vertexColors && (m.material.isMeshPhongMaterial || m.material.isMeshLambertMaterial);
+  const isT = (m, t) => m.geometry.type === t;
+  /* les arbres posés dans une même liste (un groupe, ou le monde lui-même) : on part de chaque tronc et on cherche ce qui est en haut */
+  function dressList(box, kids, any) {
+    const L = kids.filter(simple), cy = L.filter(m => isT(m, 'CylinderGeometry')), loose = box === worldGroup; if (!L.length) return;
+    /* un cône de n'importe quelle couleur juste au-dessus d'un tronc : un sapin des îles bleues, blanches ou violettes */
+    const under = m => { const p = params(m); return p.height > 1.5 && p.height < 5 && p.height > p.radius * 1.4 && p.radialSegments < 9 && cy.some(t => BRUN(t.material.color) && params(t).radiusTop < 0.5 && Math.hypot(t.position.x - m.position.x, t.position.z - m.position.z) < 0.05 && Math.abs(t.position.y + params(t).height / 2 - (m.position.y - p.height / 2)) < 0.9); };
+    const leaf = L.filter(m => { const q = params(m), r = q.radius || 0; return (any || VERT(m.material.color) || ROSE(m.material.color) || (isT(m, 'ConeGeometry') && under(m))) && r > 0.45 && (isT(m, 'IcosahedronGeometry') && !(q.detail > 1) || isT(m, 'SphereGeometry') && !(q.thetaLength < 3) || isT(m, 'ConeGeometry') && r < 2.3 && !(q.thetaLength < 6)); });
+    const fr = L.filter(m => { const q = params(m); return isT(m, 'BoxGeometry') && q.height < 0.1 && Math.max(q.width, q.depth) >= 1.8 && Math.min(q.width, q.depth) < 0.8 && VERT(m.material.color); }), used = new Set(); let i = Math.floor(Math.abs(box.position.x * 7.3 + box.position.z * 3.1));
+    cy.filter(m => BRUN(m.material.color)).forEach(t => {
+      const q = params(t); if (q.radiusTop > 2.3 || q.height < q.radiusTop * 2.2) return; const top = pv.set(0, q.height / 2, 0).applyEuler(t.rotation).multiply(t.scale).add(t.position).clone(), near = (m, d) => !used.has(m) && Math.hypot(m.position.x - top.x, m.position.z - top.z) < d;
+      const f = fr.filter(m => near(m, 2) && Math.abs(m.position.y - top.y) < 1.3); if (f.length > 3) { f.forEach(m => used.add(m)); used.add(t); palmify(box, [t], f); return; }
+      const c = leaf.filter(m => { const r = params(m).radius; return near(m, r * 1.6 + q.radiusTop + 0.6) && m.position.y > t.position.y && m.position.y - r * 1.3 < top.y + 0.6 && q.radiusTop < r * 0.75 && !(isT(m, 'ConeGeometry') && cy.length > 3 && !loose); }); if (!c.length) return;
+      if (!used.has(t) && q.radiusTop < 0.6 && q.radialSegments < 9 && q.height > q.radiusBottom * 2.4 && q.radiusBottom > q.radiusTop) { t.material = smoothOf(t, false); t.geometry = trunkGeo(q.radiusTop, q.radiusBottom, q.height, c.length < 3 && !isT(c[0], 'ConeGeometry')); } used.add(t);
+      c.forEach(m => { used.add(m); const p = params(m), r = p.radius; if (isT(m, 'ConeGeometry')) { if (p.height > r * 1.4) fir(m, p); else dress(m, i++, 'bois'); return; } m.material = smoothOf(m, false); m.geometry = leafGeo(r, i++ % 4); m.scale.multiplyScalar(r * 1.12); });
+    });
+    /* sapins sans tronc : un grand cône vert posé par terre */
+    leaf.forEach(m => { const p = params(m); if (!used.has(m) && isT(m, 'ConeGeometry') && p.height > p.radius * 2 && p.height < 7 && p.radialSegments > 5 && Math.abs(m.rotation.x) + Math.abs(m.rotation.z) < 0.01 && (loose || kids.length < 3)) fir(m, p); });
+    /* bambous : la planche du haut devient un bouquet de feuilles */
+    L.forEach(m => { const p = params(m); if (isT(m, 'BoxGeometry') && p.width === 1.1 && p.height === 0.04 && p.depth === 0.3 && VERT(m.material.color)) { m.material = mat(m.material.color.getHex(), false, {side: THREE.DoubleSide}); m.geometry = bambooGeo(i++ % 3); m.position.y += 0.3; } });
+    /* cactus : un groupe fait seulement de cylindres verts */
+    if (!loose && cy.length && cy.length < 7 && cy.length === kids.length && cy.every(m => VERT(m.material.color)) && params(cy[0]).height > 1.7 && params(cy[0]).radiusTop > 0.22 && params(cy[0]).radiusTop < 0.8) cy.forEach(m => { const p = params(m); m.material = smoothOf(m, false); m.geometry = cactusGeo((p.radiusTop + p.radiusBottom) / 2, p.height); });
   }
+  function fir(m, p) { m.material = mat(m.material.color.getHex(), false, {side: THREE.DoubleSide}); m.geometry = firGeo(); m.scale.x *= p.radius * 1.1; m.scale.z *= p.radius * 1.1; m.scale.y *= p.height; }
+  function others() {
+    if (!worldGroup || !W || worldId === 'k2_gris') return; const cut = new Set(harvest.map(h => h.obj)), P = new Set([worldGroup]);
+    worldGroup.traverse(m => { if (m.isMesh && m.geometry && m.geometry.type === 'CylinderGeometry' && m.parent !== worldGroup && !cut.has(m.parent)) P.add(m.parent); });
+    P.forEach(o => dressList(o, o.children.slice()));
+  }
+  window.nxArbres = {
+    habille: g => { try { dressList(g, g.children.slice(), true); } catch (e) { console.warn('beautify', e); } },
+    /* un palmier d'une autre couleur : on donne le tronc, la couronne se pose en haut */
+    palmier: (g, t, color) => { const h = params(t).height, L = [0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * Math.PI * 2, m = new THREE.Mesh(new THREE.BoxGeometry(2, 0.08, 0.5), new THREE.MeshPhongMaterial({color})); m.position.set(t.position.x + Math.cos(a) * 0.9, t.position.y + h / 2, t.position.z + Math.sin(a) * 0.9); g.add(m); return m; }); try { palmify(g, [t], L); } catch (e) { console.warn('beautify', e); } }
+  };
   let othersAt = 0; HOOK.world.push(() => { othersAt = 2; }); HOOK.tick.push(() => { if (othersAt > 0 && --othersAt === 0) { try { others(); } catch (e) { console.warn('beautify', e); } } });
   const h0 = harv;
   harv = function (obj, x, z, kind, r) {
@@ -52532,7 +52610,7 @@ setInterval(() => {
   const off = (arr, x) => { const i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); };
   const speakTo = (obj, y, name) => text => { AX.sayBubble(obj, y, text, 6); log(`${name} : ${text}`, '#fff3b0'); };
   const makeDecor = t => {
-    const d = t.data, k = DEC[d.type]; if (!k) return null; const g = new THREE.Group(), s = d.size || 1, a0 = animated.length, r = k[1](g, d.color === undefined ? '' : d.color, d); g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; g.scale.setScalar(s); worldGroup.add(g);
+    const d = t.data, k = DEC[d.type]; if (!k) return null; const g = new THREE.Group(), s = d.size || 1, a0 = animated.length, r = k[1](g, d.color === undefined ? '' : d.color, d); if (window.nxArbres && (d.type === 'arbre' || d.type === 'sapin')) window.nxArbres.habille(g); g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; g.scale.setScalar(s); worldGroup.add(g);
     const an = animated.slice(a0), col = r ? {x: t.x, z: t.z, r: (r.r || r) * s} : null; if (r && r.top) col.top = groundAt(t.x, t.z) + r.top * s; if (col) colliders.push(col); let it = null;
     if (d.type === 'banc') { it = {pos: new THREE.Vector3(t.x, 0, t.z), r: 2.4 * Math.max(1, s), label: __t('S’asseoir'), action: () => sitAt(t.x, t.z, t.rot || 0, 0.3 * s)}; interactables.push(it); }
     return {remove() { worldGroup.remove(g); an.forEach(f => off(animated, f)); if (col) off(colliders, col); if (it) off(interactables, it); }};

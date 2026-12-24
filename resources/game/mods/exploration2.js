@@ -120,7 +120,7 @@
       else if (b.p === 'champi') { add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), new THREE.MeshLambertMaterial({color: 0xf2ead2})), 0, 1, 0, g); add(new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), m), 0, 2, 0, g); }
       else if (b.p === 'cristal') { add(new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), m), 0, 1.4, 0, g).scale.set(0.6, 1.6, 0.6); }
       else if (b.p === 'rocher') { add(new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), m), 0, 0.8, 0, g); }
-      else if (b.p === 'palmier') { add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), trunk), 0, 1.7, 0, g); add(new THREE.Mesh(new THREE.ConeGeometry(1.8, 0.8, 6), m), 0, 3.6, 0, g); }
+      else if (b.p === 'palmier') { const t = add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), trunk), 0, 1.7, 0, g); if (window.nxArbres) window.nxArbres.palmier(g, t, m.color.getHex()); else add(new THREE.Mesh(new THREE.ConeGeometry(1.8, 0.8, 6), m), 0, 3.6, 0, g); }
       else { add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 5), new THREE.MeshLambertMaterial({color: 0xffffff})), 0, 1.1, 0, g); add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.25, 10), m), 0, 2.4, 0, g).rotation.x = Math.PI / 2; }
       colliders.push({x, z, r: 0.7 * s});
     };
