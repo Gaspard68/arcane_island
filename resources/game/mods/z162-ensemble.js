@@ -7,12 +7,12 @@
   /* ---------- messages entre joueurs de la même île (to : un seul joueur) ---------- */
   NX.humans = () => MP.on && MP.remotes.size > 0;
   NX.name = id => { const r = MP.remotes.get(id); return r ? (r.p && r.p.pseudo) || r.pseudo || '?' : '?'; };
-  NX.tx = (kind, d, to) => mpFx(Object.assign({k: 'nx', q: kind}, d || {}, to ? {to} : {}));
+  NX.tx = (kind, d, to) => mpFx(Object.assign({k: 'nx', q: kind}, d ? {p: d} : {}, to ? {to} : {})); /* p : le message à part, car mpFx écrit i, x, z et r */
   const fx0 = mpFxIn;
   mpFxIn = function (id, d) {
     if (!d || d.k !== 'nx') return fx0.apply(this, arguments);
     const r = MP.remotes.get(id); if (!r || !d.i || d.i <= (r.fxSeen || 0)) return; r.fxSeen = d.i; r.fxAt = performance.now();
-    if (d.to && d.to !== MP.me) return; const f = NX.rx[d.q]; if (f && S) try { f(id, d, NX.name(id)); } catch (e) { console.warn('nx ' + d.q, e); }
+    if (d.to && d.to !== MP.me) return; const f = NX.rx[d.q]; if (f && S) try { f(id, d.p && typeof d.p === 'object' ? Object.assign({}, d, d.p) : d, NX.name(id)); } catch (e) { console.warn('nx ' + d.q, e); }
   };
   /* le joueur le plus proche (à moins de dist mètres) */
   NX.near = (dist = 6) => { let b = null, bd = dist; if (MP.on) MP.remotes.forEach((r, id) => { const d = Math.hypot(r.x - player.pos.x, r.z - player.pos.z); if (d < bd) { bd = d; b = id; } }); return b; };
