@@ -74,8 +74,8 @@
   }
   const mk = it => { const f = FU[it.k]; if (!f) return null; const g = new THREE.Group(); f[2](g, hexc(it.c)); g.position.set(it.x, 0, it.z); g.rotation.y = it.r; return g; };
   const decor = () => {
-    const h = CO.d && CO.d.home; if (!h || worldId !== wid(h.id)) return; if (CO.g && CO.g.parent) CO.g.parent.remove(CO.g); const g = CO.g = W0(new THREE.Group()); for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].coloc) colliders.splice(i, 1); CO.tr = [];
-    const add = l => (l || []).forEach(it => { const m = mk(it); if (!m) return; g.add(m); const r = FU[it.k][3]; if (r) colliders.push({x: it.x, z: it.z, r, coloc: 1}); if (it.k === 'trampo') CO.tr.push(it); }); add(h.living);
+    const h = CO.d && CO.d.home; if (!h || worldId !== wid(h.id)) return; if (CO.g && CO.g.parent) CO.g.parent.remove(CO.g); const g = CO.g = W0(new THREE.Group()); for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].coloc) colliders.splice(i, 1); for (let i = interactables.length - 1; i >= 0; i--) if (interactables[i].coloc) interactables.splice(i, 1); CO.tr = [];
+    const add = l => (l || []).forEach(it => { const m = mk(it); if (!m) return; g.add(m); const r = FU[it.k][3]; if (r) colliders.push({x: it.x, z: it.z, r, coloc: 1}); if (it.k === 'trampo') CO.tr.push(it); if (it.k === 'lit' && window.nxReves) interactables.push(nxReves.bed(it.x, it.z, it.r)); }); add(h.living);
     for (let i = 0; i < 6; i++) { const m = h.members.find(q => q.room === i), [x, z] = ROOM[i], s = x < 0 ? 1 : -1, l = new THREE.Group(); l.position.set(x + s * 7.2, 0, z); g.add(l); addLabel(l, 3.1, m ? '🚪 ' + esc(m.pseudo) : 'Chambre libre', m ? 'npc' : ''); if (m) add(m.decor); }
   };
   HOOK.tick.push(() => { if (!String(worldId).startsWith('k2_coloc_')) { if (CO.edit) stop(); return; } const p = player.pos; for (const [x, z, w, d] of WL) { const ox = w / 2 + 0.5 - Math.abs(p.x - x), oz = d / 2 + 0.5 - Math.abs(p.z - z); if (ox > 0 && oz > 0) { if (ox < oz) p.x += Math.sign(p.x - x || 1) * ox; else p.z += Math.sign(p.z - z || 1) * oz; } } p.x = clamp(p.x, -HX + 1, HX - 1); p.z = clamp(p.z, -HZ + 1, HZ - 1);
