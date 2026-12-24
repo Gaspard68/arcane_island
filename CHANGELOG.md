@@ -1,5 +1,23 @@
 # Historique des versions d'Arcane Island
 
+## [2.251.0](https://github.com/Gaspard68/arcane_island/compare/v2.250.0...v2.251.0) (2026-12-24)
+
+### Nouveautés
+
+* assistant des admins dans Commandes, pour trouver les comptes à problème en écrivant ce qu'on cherche ([e77a955](https://github.com/Gaspard68/arcane_island/commit/e77a95567eab5aaec8f4b915a808c2035b6b5efc))
+* bouton « Assistant IA » dans Commandes, sous les tableaux ([b6eac89](https://github.com/Gaspard68/arcane_island/commit/b6eac89a0e6262be85151eefcb0867528c4ce358))
+
+### Corrections
+
+* chasse aux failles : mots interdits partout, vrais noms des objets en vente, essais de toutes les adresses ([e4d826a](https://github.com/Gaspard68/arcane_island/commit/e4d826a5e3860cdf4e83260b40cbfe3b380d4786))
+* exemple de recherche de l'assistant en anglais, images d'essai retirées ([f5b93a0](https://github.com/Gaspard68/arcane_island/commit/f5b93a0d11283e459188dddd6f04224fb0dcbb26))
+* l'assistant explique sa recherche en anglais aussi ([45d24be](https://github.com/Gaspard68/arcane_island/commit/45d24be6bd869ee4d2dc9a0b5824330272815ccc))
+* le jeu ne se bloque plus si on clique pendant un voyage, assistant en anglais ([3e7324a](https://github.com/Gaspard68/arcane_island/commit/3e7324a5a338291b4b8ef8fea2faac2fb3f7ff7d))
+
+### Technique
+
+* traduction anglaise de la note de version ([47f146f](https://github.com/Gaspard68/arcane_island/commit/47f146fb95a1fbb6dc7f644085aafeb759039511))
+
 ## [2.250.0](https://github.com/Gaspard68/arcane_island/compare/v2.249.1...v2.250.0) (2026-12-24)
 
 ### Nouveautés
