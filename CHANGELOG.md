@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.254.1](https://github.com/Gaspard68/arcane_island/compare/v2.254.0...v2.254.1) (2026-12-24)
+
+### Corrections
+
+* Aide, tutoriel et anglais à jour pour le réglage automatique des graphismes ([af8ce1b](https://github.com/Gaspard68/arcane_island/commit/af8ce1b8346c993ebf50c821b63882e1dd612708))
+
 ## [2.254.0](https://github.com/Gaspard68/arcane_island/compare/v2.253.0...v2.254.0) (2026-12-24)
 
 ### Nouveautés
