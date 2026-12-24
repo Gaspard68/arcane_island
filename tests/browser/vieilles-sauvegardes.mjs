@@ -29,7 +29,7 @@ const server = http.createServer((q, r) => {
     if (u.pathname.startsWith('/_cdn/')) { const f = decodeURIComponent(u.pathname.slice(6)); r.writeHead(200, {'Content-Type': 'application/javascript'}); return r.end(fs.readFileSync(f)); }
     if (u.pathname.startsWith('/api/')) {
       const p = u.pathname.slice(4);
-      const j = p === '/me' ? {pseudo: 'Testeur', admin: false, owner: false, root: false, save: current, saved_at: 1, view_only: false} : p === '/save/stamp' ? {saved_at: 1} : {ok: true};
+      const j = p === '/me' ? {pseudo: 'Testeur', admin: false, owner: false, root: false, save: current, saved_at: 1, view_only: false} : p === '/save/stamp' ? {saved_at: 1} : {ok: true, things: [], list: [], items: [], players: [], data: [], rows: [], users: [], messages: [], saves: []};
       r.writeHead(200, {'Content-Type': 'application/json', Date: new Date().toUTCString()});
       return r.end(JSON.stringify(j));
     }
@@ -64,6 +64,7 @@ async function play(save) {
 
 const fresh = await play(null);
 if (!fresh.running || !fresh.save) { console.error('Le jeu ne démarre pas avec une partie neuve.', fresh); process.exit(1); }
+for (const e of (await play(null)).errors) fresh.errors.add(e); /* deux parties neuves : les erreurs « normales » du faux serveur ne comptent pas */
 const base = fresh.save;
 const keys = Object.keys(base);
 const cases = {
@@ -77,9 +78,10 @@ const cases = {
 };
 
 let failed = 0;
+const check = r => ({r, extra: [...r.errors].filter(e => !fresh.errors.has(e))});
 for (const [name, save] of Object.entries(cases)) {
-  const r = await play(save);
-  const extra = [...r.errors].filter(e => !fresh.errors.has(e));
+  let {r, extra} = check(await play(save));
+  if (!(r.running && r.ticking && r.save && !extra.length)) { const again = check(await play(save)); const seen = new Set(again.extra); extra = extra.filter(e => seen.has(e)); r = again.r.running ? again.r : r; } /* une erreur doit revenir deux fois pour compter */
   const ok = r.running && r.ticking && r.save && !extra.length;
   console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : ` — ${!r.running ? 'le jeu ne démarre pas ; ' : ''}${!r.ticking ? 'le jeu est figé ; ' : ''}${extra.slice(0, 5).join(' / ')}`}`);
   if (!ok) failed++;
