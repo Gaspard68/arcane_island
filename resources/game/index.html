@@ -78,7 +78,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=da503b26c6"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eb81cfb04a"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -664,7 +664,7 @@ body.tablet #hotbar{left:8px;transform:scale(.82);transform-origin:bottom left;m
 
 <div id="panelWrap"><div id="panel" class="card"><div id="panelHead"><h2 id="panelTitle"></h2><button class="btn alt" id="panelClose" aria-label="Fermer">Fermer</button></div><div id="panelBody"></div></div></div>
 <div id="mg"><div id="mgCard" class="card"></div></div>
-<div id="bigMap" role="dialog" aria-modal="true" aria-labelledby="bigMapT"><div id="bigMapCard" class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 id="bigMapT" style="margin:0;font-size:20px">Carte</h2><button class="btn alt" id="bigMapX">Fermer</button></div><div id="bigMapBox"><canvas id="bigMapC" aria-label="Carte de l’île"></canvas></div><div id="bigMapLeg"><span><i style="background:#fff;border-radius:2px"></i>toi</span><span><i style="background:#3a8dff"></i>joueurs</span><span><i style="background:#ff3b4e"></i>monstres</span><span><i style="background:#3ccf78"></i>PNJ</span><span><i style="background:#ff9a3d;border-radius:2px"></i>maisons</span><span><i style="background:#a9aec2;border-radius:2px"></i>structures</span><span><i style="background:#a99bff;border-radius:2px"></i>portails</span><span><i style="background:#2f8a3a"></i>arbres</span><span><i style="background:#8a8a96"></i>rochers</span><span><i style="background:#8fe3ff;transform:rotate(45deg);border-radius:1px"></i>minerais</span></div><small style="text-align:center">Tu es à l’abri : les monstres ne peuvent pas te toucher tant que la carte est ouverte.</small></div></div>
+<div id="bigMap" role="dialog" aria-modal="true" aria-labelledby="bigMapT"><div id="bigMapCard" class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 id="bigMapT" style="margin:0;font-size:20px">Carte</h2><button class="btn alt" id="bigMapX">Fermer</button></div><div id="bigMapBox"><canvas id="bigMapC" aria-label="Carte de l’île"></canvas></div><div id="bigMapLeg"><span><i style="background:#fff;border-radius:2px"></i>toi</span><span><i style="background:#3a8dff"></i>joueurs</span><span><i style="background:#ff3b4e"></i>monstres</span><span><i style="background:#3ccf78"></i>PNJ</span><span><i style="background:#ff9a3d;border-radius:2px"></i>maisons</span><span><i style="background:#a9aec2;border-radius:2px"></i>structures</span><span><i style="background:#a99bff;border-radius:2px"></i>portails</span><span><i style="background:#2f8a3a"></i>arbres</span><span><i style="background:#8a8a96"></i>rochers</span><span><i style="background:#8fe3ff;transform:rotate(45deg);border-radius:1px"></i>minerais</span><span>⭐ monstres de quête</span></div><small style="text-align:center">Tu es à l’abri : les monstres ne peuvent pas te toucher tant que la carte est ouverte.</small></div></div>
 <div id="updPanel" class="card" role="status" style="display:none"><span>✨ Une nouvelle version d’Arcane Island est disponible !</span><div class="row" style="gap:6px"><button class="btn green" id="updGo">Mettre à jour</button><button class="btn alt" id="updLater">Plus tard</button></div></div>
 <div id="envWarn" class="card" style="display:none"></div>
 <div id="voy" hidden>
@@ -10457,6 +10457,22 @@ function wStock(id) { if (!S.wstock) S.wstock = {}; if (!S.wstock[id]) S.wstock[
 function wLevel(id) { const st = wStock(id); let L = 0; for (let l = 1; l <= W_MAX; l++) if (st[l] > 0) L = l; return Math.max(1, L); }
 const wMult = id => 1 + 0.6 * (wLevel(id) - 1);
 const wDmg = id => Math.round(WEAPONS[id].dmg * wMult(id));
+/* 2.255 : sac — chercher une arme par son nom et filtrer par genre ; comparer chaque arme avec celle que tu tiens en main */
+const BAGF = {q: '', t: 'all'};
+const bagKind = w => w.type === 'book' ? 'autre' : isRanged(w) ? 'loin' : w.type === 'staff' ? 'magie' : w.type === 'melee' ? 'pres' : 'autre';
+const bagMatch = id => { const w = WEAPONS[id]; if (!w) return false; if (BAGF.t !== 'all' && bagKind(w) !== BAGF.t) return false; const q = norm(BAGF.q); return !q || norm(w.name).includes(q); };
+function bagFilterHtml() {
+  const chip = (k, l) => `<button class="btn ${BAGF.t === k ? 'green' : 'alt'}" style="padding:3px 10px;font-size:13px" data-act="bagft" data-k="${k}">${l}</button>`;
+  return `<div class="row" style="grid-column:1/-1;gap:6px;flex-wrap:wrap;align-items:center"><input id="bagQ" autocomplete="off" placeholder="${__t('🔎 Chercher une arme…')}" value="${esc(BAGF.q)}" style="flex:1;min-width:140px;height:34px">`
+    + chip('all', __t('Toutes')) + chip('pres', __t('⚔️ Corps à corps')) + chip('loin', __t('🏹 À distance')) + chip('magie', __t('🪄 Magie')) + chip('autre', __t('✨ Autres')) + '</div>';
+}
+ACTS.bagft = b => { BAGF.t = b.dataset.k; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; };
+function cmpHtml(id, i) {
+  const cur = curWeaponId(); if (i === S.slot || !cur || cur === id || !WEAPONS[cur] || WEAPONS[id].type === 'book' || WEAPONS[cur].type === 'book') return '';
+  const d = wDmg(id) - wDmg(cur); if (!d) return `<small style="color:#6b7280">${__t('= mêmes dégâts que ton arme en main')}</small>`;
+  return `<small style="font-weight:800;color:${d > 0 ? '#1f8a4c' : '#c22a3a'}">${d > 0 ? '▲ +' : '▼ '}${fmt(d)} ${__tt`dégâts par rapport à ${esc(WEAPONS[cur].name)}`}</small>`;
+}
+document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'bagQ') { BAGF.q = ev.target.value; const pos = ev.target.selectionStart, sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; const i = $('#bagQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } } });
 const combineNeed = lvl => lvl + 1;
 function giveWeapon(id, n, lvl) {
   if (!WEAPONS[id]) return; // arme inconnue : on ne casse pas la barre d'armes
@@ -10573,9 +10589,15 @@ function forgeArmorMake(slot, mat, score, nm0) {
 }
 const fmtPct = r => String(Math.round(r * 1000) / 10).replace('.', ',') + ' %';
 function armorWear(id) { const a = S.armors && S.armors[id]; if (!a) return; S.armor = S.armor || {}; S.armor[a.s] = S.armor[a.s] === id ? null : id; applyArmor(); persist(); renderPanel(); }
+/* 2.255 : comparer une armure avec celle que tu portes au même endroit */
+function armCmpHtml(a, sl) {
+  const wid = S.armor && S.armor[sl], w = wid && S.armors[wid], d = armorRed(a) - (w ? armorRed(w) : 0);
+  if (Math.abs(d) < 0.0005) return `<small style="color:#6b7280">${__t('= même protection que celle que tu portes')}</small>`;
+  return `<small style="font-weight:800;color:${d > 0 ? '#1f8a4c' : '#c22a3a'}">${d > 0 ? '▲ +' : '▼ −'}${fmtPct(Math.abs(d))} ${w ? __t('de protection par rapport à celle que tu portes') : __t('de protection (tu ne portes rien ici)')}</small>`;
+}
 function armorListHtml() {
   const ids = Object.keys(S.armors || {}); if (!ids.length) return __t('<small>Pas encore d’armure : forge-en une à la forge de la Base (onglet Armures).</small>');
-  return __tt`<small>Protection totale : <b>−${fmtPct(armorTotal())}</b> de dégâts reçus (maximum ${Math.round(ARMOR_MAX * 100)} %).</small><div class="grid">` + Object.keys(ARMOR_SLOTS).map(sl => ids.filter(id => S.armors[id].s === sl).map(id => { const a = S.armors[id], on = S.armor && S.armor[sl] === id; return __tt`<div class="item" style="${on ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(FORGE_MATS[a.m].color).getHexString()}"></span> ${esc(a.n)}</b><small>${ARMOR_SLOTS[sl]} · −${fmtPct(armorRed(a))} de dégâts${a.x ? ' · <b style="color:#b8860b">parfaite</b>' : ''}</small><button class="btn ${on ? 'alt' : 'green'}" data-act="armwear" data-id="${id}" style="padding:4px 10px">${on ? __t('Enlever') : __t('Porter')}</button></div>`; }).join('')).join('') + '</div>';
+  return __tt`<small>Protection totale : <b>−${fmtPct(armorTotal())}</b> de dégâts reçus (maximum ${Math.round(ARMOR_MAX * 100)} %).</small><div class="grid">` + Object.keys(ARMOR_SLOTS).map(sl => ids.filter(id => S.armors[id].s === sl).map(id => { const a = S.armors[id], on = S.armor && S.armor[sl] === id; return __tt`<div class="item" style="${on ? 'outline:4px solid #7ee0a1;outline-offset:1px' : ''}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(FORGE_MATS[a.m].color).getHexString()}"></span> ${esc(a.n)}</b><small>${ARMOR_SLOTS[sl]} · −${fmtPct(armorRed(a))} de dégâts${a.x ? ' · <b style="color:#b8860b">parfaite</b>' : ''}</small>${on ? '' : armCmpHtml(a, sl)}<button class="btn ${on ? 'alt' : 'green'}" data-act="armwear" data-id="${id}" style="padding:4px 10px">${on ? __t('Enlever') : __t('Porter')}</button></div>`; }).join('')).join('') + '</div>';
 }
 function fgZone(i) { const w = FG_WIDTH[i]; return {c: w / 2 + 0.04 + Math.random() * (0.92 - w), w}; }
 function fgPos(G) { const u = ((performance.now() - G.t0) / 1000 / FG_PERIOD[G.i]) % 2; return u < 1 ? u : 2 - u; }
@@ -13097,9 +13119,9 @@ function renderPanel() {
     if (typeof window.sort87bar === 'function') h += window.sort87bar(); /* 2.212 : trier le sac */
     h += '<b>Armures</b>' + armorListHtml();
     h += __t('<div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Armes</b><button class="btn green" data-act="combineall">Tout combiner</button></div><small>2 armes niv 1 = 1 arme niv 2 · 3 armes niv 2 = 1 arme niv 3 · 4 armes niv 3 = 1 arme niv 4… L’arme utilise votre meilleur niveau.</small>');
-    const card = (id, i) => { const w = WEAPONS[id], en = S.enchants[id], inHand = i < HAND_MAX; return __tt`<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${inHand ? `<span class="badge" style="position:static;margin-right:4px">${i + 1}</span>` : ''}${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? __t('Tue tout en un coup') : wDmg(id) + __t(' dégâts')}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small>${inHand ? `<button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? __t('Tenue en main') : 'Tenir (touche ' + (i + 1) + ')'}</button>` : __tt`<small style="font-weight:700">Prendre en main à la place de :</small><div class="row" style="gap:4px;flex-wrap:wrap">${S.weapons.slice(0, HAND_MAX).map((hid, k) => `<button class="btn alt" data-act="tohand" data-i="${i}" data-h="${k}" title="Case ${k + 1} : ${esc(WEAPONS[hid].name)}" style="padding:2px 9px">${k + 1}</button>`).join('')}</div>`}${combineBtns(id)}</div>`; };
+    const card = (id, i) => { const w = WEAPONS[id], en = S.enchants[id], inHand = i < HAND_MAX; return __tt`<div class="item"><div class="wtbig" style="color:#${new THREE.Color(w.color).multiplyScalar(0.7).getHexString()}">${wThumb(id, wIconSvg(id))}</div><div style="text-align:center;margin-bottom:4px">${dmgBadge(id)}</div><b>${inHand ? `<span class="badge" style="position:static;margin-right:4px">${i + 1}</span>` : ''}${w.name} · niv ${wLevel(id)}</b><small>${w.type === 'book' ? __t('Tue tout en un coup') : wDmg(id) + __t(' dégâts')}${en ? ' · ' + ENCHANTS[en].name : ''}</small><small>Exemplaires : ${copiesHtml(id)}</small>${cmpHtml(id, i)}${inHand ? `<button class="btn ${S.slot === i ? '' : 'alt'}" data-act="equip" data-i="${i}">${S.slot === i ? __t('Tenue en main') : 'Tenir (touche ' + (i + 1) + ')'}</button>` : __tt`<small style="font-weight:700">Prendre en main à la place de :</small><div class="row" style="gap:4px;flex-wrap:wrap">${S.weapons.slice(0, HAND_MAX).map((hid, k) => `<button class="btn alt" data-act="tohand" data-i="${i}" data-h="${k}" title="Case ${k + 1} : ${esc(WEAPONS[hid].name)}" style="padding:2px 9px">${k + 1}</button>`).join('')}</div>`}${combineBtns(id)}</div>`; };
     h += __tt`<b>En main (${handCount()} / ${HAND_MAX})</b> <small>touches 1 à ${HAND_MAX}</small><div class="grid">` + S.weapons.slice(0, HAND_MAX).map((id, i) => card(id, i)).join('') + '</div>';
-    h += __tt`<b>Dans le sac (${bagCount()} / ${BAG_MAX})</b> <small>${bagCount() >= BAG_MAX ? __t('Sac plein : les nouvelles armes vont dans le coffre de la Base.') : __t('Choisis la case (1 à 5) où mettre l’arme : celle qui y était va dans le sac.')}</small><div class="grid">` + (bagCount() ? (typeof window.sort87w === 'function' ? window.sort87w : x => x)(S.weapons.slice(HAND_MAX).map((id, j) => [id, j + HAND_MAX])).map(([id, i]) => card(id, i)).join('') : __t('<small>Le sac est vide.</small>'));
+    h += __tt`<b>Dans le sac (${bagCount()} / ${BAG_MAX})</b> <small>${bagCount() >= BAG_MAX ? __t('Sac plein : les nouvelles armes vont dans le coffre de la Base.') : __t('Choisis la case (1 à 5) où mettre l’arme : celle qui y était va dans le sac.')}</small><div class="grid">` + (bagCount() ? bagFilterHtml() + ((l => l.length ? l.map(([id, i]) => card(id, i)).join('') : __t('<small>Aucune arme ne correspond à ta recherche.</small>'))((typeof window.sort87w === 'function' ? window.sort87w : x => x)(S.weapons.slice(HAND_MAX).map((id, j) => [id, j + HAND_MAX])).filter(([id]) => bagMatch(id)))) : __t('<small>Le sac est vide.</small>'));
     h += __tt`</div><b>Ressources</b><div>Bois : <b>${fmt(S.res.bois || 0)}</b> · Pierre : <b>${fmt(S.res.pierre || 0)}</b>${S.res.cristalmine ? ` · Cristal : <b>${fmt(S.res.cristalmine)}</b>` : ''}${Object.entries(WOODS).map(([k, w]) => S.res[k] ? ` · ${w.name} : <b>${fmt(S.res[k])}</b>` : '').join('')} <small>(hache sur les arbres, pioche sur les rochers et les cristaux de la mine, ou vente d’armes et de montures)</small>`;
     h += '</div><b>Minerais</b><div>';
     h += (typeof window.sort87o === 'function' ? window.sort87o : x => x)(Object.entries(ORES)).map(([k, o]) => `${o.name} : <b>${S.ores[k] || 0}</b>`).join(' · ');
@@ -14830,18 +14852,27 @@ function drawMap(c, s, big) {
   enemies.forEach(e => { if (e.dead) return; dot(e.pos.x, e.pos.z, e.def.boss ? 6 : 2.6, '#ff3b4e'); });
   const remotes = typeof MP !== 'undefined' && !(W && W.arena) ? [...MP.remotes.values()].filter(R2 => R2.p && (!R2.p.iv || IS_ADMIN) && !R2.p.sp) : []; // Arène : positions cachées sur la carte
   remotes.forEach(R2 => dot(R2.x, R2.z, 3.6, '#3a8dff'));
+  /* 2.255 : monstres de tes quêtes en cours (étoile dorée) */
+  const qT = new Set(Object.entries(QUESTS).filter(([qid, q]) => q.target && !S.done[qid]).map(([, q]) => q.target));
+  enemies.forEach(e => { if (e.dead || !qT.has(e.kind)) return; const [x, y] = P2(e.pos.x, e.pos.z); mapStar(c, x, y, (big ? 7 : 5) * u); });
   if (big) { // noms sur la grande carte
     text(player.pos.x, player.pos.z, 'toi', -9, '#ffffff');
+    { const seen = new Set(); enemies.forEach(e => { if (!e.dead && qT.has(e.kind) && !seen.has(e.kind)) { seen.add(e.kind); text(e.pos.x, e.pos.z, __tt`⭐ quête : ${e.def.name}`, -10, '#ffe27a'); } }); }
     portals.forEach(p => { const w = WORLDS[p.target]; if (w) text(p.pos.x, p.pos.z, w.name, -7, '#e6deff'); });
     remotes.forEach(R2 => text(R2.x, R2.z, R2.p.pseudo, -6, '#cfe2ff'));
     enemies.forEach(e => { if (!e.dead && e.def.boss) text(e.pos.x, e.pos.z, e.def.name, -8, '#ffc2c8'); });
-    npcs.forEach(o => { if (o.userData.npcName) text(o.position.x, o.position.z, o.userData.npcName.split(' ')[0], -5, '#c9f7d8'); });
+    npcs.forEach(o => { const n = o.userData.npcName; if (n) text(o.position.x, o.position.z, npcMapLabel(n), -5, '#c9f7d8'); }); /* 2.255 : les personnages importants avec leur métier */
   }
   const [px, py] = P2(player.pos.x, player.pos.z);
   c.save(); c.translate(px, py); c.scale(u, u); c.rotate(-player.rot + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#1d2340'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(0, -6); c.lineTo(5, 5); c.lineTo(-5, 5); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
 function drawMini() { drawMap(mini, 150, false); }
+/* 2.255 : étoile dorée sur la carte (monstres de quête) */
+function mapStar(c, x, y, r) { c.save(); c.fillStyle = '#ffd84a'; c.strokeStyle = '#1d2340'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); c.restore(); }
+/* 2.255 : sur la grande carte, le métier des personnages importants au lieu de leur seul prénom */
+const NPC_ROLES = [[/forgeron/i, '🔨'], [/enchant/i, '✨'], [/écurie|palefrenier/i, '🐴'], [/capitaine|port\b/i, '⚓'], [/postier|poste/i, '📬'], [/druide/i, '🌿'], [/banqu/i, '🏦'], [/sage/i, '📜'], [/marchand/i, '🛒'], [/quête/i, '❗']];
+function npcMapLabel(n) { const r = NPC_ROLES.find(([re]) => re.test(n)); const short = n.replace(/^\p{Extended_Pictographic}️?\s*/u, ''); return r ? r[1] + ' ' + (short.length > 18 ? short.split(' ').slice(0, 2).join(' ') : short) : short.split(' ')[0]; }
 /* grande carte : un clic sur la mini-carte. Tant qu'elle est ouverte, on ne bouge pas et les monstres ne peuvent pas nous toucher */
 let mapOpen = false;
 function openBigMap() {
@@ -56160,6 +56191,70 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   AIDE_EXTRA.push(__t('🔎 Chercher (/chercher ou Ctrl+K) : trouve une fenêtre, une activité ou une commande en tapant un mot'));
   ACT_INFO['/chercher'] = ['aventure', __t('🔎 Chercher'), __t('Trouve une fenêtre, une activité ou une commande en tapant un mot, et épingle-la dans tes favoris.')];
   CMD_EXTRA.push([__t('Chercher une fenêtre, une activité ou une commande'), '/chercher', false]);
+})();
+
+</script>
+<script id="mod-z192-journal">
+/* ===== Module 192 (liste 5, 2.255) : 📒 Mon suivi (/monsuivi) — quêtes spéciales, défis du jour et primes réunis dans une seule fenêtre,
+   ce qui est presque fini en haut, avec un bouton pour aller à la bonne fenêtre ===== */
+(() => {
+  'use strict';
+
+  const P = 'journal192';
+  const btn = (act, txt, extra, cls) => `<button class="btn ${cls || ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
+
+  function entries() {
+    const out = [];
+    /* quêtes spéciales */
+    for (const [id, q] of Object.entries(QUESTS)) {
+      if (S.done[id]) continue;
+      let p = 0; try { p = q.minigames ? mgQuestProg() : (S.quests[id] || 0); } catch (e) { p = 0; }
+      out.push({kind: __t('Quête spéciale'), ico: '📜', name: q.name, desc: q.desc, got: Math.min(p, q.count), n: q.count, open: 'quests'});
+    }
+    /* défis du jour */
+    try {
+      const D = dailyEnsure();
+      if (D && Array.isArray(D.list)) D.list.forEach(c => out.push({kind: __t('Défi du jour'), ico: '🎯', name: dailyTxt(c), desc: __t('Récompense : ') + dailyRewardTxt(c), got: Math.min(c.got, c.n), n: c.n, done: !!c.done, open: 'defis'}));
+    } catch (e) { void e; }
+    /* primes */
+    const Pr = S.primes;
+    if (Pr && Array.isArray(Pr.list)) Pr.list.forEach(b => { if (!b || b.paid) return; const nm = (ENEMIES[b.k] && ENEMIES[b.k].name) || b.k; out.push({kind: __t('Prime'), ico: '🎯', name: __tt`Recherché : ${nm}`, desc: b.got >= b.n ? __t('Remplie ! Va chercher ta récompense.') : '', got: Math.min(b.got, b.n), n: b.n, cmd: '/primes'}); });
+    return out.map(e => Object.assign(e, {pc: e.n ? e.got / e.n : 0})).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || b.pc - a.pc);
+  }
+
+  PANELS[P] = {title: () => __t('📒 Mon suivi'), html: () => {
+    const L = entries(), open = L.filter(e => !e.done);
+    let h = `<small>${__t('Tout ce que tu as en cours, au même endroit. Ce qui est presque fini est en haut.')}</small>`;
+    if (!L.length) return h + `<div class="item"><b>${__t('Rien en cours pour l’instant !')}</b><small>${__t('Les défis du jour reviennent chaque jour à minuit.')}</small></div>`;
+    h += `<div class="row" style="gap:6px;flex-wrap:wrap"><small><b>${fmt(open.length)}</b> ${__t('en cours')}${open.length && open[0].pc >= 0.75 ? ' · ' + __t('🔥 presque fini : ') + esc(open[0].name) : ''}</small></div>`;
+    h += L.map(e => {
+      const pc = Math.round(100 * e.pc);
+      return `<div class="item" style="gap:5px${e.done ? ';background:#eafbe9;border-color:#2f9a5a' : ''}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1">${e.done ? '✅' : e.ico} ${esc(e.name)} <small style="opacity:.7;font-weight:600">· ${esc(e.kind)}</small></b>${e.done ? '' : btn('j192go', __t('Y aller'), (e.open ? ` data-o="${e.open}"` : ` data-c="${esc(e.cmd)}"`) + ' style="padding:3px 12px;min-height:30px"', 'alt')}</div>`
+        + (e.desc ? `<small>${esc(e.desc)}</small>` : '')
+        + `<div class="bar"><i style="width:${pc}%;background:${e.done ? '#3fbf7a' : pc >= 75 ? '#ffb020' : 'var(--mana)'}"></i><span>${fmt(e.got)} / ${fmt(e.n)}</span></div>`
+        + '</div>';
+    }).join('');
+    h += `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('j192go', __t('🎟️ Passe de saison'), ' data-o="saison"', 'alt')}${btn('j192go', __t('🎯 Défis du jour'), ' data-o="defis"', 'alt')}${btn('j192go', __t('📜 Quêtes spéciales'), ' data-o="quests"', 'alt')}</div>`;
+    return h;
+  }};
+  ACTS.j192go = b => { if (b.dataset.o) openPanel(b.dataset.o); else if (b.dataset.c) { closePanel(); runCommand(b.dataset.c); } };
+  const open = () => openPanel(P);
+  CMDS['/monsuivi'] = open;
+  CMDS['/encours'] = open;
+
+  /* bouton dans le menu, à côté des Quêtes */
+  function addBtn() {
+    if (document.getElementById('b192')) return;
+    const q = document.querySelector('#menuBtns [data-open="quests"]'); if (!q) return;
+    const b = document.createElement('button'); b.className = 'btn alt'; b.id = 'b192'; b.textContent = __t('📒 Mon suivi'); b.title = __t('Quêtes, défis du jour et primes au même endroit');
+    b.addEventListener('click', () => open()); q.parentNode.insertBefore(b, q.nextSibling);
+  }
+  addBtn(); HOOK.start.push(addBtn);
+
+  HELP_EXTRA.push(__t('<div class="item"><b>📒 Mon suivi</b><small>Menu → 📒 Mon suivi (ou /monsuivi) : tes quêtes spéciales, tes défis du jour et tes primes dans une seule fenêtre, avec une barre de progression. Ce qui est presque fini est en haut, et « Y aller » ouvre la bonne fenêtre.</small></div>'));
+  AIDE_EXTRA.push(__t('📒 Mon suivi (/monsuivi) : quêtes, défis du jour et primes au même endroit'));
+  ACT_INFO['/monsuivi'] = ['aventure', __t('📒 Mon suivi'), __t('Quêtes, défis du jour et primes réunis dans une seule fenêtre, ce qui est presque fini en haut.')];
+  CMD_EXTRA.push([__t('Mon suivi : quêtes, défis et primes'), '/monsuivi', false]);
 })();
 
 </script>
