@@ -1,5 +1,27 @@
 # Historique des versions d'Arcane Island
 
+## [2.250.0](https://github.com/Gaspard68/arcane_island/compare/v2.249.1...v2.250.0) (2026-12-24)
+
+### Nouveautés
+
+* chaises musicales, ballon prisonnier, hockey, jeu de l'oie géant et bingo du dimanche ([9df5af7](https://github.com/Gaspard68/arcane_island/commit/9df5af7e97015533f6e143fac8ccc62da57fc2ce))
+* école de magie, île sans couleurs, chambre du géant et rêves dans le lit ([b591b20](https://github.com/Gaspard68/arcane_island/commit/b591b206c26701143cfb7f809d7374438ec17f82))
+* îles brouillon, tout poser, copier une construction et boîte à idées ([c2a3e75](https://github.com/Gaspard68/arcane_island/commit/c2a3e7574a89ba9d941dd4f181408699bd025f27))
+* ligue des duels, monstres à venger, hôtel des montures, volière et hôpital des monstres ([2c509cf](https://github.com/Gaspard68/arcane_island/commit/2c509cfdef3a07d8e9220bdcd2cbcb6abc5ce11c))
+* manette, téléphone et tutoriel complet à jour pour les idées de la liste 4 ([a7b9d99](https://github.com/Gaspard68/arcane_island/commit/a7b9d9992287be861fcc77502960f85678a29440))
+* menus rangés, jeu plus rapide à ouvrir, ciel, mer, visages et attaques améliorés ([2709fd9](https://github.com/Gaspard68/arcane_island/commit/2709fd94d63300d67c70f21d5d17a5a51dd78625))
+* radio de l'île, gazette du village, village contre village, grand dîner et majordome ([0419376](https://github.com/Gaspard68/arcane_island/commit/0419376c9929f45465df0ba1835689c8dbc51639))
+* ricochets, dominos en cascade, saut à ski et dés de la taverne ([b1a142e](https://github.com/Gaspard68/arcane_island/commit/b1a142ef9817ecdef3f62a7671dbdc37a2b64615))
+
+### Corrections
+
+* partie de dés entre amis qui se bloquait et capes de ligue invisibles pour les autres joueurs ([9727706](https://github.com/Gaspard68/arcane_island/commit/972770662f353e40cd06feac67bc837808875adf))
+
+### Technique
+
+* traduction anglaise de la note de version ([d978b74](https://github.com/Gaspard68/arcane_island/commit/d978b748c6d8c71e0289eb71aeb282ca98710292))
+* traduction anglaise des nouveautés de la liste 4 ([b54bbd6](https://github.com/Gaspard68/arcane_island/commit/b54bbd6195e2c94cb251e7d0f66b6f4ce775d292))
+
 ## [2.249.1](https://github.com/Gaspard68/arcane_island/compare/v2.249.0...v2.249.1) (2026-12-24)
 
 ### Corrections
