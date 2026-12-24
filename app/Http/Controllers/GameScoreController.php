@@ -18,6 +18,10 @@ class GameScoreController extends Controller
         'sac' => [5_000, 300_000, true, false],     // millisecondes
         'bouee' => [15_000, 600_000, true, false],
         'ninja' => [8_000, 900_000, true, true],
+        'ricochet' => [1, 80, false, false],        // rebonds
+        'dominos' => [1, 500, false, false],        // dominos tombés en une fois
+        'ski' => [1, 200, false, false],            // mètres
+        'des' => [1, 300, false, false],            // points en une partie
     ];
 
     public const TOP = 10;
