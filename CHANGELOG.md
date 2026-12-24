@@ -1,5 +1,20 @@
 # Historique des versions d'Arcane Island
 
+## [2.253.0](https://github.com/Gaspard68/arcane_island/compare/v2.252.0...v2.253.0) (2026-12-24)
+
+### Nouveautés
+
+* l'Assistant IA cherche avec tout ce que le serveur sait d'un compte (pseudo, temps de jeu, bans passés, doubles comptes, notes, textes signalés) ([9a6a61d](https://github.com/Gaspard68/arcane_island/commit/9a6a61dfa73ff7ebbb8f3b28330897078a9b1e8e))
+
+### Corrections
+
+* avertissements de l'Assistant IA traduits en anglais ([ac8a9ac](https://github.com/Gaspard68/arcane_island/commit/ac8a9acd09db9dca12d796e06003407e299e6012))
+
+### Technique
+
+* dernière traduction anglaise de l'Assistant IA ([fa7eab2](https://github.com/Gaspard68/arcane_island/commit/fa7eab236c725c304ef98c111df9a64be3438641))
+* traduction anglaise de la note de version ([e92710a](https://github.com/Gaspard68/arcane_island/commit/e92710a2bac8c638e4bcf5d6d407c52066428838))
+
 ## [2.252.0](https://github.com/Gaspard68/arcane_island/compare/v2.251.0...v2.252.0) (2026-12-24)
 
 ### Nouveautés
