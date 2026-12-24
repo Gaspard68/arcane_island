@@ -78,7 +78,7 @@ var DUO_SLOT = 0;
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=aa161ec505"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=b54a316f2d"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -46234,20 +46234,46 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     __t('Pêche avec la canne à pêche : certains poissons n’existent que dans un seul univers.'),
     __t('Les habitants se souviennent de toi : parle-leur souvent pour devenir amis.'),
     __t('Ton compte est sauvegardé en ligne : tu retrouves ta partie sur n’importe quel appareil.'),
-    __t('La nuit, une pluie d’étoiles filantes peut arriver : attrape une étoile pour faire un vœu.')
+    __t('La nuit, une pluie d’étoiles filantes peut arriver : attrape une étoile pour faire un vœu.'),
+    /* 2.259 : les nouveautés */
+    __t('Tu cherches une fenêtre ou une commande ? Appuie sur <b>Ctrl+K</b> (ou 🔎 Chercher dans le menu) et tape un mot.'),
+    __t('<b>📒 Mon suivi</b> (/monsuivi) réunit tes quêtes, tes défis du jour et tes primes : ce qui est presque fini est en haut.'),
+    __t('Appuie sur <b>Tab</b> (ou le bouton 🎯 sur téléphone) pour viser un monstre : toutes tes attaques partent vers lui.'),
+    __t('Perdu ? Le bouton <b>🧭 Je suis perdu</b> (ou /perdu) te ramène à l’Île de départ et te dit quoi faire ensuite.'),
+    __t('Sur la grande carte (<b>M</b>), les ⭐ montrent les monstres de tes quêtes.'),
+    __t('Dans le Sac, ▲ et ▼ comparent chaque arme avec celle que tu tiens.'),
+    __t('Un coup critique affiche 💥 et fait trembler l’écran : il fait bien plus de dégâts.'),
+    __t('Les boss ont un trait au milieu de leur barre de vie : passé ce trait, ils se mettent en colère.'),
+    __t('Sur téléphone, le joystick suit ton pouce : règle sa taille dans Compte.')
   ];
-  let tipEl = null, tipShown = false;
+  /* débutants (moins du niveau 15) : une astuce sur deux vient de cette liste */
+  const TIPS_NEW = [
+    __t('Bats les monstres pour gagner de l’argent et de l’XP, puis achète une meilleure arme chez le marchand.'),
+    __t('Les portails de l’Île de départ mènent aux autres îles : le niveau conseillé est écrit dessus.'),
+    __t('Ta vie baisse ? Bois une potion avec la touche <b>H</b> (bouton Potion sur téléphone).'),
+    __t('Le bateau (/bateau) t’emmène sur toutes les îles que ton niveau permet.'),
+    __t('Les quêtes spéciales (<b>J</b>) donnent des armes uniques : regarde lesquelles tu peux faire.')
+  ];
+  /* on tire les astuces comme des cartes : pas deux fois la même avant d’avoir tout vu */
+  let deck = [];
+  function nextTip() {
+    if (S && (S.level || 1) < 15 && Math.random() < 0.5) return TIPS_NEW[Math.floor(Math.random() * TIPS_NEW.length)];
+    if (!deck.length) { deck = TIPS.map((_, i) => i); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } }
+    return TIPS[deck.pop()];
+  }
+  let tipEl = null, tipShown = false, tipAt = 0;
   function tipTick() {
     const voy = document.getElementById('voy'), fade = document.getElementById('fade');
-    const on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
+    let on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
+    if (!on && tipShown && performance.now() - tipAt < 3500) on = true; /* un voyage court : l’astuce reste 3 secondes et demie pour avoir le temps de la lire */
     if (on === tipShown) return;
     tipShown = on;
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'tip92'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
-    if (on) { tipEl.innerHTML = '💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)]; tipEl.style.display = 'block'; }
+    if (on) { tipAt = performance.now(); tipEl.innerHTML = '💡 ' + nextTip(); tipEl.style.display = 'block'; }
     else tipEl.style.display = 'none';
   }
   setInterval(tipTick, 200);
-  CMDS['/astuce'] = () => toast('💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)].replace(/<[^>]+>/g, ''), '#c9bfff');
+  CMDS['/astuce'] = () => toast('💡 ' + nextTip().replace(/<[^>]+>/g, ''), '#c9bfff');
 
   /* ---------------- 96 : taille des boutons ---------------- */
   const bzApply = v => { v = Math.max(70, Math.min(150, +v || 100)); document.documentElement.style.setProperty('--bz96', v / 100); document.body.classList.toggle('bz96', v !== 100); try { if (typeof touchLayout === 'function') touchLayout(); } catch (e) { void e; } };
@@ -56266,6 +56292,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     h += `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('j192go', __t('🎟️ Passe de saison'), ' data-o="saison"', 'alt')}${btn('j192go', __t('🎯 Défis du jour'), ' data-o="defis"', 'alt')}${btn('j192go', __t('📜 Quêtes spéciales'), ' data-o="quests"', 'alt')}</div>`;
     return h;
   }};
+  window.entries192 = entries; /* 2.259 : utilisé par « Je suis perdu » */
   ACTS.j192go = b => { if (b.dataset.o) openPanel(b.dataset.o); else if (b.dataset.c) { closePanel(); runCommand(b.dataset.c); } };
   const open = () => openPanel(P);
   CMDS['/monsuivi'] = open;
@@ -56483,6 +56510,88 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   AIDE_EXTRA.push(__t('🕹️ Joystick (/joystick) : il suit ton pouce, /joystick 120 pour sa taille ; /tailleboutons 120 pour les boutons'));
   CMD_EXTRA.push([__t('Joystick qui suit le pouce (oui / non)'), '/joystick', false], [__t('Taille du joystick (70 à 150)'), '/joystick 120', false]);
   ACT_INFO['/joystick'] = ['jeux', __t('🕹️ Joystick'), __t('Le joystick suit ton pouce, et tu choisis sa taille. Réglage aussi dans Compte.')];
+})();
+
+</script>
+<script id="mod-z195-je-suis-perdu">
+/* ===== Module 195 (liste 5, 2.259) : 🧭 Je suis perdu (/perdu) —
+   une fenêtre qui ramène à l’Île de départ en un clic et dit quoi faire ensuite :
+   finir le tutoriel, l’île de ton niveau, et ce qui est presque fini dans Mon suivi ===== */
+(() => {
+  'use strict';
+
+  const P = 'perdu195';
+  const btn = (act, txt, extra, cls) => `<button class="btn ${cls || ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
+
+  /* l’île de ton niveau : la plus haute dont le niveau conseillé te va */
+  function bestIsland() {
+    const L = S.level || 1;
+    const ok = Object.entries(WORLDS).filter(([, w]) => w.enemies && w.enemies.length && w.lvl && !w.arena && !w.boss && !w.interior && !w.sanct && (w.req || 1) <= L);
+    const fit = ok.filter(([, w]) => L >= w.lvl[0] && L <= w.lvl[1] + 3);
+    const pool = fit.length ? fit : ok;
+    if (!pool.length) return null;
+    return pool.sort((a, b) => b[1].lvl[0] - a[1].lvl[0])[0];
+  }
+
+  function steps() {
+    const out = [];
+    if (!S.tutoDone) out.push({ico: '🎓', t: __t('Finis le tutoriel'), d: __t('Il t’apprend à te déplacer, te battre et gagner de l’argent.'), b: btn('perdu195c', __t('Lancer le tutoriel'), ' data-c="/tuto"', 'green')});
+    const bi = bestIsland();
+    if (bi) {
+      const [id, w] = bi, here = worldId === id;
+      out.push({ico: '🏝️', t: __tt`Va sur l’île de ton niveau : ${w.name}`, d: __tt`Monstres du niveau ${w.lvl[0]} au niveau ${w.lvl[1]}. Bats-les pour gagner de l’argent et de l’XP.`, b: here ? `<small><b>${__t('✅ Tu y es déjà !')}</b></small>` : btn('sail', __t('⛵ Y aller en bateau'), ` data-id="${id}"`, 'green')});
+    }
+    try {
+      const L = typeof window.entries192 === 'function' ? window.entries192().filter(e => !e.done) : [];
+      L.slice(0, 2).forEach(e => out.push({ico: e.ico, t: e.name, d: `${e.kind} · ${fmt(e.got)} / ${fmt(e.n)}${e.desc ? ' · ' + e.desc : ''}`, b: btn('j192go', __t('Y aller'), e.open ? ` data-o="${e.open}"` : ` data-c="${esc(e.cmd || '')}"`)}));
+    } catch (e) { void e; }
+    return out;
+  }
+
+  PANELS[P] = {title: () => __t('🧭 Je suis perdu'), html: () => {
+    const home = worldId === 'ile_depart';
+    let h = `<div class="item" style="gap:6px"><b>🏠 ${__t('Retourner à l’Île de départ')}</b><small>${home ? __t('Tu es déjà sur l’Île de départ. Les portails mènent aux autres îles, le niveau conseillé est écrit dessus.') : __t('Un clic et tu es de retour au centre de l’Île de départ, là où tout commence.')}</small>`
+      + (home ? '' : `<div class="row">${btn('perdu195home', __t('🏝️ Me ramener à l’Île de départ'), '', 'green')}</div>`) + '</div>';
+    h += `<b style="display:block;margin-top:8px">${__t('Ce que tu peux faire maintenant')}</b>`;
+    h += steps().map((s, i) => `<div class="item" style="gap:5px"><b>${i + 1}. ${s.ico} ${esc(s.t)}</b><small>${esc(s.d)}</small><div class="row" style="gap:6px;flex-wrap:wrap">${s.b}</div></div>`).join('');
+    h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn('perdu195c', __t('🗺️ La carte'), ' data-c="/carte"', 'alt')}${btn('perdu195c', __t('🔎 Chercher une commande'), ' data-c="/chercher"', 'alt')}${btn('perdu195c', __t('❓ Aide'), ' data-c="/aide"', 'alt')}</div>`;
+    return h;
+  }};
+  ACTS.perdu195home = () => {
+    closePanel();
+    if (worldId === 'ile_depart') return;
+    travel('ile_depart', 'center', WORLDS.ile_depart.name, () => setTimeout(() => toast(__t('🧭 Te voilà à l’Île de départ. Tape /perdu pour revoir quoi faire.'), '#c9bfff'), 900), 'portal');
+  };
+  ACTS.perdu195c = b => { closePanel(); runCommand(b.dataset.c); };
+  const open = () => openPanel(P);
+  CMDS['/perdu'] = open;
+  CMDS['/jesuisperdu'] = open;
+  CMDS['/quoifaire'] = open;
+
+  /* bouton dans le menu, avant Aide, et en haut de la fenêtre d’aide */
+  function addBtn() {
+    if (document.getElementById('b195')) return;
+    const help = document.querySelector('#menuBtns [data-open="help"]'); if (!help) return;
+    const b = document.createElement('button'); b.className = 'btn alt'; b.id = 'b195'; b.textContent = __t('🧭 Je suis perdu'); b.title = __t('Retour à l’Île de départ et quoi faire ensuite');
+    b.addEventListener('click', () => open()); help.parentNode.insertBefore(b, help);
+  }
+  addBtn(); HOOK.start.push(addBtn);
+  const rp0 = window.renderPanel;
+  window.renderPanel = function () {
+    const r = rp0.apply(this, arguments);
+    try {
+      if (panelOpen === 'help' && S && !document.getElementById('perdu195_help')) {
+        const body = document.getElementById('panelBody');
+        if (body) body.insertAdjacentHTML('afterbegin', `<div class="row" id="perdu195_help" style="margin-bottom:6px">${btn('perdu195c', __t('🧭 Je suis perdu : quoi faire maintenant ?'), ' data-c="/perdu"', 'green')}</div>`);
+      }
+    } catch (e) { void e; }
+    return r;
+  };
+
+  HELP_EXTRA.push(`<div class="item"><b>🧭 ${__t('Je suis perdu')}</b><small>${__t('Menu → 🧭 Je suis perdu (ou /perdu) : un bouton te ramène à l’Île de départ, et la fenêtre te dit quoi faire ensuite (tutoriel, île de ton niveau, quêtes presque finies).')}</small></div>`);
+  AIDE_EXTRA.push(__t('🧭 Je suis perdu (/perdu) : retour à l’Île de départ et quoi faire ensuite'));
+  ACT_INFO['/perdu'] = ['aventure', __t('🧭 Je suis perdu'), __t('Retour à l’Île de départ en un clic, et ce que tu peux faire maintenant.')];
+  CMD_EXTRA.push([__t('Je suis perdu : quoi faire maintenant'), '/perdu', false]);
 })();
 
 </script>

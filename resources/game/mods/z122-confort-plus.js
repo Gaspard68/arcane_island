@@ -121,20 +121,46 @@
     __t('Pêche avec la canne à pêche : certains poissons n’existent que dans un seul univers.'),
     __t('Les habitants se souviennent de toi : parle-leur souvent pour devenir amis.'),
     __t('Ton compte est sauvegardé en ligne : tu retrouves ta partie sur n’importe quel appareil.'),
-    __t('La nuit, une pluie d’étoiles filantes peut arriver : attrape une étoile pour faire un vœu.')
+    __t('La nuit, une pluie d’étoiles filantes peut arriver : attrape une étoile pour faire un vœu.'),
+    /* 2.259 : les nouveautés */
+    __t('Tu cherches une fenêtre ou une commande ? Appuie sur <b>Ctrl+K</b> (ou 🔎 Chercher dans le menu) et tape un mot.'),
+    __t('<b>📒 Mon suivi</b> (/monsuivi) réunit tes quêtes, tes défis du jour et tes primes : ce qui est presque fini est en haut.'),
+    __t('Appuie sur <b>Tab</b> (ou le bouton 🎯 sur téléphone) pour viser un monstre : toutes tes attaques partent vers lui.'),
+    __t('Perdu ? Le bouton <b>🧭 Je suis perdu</b> (ou /perdu) te ramène à l’Île de départ et te dit quoi faire ensuite.'),
+    __t('Sur la grande carte (<b>M</b>), les ⭐ montrent les monstres de tes quêtes.'),
+    __t('Dans le Sac, ▲ et ▼ comparent chaque arme avec celle que tu tiens.'),
+    __t('Un coup critique affiche 💥 et fait trembler l’écran : il fait bien plus de dégâts.'),
+    __t('Les boss ont un trait au milieu de leur barre de vie : passé ce trait, ils se mettent en colère.'),
+    __t('Sur téléphone, le joystick suit ton pouce : règle sa taille dans Compte.')
   ];
-  let tipEl = null, tipShown = false;
+  /* débutants (moins du niveau 15) : une astuce sur deux vient de cette liste */
+  const TIPS_NEW = [
+    __t('Bats les monstres pour gagner de l’argent et de l’XP, puis achète une meilleure arme chez le marchand.'),
+    __t('Les portails de l’Île de départ mènent aux autres îles : le niveau conseillé est écrit dessus.'),
+    __t('Ta vie baisse ? Bois une potion avec la touche <b>H</b> (bouton Potion sur téléphone).'),
+    __t('Le bateau (/bateau) t’emmène sur toutes les îles que ton niveau permet.'),
+    __t('Les quêtes spéciales (<b>J</b>) donnent des armes uniques : regarde lesquelles tu peux faire.')
+  ];
+  /* on tire les astuces comme des cartes : pas deux fois la même avant d’avoir tout vu */
+  let deck = [];
+  function nextTip() {
+    if (S && (S.level || 1) < 15 && Math.random() < 0.5) return TIPS_NEW[Math.floor(Math.random() * TIPS_NEW.length)];
+    if (!deck.length) { deck = TIPS.map((_, i) => i); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } }
+    return TIPS[deck.pop()];
+  }
+  let tipEl = null, tipShown = false, tipAt = 0;
   function tipTick() {
     const voy = document.getElementById('voy'), fade = document.getElementById('fade');
-    const on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
+    let on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
+    if (!on && tipShown && performance.now() - tipAt < 3500) on = true; /* un voyage court : l’astuce reste 3 secondes et demie pour avoir le temps de la lire */
     if (on === tipShown) return;
     tipShown = on;
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'tip92'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
-    if (on) { tipEl.innerHTML = '💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)]; tipEl.style.display = 'block'; }
+    if (on) { tipAt = performance.now(); tipEl.innerHTML = '💡 ' + nextTip(); tipEl.style.display = 'block'; }
     else tipEl.style.display = 'none';
   }
   setInterval(tipTick, 200);
-  CMDS['/astuce'] = () => toast('💡 ' + TIPS[Math.floor(Math.random() * TIPS.length)].replace(/<[^>]+>/g, ''), '#c9bfff');
+  CMDS['/astuce'] = () => toast('💡 ' + nextTip().replace(/<[^>]+>/g, ''), '#c9bfff');
 
   /* ---------------- 96 : taille des boutons ---------------- */
   const bzApply = v => { v = Math.max(70, Math.min(150, +v || 100)); document.documentElement.style.setProperty('--bz96', v / 100); document.body.classList.toggle('bz96', v !== 100); try { if (typeof touchLayout === 'function') touchLayout(); } catch (e) { void e; } };

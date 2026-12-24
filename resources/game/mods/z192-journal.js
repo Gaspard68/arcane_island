@@ -40,6 +40,7 @@
     h += `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('j192go', __t('🎟️ Passe de saison'), ' data-o="saison"', 'alt')}${btn('j192go', __t('🎯 Défis du jour'), ' data-o="defis"', 'alt')}${btn('j192go', __t('📜 Quêtes spéciales'), ' data-o="quests"', 'alt')}</div>`;
     return h;
   }};
+  window.entries192 = entries; /* 2.259 : utilisé par « Je suis perdu » */
   ACTS.j192go = b => { if (b.dataset.o) openPanel(b.dataset.o); else if (b.dataset.c) { closePanel(); runCommand(b.dataset.c); } };
   const open = () => openPanel(P);
   CMDS['/monsuivi'] = open;
