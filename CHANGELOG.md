@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.249.1](https://github.com/Gaspard68/arcane_island/compare/v2.249.0...v2.249.1) (2026-12-24)
+
+### Corrections
+
+* maison en colocation près du port du village, à côté du chemin ([b57f217](https://github.com/Gaspard68/arcane_island/commit/b57f217bbef73e55550d95f69bb0ec9619bd9fbd))
+* poser des décors, personnages et monstres d'admin marche, bouton Tableau de bord et colocation seulement au village ([d7267e0](https://github.com/Gaspard68/arcane_island/commit/d7267e022d5b34df4910a7f7b8bf63f29d012a03))
+
+### Technique
+
+* traduction anglaise de la note de version ([2540a8a](https://github.com/Gaspard68/arcane_island/commit/2540a8ae099d9a4fb3b2c5608d054df063aa8517))
+
 ## [2.249.0](https://github.com/Gaspard68/arcane_island/compare/v2.248.0...v2.249.0) (2026-12-24)
 
 ### Nouveautés
