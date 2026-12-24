@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.255.0](https://github.com/Gaspard68/arcane_island/compare/v2.254.1...v2.255.0) (2026-12-24)
+
+### Nouveautés
+
+* les palmiers ont de vraies palmes et des noix de coco, et tous les arbres spéciaux sont refaits (bambous, cactus, arbres préhistoriques, grands arbres à grimper, sapins) ([ef0dd25](https://github.com/Gaspard68/arcane_island/commit/ef0dd2560a7ab8ef13d5bc6808661c0e80b71cbc))
+
+### Technique
+
+* traduction anglaise de la note de version ([4a03ec7](https://github.com/Gaspard68/arcane_island/commit/4a03ec7bceef5db5abb62ae4bfc332100d0ed7ff))
+* traduction anglaise de la note de version ([bf61c44](https://github.com/Gaspard68/arcane_island/commit/bf61c44c7c83062ff095da265344ce05dd77a07a))
+
 ## [2.254.1](https://github.com/Gaspard68/arcane_island/compare/v2.254.0...v2.254.1) (2026-12-24)
 
 ### Corrections
