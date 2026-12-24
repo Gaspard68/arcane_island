@@ -134,7 +134,7 @@ class CommandesAdminTest extends TestCase
         $this->guest()->getJson('/api/monde/foret/choses')->assertJsonCount(1, 'things')->assertJsonPath('things.0.id', $id2);
         $this->as('Gaspard')->postJson('/api/admin/choses/'.$id2.'/enlever')->assertOk();
         $this->as('Gaspard')->postJson('/api/admin/choses/'.$id2.'/enlever')->assertNotFound();
-        DB::table('world_things')->insert(array_fill(0, 80, ['world' => 'foret', 'kind' => 'decor', 'x' => 0, 'z' => 0, 'data' => '{}', 'by_pseudo' => 'Gaspard']));
+        DB::table('world_things')->insert(array_fill(0, 150, ['world' => 'foret', 'kind' => 'decor', 'x' => 0, 'z' => 0, 'data' => '{}', 'by_pseudo' => 'Gaspard']));
         $this->as('Gaspard')->postJson('/api/admin/choses', $npc)->assertStatus(422);
     }
 

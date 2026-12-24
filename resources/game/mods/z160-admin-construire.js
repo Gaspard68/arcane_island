@@ -88,7 +88,7 @@
   const speakTo = (obj, y, name) => text => { AX.sayBubble(obj, y, text, 6); log(`${name} : ${text}`, '#fff3b0'); };
   const makeDecor = t => {
     const d = t.data, k = DEC[d.type]; if (!k) return null; const g = new THREE.Group(), s = d.size || 1, a0 = animated.length, r = k[1](g, d.color === undefined ? '' : d.color, d); g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; g.scale.setScalar(s); worldGroup.add(g);
-    const an = animated.slice(a0), col = r ? {x: t.x, z: t.z, r: r * s} : null; if (col) colliders.push(col); let it = null;
+    const an = animated.slice(a0), col = r ? {x: t.x, z: t.z, r: (r.r || r) * s} : null; if (r && r.top) col.top = groundAt(t.x, t.z) + r.top * s; if (col) colliders.push(col); let it = null;
     if (d.type === 'banc') { it = {pos: new THREE.Vector3(t.x, 0, t.z), r: 2.4 * Math.max(1, s), label: 'S’asseoir', action: () => sitAt(t.x, t.z, t.rot || 0, 0.3 * s)}; interactables.push(it); }
     return {remove() { worldGroup.remove(g); an.forEach(f => off(animated, f)); if (col) off(colliders, col); if (it) off(interactables, it); }};
   };
@@ -110,11 +110,11 @@
   const makeMon = t => {
     const d = t.data, b = ENEMIES[d.base]; if (!b || !W) return null; const key = 'ax_monstre', s = clamp(d.size || 1, 0.3, 6), def = Object.assign({}, b, {baseDef: b.baseDef || b, name: d.name || b.name, size: b.size * s, h: (b.h || 2) * s, speed: b.speed * (d.speed || 1), boss: false, miniboss: false, ax: 1}, d.color !== undefined && d.color !== null ? {color: d.color} : {}, d.color2 !== undefined && d.color2 !== null ? {accent: d.color2} : {});
     let e; ENEMIES[key] = def; try { spawnEnemy(key, false, Math.random); e = enemies[enemies.length - 1]; } finally { delete ENEMIES[key]; }
-    e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow: null}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); power(e); updateEnemyLabel(e);
+    e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow: null}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); if (d.level) resetEnemy(e); else power(e); updateEnemyLabel(e);
     return {e, remove() { const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); worldGroup.remove(e.g); if (e.label) { off(labels, e.label); e.label.el.remove(); } }};
   };
   function power(e) { const d = e.ax.data; if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
-  const re0 = resetEnemy; resetEnemy = function (e) { re0(e); if (e.ax) power(e); };
+  const re0 = resetEnemy; resetEnemy = function (e) { const L = e.ax && e.ax.data.level, k = L && W.lvl; if (L) W.lvl = [L, L]; try { re0(e); } finally { if (L) { if (k === undefined) delete W.lvl; else W.lvl = k; } } if (e.ax) power(e); };
 
   /* les monstres créés : calmes, fonctions, butin, retour au même endroit */
   HOOK.enemyTick.push(e => { if (!e.ax) return; if (e.ax.data.calm) e.aggro = false; const d = e.ax.data; if (d.when !== 'approche' || !d.fns || !d.fns.length) return; const q = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z), n = q < 5; if (n && !e.axNear && (e.axCd || 0) < performance.now() && !mgOpen && !panelOpen) { e.axCd = performance.now() + 20000; AX.runFns(e.axFn, d); } e.axNear = n; });
@@ -124,7 +124,9 @@
     if (d.item && Math.random() * 100 < d.item.pct) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); toast(`🎁 ${e.def.name} a laissé : ${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`, '#ffd84a'); sfx('item', 0.2); }
     if (d.when === 'mort') setTimeout(() => AX.runFns(e.axFn, d), 700);
   });
-  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { e.axBack = 45; e.respawn = 1e9; } if (e.axBack > 0 && !(e.deathT > 0)) { e.axBack -= dt; if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
+  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { e.axBack = e.ax.data.delay || 45; e.respawn = 1e9; } if (e.axBack > 0 && !(e.deathT > 0)) { e.axBack -= dt; if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
+
+  AX.make = {decor: makeDecor, pnj: makePnj, monstre: makeMon}; AX.DEC = DEC; AX.COLS = COLS; /* z188 en ajoute d'autres */
 
   /* lire et dessiner ce qui est posé sur cette île */
   let sig = null, list = [], loading = false;
@@ -134,7 +136,7 @@
     if (worldGroup !== g || w !== worldId) { sig = null; return; } if (!r || !r.ok) { sig = null; return; }
     if (ON.world !== g) { ON.world = g; ON.ids.clear(); } list = r.data.things; const keep = new Set(list.map(t => t.id));
     ON.ids.forEach((o, id) => { if (!keep.has(id)) { if (o) o.remove(); ON.ids.delete(id); } });
-    for (const t of list) if (!ON.ids.has(t.id)) { let o = null; try { o = t.kind === 'decor' ? makeDecor(t) : t.kind === 'pnj' ? makePnj(t) : makeMon(t); } catch (e) { console.warn('ax chose', e); } ON.ids.set(t.id, o); }
+    for (const t of list) if (!ON.ids.has(t.id)) { let o = null; try { o = AX.make[t.kind] ? AX.make[t.kind](t) : null; } catch (e) { console.warn('ax chose', e); } ON.ids.set(t.id, o); }
     K.refresh('ax_build'); K.refresh('ax_npcs'); K.refresh('ax_mons');
   };
   AX.things = () => list; AX.reload = load;
@@ -146,11 +148,13 @@
     const v = AX.v, [fx, fz] = spawnFront(4), at = v.id ? {x: v.px, z: v.pz} : {x: fx, z: fz}, rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
     const body = {world: worldId, kind, x: +(+at.x).toFixed(2), z: +(+at.z).toFixed(2), rot: +rot.toFixed(2), data}; const d = await post('/choses' + (v.id ? '/' + v.id : ''), body); if (!d) return false;
     if (!v.id) AX.did(label, async () => { const r = await post(`/choses/${d.id}/enlever`, {}); AX.poll(); return r; });
-    K.ok(v.id ? '✅ Changé pour tout le monde' : `${label} : tout le monde le voit`); await AX.poll(); sfx('item', 0.3); return true;
+    AX.last = {kind, data}; K.ok(v.id ? '✅ Changé pour tout le monde' : `${label} : tout le monde le voit`); await AX.poll(); sfx('item', 0.3); return true;
   };
+  AX.put = put; AX.wild = wild;
   const near = kind => list.filter(t => t.kind === kind).map(t => [t, Math.hypot(t.x - player.pos.x, t.z - player.pos.z)]).sort((a, b) => a[1] - b[1]);
   const mineHtml = (kind, nameOf) => { const L = near(kind); return `<div class="item"><b>Déjà sur cette île : ${L.length}</b>${L.slice(0, 20).map(([t, d]) => row(`<small style="flex:1;min-width:120px">${esc(nameOf(t.data))} · à ${Math.round(d)} pas · ${esc(t.by)}</small>` + (kind === 'decor' ? '' : btn('ax_edit', '✏️ Modifier', ` data-k="${t.id}"`, 'alt')) + btn('ax_del', '🗑️ Enlever', ` data-k="${t.id}"`, 'red'))).join('') || '<small>Rien pour l’instant.</small>'}</div>`; };
   ACTS.ax_del = async b => { const t = list.find(x => x.id === +b.dataset.k); if (!t) return; if (await post(`/choses/${t.id}/enlever`, {})) { AX.did('Enlevé : ' + (t.data.name || (DEC[t.data.type] || [''])[0] || 'chose'), async () => { const r = await post('/choses', {world: worldId, kind: t.kind, x: t.x, z: t.z, rot: t.rot, data: t.data}); AX.poll(); return r; }); await AX.poll(); if (panelOpen) renderPanel(); } };
+  AX.near = near; AX.mineHtml = mineHtml; AX.loots = () => loots();
   const SIZE = [[0.5, 'Petit'], ['1', 'Normal'], [1.5, 'Grand'], [2.5, 'Très grand'], ['4', 'Géant']];
 
   PANELS.ax_build = {title: () => '🌳 Poser des décors', html: () => `<div class="item">${row(AX.sel('type', 'Quoi ?', Object.entries(DEC).map(([k, d]) => [k, d[0]]), 'arbre', true) + AX.sel('size', 'Taille', SIZE, '1') + AX.sel('color', 'Couleur', COLS))}${AX.v.type === 'panneau' ? row(AX.in('text', 'Le texte du panneau', 'maxlength="120"')) : ''}${row(btn('ax_put', '✅ Poser devant moi', '', 'green'))}<small>Il se tourne vers toi. Tous les joueurs le voient, et il reste jusqu’à ce qu’un admin l’enlève.</small></div>` + mineHtml('decor', d => (DEC[d.type] || ['?'])[0] + (d.text ? ` « ${d.text} »` : ''))};

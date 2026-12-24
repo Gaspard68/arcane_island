@@ -9,11 +9,18 @@ use App\Support\ServerSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 /** L'état du serveur lu par tous les jeux, les réglages des admins, et les choses qu'ils posent dans les mondes. */
 class ServerController extends Controller
 {
-    public const MAX_PER_WORLD = 80;
+    public const MAX_PER_WORLD = 150;
+
+    public const MAX_PER_ISLAND = 400; // sur une île créée par un admin
+
+    public const THINGS = ['decor', 'pnj', 'monstre', 'spawner', 'arbre', 'rocher', 'minerai', 'coffre', 'portail'];
+
+    public const MAX_BATCH = 100;
 
     /** Ce qu'un personnage ou un monstre créé par un admin peut faire (le jeu les applique). */
     public const FUNCTIONS = ['parler', 'jeu', 'geler', 'soigner', 'blesser', 'cadeau', 'voyage', 'effet', 'vitesse', 'suivre', 'pousser'];
@@ -33,6 +40,7 @@ class ServerController extends Controller
             'bonus' => (object) $s['bonus'],
             'rules' => (object) $s['rules'],
             'gone' => array_column($s['gone'], 'id'),
+            'islands' => DB::table('admin_islands')->selectRaw('COUNT(*) as n, SUM(public) as p, MAX(updated_at) as t')->get()->map(fn ($i) => $i->n.'-'.$i->p.'-'.$i->t)->first(),
             'things' => $last->n.'-'.$last->id, // change quand une chose est posée ou enlevée
             'shows' => LiveShowController::visible($me),
             'mod' => (bool) $me?->isMod(),
@@ -106,21 +114,22 @@ class ServerController extends Controller
 
     /* ------------------------------------------------------------ choses posées dans les mondes */
 
-    public function things(string $world): JsonResponse
+    public function things(Request $request, string $world): JsonResponse
     {
-        return response()->json(['things' => DB::table('world_things')->where('world', $world)->orderBy('id')->get()->map(fn ($t) => [
+        $hidden = AdminIslandController::secret($world) && ! $request->user('sanctum')?->isAdmin();
+
+        return response()->json(['things' => $hidden ? [] : DB::table('world_things')->where('world', $world)->orderBy('id')->get()->map(fn ($t) => [
             'id' => (int) $t->id, 'kind' => $t->kind, 'x' => (float) $t->x, 'z' => (float) $t->z, 'rot' => (float) $t->rot, 'data' => json_decode($t->data, true), 'by' => $t->by_pseudo,
         ])])->header('Cache-Control', 'no-store');
     }
 
-    /** Poser une chose, ou changer celle qui a ce numéro. */
-    public function put(Request $request, ?int $id = null): JsonResponse
+    /** Ce qu'on peut poser, et ce qu'on peut régler dessus. */
+    private static function thingRules(): array
     {
-        $me = self::admin($request);
-        $d = $request->validate([
-            'world' => self::WORLD, 'kind' => ['required', 'in:decor,pnj,monstre'],
+        return [
+            'kind' => ['required', 'in:'.implode(',', self::THINGS)],
             'x' => ['required', 'numeric', 'between:-2000,2000'], 'z' => ['required', 'numeric', 'between:-2000,2000'], 'rot' => ['nullable', 'numeric', 'between:-10,10'],
-            'data' => ['required', 'array:type,name,size,text,look,lines,fns,when,base,color,color2,hp,dmg,speed,calm,gold,item'],
+            'data' => ['required', 'array:type,name,size,text,look,lines,fns,when,base,color,color2,hp,dmg,speed,calm,gold,item,count,radius,delay,level,wood,ore,to,every'],
             'data.type' => ['required_if:kind,decor', 'string', 'max:20', 'regex:/^[a-z0-9_]+$/'],
             'data.name' => ['nullable', 'string', 'max:30'], 'data.text' => ['nullable', 'string', 'max:120'],
             'data.size' => ['nullable', 'numeric', 'between:0.3,6'],
@@ -129,28 +138,79 @@ class ServerController extends Controller
             'data.fns' => ['nullable', 'array', 'max:6'], 'data.fns.*' => ['array:k,v'],
             'data.fns.*.k' => ['required', 'in:'.implode(',', self::FUNCTIONS)], 'data.fns.*.v' => ['nullable', 'string', 'max:60', 'regex:/^[\pL\pN_\/ :.-]*$/u'],
             'data.when' => ['nullable', 'in:parler,toucher,approche,mort'],
-            'data.base' => ['required_if:kind,monstre', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'data.base' => ['required_if:kind,monstre,spawner', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
             'data.color' => ['nullable', 'integer', 'between:0,16777215'], 'data.color2' => ['nullable', 'integer', 'between:0,16777215'],
             'data.hp' => ['nullable', 'integer', 'between:1,1000000000'], 'data.dmg' => ['nullable', 'integer', 'between:0,1000000'],
             'data.speed' => ['nullable', 'numeric', 'between:0,4'], 'data.calm' => ['nullable', 'boolean'],
             'data.gold' => ['nullable', 'integer', 'between:0,10000000'],
             'data.item' => ['nullable', 'array:kind,key,qty,pct'], 'data.item.kind' => ['required_with:data.item', 'in:ore,res,potion,mpotion,weapon,egg'],
             'data.item.key' => ['required_with:data.item', 'regex:/^[a-z0-9_]{1,40}$/'], 'data.item.qty' => ['required_with:data.item', 'integer', 'between:1,20'], 'data.item.pct' => ['required_with:data.item', 'integer', 'between:1,100'],
-        ]);
+            // un point d'apparition : combien de monstres, à quelle distance, de quel niveau, et leur retour (en secondes)
+            'data.count' => ['required_if:kind,spawner', 'integer', 'between:1,12'], 'data.radius' => ['nullable', 'numeric', 'between:1,30'],
+            'data.delay' => ['nullable', 'integer', 'between:3,3600'], 'data.level' => ['nullable', 'integer', 'between:1,100000'],
+            'data.wood' => ['nullable', 'string', 'max:30', 'regex:/^[a-z0-9_]+$/'],
+            'data.ore' => ['required_if:kind,minerai', 'string', 'max:30', 'regex:/^[a-z0-9_]+$/'],
+            'data.to' => ['required_if:kind,portail', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'data.every' => ['nullable', 'in:jour,heure,une'],
+        ];
+    }
+
+    private static function room(string $world, int $more): void
+    {
+        $max = str_starts_with($world, AdminIslandController::PREFIX) ? self::MAX_PER_ISLAND : self::MAX_PER_WORLD;
+        abort_if(DB::table('world_things')->where('world', $world)->count() + $more > $max, 422, 'Il y a trop de choses posées sur cette île ('.$max.' au plus) : enlèves-en avant.');
+    }
+
+    private static function row(string $world, array $d, string $by): array
+    {
         foreach (['name', 'text'] as $k) {
             $d['data'][$k] = trim((string) ($d['data'][$k] ?? ''));
         }
-        $row = ['world' => $d['world'], 'kind' => $d['kind'], 'x' => $d['x'], 'z' => $d['z'], 'rot' => $d['rot'] ?? 0, 'data' => json_encode($d['data'], JSON_UNESCAPED_UNICODE), 'updated_at' => now()];
+
+        return ['world' => $world, 'kind' => $d['kind'], 'x' => $d['x'], 'z' => $d['z'], 'rot' => $d['rot'] ?? 0, 'data' => json_encode($d['data'], JSON_UNESCAPED_UNICODE), 'by_pseudo' => $by, 'created_at' => now(), 'updated_at' => now()];
+    }
+
+    /** Poser une chose, ou changer celle qui a ce numéro. */
+    public function put(Request $request, ?int $id = null): JsonResponse
+    {
+        $me = self::admin($request);
+        $d = $request->validate(['world' => self::WORLD] + self::thingRules());
         if ($id !== null) { // un nouveau numéro : tous les jeux voient que quelque chose a changé
             abort_unless(DB::table('world_things')->where('id', $id)->delete(), 404, 'Cette chose a déjà été enlevée.');
-        } elseif (DB::table('world_things')->where('world', $d['world'])->count() >= self::MAX_PER_WORLD) {
-            return response()->json(['message' => 'Il y a déjà '.self::MAX_PER_WORLD.' choses posées sur cette île : enlèves-en avant.'], 422);
+        } else {
+            self::room($d['world'], 1);
         }
-        $new = DB::table('world_things')->insertGetId($row + ['by_pseudo' => $me->pseudo, 'created_at' => now()]);
-        AdminLog::add($me, 'poser_'.$d['kind'], $d['data']['name'] ?: ($d['data']['type'] ?? $d['data']['base'] ?? null), ['monde' => $d['world']]);
+        $new = DB::table('world_things')->insertGetId(self::row($d['world'], $d, $me->pseudo));
+        AdminLog::add($me, 'poser_'.$d['kind'], ($d['data']['name'] ?? '') ?: ($d['data']['type'] ?? $d['data']['base'] ?? null), ['monde' => $d['world']]);
         ServerSettings::tell();
 
         return response()->json(['id' => $new], 201);
+    }
+
+    /** Coller une construction : plusieurs choses d'un coup. */
+    public function paste(Request $request): JsonResponse
+    {
+        $me = self::admin($request);
+        $d = $request->validate(['world' => self::WORLD, 'things' => ['required', 'array', 'min:1', 'max:'.self::MAX_BATCH], 'things.*' => ['array:kind,x,z,rot,data']]);
+        $rows = array_map(fn ($t) => self::row($d['world'], Validator::make($t, self::thingRules())->validate(), $me->pseudo), array_values($request->input('things')));
+        self::room($d['world'], count($rows));
+        $ids = DB::transaction(fn () => array_map(fn ($r) => DB::table('world_things')->insertGetId($r), $rows));
+        AdminLog::add($me, 'coller', count($rows).' choses', ['monde' => $d['world']]);
+        ServerSettings::tell();
+
+        return response()->json(['ids' => $ids], 201);
+    }
+
+    /** Enlever plusieurs choses d'un coup. */
+    public function dropMany(Request $request): JsonResponse
+    {
+        $me = self::admin($request);
+        $d = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_PER_ISLAND], 'ids.*' => ['integer']]);
+        $n = DB::table('world_things')->whereIn('id', $d['ids'])->delete();
+        AdminLog::add($me, 'enlever_lot', $n.' choses');
+        ServerSettings::tell();
+
+        return response()->json(['removed' => $n]);
     }
 
     public function drop(Request $request, int $id): JsonResponse

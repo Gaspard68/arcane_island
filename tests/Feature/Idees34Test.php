@@ -257,4 +257,60 @@ class Idees34Test extends TestCase
         $this->as('Alice')->postJson("/api/idees/$id/effacer")->assertOk()->assertJsonCount(2, 'list');
         $this->as('Chef')->postJson("/api/admin/idees/$id", ['status' => 'faite'])->assertNotFound();
     }
+
+    public function test_ile_brouillon(): void
+    {
+        $this->players('Alice', 'Chef');
+        DB::table('users')->where('pseudo', 'Chef')->update(['is_admin' => true]);
+        $isle = ['name' => ' Bora ', 'universe' => 'Univers du Miel', 'data' => ['kind' => 'normal', 'ground' => 1, 'sand' => 2, 'sea' => 3, 'sky' => 4, 'size' => 40, 'lmin' => 5, 'lmax' => 9, 'deco' => 'foret', 'relief' => true, 'music' => 'pirate']];
+        $this->as('Alice')->postJson('/api/admin/iles', $isle)->assertForbidden();
+        $this->as('Chef')->postJson('/api/admin/iles', array_replace_recursive($isle, ['data' => ['lmax' => 2]]))->assertStatus(422);
+        $id = $this->as('Chef')->postJson('/api/admin/iles', $isle)->assertOk()->assertJsonPath('list.0.name', 'Bora')->assertJsonPath('list.0.public', false)->json('id');
+        $w = "ile_a$id";
+        $spawner = ['world' => $w, 'kind' => 'spawner', 'x' => 1, 'z' => 2, 'data' => ['base' => 'loup', 'count' => 4, 'radius' => 6, 'delay' => 20, 'level' => 30]];
+        $this->as('Chef')->postJson('/api/admin/choses', $spawner)->assertCreated();
+        $this->as('Chef')->postJson('/api/admin/choses', ['kind' => 'minerai'] + $spawner)->assertStatus(422); // quel minerai ?
+        // en secret : seul un admin voit l'île et ce qu'il y a dessus
+        $this->as('Alice')->getJson('/api/iles')->assertOk()->assertJsonCount(0, 'list');
+        $this->as('Alice')->getJson("/api/monde/$w/choses")->assertOk()->assertJsonCount(0, 'things');
+        $this->as('Chef')->getJson("/api/monde/$w/choses")->assertJsonCount(1, 'things')->assertJsonPath('things.0.data.level', 30);
+        $sig = $this->as('Alice')->getJson('/api/serveur')->json('islands');
+        $this->as('Alice')->postJson("/api/admin/iles/$id/publier", ['public' => true])->assertForbidden();
+        $this->as('Chef')->postJson("/api/admin/iles/$id/publier", ['public' => true])->assertOk()->assertJsonPath('list.0.public', true);
+        $this->assertNotSame($sig, $this->as('Alice')->getJson('/api/serveur')->json('islands'));
+        $this->as('Alice')->getJson('/api/iles')->assertJsonPath('list.0.world', $w)->assertJsonPath('list.0.universe', 'Univers du Miel');
+        $this->as('Alice')->getJson("/api/monde/$w/choses")->assertJsonCount(1, 'things');
+        $this->as('Chef')->postJson("/api/admin/iles/$id", ['name' => 'Miel'] + $isle)->assertOk()->assertJsonPath('list.0.name', 'Miel');
+        $this->as('Chef')->postJson("/api/admin/iles/$id/publier", ['public' => false])->assertOk()->assertJsonPath('list.0.public', false);
+        $this->as('Alice')->postJson("/api/admin/iles/$id/effacer")->assertForbidden();
+        $this->as('Chef')->postJson("/api/admin/iles/$id/effacer")->assertOk()->assertJsonCount(0, 'list');
+        $this->assertSame(0, DB::table('world_things')->where('world', $w)->count());
+        foreach (['', '/publier', '/effacer'] as $u) {
+            $this->as('Chef')->postJson("/api/admin/iles/$id$u", $isle + ['public' => true])->assertNotFound();
+        }
+        DB::table('admin_islands')->insert(array_fill(0, 30, ['name' => 'x', 'universe' => 'x', 'data' => '{}', 'by_pseudo' => 'Chef']));
+        $this->as('Chef')->postJson('/api/admin/iles', $isle)->assertStatus(422);
+    }
+
+    public function test_copier_une_construction(): void
+    {
+        $this->players('Alice', 'Chef');
+        DB::table('users')->where('pseudo', 'Chef')->update(['is_admin' => true]);
+        $things = [
+            ['kind' => 'decor', 'x' => 1, 'z' => 1, 'rot' => 0, 'data' => ['type' => 'banc', 'size' => 1]],
+            ['kind' => 'pnj', 'x' => 2, 'z' => 1, 'rot' => 1, 'data' => ['name' => 'Zoé', 'lines' => ['Salut'], 'fns' => [['k' => 'parler']]]],
+            ['kind' => 'arbre', 'x' => 3, 'z' => 1, 'rot' => 1, 'data' => ['type' => 'pin', 'wood' => 'bois_givre']],
+        ];
+        $this->as('Alice')->postJson('/api/admin/choses/lot', ['world' => 'foret', 'things' => $things])->assertForbidden();
+        $ids = $this->as('Chef')->postJson('/api/admin/choses/lot', ['world' => 'foret', 'things' => $things])->assertCreated()->assertJsonCount(3, 'ids')->json('ids');
+        $this->as('Alice')->getJson('/api/monde/foret/choses')->assertJsonPath('things.1.data.fns.0.k', 'parler')->assertJsonPath('things.2.data.wood', 'bois_givre');
+        $bad = $things;
+        $bad[2]['data']['wood'] = '<b>';
+        $this->as('Chef')->postJson('/api/admin/choses/lot', ['world' => 'foret', 'things' => $bad])->assertStatus(422);
+        $this->assertSame(3, DB::table('world_things')->count());
+        $this->as('Alice')->postJson('/api/admin/choses/enlever', ['ids' => $ids])->assertForbidden();
+        $this->as('Chef')->postJson('/api/admin/choses/enlever', ['ids' => $ids])->assertOk()->assertJsonPath('removed', 3);
+        DB::table('world_things')->insert(array_fill(0, 148, ['world' => 'foret', 'kind' => 'decor', 'x' => 0, 'z' => 0, 'data' => '{}', 'by_pseudo' => 'Chef']));
+        $this->as('Chef')->postJson('/api/admin/choses/lot', ['world' => 'foret', 'things' => $things])->assertStatus(422);
+    }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminIslandController;
 use App\Http\Controllers\AdminPlusController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuctionController;
@@ -77,6 +78,7 @@ Route::get('/compte-supprime/{pseudo}', [AdminPlusController::class, 'deletedChe
 
 // Décembre 2026 : l'état du serveur (maintenance, bonus, îles fermées, animations en direct) et ce que les admins ont posé dans les mondes
 Route::get('/serveur', [ServerController::class, 'show'])->middleware('throttle:serveur');
+Route::get('/iles', [AdminIslandController::class, 'index'])->middleware('throttle:serveur');
 Route::get('/monde/{world}/choses', [ServerController::class, 'things'])->where('world', '[a-z0-9_]+')->middleware('throttle:serveur');
 Route::post('/pardon', [HelpdeskController::class, 'appeal'])->middleware('throttle:auth'); // un joueur banni demande pardon
 
@@ -436,6 +438,11 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/serveur/regles', [ServerController::class, 'rules']);
         Route::post('/choses/{id?}', [ServerController::class, 'put'])->whereNumber('id');
         Route::post('/choses/{id}/enlever', [ServerController::class, 'drop'])->whereNumber('id');
+        Route::post('/choses/lot', [ServerController::class, 'paste']);
+        Route::post('/choses/enlever', [ServerController::class, 'dropMany']);
+        Route::post('/iles/{id?}', [AdminIslandController::class, 'store'])->whereNumber('id');
+        Route::post('/iles/{id}/publier', [AdminIslandController::class, 'publish'])->whereNumber('id');
+        Route::post('/iles/{id}/effacer', [AdminIslandController::class, 'destroy'])->whereNumber('id');
         Route::get('/tchat', [ServerController::class, 'messages']);
         Route::post('/tchat/effacer/{id?}', [ServerController::class, 'erase'])->whereNumber('id');
         Route::post('/rassembler', [ServerController::class, 'gather']);
