@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAssistantController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminIslandController;
 use App\Http\Controllers\AdminPlusController;
@@ -318,6 +319,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/admin/user/{pseudo}/notification', [AdminPlusController::class, 'notify']); // 2.221 : notification personnalisée
         Route::post('/admin/user/{pseudo}/pseudo', [AdminPlusController::class, 'rename']); // 2.222 : changer son pseudo sans son mot de passe
         Route::get('/admin/suspects', [AdminPlusController::class, 'suspects']);
+        Route::post('/admin/assistant', [AdminAssistantController::class, 'ask']); // trouver des comptes en écrivant ce qu'on cherche
         Route::get('/admin/objets', [AdminPlusController::class, 'items']);
         Route::get('/admin/evenements', [AdminPlusController::class, 'adminEvents']);
         Route::post('/admin/evenements', [AdminPlusController::class, 'storeEvent']);

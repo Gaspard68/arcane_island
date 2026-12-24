@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\Gains;
 use App\Support\Pseudos;
 use App\Support\Realtime;
 use App\Support\SaveRead;
@@ -265,38 +266,11 @@ class AdminPlusController extends Controller
     public function suspects(Request $request): JsonResponse
     {
         $this->admin($request);
-        $since = now()->subDay();
-        $rows = DB::table('save_snapshots')->where('created_at', '>=', $since)->orderBy('id')->get(['user_id', 'level', 'gold', 'created_at']);
-        $by = [];
-        foreach ($rows as $r) {
-            $by[$r->user_id][] = $r;
-        }
-        $list = [];
-        foreach ($by as $uid => $snaps) {
-            $a = $snaps[0];
-            $b = $snaps[count($snaps) - 1];
-            $hours = Carbon::parse($a->created_at)->diffInSeconds(Carbon::parse($b->created_at)) / 3600;
-            if ($hours < 0.9) {
-                continue;
-            }
-            $list[] = ['user_id' => (int) $uid, 'hours' => round($hours, 1), 'gold' => max(0, $b->gold - $a->gold), 'levels' => max(0, $b->level - $a->level),
-                'gold_h' => round(max(0, $b->gold - $a->gold) / $hours), 'levels_h' => round(max(0, $b->level - $a->level) / $hours, 2), 'level' => (int) $b->level];
-        }
-        $median = function (array $v): float {
-            sort($v);
-            $n = count($v);
-
-            return $n ? (float) $v[intdiv($n, 2)] : 0.0;
-        };
-        $mg = max(1.0, $median(array_column($list, 'gold_h')));
-        $ml = max(0.05, $median(array_column($list, 'levels_h')));
+        [$list, $mg, $ml] = Gains::lastDay();
         $names = User::whereIn('id', array_column($list, 'user_id'))->get(['id', 'pseudo', 'is_admin', 'is_king'])->keyBy('id');
         foreach ($list as &$p) {
             $p['pseudo'] = $names[$p['user_id']]->pseudo ?? '?';
             $p['admin'] = isset($names[$p['user_id']]) && $names[$p['user_id']]->isAdmin();
-            $p['x_gold'] = round($p['gold_h'] / $mg, 1);
-            $p['x_levels'] = round($p['levels_h'] / $ml, 1);
-            $p['suspect'] = ($p['x_gold'] >= 10 && $p['gold_h'] >= 100_000) || ($p['x_levels'] >= 10 && $p['levels_h'] >= 2);
         }
         unset($p);
         usort($list, fn ($x, $y) => [$y['suspect'], max($y['x_gold'], $y['x_levels'])] <=> [$x['suspect'], max($x['x_gold'], $x['x_levels'])]);

@@ -836,7 +836,7 @@
   }
   let lastSig = '';
   const sig = () => JSON.stringify(inVil() ? [V().emblem, V().color, V().want, (V().stalls || []).length, V().members.map(m => [m.id, m.slot, m.pseudo === account ? 0 : m.house])] : null);
-  function rebuildIfChanged() { const s = sig(); if (s === lastSig) return; lastSig = s; const p = player.pos.clone(), r = player.rot; travel('base', 'portal', '', () => { player.pos.copy(p); player.rot = r; }, 'portal'); }
+  function rebuildIfChanged() { const s = sig(); if (s === lastSig || panelOpen || mgOpen || document.querySelector('.k2ov')) return; /* pas pendant qu'une fenêtre est ouverte : reconstruire la fermerait (on réessaie au passage suivant) */ lastSig = s; const p = player.pos.clone(), r = player.rot; travel('base', 'portal', '', () => { player.pos.copy(p); player.rot = r; }, 'portal'); }
   HOOK.world.push(id => {
     if (id === 'base') lastSig = VIL.on && !guestVisit() ? sig() : 'null'; else if (!(WORLDS[id] && WORLDS[id].interior === 'chez_moi')) VIL.ret = null;
     setTimeout(sessionCheck, 500);
