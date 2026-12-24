@@ -74,6 +74,19 @@
     wrap.querySelector('#mj2Again').onclick = () => startGame(C);
     CUR = C; sfx('open', 0.1); startGame(C);
   }
+  /* fond peint : ciel, collines et mer, une couleur par jeu */
+  function backdrop(x, w, h, id, t) {
+    const hue = Array.from(id).reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `hsl(${hue},55%,38%)`); g.addColorStop(1, `hsl(${(hue + 40) % 360},75%,74%)`); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,244,205,.9)'; x.beginPath(); x.arc(w * 0.76, h * 0.3, h * 0.1, 0, 7); x.fill();
+    for (let k = 0; k < 3; k++) { x.fillStyle = `hsl(${(hue + 20 * k) % 360},45%,${46 - k * 10}%)`; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 24; i++) x.lineTo(i / 24 * w, h * (0.62 + k * 0.12) - Math.sin(i * 0.5 + k * 2 + (t || 0) * 0.15 * (k + 1)) * h * 0.06); x.lineTo(w, h); x.fill(); }
+  }
+  /* écran de fin : le résultat en grand, le record, rejouer ou quitter */
+  function endCard(C, detail, res) {
+    const el = document.createElement('div'); el.className = 'mj2fin'; el.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.55);padding:12px;box-sizing:border-box;z-index:2';
+    el.innerHTML = `<div class="card" style="padding:18px;max-width:min(400px,100%);text-align:center;display:grid;gap:10px;box-sizing:border-box"><h2 style="margin:0;font-size:24px">${detail}</h2><div>${res}</div><div class="row" style="gap:8px;justify-content:center"><button class="btn green" data-k="re">Rejouer</button><button class="btn alt" data-k="no">Fermer</button></div></div>`;
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 're') startGame(C); else closeGame(); });
+    C.wrap.appendChild(el); if (window.nxFete) nxFete();
+  }
   function stopA(A) { if (!A) return; A.dead = true; A.timers.forEach(t => clearTimeout(t)); A.timers = []; if (A.stop) try { A.stop(); } catch (e) { /* rien */ } }
   function closeGame() {
     const C = CUR; if (!C) return; CUR = null;
@@ -89,14 +102,21 @@
     A.info = h => { C.info.innerHTML = h; };
     A.buttons = h => { C.btns.innerHTML = h; };
     A.later = (ms, fn) => { const t = setTimeout(() => { if (!A.dead) fn(); }, ms); A.timers.push(t); };
-    A.end = (score, detail) => { if (A.done) return; A.done = true; A.doneAt = performance.now(); A.info(`<b>${detail}</b><br>${finish(C.id, score)}<br><small>Rejouer : bouton « Rejouer » ou Entrée.</small>`); };
+    A.end = (score, detail) => { if (A.done) return; A.done = true; A.doneAt = performance.now(); const res = finish(C.id, score); A.info(`<b>${detail}</b><br><small>Rejouer : bouton « Rejouer » ou Entrée.</small>`); endCard(C, detail, res); };
     A.endFree = detail => { if (A.done) return; A.done = true; A.doneAt = performance.now(); A.info(`<b>${detail}</b><br><small>Partie à deux : pas de récompense.</small>`); };
-    C.A = A; A.buttons('');
-    g.run(A);
-    let last = performance.now();
+    C.A = A; A.buttons(''); A.wait = 2.4; C.wrap.querySelectorAll('.mj2fin').forEach(e => e.remove());
+    let last = performance.now(), said = 4;
     const loop = now => {
       if (C.A !== A || A.dead) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; A.t += dt;
+      if (A.wait > 0) { /* compte à rebours sur un fond peint, puis le jeu commence */
+        A.wait -= dt; const n = Math.max(1, Math.ceil(A.wait / 0.8)); if (n !== said) { said = n; sfx('mgstart', 0.08); }
+        backdrop(A.x, A.W, A.H, C.id, A.t); const u = 1 - (A.wait / 0.8) % 1, r = Math.min(A.W, A.H) * 0.2 * (1.25 - 0.25 * u);
+        A.x.fillStyle = '#1d2340'; A.x.beginPath(); A.x.arc(A.W / 2, A.H / 2, r + 6, 0, 7); A.x.fill(); A.x.fillStyle = '#ffc933'; A.x.beginPath(); A.x.arc(A.W / 2, A.H / 2, r, 0, 7); A.x.fill();
+        txt(A.x, String(n), A.W / 2, A.H / 2 + 4, Math.round(r * 1.3), '#1d2340');
+        if (A.wait <= 0) { A.t = 0; try { g.run(A); } catch (e) { console.warn(e); } }
+        C.raf = requestAnimationFrame(loop); return;
+      }
       try { if (A.tick && !A.done) A.tick(dt); if (A.draw) A.draw(); } catch (e) { console.warn(e); }
       C.raf = requestAnimationFrame(loop);
     };

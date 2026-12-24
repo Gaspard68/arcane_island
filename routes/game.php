@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\GamePage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Le jeu Arcane Island tient dans un seul fichier HTML (resources/game/index.html).
@@ -7,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 // le jeu n'a besoin ni de session, ni de cookies, ni de base de données,
 // car les sauvegardes restent dans le navigateur de chaque joueur.
 Route::get('/', function () {
-    return response()->file(resource_path('game/index.html'), [
+    return response()->file(GamePage::path(), [
         'Content-Type' => 'text/html; charset=UTF-8',
         'Cache-Control' => 'no-cache',
         // le jeu ne peut être mis dans un cadre que par lui-même (écran partagé /duo), pas par un autre site
@@ -17,6 +19,19 @@ Route::get('/', function () {
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
     ]);
 });
+
+// Les gros scripts du jeu, rangés à part : leur nom change quand leur contenu change, le navigateur peut donc les garder un an
+Route::get('/jeu/{hash}.js', function (Request $request, string $hash) {
+    $gz = GamePage::file($hash) ?? abort(404);
+    $zip = str_contains((string) $request->header('Accept-Encoding'), 'gzip');
+
+    return response($zip ? $gz : gzdecode($gz), 200, [
+        'Content-Type' => 'application/javascript; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=31536000, immutable',
+        'Vary' => 'Accept-Encoding',
+        'X-Content-Type-Options' => 'nosniff',
+    ] + ($zip ? ['Content-Encoding' => 'gzip'] : []));
+})->where('hash', '[0-9a-f]{20}');
 
 // Écran partagé : deux moitiés de jeu côte à côte (deux joueurs, deux comptes, un seul écran)
 Route::get('/duo', function () {

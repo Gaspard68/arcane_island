@@ -11,6 +11,11 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+/* garde la page et enlève les fichiers /jeu/… dont elle ne se sert plus */
+const keepPage = async res => {
+  const c = await caches.open(CACHE), html = await res.clone().text(); await c.put('/', res);
+  for (const k of await c.keys()) { const p = new URL(k.url).pathname; if (p.startsWith('/jeu/') && !html.includes(p)) await c.delete(k); }
+};
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -19,8 +24,13 @@ self.addEventListener('fetch', e => {
   if (same && (url.pathname.startsWith('/api') || url.pathname === '/version' || url.pathname === '/sw.js')) return;
   if (req.mode === 'navigate') {
     /* seule la page du jeu (/) est gardée pour jouer sans réseau : pas l'écran partagé (/duo), qui s'afficherait sinon à la place du jeu */
-    e.respondWith(fetch(req).then(res => { if (res.ok && url.pathname === '/') { const copy = res.clone(); caches.open(CACHE).then(c => c.put('/', copy)); } return res; })
+    e.respondWith(fetch(req).then(res => { if (res.ok && url.pathname === '/') { keepPage(res.clone()); } return res; })
       .catch(() => caches.match('/').then(r => r || caches.match(req))));
+    return;
+  }
+  /* scripts du jeu : leur nom change avec leur contenu, la copie gardée est toujours la bonne */
+  if (same && url.pathname.startsWith('/jeu/')) {
+    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
   const keep = same ? /^\/(lang|models|sfx|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest' : /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.(googleapis|gstatic)\.com/.test(url.hostname);

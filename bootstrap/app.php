@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\GameLocale;
 use App\Http\Middleware\RejectBanned;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     // WebSocket (Reverb) : le jeu s'authentifie sur /api/broadcasting/auth avec son jeton de compte
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum', 'not.banned']])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(prepend: [GameLocale::class]);
         // joueur banni : refusé partout, même avec une connexion encore ouverte
         $middleware->alias(['not.banned' => RejectBanned::class]);
     })
