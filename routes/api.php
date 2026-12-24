@@ -12,6 +12,7 @@ use App\Http\Controllers\BirthdayController;
 use App\Http\Controllers\BoardGameController;
 use App\Http\Controllers\ChatFilterController;
 use App\Http\Controllers\ClassifiedController;
+use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\CreationController;
 use App\Http\Controllers\DuelController;
@@ -82,6 +83,7 @@ Route::get('/serveur', [ServerController::class, 'show'])->middleware('throttle:
 Route::get('/iles', [AdminIslandController::class, 'index'])->middleware('throttle:serveur');
 Route::get('/monde/{world}/choses', [ServerController::class, 'things'])->where('world', '[a-z0-9_]+')->middleware('throttle:serveur');
 Route::post('/pardon', [HelpdeskController::class, 'appeal'])->middleware('throttle:auth'); // un joueur banni demande pardon
+Route::post('/erreurs', [ClientErrorController::class, 'store'])->middleware('throttle:erreurs'); // 2.261 : une erreur du jeu chez un joueur (invités compris)
 
 // Météo choisie par un admin pour sa session (les invités et les autres sessions ont la météo commune)
 Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle:weather');
@@ -352,6 +354,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/coffre/{pseudo}/take', [SocialPlusController::class, 'takeChest']);
     });
     Route::get('/admin/reports', [SocialPlusController::class, 'reports'])->middleware('throttle:admin');
+    Route::get('/admin/erreurs', [ClientErrorController::class, 'index'])->middleware('throttle:admin'); // 2.261 : les rois
+    Route::post('/admin/erreurs/effacer', [ClientErrorController::class, 'clear'])->middleware('throttle:admin');
     Route::post('/admin/reports/{id}/close', [SocialPlusController::class, 'closeReport'])->whereNumber('id')->middleware('throttle:admin');
 
     // Décembre 2026 : codes cadeaux, créations des joueurs, mur de graffitis, jeux à deux, montures à louer, cartes postales

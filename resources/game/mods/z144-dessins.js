@@ -40,7 +40,7 @@
 
   /* ================= Mur de graffitis : 12 × 6 dessins de 12 × 12 points, un par joueur et par mois ================= */
   const COLS = 12, ROWS = 6, WL = {d: null, at: 0, cv: null, admin: false};
-  const drawWall = (g, d, s) => { g.fillStyle = '#d8d2c4'; g.fillRect(0, 0, COLS * 12 * s, ROWS * 12 * s); (d ? d.tiles : []).forEach(t => K.draw(g, t.pixels, 12, (t.slot % COLS) * 12 * s, Math.floor(t.slot / COLS) * 12 * s, s)); g.strokeStyle = 'rgba(60,50,40,.35)'; for (let x = 0; x <= COLS; x++) g.strokeRect(x * 12 * s, 0, 0, ROWS * 12 * s); for (let y = 0; y <= ROWS; y++) g.strokeRect(0, y * 12 * s, COLS * 12 * s, 0); };
+  const drawWall = (g, d, s) => { g.fillStyle = '#d8d2c4'; g.fillRect(0, 0, COLS * 12 * s, ROWS * 12 * s); ((d && d.tiles) || []).forEach(t => K.draw(g, t.pixels, 12, (t.slot % COLS) * 12 * s, Math.floor(t.slot / COLS) * 12 * s, s)); g.strokeStyle = 'rgba(60,50,40,.35)'; for (let x = 0; x <= COLS; x++) g.strokeRect(x * 12 * s, 0, 0, ROWS * 12 * s); for (let y = 0; y <= ROWS; y++) g.strokeRect(0, y * 12 * s, COLS * 12 * s, 0); };
   const paintWall = () => { if (WL.cv && WL.d && WL.d.month === WL.d.now) { drawWall(WL.cv.g, WL.d, 6); WL.cv.tex.needsUpdate = true; } };
   const loadWall = async m => { let r; try { r = await api('GET', '/wall' + (m ? '?month=' + m : '')); } catch (e) { return; } if (r.ok) { WL.d = r.data; WL.at = performance.now(); paintWall(); K.refresh('k2_mur'); } };
   const monthTxt = m => new Date(Date.UTC(Math.floor(m / 100), m % 100 - 1, 1)).toLocaleDateString(window.__LANG ? 'en-GB' : 'fr-FR', {month: 'long', year: 'numeric', timeZone: 'UTC'});
@@ -106,7 +106,7 @@
 
   /* ================= Cartes postales ================= */
   const PC = {img: null, list: null, to: '', text: ''}, MX = () => K.data('carte', {show: null, seen: 0});
-  const loadCards = async quiet => { let r; try { r = await api('GET', '/postcards'); } catch (e) { return; } if (!r.ok) return; PC.list = r.data.cards; const top = PC.list[0]; if (top && top.id > MX().seen) { if (!quiet || MX().seen >= 0) toast(`💌 Carte postale de ${top.from} ! (/cartepostale)`, '#ffc933'); MX().seen = top.id; persist(); } K.refresh('k2_cartes'); };
+  const loadCards = async quiet => { let r; try { r = await api('GET', '/postcards'); } catch (e) { return; } if (!r.ok || !r.data || !Array.isArray(r.data.cards)) return; PC.list = r.data.cards; const top = PC.list[0]; if (top && top.id > MX().seen) { if (!quiet || MX().seen >= 0) toast(`💌 Carte postale de ${top.from} ! (/cartepostale)`, '#ffc933'); MX().seen = top.id; persist(); } K.refresh('k2_cartes'); };
   PANELS.k2_cartes = {
     title: () => '💌 Cartes postales',
     html: () => {
