@@ -54,6 +54,9 @@ class GroundMessageController extends Controller
             'text' => ['required', 'string', 'max:'.self::MAX],
         ]);
         $me = $request->user();
+        if ($stop = ChatFilterController::check($me, $data['text'], 'mot')) {
+            return $stop;
+        }
         $text = GuestbookController::clean($data['text']);
         if (mb_strlen($text) < 2) {
             return response()->json(['message' => 'Ton mot est trop court'], 422);

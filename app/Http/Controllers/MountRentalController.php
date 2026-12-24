@@ -44,6 +44,9 @@ class MountRentalController extends Controller
         if ($stop = Perms::deny($me, 'donner')) {
             return $stop;
         }
+        if ($stop = ChatFilterController::check($me, $data['name'], 'mot')) {
+            return $stop;
+        }
         $save = json_decode((string) DB::table('game_saves')->where('user_id', $me->id)->value('data'), true);
         $mount = collect($save['boxes'] ?? [])->flatten(1)->first(fn ($m) => is_array($m) && (string) ($m['uid'] ?? '') === $data['uid']);
         if (! $mount) {

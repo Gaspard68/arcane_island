@@ -112,6 +112,9 @@ class GuildController extends Controller
         if ($this->mine($me)) {
             return response()->json(['message' => 'Tu es déjà dans une guilde : quitte-la d’abord'], 409);
         }
+        if ($stop = ChatFilterController::check($me, $data['name'].' '.$data['tag'], 'mot')) {
+            return $stop;
+        }
         $id = DB::table('guilds')->insertGetId(['name' => trim($data['name']), 'tag' => $data['tag'], 'color' => $data['color'] ?? '#7b6cff', 'owner_id' => $me->id, 'week' => self::week(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('guild_members')->insert(['guild_id' => $id, 'user_id' => $me->id, 'week' => self::week(), 'created_at' => now(), 'updated_at' => now()]);
         GameEvents::guildRaids(); // son raid de la semaine (et de la suivante) tout de suite, sans attendre le planificateur
@@ -193,7 +196,8 @@ class GuildController extends Controller
 
     public function chat(Request $request): JsonResponse
     {
-        if (! str_starts_with(ltrim((string) $request->input('text', '')), '/') && ($stop = Perms::deny($request->user(), 'tchat'))) {
+        $raw = $request->input('text');
+        if (! (is_string($raw) && str_starts_with(ltrim($raw), '/')) && ($stop = Perms::deny($request->user(), 'tchat'))) {
             return $stop;
         }
         $data = $request->validate(['text' => ['required', 'string', 'max:200']]);

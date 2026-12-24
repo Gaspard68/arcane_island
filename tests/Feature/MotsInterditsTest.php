@@ -150,4 +150,43 @@ class MotsInterditsTest extends TestCase
         $this->assertSame(5, (int) DB::table('online_peaks')->value('total'));
         $this->assertSame(2, (int) DB::table('online_peaks')->value('accounts')); // le record de comptes monte aussi
     }
+
+    /** Tous les textes que les autres joueurs peuvent lire passent par le filtre (pas seulement le tchat et les lettres). */
+    public function test_les_mots_interdits_comptent_dans_tous_les_textes_publics(): void
+    {
+        $token = $this->postJson('/api/register', ['pseudo' => 'Auteur', 'password' => 'secret1'])->json('token');
+        $this->postJson('/api/register', ['pseudo' => 'Voisin', 'password' => 'secret1']);
+        $u = User::where('pseudo', 'Auteur')->first();
+        DB::table('banned_words')->insert(['word' => 'zut', 'seconds' => 60, 'active' => true, 'created_by' => 'Test', 'created_at' => now(), 'updated_at' => now()]);
+        $bad = 'oh Zut alors';
+        $sent = [
+            ['contest/pet', ['name' => $bad, 'u' => 'chat', 'lvl' => 3]],
+            ['guild', ['name' => $bad, 'tag' => 'ABC']],
+            ['guild', ['name' => 'Gentils', 'tag' => 'ZUT']],
+            ['mp/sessions', ['name' => $bad]],
+            ['mp/trade/1', ['gold' => 0, 'power' => 0, 'note' => $bad]],
+            ['radio', ['style' => 'calme', 'message' => $bad]],
+            ['idees', ['text' => $bad]],
+            ['village', ['name' => $bad]],
+            ['galerie', ['data' => 'data:image/jpeg;base64,'.base64_encode("\xFF\xD8\xFF".str_repeat('a', 50)), 'caption' => $bad]],
+            ['guestbook', ['pseudo' => 'Voisin', 'text' => $bad]],
+            ['motsol', ['world' => 'ile_depart', 'x' => 1, 'z' => 1, 'text' => $bad]],
+            ['annonces', ['kind' => 'ami', 'text' => $bad]],
+            ['rentals', ['uid' => 'a', 'name' => $bad, 'price' => 5]],
+        ];
+        foreach ($sent as [$url, $body]) {
+            $this->app['auth']->forgetGuards();
+            $r = $this->flushHeaders()->withToken($token)->postJson('/api/'.$url, $body);
+            $this->assertSame(403, $r->status(), $url.' : '.$r->content());
+            $u->refresh();
+            $this->assertSame('Filtre des textes', $u->banned_by);
+            $this->assertStringContainsString('dans un texte que les autres peuvent lire', $u->ban_reason);
+            $u->forceFill(['banned_until' => null, 'ban_reason' => null])->save();
+            $token = $u->createToken('game')->plainTextToken;
+        }
+        $u->forceFill(['is_admin' => true])->save();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->postJson('/api/idees', ['text' => $bad])->assertStatus(422)->assertJsonFragment(['message' => 'Texte bloqué : il contient un mot interdit (« zut »). Tu es admin : pas de ban.']);
+        $this->assertDatabaseCount('suggestions', 0);
+    }
 }

@@ -36,6 +36,9 @@ class SuggestionController extends Controller
         if (DB::table('suggestions')->where('user_id', $me->id)->where('created_at', '>', now()->subDay())->count() >= self::PER_DAY) {
             return response()->json(['message' => 'Trois idées par jour : garde les autres pour demain !'], 429);
         }
+        if ($stop = ChatFilterController::check($me, $d['text'], 'mot')) {
+            return $stop;
+        }
         DB::table('suggestions')->insert(['user_id' => $me->id, 'pseudo' => $me->pseudo, 'text' => GuestbookController::clean($d['text']), 'created_at' => now(), 'updated_at' => now()]);
 
         return $this->index($request);

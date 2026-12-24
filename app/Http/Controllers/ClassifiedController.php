@@ -57,6 +57,9 @@ class ClassifiedController extends Controller
     {
         $data = $request->validate(['kind' => ['required', 'in:'.implode(',', self::KINDS)], 'text' => ['required', 'string', 'max:'.self::MAX]]);
         $me = $request->user();
+        if ($stop = ChatFilterController::check($me, $data['text'], 'mot')) {
+            return $stop;
+        }
         $text = GuestbookController::clean($data['text']);
         if (mb_strlen($text) < 3) {
             return response()->json(['message' => 'Ton annonce est trop courte'], 422);

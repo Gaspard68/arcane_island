@@ -91,8 +91,14 @@ class NemesisController extends Controller
         if ($n && ! isset(self::mine((int) $me->id)[(int) $n->user_id])) {
             return response()->json(['message' => 'Tu peux venger seulement tes amis, les habitants de ton village et ta guilde.'], 403);
         }
-        $paid = DB::table('nemeses')->where('slain_by', $me->id)->where('slain_at', '>', now()->subDay())->count() < self::PER_DAY;
-        if (! $n || ! DB::table('nemeses')->where('id', $id)->whereNull('slain_at')->update(['slain_by' => $me->id, 'slain_at' => now()])) {
+        // un joueur à la fois : sinon deux demandes au même instant passeraient toutes les deux sous la limite du jour
+        $paid = DB::transaction(function () use ($me, $n, $id) {
+            DB::table('users')->where('id', $me->id)->lockForUpdate()->value('id');
+            $under = DB::table('nemeses')->where('slain_by', $me->id)->where('slain_at', '>', now()->subDay())->count() < self::PER_DAY;
+
+            return $n && DB::table('nemeses')->where('id', $id)->whereNull('slain_at')->update(['slain_by' => $me->id, 'slain_at' => now()]) ? $under : null;
+        }, 5);
+        if ($paid === null) {
             return response()->json(['message' => 'Quelqu’un l’a déjà battu.'], 404);
         }
         $gold = $paid ? self::bounty((int) $n->level) : 0;

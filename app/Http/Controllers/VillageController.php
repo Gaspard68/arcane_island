@@ -140,6 +140,9 @@ class VillageController extends Controller
         if ($this->membership($uid)) {
             return $this->fail('Tu es déjà dans un village : quitte-le d’abord', 409, $uid);
         }
+        if ($stop = ChatFilterController::check($request->user(), $data['name'], 'mot')) {
+            return $stop;
+        }
         DB::transaction(function () use ($data, $uid) {
             $id = DB::table('villages')->insertGetId(['name' => trim(strip_tags($data['name'])) ?: 'Village', 'owner_id' => $uid, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('village_members')->insert(['village_id' => $id, 'user_id' => $uid, 'slot' => 0, 'created_at' => now(), 'updated_at' => now()]);

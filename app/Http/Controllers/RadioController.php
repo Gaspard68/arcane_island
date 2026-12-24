@@ -49,6 +49,9 @@ class RadioController extends Controller
         if ($wait->count() >= self::QUEUE) {
             return response()->json(['message' => 'La file est pleine : réessaie dans quelques minutes.'], 409);
         }
+        if ($stop = ChatFilterController::check($me, (string) ($d['message'] ?? ''), 'mot')) {
+            return $stop;
+        }
         $at = max($now + 1500, (int) $wait->max('ends_ms'));
         DB::table('radio_plays')->insert([
             'user_id' => $me->id, 'pseudo' => $me->pseudo, 'style' => $d['style'], 'to_pseudo' => $friend, 'message' => GuestbookController::clean((string) ($d['message'] ?? '')),

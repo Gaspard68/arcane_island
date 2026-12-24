@@ -68,6 +68,9 @@ class GuestbookController extends Controller
         if ((int) $owner->id === (int) $me->id) {
             return response()->json(['message' => 'C’est ton propre livre d’or : ce sont tes visiteurs qui écrivent dedans'], 422);
         }
+        if ($stop = ChatFilterController::check($me, $data['text'], 'mot')) {
+            return $stop;
+        }
         $text = self::clean($data['text']); // jamais vide : « required » refuse un texte d'espaces
         $mine = DB::table('guestbook')->where('author_id', $me->id);
         if ((clone $mine)->where('created_at', '>', now()->subHour())->count() >= self::PER_HOUR

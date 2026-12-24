@@ -182,6 +182,9 @@ class MultiplayerController extends Controller
     {
         $data = $request->validate(['name' => ['nullable', 'string', 'max:38']]);
         $me = $request->user();
+        if ($stop = ChatFilterController::check($me, (string) ($data['name'] ?? ''), 'mot')) {
+            return $stop;
+        }
         $returned = $this->leaveSession($me);
         $s = $this->createSession($me, $data['name'] ?? null);
         $me->forceFill(['mp_session_id' => $s->id])->save();
@@ -366,7 +369,7 @@ class MultiplayerController extends Controller
         if (! empty($data['user'])) {
             $other = User::find($data['user']);
         } else {
-            $typed = $data['pseudo'];
+            $typed = (string) ($data['pseudo'] ?? '');
             $other = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower(trim($typed))])->first();
             if (! $other) { // pseudo tapé avec un espace, un accent ou une majuscule de différence
                 $key = $this->pseudoKey($typed);
@@ -725,7 +728,8 @@ class MultiplayerController extends Controller
 
     public function chat(Request $request): JsonResponse
     {
-        if (! str_starts_with(ltrim((string) $request->input('text', '')), '/') && ($stop = Perms::deny($request->user(), 'tchat'))) {
+        $raw = $request->input('text');
+        if (! (is_string($raw) && str_starts_with(ltrim($raw), '/')) && ($stop = Perms::deny($request->user(), 'tchat'))) {
             return $stop;
         }
         $data = $request->validate(['text' => ['required', 'string', 'max:200']]);
@@ -1232,6 +1236,10 @@ class MultiplayerController extends Controller
         ]);
         $me = $request->user();
         if ($stop = Perms::denyItems($me, 'echanger', $data['items'] ?? [])) {
+            return $stop;
+        }
+
+        if ($stop = ChatFilterController::check($me, (string) ($data['note'] ?? ''), 'mot')) {
             return $stop;
         }
 

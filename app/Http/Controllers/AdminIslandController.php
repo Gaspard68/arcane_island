@@ -39,7 +39,7 @@ class AdminIslandController extends Controller
         $me = ServerController::admin($request);
         $color = ['required', 'integer', 'between:0,16777215'];
         $d = $request->validate([
-            'name' => ['required', 'string', 'max:40'], 'universe' => ['required', 'string', 'max:40'],
+            'name' => ['required', 'string', 'max:40', 'not_regex:/[<>"&]/'], 'universe' => ['required', 'string', 'max:40', 'not_regex:/[<>"&]/'], // montrés dans la carte et les portails
             'data' => ['required', 'array:kind,ground,sand,sea,sky,size,lmin,lmax,deco,relief,music,welcome'],
             'data.kind' => ['required', 'in:'.implode(',', self::KINDS)],
             'data.ground' => $color, 'data.sand' => $color, 'data.sea' => $color, 'data.sky' => $color,

@@ -33,12 +33,14 @@
     take: (k, n) => { const [vk, lv] = splitLv(k); mkTake('pet', vk, lv, n); }, give: (k, n) => { const [vk, lv] = splitLv(k); mkGive('pet', vk, lv, n); }, name: k => { const [vk, lv] = splitLv(k); return mkName('pet', vk, lv); }};
   const kindOf = kind => KINDS[kind];
   const itName = (kind, key) => { const K = kindOf(kind); return K && K.name ? K.name(key) : mkName(kind, key, 1); };
+  /* le vrai nom de l'objet, jamais celui écrit par le vendeur (sinon il vendrait du bois sous le nom d'une épée) */
+  const itReal = it => { let n = ''; try { n = itName(it.kind, it.key); } catch (e) { void e; } return n && n !== it.key ? n : it.label || it.key; };
   const itIco = kind => (kindOf(kind) || {}).ico || '🎁';
   const have = (kind, key) => { const K = kindOf(kind); if (!K) return 0; const f = K.list().find(x => x.key === key); return f ? f.n : 0; };
   const takeItem = (kind, key, n) => { const K = kindOf(kind); if (!K || have(kind, key) < n) return false; K.take(key, n); return true; };
   const giveItem = (kind, key, n) => { const K = kindOf(kind); if (K && K.give) K.give(key, n); else mkGive(kind, key, 1, n); };
   const myItems = () => Object.keys(KINDS).flatMap(kind => KINDS[kind].list().filter(x => x.n > 0).map(x => ({kind, key: x.key, n: x.n})));
-  const itemTxt = it => `${itIco(it.kind)} ${esc(it.label || itName(it.kind, it.key))} ×${fmt(it.qty)}`;
+  const itemTxt = it => `${itIco(it.kind)} ${esc(itReal(it))} ×${fmt(it.qty)}`;
   /* une grille pour choisir un objet : data-k = kind|key */
   const pickGrid = (act, chosen) => {
     const L = myItems(); if (!L.length) return item('Rien à choisir', 'Tu n’as pas de potions, minerais, poissons, œufs, montures ou compagnons.');
@@ -148,7 +150,7 @@
       if (!r.ok) { fail(r); return; }
       const g = r.data.gold || 0; S.gold += g; (r.data.items || []).forEach(it => giveItem(it.kind, it.key, it.qty));
       persist(); refreshHud(true); renderHotbar(); sfx('chest', 0.2);
-      toast(`🎁 Récupéré : ${[g ? fmt(g) + ' $' : '', ...(r.data.items || []).map(it => `${it.label || itName(it.kind, it.key)} ×${it.qty}`)].filter(Boolean).join(', ')}`, '#7ee0a1');
+      toast(`🎁 Récupéré : ${[g ? fmt(g) + ' $' : '', ...(r.data.items || []).map(it => `${itReal(it)} ×${it.qty}`)].filter(Boolean).join(', ')}`, '#7ee0a1');
       mailSet(r.data); renderPanel();
     }).catch(net).finally(() => { M.busy = false; });
   };
@@ -167,7 +169,7 @@
     const cur = a.bid ? `Meilleure offre : <b>${fmt(a.bid)} $</b> (${esc(a.bidder)}${a.leading ? ', c’est toi !' : ''})` : `Prix de départ : <b>${fmt(a.start)} $</b>`;
     const state = a.done ? (a.bid ? 'Vendu' : 'Pas d’offre : rendu au vendeur') : `Fin dans ${left(a.ends_at)}`;
     const can = !a.done && !a.mine && !a.leading && a.ends_at > srvNow();
-    return `<div class="item"><b>${itIco(a.kind)} ${esc(a.label)} ×${fmt(a.qty)}</b><small>Vendu par ${esc(a.seller)} · ${cur} · ${state}</small>${can ? row(btn('social_abid', `🔨 Enchérir ${fmt(a.min)} $`, ` data-k="${a.id}" data-n="${a.min}"`, 'green')) : ''}</div>`;
+    return `<div class="item"><b>${itIco(a.kind)} ${esc(itReal(a))} ×${fmt(a.qty)}</b><small>Vendu par ${esc(a.seller)} · ${cur} · ${state}</small>${can ? row(btn('social_abid', `🔨 Enchérir ${fmt(a.min)} $`, ` data-k="${a.id}" data-n="${a.min}"`, 'green')) : ''}</div>`;
   };
   PANELS.social_encheres = {
     title: () => '🔨 Hôtel des ventes',

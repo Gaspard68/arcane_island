@@ -73,6 +73,9 @@ class PhotoController extends Controller
         if (DB::table('photos')->where('user_id', $me->id)->where('created_at', '>', now()->subSeconds(self::GAP_S))->exists()) {
             return response()->json(['message' => 'Attends une minute avant de partager une autre photo'], 429);
         }
+        if ($stop = ChatFilterController::check($me, (string) ($data['caption'] ?? ''), 'mot')) {
+            return $stop;
+        }
         DB::transaction(function () use ($me, $data) {
             DB::table('photos')->insert(['user_id' => $me->id, 'pseudo' => $me->pseudo, 'caption' => GuestbookController::clean((string) ($data['caption'] ?? '')),
                 'data' => $data['data'], 'created_at' => now(), 'updated_at' => now()]);

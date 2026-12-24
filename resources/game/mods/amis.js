@@ -58,6 +58,8 @@
   /* ================= 20. STAND DE VENTE PERSO ================= */
   const KINDS = () => window.SOCIAL_KINDS || {};
   const itName = (kind, key) => { const K = KINDS()[kind]; if (K && K.name) return K.name(key); try { return mkName(kind, key, 1); } catch (e) { return key; } };
+  /* le vrai nom de l'objet, jamais celui écrit par le vendeur (sinon il vendrait du bois sous le nom d'une épée) */
+  const itReal = it => { let n = ''; try { n = itName(it.kind, it.key); } catch (e) { void e; } return n && n !== it.key ? n : it.label || it.key; };
   const itIco = kind => (KINDS()[kind] || {}).ico || '🎁';
   const have = (kind, key) => { const K = KINDS()[kind]; if (!K) return 0; const f = K.list().find(x => x.key === key); return f ? f.n : 0; };
   const takeItem = (kind, key, n) => { const K = KINDS()[kind]; if (!K || have(kind, key) < n) return false; K.take(key, n); return true; };
@@ -65,7 +67,7 @@
   const T = {stalls: [], mine: [], max: 6, tab: 'voir', q: '', sel: '', busy: false, loaded: false};
   const tSet = d => { T.stalls = d.stalls || []; T.mine = d.mine || []; T.max = d.max || 6; T.loaded = true; const sold = T.mine.filter(s => s.sold).length; if (sold > am().ventes) am().ventes = sold; };
   function standLoad() { if (!logged()) return; api('GET', '/stalls' + (T.q ? '?q=' + encodeURIComponent(T.q) : '')).then(r => { if (r.ok) { tSet(r.data); refresh('amis_stand'); } }).catch(() => {}); }
-  const sRow = s => `<div class="item"><b>${itIco(s.kind)} ${esc(s.label)} ×${fmt(s.qty)}</b><small>${fmt(s.price)} $${s.mine ? (s.sold ? ` · ✅ vendu à ${esc(s.buyer || '?')} (l’argent est dans ton courrier)` : ' · en vente') : ''}</small>`
+  const sRow = s => `<div class="item"><b>${itIco(s.kind)} ${esc(itReal(s))} ×${fmt(s.qty)}</b><small>${fmt(s.price)} $${s.mine ? (s.sold ? ` · ✅ vendu à ${esc(s.buyer || '?')} (l’argent est dans ton courrier)` : ' · en vente') : ''}</small>`
     + (s.mine ? (s.sold ? '' : row(btn('amis_scancel', '↩️ Retirer', ` data-k="${s.id}"`, 'alt'))) : row(btn('amis_sbuy', `🛒 Acheter ${fmt(s.price)} $`, ` data-k="${s.id}" data-n="${s.price}"`, 'green'))) + '</div>';
   PANELS.amis_stand = {
     title: () => '🏪 Stands de vente',

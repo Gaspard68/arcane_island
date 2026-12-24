@@ -101,7 +101,7 @@
       }
     }
     if (!H.porte && (H.fond || H.murs)) { const [x, z] = doorOf(m.slot); interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, label: self ? 'Ta maison n’a pas encore de porte' : `La maison de ${m.pseudo} n’a pas encore de porte`, action: () => visit(m)}); }
-    if (!H.fond && !H.murs) plot(m.slot, `Terrain de ${m.pseudo}<br><span style="font-size:11px">maison pas encore construite</span>`);
+    if (!H.fond && !H.murs) plot(m.slot, `Terrain de ${esc(m.pseudo)}<br><span style="font-size:11px">maison pas encore construite</span>`);
   }
   /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord le 1er cercle, puis le 2e), et leur direction */
   const DIRS = () => [__t('nord'), __t('nord-est'), __t('est'), __t('sud-est'), __t('sud'), __t('sud-ouest'), __t('ouest'), __t('nord-ouest')];
@@ -272,7 +272,7 @@
       const npc = makeHumanoid(V0.look); npc.g.position.set(0, 0, -1.1); g.add(npc.g);
       animated.push(t => { npc.head.rotation.y = Math.sin(t * 0.8 + j * 2) * 0.4; });
       colliders.push({x, z, r: 1.6});
-      addLabel(g, 3.6, `${V0.name}<br><span style="font-size:11px">${V0.sub}</span>`, 'npc');
+      addLabel(g, 3.6, `${esc(V0.name)}<br><span style="font-size:11px">${V0.sub}</span>`, 'npc');
       interactables.push({pos: new THREE.Vector3(x + Math.sin(g.rotation.y) * 1.9, 0, z + Math.cos(g.rotation.y) * 1.9), r: 2.4, label: `Acheter chez ${V0.name} (E)`, action: () => { VIL.vendor = j; openPanel('vilvendor'); }});
     });
     /* le panneau du marché */

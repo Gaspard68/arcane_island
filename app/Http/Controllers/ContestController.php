@@ -106,7 +106,10 @@ class ContestController extends Controller
             'gold' => ['nullable', 'boolean'],
             'lvl' => ['required', 'integer', 'min:1', 'max:1000'],
         ]);
-        $pet = ['name' => trim($data['name']), 'u' => $data['u'], 'species' => $data['species'] ?? '', 'gold' => (bool) ($data['gold'] ?? false), 'lvl' => $data['lvl']];
+        if ($stop = ChatFilterController::check($request->user(), $data['name'], 'mot')) {
+            return $stop;
+        }
+        $pet = ['name' => GuestbookController::clean($data['name']), 'u' => $data['u'], 'species' => $data['species'] ?? '', 'gold' => (bool) ($data['gold'] ?? false), 'lvl' => $data['lvl']];
         DB::table('contest_entries')->updateOrInsert(['week' => self::week(), 'user_id' => $request->user()->id], ['pet' => json_encode($pet), 'created_at' => now(), 'updated_at' => now()]);
 
         return $this->show($request);
