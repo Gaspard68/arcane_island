@@ -55076,6 +55076,185 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   ACH.push({id: 'nx_hotel', name: 'Client de l’hôtel', what: 'points d’expérience gagnés en pension', t: [100, 1000, 5000], title: 'Palefrenier', get: () => (S.k2 && S.k2.hotel && S.k2.hotel.n) || 0}, {id: 'nx_oiseaux', name: 'Ornithologue', what: 'oiseaux découverts', t: [3, 9, 16], title: 'Ornithologue', get: () => S.k2 && S.k2.voliere ? Object.keys(S.k2.voliere.v || {}).length : 0}, {id: 'nx_hopital', name: 'Docteur des monstres', what: 'monstres soignés', t: [3, 25, 100], title: 'Docteur', get: () => (S.k2 && S.k2.hopital && S.k2.hopital.n) || 0});
 })();
 </script>
+<script id="mod-z186-radio-gazette-epreuves">
+/* ===== Le village et les amis : la radio (/radio), la gazette (/gazette) et les épreuves entre villages (/epreuves) ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, {item, btn, row} = K, put = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+
+  /* ================= 33. la radio de l'île ================= */
+  const RA = window.nxRadio = {l: [], id: 0, t: 0}, RD = () => K.data('radio', {on: 0, n: 0});
+  const styles = () => Object.keys(STYLES).filter(k => /^[a-zA-Z0-9_]{1,20}$/.test(k) && STYLES[k].name).map(k => [k, STYLES[k].name]).sort((a, b) => a[1].localeCompare(b[1]));
+  const styleName = k => (STYLES[k] ? STYLES[k].name : 'Musique');
+  RA.now = () => { const n = srvNow(); return RA.l.find(r => r.starts <= n && r.ends > n) || null; };
+  RA.load = async () => { if (!K.online()) return; let r; try { r = await api('GET', '/radio'); } catch (e) { return; } if (r.ok) { RA.l = r.data.list; K.refresh('k2_radio'); } };
+  K.poke.radio = () => RA.load();
+  const mus0 = musicFor; musicFor = function () { const r = S && running && RD().on && !mgOpen ? RA.now() : null; return r && STYLES[r.style] ? r.style : mus0.apply(this, arguments); };
+  /* une musique commence : on affiche la dédicace quelques secondes (à celui qui la reçoit, même s'il n'écoute pas) */
+  HOOK.tick.push(dt => {
+    RA.t -= dt; if (RA.t > 0) return; RA.t = 0.5; RA.full = (RA.full || 0) - 0.5; if (RA.full <= 0) { RA.full = 90; RA.load(); }
+    const r = RA.now(); if ((r ? r.id : 0) !== RA.id) { RA.id = r ? r.id : 0; K.refresh('k2_radio'); if (r) { const me = r.to && account && r.to === account; if (RD().on || me) { RA.show = performance.now() + 9000; sfx('item', 0.15); } if (me && !RD().on) toast(`📻 ${r.by} te dédicace une musique : tape /radio pour l’écouter`, '#ffc933'); } }
+    const on = r && RA.show > performance.now() && !panelOpen && !mgOpen; K.hud('nxradio', on ? `📻 <b>${esc(styleName(r.style))}</b><br>${esc(r.by)}${r.to ? ` pour <b>${esc(r.to)}</b>` : ''}${r.message ? `<br>« ${esc(r.message)} »` : ''}` : '', '#ff7aa8');
+  });
+  PANELS.k2_radio = {title: () => '📻 La radio de l’île', html: () => {
+    if (!K.online()) return item('Il faut un compte en ligne', 'La radio passe la même musique chez tous les joueurs, au même moment.');
+    const r = RA.now(), on = !!RD().on, mine = RA.l.some(x => x.by === account), next = RA.l.filter(x => x.starts > srvNow());
+    return `<div class="item"><b>${r ? `🎵 ${esc(styleName(r.style))}` : '🎵 Rien ne passe pour l’instant'}</b><small>${r ? `Mise par ${esc(r.by)}${r.to ? ` pour ${esc(r.to)}` : ''}${r.message ? ` : « ${esc(r.message)} »` : ''} · encore ${K.mmss((r.ends - srvNow()) / 1000)}` : 'Choisis la première musique !'}</small>${row(btn('nx_raon', on ? '🔊 Tu écoutes la radio' : '🔈 Écouter la radio', '', on ? 'green' : ''))}</div>`
+      + (mine ? item('Ta musique est dans la file', 'Tu pourras en remettre une quand elle sera finie.') : `<div class="item"><b>Dédicacer une musique</b>${row(K.select('nxrast', styles(), 'village'))}${row(K.input('nxrato', 'Pour qui ? (pseudo, facultatif)', 32) + K.input('nxramsg', 'Ton petit mot (facultatif)', 80))}${row(btn('nx_raput', '💌 Envoyer à la radio', '', 'green'))}<small>Elle dure 1 minute 30. Tous ceux qui écoutent l’entendent en même temps.</small></div>`)
+      + `<div class="item"><b>À suivre (${next.length})</b>${next.map((x, i) => row(`<small style="flex:1">${i + 1}. ${esc(styleName(x.style))} · ${esc(x.by)}${x.to ? ` pour ${esc(x.to)}` : ''}</small>`)).join('') || '<small>Personne n’attend.</small>'}${RA.l.filter(x => x.by === account || IS_ADMIN).map(x => row(btn('nx_radel', `🗑️ Enlever « ${esc(styleName(x.style))} »`, ` data-k="${x.id}"`, 'alt'))).join('')}</div>`;
+  }};
+  ACTS.nx_raon = () => { RD().on = RD().on ? 0 : 1; K.save(); if (RD().on) RA.show = performance.now() + 9000; renderPanel(); };
+  ACTS.nx_raput = async b => { b.disabled = true; const d = await K.call('POST', '/radio', {style: K.val('nxrast'), to: K.val('nxrato') || null, message: K.val('nxramsg') || null}); b.disabled = false; if (!d) return; RA.l = d.list; RD().on = 1; RD().n++; K.save(); achCheck(); toast('💌 Ta musique est à la radio !', '#7ee0a1'); renderPanel(); };
+  ACTS.nx_radel = async b => { const d = await K.call('POST', `/radio/${b.dataset.k}/enlever`, {}); if (d) { RA.l = d.list; renderPanel(); } };
+  K.add({cmd: '/radio', alias: ['/dedicace'], panel: 'k2_radio', cat: 'amis', title: '📻 La radio de l’île', desc: 'Dédicace une musique à un ami : tous ceux qui écoutent l’entendent en même temps.'});
+
+  /* ================= 34. la gazette du village ================= */
+  const GZ = window.nxGazette = {d: null, no: 0}, GD = () => K.data('gazette', {seen: ''});
+  GZ.load = async quiet => {
+    if (!K.online()) return; let r; try { r = await api('GET', '/village/journal'); } catch (e) { return; } GZ.no = r.status === 404 ? 1 : 0; GZ.d = r.ok ? r.data : null;
+    if (GZ.d && quiet && GD().seen !== String(GZ.d.week)) toast('🗞️ La gazette du village est sortie : tape /gazette', '#ffc933'); K.refresh('k2_gazette');
+  };
+  const GAMES = {duels: 'aux duels'}, gname = g => GAMES[g] || (NX.gname && NX.gname[g]) || g;
+  const col = (t, h) => `<div style="break-inside:avoid;margin:0 0 12px"><div style="font:800 17px Georgia,serif;border-bottom:2px solid #3a2a18;margin-bottom:4px">${t}</div><div style="font:15px/1.4 Georgia,serif">${h}</div></div>`;
+  PANELS.k2_gazette = {title: () => '🗞️ La gazette du village', html: () => {
+    if (!K.online()) return item('Il faut un compte en ligne', 'La gazette raconte la semaine de ton village.'); if (GZ.no) return item('Tu n’as pas encore de village', 'Rejoins un village avec /village : sa gazette sort chaque dimanche matin.'); const d = GZ.d; if (!d) return item('Chargement…', '');
+    const names = l => l.map(esc).join(', '), s = n => (n > 1 ? 's' : ''), w = d.war;
+    let h = d.photo ? col('📷 La photo de la semaine', `<img src="${esc(d.photo.data)}" alt="Photo de ${esc(d.photo.pseudo)}" style="width:100%;border:3px solid #3a2a18;box-sizing:border-box"><i>${esc(d.photo.caption || '')} (${esc(d.photo.pseudo)})</i>`) : '';
+    if (w) h += col('⚔️ Village contre village', w === d.village ? 'Notre village a gagné les épreuves ! La statue est sur la place.' : `Le village ${esc(w)} a gagné cette fois. La revanche est pour le mois prochain !`);
+    h += col('🏆 Les records', d.records.length ? d.records.map(r => `<b>${esc(r.pseudo)}</b> : ${fmt(r.score)} (${esc(gname(r.game))})`).join('<br>') : 'Aucun record cette semaine. Qui se lance ?');
+    h += col('⚔️ Nos combattants', `${d.kills ? `Le village a battu ${fmt(d.kills)} monstre${s(d.kills)}.` : 'Les monstres ont été tranquilles.'}${d.duels ? ` <b>${esc(d.duels.pseudo)}</b> a gagné ${d.duels.n} duel${s(d.duels.n)}.` : ''}`);
+    if (d.falls) h += col('🙈 La bêtise de la semaine', `<b>${esc(d.falls.pseudo)}</b> s’est fait battre ${d.falls.n} fois par des monstres. On ne se moque pas (enfin, un peu).`);
+    if (d.mayor) h += col('🎖️ La mairie', `<b>${esc(d.mayor)}</b> aide le chef du village.`);
+    if (d.arrivals && d.arrivals.length) h += col('👋 Bienvenue', `${names(d.arrivals)} ${d.arrivals.length > 1 ? 'ont rejoint' : 'a rejoint'} le village.`);
+    if (d.bingo && d.bingo.length) h += col('🎱 Le bingo', `Bravo à ${names(d.bingo.map(b => b.pseudo || b))} !`);
+    return `<div style="background:#f5ead0;color:#2a1c0e;border:3px solid #3a2a18;padding:14px;border-radius:4px"><div style="text-align:center;border-bottom:4px double #3a2a18;padding-bottom:8px;margin-bottom:10px"><div style="font:900 clamp(22px,6vw,34px) Georgia,serif">La Gazette · ${esc(d.village)}</div><small style="color:#5a4630">Numéro du ${new Date(d.out_ms).toLocaleDateString(window.LANG === 'en' ? 'en-GB' : 'fr-FR', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris'})} · prochain numéro dans ${Math.max(1, Math.ceil((d.next_ms - srvNow()) / 864e5))} jour${s(Math.ceil((d.next_ms - srvNow()) / 864e5))}</small></div><div style="columns:240px 2;column-gap:18px">${h}</div></div>`;
+  }};
+  K.add({cmd: '/gazette', alias: ['/journalduvillage'], panel: 'k2_gazette', cat: 'amis', title: '🗞️ La gazette du village', desc: 'Chaque dimanche matin, un petit journal raconte la semaine de ton village.'});
+
+  /* ================= 35. village contre village ================= */
+  const EP = window.nxEpreuves = {d: null, n: 0, t: 5}, TR = {chasse: ['⚔️ La grande chasse', 'Bats des monstres : 1 point chacun.'], recolte: ['🪓 La récolte', 'Coupe du bois, casse des rochers et récolte ton potager : 1 point chacun.'], jeux: ['🎮 La journée des jeux', 'Finis des mini-jeux : 8 points chacun.'], peche: ['🎣 La grande pêche', 'Attrape des poissons : 4 points chacun.'], tout: ['🌟 Le grand final', 'Aujourd’hui, tout rapporte des points !']};
+  const PT = {kill: ['chasse', 1], ore: ['recolte', 1], wood: ['recolte', 1], fish: ['peche', 4], mg: ['jeux', 8]};
+  EP.load = async () => { if (!K.online()) return; let r; try { r = await api('GET', '/village/epreuves'); } catch (e) { return; } if (r.ok) { EP.d = r.data; statue(); K.refresh('k2_epreuves'); } };
+  K.poke.epreuves = () => EP.load();
+  const live = () => EP.d && EP.d.war && !EP.d.war.done && EP.d.war.trial ? EP.d.war : null;
+  EP.add = (kind, n) => { const w = live(), p = PT[kind]; if (!w || !p || (w.trial !== p[0] && w.trial !== 'tout') || w.mine + EP.n >= EP.d.max) return; EP.n += p[1] * (n || 1); };
+  const dev0 = dailyEv; dailyEv = function (ev, n) { try { EP.add(ev, n); } catch (e) { void e; } return dev0.apply(this, arguments); };
+  let lastG = 0; const game = () => { if (performance.now() - lastG < 8000) return; lastG = performance.now(); EP.add('mg', 1); }; /* un mini-jeu fini donne parfois un score et une récompense : on ne compte qu'une fois */
+  const sc0 = NX.score; NX.score = function () { game(); return sc0.apply(this, arguments); }; const py0 = NX.pay; NX.pay = function () { const g = py0.apply(this, arguments); if (g) game(); return g; };
+  const gh0 = gardenHarvest; gardenHarvest = function () { const a = (S.garden && S.garden.harvests) || 0, r = gh0.apply(this, arguments); if (((S.garden && S.garden.harvests) || 0) > a) EP.add('wood', 1); return r; };
+  EP.send = async () => { const w = live(); if (!w || EP.n < 1 || EP.busy) return; EP.busy = 1; const n = Math.min(60, Math.floor(EP.n)); EP.n -= n; let r; try { r = await api('POST', '/village/epreuves', {trial: w.trial, n}); } catch (e) { EP.n += n; } EP.busy = 0; if (!r) return; if (r.ok) { EP.d = r.data; toast(`🏘️ +${n} point${n > 1 ? 's' : ''} pour ton village`, '#7ee0a1'); K.refresh('k2_epreuves'); } else { EP.n = 0; EP.load(); } };
+  HOOK.tick.push(dt => { EP.t -= dt; if (EP.t > 0) return; EP.t = 12; EP.send(); EP.full = (EP.full || 0) - 12; if (EP.full <= 0) { EP.full = 600; EP.load(); if (K.online() && !GZ.d && !GZ.no) GZ.load(true); } });
+  /* la statue du village gagnant, sur la place */
+  const statue = () => {
+    if (EP.g) { if (EP.g.parent) EP.g.parent.remove(EP.g); if (EP.lb) { EP.lb.el.remove(); const i = labels.indexOf(EP.lb); if (i >= 0) labels.splice(i, 1); } EP.g = EP.lb = null; }
+    if (worldId !== 'base' || !window.vil131 || !window.vil131.on || (MP.visit && MP.visit.vguest) || !EP.d || !EP.d.statue) return; const p = EP.p || (EP.p = K.spot('statue', [[8, 12], [-8, 12], [11, 4], [-11, 4], [10, -10], [-10, -10], [0, 18]], 1.6)); if (!p) return;
+    const g = EP.g = new THREE.Group(), au = 0xffc933; worldGroup.add(g); g.position.set(p.x, hAt(p.x, p.z), p.z); g.rotation.y = Math.atan2(-p.x, -p.z) + Math.PI; put(g, CYL(1.5, 1.7, 0.5, 0x8a8f9f, 8), 0, 0.25, 0); put(g, CYL(1.1, 1.3, 0.7, 0xc9ccd6, 8), 0, 0.85, 0);
+    const h = makeHumanoid({skin: au, shirt: au, pants: 0xe0a51c, hair: au, eyes: 0x8a5f00}); h.g.userData.isHuman = false; h.armL.rotation.x = h.armR.rotation.x = -2.9; put(g, h.g, 0, 1.2, 0); const c = put(g, new THREE.Group(), 0, 4.7, 0); put(c, CYL(0.55, 0.22, 0.7, 0xffe27a, 14), 0, 0.3, 0); put(c, CYL(0.3, 0.36, 0.16, 0xe0a51c, 12), 0, -0.12, 0); [-1, 1].forEach(s => { put(c, mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 14), 0xffe27a), s * 0.56, 0.36, 0); }); const gl = put(g, glowSprite(0xffe27a, 3.4), 0, 5, 0); gl.material.opacity = 0.45;
+    EP.lb = addLabel(g, 6.4, '🏆 Village gagnant', 'npc'); if (!EP.col || !colliders.includes(EP.col)) { EP.col = {x: p.x, z: p.z, r: 1.7}; colliders.push(EP.col); }
+  };
+  EP.statue = statue; HOOK.world.push(() => { EP.g = EP.lb = EP.p = EP.col = null; if (worldId === 'base') statue(); });
+  const days = ms => { const h = Math.max(1, Math.ceil((ms - srvNow()) / 36e5)); return h > 48 ? `${Math.ceil(h / 24)} jours` : `${h} heure${h > 1 ? 's' : ''}`; };
+  PANELS.k2_epreuves = {title: () => '🏘️ Village contre village', html: () => {
+    if (!K.online()) return item('Il faut un compte en ligne', 'Les épreuves opposent deux villages.'); const d = EP.d; if (!d) return item('Chargement…', ''); if (!d.village) return item('Tu n’as pas encore de village', 'Rejoins ou crée un village avec /village pour participer.');
+    const w = d.war, adm = IS_ADMIN && S.cheats && (!w || w.done) ? row(btn('nx_epstart', '👑 Lancer les épreuves maintenant', '', 'violet')) : '', rule = item('Comment ça marche ?', `Une fois par mois, du premier mercredi au dimanche, deux villages s’affrontent. Il y a une épreuve par jour, et ${d.max} points au plus par joueur et par jour. Le score est compté par habitant : un petit village peut gagner. Le gagnant reçoit une statue sur sa place.`);
+    if (!w) return item('📅 Prochaines épreuves', `Elles commencent dans ${days(d.next_ms)}.`) + rule + adm;
+    const side = (v, c) => `<div style="flex:1;min-width:130px;background:${c};color:#fff;border-radius:12px;padding:10px;text-align:center"><b>${esc(v.name)}</b><div style="font-size:30px;font-weight:900">${v.score}</div><small style="color:#fff">${v.best.map((b, i) => `${i + 1}. ${esc(b.pseudo)} · ${b.points}`).join('<br>') || 'Pas encore de points'}</small></div>`;
+    return `<div class="item">${row(side(w.us, '#2456b8') + '<b>contre</b>' + side(w.them, '#a8323c'))}</div>` + (w.done ? item(w.winner === w.us.id ? '🏆 Ton village a gagné !' : w.winner ? '🥈 L’autre village a gagné' : '🤝 Égalité', `Prochaines épreuves dans ${days(d.next_ms)}.`)
+      : `<div class="item"><b>Jour ${w.day + 1} sur 5 : ${TR[w.trial][0]}</b><small>${TR[w.trial][1]}</small><div style="height:14px;border-radius:8px;background:#d9dcea;overflow:hidden;border:2px solid #1d2340"><div style="height:100%;width:${Math.min(100, w.mine / d.max * 100)}%;background:#3f8a5a"></div></div><small>Tes points aujourd’hui : ${w.mine} sur ${d.max} · fin des épreuves dans ${days(w.ends_ms)}</small></div>`) + rule + adm;
+  }};
+  ACTS.nx_epstart = async () => { const d = await K.call('POST', '/admin/epreuves', {}); if (d) { EP.d = d; renderPanel(); toast('⚔️ Les épreuves commencent !', '#ffc933'); } };
+  K.add({cmd: '/epreuves', alias: ['/villagecontrevillage'], panel: 'k2_epreuves', cat: 'amis', title: '🏘️ Village contre village', desc: 'Cinq jours d’épreuves par mois contre un autre village, avec une statue pour le gagnant.'});
+
+  const op0 = openPanel; openPanel = function (n) { if (n === 'k2_radio') RA.load(); if (n === 'k2_epreuves') EP.load(); if (n === 'k2_gazette') { GZ.load().then(() => { if (GZ.d) { GD().seen = String(GZ.d.week); K.save(); } }); } return op0.apply(this, arguments); };
+  TUTO_EXTRA.push({t: '📻 La radio', d: 'Tape /radio, choisis une musique et dédicace-la à un ami.'}, {t: '🗞️ La gazette', d: 'Chaque dimanche matin, /gazette raconte la semaine de ton village.'}, {t: '🏘️ Village contre village', d: 'Une fois par mois, gagne des points pour ton village pendant 5 jours. Tape /epreuves.'});
+  ACH.push({id: 'nx_radio', name: 'Animateur radio', what: 'musiques dédicacées', t: [1, 10, 50], title: 'Voix de l’île', get: () => (S.k2 && S.k2.radio && S.k2.radio.n) || 0});
+})();
+</script>
+<script id="mod-z187-diner-majordome">
+/* ===== Le grand dîner (/diner) et le majordome (/majordome) ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, {item, btn, row} = K, put = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; }, TAU = Math.PI * 2, SPH2 = (r, c, o) => mesh(new THREE.SphereGeometry(r, 14, 10), c, o);
+
+  /* ================= 36. le grand dîner ================= */
+  const DI = 'k2_diner', D = window.nxDiner = {mine: [], ot: {}, eat: 0, t: 0}, PRICE = 40, MAXP = 4;
+  /* [emoji, nom, sorte, couleur de l'assiette, forme] */
+  const DISH = {soupe: ['🍲', 'Soupe du jardin', 'e', 0xff9a3c, 'bol'], salade: ['🥗', 'Salade croquante', 'e', 0x6fbf4a, 'bol'], tarte: ['🥧', 'Tarte aux légumes', 'e', 0xd98a3a, 'plat'], poulet: ['🍗', 'Poulet doré', 'p', 0xc9772e, 'tas'], pates: ['🍝', 'Pâtes à la sauce', 'p', 0xf0c95a, 'tas'], poisson: ['🐟', 'Poisson grillé', 'p', 0x7fa8c9, 'long'], pizza: ['🍕', 'Pizza géante', 'p', 0xf2b64a, 'plat'], gateau: ['🎂', 'Gâteau au chocolat', 'd', 0x6b3f22, 'haut'], glace: ['🍨', 'Glace aux fraises', 'd', 0xff9ec4, 'tas'], crepes: ['🥞', 'Crêpes au miel', 'd', 0xe8b45a, 'haut'], jus: ['🧃', 'Jus de fruits', 'b', 0xff7a3c, 'verre'], limonade: ['🍋', 'Limonade', 'b', 0xf5e86a, 'verre'], chocolat: ['☕', 'Chocolat chaud', 'b', 0x7a4a2a, 'verre']};
+  const SORT = {e: 'Entrées', p: 'Plats', d: 'Desserts', b: 'Boissons'};
+  const all = () => { const l = D.mine.map(p => Object.assign({}, p)); Object.values(D.ot).forEach(o => o.l.forEach(p => l.push(p))); D.pn.forEach(p => l.push(p)); return l; }; D.pn = [];
+  /* la durée du bonus : la variété compte plus que la quantité */
+  const minutes = D.minutes = l => { const k = new Set(l.map(p => p.k)), s = new Set(l.map(p => DISH[p.k][2])), q = l.filter(p => p.s > 1).length; return l.length ? Math.min(60, 3 + k.size * 3 + (s.size === 4 ? 8 : 0) + Math.min(6, q)) : 0; };
+  const plate = p => { const d = DISH[p.k], g = new THREE.Group(); if (d[4] !== 'verre') put(g, CYL(0.46, 0.36, 0.08, 0xffffff, 18), 0, 0.04, 0);
+    if (d[4] === 'bol') { put(g, CYL(0.4, 0.24, 0.26, 0xf4f0e6, 16), 0, 0.18, 0); const s = put(g, SPH2(0.37, d[3]), 0, 0.28, 0); s.scale.y = 0.35; } else if (d[4] === 'plat') { put(g, CYL(0.42, 0.42, 0.1, d[3], 18), 0, 0.13, 0); for (let i = 0; i < 6; i++) put(g, CYL(0.06, 0.06, 0.03, i % 2 ? 0xd8402a : 0x4a9a3a, 8), Math.cos(i) * 0.24, 0.19, Math.sin(i) * 0.24); } else if (d[4] === 'haut') { for (let i = 0; i < 3; i++) put(g, CYL(0.34, 0.34, 0.13, i % 2 ? 0xfff0d8 : d[3], 18), 0, 0.15 + i * 0.13, 0); put(g, SPH2(0.08, 0xe02a4a), 0, 0.56, 0); } else if (d[4] === 'long') { const s = put(g, SPH2(0.18, d[3]), 0, 0.2, 0); s.scale.set(2, 0.7, 0.9); const t = put(g, mesh(new THREE.ConeGeometry(0.16, 0.24, 4), d[3]), 0.4, 0.2, 0); t.rotation.z = Math.PI / 2; } else if (d[4] === 'verre') { put(g, CYL(0.15, 0.12, 0.42, d[3], 12), 0, 0.21, 0); put(g, CYL(0.02, 0.02, 0.4, 0xffffff, 6), 0.05, 0.46, 0).rotation.z = -0.3; } else { [[0, 0], [0.16, 0.1], [-0.15, 0.08], [0.02, -0.17]].forEach(([x, z], i) => put(g, SPH2(0.17, d[3]), x, 0.2 + (i ? 0 : 0.1), z)); }
+    if (p.s > 1) { const gl = put(g, glowSprite(0xffe27a, 1.1), 0, 0.4, 0); gl.material.opacity = 0.35; } return g; };
+  const seats = [-7, -4.2, -1.4, 1.4, 4.2, 7].flatMap(x => [[x, -2.3, 0], [x, 2.3, Math.PI]]);
+  K.world(DI, 'Le grand dîner', 'À table !', 17, {sansHerbe: true, ground: 0xa8794a, sand: 0x8f6238, sea: 0x4a3626, sky: 0x3a2a4a}, () => {
+    D.g = null; put(worldGroup, B(17, 0.22, 2.9, 0xfff6e6), 0, 1.35, 0); put(worldGroup, B(17.1, 0.5, 3, 0xe8dcc4), 0, 1.02, 0); for (const x of [-7.8, 7.8]) for (const z of [-1.1, 1.1]) put(worldGroup, CYL(0.13, 0.13, 1.3, 0x5b3a22, 8), x, 0.6, z); put(worldGroup, B(16.6, 0.03, 0.8, 0xb8303c), 0, 1.48, 0);
+    for (let x = -8; x <= 8; x += 1.6) colliders.push({x, z: 0, r: 1.35}); seats.forEach(([x, z, r]) => { const g = put(worldGroup, new THREE.Group(), x, 0, z); g.rotation.y = r; put(g, B(1, 0.14, 0.9, 0x8b5a2b), 0, 0.62, 0); put(g, B(1, 1.3, 0.14, 0x7a4a26), 0, 1.3, -0.42); for (const a of [-0.4, 0.4]) for (const b of [-0.35, 0.35]) put(g, B(0.1, 0.6, 0.1, 0x5b3a22), a, 0.3, b); });
+    [-4.5, 0, 4.5].forEach((x, i) => { put(worldGroup, CYL(0.05, 0.05, 0.5, 0xfff6e6, 8), x, 1.75, 0); const f = put(worldGroup, mesh(new THREE.ConeGeometry(0.06, 0.2, 6), 0xffb03a, {basic: true}), x, 2.1, 0), g = put(worldGroup, glowSprite(0xffb45a, 2.6), x, 2.15, 0); animated.push(t => { f.scale.y = 1 + Math.sin(t * 9 + i) * 0.2; g.scale.setScalar(2.5 + Math.sin(t * 7 + i) * 0.25); }); });
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; if (Math.cos(a) > 0.94) continue; const w = put(worldGroup, B(3.8, 5, 0.5, i % 2 ? 0x7a4a5a : 0x8a5a68), Math.sin(a) * 16, 2.5, Math.cos(a) * 16); w.rotation.y = a; if (i % 4 === 1) { const p = put(worldGroup, B(1.6, 1.8, 0.1, 0xffe6a8, {basic: true}), Math.sin(a) * 15.6, 2.9, Math.cos(a) * 15.6); p.rotation.y = a; } }
+    /* le fourneau */ put(worldGroup, B(5, 1.4, 1.6, 0x4a5064), -8, 0.7, -10.5); put(worldGroup, B(1.6, 0.8, 0.1, 0xff8a3a, {basic: true}), -8, 0.6, -9.65); put(worldGroup, CYL(0.5, 0.45, 0.6, 0xb8bccb, 14), -9.2, 1.7, -10.4); put(worldGroup, CYL(0.55, 0.5, 0.2, 0x2a2a34, 14), -6.9, 1.5, -10.4); put(worldGroup, B(4.4, 1.2, 1.2, 0xc9ccd6), -8, 4.4, -11); colliders.push({x: -9.4, z: -10.5, r: 1.3}, {x: -8, z: -10.5, r: 1.3}, {x: -6.6, z: -10.5, r: 1.3});
+    interactables.push({pos: new THREE.Vector3(-8, 0, -8.2), r: 2.8, label: 'Cuisiner', action: () => openPanel('k2_diner')}); K.exit(0, 13.5, 0xff9a6b); draw();
+  }); WORLDS[DI].dedans = true;
+  const draw = () => { if (worldId !== DI) return; if (D.g && D.g.parent) D.g.parent.remove(D.g); D.g = new THREE.Group(); worldGroup.add(D.g); all().slice(0, 28).forEach((p, i) => put(D.g, plate(p), -7.6 + (i % 14) * 1.17, 1.47, i < 14 ? -0.85 : 0.85)); };
+  const tell = () => NX.tx('din', {l: D.mine.map(p => ({k: p.k, s: p.s}))});
+  NX.rx.din = (id, d, who) => { if (worldId !== DI) return; if (d.eat) { eat(+d.eat); return; } if (!Array.isArray(d.l)) return; const l = d.l.filter(p => p && DISH[p.k]).slice(0, MAXP).map(p => ({k: p.k, s: +p.s > 1 ? 2 : 1})), o = D.ot[id], sg = JSON.stringify(l); if (o) o.t = time; if (o && o.sg === sg) return; if (!o || l.length > o.l.length) { const p = l[l.length - 1]; if (p) toast(`${DISH[p.k][0]} ${who} apporte : ${DISH[p.k][1]}`, '#ffd84a'); } D.ot[id] = {l, sg, t: time}; draw(); K.refresh('k2_diner'); };
+  /* cuisiner : arrêter l'aiguille dans le vert */
+  D.cook = k => { if (D.mine.length >= MAXP) { K.bad(`${MAXP} plats au plus par personne`); return; } if (D.mine.some(p => p.k === k)) { K.bad('Tu as déjà fait ce plat : change un peu !'); return; } if (S.gold < PRICE) { K.bad(`Il te faut ${PRICE} $ d’ingrédients`); return; } S.gold -= PRICE; closePanel(); D.ck = {k, t: 0, z: 0.35 + Math.random() * 0.4}; NX.bar('nxdin', btn('x', '🍳 C’est cuit !', ' data-b="ok"', 'green'), () => D.stop()); };
+  D.stop = () => { const c = D.ck; if (!c) return; D.ck = null; NX.bar('nxdin', ''); K.hud('nxdinH', ''); const v = pos(c), ok = Math.abs(v - c.z) < 0.09, p = {k: c.k, s: ok ? 2 : 1}; D.mine.push(p); toast(ok ? `${DISH[c.k][0]} ${DISH[c.k][1]} : parfait !` : `${DISH[c.k][0]} ${DISH[c.k][1]} : ${v > c.z ? 'un peu trop cuit' : 'pas assez cuit'}, mais ça se mange`, ok ? '#7ee0a1' : '#ffc933'); sfx(ok ? 'level' : 'item', 0.25); K.save(); tell(); draw(); };
+  const pos = c => Math.min(1, c.t / 3.2);
+  K.pad.push((b, on) => { if (!D.ck || !on || (b !== 0 && b !== 2)) return false; D.stop(); return true; }); HOOK.key.push(k => { if (D.ck && (k === ' ' || k === 'e' || k === 'enter')) { D.stop(); return true; } return false; });
+  /* à table : tout le monde s'assoit, mange, puis reçoit le bonus */
+  const eat = at => { if (D.eat || worldId !== DI) return; D.eat = at; D.ck = null; NX.bar('nxdin', ''); closePanel(); const ids = [String(MP.me || '0'), ...[...MP.remotes.keys()].map(String)].sort(), i = Math.max(0, ids.indexOf(String(MP.me || '0'))) % seats.length, s = seats[(i * 2 + 4 + (i > 3 ? 1 : 0)) % seats.length]; if (player.riding) setRiding(false); sitAt(s[0], s[1], s[2], 0.1); toast('🍽️ Bon appétit !', '#ffd84a'); };
+  D.go = () => { const l = all(); if (l.length < 2) { K.bad('Il faut au moins 2 plats sur la table'); return; } const at = srvNow() + 9000; NX.tx('din', {eat: at}); eat(at); };
+  const done = () => { const l = all(), m = minutes(l), n = new Set(l.map(p => p.k)).size; D.eat = 0; D.mine = []; D.ot = {}; D.pn = []; draw(); if (!l.length) return; const d = K.data('diner', {n: 0, best: 0}); d.n++; d.best = Math.max(d.best, n); S.hp = maxHp(); S.mana = maxMana();
+    if (K.daily('diner', 3)) { S.cook = {k: 'diner', until: srvNow() + m * 60000, txt: '🍽️ Grand dîner : +20 % de dégâts, +20 % d’expérience et +10 % de vitesse'}; toast(`😋 Quel repas ! ${n} plats différents : bonus pendant ${m} minutes`, '#ffc933'); if (window.nxFete) window.nxFete(); } else toast('😋 Un vrai délice ! (3 bonus par jour au plus)', '#ffc933'); sfx('level', 0.3); K.save(); achCheck(); };
+  const good = () => cookOn('diner'); HOOK.hit.push(() => good() ? 1.2 : 1); HOOK.xp.push(() => good() ? 1.2 : 1); HOOK.speed.push(() => good() ? 1.1 : 1);
+  HOOK.tick.push(dt => {
+    if (worldId !== DI) { if (D.ck) { D.ck = null; NX.bar('nxdin', ''); K.hud('nxdinH', ''); } if (D.mine.length || D.pn.length) { D.mine = []; D.pn = []; } D.ot = {}; D.eat = 0; return; }
+    if (D.ck) { D.ck.t += dt; const c = D.ck, v = pos(c); K.hud('nxdinH', `${DISH[c.k][0]} Arrête la cuisson dans le vert !<div style="position:relative;height:20px;border-radius:10px;background:linear-gradient(90deg,#5fc8e6,#ffe27a,#e2574c);margin-top:6px"><div style="position:absolute;left:${(c.z - 0.09) * 100}%;width:18%;top:0;bottom:0;background:#2fae5a;border:2px solid #fff;box-sizing:border-box"></div><div style="position:absolute;left:${v * 100}%;top:-4px;width:5px;height:28px;background:#1d2340;border:1px solid #fff"></div></div>`, '#ff9a6b'); if (v >= 1) D.stop(); }
+    D.t -= dt; if (D.t <= 0) { D.t = 3; if (NX.humans()) tell(); Object.keys(D.ot).forEach(id => { if (![...MP.remotes.keys()].map(String).includes(String(id)) && !D.eat) { delete D.ot[id]; draw(); } }); }
+    if (D.eat) { if (Math.random() < dt * 4) dmgNum(new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 8, 0, 0), ['😋', '🍴', '💛', '✨'][Math.floor(Math.random() * 4)], '#fff', 2.4); if (srvNow() > D.eat) done(); }
+  });
+  NX.asks.diner = {text: n => `🍽️ ${n} t’invite à un grand dîner !`, yes: () => K.go(DI, '🍽️ À table !'), start: () => { if (worldId !== DI) K.go(DI, '🍽️ À table !'); }};
+  PANELS.k2_diner = {title: () => '🍽️ Le grand dîner', html: () => {
+    const l = all(), here = worldId === DI; if (!here) return item('Un repas entre amis', 'Chacun cuisine jusqu’à 4 plats et les pose sur la grande table. Plus il y a de plats différents, plus le bonus dure longtemps pour tout le monde.') + `<div class="item">${row(btn('nx_digo', '🍽️ Mettre la table', '', 'green'))}</div><div class="item"><b>Inviter quelqu’un</b>${NX.pick('nx_diask')}</div>`;
+    const m = minutes(l), so = new Set(l.map(p => DISH[p.k][2]));
+    return `<div class="item"><b>Sur la table : ${l.length} plat${l.length > 1 ? 's' : ''} · bonus de ${m} minutes</b><small>${l.map(p => `${DISH[p.k][0]} ${DISH[p.k][1]}${p.s > 1 ? ' ⭐' : ''}`).join(' · ') || 'Rien pour l’instant.'}</small><small>${Object.entries(SORT).map(([k, n]) => `${so.has(k) ? '✅' : '⬜'} ${n}`).join(' ')} · les quatre ensemble : +8 minutes</small>${row(btn('nx_dieat', '🔔 À table !', '', 'green') + (!NX.humans() && !D.pn.length ? btn('nx_dipnj', '👵 Inviter des voisins', '', 'alt') : ''))}</div>`
+      + Object.entries(SORT).map(([s, n]) => `<div class="item"><b>${n}</b>${row(Object.keys(DISH).filter(k => DISH[k][2] === s).map(k => btn('nx_dick', `${DISH[k][0]} ${DISH[k][1]}`, ` data-k="${k}"`, D.mine.some(p => p.k === k) ? 'green' : 'alt')).join(''))}</div>`).join('') + item('Les ingrédients', `${PRICE} $ par plat. Arrête la cuisson dans le vert pour un plat parfait ⭐ : il ajoute une minute. Tu en as fait ${D.mine.length} sur ${MAXP}.`);
+  }};
+  ACTS.nx_digo = () => K.go(DI, '🍽️ Va au fourneau pour cuisiner'); ACTS.nx_dick = b => D.cook(b.dataset.k); ACTS.nx_dieat = () => D.go(); ACTS.nx_diask = b => NX.ask('diner', b.dataset.k);
+  /* seul ? des voisins viennent, chacun avec un plat */
+  ACTS.nx_dipnj = () => { if (D.pn.length) return; const ks = Object.keys(DISH).sort(() => Math.random() - 0.5); [['👵 Mamie Rose', 0xe89ab8, 0xe8e8ee, 2], ['👴 Papi Georges', 0x4a7a4a, 0xd8d8de, 5], ['🧑 Lucas', 0xffb03a, 0x4a2f1b, 8]].forEach(([n, sh, ha, si], i) => { const h = makeHumanoid({skin: 0xf5c99b, shirt: sh, pants: 0x3a3550, hair: ha}), s = seats[si]; put(worldGroup, h.g, s[0], 0.1, s[1]); h.g.rotation.y = s[2]; NX.sit(h); addLabel(h.g, 3.3, n, 'npc'); animated.push(t => { h.armR.rotation.x = -0.5 - Math.max(0, Math.sin(t * 2 + i * 2)) * (D.eat ? 1.4 : 0.2); }); D.pn.push({k: ks[i], s: 1}); }); draw(); renderPanel(); toast('👵 Les voisins arrivent avec leurs plats', '#ffd84a'); };
+  K.add({cmd: '/diner', alias: ['/granddiner', '/repas'], panel: 'k2_diner', cat: 'amis', title: '🍽️ Le grand dîner', desc: 'Cuisine avec tes amis et mangez ensemble : plus le repas est varié, plus le bonus dure.'});
+
+  /* ================= 37. le majordome ================= */
+  const M = window.nxMajor = {q: [], t: 0, seen: new Set()}, MD = () => K.data('major', {on: 0, name: 'Anselme', c: 0, an: 1, w: 0}), COST = 100, COL = [[0x22222e, 'Noir'], [0x7a1f2a, 'Rouge'], [0x1f3f7a, 'Bleu'], [0x2a5a3a, 'Vert'], [0x5a2a6a, 'Violet']];
+  const say = s => { if (M.h && M.h.g.parent && window.AX && AX.sayBubble) AX.sayBubble(M.h.g, 4.6, s, 6); else toast(`🤵 ${esc(MD().name)} : ${s}`, '#ffd84a'); };
+  const build = () => { if (M.h && M.h.g.parent) M.h.g.parent.remove(M.h.g); if (M.lb) { M.lb.el.remove(); const i = labels.indexOf(M.lb); if (i >= 0) labels.splice(i, 1); } if (M.it) { const i = interactables.indexOf(M.it); if (i >= 0) interactables.splice(i, 1); } M.h = M.lb = M.it = null; if (!S || !MD().on || worldId !== 'chez_moi' || MP.visit) return;
+    const p = K.spot('major', [[3.2, 3.6], [-3.2, 3.6], [4.5, 0], [-4.5, 0], [0, -3], [2, 0]], 0.7) || {x: 3, z: 2}, h = M.h = makeHumanoid({skin: 0xf0c8a0, shirt: COL[MD().c][0], pants: 0x1a1a24, hair: 0x8a8a94}); put(worldGroup, h.g, p.x, groundAt(p.x, p.z), p.z); M.home = {x: p.x, z: p.z}; put(h.torso, B(0.34, 0.7, 0.06, 0xffffff), 0, 0.1, 0.32); const n = put(h.torso, B(0.3, 0.12, 0.08, 0x111118), 0, 0.42, 0.35); void n; put(h.head, B(0.34, 0.06, 0.06, 0x8a8a94), 0, -0.12, 0.34);
+    M.lb = addLabel(h.g, 3.5, '🤵 ' + esc(MD().name), 'npc'); M.it = {pos: h.g.position.clone().setY(0), r: 2.6, label: `Parler à ${MD().name}`, action: () => openPanel('k2_major')}; interactables.push(M.it); setTimeout(() => { if (M.h === h) say(M.q.length ? M.q.shift() : ['Bienvenue à la maison.', 'Tout est en ordre.', 'Le thé est chaud.', 'J’ai épousseté vos trophées.'][Math.floor(Math.random() * 4)]); }, 1800); };
+  HOOK.world.push(() => { M.h = null; M.lb = null; M.it = null; M.seen = new Set([...MP.remotes.keys()]); M.wait = 2.5; build(); });
+  /* il arrose : chaque plante pousse un quart plus vite, une fois par plante */
+  M.water = () => { const G = gardenS(); let n = 0; if (G) G.plots.forEach(p => { if (p && CROPS[p.k] && !p.w && plotLeft(p) > 0) { p.t0 -= CROPS[p.k].min * 15000; p.w = 1; n++; } }); if (n) { MD().w += n; persist(); } return n; };
+  /* il range : les armes du sac (pas celles en main) vont au coffre, et le coffre est trié de la plus forte à la plus faible */
+  M.tidy = () => { let n = 0; S.weapons.slice(HAND_MAX).forEach(id => { if (S.weapons.length > 1 && WEAPONS[id]) { const st = wStock(id), ch = S.chest[id] = S.chest[id] || {}; Object.entries(st).forEach(([l, q]) => { ch[l] = (ch[l] || 0) + q; }); delete S.wstock[id]; S.weapons.splice(S.weapons.indexOf(id), 1); n++; } }); const o = Object.entries(S.chest).sort((a, b) => ((WEAPONS[b[0]] || {}).dmg || 0) - ((WEAPONS[a[0]] || {}).dmg || 0)); Object.keys(S.chest).forEach(k => delete S.chest[k]); o.forEach(([k, v]) => { S.chest[k] = v; }); equip(); renderHotbar(); persist(); return n; };
+  HOOK.tick.push(dt => {
+    if (!S || !S.k2 || !S.k2.major || !S.k2.major.on) return; M.t -= dt; M.wait -= dt;
+    if (M.h && M.home) { const g = M.h.g, a = time * 0.25, busy = M.job > 0; M.job -= dt; const dx = player.pos.x - g.position.x, dz = player.pos.z - g.position.z; g.rotation.y = busy ? a * 8 : Math.atan2(dx, dz); M.h.armR.rotation.x = busy ? -1.2 + Math.sin(time * 9) * 0.4 : -0.9; M.h.armL.rotation.x = 0; }
+    if (M.t > 0) return; M.t = 4; const n = M.water(); if (n) { const s = `J’ai arrosé ${n} plante${n > 1 ? 's' : ''} : ${n > 1 ? 'elles poussent' : 'elle pousse'} plus vite.`; if (M.h) { M.job = 2; say(s); } else M.q = [s]; }
+    if (MD().an && !MP.visit && (worldId === 'base' || inMyHouse()) && M.wait <= 0) MP.remotes.forEach((r, id) => { if (M.seen.has(id)) return; M.seen.add(id); sfx('item', 0.2); const s = `${esc(NX.name(id))} vient d’arriver !`; toast(`🔔 ${esc(MD().name)} annonce : ${s}`, '#ffd84a'); if (M.h) say(s); }); M.seen.forEach(id => { if (!MP.remotes.has(id)) M.seen.delete(id); });
+  });
+  PANELS.k2_major = {title: () => '🤵 Le majordome', html: () => { const d = MD(); if (!d.on) return `<div class="item"><b>Engager un majordome : ${COST} $</b><small>Il vit dans ton salon. Il arrose tes plantes (elles poussent un quart plus vite), range ton coffre et annonce tes visiteurs. Tu paies une seule fois.</small>${row(K.input('nxmjn', 'Son nom', 16, d.name))}${row(btn('nx_mjbuy', `🤵 L’engager (${COST} $)`, '', 'green'))}</div>`;
+    return `<div class="item"><b>${esc(d.name)} travaille chez toi</b><small>${d.w} plante${d.w > 1 ? 's' : ''} arrosée${d.w > 1 ? 's' : ''}. Il arrose tout seul dès que tu plantes.</small>${inMyHouse() ? row(btn('nx_mjtidy', '🧹 Ranger mon sac et mon coffre', '', 'green')) : '<small>Va dans ta maison pour lui demander de ranger ton coffre.</small>'}${row(btn('nx_mjan', d.an ? '🔔 Il annonce les visiteurs' : '🔕 Il n’annonce personne', '', d.an ? 'green' : 'alt'))}</div><div class="item"><b>Sa tenue</b>${row(COL.map((c, i) => btn('nx_mjc', c[1], ` data-k="${i}"`, d.c === i ? 'green' : 'alt')).join(''))}${row(K.input('nxmjn', 'Son nom', 16, d.name) + btn('nx_mjname', '✏️ Renommer', '', 'alt'))}</div>`; }};
+  const nm = () => (K.val('nxmjn') || 'Anselme').slice(0, 16);
+  ACTS.nx_mjbuy = () => { if (S.gold < COST) { K.bad(`Il te faut ${COST} $`); return; } const n = nm(); S.gold -= COST; Object.assign(MD(), {on: 1, name: n}); K.save(); build(); sfx('level', 0.3); toast(`🤵 ${esc(n)} t’attend dans ton salon`, '#7ee0a1'); renderPanel(); };
+  ACTS.nx_mjtidy = () => { if (!inMyHouse()) return; const n = M.tidy(); M.job = 3; closePanel(); say(n ? `J’ai rangé ${n} arme${n > 1 ? 's' : ''} dans le coffre, les plus fortes devant.` : 'Le coffre est trié, les armes les plus fortes devant.'); }; ACTS.nx_mjan = () => { MD().an = MD().an ? 0 : 1; K.save(); renderPanel(); }; ACTS.nx_mjc = b => { MD().c = +b.dataset.k; K.save(); build(); renderPanel(); }; ACTS.nx_mjname = () => { MD().name = nm(); K.save(); build(); renderPanel(); };
+  K.add({cmd: '/majordome', alias: ['/valet'], panel: 'k2_major', cat: 'collection', title: '🤵 Le majordome', desc: 'Pour 100 $, il arrose tes plantes, range ton coffre et annonce tes visiteurs.'});
+  TUTO_EXTRA.push({t: '🍽️ Le grand dîner', d: 'Tape /diner, cuisine des plats différents avec tes amis, puis sonne la cloche : le bonus est pour tout le monde.'}, {t: '🤵 Le majordome', d: 'Tape /majordome pour en engager un à 100 $. Il s’occupe des plantes, du coffre et des visiteurs.'});
+  ACH.push({id: 'nx_diner', name: 'Grand chef', what: 'plats différents dans un dîner', t: [3, 6, 10], title: 'Chef étoilé', get: () => (S.k2 && S.k2.diner && S.k2.diner.best) || 0});
+})();
+</script>
 <!-- /MODS -->
 </body>
 </html>
