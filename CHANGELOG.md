@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.257.0](https://github.com/Gaspard68/arcane_island/compare/v2.256.0...v2.257.0) (2026-12-24)
+
+### Nouveautés
+
+* chercher et filtrer les armes du sac, comparer armes et armures avec ce que tu portes, monstres de quête et métiers des personnages sur la carte, et fenêtre Mon suivi (quêtes, défis et primes) ([96c1717](https://github.com/Gaspard68/arcane_island/commit/96c17170764e3c05cf735bf25390fbbcd8d152d2))
+
 ## [2.256.0](https://github.com/Gaspard68/arcane_island/compare/v2.255.0...v2.256.0) (2026-12-24)
 
 ### Nouveautés
