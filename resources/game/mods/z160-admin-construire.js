@@ -143,7 +143,7 @@
 
   /* =========================== les trois fenêtres =========================== */
   const put = async (kind, data, label) => {
-    const v = AX.v, at = v.id ? {x: v.px, z: v.pz} : spawnFront(4), rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
+    const v = AX.v, [fx, fz] = spawnFront(4), at = v.id ? {x: v.px, z: v.pz} : {x: fx, z: fz}, rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
     const body = {world: worldId, kind, x: +(+at.x).toFixed(2), z: +(+at.z).toFixed(2), rot: +rot.toFixed(2), data}; const d = await post('/choses' + (v.id ? '/' + v.id : ''), body); if (!d) return false;
     if (!v.id) AX.did(label, async () => { const r = await post(`/choses/${d.id}/enlever`, {}); AX.poll(); return r; });
     K.ok(v.id ? '✅ Changé pour tout le monde' : `${label} : tout le monde le voit`); await AX.poll(); sfx('item', 0.3); return true;

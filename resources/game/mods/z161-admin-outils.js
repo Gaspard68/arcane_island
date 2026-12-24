@@ -95,5 +95,6 @@
   }};
   ACTS.ax_run = b => { const c = b.dataset.c; closePanel(); runCommand(c); };
   ACTS.ax_star = b => { const f = FAV(), c = b.dataset.c, i = f.indexOf(c); if (i >= 0) f.splice(i, 1); else if (f.length >= 12) { K.bad('12 boutons préférés au plus'); return; } else f.push(c); K.save(); renderPanel(); };
+  ACTS.ax_home = () => runCommand('/admin');
   AX.cmd('/admin', '🧭 Tableau de bord', 'Une seule page avec les joueurs connectés, ce qu’il y a à traiter, et tous tes boutons d’admin.', r => { if (r) { runCommand('/admin_' + r); return; } D.d = null; AX.open('ax_home'); load(); }, 'Gérer');
 })();
