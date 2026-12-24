@@ -15,6 +15,7 @@ use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\CreationController;
+use App\Http\Controllers\DailyRunController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
@@ -340,6 +341,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::middleware('throttle:mp')->group(function () {
         Route::post('/report', [SocialPlusController::class, 'report']);
         Route::get('/report/mine', [SocialPlusController::class, 'myReports']); // 2.260
+        Route::get('/course-du-jour', [DailyRunController::class, 'show']); // 2.263 : la course du jour et son classement
+        Route::post('/course-du-jour/depart', [DailyRunController::class, 'start']);
+        Route::post('/course-du-jour/arrivee', [DailyRunController::class, 'finish']);
         Route::get('/market/prices', [SocialPlusController::class, 'prices']);
         Route::get('/loans', [SocialPlusController::class, 'loans']);
         Route::post('/loans', [SocialPlusController::class, 'askLoan']);
