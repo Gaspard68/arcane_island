@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.259.0](https://github.com/Gaspard68/arcane_island/compare/v2.258.0...v2.259.0) (2026-12-24)
+
+### Nouveautés
+
+* le joystick suit le pouce sans jamais passer sur les boutons et sa taille se règle, tailles de boutons en un clic (petits, normaux, grands), et économie de batterie automatique quand la batterie est faible ([8daeafe](https://github.com/Gaspard68/arcane_island/commit/8daeafee20bcc77c2c2cb424501ab705e62fe3d4))
+
+### Technique
+
+* traduire la note de version 2.258 ([73e0435](https://github.com/Gaspard68/arcane_island/commit/73e04350b6126b9e920049262cdcf3b7a3db899a))
+
 ## [2.258.0](https://github.com/Gaspard68/arcane_island/compare/v2.257.0...v2.258.0) (2026-12-24)
 
 ### Nouveautés
