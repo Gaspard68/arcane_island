@@ -29832,7 +29832,7 @@ function startGame(user, save) {
   const save = () => { try { persist(); } catch (e) { void e; } };
   let dirty = false, dirtyT = 0;
   const later = () => { dirty = true; };
-  const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return false; };
+  const adminOk = () => { if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN && S && S.cheats) return true; log('Commande réservée aux admins du jeu.', '#ff9a8b'); return false; };
   const hud = () => { try { refreshHud(true); } catch (e) { void e; } };
   const rer = name => { if (panelOpen === name) renderPanel(); };
   const bar = (pc, col) => `<div style="height:12px;border-radius:6px;background:#e3e0f5;overflow:hidden;border:2px solid var(--ink)"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pc))}%;background:${col};transition:width .6s ease"></i></div>`;
@@ -29842,14 +29842,14 @@ function startGame(user, save) {
      1. PASSE DE SAISON GRATUIT (/saison)
      ========================================================= */
   const TIERS = 50, PER = 100;
-  const MONTHS = ['janvier', __t('février'), 'mars', 'avril', 'mai', 'juin', 'juillet', __t('août'), 'septembre', 'octobre', 'novembre', __t('décembre')];
-  const NAMES = [__t('Saison de l’hiver'), __t('Saison des glaces'), __t('Saison du printemps'), __t('Saison des fleurs'), __t('Saison des cerisiers'), __t('Saison de l’été'), __t('Saison du soleil'), __t('Saison des vagues'), __t('Saison de l’automne'), __t('Saison des citrouilles'), __t('Saison des feuilles'), __t('Saison des neiges')];
+  const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const NAMES = ['Saison de l’hiver', 'Saison des glaces', 'Saison du printemps', 'Saison des fleurs', 'Saison des cerisiers', 'Saison de l’été', 'Saison du soleil', 'Saison des vagues', 'Saison de l’automne', 'Saison des citrouilles', 'Saison des feuilles', 'Saison des neiges'];
   const pDate = () => { const n = srvNow(); return new Date(n + parisOff(n)); };
   const curId = () => { const d = pDate(); return d.getUTCFullYear() * 100 + d.getUTCMonth() + 1; };
   const idMonth = id => ((id % 100) + 11) % 12;
   const seasonName = id => NAMES[idMonth(id)];
   const seasonLabel = id => `${seasonName(id)} (${MONTHS[idMonth(id)]} ${Math.floor(id / 100)})`;
-  const titleOf = (id, big) => (big ? __t('Légende ') : __t('Héros ')) + seasonName(id).replace(/^Saison /, '');
+  const titleOf = (id, big) => (big ? 'Légende ' : 'Héros ') + seasonName(id).replace(/^Saison /, '');
   function daysLeft() {
     const d = pDate(), end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
     return Math.max(0, Math.ceil((end - d.getTime()) / 864e5));
@@ -29873,7 +29873,7 @@ function startGame(user, save) {
     if (s.id !== SID) {
       if (s.id && (s.ps > 0 || Object.keys(s.got).length)) {
         s.hist[s.id] = {t: tierOf(s.ps), ps: s.ps};
-        toast(__tt`🎟️ Nouvelle saison : ${seasonName(SID)} ! Ton passe repart au palier 0 (/saison)`, '#c9bfff');
+        toast(`🎟️ Nouvelle saison : ${seasonName(SID)} ! Ton passe repart au palier 0 (/saison)`, '#c9bfff');
       }
       s.id = SID; s.ps = 0; s.got = {}; later();
     }
@@ -29888,7 +29888,7 @@ function startGame(user, save) {
     const s = SN(); if (!s || !(n > 0)) return;
     const t0 = tierOf(s.ps); s.ps = Math.min(TIERS * PER, s.ps + Math.round(n)); const t1 = tierOf(s.ps);
     if (t1 > t0) {
-      toast(__tt`🎟️ Passe de saison : palier ${t1} atteint ! Récupère ta récompense (/saison)`, '#ffd84a'); sfx('level');
+      toast(`🎟️ Passe de saison : palier ${t1} atteint ! Récupère ta récompense (/saison)`, '#ffd84a'); sfx('level');
       try { achCheck(); } catch (e) { void e; }
       save(); rer('saison');
     } else later();
@@ -29902,22 +29902,22 @@ function startGame(user, save) {
     const id = SN().id;
     if (t === TIERS) {
       const mt = seasonMount(id);
-      return {ico: '🏆', txt: __tt`${mt ? mountName(mt) + __t(' doré (monture exclusive)') : __t('Grand trésor')} + titre « ${titleOf(id, true)} »`, give: () => {
-        if (mt) { if (addMount(mt, true) < 0) { toast(__t('Tes boîtes de l’écurie sont pleines : libère une place (B) puis reviens'), '#ff9a8b'); sfx('error'); return false; } }
+      return {ico: '🏆', txt: `${mt ? mountName(mt) + ' doré (monture exclusive)' : 'Grand trésor'} + titre « ${titleOf(id, true)} »`, give: () => {
+        if (mt) { if (addMount(mt, true) < 0) { toast('Tes boîtes de l’écurie sont pleines : libère une place (B) puis reviens', '#ff9a8b'); sfx('error'); return false; } }
         else S.gold += goldFor(t) * 10;
         giveTitle(titleOf(id, true)); return true;
       }};
     }
-    if (t === 25) return {ico: '🏅', txt: __tt`Titre « ${titleOf(id, false)} » + ${fmt(goldFor(t))} $`, give: () => { giveTitle(titleOf(id, false)); S.gold += goldFor(t); return true; }};
+    if (t === 25) return {ico: '🏅', txt: `Titre « ${titleOf(id, false)} » + ${fmt(goldFor(t))} $`, give: () => { giveTitle(titleOf(id, false)); S.gold += goldFor(t); return true; }};
     if (t % 10 === 0) {
       const gold = t >= 30;
-      return {ico: gold ? '✨' : '🥚', txt: gold ? __t('Œuf doré de compagnon') : __t('Œuf de compagnon'), give: () => {
-        if (S.eggs && S.eggs.length >= 9) { toast(__t('Tu as déjà 9 œufs : fais-en éclore avant de récupérer celui-ci'), '#ff9a8b'); sfx('error'); return false; }
+      return {ico: gold ? '✨' : '🥚', txt: gold ? 'Œuf doré de compagnon' : 'Œuf de compagnon', give: () => {
+        if (S.eggs && S.eggs.length >= 9) { toast('Tu as déjà 9 œufs : fais-en éclore avant de récupérer celui-ci', '#ff9a8b'); sfx('error'); return false; }
         eggGive((W && W.uni) || 'origine', gold); return true;
       }};
     }
     if (t % 5 === 0) {
-      if (GIFT_KINDS.card) return {ico: '🃏', txt: __t('Paquet de 5 cartes à collectionner'), give: () => {
+      if (GIFT_KINDS.card) return {ico: '🃏', txt: 'Paquet de 5 cartes à collectionner', give: () => {
         const L = GIFT_KINDS.card.list(); if (!L.length) { S.gold += goldFor(t) * 2; return true; }
         for (let i = 0; i < 5; i++) GIFT_KINDS.card.give(L[Math.floor(Math.random() * L.length)][0], 1);
         return true;
@@ -29930,7 +29930,7 @@ function startGame(user, save) {
     }
     if (t % 2 === 0) {
       const p = 2 + Math.floor(t / 10), m = 1 + Math.floor(t / 15);
-      return {ico: '🧪', txt: __tt`${p} potions de vie + ${m} potion${m > 1 ? 's' : ''} de mana`, give: () => { S.inv.potion = (S.inv.potion || 0) + p; S.inv.mpotion = (S.inv.mpotion || 0) + m; return true; }};
+      return {ico: '🧪', txt: `${p} potions de vie + ${m} potion${m > 1 ? 's' : ''} de mana`, give: () => { S.inv.potion = (S.inv.potion || 0) + p; S.inv.mpotion = (S.inv.mpotion || 0) + m; return true; }};
     }
     return {ico: '💰', txt: `${fmt(goldFor(t))} $`, give: () => { S.gold += goldFor(t); return true; }};
   }
@@ -29947,36 +29947,36 @@ function startGame(user, save) {
   function claimable() { const s = SN(); const out = []; for (let t = 1; t <= tierOf(s.ps); t++) if (!s.got[t]) out.push(t); return out; }
 
   PANELS.saison = {
-    title: () => __t('🎟️ Passe de saison'),
+    title: () => '🎟️ Passe de saison',
     html: () => {
       const s = SN(); if (!s) return '';
       const tr = tierOf(s.ps), inT = s.ps - tr * PER, C = claimable(), mt = seasonMount(s.id);
-      let h = __tt`<div class="item"><b>${esc(seasonLabel(s.id))}</b><small>Passe GRATUIT : gagne des points de saison (PS) en jouant. Monstre +2 (doré, élite, boss : plus), poisson +5, filon miné +3, coffre au trésor +10, niveau gagné +20, défi du jour réussi +50. Encore ${daysLeft()} jour${daysLeft() > 1 ? 's' : ''} avant la nouvelle saison.</small>`;
-      h += __tt`<div class="row" style="gap:8px;align-items:center;margin:6px 0"><b>${__t('Palier')} ${tr} / ${TIERS}</b><small>${fmt(s.ps)} PS au total</small></div>`;
-      h += tr >= TIERS ? bar(100, '#ffd84a') + __t('<small>Passe terminé, bravo !</small>') : bar(inT, '#7b6cff') + __tt`<small>${inT} / ${PER} PS pour le palier ${tr + 1}</small>`;
-      if (mt) h += __tt`<small>🏆 Palier 50 : <b>${esc(mountName(mt))} doré</b>, la monture exclusive de ce mois !</small>`;
-      h += __tt`<div class="row" style="gap:6px;margin-top:6px"><button class="btn green" data-act="saison_all" ${C.length ? '' : 'disabled'}>Tout récupérer (${C.length})</button></div></div>`;
+      let h = `<div class="item"><b>${esc(seasonLabel(s.id))}</b><small>Passe GRATUIT : gagne des points de saison (PS) en jouant. Monstre +2 (doré, élite, boss : plus), poisson +5, filon miné +3, coffre au trésor +10, niveau gagné +20, défi du jour réussi +50. Encore ${daysLeft()} jour${daysLeft() > 1 ? 's' : ''} avant la nouvelle saison.</small>`;
+      h += `<div class="row" style="gap:8px;align-items:center;margin:6px 0"><b>${__t('Palier')} ${tr} / ${TIERS}</b><small>${fmt(s.ps)} PS au total</small></div>`;
+      h += tr >= TIERS ? bar(100, '#ffd84a') + '<small>Passe terminé, bravo !</small>' : bar(inT, '#7b6cff') + `<small>${inT} / ${PER} PS pour le palier ${tr + 1}</small>`;
+      if (mt) h += `<small>🏆 Palier 50 : <b>${esc(mountName(mt))} doré</b>, la monture exclusive de ce mois !</small>`;
+      h += `<div class="row" style="gap:6px;margin-top:6px"><button class="btn green" data-act="saison_all" ${C.length ? '' : 'disabled'}>Tout récupérer (${C.length})</button></div></div>`;
       h += '<div class="bgrid" style="grid-template-columns:1fr">';
       for (let t = 1; t <= TIERS; t++) {
         const r = reward(t), got = !!s.got[t], can = !got && t <= tr;
-        const st = got ? '<b style="color:#2e9e5b">✓</b>' : can ? __tt`<button class="btn green" style="padding:3px 10px" data-act="saison_claim" data-k="${t}">Récupérer</button>` : '<span>🔒</span>';
+        const st = got ? '<b style="color:#2e9e5b">✓</b>' : can ? `<button class="btn green" style="padding:3px 10px" data-act="saison_claim" data-k="${t}">Récupérer</button>` : '<span>🔒</span>';
         h += `<div class="item" style="display:flex;gap:8px;align-items:center;opacity:${got ? 0.6 : can ? 1 : 0.75};${t === 25 || t === TIERS ? 'border-color:#d98a00' : ''}"><span style="font-size:22px">${r.ico}</span><div style="flex:1"><b>${__t('Palier')} ${t}</b> <small>${esc(r.txt)}</small></div>${st}</div>`;
       }
       h += '</div>';
       const T = Object.keys(s.titles);
-      if (T.length) h += __tt`<div class="item"><b>🏅 Titres de saison</b><div class="row" style="gap:6px;flex-wrap:wrap">` + T.map(x => `<button class="btn ${S.title === x ? '' : 'alt'}" style="padding:4px 10px" data-act="saison_title" data-t="${esc(x)}">${esc(x)}</button>`).join('') + '</div></div>';
+      if (T.length) h += `<div class="item"><b>🏅 Titres de saison</b><div class="row" style="gap:6px;flex-wrap:wrap">` + T.map(x => `<button class="btn ${S.title === x ? '' : 'alt'}" style="padding:4px 10px" data-act="saison_title" data-t="${esc(x)}">${esc(x)}</button>`).join('') + '</div></div>';
       const H = Object.keys(s.hist).sort().reverse();
-      if (H.length) h += item(__t('📜 Saisons passées'), H.map(k => `${esc(seasonLabel(+k))} : palier ${s.hist[k].t}`).join('<br>'));
+      if (H.length) h += item('📜 Saisons passées', H.map(k => `${esc(seasonLabel(+k))} : palier ${s.hist[k].t}`).join('<br>'));
       return h;
     }
   };
   ACTS.saison_claim = b => { if (claim(+b.dataset.k)) { hud(); save(); } renderPanel(); };
   ACTS.saison_all = () => {
     let n = 0; claimable().forEach(t => { if (claim(t, true)) n++; });
-    if (n) { toast(__tt`🎟️ ${n} récompense${n > 1 ? 's' : ''} du passe récupérée${n > 1 ? 's' : ''} !`, '#7ee0a1'); sfx('chest'); hud(); save(); }
+    if (n) { toast(`🎟️ ${n} récompense${n > 1 ? 's' : ''} du passe récupérée${n > 1 ? 's' : ''} !`, '#7ee0a1'); sfx('chest'); hud(); save(); }
     renderPanel();
   };
-  ACTS.saison_title = b => { S.title = b.dataset.t || ''; save(); renderPanel(); toast(__t('Ton titre : ') + S.title, '#c9bfff'); };
+  ACTS.saison_title = b => { S.title = b.dataset.t || ''; save(); renderPanel(); toast('Ton titre : ' + S.title, '#c9bfff'); };
 
   function openSaison() { if (!S) return; SN(); openPanel('saison'); }
   /* /saison sans mot = le passe ; /saison printemps|ete|automne|hiver|auto = la météo, comme avant */
@@ -29987,13 +29987,13 @@ function startGame(user, save) {
     if (k === 'auto' || k === 'automatique') setSeason(null);
     else {
       const f = SEASONS.find(x => norm(x[0]) === k || norm(x[2]) === k || norm(x[0]).startsWith(k));
-      if (!f) { log(__t('Saisons : printemps, ete, automne, hiver, auto (ou /saison tout court pour le passe de saison)'), '#ff9a8b'); return; }
+      if (!f) { log('Saisons : printemps, ete, automne, hiver, auto (ou /saison tout court pour le passe de saison)', '#ff9a8b'); return; }
       setSeason(f[0]);
     }
     if (panelOpen === 'cmds' || panelOpen === 'meteo') renderPanel();
   };
   CMDS['/passe'] = CMDS['/passedesaison'] = () => openSaison();
-  CMDS['/saisonplus'] = () => { if (!adminOk()) return; addPs(1000, 'admin'); save(); log(__t('Admin : +1 000 points de saison.'), '#c9bfff'); openSaison(); };
+  CMDS['/saisonplus'] = () => { if (!adminOk()) return; addPs(1000, 'admin'); save(); log('Admin : +1 000 points de saison.', '#c9bfff'); openSaison(); };
 
   /* ---------- gains de points ---------- */
   HOOK.kill.push(e => {
@@ -30016,12 +30016,12 @@ function startGame(user, save) {
     else if ((S.level || 1) < s.lv) s.lv = S.level || 1;
     const trs = (S.stats && S.stats.treasure) || 0;
     if (typeof s.tr !== 'number' || trs < s.tr) s.tr = trs;
-    if (trs > s.tr) { addPs(10 * Math.min(5, trs - s.tr), __t('trésor')); s.tr = trs; later(); }
+    if (trs > s.tr) { addPs(10 * Math.min(5, trs - s.tr), 'trésor'); s.tr = trs; later(); }
     const D = S.daily;
     if (D && Array.isArray(D.list)) {
       const n = D.list.filter(c => c && c.done).length;
       if (!s.dd || s.dd.day !== D.day) s.dd = {day: D.day, n};
-      else if (n > s.dd.n) { addPs(50 * (n - s.dd.n), __t('défi')); s.dd.n = n; later(); }
+      else if (n > s.dd.n) { addPs(50 * (n - s.dd.n), 'défi'); s.dd.n = n; later(); }
     }
   }
 
@@ -30031,12 +30031,12 @@ function startGame(user, save) {
   const MAXN = 30;
   const need = n => 100 + 40 * n;
   const EQ = {
-    selle_cuir: {slot: 'selle', name: __t('Selle de cuir'), ico: '🟫', price: 5000, spd: 0.05, dmg: 0, col: 0x8a5a2b, d: __t('+5 % de vitesse')},
-    selle_or: {slot: 'selle', name: __t('Selle dorée'), ico: '🟨', price: 40000, spd: 0.10, dmg: 0, col: 0xffc933, d: __t('+10 % de vitesse')},
-    selle_dragon: {slot: 'selle', name: __t('Selle de dragon'), ico: '🟥', price: 200000, spd: 0.15, dmg: 0.10, col: 0xc0283a, d: __t('+15 % de vitesse et +10 % de dégâts')},
-    armure_cuir: {slot: 'armure', name: __t('Armure de cuir'), ico: '🛡️', price: 8000, def: 0.10, col: 0x6b4426, d: __t('−10 % de dégâts reçus')},
-    armure_ecailles: {slot: 'armure', name: __t('Armure d’écailles'), ico: '🐲', price: 60000, def: 0.20, col: 0x2f9e7a, d: __t('−20 % de dégâts reçus')},
-    armure_etoile: {slot: 'armure', name: __t('Armure d’étoile'), ico: '⭐', price: 150000, def: 0.30, col: 0xbfd8ff, d: __t('−30 % de dégâts reçus')}
+    selle_cuir: {slot: 'selle', name: 'Selle de cuir', ico: '🟫', price: 5000, spd: 0.05, dmg: 0, col: 0x8a5a2b, d: '+5 % de vitesse'},
+    selle_or: {slot: 'selle', name: 'Selle dorée', ico: '🟨', price: 40000, spd: 0.10, dmg: 0, col: 0xffc933, d: '+10 % de vitesse'},
+    selle_dragon: {slot: 'selle', name: 'Selle de dragon', ico: '🟥', price: 200000, spd: 0.15, dmg: 0.10, col: 0xc0283a, d: '+15 % de vitesse et +10 % de dégâts'},
+    armure_cuir: {slot: 'armure', name: 'Armure de cuir', ico: '🛡️', price: 8000, def: 0.10, col: 0x6b4426, d: '−10 % de dégâts reçus'},
+    armure_ecailles: {slot: 'armure', name: 'Armure d’écailles', ico: '🐲', price: 60000, def: 0.20, col: 0x2f9e7a, d: '−20 % de dégâts reçus'},
+    armure_etoile: {slot: 'armure', name: 'Armure d’étoile', ico: '⭐', price: 150000, def: 0.30, col: 0xbfd8ff, d: '−30 % de dégâts reçus'}
   };
   function MN() { if (!S) return null; if (!S.monturesNiv || typeof S.monturesNiv !== 'object' || Array.isArray(S.monturesNiv)) S.monturesNiv = {}; return S.monturesNiv; }
   function ME() { if (!S) return null; if (!S.montEquip || typeof S.montEquip !== 'object' || Array.isArray(S.montEquip)) S.montEquip = {}; return S.montEquip; }
@@ -30047,19 +30047,21 @@ function startGame(user, save) {
     if (r.selle && !EQ[r.selle]) r.selle = ''; if (r.armure && !EQ[r.armure]) r.armure = '';
     return r;
   }
-  const mName = m => (m && m.name) || ((MOUNTS[m.type] && MOUNTS[m.type].name) || (ENEMIES[m.type] && ENEMIES[m.type].name) || m.type) + (m.gold ? __t(' doré') : '');
+  const mName = m => (m && m.name) || ((MOUNTS[m.type] && MOUNTS[m.type].name) || (ENEMIES[m.type] && ENEMIES[m.type].name) || m.type) + (m.gold ? ' doré' : '');
   function ridingRec() {
     if (!S || !player || !player.riding || !mountObj) return null;
     const m = findMount(S.selMount); if (!m) return null;
     return rec(m.uid);
   }
-  function mountXp(n) {
-    if (!(n > 0)) return; const m = findMount(S.selMount); if (!m) return; const r = rec(m.uid);
+  window.nxMountRec = uid => rec(uid);
+  window.nxMountXp = (uid, n) => mountXp(n, uid); /* l'hôtel des montures (z185) */
+  function mountXp(n, uid) {
+    if (!(n > 0)) return; const m = findMount(uid == null ? S.selMount : uid); if (!m) return; const r = rec(m.uid);
     if (r.niv >= MAXN) return;
     r.xp += n; let up = false;
     while (r.niv < MAXN && r.xp >= need(r.niv)) { r.xp -= need(r.niv); r.niv++; up = true; }
     if (r.niv >= MAXN) r.xp = 0;
-    if (up) { toast(__tt`🐴 ${mName(m)} passe au niveau ${r.niv} !`, '#ffd84a'); sfx('level'); try { achCheck(); } catch (e) { void e; } save(); rer('montures'); }
+    if (up) { toast(`🐴 ${mName(m)} passe au niveau ${r.niv} !`, '#ffd84a'); sfx('level'); try { achCheck(); } catch (e) { void e; } save(); rer('montures'); }
     else later();
   }
 
@@ -30141,24 +30143,24 @@ function startGame(user, save) {
 
   /* ---------- panneau ---------- */
   PANELS.montures = {
-    title: () => __t('🐴 Montures qui grandissent'),
+    title: () => '🐴 Montures qui grandissent',
     html: () => {
       if (!S) return '';
       const E = ME(), L = allMounts();
-      let h = item(__t('Comment ça marche'), __tt`Ta monture gagne de l’XP quand tu la montes : en te déplaçant et en battant des monstres. Chaque niveau (max ${MAXN}) donne +1 % de vitesse et +1 % de dégâts quand tu la montes. Achète des selles et des armures et équipe-les sur tes montures !`);
+      let h = item('Comment ça marche', `Ta monture gagne de l’XP quand tu la montes : en te déplaçant et en battant des monstres. Chaque niveau (max ${MAXN}) donne +1 % de vitesse et +1 % de dégâts quand tu la montes. Achète des selles et des armures et équipe-les sur tes montures !`);
       h += '<div class="item"><b>🛒 Sellerie</b><div class="bgrid">';
       Object.entries(EQ).forEach(([k, q]) => {
-        h += __tt`<div class="item"><b>${q.ico} ${esc(q.name)}</b><small>${q.d} · en stock : ${E[k] || 0}</small><button class="btn ${S.gold >= q.price ? 'green' : 'alt'}" data-act="montures_buy" data-k="${k}">Acheter ${fmt(q.price)} $</button></div>`;
+        h += `<div class="item"><b>${q.ico} ${esc(q.name)}</b><small>${q.d} · en stock : ${E[k] || 0}</small><button class="btn ${S.gold >= q.price ? 'green' : 'alt'}" data-act="montures_buy" data-k="${k}">Acheter ${fmt(q.price)} $</button></div>`;
       });
       h += '</div></div>';
-      if (!L.length) return h + item(__t('Aucune monture'), __t('Apprivoise une monture puis reviens ici.'));
+      if (!L.length) return h + item('Aucune monture', 'Apprivoise une monture puis reviens ici.');
       L.forEach(({m}) => {
         const r = rec(m.uid), sel = m.uid === S.selMount, pc = r.niv >= MAXN ? 100 : r.xp / need(r.niv) * 100;
-        h += __tt`<div class="item" style="${sel ? 'border-color:#7b6cff' : ''}"><b>${sel ? '⭐ ' : ''}${esc(mName(m))} · Nv ${r.niv}${r.niv >= MAXN ? ' (max)' : ''}</b>`;
-        h += bar(pc, r.niv >= MAXN ? '#ffd84a' : '#7ee0a1') + __tt`<small>${r.niv >= MAXN ? __t('Niveau maximum !') : `${Math.floor(r.xp)} / ${need(r.niv)} XP`} · bonus : +${r.niv} % vitesse et dégâts</small>`;
+        h += `<div class="item" style="${sel ? 'border-color:#7b6cff' : ''}"><b>${sel ? '⭐ ' : ''}${esc(mName(m))} · Nv ${r.niv}${r.niv >= MAXN ? ' (max)' : ''}</b>`;
+        h += bar(pc, r.niv >= MAXN ? '#ffd84a' : '#7ee0a1') + `<small>${r.niv >= MAXN ? 'Niveau maximum !' : `${Math.floor(r.xp)} / ${need(r.niv)} XP`} · bonus : +${r.niv} % vitesse et dégâts</small>`;
         ['selle', 'armure'].forEach(slot => {
           const cur = r[slot];
-          h += `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><small>${slot === 'selle' ? __t('Selle') : __t('Armure')} : <b>${cur ? esc(EQ[cur].name) : 'aucune'}</b></small>`;
+          h += `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><small>${slot === 'selle' ? 'Selle' : 'Armure'} : <b>${cur ? esc(EQ[cur].name) : 'aucune'}</b></small>`;
           Object.entries(EQ).filter(([, q]) => q.slot === slot).forEach(([k, q]) => {
             if (k !== cur && (E[k] || 0) > 0) h += `<button class="btn alt" style="padding:3px 8px" data-act="montures_eq" data-u="${m.uid}" data-s="${slot}" data-k="${k}">${q.ico} ${esc(q.name)}</button>`;
           });
@@ -30172,9 +30174,9 @@ function startGame(user, save) {
   };
   ACTS.montures_buy = b => {
     const k = b.dataset.k, q = EQ[k]; if (!q) return;
-    if (S.gold < q.price) { toast(__tt`Il te faut ${fmt(q.price)} $ pour ${q.name}`, '#ff9a8b'); sfx('error'); return; }
+    if (S.gold < q.price) { toast(`Il te faut ${fmt(q.price)} $ pour ${q.name}`, '#ff9a8b'); sfx('error'); return; }
     S.gold -= q.price; const E = ME(); E[k] = (E[k] || 0) + 1;
-    toast(__tt`${q.ico} ${q.name} achetée ! Équipe-la sur une monture.`, '#7ee0a1'); sfx('coin'); hud(); save(); renderPanel();
+    toast(`${q.ico} ${q.name} achetée ! Équipe-la sur une monture.`, '#7ee0a1'); sfx('coin'); hud(); save(); renderPanel();
   };
   ACTS.montures_eq = b => {
     const uid = +b.dataset.u, slot = b.dataset.s, k = b.dataset.k || '', E = ME();
@@ -30187,29 +30189,28 @@ function startGame(user, save) {
   };
   CMDS['/montures'] = CMDS['/monturesniveau'] = () => { if (S) openPanel('montures'); };
   CMDS['/montureniv30'] = () => {
-    if (!adminOk()) return; const m = findMount(S.selMount); if (!m) { log(__t('Choisis d’abord une monture à l’écurie (B).'), '#ff9a8b'); return; }
-    const r = rec(m.uid); r.niv = MAXN; r.xp = 0; save(); toast(__tt`🐴 ${mName(m)} passe au niveau ${MAXN} !`, '#ffd84a'); sfx('level');
+    if (!adminOk()) return; const m = findMount(S.selMount); if (!m) { log('Choisis d’abord une monture à l’écurie (B).', '#ff9a8b'); return; }
+    const r = rec(m.uid); r.niv = MAXN; r.xp = 0; save(); toast(`🐴 ${mName(m)} passe au niveau ${MAXN} !`, '#ffd84a'); sfx('level');
     try { achCheck(); } catch (e) { void e; } openPanel('montures');
   };
 
   /* =========================================================
      Aide, activités, commandes, succès, cadeaux
      ========================================================= */
-  ACT_INFO['/saison'] = ['collection', __t('🎟️ Passe de saison'), __t('Un passe GRATUIT chaque mois : gagne des points en jouant (monstres, pêche, mine, défis) et récupère 50 paliers de récompenses, jusqu’à une monture dorée exclusive !')];
-  ACT_INFO['/montures'] = ['aventure', __t('🐴 Montures qui grandissent'), __t('Tes montures gagnent des niveaux quand tu les montes. Achète-leur des selles et des armures pour aller plus vite et prendre moins de dégâts.')];
-  ACTIVITIES.push([__t('🎟️ Passe de saison'), '/saison'], [__t('🐴 Montures (niveaux)'), '/montures']);
-  HELP_EXTRA.push(item(__t('🎟️ Passe de saison'), __t('Chaque mois est une nouvelle saison avec un passe GRATUIT de 50 paliers (100 points par palier). Gagne des points en battant des monstres, en pêchant, en minant, en gagnant des niveaux et en réussissant les défis du jour. Récompenses : argent, potions, gemmes, œufs, cartes, un titre au palier 25 et une monture dorée exclusive au palier 50 ! (/saison)')));
-  HELP_EXTRA.push(item(__t('🐴 Montures qui grandissent'), __t('Ta monture gagne de l’XP quand tu te déplaces dessus et quand tu bats des monstres en la montant. Jusqu’au niveau 30 : +1 % de vitesse et de dégâts par niveau. Achète des selles (vitesse) et des armures (moins de dégâts reçus) et vois-les sur ta monture ! (/montures)')));
-  AIDE_EXTRA.push(__t('🎟️ Passe de saison (/saison) : un passe gratuit par mois, 50 paliers de récompenses'));
-  AIDE_EXTRA.push(__t('🐴 Montures (/montures) : tes montures montent de niveau, équipe-les de selles et d’armures'));
-  CMD_EXTRA.push([__t('Passe de saison'), '/saison', false], [__t('Montures qui grandissent'), '/montures', false]);
-  CMD_EXTRA.push([__t('Passe de saison : +1 000 PS'), '/saisonplus', true], [__t('Monture actuelle niveau 30'), '/montureniv30', true]);
-  TUTO_EXTRA.push({t: __t('🎟️ Passe de saison'), d: __t('Chaque mois, un passe de saison gratuit ! Joue pour gagner des points et récupère tes récompenses avec /saison. Tes montures grandissent aussi quand tu les montes (/montures).')});
-  ACH.push({id: 'saison_palier', name: __t('Passe de saison'), what: __t('meilleur palier atteint dans une saison'), t: [10, 25, 50], title: __t('Champion des Saisons'), get: () => bestTier()});
-  ACH.push({id: 'monture_niv', name: __t('Monture de légende'), what: __t('niveau de ta meilleure monture'), t: [10, 20, 30], title: __t('Grand Cavalier'), get: () => Math.max(0, ...Object.values(MN() || {}).map(r => (r && r.niv) || 0))});
-  GIFT_KINDS.saisonps = {label: __t('🎟️ Points de saison (par 100)'), max: 50, list: () => [['ps', __t('100 points de saison')]], name: () => __t('🎟️ 100 points de saison'), give: (k, n) => { addPs(n * 100, 'cadeau'); }};
+  ACT_INFO['/saison'] = ['collection', '🎟️ Passe de saison', 'Un passe GRATUIT chaque mois : gagne des points en jouant (monstres, pêche, mine, défis) et récupère 50 paliers de récompenses, jusqu’à une monture dorée exclusive !'];
+  ACT_INFO['/montures'] = ['aventure', '🐴 Montures qui grandissent', 'Tes montures gagnent des niveaux quand tu les montes. Achète-leur des selles et des armures pour aller plus vite et prendre moins de dégâts.'];
+  ACTIVITIES.push(['🎟️ Passe de saison', '/saison'], ['🐴 Montures (niveaux)', '/montures']);
+  HELP_EXTRA.push(item('🎟️ Passe de saison', 'Chaque mois est une nouvelle saison avec un passe GRATUIT de 50 paliers (100 points par palier). Gagne des points en battant des monstres, en pêchant, en minant, en gagnant des niveaux et en réussissant les défis du jour. Récompenses : argent, potions, gemmes, œufs, cartes, un titre au palier 25 et une monture dorée exclusive au palier 50 ! (/saison)'));
+  HELP_EXTRA.push(item('🐴 Montures qui grandissent', 'Ta monture gagne de l’XP quand tu te déplaces dessus et quand tu bats des monstres en la montant. Jusqu’au niveau 30 : +1 % de vitesse et de dégâts par niveau. Achète des selles (vitesse) et des armures (moins de dégâts reçus) et vois-les sur ta monture ! (/montures)'));
+  AIDE_EXTRA.push('🎟️ Passe de saison (/saison) : un passe gratuit par mois, 50 paliers de récompenses');
+  AIDE_EXTRA.push('🐴 Montures (/montures) : tes montures montent de niveau, équipe-les de selles et d’armures');
+  CMD_EXTRA.push(['Passe de saison', '/saison', false], ['Montures qui grandissent', '/montures', false]);
+  CMD_EXTRA.push(['Passe de saison : +1 000 PS', '/saisonplus', true], ['Monture actuelle niveau 30', '/montureniv30', true]);
+  TUTO_EXTRA.push({t: '🎟️ Passe de saison', d: 'Chaque mois, un passe de saison gratuit ! Joue pour gagner des points et récupère tes récompenses avec /saison. Tes montures grandissent aussi quand tu les montes (/montures).'});
+  ACH.push({id: 'saison_palier', name: 'Passe de saison', what: 'meilleur palier atteint dans une saison', t: [10, 25, 50], title: 'Champion des Saisons', get: () => bestTier()});
+  ACH.push({id: 'monture_niv', name: 'Monture de légende', what: 'niveau de ta meilleure monture', t: [10, 20, 30], title: 'Grand Cavalier', get: () => Math.max(0, ...Object.values(MN() || {}).map(r => (r && r.niv) || 0))});
+  GIFT_KINDS.saisonps = {label: '🎟️ Points de saison (par 100)', max: 50, list: () => [['ps', '100 points de saison']], name: () => '🎟️ 100 points de saison', give: (k, n) => { addPs(n * 100, 'cadeau'); }};
 })();
-
 </script>
 <script id="mod-social">
 /* Module Social : courrier, hôtel des ventes, concours de maisons et de compagnons, duels amicaux */
@@ -54784,7 +54785,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   PANELS.k2_ecole = {title: () => '🧙 École de magie', html: () => { const d = data(), n = LES.filter(l => known(l.k)).length; return item(`${n} sort${n > 1 ? 's' : ''} sur 6${d.ex ? ' · 🎓 diplômé' : ''}`, 'Va voir les professeurs dans l’ordre. Chaque leçon donne un petit sort à utiliser partout. À la fin, l’examen donne la robe de sorcier.') + row(worldId === EC ? btn('nx_quit', 'Quitter', '', 'red') : btn('nx_ecgo', '🧙 Aller à l’école', '', 'green')) + LES.map((l, i) => item(`${l.i} ${l.n} ${known(l.k) ? '⭐'.repeat(d.s[l.k]) : ''}`, l.d + (worldId === EC ? '<br>' + (i && !known(LES[i - 1].k) ? '🔒 Finis la leçon d’avant' : btn('nx_eclearn', known(l.k) ? '🔄 Refaire' : '📖 Apprendre', ` data-k="${l.k}"`, known(l.k) ? 'alt' : 'green')) : ''))).join('') + (worldId === EC && n === 6 ? row(btn('nx_ecex', '🎓 Passer l’examen', '', 'violet')) : ''); }};
   PANELS.k2_sorts = {title: () => '✨ Mes petits sorts', html: () => LES.some(l => known(l.k)) ? LES.filter(l => known(l.k)).map(l => item(`${l.i} ${l.n}`, l.d + '<br>' + btn('nx_cast', (SP.cd[l.k] || 0) > time ? `Encore ${Math.ceil(SP.cd[l.k] - time)} s` : '✨ Lancer', ` data-k="${l.k}"`, 'green'))).join('') : item('Aucun sort pour l’instant', 'Apprends-les à l’école de magie.') + row(btn('nx_ecgo', '🧙 Aller à l’école', '', 'green'))};
   ACTS.nx_ecgo = () => K.go(EC, '🧙 Bienvenue à l’école'); ACTS.nx_eclearn = b => learn(b.dataset.k); ACTS.nx_ecex = exam; ACTS.nx_cast = b => { closePanel(); SP.cast(b.dataset.k); };
-  K.add({cmd: '/ecole', alias: ['/ecoledemagie'], panel: 'k2_ecole', cat: 'monde', title: '🧙 École de magie', desc: 'Six leçons, un examen, une robe de sorcier, et un petit sort à chaque leçon.', test: ['/sortsadmin', 'École : tous les sorts', () => { LES.forEach(l => { data().s[l.k] = 3; }); K.save(); sign(); K.ok('✨ Tous les sorts appris'); }]}); K.add({cmd: '/magie', alias: ['/petitssorts'], panel: 'k2_sorts', cat: 'combat', title: '✨ Mes petits sorts', desc: 'Lance les sorts appris à l’école de magie : lumière, souffle, soin, étincelles, lévitation, grenouille.'});
+  K.add({cmd: '/ecole', alias: ['/ecoledemagie'], panel: 'k2_ecole', cat: 'aventure', title: '🧙 École de magie', desc: 'Six leçons, un examen, une robe de sorcier, et un petit sort à chaque leçon.', test: ['/sortsadmin', 'École : tous les sorts', () => { LES.forEach(l => { data().s[l.k] = 3; }); K.save(); sign(); K.ok('✨ Tous les sorts appris'); }]}); K.add({cmd: '/magie', alias: ['/petitssorts'], panel: 'k2_sorts', cat: 'combat', title: '✨ Mes petits sorts', desc: 'Lance les sorts appris à l’école de magie : lumière, souffle, soin, étincelles, lévitation, grenouille.'});
   LES.forEach(l => { CMDS['/' + l.k] = CMDS['/' + l.k] || (() => SP.cast(l.k)); }); TUTO_EXTRA.push({t: '🧙 École de magie', d: 'Tape /ecole : suis les six leçons, passe l’examen et gagne la robe de sorcier. Tes sorts marchent partout avec /magie.'}); ACH.push({id: 'nx_sorts', name: 'Apprenti sorcier', what: 'sorts lancés', t: [6, 50, 300], title: 'Sorcier', get: () => (S.k2 && S.k2.ecole && S.k2.ecole.n) || 0}); Object.assign(SP, {learn, exam, LES, win, potion});
 })();
 </script>
@@ -54847,7 +54848,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   });
   PANELS.k2_gris = {title: () => '🎨 L’île sans couleurs', html: () => item(`${count()} couleur${count() > 1 ? 's' : ''} sur 7${GD().n ? ` · finie ${GD().n} fois` : ''}`, 'Une île toute grise. Chaque couleur retrouvée repeint l’île sous tes yeux.') + row(worldId === GR ? btn('nx_quit', 'Quitter', '', 'red') : btn('nx_grgo', '🎨 Aller sur l’île', '', 'green')) + COL.map(c => item(`${GD().f[c[0]] ? '✅' : '⬜'} ${c[0][0].toUpperCase() + c[0].slice(1)}`, c[2])).join('')};
   ACTS.nx_grgo = () => K.go(GR, '🎨 Retrouve les sept couleurs !');
-  K.add({cmd: '/gris', alias: ['/sanscouleurs', '/couleursperdues'], panel: 'k2_gris', cat: 'monde', title: '🎨 L’île sans couleurs', desc: 'Une île toute grise : retrouve les sept couleurs pour la repeindre.', test: ['/gristest', 'Île sans couleurs : la couleur suivante', () => { if (worldId !== GR) { K.bad('Va d’abord sur l’île grise (/gris)'); return; } const i = COL.findIndex(c => !GD().f[c[0]]); if (i >= 0) find(i); }]});
+  K.add({cmd: '/gris', alias: ['/sanscouleurs', '/couleursperdues'], panel: 'k2_gris', cat: 'aventure', title: '🎨 L’île sans couleurs', desc: 'Une île toute grise : retrouve les sept couleurs pour la repeindre.', test: ['/gristest', 'Île sans couleurs : la couleur suivante', () => { if (worldId !== GR) { K.bad('Va d’abord sur l’île grise (/gris)'); return; } const i = COL.findIndex(c => !GD().f[c[0]]); if (i >= 0) find(i); }]});
 
   /* ================= 24. la chambre du géant ================= */
   const CH = 'k2_geant', C = window.nxGeant = {}, CDa = () => K.data('geant', {best: 0, n: 0, b: 0}), START = [0, 40], CAT = [2, 6];
@@ -54954,8 +54955,125 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const sl0 = sleepNow; sleepNow = function (bed) { const was = sleeping, r = sl0.apply(this, arguments); if (bed && !was && !SPEC.on) { const w = worldId; if (Date.now() - (V.last || 0) > 3e5) setTimeout(() => { if (worldId !== w || voyage || S.hp <= 0) return; V.last = Date.now(); player.emote = null; start(next()); }, 3100); } return r; };
   V.bed = (x, z, r) => ({pos: new THREE.Vector3(x, 0, z), r: 2.9, coloc: 1, label: 'Dormir et rêver', action: () => sleepNow({x, z, rot: r || 0, lift: 1.05})});
   PANELS.k2_reves = {title: () => '💤 Mes rêves', html: () => { const d = D(); return item(`${KEYS.filter(k => d.v[k]).length} rêves sur ${KEYS.length} · ${d.n} nuit${d.n > 1 ? 's' : ''}`, 'Dors dans le lit de ta maison ou de ta colocation : tu fais un rêve différent à chaque fois. Le premier rêve du jour rapporte de l’argent.') + (worldId === RV ? row(btn('nx_reveil', '☀️ Me réveiller', '', 'red')) : '') + KEYS.map(k => item(d.v[k] ? `${LI[k].i} ${LI[k].n} ${d.v[k] > 1 ? '⭐' : ''}` : '❔ Rêve inconnu', d.v[k] ? LI[k].d : 'Tu ne l’as pas encore fait.')).join('') + (d.j.length ? item('📖 Mes dernières nuits', d.j.slice(0, 6).map(([k, t]) => LI[k] ? `${LI[k].i} ${LI[k].n} <span>(${new Date(t).toLocaleDateString()})</span>` : '').join('<br>')) : ''); }};
-  K.add({cmd: '/reves', alias: ['/reve', '/mesreves'], panel: 'k2_reves', cat: 'monde', title: '💤 Mes rêves', desc: 'Dors dans le lit de ta maison ou de ta colocation pour vivre un rêve différent.', test: ['/revetest', 'Rêves : le rêve suivant', () => start(KEYS[(KEYS.indexOf(V.k) + 1) % KEYS.length])]});
+  K.add({cmd: '/reves', alias: ['/reve', '/mesreves'], panel: 'k2_reves', cat: 'aventure', title: '💤 Mes rêves', desc: 'Dors dans le lit de ta maison ou de ta colocation pour vivre un rêve différent.', test: ['/revetest', 'Rêves : le rêve suivant', () => start(KEYS[(KEYS.indexOf(V.k) + 1) % KEYS.length])]});
   TUTO_EXTRA.push({t: '💤 Les rêves', d: 'Dors dans ton lit, chez toi ou en colocation : tu voles, tu nages dans le ciel ou tu parles à ta monture. Le carnet est dans /reves.'}); ACH.push({id: 'nx_reves', name: 'Grand rêveur', what: 'rêves faits', t: [1, 10, 50], title: 'Rêveur', get: () => (S.k2 && S.k2.reves && S.k2.reves.n) || 0}); Object.assign(V, {start, LI, KEYS, end});
+})();
+</script>
+<script id="mod-z184-ligue-vengeance">
+/* ===== Ligue des duels (/ligue) : un rang et une cape par saison d'un mois. Monstres à venger (/venger) ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, {item, btn, row} = K, put = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; }, W0 = m => { worldGroup.add(m); return m; };
+
+  /* ================= 28. la ligue des duels ================= */
+  const RANKS = [['🥉', 'Bronze', 0, 0xb8713a, 0x7a4522], ['🥈', 'Argent', 60, 0xc9d1dc, 0x7f8a99], ['🥇', 'Or', 150, 0xffc933, 0xa86f00], ['💠', 'Platine', 280, 0x5fd6c9, 0x1f7a78], ['💎', 'Diamant', 450, 0x6fa8ff, 0x2a3fb0], ['👑', 'Légende', 650, 0xb03ae0, 0xffc933]];
+  const rankOf = p => { let i = 0; RANKS.forEach((r, k) => { if (p >= r[2]) i = k; }); return i; }, L = window.nxLigue = {d: null, RANKS, rankOf}, LD = () => K.data('ligue', {cape: -1, best: 0, claim: 0, seen: 0, open: []});
+  /* la cape : deux couleurs, un col, et l'emblème du rang dans le dos */
+  const cape = i => { const r = RANKS[i], g = new THREE.Group(), a = put(g, B(1.0, 1.65, 0.07, r[3]), 0, -0.82, 0), b = put(g, B(1.06, 0.2, 0.09, r[4]), 0, -1.58, 0); void a; void b; put(g, B(1.02, 0.16, 0.14, r[4]), 0, 0, 0.02); const e = put(g, mesh(new THREE.OctahedronGeometry(0.2), i > 3 ? 0xffffff : r[4], i > 3 ? {basic: true} : undefined), 0, -0.7, -0.05); e.scale.z = 0.35; if (i >= 4) for (let k = -1; k < 2; k += 2) { const s = put(g, mesh(new THREE.OctahedronGeometry(0.1), r[4]), k * 0.3, -0.95, -0.05); s.scale.z = 0.35; } g.position.set(0, 0.46, -0.36); g.rotation.x = 0.13; return g; };
+  L.cape = cape; let mine = null, mk = -2;
+  const wear = () => { const i = LD().cape; if (mine && mine.parent) mine.parent.remove(mine); mine = null; mk = i; if (i >= 0 && RANKS[i]) { mine = cape(i); PP.torso.add(mine); } };
+  NX.rx.cape = (id, d) => { const r = MP.remotes.get(id); if (!r || !r.h || !r.h.torso || r.cape7 === d.r) return; if (r.capeM) r.capeM.parent.remove(r.capeM); r.cape7 = d.r; r.capeM = RANKS[d.r] ? cape(d.r) : null; if (r.capeM) r.h.torso.add(r.capeM); };
+  let sendT = 0; HOOK.tick.push((dt, t) => { void t; if (mk !== LD().cape || (mine && mine.parent !== PP.torso)) wear(); if (mine) mine.rotation.x = 0.13 + Math.min(0.5, player.swim ? 0.1 : (keys['z'] || keys['w'] || joy.active ? 0.28 : 0)) + Math.sin(time * 3) * 0.03; sendT -= dt; if (sendT <= 0) { sendT = 9; if (NX.humans() && (LD().cape >= 0 || L.sent)) { L.sent = LD().cape >= 0; NX.tx('cape', {r: LD().cape}); } } });
+  L.load = async () => { if (!K.online()) return; const d = await K.call('GET', '/ligue'); if (!d) return; const o = LD(), i = rankOf(d.me.points); L.d = d; if (!Array.isArray(o.open)) o.open = [];
+    if (o.season !== d.season) { o.season = d.season; o.seen = 0; } if (i > o.seen && d.me.wins) { if (!o.open.includes(i)) o.open.push(i); if (o.cape >= 0 || o.seen === 0) o.cape = i; o.seen = i; toast(`${RANKS[i][0]} Tu passes au rang ${RANKS[i][1]} ! Ta nouvelle cape est sur ton dos.`, '#ffc933'); sfx('level', 0.3); if (window.nxFete) window.nxFete(); }
+    if (d.me.wins && !o.open.length) { o.open.push(0); o.cape = 0; toast('🥉 Première victoire : voici la cape de bronze !', '#ffc933'); } o.best = Math.max(o.best, i); if (d.last && d.last.wins && o.claim !== d.season) { o.claim = d.season; const k = rankOf(d.last.points), g = [500, 1500, 4000, 8000, 15000, 30000][k]; S.gold += g; toast(`${RANKS[k][0]} Saison finie au rang ${RANKS[k][1]} : +${fmt(g)} $`, '#ffc933'); } K.save(); K.refresh('k2_ligue'); };
+  const bar = p => { const i = rankOf(p), a = RANKS[i][2], b = RANKS[i + 1] ? RANKS[i + 1][2] : null; return `<div style="height:14px;border-radius:8px;background:#d9dcea;overflow:hidden;border:2px solid #1d2340"><div style="height:100%;width:${b ? Math.round((p - a) / (b - a) * 100) : 100}%;background:#${RANKS[i][3].toString(16).padStart(6, '0')}"></div></div><small>${b ? `Encore ${b - p} points avant ${RANKS[i + 1][1]}` : 'Tu es au rang le plus haut !'}</small>`; };
+  PANELS.k2_ligue = {title: () => '⚔️ Ligue des duels', html: () => { if (!K.online()) return item('Il faut un compte en ligne', 'La ligue compte tes duels contre les autres joueurs.'); if (!L.d) { L.load(); return item('Chargement…', ''); } const d = L.d, o = LD(), i = rankOf(d.me.points);
+    return `<div class="item"><b style="font-size:20px">${RANKS[i][0]} ${RANKS[i][1]} · ${d.me.points} points</b>${bar(d.me.points)}<small>${d.me.wins} gagné${d.me.wins > 1 ? 's' : ''}, ${d.me.losses} perdu${d.me.losses > 1 ? 's' : ''}${d.me.place ? ` · place n° ${d.me.place}` : ''} · la saison finit dans ${Math.ceil((d.ends_ms - srvNow()) / 864e5)} jours</small></div>` + row(btn('nx_ligduel', '⚔️ Défier un joueur', '', 'green'))
+      + item('Comment ça marche ?', 'Un duel gagné donne 25 points, un duel perdu en retire 15. Trois duels par jour comptent contre le même joueur. Chaque mois, une nouvelle saison commence, et ton rang rapporte de l’argent.')
+      + item('🧥 Ma cape', RANKS.map((r, k) => o.open.includes(k) ? btn('nx_cape', `${r[0]} ${r[1]}`, ` data-k="${k}"`, o.cape === k ? 'green' : 'alt') : `<span style="opacity:.55">🔒 ${r[1]} (${r[2]} pts)</span>`).join(' ') + (o.open.length ? ' ' + btn('nx_cape', 'Sans cape', ' data-k="-1"', o.cape < 0 ? 'green' : 'alt') : ''))
+      + item('🏆 Classement du mois', d.top.length ? d.top.map((r, k) => `${k + 1}. ${RANKS[rankOf(r.points)][0]} <b>${esc(r.pseudo)}</b> · ${r.points}`).join('<br>') : 'Personne n’a encore gagné de duel ce mois-ci.'); }};
+  ACTS.nx_cape = b => { LD().cape = +b.dataset.k; K.save(); wear(); sendT = 0; L.sent = true; renderPanel(); }; ACTS.nx_ligduel = () => { openPanel('social_duel'); };
+  const op0 = openPanel; openPanel = function (n) { if (n === 'k2_ligue') L.load(); if (n === 'k2_venger') V.load(); return op0.apply(this, arguments); };
+  let dl = 0; HOOK.tick.push(() => { const n = (S.social && S.social.duelSeen) || 0; if (n !== dl) { if (dl) L.load(); dl = n; } });
+  K.add({cmd: '/ligue', alias: ['/liguedesduels', '/rang'], panel: 'k2_ligue', cat: 'combat', title: '⚔️ Ligue des duels', desc: 'Monte du bronze à la légende en gagnant des duels, avec une cape par rang.', test: ['/capes', 'Ligue : essayer toutes les capes', () => { const o = LD(); o.open = [0, 1, 2, 3, 4, 5]; o.cape = (o.cape + 1) % 6; K.save(); toast(`🧥 Cape ${RANKS[o.cape][1]}`, '#ffc933'); }]});
+
+  /* ================= 29. le monstre qui apprend ================= */
+  const V = window.nxVenge = {l: null, last: null, f: null}, RP = 'k2_repaire', kindName = n => ENEMIES[n.monster] ? ENEMIES[n.monster].name : n.monster;
+  HOOK.hurt.push((d, src) => { if (src && src.kind && !src.nem) V.last = {k: src.kind, t: time}; return 1; });
+  const die0 = die; die = function () { const l = V.last, was = player.dying; const r = die0.apply(this, arguments); if (!was && player.dying && l && time - l.t < 4 && K.online() && !String(worldId).startsWith('k2') && ENEMIES[l.k]) { V.last = null; const w = worldId; api('POST', '/vengeance', {monster: l.k, world: w}).then(q => { if (!q.ok) return; V.l = q.data.list; const n = V.l.find(x => !x.why && x.monster === l.k); if (n) setTimeout(() => toast(`👿 ${kindName(n)} s’appelle maintenant ${n.name}, niveau ${n.level}. Tes amis peuvent te venger (/venger) !`, '#ff9a8b'), 2500); }).catch(() => {}); } return r; };
+  V.load = async () => { if (!K.online()) return; const d = await K.call('GET', '/vengeance'); if (d) { V.l = d.list; K.refresh('k2_venger'); } };
+  const WHY = {ami: '👫 ami', village: '🏘️ village', guilde: '🛡️ guilde'};
+  K.world(RP, 'Le repaire', 'Va le venger !', 26, {sansHerbe: true, ground: 0x4a3a44, sand: 0x5a4650, sea: 0x3a1a22, sky: 0x4a2a3a}, () => {
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = 23 + (i % 3), h = 4 + (i * 1.7) % 6, m = mesh(new THREE.ConeGeometry(2.2, h, 6), [0x3a2e38, 0x54424e, 0x2e2430][i % 3]); m.rotation.y = i; put(worldGroup, m, Math.sin(a) * r, h / 2 - 0.2, Math.cos(a) * r); if (Math.cos(a) < 0.93) colliders.push({x: Math.sin(a) * r, z: Math.cos(a) * r, r: 1.8}); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.4, x = Math.sin(a) * 16, z = Math.cos(a) * 16; put(worldGroup, CYL(0.12, 0.18, 2.4, 0x5b3a22, 7), x, 1.2, z); const f = put(worldGroup, glowSprite(0xff7a2a, 3), x, 2.8, z); put(worldGroup, mesh(new THREE.ConeGeometry(0.28, 0.8, 7), 0xffb03a, {basic: true}), x, 2.7, z); animated.push(t => f.scale.setScalar(3 + Math.sin(t * 9 + i) * 0.5)); colliders.push({x, z, r: 0.3}); }
+    for (let i = 0; i < 14; i++) { const b = put(worldGroup, CYL(0.09, 0.09, 1, 0xe9e2d0, 6), Math.cos(i * 2.4) * (5 + i), 0.12, Math.sin(i * 2.4) * (5 + i)); b.rotation.set(Math.PI / 2, 0, i); } K.exit(0, 21, 0xff5a5a);
+  }); WORLDS[RP].dedans = true;
+  V.fight = n => K.go(RP, `⚔️ Pour ${n.victim} !`, () => {
+    player.pos.set(0, 0, 12); const e = spawnMonster(ENEMIES[n.monster] ? n.monster : 'loup'); if (!e) return; const L2 = Math.max(1, S.level) + n.level; e.def = Object.assign({}, e.def, {name: `👿 ${n.name}`, size: (e.def.size || 1) * (1.35 + Math.min(10, n.level) * 0.05), boss: false}); e.g.scale.setScalar(e.def.size); e.pos.set(0, 0, -6); e.home.copy(e.pos); if (e.wander) e.wander.copy(e.pos);
+    e.nem = n.id; e.spawned = true; e.level = L2; e.maxHp = Math.round((60 + L2 * 38) * (3 + Math.min(20, n.level) * 0.4)); e.hp = e.maxHp; e.dmg = Math.round(maxHp() * Math.min(0.16, 0.05 + n.level * 0.008)); e.respawn = 1e9; e.gold = null; const c = put(e.g, mesh(new THREE.ConeGeometry(0.3, 0.45, 5), 0xffc933), 0, (e.def.h || 1.5) + 0.35, 0); c.rotation.x = Math.PI; updateEnemyLabel(e); e.aggro = true; V.f = {n, e}; toast(`👿 ${n.name} a battu ${n.victim}. Venge-le !`, '#ff9a8b');
+  });
+  HOOK.kill.push(e => { if (!e || !e.nem) return; e.respawn = 1e9; const f = V.f; V.f = null; if (!f || f.n.test) return; K.call('POST', `/vengeance/${e.nem}`, {}).then(d => { if (!d) return; V.l = d.list; const o = K.data('venger', {n: 0}); o.n++; K.save(); achCheck(); sfx('level', 0.3); if (window.nxFete) window.nxFete(); toast(d.gold ? `🏅 ${d.victim} est vengé ! ${fmt(d.gold)} $ t’attendent dans ton courrier.` : `🏅 ${d.victim} est vengé ! (plus de prime aujourd’hui)`, '#ffc933'); setTimeout(() => { if (worldId === RP) K.back(); }, 5000); }); });
+  PANELS.k2_venger = {title: () => '👿 Monstres à venger', html: () => { if (!K.online()) return item('Il faut un compte en ligne', 'Venge tes amis, les habitants de ton village et ta guilde.'); if (!V.l) return item('Chargement…', ''); const a = V.l.filter(n => n.why), b = V.l.filter(n => !n.why);
+    return item('Comment ça marche ?', 'Quand un monstre bat un joueur, il gagne un nom et une prime, et il monte d’un niveau à chaque nouvelle victoire. Tu peux venger seulement tes amis, les habitants de ton village et les membres de ta guilde.') + (a.length ? a.map(n => `<div class="item"><b>👿 ${esc(n.name)} · niveau ${n.level}</b><small>${kindName(n)} · a battu <b>${esc(n.victim)}</b> (${WHY[n.why]}) · prime ${fmt(n.bounty)} $</small>${row(btn('nx_venge', '⚔️ Aller le venger', ` data-k="${n.id}"`, 'green'))}</div>`).join('') : item('Personne à venger', 'Tout va bien pour tes amis en ce moment !')) + (b.length ? item('😤 Ceux qui m’ont battu', b.map(n => `${esc(n.name)} (${kindName(n)}, niveau ${n.level}) : ${fmt(n.bounty)} $ pour celui qui te vengera`).join('<br>')) : ''); }};
+  ACTS.nx_venge = b => { const n = V.l.find(x => x.id === +b.dataset.k); if (n) V.fight(n); };
+  K.add({cmd: '/venger', alias: ['/monstresavenger', '/vengeance'], panel: 'k2_venger', cat: 'combat', title: '👿 Monstres à venger', desc: 'Un monstre a battu un ami ? Il a maintenant un nom et une prime : va le venger.', test: ['/vengetest', 'Monstre à venger : essayer le combat', () => V.fight({id: -1, test: 1, monster: 'loup', name: 'Grondar', level: 3, victim: 'Test'})]});
+  TUTO_EXTRA.push({t: '⚔️ Ligue des duels', d: 'Gagne des duels pour monter du bronze à la légende. Chaque rang donne une cape. Tape /ligue.'}, {t: '👿 Monstres à venger', d: 'Un monstre qui bat un ami, un habitant de ton village ou un membre de ta guilde gagne une prime. Tape /venger pour le combattre.'});
+  ACH.push({id: 'nx_ligue', name: 'Champion de la ligue', what: 'rang de ligue atteint', t: [1, 3, 5], title: 'Champion', get: () => (S.k2 && S.k2.ligue && S.k2.ligue.best) || 0}, {id: 'nx_venge', name: 'Justicier', what: 'amis vengés', t: [1, 10, 50], title: 'Justicier', get: () => (S.k2 && S.k2.venger && S.k2.venger.n) || 0});
+})();
+</script>
+<script id="mod-z185-animaux">
+/* ===== Hôtel des montures (/hotel), volière (/voliere), hôpital des monstres (/hopital) ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, {item, btn, row} = K, put = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; }, W0 = m => { worldGroup.add(m); return m; }, TAU = Math.PI * 2, SPH = (r, c, o) => mesh(new THREE.SphereGeometry(r, 14, 10), c, o), cone = (r, h, c, n) => mesh(new THREE.ConeGeometry(r, h, n || 12), c);
+
+  /* ================= 30. l'hôtel des montures ================= */
+  const HO = 'k2_hotel', H = window.nxHotel = {}, HD = () => { const d = K.data('hotel', {l: [], n: 0}); if (!Array.isArray(d.l)) d.l = []; d.l = d.l.filter(q => q && findMount(q.u)); return d; }, PH = 6, ROOMS = 4;
+  const mName = m => esc(m.nick || m.name || (MOUNTS[m.type] || {}).name || (ENEMIES[m.type] || {}).name || m.type), xpOf = q => Math.floor(Math.min(72, Math.max(0, (srvNow() - q.t) / 36e5)) * PH);
+  const sr0 = setRiding; setRiding = function (on) { if (on && S && HD().l.some(q => q.u === S.selMount)) { toast('🛎️ Cette monture est à l’hôtel. Va la chercher avec /hotel', '#ff9a8b'); return; } return sr0.apply(this, arguments); };
+  const rooms = () => { if (worldId !== HO) return; if (H.g && H.g.parent) H.g.parent.remove(H.g); (H.lb || []).forEach(l => { l.el.remove(); const i = labels.indexOf(l); if (i >= 0) labels.splice(i, 1); }); H.lb = []; H.g = W0(new THREE.Group()); H.an = []; HD().l.forEach((q, i) => { const m = findMount(q.u); if (!m || !ENEMIES[m.type]) return; const cr = makeCreature(lookDef(m.type, m.lk)), s = 1.5 / Math.max(1, (ENEMIES[m.type].size || 1)); cr.g.scale.setScalar(Math.min(1.3, s)); put(H.g, cr.g, -12 + i * 8, 0.3, -7.6); if (m.gold) goldify(cr.g); H.an.push(cr); H.lb.push(addLabel(cr.g, 3.4, `${mName(m)} · niv. ${(window.nxMountRec(q.u) || {}).niv || 1}`, 'tame')); }); };
+  K.world(HO, 'L’hôtel des montures', 'Quatre chambres bien chaudes', 24, {sansHerbe: true, ground: 0xd9b382, sand: 0xc9a06c, sea: 0x8fc0d8, sky: 0xffe6c4}, () => {
+    H.g = null; for (let i = 0; i < 4; i++) { const x = -12 + i * 8; put(worldGroup, B(7.6, 0.3, 7, [0xe8604c, 0x3a8dff, 0x43b047, 0xb48cff][i]), x, 0.15, -9.5); put(worldGroup, B(7.8, 5, 0.4, 0xfff0d6), x, 2.5, -13); put(worldGroup, B(0.4, 5, 7, 0xb98050), x - 3.9, 2.5, -9.8); put(worldGroup, B(2.4, 1.6, 0.1, 0x9fdcff, {basic: true}), x, 3, -12.75); put(worldGroup, B(2.2, 0.7, 1.2, 0xe8c95a), x + 2.2, 0.6, -11.8); const l = put(worldGroup, SPH(0.3, 0xffe29a, {basic: true}), x, 4.6, -10); put(l, glowSprite(0xffd27a, 3), 0, 0, 0); put(worldGroup, B(1.2, 1, 0.12, 0xffc933), x - 2.8, 1.6, -6.1); } put(worldGroup, B(0.4, 5, 7, 0xb98050), 15.9, 2.5, -9.8);
+    for (let i = 0; i < 5; i++) colliders.push({x: -15.9 + i * 8, z: -11.5, r: 0.8}, {x: -15.9 + i * 8, z: -8.5, r: 0.8}); const r = put(worldGroup, B(33, 0.5, 5, 0xb03a2e), 0, 5.4, -12); r.rotation.x = 0.12;
+    const h = makeHumanoid({skin: 0xf5c99b, shirt: 0xb03a2e, pants: 0x2a2350, hair: 0x4a2f1b}); put(worldGroup, h.g, 8, 0, 3.4); addLabel(h.g, 3.6, '🛎️ Rosalie', 'npc'); put(worldGroup, B(4, 1.2, 1, 0x8b5a2b), 8, 0.6, 5); put(worldGroup, SPH(0.2, 0xffc933), 7, 1.35, 5); colliders.push({x: 8, z: 4.4, r: 1.7}); interactables.push({pos: new THREE.Vector3(8, 0, 6.6), r: 2.8, label: 'Parler à Rosalie', action: () => openPanel('k2_hotel')}); animated.push(t => { h.armR.rotation.x = -0.6 + Math.sin(t * 2) * 0.3; (H.an || []).forEach(c => { if (c.anim) try { c.anim(t, false); } catch (e) { c.anim = null; } }); }); [-8, 0].forEach(x => { put(worldGroup, CYL(1.2, 1.2, 0.3, 0x43b047, 16), x, 0.9, 4); put(worldGroup, CYL(0.15, 0.3, 0.9, 0x8b5a2b, 8), x, 0.45, 4); colliders.push({x, z: 4, r: 1}); }); rooms(); K.exit(0, 19, 0xffc933);
+  }); WORLDS[HO].dedans = true;
+  PANELS.k2_hotel = {title: () => '🛎️ Hôtel des montures', html: () => { const d = HD(), free = allMounts().map(o => o.m).filter(m => !d.l.some(q => q.u === m.uid)); return item(`${d.l.length} chambre${d.l.length > 1 ? 's' : ''} prise${d.l.length > 1 ? 's' : ''} sur ${ROOMS}`, `Une monture en pension gagne ${PH} points d’expérience par heure, même quand tu ne joues pas (3 jours au plus). Pendant ce temps, tu ne peux pas la monter.`) + row(worldId === HO ? btn('nx_quit', 'Quitter', '', 'red') : btn('nx_hogo', '🛎️ Entrer dans l’hôtel', '', 'green'))
+    + d.l.map(q => { const m = findMount(q.u); return `<div class="item"><b>${mName(m)}</b><small>Niveau ${(window.nxMountRec(q.u) || {}).niv || 1} · +${xpOf(q)} points d’expérience gagnés</small>${row(btn('nx_hoout', '🐎 La reprendre', ` data-k="${esc(q.u)}"`, 'green'))}</div>`; }).join('') + (d.l.length < ROOMS ? item('Laisser une monture', free.length ? K.select('nxhom', free.slice(0, 200).map(m => [m.uid, m.nick || m.name || (MOUNTS[m.type] || {}).name || m.type])) + row(btn('nx_hoin', '🛏️ La laisser ici', '', 'green')) : 'Tu n’as pas d’autre monture.') : ''); }};
+  ACTS.nx_hogo = () => K.go(HO, '🛎️ Bienvenue à l’hôtel'); ACTS.nx_hoin = () => { const d = HD(), m = allMounts().map(o => o.m).find(q => String(q.uid) === K.val('nxhom')); if (!m || d.l.length >= ROOMS) return; if (S.selMount === m.uid && player.riding) setRiding(false); d.l.push({u: m.uid, t: srvNow()}); K.save(); rooms(); renderPanel(); toast('🛏️ Elle est bien installée', '#7ee0a1'); };
+  ACTS.nx_hoout = b => { const d = HD(), q = d.l.find(x => String(x.u) === b.dataset.k); if (!q) return; const xp = xpOf(q); d.l.splice(d.l.indexOf(q), 1); d.n += xp; if (xp) window.nxMountXp(q.u, xp); K.save(); achCheck(); rooms(); renderPanel(); toast(`🐎 La voilà, en pleine forme ! +${xp} d’expérience`, '#7ee0a1'); };
+  K.add({cmd: '/hotel', alias: ['/pension', '/hotelmontures'], panel: 'k2_hotel', cat: 'collection', title: '🛎️ Hôtel des montures', desc: 'Laisse une monture en pension : elle gagne de l’expérience pendant que tu n’es pas là.'});
+
+  /* ================= 31. la volière ================= */
+  const SE = {tournesol: ['🌻', 'Tournesol', 5], millet: ['🌾', 'Millet', 5], baies: ['🫐', 'Baies', 12]}, VS = window.nxVoliere = {b: [], t: 6}, VD = () => K.data('voliere', {s: '', t: 0, v: {}, seen: 0});
+  /* [clé, nom, couleurs (dos, ventre, bec), graine, saisons (0 printemps … 3 hiver), temps : '' tous, soleil, pluie, neige, nuit ; rareté] */
+  const BI = [['moineau', 'Moineau', 0x9a7048, 0xe8d8b8, 0x5a4a3a, '', [0, 1, 2, 3], '', 1], ['mesange', 'Mésange bleue', 0x3a7fd8, 0xffe27a, 0x2a2a32, 'tournesol', [0, 1, 2, 3], '', 1], ['rouge', 'Rouge-gorge', 0x7a6248, 0xe8602a, 0x3a3a42, 'baies', [2, 3], '', 1], ['merle', 'Merle', 0x22222a, 0x2e2e38, 0xffb03a, 'baies', [0, 1, 2], '', 1], ['pinson', 'Pinson', 0x6f8aa8, 0xe09a7a, 0x8a8a94, 'millet', [0, 1, 2], '', 1], ['verdier', 'Verdier', 0x7fae3a, 0xc9d85a, 0xe8c9a0, 'tournesol', [0, 1], 'soleil', 2], ['hirondelle', 'Hirondelle', 0x24407a, 0xf6efe0, 0x2a2a32, 'millet', [0, 1], 'soleil', 2], ['chardon', 'Chardonneret', 0xb98a56, 0xffd84a, 0xf0dcc0, 'millet', [1, 2], '', 2], ['geai', 'Geai', 0xc08a78, 0x4aa0ff, 0x2a2a32, 'tournesol', [2, 3], '', 2], ['martin', 'Martin-pêcheur', 0x1fa8c9, 0xff8a3d, 0x2a2a32, '', [0, 1, 2], 'pluie', 3], ['grenouille', 'Oiseau de pluie', 0x5a78d8, 0xbfe0ff, 0x3a3a42, 'baies', [0, 1, 2, 3], 'pluie', 2], ['bouvreuil', 'Bouvreuil', 0x5a6a7a, 0xf0605a, 0x22222a, 'tournesol', [3], '', 2], ['neige', 'Bruant des neiges', 0xffffff, 0xf0f4ff, 0xffb03a, 'millet', [3], 'neige', 3], ['chouette', 'Petite chouette', 0x8a6a4a, 0xf0dcc0, 0xffc933, '', [0, 1, 2, 3], 'nuit', 2], ['colibri', 'Colibri', 0x1fc98a, 0xff5fa8, 0x2a2a32, 'baies', [1], 'soleil', 3], ['arcenciel', 'Oiseau arc-en-ciel', 0xff5fa8, 0x7fd6ff, 0xffc933, '', [0, 1, 2, 3], '', 5]], TI = {soleil: '☀️ quand il fait beau', pluie: '🌧️ sous la pluie', neige: '❄️ quand il neige', nuit: '🌙 la nuit'}, SN = ['🌸', '🌞', '🍂', '❄️'];
+  const now = () => { const c = WX.c; return c.snow > 0.15 ? 'neige' : c.rain > 0.15 ? 'pluie' : nightAmount() > 0.5 ? 'nuit' : 'soleil'; };
+  const bird = b => { const g = new THREE.Group(), o = put(g, SPH(0.3, b[2]), 0, 0.36, 0); o.scale.set(0.85, 0.85, 1.2); const v = put(g, SPH(0.25, b[3]), 0, 0.3, 0.09); v.scale.set(0.85, 0.85, 1.05); const h = put(g, new THREE.Group(), 0, 0.66, 0.26); put(h, SPH(0.2, b[2]), 0, 0, 0); put(h, cone(0.06, 0.2, b[4], 5), 0, -0.02, 0.26).rotation.x = Math.PI / 2; [-0.1, 0.1].forEach(x => { put(h, SPH(0.045, 0x111111), x, 0.05, 0.15); put(g, CYL(0.02, 0.02, 0.16, 0x7a5a3a, 4), x * 0.8, 0.06, 0); }); const w = [-1, 1].map(s => { const q = put(g, new THREE.Group(), s * 0.22, 0.42, 0); const m = put(q, SPH(0.24, b[2]), s * 0.1, 0, -0.05); m.scale.set(0.35, 0.65, 1.2); return q; }), t = put(g, B(0.2, 0.05, 0.4, b[2]), 0, 0.36, -0.46); t.rotation.x = 0.25; g.scale.setScalar(1.25); return {g, h, w}; };
+  const fits = b => { const d = VD(), n = now(); return (!b[5] || b[5] === d.s) && b[6].includes(seasonIdx()) && (!b[7] || b[7] === n); };
+  const seeded = () => VD().s && srvNow() < VD().t; VS.BI = BI; VS.fits = fits;
+  HOOK.world.push(() => { VS.g = null; VS.b = []; if (!W || !W.baseIsle || (window.vil131 && window.vil131.on && !window.vil131.mine && MP.visit)) return; const p = K.spot('voliere', [[13, 12], [-13, 12], [16, 6], [-16, 6], [12, -18], [-12, -18], [20, 0], [-20, 0], [18, -12], [-18, -12]], 3.2); if (!p) return; const g = VS.g = W0(new THREE.Group()); g.position.set(p.x, hAt(p.x, p.z), p.z); put(g, CYL(0.12, 0.18, 1.7, 0x8b5a2b, 8), 0, 0.85, 0); put(g, CYL(1.05, 0.95, 0.16, 0xb98a56, 20), 0, 1.75, 0); [0, 1, 2, 3].forEach(i => put(g, CYL(0.05, 0.05, 1.1, 0x8b5a2b, 5), Math.cos(i * TAU / 4) * 0.8, 2.35, Math.sin(i * TAU / 4) * 0.8)); put(g, cone(1.35, 0.8, 0xc0392b, 16), 0, 3.25, 0); VS.sd = put(g, CYL(0.7, 0.75, 0.1, 0xe8c95a, 16), 0, 1.86, 0); addLabel(g, 4.2, '🐦 Mangeoire', 'portal'); colliders.push({x: p.x, z: p.z, r: 0.4}); interactables.push({pos: new THREE.Vector3(p.x, 0, p.z), r: 2.4, label: 'La mangeoire', action: () => openPanel('k2_voliere')}); });
+  const come = () => { const l = BI.filter(b => fits(b) && !VS.b.some(o => o.b === b)); if (!l.length || !VS.g) return; const ws = l.map(b => 1 / Math.pow(b[8], 2)), tot = ws.reduce((a, b) => a + b, 0); let r = Math.random() * tot, i = 0; while (i < l.length - 1 && (r -= ws[i]) > 0) i++; const o = bird(l[i]), a = Math.random() * TAU; o.b = l[i]; const at = VS.b.length % 3; o.to = new THREE.Vector3(Math.cos(at * 2.1) * 0.6, 1.9, Math.sin(at * 2.1) * 0.6); o.g.position.set(Math.cos(a) * 14, 9, Math.sin(a) * 14); o.st = 'vient'; o.t = 0; VS.g.add(o.g); VS.b.push(o); };
+  VS.come = come;
+  HOOK.tick.push(dt => { if (!VS.g || !VS.g.parent) return; const on = seeded(); VS.sd.visible = on; if (on && VS.b.length < 3) { VS.t -= dt; if (VS.t <= 0) { VS.t = 8 + Math.random() * 14; come(); } } const px = player.pos.x - VS.g.position.x, pz = player.pos.z - VS.g.position.z, d = Math.hypot(px, pz), fast = VS.lx == null ? 0 : Math.hypot(player.pos.x - VS.lx, player.pos.z - VS.lz) / Math.max(dt, 0.001); VS.lx = player.pos.x; VS.lz = player.pos.z;
+    VS.b = VS.b.filter(o => { o.t += dt; const p = o.g.position, fly = o.st !== 'mange'; o.w.forEach((w, i) => { w.rotation.z = fly ? Math.sin(time * 26) * 1.1 * (i ? 1 : -1) : 0; }); if (o.st === 'vient') { const dx = o.to.x - p.x, dy = o.to.y - p.y, dz = o.to.z - p.z, q = Math.hypot(dx, dy, dz), s = Math.min(q, 7 * dt); p.x += dx / (q || 1) * s; p.y += dy / (q || 1) * s; p.z += dz / (q || 1) * s; o.g.rotation.y = Math.atan2(dx, dz); if (q < 0.08) { o.st = 'mange'; o.t = 0; tone(1800 + Math.random() * 900, 0.08, {type: 'sine', vol: 0.05}); } } else if (o.st === 'mange') { o.g.rotation.y = Math.atan2(-o.to.x, -o.to.z); o.h.rotation.x = Math.max(0, Math.sin(o.t * 6)) * 0.9; if (Math.random() < dt * 0.25) tone(1700 + BI.indexOf(o.b) * 90, 0.07, {type: 'sine', vol: 0.05}); if (d < 9 && !o.ok && o.t > 1.2) { o.ok = 1; const v = VD(), first = !v.v[o.b[0]]; v.v[o.b[0]] = (v.v[o.b[0]] || 0) + 1; v.seen++; if (first) { const g = 150 * o.b[8] * o.b[8]; S.gold += g; toast(`🐦 Nouvel oiseau : ${o.b[1]} ! +${fmt(g)} $`, '#ffc933'); sfx('item', 0.25); } K.save(); achCheck(); } if ((d < 4.5 && fast > 5.5) || o.t > 40 || !on) { o.st = 'part'; o.a = Math.atan2(-px, -pz) + (Math.random() - 0.5); if (d < 4.5 && fast > 5.5 && time - (VS.w || -99) > 20) { VS.w = time; toast('🐦 Doucement ! Tu fais peur aux oiseaux.', '#c9bfff'); } } } else { p.x += Math.sin(o.a) * 9 * dt; p.z += Math.cos(o.a) * 9 * dt; p.y += 5 * dt; o.g.rotation.y = o.a; if (p.y > 16) { VS.g.remove(o.g); return false; } } return true; }); });
+  PANELS.k2_voliere = {title: () => '🐦 La mangeoire', html: () => { const d = VD(), n = Object.keys(d.v).length; return item(`${n} oiseau${n > 1 ? 'x' : ''} sur ${BI.length}`, 'Pose des graines dans la mangeoire, sur ton île. Les oiseaux changent selon la graine, la saison et le temps. Reste près d’eux sans courir pour les noter dans ton carnet.') + item(seeded() ? `${SE[d.s][0]} ${SE[d.s][1]} : encore ${K.mmss((d.t - srvNow()) / 1000)}` : 'La mangeoire est vide', Object.entries(SE).map(([k, s]) => btn('nx_seed', `${s[0]} ${s[1]} · ${s[2]} $`, ` data-k="${k}"`, 'green')).join(' ')) + (W && W.baseIsle ? '' : item('Où est-elle ?', 'Sur ton île (/base).')) + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${BI.map(b => { const ok = d.v[b[0]], c = x => '#' + x.toString(16).padStart(6, '0'); return `<div class="item" style="margin:0"><span style="display:inline-block;width:34px;height:26px;border-radius:50% 50% 45% 45%;border:2px solid #1d2340;background:${ok ? `linear-gradient(${c(b[2])} 52%,${c(b[3])} 52%)` : '#c9cede'}"></span> <b>${ok ? b[1] : '???'}</b><small>${b[6].map(s => SN[s]).join('')} ${b[5] ? SE[b[5]][0] : 'toutes les graines'}${b[7] ? '<br>' + TI[b[7]] : ''}${ok ? `<br>vu ${ok} fois` : ''}</small></div>`; }).join('')}</div>`; }};
+  ACTS.nx_seed = b => { const s = SE[b.dataset.k], d = VD(); if (S.gold < s[2]) { K.bad('Pas assez d’argent'); return; } S.gold -= s[2]; d.s = b.dataset.k; d.t = srvNow() + 12e5; VS.t = 3; K.save(); sfx('item', 0.2); toast(`${s[0]} Graines posées pour 20 minutes. Recule un peu et attends…`, '#7ee0a1'); renderPanel(); };
+  K.add({cmd: '/voliere', alias: ['/oiseaux', '/mangeoire'], panel: 'k2_voliere', cat: 'collection', title: '🐦 La volière', desc: 'Pose des graines sur ton île : des oiseaux différents viennent selon la saison et le temps.'});
+
+  /* ================= 32. l'hôpital des monstres ================= */
+  const HP = 'k2_hopital', P5 = window.nxHopital = {pat: []}, PD = () => K.data('hopital', {n: 0, ok: {}});
+  /* maladie : température, gorge, ventre, œil, remède, ce qu'on voit */
+  const T = {temp: {i: '🌡️', n: 'Température'}, gorge: {i: '🔦', n: 'Gorge'}, ventre: {i: '🩺', n: 'Ventre'}, oeil: {i: '🔍', n: 'Yeux'}};
+  const MAL = [{k: 'rhume', n: 'Rhume de dragon', r: 'sirop', temp: 'un peu chaude', gorge: 'rouge', ventre: 'calme', oeil: 'mouillés', v: 'nez'}, {k: 'ventre', n: 'Mal de ventre gluant', r: 'tisane', temp: 'normale', gorge: 'normale', ventre: 'qui gargouille', oeil: 'normaux', v: 'mou'}, {k: 'fievre', n: 'Fièvre de lave', r: 'glacon', temp: 'brûlante', gorge: 'rouge', ventre: 'calme', oeil: 'brillants', v: 'rouge'}, {k: 'givre', n: 'Frissons de givre', r: 'couverture', temp: 'glacée', gorge: 'bleue', ventre: 'calme', oeil: 'normaux', v: 'froid'}, {k: 'pois', n: 'Pois sauteurs', r: 'pommade', temp: 'un peu chaude', gorge: 'à pois', ventre: 'calme', oeil: 'normaux', v: 'pois'}, {k: 'hoquet', n: 'Hoquet magique', r: 'surprise', temp: 'normale', gorge: 'normale', ventre: 'qui saute', oeil: 'normaux', v: 'hoquet'}, {k: 'etoiles', n: 'Tête qui tourne', r: 'lunettes', temp: 'normale', gorge: 'normale', ventre: 'calme', oeil: 'en spirale', v: 'tourne'}, {k: 'bonbon', n: 'Trop de bonbons', r: 'brosse', temp: 'normale', gorge: 'à pois', ventre: 'qui gargouille', oeil: 'brillants', v: 'mou'}];
+  const REM = {sirop: '🍯 Sirop au miel', tisane: '🍵 Tisane', glacon: '🧊 Glaçons', couverture: '🧣 Couverture', pommade: '🧴 Pommade', surprise: '🎃 Une surprise', lunettes: '👓 Lunettes', brosse: '🪥 Brosse à dents'};
+  const kinds = () => Object.keys(ENEMIES).filter(k => { const e = ENEMIES[k]; return !e.boss && !e.miniboss && (e.size || 1) < 1.6 && (e.h || 1.5) < 3; });
+  const patient = i => { const o = P5.pat[i] || (P5.pat[i] = {}); if (o.g && o.g.parent) o.g.parent.remove(o.g); if (o.l) { o.l.el.remove(); const j = labels.indexOf(o.l); if (j >= 0) labels.splice(j, 1); } const ks = kinds(), k = ks[Math.floor(Math.random() * ks.length)], busy = P5.pat.filter((q, j) => q && j !== i && q.m).map(q => q.m); const l = MAL.filter(m => !busy.includes(m)); Object.assign(o, {i, k, m: l[Math.floor(Math.random() * l.length)], ex: {}, ok: 0, t: 0, bad: 0}); const cr = makeCreature(ENEMIES[k]), g = o.g = new THREE.Group(), s = 1.3 / Math.max(0.7, (ENEMIES[k].size || 1)); cr.g.scale.setScalar(s); g.add(cr.g); o.cr = cr; const hh = (ENEMIES[k].h || 1.5) * s; put(worldGroup, g, -12 + i * 8, 1.05, -8);
+    if (o.m.v === 'pois') for (let q = 0; q < 14; q++) { const a = q * 2.4; put(g, SPH(0.09, 0xff4d7a), Math.cos(a) * 0.55 * s, 0.25 + (q % 5) * hh * 0.17, Math.sin(a) * 0.55 * s + 0.1); } if (o.m.v === 'rouge') put(g, glowSprite(0xff4020, 4), 0, hh * 0.5, 0); if (o.m.v === 'froid') put(g, glowSprite(0x80c8ff, 4), 0, hh * 0.5, 0); if (o.m.v === 'tourne') { o.st = put(g, new THREE.Group(), 0, hh + 0.3, 0); for (let q = 0; q < 5; q++) put(o.st, mesh(new THREE.OctahedronGeometry(0.13), 0xffe27a, {basic: true}), Math.cos(q / 5 * TAU) * 0.6, 0, Math.sin(q / 5 * TAU) * 0.6); } else o.st = null; o.l = addLabel(g, hh + 0.9, `🤒 ${ENEMIES[k].name}`, 'tame'); };
+  K.world(HP, 'L’hôpital des monstres', 'Trouve la maladie et soigne-les', 24, {sansHerbe: true, ground: 0x9cc9c1, sand: 0xc9e4de, sea: 0x8fd0c8, sky: 0xd8f4ff}, () => {
+    P5.pat = []; for (let i = -5; i < 6; i++) for (let j = -5; j < 6; j++) if ((i + j) % 2) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshLambertMaterial({color: 0xb4dad3})); m.rotation.x = -Math.PI / 2; m.position.set(i * 3.4, 0.03, j * 3.4); if (Math.hypot(m.position.x, m.position.z) < 21) W0(m); }
+    for (let i = 0; i < 4; i++) { const x = -12 + i * 8; put(worldGroup, B(3.4, 0.7, 4.6, 0xffffff), x, 0.55, -8); put(worldGroup, B(3.5, 0.16, 3, [0x7fd6ff, 0xffb6d6, 0xb8e986, 0xffe27a][i]), x, 0.95, -7.2); put(worldGroup, B(3.5, 1.8, 0.2, 0x9fb4c8), x, 1, -10.4); [-1.5, 1.5].forEach(q => put(worldGroup, CYL(0.1, 0.1, 0.4, 0x9fb4c8, 6), x + q, 0.2, -6)); colliders.push({x, z: -8.6, r: 1.7}, {x, z: -7, r: 1.7}); patient(i); interactables.push({pos: new THREE.Vector3(x, 0, -4.4), r: 2.6, label: 'Examiner', action: () => exam(P5.pat[i])}); if (i) { put(worldGroup, CYL(0.06, 0.06, 3, 0x9fb4c8, 6), x - 4, 1.5, -6); const c = put(worldGroup, B(0.08, 2.4, 4.5, 0xbfe8ff, {transparent: true, opacity: 0.7}), x - 4, 1.6, -8.4); void c; } } put(worldGroup, B(34, 7, 0.5, 0xffffff), 0, 3.5, -12); [[1, 3], [3, 1]].forEach(([w, h]) => put(worldGroup, B(w, h, 0.2, 0xe53935), 0, 5, -11.7)); colliders.push({x: 0, z: -13, r: 1.5});
+    const h = makeHumanoid({skin: 0xc98a5a, shirt: 0xffffff, pants: 0x3a9a8a, hair: 0x22222a}); put(worldGroup, h.g, -9, 0, 5); addLabel(h.g, 3.6, '👩‍⚕️ Docteure Bobo', 'npc'); colliders.push({x: -9, z: 5, r: 0.7}); interactables.push({pos: new THREE.Vector3(-9, 0, 6), r: 2.6, label: 'Le livre des maladies', action: () => openPanel('k2_hopital')}); animated.push(t => { h.armR.rotation.x = -0.7 + Math.sin(t * 2) * 0.3; }); K.exit(0, 19, 0x7ee0a1);
+  }); WORLDS[HP].dedans = true;
+  const exam = p => { if (!p || p.ok) return; const o = K.overlay('k2soin', `🤒 ${ENEMIES[p.k].name}`, ''), v = () => { o.body.innerHTML = `<small>Examine-le, compare avec le livre, puis donne le bon remède.</small><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:6px">${Object.entries(T).map(([k, t]) => `<button class="btn ${p.ex[k] ? 'green' : 'alt'}" data-e="${k}" style="min-height:58px">${t.i} ${t.n}<br><small>${p.ex[k] ? p.m[k] : 'examiner'}</small></button>`).join('')}</div><details style="margin:8px 0" ${p.bk ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;padding:8px 0">📖 Le livre des maladies</summary>${book()}</details><b>💊 Le remède</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${Object.entries(REM).map(([k, n]) => `<button class="btn violet" data-r="${k}" style="min-height:44px">${n}</button>`).join('')}</div>`; }; v();
+    o.body.addEventListener('click', ev => { const s = ev.target.closest('summary'); if (s) { p.bk = !p.bk; return; } const e = ev.target.closest('[data-e]'), r = ev.target.closest('[data-r]'); if (e) { p.ex[e.dataset.e] = 1; sfx('item', 0.12); v(); } else if (r) { if (!Object.keys(p.ex).length) { K.bad('Examine-le d’abord'); return; } if (r.dataset.r === p.m.r) { o.close(); cure(p); } else { p.bad++; sfx('error', 0.2); toast('🤢 Beurk ! Ce n’est pas le bon remède.', '#ff9a8b'); } } }); };
+  const cure = p => { p.ok = 1; p.t = 0; const d = PD(), first = !d.ok[p.m.k]; d.ok[p.m.k] = (d.ok[p.m.k] || 0) + 1; d.n++; const g = NX.pay('hopital', 12, p.bad ? 0.15 : 0.35); K.save(); achCheck(); sfx('tame', 0.3); for (let i = 0; i < 6; i++) setTimeout(() => dmgNum(p.g.position, ['💚', '💖', '✨'][i % 3], '#fff', 1.5 + i * 0.3), i * 120); toast(`💚 ${p.m.n} : guéri !${g ? ` +${fmt(g)} $` : ''}${first ? ' (nouvelle maladie dans ton carnet)' : ''}`, '#7ee0a1'); p.l.el.textContent = `😊 ${ENEMIES[p.k].name}`; };
+  P5.cure = cure; P5.exam = exam; const book = () => MAL.map(m => `<div class="item" style="margin:4px 0"><b>${PD().ok[m.k] ? '✅' : '▫️'} ${m.n}</b><small>${Object.entries(T).map(([k, t]) => `${t.i} ${m[k]}`).join(' · ')}<br>💊 ${REM[m.r]}</small></div>`).join('');
+  HOOK.tick.push(dt => { if (worldId !== HP || voyage) return; P5.pat.forEach((p, i) => { p.t += dt; const g = p.g, c = p.cr.g, v = p.m.v; if (p.cr.anim) try { p.cr.anim(time + i, p.ok ? 1 : 0); } catch (e) { p.cr.anim = null; } if (p.ok) { g.position.y = 1.05 + Math.abs(Math.sin(p.t * 6)) * 0.7 * Math.max(0, 1 - p.t / 6); if (p.t > 2.5) { g.position.z += 5 * dt; g.position.y = Math.max(0, g.position.y - 1.05 * Math.min(1, (p.t - 2.5) * 2)); } if (p.t > 5.5) patient(i); return; } c.rotation.z = v === 'tourne' ? Math.sin(time * 2) * 0.25 : v === 'mou' ? Math.sin(time * 1.2) * 0.1 : v === 'froid' ? Math.sin(time * 45) * 0.05 : 0; g.position.y = 1.05 + (v === 'hoquet' && p.t % 2.2 < 0.3 ? Math.sin(p.t % 2.2 / 0.3 * Math.PI) * 0.7 : 0); if (p.st) p.st.rotation.y += dt * 3; if (v === 'nez' && p.t % 3 < dt) dmgNum(g.position, 'Atchoum !', '#9fdcff', 2); if (v === 'hoquet' && p.t % 2.2 < dt) dmgNum(g.position, 'Hic !', '#ffe27a', 2); }); });
+  PANELS.k2_hopital = {title: () => '🏥 Hôpital des monstres', html: () => { const d = PD(); return item(`${d.n} monstre${d.n > 1 ? 's' : ''} soigné${d.n > 1 ? 's' : ''}`, 'Quatre monstres sont au lit. Regarde ce qu’ils ont, examine-les, trouve la maladie dans le livre et donne le bon remède.') + row(worldId === HP ? btn('nx_quit', 'Quitter', '', 'red') : btn('nx_hpgo', '🏥 Aller à l’hôpital', '', 'green')) + `<b>📖 Le livre des maladies</b>${book()}`; }}; ACTS.nx_hpgo = () => K.go(HP, '🏥 Les patients t’attendent');
+  K.add({cmd: '/hopital', alias: ['/docteur', '/hopitaldesmonstres'], panel: 'k2_hopital', cat: 'collection', title: '🏥 Hôpital des monstres', desc: 'Un slime a mal au ventre, un dragon a un rhume : trouve la maladie et soigne-les.'});
+  TUTO_EXTRA.push({t: '🛎️ Hôtel des montures', d: 'Tape /hotel : une monture en pension gagne de l’expérience pendant que tu n’es pas là.'}, {t: '🐦 La volière', d: 'Une mangeoire est posée sur ton île. Mets des graines (/voliere) et approche-toi sans courir pour découvrir 16 oiseaux.'}, {t: '🏥 Hôpital des monstres', d: 'Tape /hopital : examine les monstres malades, cherche dans le livre et donne le bon remède.'});
+  ACH.push({id: 'nx_hotel', name: 'Client de l’hôtel', what: 'points d’expérience gagnés en pension', t: [100, 1000, 5000], title: 'Palefrenier', get: () => (S.k2 && S.k2.hotel && S.k2.hotel.n) || 0}, {id: 'nx_oiseaux', name: 'Ornithologue', what: 'oiseaux découverts', t: [3, 9, 16], title: 'Ornithologue', get: () => S.k2 && S.k2.voliere ? Object.keys(S.k2.voliere.v || {}).length : 0}, {id: 'nx_hopital', name: 'Docteur des monstres', what: 'monstres soignés', t: [3, 25, 100], title: 'Docteur', get: () => (S.k2 && S.k2.hopital && S.k2.hopital.n) || 0});
 })();
 </script>
 <!-- /MODS -->

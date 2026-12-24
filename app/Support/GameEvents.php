@@ -19,6 +19,7 @@ use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\DB;
 
@@ -134,6 +135,12 @@ class GameEvents
         BingoController::settle();
     }
 
+    /** Village contre village : début le premier mercredi du mois, gagnant après cinq jours. */
+    public static function villageWars(): void
+    {
+        VillageWarController::settle();
+    }
+
     /** Sessions multijoueur où il n'y a plus personne depuis 5 minutes. */
     public static function emptySessions(): int
     {
@@ -153,6 +160,8 @@ class GameEvents
         BoardGameController::tidy(); // parties à deux oubliées
         DB::table('live_shows')->where('ends_ms', '<', $now - 86_400_000)->delete(); // animations d'hier
         DB::table('mount_rentals')->where('ends_at', '<', now()->subDay())->delete(); // locations finies
+        DB::table('radio_plays')->where('ends_ms', '<', $now - 86_400_000)->delete(); // musiques d'hier
+        DB::table('nemeses')->where('updated_at', '<', now()->subDays(30))->delete(); // vieux monstres à venger
         DB::table('guests')->where('last_seen_at', '<', now()->subDays(90))->delete(); // invités disparus depuis 3 mois
         DB::table('ground_messages')->where('created_at', '<', now()->subDays(GroundMessageController::DAYS))->delete(); // 2.177 : mots au sol de plus de 7 jours
         DB::table('poll_votes')->where('created_at', '<', now()->subDays(PollController::KEEP_DAYS))->delete(); // votes de plus de 30 jours

@@ -56,7 +56,7 @@
   });
   PANELS.k2_gris = {title: () => '🎨 L’île sans couleurs', html: () => item(`${count()} couleur${count() > 1 ? 's' : ''} sur 7${GD().n ? ` · finie ${GD().n} fois` : ''}`, 'Une île toute grise. Chaque couleur retrouvée repeint l’île sous tes yeux.') + row(worldId === GR ? btn('nx_quit', 'Quitter', '', 'red') : btn('nx_grgo', '🎨 Aller sur l’île', '', 'green')) + COL.map(c => item(`${GD().f[c[0]] ? '✅' : '⬜'} ${c[0][0].toUpperCase() + c[0].slice(1)}`, c[2])).join('')};
   ACTS.nx_grgo = () => K.go(GR, '🎨 Retrouve les sept couleurs !');
-  K.add({cmd: '/gris', alias: ['/sanscouleurs', '/couleursperdues'], panel: 'k2_gris', cat: 'monde', title: '🎨 L’île sans couleurs', desc: 'Une île toute grise : retrouve les sept couleurs pour la repeindre.', test: ['/gristest', 'Île sans couleurs : la couleur suivante', () => { if (worldId !== GR) { K.bad('Va d’abord sur l’île grise (/gris)'); return; } const i = COL.findIndex(c => !GD().f[c[0]]); if (i >= 0) find(i); }]});
+  K.add({cmd: '/gris', alias: ['/sanscouleurs', '/couleursperdues'], panel: 'k2_gris', cat: 'aventure', title: '🎨 L’île sans couleurs', desc: 'Une île toute grise : retrouve les sept couleurs pour la repeindre.', test: ['/gristest', 'Île sans couleurs : la couleur suivante', () => { if (worldId !== GR) { K.bad('Va d’abord sur l’île grise (/gris)'); return; } const i = COL.findIndex(c => !GD().f[c[0]]); if (i >= 0) find(i); }]});
 
   /* ================= 24. la chambre du géant ================= */
   const CH = 'k2_geant', C = window.nxGeant = {}, CDa = () => K.data('geant', {best: 0, n: 0, b: 0}), START = [0, 40], CAT = [2, 6];

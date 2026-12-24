@@ -87,4 +87,174 @@ class Idees34Test extends TestCase
         $this->assertSame(1, DB::table('bingos')->where('done', true)->whereNull('winners')->count());
         $this->assertSame(0, DB::table('mails')->count());
     }
+
+    private function duel(string $a, string $b, string $win, string $at): void
+    {
+        DB::table('duels')->insert(['session_id' => 1, 'a_id' => $this->id($a), 'b_id' => $this->id($b), 'a_pseudo' => $a, 'b_pseudo' => $b, 'status' => 'done', 'winner_id' => $this->id($win), 'ended_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
+    }
+
+    private function village(string $name, string ...$people): int
+    {
+        $id = DB::table('villages')->insertGetId(['name' => $name, 'owner_id' => $this->id($people[0]), 'created_at' => now(), 'updated_at' => now()]);
+        foreach ($people as $i => $p) {
+            DB::table('village_members')->insert(['village_id' => $id, 'user_id' => $this->id($p), 'slot' => $i, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return $id;
+    }
+
+    public function test_ligue_des_duels(): void
+    {
+        Carbon::setTestNow('2026-12-23 10:00:00');
+        $this->players('Alice', 'Bob', 'Carla');
+        $this->as('Alice')->getJson('/api/ligue')->assertOk()->assertJsonPath('me.place', null)->assertJsonPath('top', [])->assertJsonPath('last', null)->assertJsonPath('season', 202612);
+        foreach (range(1, 5) as $i) { // seuls trois duels par jour comptent contre le même joueur
+            $this->duel('Alice', 'Bob', 'Alice', "2026-12-22 1$i:00:00");
+        }
+        $this->duel('Bob', 'Carla', 'Carla', '2026-12-23 09:00:00');
+        $this->duel('Bob', 'Alice', 'Bob', '2026-11-12 09:00:00');
+        $this->as('Alice')->getJson('/api/ligue')->assertJsonPath('me.points', 75)->assertJsonPath('me.place', 1)->assertJsonPath('top.1.pseudo', 'Carla')->assertJsonPath('top.2.points', 0)->assertJsonPath('last.losses', 1);
+    }
+
+    public function test_monstres_a_venger(): void
+    {
+        Carbon::setTestNow('2026-12-23 10:00:00');
+        $this->players('Alice', 'Bob', 'Carla', 'Dan', 'Eve');
+        DB::table('friendships')->insert(['user_id' => $this->id('Alice'), 'friend_id' => $this->id('Bob'), 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now()]);
+        $this->village('Bois', 'Alice', 'Carla');
+        $this->as('Alice')->postJson('/api/guild', ['name' => 'Les Loups', 'tag' => 'LOU'])->assertSuccessful();
+        DB::table('guild_members')->insert(['guild_id' => DB::table('guilds')->value('id'), 'user_id' => $this->id('Dan'), 'created_at' => now(), 'updated_at' => now()]);
+        $die = fn (string $m) => $this->as('Alice')->postJson('/api/vengeance', ['monster' => $m, 'world' => 'foret']);
+        $die('loup')->assertOk()->assertJsonPath('list.0.level', 1)->assertJsonPath('list.0.why', null);
+        $die('loup')->assertStatus(409);
+        Carbon::setTestNow('2026-12-23 10:01:00');
+        $die('loup')->assertJsonPath('list.0.level', 2)->assertJsonPath('list.0.bounty', 700);
+        foreach (['Bob' => 'ami', 'Carla' => 'village', 'Dan' => 'guilde'] as $who => $why) {
+            $this->as($who)->getJson('/api/vengeance')->assertJsonPath('list.0.why', $why)->assertJsonPath('list.0.victim', 'Alice');
+        }
+        $id = DB::table('nemeses')->value('id');
+        $this->as('Eve')->getJson('/api/vengeance')->assertJsonPath('list', []);
+        $this->as('Eve')->postJson("/api/vengeance/$id")->assertForbidden();
+        $this->as('Alice')->postJson("/api/vengeance/$id")->assertForbidden();
+        $this->as('Bob')->postJson("/api/vengeance/$id")->assertOk()->assertJsonPath('gold', 700)->assertJsonPath('victim', 'Alice');
+        $this->as('Bob')->postJson("/api/vengeance/$id")->assertNotFound();
+        $this->assertSame([700], DB::table('mails')->where('user_id', $this->id('Bob'))->pluck('gold')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame(1, DB::table('mails')->where('user_id', $this->id('Alice'))->count());
+        foreach (range(1, 4) as $i) { // cinq primes par jour au plus
+            DB::table('nemeses')->insert(['user_id' => $this->id('Eve'), 'monster' => 'x', 'world' => 'x', 'name' => 'X', 'slain_by' => $this->id('Bob'), 'slain_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        }
+        foreach (['ours', 'slime', 'crabe', 'renard'] as $m) {
+            $die($m)->assertOk();
+        }
+        $left = DB::table('nemeses')->where('user_id', $this->id('Alice'))->whereNull('slain_at')->pluck('id');
+        $this->assertCount(3, $left);
+        $this->as('Bob')->postJson("/api/vengeance/$left[0]")->assertOk()->assertJsonPath('gold', 0);
+    }
+
+    public function test_radio_de_l_ile(): void
+    {
+        Carbon::setTestNow('2026-12-23 10:00:00');
+        $this->players('Alice', 'Bob', 'Carla');
+        $this->as('Bob')->postJson('/api/mp/sync', ['world' => 'base', 'x' => 0, 'z' => 0, 'rot' => 0]);
+        $this->as('Alice')->getJson('/api/radio')->assertOk()->assertJsonPath('list', []);
+        $this->as('Alice')->postJson('/api/radio', ['style' => 'pirate', 'to' => 'Personne'])->assertNotFound();
+        $t = now()->getTimestampMs();
+        $this->as('Alice')->postJson('/api/radio', ['style' => 'pirate', 'to' => 'Bob', 'message' => 'Joyeux Noël !'])->assertOk()->assertJsonPath('list.0.to', 'Bob')->assertJsonCount(1, 'list');
+        $this->as('Alice')->postJson('/api/radio', ['style' => 'pirate'])->assertStatus(409);
+        $two = $this->as('Bob')->postJson('/api/radio', ['style' => 'boss'])->assertOk()->json('list');
+        $this->assertSame($two[0]['ends'], $two[1]['starts']);
+        $first = $two[0]['id'];
+        $this->as('Bob')->postJson("/api/radio/$first/enlever")->assertForbidden();
+        $left = $this->as('Alice')->postJson("/api/radio/$first/enlever")->assertOk()->assertJsonCount(1, 'list')->json('list.0');
+        $this->assertLessThan($two[1]['starts'], $left['starts']);
+        $this->as('Alice')->postJson("/api/radio/$first/enlever")->assertNotFound();
+        foreach (range(1, 9) as $i) {
+            DB::table('radio_plays')->insert(['user_id' => $this->id('Bob'), 'pseudo' => 'Bob', 'style' => 'boss', 'starts_ms' => 1, 'ends_ms' => $left['ends']]);
+        }
+        $this->as('Carla')->postJson('/api/radio', ['style' => 'boss'])->assertStatus(409);
+    }
+
+    public function test_journal_du_village(): void
+    {
+        Carbon::setTestNow('2026-12-23 10:00:00');
+        $this->players('Alice', 'Bob');
+        $this->as('Alice')->getJson('/api/village/journal')->assertNotFound();
+        $this->village('Bois', 'Alice', 'Bob');
+        $this->duel('Alice', 'Bob', 'Alice', '2026-12-22 10:00:00');
+        DB::table('nemeses')->insert(['user_id' => $this->id('Bob'), 'monster' => 'loup', 'world' => 'x', 'name' => 'X', 'level' => 3, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('photos')->insert(['user_id' => $this->id('Bob'), 'pseudo' => 'Bob', 'caption' => 'La plage', 'data' => 'data:image/jpeg;base64,AA', 'votes' => 2, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('bingos')->insert(['week' => 202651, 'draw_at' => '2026-12-22 17:00:00', 'balls' => '[]', 'winners' => '["Bob"]', 'done' => true]);
+        $this->as('Alice')->getJson('/api/village/journal')->assertOk()->assertJsonPath('week', 202651)->assertJsonPath('photo', null)->assertJsonPath('duels', null)->assertJsonPath('falls', null);
+        Carbon::setTestNow('2026-12-27 09:00:00');
+        foreach (range(1, 2) as $i) {
+            $this->as('Alice')->getJson('/api/village/journal')->assertOk()->assertJsonPath('week', 202652)->assertJsonPath('village', 'Bois')->assertJsonPath('duels', ['pseudo' => 'Alice', 'n' => 1])
+                ->assertJsonPath('falls', ['pseudo' => 'Bob', 'n' => 3])->assertJsonPath('photo.caption', 'La plage')->assertJsonPath('arrivals', ['Alice', 'Bob'])->assertJsonPath('bingo', ['Bob']);
+        }
+    }
+
+    public function test_village_contre_village(): void
+    {
+        Carbon::setTestNow('2027-01-05 12:00:00');
+        $this->players('Alice', 'Bob', 'Carla', 'Dan');
+        $this->as('Alice')->getJson('/api/village/epreuves')->assertOk()->assertJsonPath('village', null)->assertJsonPath('war', null)->assertJsonPath('next_ms', Carbon::parse('2027-01-05 23:00:00')->getTimestampMs());
+        $a = $this->village('Bois', 'Alice', 'Bob');
+        $b = $this->village('Lac', 'Carla');
+        GameEvents::villageWars();
+        $this->assertSame(0, DB::table('village_wars')->count());
+        Carbon::setTestNow('2027-01-06 08:00:00'); // le premier mercredi du mois
+        GameEvents::villageWars();
+        GameEvents::villageWars();
+        $this->assertSame(1, DB::table('village_wars')->count());
+        $go = fn (string $who, string $trial, int $n) => $this->as($who)->postJson('/api/village/epreuves', ['trial' => $trial, 'n' => $n]);
+        $go('Alice', 'chasse', 40)->assertOk()->assertJsonPath('war.mine', 40)->assertJsonPath('war.us.score', 20)->assertJsonPath('war.trial', 'chasse');
+        $go('Alice', 'peche', 4)->assertStatus(409);
+        $go('Dan', 'chasse', 4)->assertStatus(409);
+        foreach (range(1, 4) as $i) {
+            $go('Bob', 'chasse', 60)->assertOk();
+        }
+        $this->as('Bob')->getJson('/api/village/epreuves')->assertJsonPath('war.mine', 200)->assertJsonPath('war.us.score', 120)->assertJsonPath('war.us.best.0.pseudo', 'Bob');
+        Carbon::setTestNow('2027-01-07 08:00:00');
+        $go('Carla', 'recolte', 60)->assertOk()->assertJsonPath('war.them.score', 120)->assertJsonPath('war.day', 1);
+        Carbon::setTestNow('2027-01-11 08:00:00');
+        $go('Carla', 'tout', 60)->assertStatus(409);
+        GameEvents::villageWars();
+        $this->as('Alice')->getJson('/api/village/epreuves')->assertJsonPath('war.done', true)->assertJsonPath('war.winner', $a)->assertJsonPath('statue', 202701)->assertJsonPath('next_ms', Carbon::parse('2027-02-02 23:00:00')->getTimestampMs());
+        $this->as('Carla')->getJson('/api/village/epreuves')->assertJsonPath('statue', null);
+        $this->assertSame(1000, (int) DB::table('mails')->where('user_id', $this->id('Bob'))->max('gold'));
+        $this->assertSame(250, (int) DB::table('mails')->where('user_id', $this->id('Carla'))->max('gold'));
+
+        // un admin peut les lancer lui-même, une fois par mois ; sans aucun point, c'est une égalité
+        DB::table('users')->where('pseudo', 'Dan')->update(['is_admin' => true]);
+        $this->as('Bob')->postJson('/api/admin/epreuves')->assertForbidden();
+        $this->as('Dan')->postJson('/api/admin/epreuves')->assertStatus(409);
+        Carbon::setTestNow('2027-02-01 08:00:00');
+        $this->as('Dan')->postJson('/api/admin/epreuves')->assertOk();
+        Carbon::setTestNow('2027-02-06 08:00:00');
+        GameEvents::villageWars();
+        $this->as('Alice')->getJson('/api/village/epreuves')->assertJsonPath('war.done', true)->assertJsonPath('war.winner', null);
+        DB::table('villages')->where('id', $b)->delete();
+        Carbon::setTestNow('2027-03-01 08:00:00');
+        $this->as('Dan')->postJson('/api/admin/epreuves')->assertStatus(422);
+    }
+
+    public function test_boite_a_idees(): void
+    {
+        $this->players('Alice', 'Bob', 'Chef');
+        DB::table('users')->where('pseudo', 'Chef')->update(['is_admin' => true]);
+        foreach (['Un train volant', 'Des pingouins', 'Un volcan'] as $t) {
+            $this->as('Alice')->postJson('/api/idees', ['text' => $t])->assertOk();
+        }
+        $this->as('Alice')->postJson('/api/idees', ['text' => 'Encore une'])->assertStatus(429);
+        $id = DB::table('suggestions')->where('text', 'Des pingouins')->value('id');
+        $this->as('Alice')->postJson("/api/idees/$id/vote")->assertStatus(422);
+        $this->as('Bob')->postJson("/api/idees/$id/vote")->assertOk()->assertJsonPath('list.0.text', 'Des pingouins')->assertJsonPath('list.0.votes', 1)->assertJsonPath('list.0.voted', true);
+        $this->as('Bob')->getJson('/api/idees?tri=new')->assertJsonPath('list.0.text', 'Un volcan');
+        $this->as('Bob')->postJson("/api/idees/$id/vote")->assertOk()->assertJsonPath('list.1.votes', 0);
+        $this->as('Bob')->postJson("/api/admin/idees/$id", ['status' => 'faite'])->assertForbidden();
+        $this->as('Chef')->postJson("/api/admin/idees/$id", ['status' => 'faite'])->assertOk()->assertJsonPath('list.2.status', 'faite');
+        $this->assertSame(1, DB::table('mails')->where('user_id', $this->id('Alice'))->count());
+        $this->as('Bob')->postJson("/api/idees/$id/effacer")->assertForbidden();
+        $this->as('Alice')->postJson("/api/idees/$id/effacer")->assertOk()->assertJsonCount(2, 'list');
+        $this->as('Chef')->postJson("/api/admin/idees/$id", ['status' => 'faite'])->assertNotFound();
+    }
 }

@@ -30,6 +30,7 @@ Schedule::call(fn () => GameEvents::guildWeeks())->name('guildes-nouvelle-semain
 Schedule::call(fn () => GameEvents::guildRaids())->name('raids-de-guilde')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::mayors())->name('maires-des-villages')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::bingo())->name('bingo')->everyTenSeconds()->withoutOverlapping(2);
+Schedule::call(fn () => GameEvents::villageWars())->name('village-contre-village')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::emptySessions())->name('sessions-vides')->everyMinute()->withoutOverlapping(2);
 
 // le ménage des vieilles données

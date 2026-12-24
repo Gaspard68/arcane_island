@@ -228,8 +228,10 @@
     const m = findMount(S.selMount); if (!m) return null;
     return rec(m.uid);
   }
-  function mountXp(n) {
-    if (!(n > 0)) return; const m = findMount(S.selMount); if (!m) return; const r = rec(m.uid);
+  window.nxMountRec = uid => rec(uid);
+  window.nxMountXp = (uid, n) => mountXp(n, uid); /* l'hôtel des montures (z185) */
+  function mountXp(n, uid) {
+    if (!(n > 0)) return; const m = findMount(uid == null ? S.selMount : uid); if (!m) return; const r = rec(m.uid);
     if (r.niv >= MAXN) return;
     r.xp += n; let up = false;
     while (r.niv < MAXN && r.xp >= need(r.niv)) { r.xp -= need(r.niv); r.niv++; up = true; }
