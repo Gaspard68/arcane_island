@@ -220,7 +220,8 @@
         'Les fenêtres des activités s’ouvrent aussi avec leur commande (par exemple /prets ou /elevage) : les derniers chapitres de ce tutoriel les donnent toutes, rangées par sorte, avec à quoi elles servent et comment faire.'
       ], [['Activités', '/activites'], ['Commandes', '/commandes'], ['Aide', '/aide']]),
       C('⚙️', 'Réglages', [
-        'Dans <b>Compte</b> : les graphismes (Ultra, Élevés, Normaux), la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
+        'Dans <b>Compte</b> : la langue (français ou anglais), changer de pseudo ou de mot de passe, ajouter ton e-mail.',
+        '<b>Graphismes</b> (/graphismes, ou dans Compte) : <b>Normaux</b>, le plus fluide, parfait sur téléphone ; <b>Élevés</b>, avec les lumières qui brillent, l’eau qui reflète le ciel, l’écume sur la plage et la nuit ; <b>Ultra</b>, avec en plus les ombres douces, les rayons du soleil et les lampes qui éclairent la nuit. Tu peux enlever chaque effet. Si le jeu rame, garde le <b>réglage automatique</b> : il enlève les effets un par un. À la manette, choisis l’action « Graphismes » dans /manette. À 2 joueurs, chaque moitié de l’écran a son propre réglage.',
         'Le <b>son</b> (/son) règle les volumes ; la touche M coupe le son.',
         'Pendant un <b>combat de boss</b>, une musique à part se lance : chaque boss a la sienne, et elle s’emballe quand il est presque battu. Les <b>bruits de pas</b> changent selon le sol (herbe, sable de la plage, bois des pontons et des maisons, pierre, neige), et sur une monture on entend ses sabots.',
         'Aussi : interface sombre (/sombre), taille du texte (/texte), mode gaucher sur mobile (/gaucher), vibrations (/vibrations).',

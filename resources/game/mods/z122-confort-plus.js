@@ -150,7 +150,7 @@
   function ecoApply(v) {
     window.ECO98.on = !!v;
     try {
-      renderer.setPixelRatio(v ? 1 : Math.min(window.devicePixelRatio || 1, HQ() ? 2 : 1.25)); resize();
+      renderer.setPixelRatio(v ? 1 : pxRatio()); resize();
       sun.castShadow = !v;
     } catch (e) { void e; }
   }

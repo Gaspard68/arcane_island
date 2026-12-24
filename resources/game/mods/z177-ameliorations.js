@@ -56,7 +56,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   try { AQ.on = localStorage.getItem('arcane_auto_beaute') !== '0'; } catch (e) { void e; }
   const RATIO = [1, 0.82, 0.68, 0.55];
   const apply = () => {
-    const base = Math.min(window.devicePixelRatio || 1, HQ() ? 2 : 1.25); renderer.setPixelRatio(Math.max(0.6, base * RATIO[AQ.lvl])); resize();
+    const base = pxRatio(); renderer.setPixelRatio(Math.max(0.6, base * RATIO[AQ.lvl])); resize();
     const sz = Math.min(shadowSize(), AQ.lvl >= 2 ? 1024 : 4096); if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     renderer.shadowMap.autoUpdate = AQ.lvl < 3;
   };
@@ -86,13 +86,13 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const nt0 = nightTick; let wasK = 0;
   nightTick = function (dt) {
     const k = dusk(); if (wasK > 0 && k === 0) NIGHT.lastN = -1; wasK = k; const r = nt0.apply(this, arguments); skyU.uT.value = time;
-    const T = W && THEMES[W.theme]; skyU.uCl.value = T && !T.space && !T.water && HQ() ? (1 - nightAmount() * 0.75) * (T.dim ? 0.4 : 1) : 0; skyU.uSet.value = k;
+    const T = W && THEMES[W.theme]; skyU.uCl.value = T && !T.space && !T.water ? (1 - (HQ() ? nightAmount() : 0) * 0.75) * (T.dim ? 0.4 : 1) : 0; skyU.uSet.value = k;
     if (k > 0) { const c = 1 - (WX.c ? WX.c.cov * 0.7 : 0), u = k * c; skyMat.uniforms.bottom.value.lerp(ORANGE, u * 0.8); skyMat.uniforms.top.value.lerp(PINK, u * 0.4); if (scene.background && scene.background.isColor) scene.background.lerp(ORANGE, u * 0.5); if (scene.fog) scene.fog.color.lerp(ORANGE, u * 0.45); sun.color.lerp(GOLD, u * 0.75); hemi.color.lerp(PINK, u * 0.22); }
     return r;
   };
   /* l'eau devient claire près de la plage : on voit le sable en dessous */
   HOOK.world.push(() => {
-    const T = W && THEMES[W.theme]; if (!T || !HQ() || T.lava || T.space || T.water || T.sky2) return;
+    const T = W && THEMES[W.theme]; if (!T || T.lava || T.space || T.water || T.sky2) return;
     const w = worldGroup.children.find(o => o.userData.isWaves); if (!w || !w.material.isMeshPhongMaterial) return;
     const p = w.geometry.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); a[i] = clamp((Math.hypot(x, z) - edgeAt(x, z) - 5) / 13, 0, 1); }
     w.geometry.setAttribute('shore', new THREE.BufferAttribute(a, 1)); const prev = w.material.onBeforeCompile, light = {value: new THREE.Color(T.sea).lerp(new THREE.Color(0x9ff5e6), 0.55)};
@@ -100,7 +100,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     w.material.customProgramCacheKey = () => 'mer177' + GFX; w.material.needsUpdate = true;
     /* le sable sous l'eau, qui s'enfonce vers le large */
     const n = 120, P = [], C = [], I = [], sand = new THREE.Color(T.sand), sea = new THREE.Color(T.sea).multiplyScalar(0.85);
-    for (let i = 0; i <= n; i++) { const an = i / n * Math.PI * 2, cx = Math.cos(an), cz = Math.sin(an), e = edgeAt(cx * R, cz * R); [[3, 0], [9, 0.35], [17, 1]].forEach(([d, k]) => { P.push(cx * (e + d), -1.2 - k * 0.03, cz * (e + d)); const c = sand.clone().lerp(sea, k); C.push(c.r, c.g, c.b); }); if (i < n) for (let j = 0; j < 2; j++) { const o = i * 3 + j; I.push(o, o + 3, o + 1, o + 1, o + 3, o + 4); } }
+    for (let i = 0; i <= n; i++) { const an = i / n * Math.PI * 2, cx = Math.cos(an), cz = Math.sin(an), e = edgeAt(cx * R, cz * R); [[3, 0], [9, 0.35], [17, 1]].forEach(([d, k]) => { P.push(cx * (e + d), -1.52 - k * 0.08, /* plus bas que le creux des vagues */ cz * (e + d)); const c = sand.clone().lerp(sea, k); C.push(c.r, c.g, c.b); }); if (i < n) for (let j = 0; j < 2; j++) { const o = i * 3 + j; I.push(o, o + 3, o + 1, o + 1, o + 3, o + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide})); m.userData.noRelief = true; m.receiveShadow = true; worldGroup.add(m);
   });
