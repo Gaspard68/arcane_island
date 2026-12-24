@@ -174,4 +174,67 @@ class AssistantAdminTest extends TestCase
         $this->assertSame([['gold', '<', 2000.0]], AccountSearch::parse('moins de 2 mille dollars')['cmp']);
         $this->assertSame([['count', '>', 5.0]], AccountSearch::parse('plus de 5')['cmp']);
     }
+
+    public function test_toutes_les_informations_du_compte(): void
+    {
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        // pseudos : gros mot, faux admin, ressemblance avec un admin
+        foreach (['MerdeAlors' => 'Zoe', 'AdminDuJeu' => 'Tom', 'Gasp4rd_' => 'Max'] as $new => $old) {
+            User::where('pseudo', $old)->update(['pseudo' => $new]);
+        }
+        $this->assertSame(['AdminDuJeu', 'Gasp4rd_', 'MerdeAlors'], $this->found('pseudos interdits'));
+        $this->ask('que sais-tu sur Gasp4rd_ ?')->assertJsonPath('players.0.why', [['faux_admin', 1, 'Gaspard']]);
+        $this->ask('MerdeAlors')->assertJsonPath('players.0.why', [['pseudo', 1, 'merde']]);
+        $this->assertSame(['Bob', 'Lea'], $this->found('pas de pseudos insultants'));
+
+        // temps de jeu
+        foreach (['Bob' => [90, 1], 'Lea' => [50, 100], 'AdminDuJeu' => [20, 30], 'MerdeAlors' => [10, 0.2]] as $p => [$lvl, $h]) {
+            $this->save($p, ['level' => $lvl, 'gold' => 10, 'b107' => ['time' => $h * 3600]]);
+        }
+        $this->save('Gasp4rd_', ['level' => 5, 'b107' => 'cassé']);
+        $this->assertSame(['Lea'], $this->found('plus de 2 jours de jeu'));
+        $this->assertSame(['AdminDuJeu', 'Gasp4rd_', 'MerdeAlors', 'Bob'], $this->found('temps de jeu moins de 40 heures'));
+        $this->assertSame(['Gasp4rd_', 'MerdeAlors'], $this->found('played less than 30 minutes'));
+        $this->assertSame(['Lea', 'AdminDuJeu', 'Bob'], array_slice($this->found('ceux qui jouent le plus'), 0, 3));
+        $this->ask('trop haut niveau pour leur temps de jeu')->assertJsonPath('total', 1)->assertJsonPath('players.0.pseudo', 'Bob')->assertJsonPath('players.0.play', 1)->assertJsonPath('players.0.why.0', ['peu', 90, '1']);
+        $this->assertSame(['Bob'], $this->found('tricheurs'));
+        $this->assertSame([['pseudo' => true], []], array_slice(array_values(AccountSearch::parse('ceux qui se font passer pour un admin')), 0, 2));
+        $this->assertNull(AccountSearch::parse('level too high for their play time')['sort']);
+        $this->assertSame([], AccountSearch::parse('pas joué depuis plus de 30 jours')['cmp']);
+
+        // bans passés (même sous son ancien pseudo), avertissements avec leur raison, notes, droits retirés, email
+        DB::table('pseudo_renames')->insert(['user_id' => $this->id('Lea'), 'old_pseudo' => 'Leo', 'old_lower' => 'leo', 'by' => 'Gaspard'] + $now);
+        foreach (['Lea' => 'ban', 'Leo' => 'mot_interdit', 'Bob' => 'unban'] as $p => $a) {
+            DB::table('admin_logs')->insert(['actor' => 'Gaspard', 'action' => $a, 'target' => $p, 'created_at' => now()]);
+        }
+        DB::table('player_warnings')->insert(['user_id' => $this->id('Lea'), 'n' => 1, 'reason' => 'insulte tout le monde', 'by' => 'Gaspard'] + $now);
+        DB::table('admin_notes')->insert(['user_id' => $this->id('Lea'), 'author' => 'Gaspard', 'text' => 'à surveiller'] + $now);
+        User::where('pseudo', 'Lea')->first()->forceFill(['blocked' => ['tchat'], 'email' => 'lea@example.com'])->save();
+        $this->assertSame(['Lea'], $this->found('déjà bannis avant'));
+        $this->assertSame(['Lea'], $this->found('ceux qui ont une note'));
+        $this->assertSame(['Lea'], $this->found('comptes restreints'));
+        $this->assertNotContains('Lea', $this->found('sans email'));
+        $this->assertContains('Bob', $this->found('sans email'));
+        $this->ask('Lea')->assertJsonPath('players.0.mail', true)->assertJsonPath('players.0.why', [['averti', 1, 'insulte tout le monde'], ['dejabanni', 2, ''], ['restreint', 1, ''], ['note', 1, 'à surveiller']]);
+
+        // plusieurs comptes sur le même appareil, dont un banni, et de l'argent envoyé de l'un à l'autre
+        foreach (['Bob', 'Lea', 'AdminDuJeu'] as $p) {
+            DB::table('player_devices')->insert(['user_id' => $this->id($p), 'device' => 'x'] + $now);
+        }
+        User::where('pseudo', 'AdminDuJeu')->update(['banned_until' => now()->addDay()]);
+        foreach (['Lea' => 500, 'MerdeAlors' => 70] as $from => $gold) {
+            DB::table('mails')->insert(['user_id' => $this->id('Bob'), 'from_user_id' => $this->id($from), 'from_pseudo' => $from, 'text' => 'merde', 'gold' => $gold] + $now);
+        }
+        $this->assertSame(['AdminDuJeu', 'Bob', 'Lea'], collect($this->found('doubles comptes'))->sort()->values()->all());
+        $why = $this->ask('Bob')->assertJsonPath('players.0.twins', ['Lea', 'AdminDuJeu'])->json('players.0.why');
+        $this->assertSame([['double_banni', 1, 'AdminDuJeu'], ['double', 1, 'Lea'], ['cadeaux', 500, '']], array_slice($why, 1));
+
+        // les textes que tout le monde peut lire : gros mot déjà caché, mot cherché, annonce signalée ; jamais les lettres privées
+        DB::table('guestbook')->insert(['owner_id' => $this->id('Bob'), 'author_id' => $this->id('Gasp4rd_'), 'author_pseudo' => 'x', 'text' => 'espèce de *****'] + $now);
+        DB::table('classifieds')->insert(['user_id' => $this->id('Gasp4rd_'), 'pseudo' => 'x', 'kind' => 'ami', 'text' => 'vends dragon', 'reports' => 2] + $now);
+        $this->assertSame(['Gasp4rd_'], $this->found('gros mots'));
+        $this->assertSame(['Gasp4rd_'], $this->found('qui a écrit « dragon » ?'));
+        $this->assertContains(['textes', 2, ''], $this->ask('Gasp4rd_')->json('players.0.why'));
+        $this->assertSame([], $this->found('comptes de moins de 3 jours'));
+    }
 }
