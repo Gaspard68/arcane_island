@@ -1,5 +1,21 @@
 # Historique des versions d'Arcane Island
 
+## [2.261.0](https://github.com/Gaspard68/arcane_island/compare/v2.260.0...v2.261.0) (2026-12-24)
+
+### Nouveautés
+
+* contraste fort et sous-titres des sons dans Compte, et taille du texte jusqu'à « Énorme » qui grossit aussi les noms, les quêtes et les dégâts ([8664fdb](https://github.com/Gaspard68/arcane_island/commit/8664fdb1d6fa974c134fcb824a5d16255a9127ce))
+* les erreurs du jeu chez les joueurs arrivent aux rois (/erreursjeu), le jeu s'ouvre plus vite, et petits bugs réparés après une visite de toutes les îles ([9687bd6](https://github.com/Gaspard68/arcane_island/commit/9687bd630a94a179289e9eabfab7e02fb8a02eb7))
+* point de connexion à côté de l'heure et reconnexion toute seule, bouton ⋯ dans la liste des joueurs (carte de visite, courrier, duel, signaler), signalement avec les derniers messages du joueur et fenêtre Mes signalements, et petites phrases traduites en français ou en anglais pour l'autre joueur ([f0853b4](https://github.com/Gaspard68/arcane_island/commit/f0853b413801187b2a1c922c2a7e36bae97a2e32))
+
+### Corrections
+
+* un signalement avec une ligne de tchat vide est bien envoyé ([3badc89](https://github.com/Gaspard68/arcane_island/commit/3badc898f0f740f7e805e765c74ab12ebe01d35c))
+
+### Technique
+
+* traduire la note de version 2.260 ([a0e8a62](https://github.com/Gaspard68/arcane_island/commit/a0e8a628f929d8fed4ca012848f9cc2fbacf4dd9))
+
 ## [2.260.0](https://github.com/Gaspard68/arcane_island/compare/v2.259.0...v2.260.0) (2026-12-24)
 
 ### Nouveautés
