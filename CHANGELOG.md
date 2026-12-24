@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.260.0](https://github.com/Gaspard68/arcane_island/compare/v2.259.0...v2.260.0) (2026-12-24)
+
+### Nouveautés
+
+* bouton 🧭 Je suis perdu (/perdu) qui ramène à l'Île de départ et dit quoi faire ensuite, et astuces de voyage plus variées (nouveautés, conseils pour débutants, jamais deux fois la même) qui restent le temps de les lire ([7390bcb](https://github.com/Gaspard68/arcane_island/commit/7390bcb6e8872ff864ada9958d3332abb8b79484))
+
+### Technique
+
+* traduire la note de version 2.259 ([d1f19f4](https://github.com/Gaspard68/arcane_island/commit/d1f19f455420fcbfb73158dcd1762d1b19516c00))
+
 ## [2.259.0](https://github.com/Gaspard68/arcane_island/compare/v2.258.0...v2.259.0) (2026-12-24)
 
 ### Nouveautés
