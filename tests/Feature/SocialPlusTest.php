@@ -72,6 +72,35 @@ class SocialPlusTest extends TestCase
         $this->as($a)->postJson('/api/report', ['pseudo' => 'Cible9', 'reason' => 'autre'])->assertStatus(429);
     }
 
+    public function test_signalement_avec_le_tchat_et_mes_signalements(): void
+    {
+        $g = $this->player('Gaspard');
+        DB::table('users')->where('pseudo', 'Gaspard')->update(['is_admin' => true]);
+        $a = $this->player('Alice');
+        $c = $this->player('Chloe');
+        $this->player('Bob');
+        $this->as($a)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'insultes', 'chat' => array_fill(0, 16, 'x')])->assertStatus(422);
+        $this->as($a)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'insultes', 'chat' => [' Bob : t’es nul ', '', 'Bob : je triche']])->assertCreated();
+        $this->as($c)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'triche'])->assertCreated();
+        $this->as($a)->getJson('/api/report/mine')->assertOk()->assertJsonPath('reports.0.target', 'Bob')->assertJsonPath('reports.0.status', 'open')->assertJsonPath('reports.0.done_at', null);
+
+        $r = $this->as($g)->getJson('/api/admin/reports')->assertOk()->assertJsonPath('open', 2)->json('reports');
+        $alice = collect($r)->firstWhere('reporter', 'Alice');
+        $this->assertSame(['Bob : t’es nul', 'Bob : je triche'], $alice['chat']);
+        $this->assertSame(2, $alice['against']);
+        $this->assertSame([], collect($r)->firstWhere('reporter', 'Chloe')['chat']);
+
+        // mis à jour : le nouveau tchat remplace l'ancien
+        $this->as($a)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'insultes', 'chat' => ['Bob : encore']])->assertOk()->assertJsonPath('updated', true);
+        $this->assertSame(['Bob : encore'], collect($this->as($g)->getJson('/api/admin/reports')->json('reports'))->firstWhere('reporter', 'Alice')['chat']);
+
+        $this->as($g)->postJson("/api/admin/reports/{$alice['id']}/close")->assertOk();
+        $this->as($a)->getJson('/api/report/mine')->assertJsonPath('reports.0.status', 'closed');
+        $this->assertIsInt($this->as($a)->getJson('/api/report/mine')->json('reports.0.done_at'));
+        $this->assertSame(1, collect($this->as($g)->getJson('/api/admin/reports')->json('reports'))->firstWhere('reporter', 'Chloe')['against']);
+        $this->as($this->player('Zoe'))->getJson('/api/report/mine')->assertOk()->assertJsonCount(0, 'reports');
+    }
+
     public function test_prix_moyens_du_marche(): void
     {
         $a = $this->player('Alice');

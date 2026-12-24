@@ -45,19 +45,23 @@ class SocialPlusController extends Controller
             'pseudo' => ['required', 'string', 'max:32'],
             'reason' => ['required', 'string', 'in:'.implode(',', self::REASONS)],
             'details' => ['nullable', 'string', 'max:300'],
+            'chat' => ['nullable', 'array', 'max:15'], // 2.260 : ses derniers messages dans le tchat
+            'chat.*' => ['string', 'max:220'],
         ]);
         $me = $request->user();
         $u = $this->other($data['pseudo'], $me);
         $details = trim((string) ($data['details'] ?? '')) ?: null;
+        $chat = array_values(array_filter(array_map('trim', $data['chat'] ?? []))) ?: null;
+        $chat = $chat ? json_encode($chat, JSON_UNESCAPED_UNICODE) : null;
         $open = DB::table('player_reports')->where('reporter_id', $me->id)->where('target_id', $u->id)->where('status', 'open')->first();
         if ($open) {
-            DB::table('player_reports')->where('id', $open->id)->update(['reason' => $data['reason'], 'details' => $details, 'updated_at' => now()]);
+            DB::table('player_reports')->where('id', $open->id)->update(['reason' => $data['reason'], 'details' => $details, 'chat' => $chat, 'updated_at' => now()]);
 
             return response()->json(['ok' => true, 'updated' => true]);
         }
         $today = DB::table('player_reports')->where('reporter_id', $me->id)->where('created_at', '>', now()->subDay())->count();
         abort_if($today >= 10, 429, 'Tu as déjà fait 10 signalements aujourd’hui.');
-        DB::table('player_reports')->insert(['reporter_id' => $me->id, 'target_id' => $u->id, 'reason' => $data['reason'], 'details' => $details, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('player_reports')->insert(['reporter_id' => $me->id, 'target_id' => $u->id, 'reason' => $data['reason'], 'details' => $details, 'chat' => $chat, 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['ok' => true, 'updated' => false], 201);
     }
@@ -67,13 +71,26 @@ class SocialPlusController extends Controller
         abort_unless($request->user()->isAdmin(), 403, 'Réservé aux admins.');
         $rows = DB::table('player_reports as r')->join('users as a', 'a.id', '=', 'r.reporter_id')->join('users as b', 'b.id', '=', 'r.target_id')
             ->orderByRaw("CASE WHEN r.status = 'open' THEN 0 ELSE 1 END")->orderByDesc('r.id')->limit(200)
-            ->get(['r.id', 'r.reason', 'r.details', 'r.status', 'r.handled_by', 'r.created_at', 'a.pseudo as reporter', 'b.pseudo as target']);
+            ->get(['r.id', 'r.reason', 'r.details', 'r.chat', 'r.status', 'r.handled_by', 'r.created_at', 'r.target_id', 'a.pseudo as reporter', 'b.pseudo as target']);
         $count = DB::table('player_reports')->where('status', 'open')->selectRaw('target_id, COUNT(*) as n')->groupBy('target_id')->pluck('n', 'target_id');
 
         return response()->json(['reports' => $rows->map(fn ($r) => [
             'id' => (int) $r->id, 'reason' => $r->reason, 'details' => $r->details, 'status' => $r->status, 'handled_by' => $r->handled_by,
             'at' => Carbon::parse($r->created_at)->getTimestampMs(), 'reporter' => $r->reporter, 'target' => $r->target,
+            'chat' => json_decode((string) $r->chat, true) ?: [], 'against' => (int) ($count[$r->target_id] ?? 0), // 2.260 : combien de signalements ouverts sur ce joueur
         ])->all(), 'open' => (int) $count->sum()]);
+    }
+
+    /** 2.260 : mes signalements et ce qu'ils sont devenus. */
+    public function myReports(Request $request): JsonResponse
+    {
+        $rows = DB::table('player_reports as r')->join('users as b', 'b.id', '=', 'r.target_id')->where('r.reporter_id', $request->user()->id)
+            ->orderByDesc('r.id')->limit(20)->get(['r.id', 'r.reason', 'r.status', 'r.created_at', 'r.updated_at', 'b.pseudo as target']);
+
+        return response()->json(['reports' => $rows->map(fn ($r) => [
+            'id' => (int) $r->id, 'reason' => $r->reason, 'status' => $r->status, 'target' => $r->target,
+            'at' => Carbon::parse($r->created_at)->getTimestampMs(), 'done_at' => $r->status === 'open' ? null : Carbon::parse($r->updated_at)->getTimestampMs(),
+        ])->all()]);
     }
 
     public function closeReport(Request $request, int $id): JsonResponse

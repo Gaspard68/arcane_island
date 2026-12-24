@@ -85,7 +85,8 @@
       if (!RP.list) { rpLoad(); return `<small>${__t('Chargement…')}</small>`; }
       const L = RP.list.reports || [];
       if (!L.length) return item(__t('Aucun signalement'), __t('Personne n’a été signalé pour le moment.'));
-      return `<small>${__tt`${RP.list.open} à traiter`}</small>` + L.map(x => `<div class="item"${x.status === 'open' ? ' style="background:#fff3f3"' : ''}><b>🚩 ${esc(x.target)} · ${__t(RN[x.reason] || x.reason)}</b><small>${__tt`Par ${esc(x.reporter)} · ${new Date(x.at).toLocaleString()}`}${x.details ? `<br>« ${esc(x.details)} »` : ''}</small>`
+      return `<small>${__tt`${RP.list.open} à traiter`}</small>` + L.map(x => `<div class="item"${x.status === 'open' ? ' style="background:#fff3f3"' : ''}><b>🚩 ${esc(x.target)} · ${__t(RN[x.reason] || x.reason)}</b><small>${__tt`Par ${esc(x.reporter)} · ${new Date(x.at).toLocaleString()}`}${x.details ? `<br>« ${esc(x.details)} »` : ''}${x.status === 'open' && x.against > 1 ? `<br><b style="color:#c22a3a">${__tt`${x.against} signalements ouverts sur ce joueur`}</b>` : ''}</small>`
+        + (x.chat && x.chat.length ? `<details><summary><small><b>${__tt`💬 Son tchat joint (${x.chat.length})`}</b></small></summary><div style="font-size:13px;background:#f4f2ff;border-radius:8px;padding:4px 8px;margin-top:4px">${x.chat.map(l => esc(l)).join('<br>')}</div></details>` : '')
         + (x.status === 'open' ? `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('rp48info', __t('👤 Voir sa fiche'), ` data-k="${esc(x.target)}"`, 'alt')}${btn('rp48close', __t('✅ Traité'), ` data-id="${x.id}"`, 'green')}</div>` : `<small>${__tt`✅ Traité par ${esc(x.handled_by || '?')}`}</small>`) + '</div>').join('');
     }
   };

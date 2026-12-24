@@ -337,6 +337,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     // 2.209 : signaler un joueur, prix moyens du marché, prêts entre joueurs, coffre partagé entre amis
     Route::middleware('throttle:mp')->group(function () {
         Route::post('/report', [SocialPlusController::class, 'report']);
+        Route::get('/report/mine', [SocialPlusController::class, 'myReports']); // 2.260
         Route::get('/market/prices', [SocialPlusController::class, 'prices']);
         Route::get('/loans', [SocialPlusController::class, 'loans']);
         Route::post('/loans', [SocialPlusController::class, 'askLoan']);
