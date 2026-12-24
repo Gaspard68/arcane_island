@@ -46,12 +46,12 @@ class SocialPlusController extends Controller
             'reason' => ['required', 'string', 'in:'.implode(',', self::REASONS)],
             'details' => ['nullable', 'string', 'max:300'],
             'chat' => ['nullable', 'array', 'max:15'], // 2.260 : ses derniers messages dans le tchat
-            'chat.*' => ['string', 'max:220'],
+            'chat.*' => ['nullable', 'string', 'max:220'],
         ]);
         $me = $request->user();
         $u = $this->other($data['pseudo'], $me);
         $details = trim((string) ($data['details'] ?? '')) ?: null;
-        $chat = array_values(array_filter(array_map('trim', $data['chat'] ?? []))) ?: null;
+        $chat = array_values(array_filter(array_map(fn ($l) => trim((string) $l), $data['chat'] ?? []))) ?: null;
         $chat = $chat ? json_encode($chat, JSON_UNESCAPED_UNICODE) : null;
         $open = DB::table('player_reports')->where('reporter_id', $me->id)->where('target_id', $u->id)->where('status', 'open')->first();
         if ($open) {
