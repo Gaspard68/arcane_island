@@ -18,7 +18,7 @@
   /* ce qui est vraiment dessiné maintenant */
   const active = () => {
     const ok = GL2 && !broken && HQ() && !eco(), l = lvl();
-    return {eclat: ok && E.eclat && l < (PHONE ? 1 : 3), ombres: ok && ULTRA() && E.ombres && l < 2, rayons: ok && ULTRA() && E.rayons && l < 1};
+    return {eclat: ok && E.eclat && l < (PHONE ? 1 : 2), ombres: ok && ULTRA() && E.ombres && l < 2, rayons: ok && ULTRA() && E.rayons && l < 1};
   };
 
   /* ---------- les passes d'image ---------- */
@@ -37,8 +37,8 @@
     + 'void main(){ vec3 p = vp(vUv); float z = -p.z; if (z > 90.0) { gl_FragColor = vec4(1.0); return; }\n vec2 e = 1.0 / res; vec3 r = vp(vUv + vec2(e.x, 0.0)), l = vp(vUv - vec2(e.x, 0.0)), t = vp(vUv + vec2(0.0, e.y)), b = vp(vUv - vec2(0.0, e.y));\n'
     + ' vec3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l, dy = abs(t.z - p.z) < abs(p.z - b.z) ? t - p : p - b, n = normalize(cross(dx, dy));\n'
     + ' float a0 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832, R = 1.1, o = 0.0; vec2 sc = min(R / (pr * z * 2.0), vec2(0.12));\n'
-    + ' for (int i = 0; i < 14; i++) { float k = (float(i) + 0.5) / 14.0, a = a0 + float(i) * 2.39996; vec3 v = vp(vUv + vec2(cos(a), sin(a)) * sc * sqrt(k)) - p; float d2 = dot(v, v); o += max(0.0, dot(n, v) - 0.03 - z * 0.0015) / (d2 + 0.05) * smoothstep(R * R * 1.6, 0.0, d2); }\n'
-    + ' gl_FragColor = vec4(vec3(clamp(1.0 - o / 14.0 * 2.8, 0.0, 1.0)), 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), smoothstep(45.0, 90.0, z)); }', {dt: T0(), nf: V2(), pr: V2(), res: V2()});
+    + ' for (int i = 0; i < 10; i++) { float k = (float(i) + 0.5) / 10.0, a = a0 + float(i) * 2.39996; vec3 v = vp(vUv + vec2(cos(a), sin(a)) * sc * sqrt(k)) - p; float d2 = dot(v, v); o += max(0.0, dot(n, v) - 0.03 - z * 0.0015) / (d2 + 0.05) * smoothstep(R * R * 1.6, 0.0, d2); }\n'
+    + ' gl_FragColor = vec4(vec3(clamp(1.0 - o / 10.0 * 2.8, 0.0, 1.0)), 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), smoothstep(45.0, 90.0, z)); }', {dt: T0(), nf: V2(), pr: V2(), res: V2()});
   const mAoBlur = pass(DEPTH + 'uniform sampler2D t; uniform vec2 px;\nvoid main(){ float z = lin(vUv), s = 0.0, w = 0.0; for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { vec2 u = vUv + (vec2(float(i), float(j)) - 1.5) * px; float k = max(0.0001, 1.0 - abs(lin(u) - z) / (0.12 + z * 0.02)); s += texture2D(t, u).r * k; w += k; } gl_FragColor = vec4(vec3(s / w), 1.0); }', {dt: T0(), nf: V2(), t: T0(), px: V2()});
   /* 4. les rayons : la lumière du ciel étirée depuis le soleil */
   const mRays = pass('uniform sampler2D t; uniform highp sampler2D dt; uniform vec2 s; uniform float as;\nvoid main(){ vec2 d = (s - vUv) / 22.0, u = vUv; float a = 0.0, k = 1.0; for (int i = 0; i < 22; i++) { u += d; vec2 q = (u - s) * vec2(as, 1.0); float in1 = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0); a += step(0.99999, texture2D(dt, clamp(u, 0.0, 1.0)).r) * smoothstep(0.55, 0.0, length(q)) * k * in1; k *= 0.95; } gl_FragColor = vec4(vec3(a / 15.0), 1.0); }', {t: T0(), dt: T0(), s: V2(), as: {value: 1}});
@@ -56,7 +56,7 @@
   const free = () => { if (!RT) return; Object.values(RT).forEach(o => { if (o && o.dispose) { if (o.depthTexture) o.depthTexture.dispose(); o.dispose(); } }); RT = null; };
   function targets(w, h, deep) {
     const k = w + 'x' + h + (deep ? 'u' : ''); if (RT && RT.k === k) return RT; free();
-    const main = new THREE.WebGLMultisampleRenderTarget(w, h, {stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); main.samples = Math.min(renderer.capabilities.maxSamples || 4, renderer.getPixelRatio() >= 1.75 ? 2 : 4);
+    const main = new THREE.WebGLMultisampleRenderTarget(w, h, {stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); main.samples = Math.min(renderer.capabilities.maxSamples || 4, !ULTRA() || lvl() > 0 || renderer.getPixelRatio() >= 1.75 ? 2 : 4);
     { /* 24 bits : sinon les chemins clignotent sur le sol */ main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); main.depthTexture.format = THREE.DepthFormat; }
     RT = {k, main, a1: small(w / 4, h / 4), a2: small(w / 4, h / 4), b1: small(w / 10, h / 10), b2: small(w / 10, h / 10)};
     if (deep) Object.assign(RT, {o1: small(w / 2, h / 2), o2: small(w / 2, h / 2), r1: small(w / 4, h / 4)});
@@ -145,16 +145,26 @@
     const a = sun.target.position.dot(X), b = sun.target.position.dot(Y); off.copy(X).multiplyScalar(Math.round(a / t) * t - a).addScaledVector(Y, Math.round(b / t) * t - b); sun.target.position.add(off); sun.position.add(off);
   }
 
-  /* ---------- téléphone : moins de travail, sans que ça se voie ---------- */
+  /* ---------- moins de travail, sans que ça se voie (surtout sur téléphone) ---------- */
   /* petits objets lointains : pas dessinés (ils sont dans la brume) ; les ombres sont refaites une image sur deux */
   let far = []; const fv = new THREE.Vector3(), box = new THREE.Box3(), sph = new THREE.Sphere();
-  const showFar = () => { far.forEach(q => { q.L.forEach(m => m.layers.enable(0)); }); far = []; };
+  /* les tout petits morceaux (yeux, griffes, boutons) : pas d'ombre à eux, et pas dessinés de très loin, où ils font moins de deux points à l'écran */
   let farI = 0, farAt = 0;
-  const farBuild = () => { showFar(); if (!worldGroup) return; worldGroup.children.forEach(o => { if (o.isInstancedMesh || o.isPoints || o.isLight || o.userData.noRelief || o === RELIEF) return; box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sph); if (!(sph.radius < 7)) return; const L = []; o.traverse(m => { if (m.isMesh || m.isSprite) L.push(m); }); if (L.length) far.push({o, r: sph.radius, L, on: true}); }); };
+  const farAdd = o => {
+    if (!o || o.isInstancedMesh || o.isPoints || o.isLight || o.userData.noRelief || o === RELIEF) return; box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sph); if (!(sph.radius < 7)) return;
+    const L = [], tiny = ULTRA() ? 0.13 : 0.2; o.traverse(m => { if (!m.isMesh && !m.isSprite) return; let r = 99; if (m.isMesh && !m.isSkinnedMesh && !m.isInstancedMesh && m.geometry) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); r = m.geometry.boundingSphere.radius * m.matrixWorld.getMaxScaleOnAxis(); if (r < tiny) m.castShadow = false; } L.push({m, d: r > 0.02 && r < 0.3 ? r * 400 : 1e4, on: true}); });
+    if (L.length) far.push({o, r: sph.radius, L});
+  };
+  const farBuild = () => { far = []; if (worldGroup) worldGroup.children.slice().forEach(farAdd); enemies.forEach(e => { if (e.g && e.g.parent !== worldGroup) farAdd(e.g); }); };
   function farTick() {
     if (!far.length) return; const n = Math.ceil(far.length / 12);
-    for (let i = 0; i < n; i++) { const q = far[farI = (farI + 1) % far.length]; q.o.getWorldPosition(fv); const on = fv.distanceTo(camera.position) < 34 + q.r * 20; if (on !== q.on) { q.on = on; q.L.forEach(m => { if (on) m.layers.enable(0); else m.layers.disable(0); }); } }
+    for (let i = 0; i < n && far.length; i++) {
+      farI = (farI + 1) % far.length; const q = far[farI]; if (!q.o.parent) { q.L.forEach(p => p.m.layers.enable(0)); far.splice(farI, 1); continue; }
+      q.o.getWorldPosition(fv); const d = fv.distanceTo(camera.position), all = d < (PHONE || !HQ() ? 34 + q.r * 20 : 48 + q.r * 24);
+      for (const p of q.L) { const on = all && d < p.d; if (on !== p.on) { p.on = on; if (on) p.m.layers.enable(0); else p.m.layers.disable(0); } }
+    }
   }
+  HOOK.spawn.push(e => { if (farAt <= 0 && e && e.g) farNew.push(e); }); const farNew = [];
   HOOK.world.push(() => { far = []; farAt = 40; spotT = 0; });
   /* si l'appareil peine : moins de brins d'herbe (ils sont posés au hasard, donc on en enlève partout) */
   let grass = null, gl0 = -1; HOOK.world.push(() => { grass = worldGroup ? worldGroup.children.find(o => o.userData.herbe) || null : null; gl0 = -1; });
@@ -162,8 +172,8 @@
   let half = false;
   HOOK.tick.push(dt => {
     uWm.value = time; grassPl.value.copy(player.pos); lampTick(dt); grassTick();
-    if (PHONE || !HQ()) { if (farAt > 0 && --farAt === 0) farBuild(); farTick(); } else if (far.length) showFar();
-    const want = PHONE && lvl() < 3 && !eco(); if (want) { half = true; renderer.shadowMap.autoUpdate = false; if (frame % 2 === 0) renderer.shadowMap.needsUpdate = true; } else if (half) { half = false; if (lvl() < 3) renderer.shadowMap.autoUpdate = true; }
+    if (farAt > 0 && --farAt === 0) { farNew.length = 0; farBuild(); } else if (farNew.length && !farAt) farAdd(farNew.pop().g); farTick();
+    const want = lvl() < 3 && !eco(); if (want) { half = true; renderer.shadowMap.autoUpdate = false; if (frame % 2 === 0) renderer.shadowMap.needsUpdate = true; } else if (half) { half = false; if (lvl() < 3) renderer.shadowMap.autoUpdate = true; }
   });
   /* juste avant de dessiner : le soleil du ciel est du même côté que les ombres (ultra) */
   const up0 = GFXFX.draw; GFXFX.draw = function (sc, cam, d) { if (sc === scene) { if (W && ULTRA() && !W.interior) skyMat.uniforms.sunDir.value.copy(sun.position).sub(sun.target.position).normalize(); snap(); } up0(sc, cam, d); };

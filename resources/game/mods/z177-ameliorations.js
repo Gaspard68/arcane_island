@@ -61,15 +61,24 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     renderer.shadowMap.autoUpdate = AQ.lvl < 3;
   };
   const setLvl = l => { AQ.lvl = clamp(l, 0, 3); apply(); };
-  const g0 = setGfx; setGfx = function (q) { AQ.lvl = 0; AQ.stop = 0; AQ.good = 0; renderer.shadowMap.autoUpdate = true; return g0.apply(this, arguments); };
+  /* le niveau trouvé est gardé pour cette qualité : au prochain lancement, le jeu commence déjà fluide */
+  const KL = 'arcane_auto_niveau', keepL = () => { try { localStorage.setItem(KL, GFX + ':' + AQ.lvl); } catch (e) { void e; } };
+  const fresh = () => { AQ.stop = 0; AQ.good = 0; AQ.from = null; AQ.skip = 1; AQ.wait = 12; AQ.n = AQ.t = 0; };
+  const g0 = setGfx; setGfx = function (q) { AQ.lvl = 0; fresh(); renderer.shadowMap.autoUpdate = true; const r = g0.apply(this, arguments); keepL(); return r; };
+  HOOK.start.push(() => { fresh(); try { const [q, l] = (localStorage.getItem(KL) || '').split(':'); if (AQ.on && q === GFX && +l > 0) setLvl(+l); } catch (e) { void e; } });
+  addEventListener('resize', () => { if (Math.abs(renderer.getPixelRatio() - Math.max(0.6, pxRatio() * RATIO[AQ.lvl])) > 0.02) apply(); });
   let lastQ = 0;
   HOOK.tick.push(() => {
     const now = performance.now(), d = now - lastQ; lastQ = now; if (AQ.lvl === 3 && frame % 3 === 0) renderer.shadowMap.needsUpdate = true;
     if (!AQ.on || document.hidden || d > 1000 || voyage) { AQ.n = AQ.t = 0; return; }
-    AQ.n++; AQ.t += d; if (AQ.t < 4000) return; const fps = AQ.fps = AQ.n * 1000 / AQ.t; AQ.n = AQ.t = 0; if (AQ.stop > now) return;
-    if (AQ.from) { /* baisser n'a rien changé : ce n'est pas la faute de l'image, on remet comme avant */ const f = AQ.from; AQ.from = null; if (fps < f * 1.08) { setLvl(AQ.lvl - 1); AQ.stop = now + 120000; return; } }
-    if (fps < 34 && AQ.lvl < 3) { if (AQ.up && now - AQ.up < 30000) AQ.wait = Math.min(300, AQ.wait * 2); AQ.from = fps; AQ.good = 0; setLvl(AQ.lvl + 1); }
-    else if (fps > 54 && AQ.lvl > 0) { AQ.good += 4; if (AQ.good >= AQ.wait) { AQ.good = 0; AQ.up = now; setLvl(AQ.lvl - 1); } } else AQ.good = 0;
+    AQ.n++; AQ.t += d; if (AQ.t < 2000) return; const fps = AQ.fps = AQ.n * 1000 / AQ.t; AQ.n = AQ.t = 0;
+    if (AQ.skip > 0) { AQ.skip--; return; } /* juste après un changement, la carte graphique se prépare : on ne compte pas */
+    if (AQ.stop > now) return;
+    if (fps < 48 && AQ.lvl < 3) { if (AQ.up && now - AQ.up < 30000) AQ.wait = Math.min(300, AQ.wait * 2); if (!AQ.from) AQ.from = fps; AQ.good = 0; AQ.skip = 1; setLvl(AQ.lvl + (fps < 28 ? 2 : 1)); keepL(); return; }
+    /* tout baissé, et rien n'a changé : ce n'est pas la faute de l'image, on remet presque tout */
+    if (AQ.lvl === 3 && AQ.from && fps < AQ.from * 1.08) { AQ.from = null; AQ.stop = now + 120000; AQ.skip = 1; setLvl(1); keepL(); return; }
+    if (fps >= 48) AQ.from = null;
+    if (fps > 56 && AQ.lvl > 0) { AQ.good += 2; if (AQ.good >= AQ.wait) { AQ.good = 0; AQ.up = now; AQ.skip = 1; setLvl(AQ.lvl - 1); keepL(); } } else AQ.good = 0;
   });
   const rp0 = renderPanel; renderPanel = function () { const r = rp0.apply(this, arguments); if (panelOpen === 'account') { const b = document.querySelector('#panelBody [data-act="gfx"]'), it = b && b.closest('.item'); if (it && !it.querySelector('[data-act="nx_auto"]')) it.insertAdjacentHTML('beforeend', `<div class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><button class="btn ${AQ.on ? 'green' : 'alt'}" data-act="nx_auto" aria-pressed="${AQ.on}">${AQ.on ? '✅ Réglage automatique' : 'Réglage automatique'}</button><small style="flex:1;min-width:160px">Si le jeu rame, il baisse un peu l’image et les ombres. S’il va bien, il les remonte.</small></div>`); } return r; };
   ACTS.nx_auto = () => { AQ.on = !AQ.on; try { localStorage.setItem('arcane_auto_beaute', AQ.on ? '1' : '0'); } catch (e) { void e; } if (!AQ.on) setLvl(0); AQ.stop = 0; renderPanel(); };
