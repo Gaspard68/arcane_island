@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.254.0](https://github.com/Gaspard68/arcane_island/compare/v2.253.0...v2.254.0) (2026-12-24)
+
+### Nouveautés
+
+* le jeu est plus fluide en Élevés et en Ultra, les arbres ont de vraies feuilles, et les feuilles mortes ne tombent plus qu'en automne ([85ca155](https://github.com/Gaspard68/arcane_island/commit/85ca15508e0b030f19624491f9dcaa84bb00a37e))
+
+### Technique
+
+* traduction anglaise de la note de version ([42b37f5](https://github.com/Gaspard68/arcane_island/commit/42b37f54f1b64569b4fcb294ea7b6916c8784ec2))
+
 ## [2.253.0](https://github.com/Gaspard68/arcane_island/compare/v2.252.0...v2.253.0) (2026-12-24)
 
 ### Nouveautés
