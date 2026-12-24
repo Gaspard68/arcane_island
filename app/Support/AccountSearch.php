@@ -112,7 +112,7 @@ class AccountSearch
                 (bool) preg_match('/niveau|level/', $side) => 'level',
                 (bool) preg_match('/force|power/', $side) => 'power',
                 (bool) preg_match('/^(fois|time|signal|report|avert|warn|insult|messag)/', $unit) => 'count',
-                (bool) preg_match('/argent|money|\$|dollar|piece/', $side) || $v >= 1000 => 'gold',
+                (bool) preg_match('/argent|money|\$|dollar|gold|coin|piece/', $side) || $v >= 1000 => 'gold',
                 default => 'count',
             };
             $out['cmp'][] = [$field, preg_match('/^(?:'.$less.')$/', $m[2]) ? '<' : (preg_match('/au moins|at least|=/', $m[2]) ? '>=' : '>'), $v];

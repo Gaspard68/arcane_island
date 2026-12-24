@@ -127,6 +127,7 @@ class AssistantAdminTest extends TestCase
         $this->assertSame(['Lea'], $this->found('ceux qui ont changé de pseudo'));
         $this->assertSame(['Zoe'], $this->found('pseudo qui contient zo'));
         $this->assertSame(['Lea'], $this->found('argent plus de 1 million'));
+        $this->assertSame(['Lea'], $this->found('more than 999 gold and more than 1 million gold'));
         $this->assertSame(['Lea'], $this->found('plus de 1,5m'));
         $this->assertSame(['Zoe', 'Lea'], $this->found('plus de 4k $'));
         $this->assertSame([], $this->found('plus de 3 milliards de dollars'));
