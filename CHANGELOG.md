@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.258.0](https://github.com/Gaspard68/arcane_island/compare/v2.257.0...v2.258.0) (2026-12-24)
+
+### Nouveautés
+
+* viser un monstre avec Tab (ou le bouton 🎯 sur téléphone), coups critiques qui se sentent plus et gros coups affichés en grand, barre de vie des boss, mini-boss et monstres d'élite sur toutes les îles avec la ligne de la phase 2 ([ea537eb](https://github.com/Gaspard68/arcane_island/commit/ea537eba44bf2620967bb767cba92e7287ec9599))
+
+### Technique
+
+* traduire la note de version 2.257 ([7ab1c64](https://github.com/Gaspard68/arcane_island/commit/7ab1c64b73db7885174ebb4b1f1710c2c249421f))
+
 ## [2.257.0](https://github.com/Gaspard68/arcane_island/compare/v2.256.0...v2.257.0) (2026-12-24)
 
 ### Nouveautés
