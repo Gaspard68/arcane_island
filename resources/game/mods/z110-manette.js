@@ -76,7 +76,7 @@
   /* la fenêtre du dessus : une fenêtre du menu, ou une grande fenêtre à part (dessin, mélodie, bataille navale…) */
   const winRoot = () => { const L = document.querySelectorAll('.k2ov'); return L.length ? L[L.length - 1] : panelOpen ? document.getElementById('panel') : null; };
   /* les barres de boutons pendant le jeu : la croix choisit, A appuie (Y dans l’atelier des parcours, où A sert à sauter) */
-  const barRoot = () => winRoot() || winOpen() ? null : document.querySelector('#k2ctrl, #k2bar');
+  const barRoot = () => winRoot() || winOpen() ? null : document.querySelector('#k2ctrl, #k2bar') || [...document.querySelectorAll('.nxbar, #axbar')].find(e => e.offsetWidth && e.querySelector('button')) || null;
   const rootNow = () => winRoot() || barRoot();
   const scroller = () => { const r = winRoot(); return !r ? null : r.id === 'panel' ? document.getElementById('panelBody') : r.querySelector('.card'); };
   let lastBox = null, cell = {x: 0, y: 0}, cellEl = null; /* le carré choisi dans un dessin (data-pgrid="colonnes,lignes") */
@@ -195,7 +195,9 @@
       const bar = barRoot();
       if (bar) {
         if (i >= 12 && i <= 15) { if (p) moveFocus(i === 14 ? -1 : i === 15 ? 1 : 0, i === 12 ? -1 : i === 13 ? 1 : 0); return; }
-        if (i === (bar.id === 'k2bar' ? 3 : 0)) { if (p) pressFocus(); return; }
+        if (bar.id === 'axbar' || bar.classList.contains('nxbar')) { /* Y appuie : A reste le saut ; sans choix, c'est le premier bouton */
+          if (i === 3 && (bar.contains(focusEl) || bar.id !== 'axbar')) { if (p) { if (!bar.contains(focusEl)) moveFocus(0, 1); pressFocus(); } return; }
+        } else if (i === (bar.id === 'k2bar' ? 3 : 0)) { if (p) pressFocus(); return; }
       }
       doAct(actOf(i), p);
     });
@@ -216,7 +218,7 @@
       let h = `<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? __t('🎮 Une manette est branchée') : __t('Aucune manette détectée')}</b><small>${__t('Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.')}</small></div>`;
       h += `<div class="item" style="gap:4px"><b>${__t('Toujours pareil')}</b><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
         + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`;
-      h += `<div class="item" style="gap:4px"><b>${__t('Dans les jeux')}</b><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small></div>`;
+      h += `<div class="item" style="gap:4px"><b>${__t('Dans les jeux')}</b><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small></div>`;
       h += `<div class="item" style="gap:6px"><b>${__t('Réglages')}</b>`
         + `<label class="row" style="gap:6px;align-items:center"><small>${__t('Vitesse du joystick droit')}</small><input id="b110sens" type="range" min="1" max="10" value="${OPT.sens}" style="flex:1"><b>${OPT.sens}</b></label>`
         + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('b110inv', OPT.inv ? __t('↕️ Haut / bas inversés : oui') : __t('↕️ Haut / bas inversés : non'), '', OPT.inv ? 'green' : 'alt')}${btn('b110vib', OPT.vib ? __t('📳 Vibrations : oui') : __t('📳 Vibrations : non'), '', OPT.vib ? 'green' : 'alt')}</div></div>`;

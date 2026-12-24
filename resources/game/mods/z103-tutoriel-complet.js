@@ -323,6 +323,27 @@
         '<b>Le calendrier des fêtes</b> (/agenda) : tout le mois, avec les événements des admins en rose. Active un rappel pour ne rien rater.',
         '<b>Sacs prêts</b> (/sacs) : garde jusqu’à 6 équipements complets et change en un clic. À la manette, choisis un bouton pour « Prendre le sac prêt suivant » dans /manette.'
       ], [['Bébé', '/bebe'], ['Combat plus', '/combatplus'], ['Calendrier', '/agenda'], ['Sacs prêts', '/sacs']]),
+      C('🎲', 'Jeux de groupe et école de magie', [
+        '<b>Chaises musicales</b> (/chaises), <b>ballon prisonnier</b> (/prisonnier), <b>hockey sur glace</b> (/hockey) et <b>jeu de l’oie géant</b> (/oie) : joue avec tes amis, des robots complètent les équipes.',
+        '<b>Le bingo du dimanche</b> (/bingo) : le ticket coûte 10 $, et chaque joueur qui participe ajoute 9 $ à la récompense.',
+        '<b>Ricochets</b> (/ricochets), <b>dominos en cascade</b> (/dominos), <b>saut à ski</b> (/ski) et <b>dés de la taverne</b> (/des) : des jeux tranquilles, seul ou contre un ami.',
+        '<b>L’école de magie</b> (/ecole) : apprends six sorts en traçant des runes et en préparant des potions, puis passe l’examen pour gagner la robe de sorcier. Tes sorts sont dans /magie.',
+        '<b>L’île sans couleurs</b> (/gris) : retrouve sept couleurs pour la repeindre. <b>La chambre du géant</b> (/chambregeant) : grimpe sur le lit sans réveiller le chat.',
+        '<b>Les rêves</b> (/reves) : dors dans ton lit, chez toi ou en colocation, et tu te réveilles dans un rêve.'
+      ], [['Chaises', '/chaises'], ['Bingo', '/bingo'], ['École', '/ecole'], ['Rêves', '/reves']]),
+      C('📻', 'Ligue, animaux et vie du village', [
+        '<b>La ligue des duels</b> (/ligue) : six rangs, du bronze à la légende, et une cape pour chacun. Une nouvelle saison commence chaque mois.',
+        '<b>Venger un joueur</b> (/venger) : le monstre qui l’a battu devient plus fort et garde une prime. Tu peux venger tes amis, les habitants de ton village et ta guilde.',
+        '<b>L’hôtel des montures</b> (/hotel) : tes montures y gagnent de l’expérience toutes seules. <b>La volière</b> (/voliere) : remplis la mangeoire et découvre 16 oiseaux. <b>L’hôpital des animaux</b> (/hopital) : trouve la maladie dans le livre, puis soigne.',
+        '<b>La radio</b> (/radio) : dédicace une musique à un ami. <b>La gazette</b> (/gazette) : les nouvelles du village, chaque dimanche.',
+        '<b>Les épreuves des villages</b> (/epreuves) : une fois par mois, pendant 5 jours à partir du mercredi. Le village gagnant reçoit une statue dorée.',
+        '<b>Le grand dîner</b> (/diner) : cuisinez des plats différents pour un bonus plus long. <b>Le majordome</b> (/majordome) : il coûte 100 $, une seule fois, et s’occupe de ta maison.'
+      ], [['Ligue', '/ligue'], ['Hôtel', '/hotel'], ['Radio', '/radio'], ['Dîner', '/diner']]),
+      C('💡', 'Tes idées, tes boutons et les îles des admins', [
+        '<b>La boîte à idées</b> (/idees) : propose une idée pour le jeu et vote pour celles des autres. Les admins voient les plus aimées.',
+        '<b>Les îles des admins</b> (/iles) : des îles fabriquées par les admins, avec leurs monstres, leurs coffres et leurs portails.',
+        '<b>Tes boutons</b> (/boutons) : sur ordinateur, les boutons sont rangés dans quelques menus. Choisis ceux que tu veux garder toujours visibles.'
+      ], [['Idées', '/idees'], ['Îles', '/iles'], ['Mes boutons', '/boutons']]),
       C('⭐', 'Le VIP', [
         `Le <b>VIP</b> s’achète <b>une seule fois</b> : ${fmt(VIP_PRICE)} $. Tape /vip (ou le bouton « Acheter le VIP » dans le panneau Commandes). Ensuite, /vip l’active ou le désactive gratuitement, autant que tu veux.`,
         'Quand le VIP est activé : <b>expérience × 2</b> (monstres, boss, mini-boss), une <b>aura dorée</b> autour de toi et « VIP » à côté de ton niveau.',

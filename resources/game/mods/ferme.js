@@ -222,6 +222,7 @@
       const a = i / 48 * Math.PI * 2 + 0.07; if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.45) continue;
       const s = tryAt(r, a); if (s) return s;
     }
+    for (let r = 57; r > 20; r--) for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.45) continue; const s = tryAt(r, a); if (s) return s; } /* île très remplie : on cherche partout */
     return null;
   }
 

@@ -27,6 +27,12 @@ return [
         'string' => ':Attribute : écris plus de :value caractères.',
     ],
     'image' => ':Attribute : il faut une image.',
+    'gte' => [
+        'array' => ':Attribute : il en faut au moins :value.',
+        'file' => ':Attribute : le fichier doit peser au moins :value Ko.',
+        'numeric' => ':Attribute : choisis un nombre d’au moins :value.',
+        'string' => ':Attribute : écris au moins :value caractères.',
+    ],
     'in' => ':Attribute : ce choix n’existe pas.',
     'integer' => ':Attribute : il faut un nombre entier.',
     'list' => ':Attribute : la liste est mal remplie.',

@@ -89,7 +89,7 @@
   const lp = {x: 0, z: 0, j: 0};
   HOOK.tick.push(dt => {
     if (worldId !== CH || voyage || !C.cat) { if (C.on) { C.on = 0; K.clean(false); NX.bar('k2doux'); K.hud('k2geant'); } return; } if (!C.on) { C.on = 1; lp.x = player.pos.x; lp.z = player.pos.z; C.hit = 0; toast('🤫 Ne réveille pas le chat ! Grimpe jusqu’à l’oreiller du lit', '#ffe27a'); }
-    NX.bar('k2doux', `<button class="btn ${C.gentle ? 'green' : 'alt'}" data-b="doux">${C.gentle ? '🤫 Tout doux' : '👟 Normal'}</button>`, gentle); if (player.riding) setRiding(false); if (!document.body.classList.contains('k2clean')) K.clean(true);
+    NX.bar('k2doux', `<button class="btn ${C.gentle ? 'green' : 'alt'}" data-b="doux">${C.gentle ? '🤫 Tout doux' : '👟 Normal'}</button>`, gentle); if (player.riding) setRiding(false); if (!document.body.classList.contains('k2clean')) K.clean(true, false, ['bJump']);
     const y = player.jy || 0, sp = Math.hypot(player.pos.x - lp.x, player.pos.z - lp.z) / Math.max(dt, 0.001), q = Math.hypot(player.pos.x - C.cat.position.x, player.pos.z - C.cat.position.z), low = y < 1.2; lp.x = player.pos.x; lp.z = player.pos.z; if (C.p === 'go') C.t += dt;
     const land = lp.j > 0.4 && y <= 0.05; lp.j = y;
     if (C.wake <= 0) {
