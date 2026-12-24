@@ -1,5 +1,16 @@
 # Historique des versions d'Arcane Island
 
+## [2.262.0](https://github.com/Gaspard68/arcane_island/compare/v2.261.0...v2.262.0) (2026-12-24)
+
+### Nouveautés
+
+* Mon album (/monalbum) qui photographie tout seul les grands moments, et Course du jour (/coursedujour) : le plus de monstres en 3 minutes avec un classement de tous les joueurs ([7a8415f](https://github.com/Gaspard68/arcane_island/commit/7a8415f934c4577282b6f9ae200a6956e4f940f3))
+* nouveau chapitre « Plus facile et plus pratique » dans le tutoriel complet, avec toutes les nouveautés et des boutons pour les essayer ([7bdd18e](https://github.com/Gaspard68/arcane_island/commit/7bdd18e8c997958a81b14dc80455f14cebb1dbc5))
+
+### Corrections
+
+* le point d'état de la connexion ne passe plus devant les fenêtres ([c0d57cd](https://github.com/Gaspard68/arcane_island/commit/c0d57cdba69070365f867c365dd6277f025c7e80))
+
 ## [2.261.0](https://github.com/Gaspard68/arcane_island/compare/v2.260.0...v2.261.0) (2026-12-24)
 
 ### Nouveautés
