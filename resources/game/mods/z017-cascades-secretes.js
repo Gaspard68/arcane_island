@@ -54,7 +54,7 @@
     add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, H + 0.2), fallM), 0, H / 2, 3.05, g);
     const streaks = [];
     for (let k = 0; k < 10; k++) streaks.push(add(B(0.12, 1.2, 0.05, 0xffffff), -1.4 + k * 0.31, (k * 1.7) % H, 3.12, g));
-    add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.water[1]})), 0, 0.05, 5, g);
+    wxEau(add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.water[1]})), 0, 0.05, 5, g));
     const mist = add(glowSprite(0xffffff, 4), 0, 0.8, 3.6, g);
     /* le trésor au fond de la grotte */
     const ch = new THREE.Group(); ch.position.set(0, 0, -1.6); g.add(ch);

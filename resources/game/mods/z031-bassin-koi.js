@@ -66,7 +66,7 @@
     const g = new THREE.Group(), y0 = hAt(p.x, p.z); g.position.set(p.x, y0, p.z); worldGroup.add(g);
     const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
     const bottom = add(CYL(1, 1, 0.04, 0x2a4a3a, 24), 0, 0.03, 0); bottom.scale.set(RX, 1, RZ); bottom.castShadow = false;
-    const water = add(CYL(1, 1, 0.05, 0x3f9fb8, 24, {transparent: true, opacity: 0.72}), 0, 0.16, 0); water.scale.set(RX, 1, RZ); water.castShadow = false;
+    const water = add(CYL(1, 1, 0.05, 0x3f9fb8, 24, {transparent: true, opacity: 0.72}), 0, 0.16, 0); water.scale.set(RX, 1, RZ); water.castShadow = false; wxEau(water);
     for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, s = add(SPH(0.32 + (i % 3) * 0.06, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]), Math.cos(a) * (RX + 0.2), 0.12, Math.sin(a) * (RZ + 0.2)); s.scale.y = 0.55; }
     [[-1.2, -0.5], [1.3, 0.6], [0.2, -0.9]].forEach(([x, z], i) => { const pad = add(CYL(0.32, 0.32, 0.03, 0x3f9a45, 10), x, 0.2, z); pad.castShadow = false; if (i !== 1) add(SPH(0.09, 0xff9ac0, {basic: true}), x + 0.08, 0.27, z); });
     add(B(0.25, 1.1, 0.25, 0x9a9aa6), RX + 1.1, 0.55, -RZ); add(B(0.55, 0.45, 0.55, 0xb0b0bc), RX + 1.1, 1.25, -RZ); add(B(0.5, 0.3, 0.5, 0xffd27a, {basic: true}), RX + 1.1, 1.25, -RZ + 0.02).scale.set(0.6, 0.8, 1.15);
