@@ -143,6 +143,7 @@
   const put = (par, m, x, y, z) => { m.position.set(x, y, z); par.add(m); return m; };
 
   function makeHen() {
+    if (window.K3D && K3D.poule) return K3D.poule();
     const g = new THREE.Group(), col = Math.random() < 0.5 ? 0xffffff : 0xb5651d;
     const body = put(g, SPH(0.26, col, undefined, 8, 6), 0, 0.36, 0); body.scale.set(1.25, 1, 1);
     put(g, B(0.14, 0.22, 0.2, col), -0.3, 0.5, 0);
@@ -154,6 +155,7 @@
     return {g, head, legs, sp: 0.7, kind: 'poule'};
   }
   function makeCow() {
+    if (window.K3D && K3D.vache) return K3D.vache();
     const g = new THREE.Group(), body = put(g, B(1.3, 0.7, 0.66, 0xf6f6f2), 0, 0.88, 0);
     [[0.25, 0.1, 1], [-0.3, 0, -1], [-0.1, -0.15, 1]].forEach(([x, y, s]) => put(body, B(0.36, 0.28, 0.02, 0x1d1d28), x, y, s * 0.34));
     put(g, SPH(0.14, 0xffa6b8, undefined, 6, 5), -0.25, 0.5, 0);
@@ -165,6 +167,7 @@
     return {g, head, legs, sp: 0.45, kind: 'vache'};
   }
   function makeSheep() {
+    if (window.K3D && K3D.mouton) return K3D.mouton();
     const g = new THREE.Group(), wool = 0xf4f1ea, dark = 0x2a2a2e;
     const body = put(g, SPH(0.48, wool, undefined, 8, 6), 0, 0.72, 0); body.scale.set(1.3, 0.95, 1);
     [[0.2, 0.42, 0], [-0.2, 0.4, 0.12], [0, 0.38, -0.18]].forEach(([x, y, z]) => put(g, SPH(0.24, wool, undefined, 6, 5), x, 0.72 + y * 0.5, z));

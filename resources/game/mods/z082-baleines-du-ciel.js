@@ -39,6 +39,7 @@
     [-1, 1].forEach(s => { const f = B(2.4, 0.25, 1.4, col); f.position.set(1.6, -1.4, s * 3); f.rotation.x = s * 0.5; g.add(f); });
     [-1, 1].forEach(s => { const e = SPH(0.28, 0x10131c); e.position.set(5.2, 0.3, s * 1.9); g.add(e); });
     const glow = glowSprite(0x9fdcff, 16); g.add(glow);
+    if (window.K3D && K3D.baleineCiel) K3D.baleineCiel(g, tail, i);
     g.userData.tail = tail; g.scale.setScalar(1.4 + (i % 2) * 0.4);
     return g;
   }

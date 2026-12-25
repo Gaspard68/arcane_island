@@ -509,7 +509,7 @@
     [[0.75, 0.75], [-0.75, 0.75], [0.75, -0.75], [-0.75, -0.75]].forEach(([x, z]) => add(CYL(0.03, 0.03, 3.6, 0x5a3a22, 4), x * 1.4, 2.4, z * 1.4, g).rotation.set(z * 0.35, 0, -x * 0.35));
     const cols = [0xd9475b, 0xffc933, 0x3f8fd9, 0x7ee081];
     for (let k = 0; k < 4; k++) { const s = add(new THREE.Mesh(new THREE.SphereGeometry(2.7, 12, 10, k * Math.PI / 2, Math.PI / 2), lambert(cols[k])), 0, 6, 0, g); s.scale.y = 1.2; }
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.8, 12, 1, true), lambert(0xd9475b)), 0, 3.0, 0, g);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.8, 12, 1, true), lambert(0xd9475b)), 0, 3.0, 0, g); nd(g, 'montgolfiere');
     const fl = add(glowSprite(0xff9a3d, 1.4), 0, 3.0, 0, g);
     g.scale.setScalar(scale || 1);
     return {g, fl};

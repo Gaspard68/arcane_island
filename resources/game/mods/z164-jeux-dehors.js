@@ -39,7 +39,7 @@
 
   /* ================= 22. lancer de slime ================= */
   const LA = 'k2_lancer', TH = {st: null, a: 0, v: 0, t: 0, fly: []};
-  const slimeMesh = c => { const g = new THREE.Group(), b = put(g, new THREE.Mesh(new THREE.SphereGeometry(0.8, 18, 14), new THREE.MeshLambertMaterial({color: c || 0x6fdc5a, transparent: true, opacity: 0.86})), 0, 0.6, 0); b.scale.y = 0.8; [-0.26, 0.26].forEach(x => put(g, SPH(0.12, 0x1d1d28), x, 0.8, 0.64)); put(g, B(0.3, 0.06, 0.05, 0x1d1d28), 0, 0.52, 0.76); return g; };
+  const slimeMesh = c => { const g = new THREE.Group(), b = put(g, new THREE.Mesh(new THREE.SphereGeometry(0.8, 18, 14), new THREE.MeshLambertMaterial({color: c || 0x6fdc5a, transparent: true, opacity: 0.86})), 0, 0.6, 0); b.scale.y = 0.8; [-0.26, 0.26].forEach(x => put(g, SPH(0.12, 0x1d1d28), x, 0.8, 0.64)); put(g, B(0.3, 0.06, 0.05, 0x1d1d28), 0, 0.52, 0.76); return nd(g, 'slime', {c: c || 0x6fdc5a}); };
   K.world(LA, 'Lancer de slime', 'Attrape, tourne, lance !', 86, {ground: 0x74c365, sand: 0xe8d29a, sea: 0x3a9fe0, sky: 0xbfe6ff}, () => {
     const c = new THREE.Mesh(new THREE.RingGeometry(3, 3.3, 40), new THREE.MeshBasicMaterial({color: 0xffffff, side: THREE.DoubleSide})); c.rotation.x = -Math.PI / 2; c.position.set(0, 0.08, -60); W0(c);
     for (let d = 20; d <= 130; d += 10) { const m = B(44, 0.04, 0.25, d % 50 ? 0xffffff : 0xffc933); m.position.set(0, 0.07, -60 + d); m.castShadow = false; W0(m); const s = new THREE.Group(); s.position.set(-23, 0, -60 + d); put(s, B(0.15, 1.6, 0.15, 0x8b5a2b), 0, 0.8, 0); W0(s); addLabel(s, 2, d + ' m', ''); }
