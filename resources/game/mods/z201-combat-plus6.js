@@ -66,7 +66,7 @@
       let h = `<small>${__t('Après chaque boss vaincu, le jeu note ta durée, tes dégâts et tes potions, pour voir si tu progresses.')}</small>`;
       if (last.length) h += last.slice(0, 1).map(o => cardHtml(o)).join('');
       if (!ks.length) return h + `<div class="item"><b>${__t('Aucun boss vaincu pour l’instant')}</b><small>${__t('Les boss sont sur les îles du boss (bateau) et au bout des mondes.')}</small></div>`;
-      h += '<div class="grid">' + ks.sort((a, b) => (m[b].wins || 0) - (m[a].wins || 0)).map(k => { const b = m[k]; return `<div class="item"><b>${esc((ENEMIES[k] && ENEMIES[k].name) || b.name || k)}</b><small>${__tt`${fmt(b.wins || 1)} victoire(s) · record : ${secs(b.bestTime || b.last.time)}`}</small><small>${__tt`Dernière fois : ${secs(b.last.time)}, ${fmt(Math.round(b.last.taken))} dégâts reçus, meilleur coup ${fmt(Math.round(b.last.best))}`}</small></div>`; }).join('') + '</div>';
+      h += '<div class="grid">' + ks.sort((a, b) => (m[b].wins || 0) - (m[a].wins || 0)).map(k => { const b = m[k]; return `<div class="item"><b>${esc((ENEMIES[k] && ENEMIES[k].name) || b.name || k)}</b><small>${__tt`Victoires : ${fmt(b.wins || 1)} · ton record : ${secs(b.bestTime || b.last.time)}`}</small><small>${__tt`Dernière fois : ${secs(b.last.time)}, ${fmt(Math.round(b.last.taken))} dégâts reçus, meilleur coup ${fmt(Math.round(b.last.best))}`}</small></div>`; }).join('') + '</div>';
       return h;
     }
   };
