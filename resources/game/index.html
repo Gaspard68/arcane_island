@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eb7ca03fa6"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=dccb7fca94"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -767,7 +767,8 @@ function touchLayout() {
   if (want.some((e, i) => e.parentNode !== st || st.children[i] !== e)) want.forEach(e => st.appendChild(e));
   if ((landNow || chatting) && chat && chat.parentNode !== st.parentNode) st.parentNode.appendChild(chat); // à l'horizontale (ou en écrivant), le chat est à part
   const r = id => { const e = document.getElementById(id); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; };
-  const land = innerHeight <= 500, stats = r('stats'), topr = r('topr'), btns = [...document.querySelectorAll('#mbtns button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect());
+  const land = innerHeight <= 500, stats = r('stats'), topr = r('topr'), btns = [...document.querySelectorAll(innerHeight > innerWidth && innerWidth <= 430 ? '#mbtns button:not(#bUp):not(#bDown)' : '#mbtns button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none').map(b => b.getBoundingClientRect()); /* 2.271 : ▲ ▼ à droite : les messages s’arrêtent à côté, pas au-dessus */
+  { const up = document.getElementById('bUp'), fly = !!(up && up.offsetParent && innerHeight > innerWidth && innerWidth <= 430); if (document.body.classList.contains('vol127') !== fly) document.body.classList.toggle('vol127', fly); }
   let wheelBottom = 0;
   { /* 2.206 : la roue des émotions 😀 n'est plus au milieu à gauche (sous le tchat) : elle va sous le bouton du tchat (horizontale) ou sous l'heure (verticale) */
     const w = document.getElementById('confortWheel'), bce = document.getElementById('bChat'), clk = r('clock'), bm = r('bMenu');
@@ -780,7 +781,8 @@ function touchLayout() {
   }
   const top = Math.max(stats ? stats.bottom : 0, land || !topr ? 0 : topr.bottom, wheelBottom) + 6;
   const btnTop = btns.length ? Math.min(...btns.map(b => b.top)) : innerHeight - 100;
-  st.style.setProperty('--st-top', top + 'px'); document.documentElement.style.setProperty('--st-top', top + 'px');
+  const boss = r('bossBar'), bossB = boss && boss.height ? boss.bottom + 6 : 0; /* 2.271 : les messages passent sous la barre du boss (avant, ils étaient dessus) */
+  st.style.setProperty('--st-top', Math.max(top, bossB) + 'px'); st.style.top = land && bossB ? bossB + 'px' : ''; document.documentElement.style.setProperty('--st-top', top + 'px');
   const hb = r('hotbar'); // à l'horizontale, tout s'arrête au-dessus de la barre d'outils
   const jb0 = document.getElementById('joyBase'), jbt = jb0 && jb0.style.display !== 'none' ? jb0.getBoundingClientRect() : null; /* 2.206 : à la verticale, les messages s'arrêtent aussi au-dessus du joystick */
   st.style.setProperty('--st-bottom', (land ? (hb ? Math.max(8, innerHeight - hb.top + 6) : 8) : Math.max(8, innerHeight - Math.min(btnTop, jbt && jbt.height ? jbt.top : innerHeight) + 6)) + 'px');
@@ -792,11 +794,14 @@ function touchLayout() {
     else if (bce) { bce.style.left = ''; bce.style.top = ''; bce.style.right = ''; }
   }
   if (land) {
-    const cb = r('bChat'), btnLeft = btns.length ? Math.min(...btns.map(b => b.left)) : innerWidth - 230;
+    const cb = r('bChat'), btnHaut = btns.filter(b => b.top < 130), btnLeft = btnHaut.length ? Math.min(...btnHaut.map(b => b.left)) : innerWidth - 180; /* 2.271 : seuls les boutons à côté des messages comptent (sinon, en vol, les messages étaient écrasés) */
     const chr = chat && !chatting ? chat.getBoundingClientRect() : null;
     const leftEdge = Math.max(stats ? stats.right : 200, cb && cb.right < innerWidth / 2 ? cb.right : 0, chr && chr.width ? chr.right : 0); /* 2.206 : le bouton du tchat est à droite sur téléphone : on ne s'en sert plus pour le bord gauche */
-    st.style.setProperty('--st-left', (leftEdge + 8) + 'px');
-    st.style.setProperty('--st-right', (innerWidth - Math.min(topr ? topr.left : innerWidth - 100, cb && cb.left > innerWidth / 2 ? cb.left : innerWidth, btnLeft) + 8) + 'px');
+    const root = document.documentElement.style, haut = innerHeight > innerWidth; /* haut : iPhone SE debout dans Safari (moins de 500 px de haut) */
+    st.style.setProperty('--st-left', (haut ? 8 : leftEdge + 8) + 'px');
+    if (haut) st.style.top = Math.max(top, bossB) + 'px';
+    root.setProperty('--st-left', ((stats ? stats.right : 200) + 8) + 'px'); root.setProperty('--st-right', (innerWidth - Math.min(topr ? topr.left : innerWidth - 100, cb && cb.left > innerWidth / 2 ? cb.left : innerWidth) + 8) + 'px'); /* pour la barre du boss */
+    st.style.setProperty('--st-right', (haut ? 60 : innerWidth - Math.min(topr ? topr.left : innerWidth - 100, cb && cb.left > innerWidth / 2 ? cb.left : innerWidth, btnLeft) + 8) + 'px');
   }
 }
 addEventListener('resize', touchLayout); addEventListener('orientationchange', () => setTimeout(touchLayout, 300));
@@ -21514,8 +21519,9 @@ function startGame(user, save) {
     if (panelOpen) closePanel();
     const w = document.createElement('div'); wheelEl = w;
     w.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.35)';
-    const R0 = Math.min(150, Math.min(innerWidth, innerHeight) * 0.36);
-    let h = `<div style="position:relative;width:${R0 * 2 + 90}px;height:${R0 * 2 + 90}px">`;
+    const couche = innerHeight <= 500 && innerWidth > innerHeight; /* 2.271 : téléphone couché : la roue tient en hauteur et les messages rapides passent à côté */
+    const R0 = couche ? Math.min(150, (innerHeight - 98) / 2) : Math.min(150, Math.min(innerWidth, innerHeight) * 0.36);
+    let h = `<div style="position:relative;flex:none;width:${R0 * 2 + 90}px;height:${R0 * 2 + 90}px">`;
     h += `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:${R0 * 2 + 70}px;height:${R0 * 2 + 70}px;border-radius:50%;background:rgba(255,255,255,.75);border:3px solid #1d2340"></div>`;
     h += `<button class="btn alt" data-em="stop" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:70px">✋ Stop</button>`;
     WHEEL.forEach(([k, ic, nm], i) => {
@@ -21523,7 +21529,7 @@ function startGame(user, save) {
       h += `<button class="btn" data-em="${k}" title="${nm}" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${x.toFixed(0)}px),calc(-50% + ${y.toFixed(0)}px));width:66px;height:66px;border-radius:50%;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span style="font-size:24px">${ic}</span><span style="font-size:10px">${nm}</span></button>`;
     });
     h += '</div>';
-    if (typeof window.qm41Html === 'function') { w.style.flexDirection = 'column'; h += window.qm41Html(); } /* 2.209 : messages rapides sous la roue */
+    if (typeof window.qm41Html === 'function') { if (couche) { w.style.gap = '10px'; h += `<div style="flex:0 1 auto;min-width:0">${window.qm41Html()}</div>`; } else { w.style.flexDirection = 'column'; w.style.overflow = 'auto'; w.style.justifyContent = 'safe center'; h += window.qm41Html(); } } /* 2.209 : messages rapides sous la roue */
     w.innerHTML = h;
     w.addEventListener('click', e => {
       const q = e.target.closest && e.target.closest('[data-qm]'); if (q) { wheelClose(); window.qm41Say(+q.dataset.qm); return; }
@@ -46610,7 +46616,7 @@ setInterval(() => {
   SAVE_MAPS.push('lay95');
   const PIECES = [
     ['stats', __t('Fiche du joueur')], ['mini', __t('Mini-carte')], ['topr', __t('Menu')], ['hotbar', __t('Barre des armes')],
-    ['mountBtns', __t('Monture et vol')], ['bChat', __t('Tchat')], ['confortWheel', __t('Émotions')], ['bCharge', __t('Coup chargé')],
+    ['mountBtns', __t('Monture et vol')], ['bChat', __t('Tchat')], ['confortWheel', __t('Émotions')], ['bCharge', __t('Coup chargé')], ['bAim193', __t('Viser')],
     ['joyzone', __t('Zone du joystick')], ['bAtk', __t('Attaque')], ['bAct', __t('Action')], ['bMount', __t('Monture')], ['bPot', __t('Potion')],
     ['bJump', __t('Saut')], ['bRoll', __t('Roulade')], ['bPar', __t('Parade')], ['bUp', '▲'], ['bDown', '▼'], ['bFly', __t('Voler')], ['bSp', __t('Spécial')], ['bSsj', __t('Transformation')], ['bMineTp', 'TP'],
     /* 2.241.1 : tout ce qui peut s'afficher se déplace aussi (même ce qui n'est pas à l'écran en ce moment : on le place d'avance) */
@@ -46643,7 +46649,7 @@ setInterval(() => {
   /* 2.228 : sur téléphone et tablette, les petits boutons qui en cachent un autre sont décalés tout seuls (même sans « Place des boutons ») ;
      les premiers de la liste restent en place, les suivants bougent. Le bouton ⚡ auto-clic compte comme un obstacle. */
   const EXTRA_OBST = ['b105chip'];
-  const MOVERS = ['bJump', 'bRoll', 'bPar', 'bAct', 'bMount', 'bPot', 'bSp', 'bFly', 'bSsj', 'bUp', 'bDown', 'bMineTp', 'bChat', 'confortWheel', 'bCharge'];
+  const MOVERS = ['bJump', 'bRoll', 'bPar', 'bAct', 'bMount', 'bPot', 'bSp', 'bFly', 'bSsj', 'bUp', 'bDown', 'bMineTp', 'bAim193', 'bCharge', 'bChat', 'confortWheel'];
   const autoMoved = new Set();
   function unOverlap() {
     if (EDIT || !document.body.classList.contains('touch')) { autoMoved.forEach(id => { const el = $id(id); if (el) el.style.translate = ''; }); autoMoved.clear(); return; }
@@ -46651,13 +46657,25 @@ setInterval(() => {
       if (applied.has(id)) return; const el = $id(id); if (!el) return;
       if (autoMoved.has(id)) { el.style.translate = ''; autoMoved.delete(id); }
       if (!vis(el)) return;
-      const f = freePos(id); if (f) { placeOne(id, f); autoMoved.add(id); }
+      const f = freePos(id, {joy: joyRect()}); if (f) { placeOne(id, f); autoMoved.add(id); }
     });
   }
-  function otherRects(id) {
+  /* 2.271 : petit téléphone (iPhone SE) : un bouton décalé tout seul ne se met jamais sur le joystick (▲ ▼ en vol, Roulade…).
+     On garde la place du joystick au repos : pendant qu'on joue, il suit le pouce et les boutons ne doivent pas bouger avec lui. */
+  let joyAt = null, joySig = '';
+  function joyRect() {
+    if (!document.body.classList.contains('phone') || ONE) return null;
+    const sig = innerWidth + 'x' + innerHeight + document.body.classList.contains('b099_on');
+    if (sig !== joySig) { joySig = sig; joyAt = null; }
+    const b = $id('joyBase'); if (b && !joy.active && vis(b)) { const q = b.getBoundingClientRect(); joyAt = {left: q.left + 10, right: q.right - 10, top: q.top + 10, bottom: q.bottom - 10}; } /* c'est un rond : les coins sont libres */
+    return joyAt;
+  }
+  /* auto : un bouton rangé tout seul évite aussi le joystick, la barre du boss et « Parler à… », mais pas toute la bande des messages (vide presque tout le temps) */
+  function otherRects(id, auto) {
     const me = $id(id), out = [];
+    if (auto) { if (auto.joy) out.push(auto.joy); ['bossBar', 'prompt'].forEach(k => { const el = $id(k); if (vis(el)) out.push(el.getBoundingClientRect()); }); }
     for (const [oid] of PIECES.filter(pieceOk).concat(EXTRA_OBST.map(x => [x]))) {
-      if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
+      if (oid === id || oid === 'joyzone' || (auto && oid === 'tstack')) continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
     }
@@ -46665,9 +46683,9 @@ setInterval(() => {
   }
   const hits = (a, list) => list.some(b => a.left < b.right + MARGIN && a.right > b.left - MARGIN && a.top < b.bottom + MARGIN && a.bottom > b.top - MARGIN);
   /* la place libre la plus proche (en fraction d'écran), ou null si la place actuelle est déjà libre */
-  function freePos(id) {
+  function freePos(id, more) {
     const el = $id(id); if (!vis(el)) return null;
-    const r = el.getBoundingClientRect(), others = otherRects(id);
+    const r = el.getBoundingClientRect(), others = otherRects(id, more);
     if (!hits(r, others)) return null;
     const w = r.width, h = r.height, cx = r.left + w / 2, cy = r.top + h / 2;
     for (let d = 8; d < Math.max(innerWidth, innerHeight); d += 8) {
@@ -46696,7 +46714,10 @@ setInterval(() => {
   addEventListener('orientationchange', () => setTimeout(applyLay, 450));
   let layT = 0;
   let layAt = 0;
-  HOOK.tick.push(dt => { layT -= dt; const pn = performance.now(); if (layT <= 0 || pn - layAt > 1000) { layT = 1; layAt = pn; if (!EDIT) applyLay(); } oneTick(); }); /* 2.228 : au moins une fois par seconde, même quand le jeu rame */
+  /* 2.271 : un bouton apparaît (vol, transformation…) ou la fiche du joueur s'ouvre : on range tout de suite, sans attendre une seconde */
+  let shownSig = '';
+  const shown = () => document.body.classList.contains('touch') ? document.body.className + MOVERS.map(id => { const el = $id(id); return el ? el.style.display : ''; }).join() : '';
+  HOOK.tick.push(dt => { layT -= dt; const sg = shown(); if (sg !== shownSig) { shownSig = sg; layT = 0; } const pn = performance.now(); if (layT <= 0 || pn - layAt > 1000) { layT = 1; layAt = pn; if (!EDIT) applyLay(); } oneTick(); }); /* 2.228 : au moins une fois par seconde, même quand le jeu rame */
 
   /* ---- la fenêtre d’essai ---- */
   const css = document.createElement('style'); css.id = 'z123_css';
@@ -47673,6 +47694,28 @@ setInterval(() => {
     + '#panelBody input,#panelBody select,#panelBody textarea{max-width:100%;min-width:0;box-sizing:border-box}'
     + '#panelBody .bgrid[style*="repeat(7"]{grid-template-columns:repeat(7,minmax(0,1fr))!important}'
     + '@media (max-width:420px){#panelBody .bgrid[style*="repeat(7"]{gap:3px!important}#panelBody .bgrid[style*="repeat(7"] > *{font-size:10px;padding:2px!important}}';
+  /* 2.271 : iPhone SE (375 × 667, et 320 × 568 pour le premier) */
+  const champ = ':is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),select,textarea)';
+  css.textContent += `body.touch #panelBody ${champ}{min-height:38px}` /* certains champs ne faisaient que 21 px de haut : durs à toucher */
+    + `:where(body.touch #panelBody ${champ}){font-size:16px;font-family:inherit;color:inherit;border:2px solid var(--ink);border-radius:10px;padding:4px 10px}`
+    + '@media (max-width:380px){body.phone.statsOpen #stats{width:auto;max-width:calc(100vw - 144px);box-sizing:border-box}'
+    + '#panelBody .item .row{min-width:0}#panelBody .grid .item .btn{padding-left:10px;padding-right:10px}'
+    + '#mgCard .row{min-width:0}#mgCard .row h2{overflow-wrap:anywhere}#mgQuit{flex:none}}'
+    /* ▲ ▼ (vol, nage) : au bord droit, au-dessus de 💥, sous le pouce droit (avant, ils étaient sur le joystick) ; les messages leur laissent la place */
+    + '@media (orientation:portrait) and (max-width:430px){body.phone #bUp,body.phone #bDown{right:4px;width:44px;height:44px}body.phone #bUp{bottom:293px}body.phone #bDown{bottom:245px}body.phone.vol127 #tstack{right:60px}}'
+    /* téléphone couché : la barre du boss reste entre la fiche du joueur et les boutons du haut */
+    + '@media (max-height:500px) and (orientation:portrait){body.phone #bossBar{top:var(--st-top,190px)!important;max-width:60vw}}'
+    + '@media (max-height:500px) and (orientation:landscape){body.phone #bossBar{left:var(--st-left,260px);right:var(--st-right,250px);width:auto;max-width:none;min-width:130px;transform:none;box-sizing:border-box;font-size:13px}}'
+    /* les règles d'un mini-jeu et son bouton Jouer se voient sans faire défiler */
+    + '@media (max-height:500px) and (orientation:landscape){'
+    + 'body.touch #mg{padding:6px}body.touch #mgCard{padding:8px 12px;gap:7px}body.touch #mgCard .mgrules{padding:6px 12px}body.touch #mgCard .mgrules ol{font-size:14px;line-height:1.3;margin-top:3px}body.touch #mgCard .mgreward{padding:5px 12px;font-size:14px}body.touch #mgCard #mgGo{min-height:44px!important}'
+    /* jeux dessinés (bowling, golf, dames, morpion…) : le jeu à droite sur toute la hauteur, le titre et les boutons à gauche (avant : 145 px de haut) */
+    + 'body.touch > div > .card:has(> canvas){display:grid!important;grid-template-columns:minmax(150px,180px) auto;grid-template-rows:auto auto auto 1fr;gap:6px 10px!important;align-items:start!important;justify-content:center}'
+    + 'body.touch > div > .card:has(> canvas) > *{grid-column:1;min-width:0}'
+    + 'body.touch > div > .card:has(> canvas) > canvas{grid-column:2;grid-row:1 / 5;align-self:center;max-height:calc(100vh - 44px)!important;max-height:calc(100dvh - 44px)!important;max-width:calc(100vw - 242px)!important}'
+    /* memory des boss : toutes les cartes tiennent à l'écran */
+    + 'body.touch #b055_wrap [data-r="grid"] > button{aspect-ratio:auto!important;min-height:0!important;height:calc((100vh - 150px) / 3)}'
+    + '}';
   document.head.appendChild(css);
   const wrap = document.getElementById('panelWrap');
   const sync = () => { if (wrap) document.documentElement.classList.toggle('pnlOpen', wrap.style.display === 'flex'); };
@@ -56935,7 +56978,10 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     const c = document.getElementById('clock');
     if (!show || !c || c.offsetParent === null) { dot.style.display = 'none'; return; }
     const r = c.getBoundingClientRect();
-    dot.style.display = 'block'; dot.style.left = (r.left - 20) + 'px'; dot.style.top = (r.top + r.height / 2 - 7) + 'px';
+    let x = r.left - 20, y = r.top + r.height / 2 - 7;
+    /* 2.271 : petit écran : le bouton du tchat ou 😀 est déjà là, le point passe sous l’heure */
+    if (['bChat', 'confortWheel'].some(id => { const b = document.getElementById(id), q = b && b.style.display !== 'none' ? b.getBoundingClientRect() : null; return q && q.width && x - 2 < q.right && x + 17 > q.left && y - 2 < q.bottom && y + 17 > q.top; })) { x = r.left + 8; y = r.bottom + 8; }
+    dot.style.display = 'block'; dot.style.left = x + 'px'; dot.style.top = y + 'px';
     const s = state();
     if (dot.className !== s) { dot.className = s; dot.title = label(s); dot.setAttribute('aria-label', label(s)); }
     if (s !== last) {
@@ -58672,8 +58718,12 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     const r = c.getBoundingClientRect(), dr = dot && dot.style.display !== 'none' ? dot.getBoundingClientRect() : null;
     const right = dr && dr.width ? dr.left - 4 : r.left - 4;
     let x = right - 28, y = r.top + r.height / 2 - 11;
-    const hit = id => { const b = document.getElementById(id), q = b && b.style.display !== 'none' ? b.getBoundingClientRect() : null; return !!(q && q.width && x < q.right && x + 28 > q.left && y < q.bottom && y + 22 > q.top); };
-    if (hit('confortWheel') || hit('bChat')) { x = (dr && dr.width ? dr.left : r.left) - 6; y = r.bottom + 5; } /* téléphone : le bouton 😀 (ou, écran debout, celui du tchat) est là, le nuage passe sous le point */
+    /* téléphone : si un bouton est déjà là (😀, tchat, 🎯, 💥…), le nuage passe sous le point, puis à gauche, puis sous l’heure ; 2.271 : aucun bouton n’est caché, même sur un iPhone SE */
+    const busy = ['stats', 'bMenu', 'mini', 'confortWheel', 'bChat', 'net196'].map(id => document.getElementById(id)).concat([...document.querySelectorAll('#mbtns button')]).map(b => (b && b.style.display !== 'none' ? b.getBoundingClientRect() : null)).filter(q => q && q.width);
+    const free = ([a, b]) => a >= 0 && !busy.some(q => a < q.right && a + 28 > q.left && b < q.bottom && b + 22 > q.top);
+    const under = r.bottom + 5, spots = [[x, y], [(dr && dr.width ? dr.left : r.left) - 6, under], [x - 34, y], [x - 68, y]];
+    for (const h of [under, under + 26, y]) for (let g = r.right - 32; g > r.left - 120; g -= 8) spots.push([g, h]); /* sinon : la première petite place libre sous l’heure */
+    [x, y] = spots.find(free) || spots[1];
     cl.style.display = 'block'; cl.style.left = Math.round(x) + 'px'; cl.style.top = Math.round(y) + 'px';
     const s = saveState();
     cl.style.opacity = s === 'wait' ? '0.65' : '1';

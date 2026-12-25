@@ -14,7 +14,7 @@
   SAVE_MAPS.push('lay95');
   const PIECES = [
     ['stats', __t('Fiche du joueur')], ['mini', __t('Mini-carte')], ['topr', __t('Menu')], ['hotbar', __t('Barre des armes')],
-    ['mountBtns', __t('Monture et vol')], ['bChat', __t('Tchat')], ['confortWheel', __t('Émotions')], ['bCharge', __t('Coup chargé')],
+    ['mountBtns', __t('Monture et vol')], ['bChat', __t('Tchat')], ['confortWheel', __t('Émotions')], ['bCharge', __t('Coup chargé')], ['bAim193', __t('Viser')],
     ['joyzone', __t('Zone du joystick')], ['bAtk', __t('Attaque')], ['bAct', __t('Action')], ['bMount', __t('Monture')], ['bPot', __t('Potion')],
     ['bJump', __t('Saut')], ['bRoll', __t('Roulade')], ['bPar', __t('Parade')], ['bUp', '▲'], ['bDown', '▼'], ['bFly', __t('Voler')], ['bSp', __t('Spécial')], ['bSsj', __t('Transformation')], ['bMineTp', 'TP'],
     /* 2.241.1 : tout ce qui peut s'afficher se déplace aussi (même ce qui n'est pas à l'écran en ce moment : on le place d'avance) */
@@ -47,7 +47,7 @@
   /* 2.228 : sur téléphone et tablette, les petits boutons qui en cachent un autre sont décalés tout seuls (même sans « Place des boutons ») ;
      les premiers de la liste restent en place, les suivants bougent. Le bouton ⚡ auto-clic compte comme un obstacle. */
   const EXTRA_OBST = ['b105chip'];
-  const MOVERS = ['bJump', 'bRoll', 'bPar', 'bAct', 'bMount', 'bPot', 'bSp', 'bFly', 'bSsj', 'bUp', 'bDown', 'bMineTp', 'bChat', 'confortWheel', 'bCharge'];
+  const MOVERS = ['bJump', 'bRoll', 'bPar', 'bAct', 'bMount', 'bPot', 'bSp', 'bFly', 'bSsj', 'bUp', 'bDown', 'bMineTp', 'bAim193', 'bCharge', 'bChat', 'confortWheel'];
   const autoMoved = new Set();
   function unOverlap() {
     if (EDIT || !document.body.classList.contains('touch')) { autoMoved.forEach(id => { const el = $id(id); if (el) el.style.translate = ''; }); autoMoved.clear(); return; }
@@ -55,13 +55,25 @@
       if (applied.has(id)) return; const el = $id(id); if (!el) return;
       if (autoMoved.has(id)) { el.style.translate = ''; autoMoved.delete(id); }
       if (!vis(el)) return;
-      const f = freePos(id); if (f) { placeOne(id, f); autoMoved.add(id); }
+      const f = freePos(id, {joy: joyRect()}); if (f) { placeOne(id, f); autoMoved.add(id); }
     });
   }
-  function otherRects(id) {
+  /* 2.271 : petit téléphone (iPhone SE) : un bouton décalé tout seul ne se met jamais sur le joystick (▲ ▼ en vol, Roulade…).
+     On garde la place du joystick au repos : pendant qu'on joue, il suit le pouce et les boutons ne doivent pas bouger avec lui. */
+  let joyAt = null, joySig = '';
+  function joyRect() {
+    if (!document.body.classList.contains('phone') || ONE) return null;
+    const sig = innerWidth + 'x' + innerHeight + document.body.classList.contains('b099_on');
+    if (sig !== joySig) { joySig = sig; joyAt = null; }
+    const b = $id('joyBase'); if (b && !joy.active && vis(b)) { const q = b.getBoundingClientRect(); joyAt = {left: q.left + 10, right: q.right - 10, top: q.top + 10, bottom: q.bottom - 10}; } /* c'est un rond : les coins sont libres */
+    return joyAt;
+  }
+  /* auto : un bouton rangé tout seul évite aussi le joystick, la barre du boss et « Parler à… », mais pas toute la bande des messages (vide presque tout le temps) */
+  function otherRects(id, auto) {
     const me = $id(id), out = [];
+    if (auto) { if (auto.joy) out.push(auto.joy); ['bossBar', 'prompt'].forEach(k => { const el = $id(k); if (vis(el)) out.push(el.getBoundingClientRect()); }); }
     for (const [oid] of PIECES.filter(pieceOk).concat(EXTRA_OBST.map(x => [x]))) {
-      if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
+      if (oid === id || oid === 'joyzone' || (auto && oid === 'tstack')) continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
     }
@@ -69,9 +81,9 @@
   }
   const hits = (a, list) => list.some(b => a.left < b.right + MARGIN && a.right > b.left - MARGIN && a.top < b.bottom + MARGIN && a.bottom > b.top - MARGIN);
   /* la place libre la plus proche (en fraction d'écran), ou null si la place actuelle est déjà libre */
-  function freePos(id) {
+  function freePos(id, more) {
     const el = $id(id); if (!vis(el)) return null;
-    const r = el.getBoundingClientRect(), others = otherRects(id);
+    const r = el.getBoundingClientRect(), others = otherRects(id, more);
     if (!hits(r, others)) return null;
     const w = r.width, h = r.height, cx = r.left + w / 2, cy = r.top + h / 2;
     for (let d = 8; d < Math.max(innerWidth, innerHeight); d += 8) {
@@ -100,7 +112,10 @@
   addEventListener('orientationchange', () => setTimeout(applyLay, 450));
   let layT = 0;
   let layAt = 0;
-  HOOK.tick.push(dt => { layT -= dt; const pn = performance.now(); if (layT <= 0 || pn - layAt > 1000) { layT = 1; layAt = pn; if (!EDIT) applyLay(); } oneTick(); }); /* 2.228 : au moins une fois par seconde, même quand le jeu rame */
+  /* 2.271 : un bouton apparaît (vol, transformation…) ou la fiche du joueur s'ouvre : on range tout de suite, sans attendre une seconde */
+  let shownSig = '';
+  const shown = () => document.body.classList.contains('touch') ? document.body.className + MOVERS.map(id => { const el = $id(id); return el ? el.style.display : ''; }).join() : '';
+  HOOK.tick.push(dt => { layT -= dt; const sg = shown(); if (sg !== shownSig) { shownSig = sg; layT = 0; } const pn = performance.now(); if (layT <= 0 || pn - layAt > 1000) { layT = 1; layAt = pn; if (!EDIT) applyLay(); } oneTick(); }); /* 2.228 : au moins une fois par seconde, même quand le jeu rame */
 
   /* ---- la fenêtre d’essai ---- */
   const css = document.createElement('style'); css.id = 'z123_css';

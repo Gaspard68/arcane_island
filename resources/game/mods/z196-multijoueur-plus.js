@@ -32,7 +32,10 @@
     const c = document.getElementById('clock');
     if (!show || !c || c.offsetParent === null) { dot.style.display = 'none'; return; }
     const r = c.getBoundingClientRect();
-    dot.style.display = 'block'; dot.style.left = (r.left - 20) + 'px'; dot.style.top = (r.top + r.height / 2 - 7) + 'px';
+    let x = r.left - 20, y = r.top + r.height / 2 - 7;
+    /* 2.271 : petit écran : le bouton du tchat ou 😀 est déjà là, le point passe sous l’heure */
+    if (['bChat', 'confortWheel'].some(id => { const b = document.getElementById(id), q = b && b.style.display !== 'none' ? b.getBoundingClientRect() : null; return q && q.width && x - 2 < q.right && x + 17 > q.left && y - 2 < q.bottom && y + 17 > q.top; })) { x = r.left + 8; y = r.bottom + 8; }
+    dot.style.display = 'block'; dot.style.left = x + 'px'; dot.style.top = y + 'px';
     const s = state();
     if (dot.className !== s) { dot.className = s; dot.title = label(s); dot.setAttribute('aria-label', label(s)); }
     if (s !== last) {
