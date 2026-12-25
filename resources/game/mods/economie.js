@@ -403,6 +403,7 @@
 
   /* ================= 30. TEINTURES ================= */
   const DYE_PRICE = 2000, DYES = {rouge: ['Rouge', 0xe8344a], bleu: ['Bleu', 0x2f6fd8], vert: ['Vert', 0x3fbf5a], or: ['Or', 0xffc933], noir: ['Noir', 0x1d1d28], blanc: ['Blanc', 0xf4f4f4], violet: ['Violet', 0x8a3ad8], arc: ['Arc-en-ciel animé', null]};
+  window.TEINTES = DYES; /* la tenue accordée à l'armure (z223) prend la même teinture */
   const tn = () => { S.teintures = Object.assign({owned: {}, arme: {}, armure: null}, S.teintures || {}); S.teintures.owned = S.teintures.owned || {}; S.teintures.arme = S.teintures.arme || {}; return S.teintures; };
   const dot = k => DYES[k][1] == null ? '🌈' : `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#${DYES[k][1].toString(16).padStart(6, '0')};border:1px solid #0006"></span>`;
   PANELS.teintures = {
