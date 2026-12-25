@@ -290,7 +290,7 @@
     const r = rng(strHash(worldId) % 2147483000 + 5), p = freeSpot(r, R * 0.45, R - 6, [{x: 0, z: 0, r: 10}]), x = p.x, z = p.z;
     const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.lookAt(0, g.position.y, 0); worldGroup.add(g);
     for (let i = 0; i < 9; i++) { const a = Math.PI * i / 8, s = 1.1 + (i % 3) * 0.3, rk = mesh(new THREE.DodecahedronGeometry(s, 0), [0x6b6460, 0x7d7570, 0x5a544f][i % 3]); rk.position.set(Math.cos(a) * 2.4, Math.sin(a) * 2.6, -0.3); rk.rotation.set(i, i * 2, 0); g.add(rk); }
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(1.9, 16), new THREE.MeshBasicMaterial({color: 0x030206})); hole.position.set(0, 1.2, 0.2); hole.scale.y = 1.15; g.add(hole);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(1.9, 16), new THREE.MeshBasicMaterial({color: 0x030206})); hole.position.set(0, 1.2, 0.2); hole.scale.y = 1.15; g.add(hole); nd(g, 'grottesecrete');
     const gl = glowSprite(0x5ff0ff, 2.2); gl.position.set(0, 1, 0.5); g.add(gl); animated.push(t => { gl.material.opacity = 0.5 + Math.sin(t * 2) * 0.3; });
     colliders.push({x, z, r: 2.2});
     addLabel(g, 4.4, '🕳️ Grotte secrète', 'portal');

@@ -462,7 +462,7 @@
     const st = lambert(0x8a8478), moss = lambert(0x5f8a4a);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 4, 0.9), st), -1.6, 2, 0, g); add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 4, 0.9), st), 1.6, 2, 0, g);
     add(new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.8, 1.1), st), 0, 4.3, 0, g); add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), moss), -1.6, 4.05, 0.1, g);
-    const sw = add(new THREE.Mesh(new THREE.CircleGeometry(1.35, 24), new THREE.MeshBasicMaterial({color: 0xffd27a, transparent: true, opacity: 0.55, side: THREE.DoubleSide})), 0, 2, 0, g);
+    const sw = add(new THREE.Mesh(new THREE.CircleGeometry(1.35, 24), new THREE.MeshBasicMaterial({color: 0xffd27a, transparent: true, opacity: 0.55, side: THREE.DoubleSide})), 0, 2, 0, g); nd(g, 'portailpierre', {garde: [sw]});
     const gl = add(glowSprite(0xffd27a, 4.5), 0, 2, 0.2, g);
     animated.push(t => { sw.rotation.z = -t * 0.8; sw.material.opacity = 0.4 + Math.sin(t * 1.7) * 0.2; gl.scale.setScalar(4 + Math.sin(t * 2) * 0.6); });
     addLabel(g, 5.2, '⏳ Vieux portail de pierre', 'portal');
@@ -716,7 +716,7 @@
     const mound = add(new THREE.Mesh(new THREE.DodecahedronGeometry(3, 0), lambert(0x7a7268)), 0, 1.2, -0.6, g); mound.scale.set(1.3, 0.95, 1.0);
     add(new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), new THREE.MeshBasicMaterial({color: 0x050505})), 0, 1.2, 2.25, g);
     add(new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 1.6), new THREE.MeshBasicMaterial({color: 0x15131a})), 0, 0.06, 2.4, g);
-    const gl = add(glowSprite(0xffa64a, 1.6), 1.7, 2.2, 2.3, g); add(CYL(0.06, 0.08, 1.6, 0x6b4a2e, 5), 1.7, 1.2, 2.3, g);
+    const gl = add(glowSprite(0xffa64a, 1.6), 1.7, 2.2, 2.3, g); add(CYL(0.06, 0.08, 1.6, 0x6b4a2e, 5), 1.7, 1.2, 2.3, g); nd(g, 'grotte');
     animated.push(t => { gl.scale.setScalar(1.4 + Math.sin(t * 9) * 0.2); });
     addLabel(g, 4.6, '🕳️ Entrée des grottes', 'portal');
     colliders.push({x: p.x, z: p.z, r: 2.6});

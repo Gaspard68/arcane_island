@@ -64,6 +64,7 @@
       add(CYL(rr + 0.15, rr, 0.4, L.grass, 7), 0, h + 0.2, 0, g);
       for (let k = 0; k < 4; k++) { const r = add(new THREE.Mesh(new THREE.DodecahedronGeometry(1 + k * 0.2, 0), new THREE.MeshLambertMaterial({color: new THREE.Color(L.rock).multiplyScalar(0.88)})), Math.cos(k * 1.7) * 2.6, 0.6 + k * 0.3, Math.sin(k * 1.7) * 2.6, g); r.rotation.set(k, k * 2, 0); }
     }
+    nd(g, kind === 'arbre' ? 'arbregrimper' : 'falaise', {h, b: L.wood[0], b2: L.wood[1], f: L.leaf, r: L.rock, g: L.grass, a: Math.atan2(-p.x, -p.z)});
     /* face au centre de l'île : prises jaunes et corde */
     const d = Math.hypot(p.x, p.z) || 1, ux = -p.x / d, uz = -p.z / d, side = (kind === 'arbre' ? 1.3 : rr + 0.5);
     for (let k = 0; k < Math.floor(h / 0.9); k++) {
