@@ -1,5 +1,21 @@
 # Historique des versions d'Arcane Island
 
+## [2.269.0](https://github.com/Gaspard68/arcane_island/compare/v2.268.4...v2.269.0) (2026-12-25)
+
+### Nouveautés
+
+* deux nouvelles vues qui partent de la vue de haut — vue libre sur écran tactile (glisse le doigt pour tourner la caméra) et vue tournante sur PC (flèches ← →) ([#13](https://github.com/Gaspard68/arcane_island/issues/13)) ([4873f86](https://github.com/Gaspard68/arcane_island/commit/4873f86d13b78f87e54d8131385dd18a7128b836))
+* la tenue prend la couleur et l'aspect de l'armure portée, pièce par pièce, avec sa teinture ([#10](https://github.com/Gaspard68/arcane_island/issues/10)) ([c31d06d](https://github.com/Gaspard68/arcane_island/commit/c31d06d8976e3d62e5d797672f7ada59baa15eb8))
+
+### Corrections
+
+* plus de neige posée sur l’eau (vol en montgolfière, mares et bassins) ([#12](https://github.com/Gaspard68/arcane_island/issues/12)) ([9cffe92](https://github.com/Gaspard68/arcane_island/commit/9cffe924826228fd7a0f455824932a97474fcf8a))
+* tableaux des classements très nets dans tous les réglages de graphismes, même en Bas ([3bcd8c8](https://github.com/Gaspard68/arcane_island/commit/3bcd8c87d2a0070e3920aacb9744cf97850a3871))
+
+### Technique
+
+* traduction anglaise de la note de version ([8e6ac7e](https://github.com/Gaspard68/arcane_island/commit/8e6ac7ea41a574f8eb1cf645f4256a28574dd410))
+
 ## [2.268.4](https://github.com/Gaspard68/arcane_island/compare/v2.268.3...v2.268.4) (2026-12-25)
 
 ### Corrections
