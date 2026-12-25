@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.270.2](https://github.com/Gaspard68/arcane_island/compare/v2.270.1...v2.270.2) (2026-12-25)
+
+### Corrections
+
+* plus de fumée grise au-dessus de la fontaine du village, montures exposées devant ta maison avec leur nom entier, et vrais murs sur toutes les maisons ([#16](https://github.com/Gaspard68/arcane_island/issues/16)) ([87a362f](https://github.com/Gaspard68/arcane_island/commit/87a362fbcae0bb79ec8c30f18b8016ebc889ae09))
+
 ## [2.270.1](https://github.com/Gaspard68/arcane_island/compare/v2.270.0...v2.270.1) (2026-12-25)
 
 ### Corrections

@@ -23,6 +23,29 @@ class VillageController extends Controller
     /** 2.240 : 6 terrains de plus, entre les maisons des PNJ (numéros 50 à 55). */
     public const NEAR_NPC = 6;
 
+    /**
+     * Les terrains, du plus près au plus loin du centre : d'abord à côté des PNJ, puis le tour de l'île.
+     * L'île du village est ainsi juste assez grande pour ses habitants.
+     *
+     * @return list<int>
+     */
+    private static function plots(): array
+    {
+        return [...range(self::MAX, self::MAX + self::NEAR_NPC - 1), ...range(0, self::MAX - 1)];
+    }
+
+    /** Rapproche les maisons les plus loin des places libres plus près du centre : l'île rétrécit quand il y a moins d'habitants. */
+    public static function tighten(int $vid): void
+    {
+        $rank = array_flip(self::plots());
+        $houses = DB::table('village_members')->where('village_id', $vid)->lockForUpdate()->get(['id', 'slot'])->sortBy(fn ($m) => $rank[(int) $m->slot])->values();
+        $places = array_slice(self::plots(), 0, $houses->count());
+        $free = array_values(array_diff($places, $houses->map(fn ($m) => (int) $m->slot)->all()));
+        foreach ($houses->reject(fn ($m) => in_array((int) $m->slot, $places, true))->values() as $i => $m) {
+            DB::table('village_members')->where('id', $m->id)->update(['slot' => $free[$i], 'want_slot' => null, 'updated_at' => now()]);
+        }
+    }
+
     public const STALLS = 5;
 
     public const KINDS = ['weapon', 'ore', 'res', 'potion', 'mount', 'pet'];
@@ -81,7 +104,7 @@ class VillageController extends Controller
         $v = DB::table('villages')->where('id', $m->village_id)->first();
         $ratings = DB::table('village_ratings')->where('village_id', $v->id)->get();
         $members = DB::table('village_members')->join('users', 'users.id', '=', 'village_members.user_id')
-            ->where('village_id', $v->id)->orderBy('slot')->get(['users.id', 'users.pseudo', 'village_members.slot', 'village_members.house', 'village_members.adjoint'])
+            ->where('village_id', $v->id)->orderBy('village_members.id')->get(['users.id', 'users.pseudo', 'village_members.slot', 'village_members.house', 'village_members.adjoint'])
             ->map(function ($r) use ($ratings, $uid) {
                 $got = $ratings->where('target_id', $r->id);
                 $mine = $ratings->first(fn ($x) => (int) $x->rater_id === $uid && (int) $x->target_id === (int) $r->id);
@@ -145,7 +168,7 @@ class VillageController extends Controller
         }
         DB::transaction(function () use ($data, $uid) {
             $id = DB::table('villages')->insertGetId(['name' => trim(strip_tags($data['name'])) ?: 'Village', 'owner_id' => $uid, 'created_at' => now(), 'updated_at' => now()]);
-            DB::table('village_members')->insert(['village_id' => $id, 'user_id' => $uid, 'slot' => 0, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('village_members')->insert(['village_id' => $id, 'user_id' => $uid, 'slot' => self::plots()[0], 'created_at' => now(), 'updated_at' => now()]);
             DB::table('village_invites')->where('user_id', $uid)->delete();
         });
 
@@ -199,14 +222,14 @@ class VillageController extends Controller
         return response()->json($this->view($uid));
     }
 
-    /** Un nouvel habitant prend la première place libre du village ; ses autres invitations et demandes sont effacées. */
+    /** Un nouvel habitant prend la place libre la plus près du centre du village ; ses autres invitations et demandes sont effacées. */
     private function addMember(int $vid, int $uid): bool
     {
         return DB::transaction(function () use ($vid, $uid) {
             DB::table('villages')->where('id', $vid)->lockForUpdate()->first();
             $used = DB::table('village_members')->where('village_id', $vid)->pluck('slot')->map(fn ($s) => (int) $s)->all();
-            $free = array_values(array_diff(range(0, self::MAX - 1), $used));
-            if (! $free) {
+            $free = array_values(array_diff(self::plots(), $used));
+            if (count($used) >= self::MAX) {
                 return false;
             }
             DB::table('village_members')->insert(['village_id' => $vid, 'user_id' => $uid, 'slot' => $free[0], 'created_at' => now(), 'updated_at' => now()]);
@@ -323,6 +346,8 @@ class VillageController extends Controller
             } elseif ((int) DB::table('villages')->where('id', $vid)->value('owner_id') === $uid) {
                 DB::table('villages')->where('id', $vid)->update(['owner_id' => $next->user_id, 'updated_at' => now()]);
             }
+
+            self::tighten($vid);
 
             return [$st ? json_decode($st->items, true) : [], $gold];
         });
@@ -544,7 +569,7 @@ class VillageController extends Controller
         if (! $v || ! $this->canSee($uid, $id)) {
             return response()->json(['message' => 'Il te faut l’autorisation d’un habitant pour aller sur l’île de ce village'], 403);
         }
-        $members = DB::table('village_members')->join('users', 'users.id', '=', 'village_members.user_id')->where('village_id', $id)->orderBy('slot')
+        $members = DB::table('village_members')->join('users', 'users.id', '=', 'village_members.user_id')->where('village_id', $id)->orderBy('village_members.id')
             ->get(['users.id', 'users.pseudo', 'village_members.slot', 'village_members.house'])
             ->map(fn ($r) => ['id' => (int) $r->id, 'pseudo' => $r->pseudo, 'slot' => (int) $r->slot, 'house' => (object) (json_decode((string) $r->house, true) ?: [])])->all();
 

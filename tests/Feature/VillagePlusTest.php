@@ -233,7 +233,7 @@ class VillagePlusTest extends TestCase
         $this->as($a)->postJson('/api/village/answer', ['user' => $ei, 'ok' => true])->assertStatus(404);
         $this->as($a)->postJson('/api/village/answer', ['user' => $di, 'ok' => false])->assertOk()->assertJsonPath('village.requests', []);
         $this->as($d)->postJson('/api/village/ask', ['village' => $vid])->assertOk();
-        $this->as($a)->postJson('/api/village/answer', ['user' => $di, 'ok' => true])->assertOk()->assertJsonCount(4, 'village.members')->assertJsonPath('village.members.3.slot', 3);
+        $this->as($a)->postJson('/api/village/answer', ['user' => $di, 'ok' => true])->assertOk()->assertJsonCount(4, 'village.members')->assertJsonPath('village.members.3.slot', 51);
         // entre-temps, il a rejoint un autre village
         $this->as($e)->postJson('/api/village/ask', ['village' => $vid])->assertOk();
         DB::table('village_members')->insert(['village_id' => DB::table('villages')->where('name', 'Autre')->value('id'), 'user_id' => $ei, 'slot' => 1, 'created_at' => now(), 'updated_at' => now()]);
@@ -283,6 +283,27 @@ class VillagePlusTest extends TestCase
         $this->as($c)->postJson('/api/village/move', ['slot' => 12])->assertOk();
         $this->as($a)->postJson('/api/village/move', ['slot' => 12])->assertOk()->assertJsonPath('moved', true);
         $this->as($a)->postJson('/api/village/move/answer', ['user' => $ci, 'ok' => true])->assertStatus(409);
+        $this->assertNull(DB::table('village_members')->where('user_id', $ci)->value('want_slot'));
+    }
+
+    public function test_l_ile_a_la_taille_de_ses_habitants(): void
+    {
+        [$vid, [$a, $ai], [$b, $bi], [$c, $ci]] = $this->village();
+        $slot = fn (int $u) => (int) DB::table('village_members')->where('user_id', $u)->value('slot');
+        foreach (User::factory()->count(6)->create() as $k => $u) {
+            DB::table('village_members')->insert(['village_id' => $vid, 'user_id' => $u->id, 'slot' => $k + 3, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        DB::table('village_members')->where('user_id', $ci)->update(['want_slot' => 51]);
+        // village déjà créé (9 habitants) : les maisons les plus loin prennent les places à côté des PNJ, les autres ne bougent pas
+        $migration = require database_path('migrations/2026_12_30_090099_villages_serres.php');
+        $migration->up();
+        $this->assertSame([50, 1, 2], [$slot($ai), $slot($bi), $slot($ci)]);
+        $this->assertSame([0, 1, 2, 50, 51, 52, 53, 54, 55], DB::table('village_members')->where('village_id', $vid)->orderBy('slot')->pluck('slot')->map(fn ($s) => (int) $s)->all());
+        $this->assertSame(51, (int) DB::table('village_members')->where('user_id', $ci)->value('want_slot'));
+        // un habitant part : la maison la plus loin prend sa place, et l'île rétrécit
+        $this->as($a)->postJson('/api/village/kick', ['user' => $bi])->assertOk();
+        $this->assertSame([0, 1, 50, 51, 52, 53, 54, 55], DB::table('village_members')->where('village_id', $vid)->orderBy('slot')->pluck('slot')->map(fn ($s) => (int) $s)->all());
+        $this->assertSame(1, $slot($ci));
         $this->assertNull(DB::table('village_members')->where('user_id', $ci)->value('want_slot'));
     }
 }
