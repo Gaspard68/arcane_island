@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.267.1](https://github.com/Gaspard68/arcane_island/compare/v2.267.0...v2.267.1) (2026-12-25)
+
+### Corrections
+
+* le nuage de sauvegarde et le point de connexion ne passent plus devant les menus ouverts ([b7f7047](https://github.com/Gaspard68/arcane_island/commit/b7f704734e769c37e2f2e67b1685cbb8d7503de0))
+
+### Technique
+
+* traduction anglaise de la note de version ([5bae5f4](https://github.com/Gaspard68/arcane_island/commit/5bae5f4e2eb3e26280e539df243f2e649b90202a))
+
 ## [2.267.0](https://github.com/Gaspard68/arcane_island/compare/v2.266.0...v2.267.0) (2026-12-25)
 
 ### Nouveautés
