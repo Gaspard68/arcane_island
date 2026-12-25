@@ -41,7 +41,7 @@
   /* yeux avec une vraie paupière ; A : posés juste à la surface de la peau */
   function yeux(k, b, x, y, z, r, o) {
     if (o.A) { const w = o.yaw || 0, d = [Math.sin(w), 0, Math.cos(w)], p = o.A.sur(b, [x, y, z], d), e = r * (o.creux == null ? 0.42 : o.creux); x = p[0] - d[0] * e; z = p[2] - d[2] * e; }
-    k.eyes(b, x, y, z, r, Object.assign({}, o, {angry: 0})); const lm = o.lid, R = r * 1.13, c = o.pau == null ? 0.56 : o.pau; if (lm) two(s => k.s(b, lm, [R, R * (o.tall || 1), R * 0.92], [s * x, y, z], {net: 1, q: 0.9, r: [0.12, s * (o.yaw || 0), s * (o.angry || 0)], f: (X, Y, Z) => [X, Math.max(Y, R * c), Z]}));
+    k.eyes(b, x, y, z, r, Object.assign({}, o, {angry: 0})); const lm = o.lid, R = r * 1.13, c = o.pau == null ? 0.56 : o.pau; if (lm) two(s => k.s(b, lm, [R, R * (o.tall || 1), R * 0.92], [s * x, y, z], {net: 1, q: 0.9, r: [0.12, s * (o.yaw || 0), s * (o.angry || 0)], f: (X, Y, Z) => { const H = R * (o.tall || 1), y = Y / H; if (y >= c) return [X, Y, Z]; const q = Math.sqrt((1 - c * c) / Math.max(1e-4, 1 - y * y)); return [X * Math.min(1, q), H * c, Z * Math.min(1, q)]; }}));
   }
   /* tête à museau. r crâne, mz [largeur, hauteur, longueur], my hauteur du museau, mc couleur du museau, nz matière du nez */
   function tete(k, h, o) {
@@ -282,5 +282,5 @@
 
   /* ces animaux ont maintenant leur propre modèle : le fichier téléchargé ne sert plus */
   ['pegase', 'pegasedore', 'licorne', 'chameau', 'ourspeluche', 'chevalbascule'].forEach(k => { delete ANIMAL_MODELS[k]; });
-  Object.assign(window.K3D, {file, bete, tete, oreilles, moustaches, meche, criniere, collier, lezard, serpentK: serpent, verK: ver, cheval});
+  Object.assign(window.K3D, {file, yeux, galop, bete, tete, oreilles, moustaches, meche, criniere, collier, lezard, serpentK: serpent, verK: ver, cheval});
 })();
