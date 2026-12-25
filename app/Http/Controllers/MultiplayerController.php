@@ -616,7 +616,7 @@ class MultiplayerController extends Controller
 
     public const BOSS_WINDOW_MS = 600_000;  // il reste 10 minutes
 
-    public const BOSS_HIT_MAX = 3.0;        // au plus 3 % de sa vie par synchro et par joueur
+    public const BOSS_HIT_MAX = 25.0;       // au plus 25 % de sa vie par synchro et par joueur (à 3 %, il restait longtemps à 1 point de vie sans mourir)
 
     /**
      * Le boss géant de la session : il apparaît toutes les 2 heures (heures paires de Paris), tous les joueurs de la session tapent
