@@ -7,7 +7,7 @@
   /* ---------- 1. Réglages qui suivent le compte ---------- */
   /* les réglages gardés seulement sur l'appareil (les autres sont déjà dans la sauvegarde) ; les graphismes restent propres à chaque appareil */
   const KEYS = ['confort_touches', 'confort_dalto', 'confort_daltoI', 'b094_mode', 'b095_hud', 'b095_names', 'b095_z', 'b099_on', 'joy194_follow', 'joy194_size',
-    'pad_binds', 'pad_inv', 'pad_sens', 'pad_vib', 'arcaneIsles.audio.v1', 'lis198_hc', 'lis198_cap', 'album199_auto', 'arcane_lang'];
+    'pad_binds', 'pad_inv', 'pad_sens', 'pad_vib', 'arcaneIsles.audio.v1', 'lis198_hc', 'lis198_cap', 'album199_auto'];
   SAVE_MAPS.push('cfg200');
   const off = () => lsGet('cfg200_off', '0') === '1';
   const snap = () => { const o = {}; KEYS.forEach(k => { const v = lsGet(k, null); if (v != null) o[k] = v; }); return o; };
