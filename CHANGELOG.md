@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.266.0](https://github.com/Gaspard68/arcane_island/compare/v2.265.0...v2.266.0) (2026-12-25)
+
+### Nouveautés
+
+* jouer ensemble : marquer un endroit pour son groupe (/repere), vie du groupe à l’écran pendant les combats, [@pseudo](https://github.com/pseudo) dans le tchat, invitations avec Accepter / Refuser et compte à rebours, et liste des joueurs bloqués (/bloques) ([3f81efa](https://github.com/Gaspard68/arcane_island/commit/3f81efa807ccdfa53a5d2611a9a9c384a6d3504e))
+
+### Technique
+
+* traduction anglaise de la note de version ([9531cff](https://github.com/Gaspard68/arcane_island/commit/9531cff10fd7ed764bf9a750af9c097760bf8e68))
+
 ## [2.265.0](https://github.com/Gaspard68/arcane_island/compare/v2.264.0...v2.265.0) (2026-12-25)
 
 ### Nouveautés
