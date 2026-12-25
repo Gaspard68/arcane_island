@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.270.0](https://github.com/Gaspard68/arcane_island/compare/v2.269.0...v2.270.0) (2026-12-25)
+
+### Nouveautés
+
+* îles spéciales en bas des tableaux de voyage et îles visibles sur la carte du ciel ([#11](https://github.com/Gaspard68/arcane_island/issues/11)) ([f5874bd](https://github.com/Gaspard68/arcane_island/commit/f5874bd25483b007f55ca062568d781366be71f1))
+
 ## [2.269.0](https://github.com/Gaspard68/arcane_island/compare/v2.268.4...v2.269.0) (2026-12-25)
 
 ### Nouveautés
