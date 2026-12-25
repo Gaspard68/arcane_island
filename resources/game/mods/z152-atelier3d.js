@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const R = {}, CACHE = new Map(), V = THREE.Vector3, PI = Math.PI;
-  const spow = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+  const spow = (v, e) => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.pow(Math.abs(v), e)); /* un presque-zéro reste zéro : sinon une fente s'ouvre sur un côté des boîtes */
   const shade = (c, dl, ds, dh) => { const k = new THREE.Color(c); k.offsetHSL(dh || 0, ds || 0, dl || 0); return k.getHex(); };
   const mix = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u).getHex();
 
@@ -22,6 +22,16 @@
     if (e1 === 1 && e2 === 1 && tt === 1 && tb === 1 && !o.f) { g.scale(h[0], h[1], h[2]); return g; }
     for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const r = Math.hypot(x, z), a = Math.atan2(z, x), rr = spow(r, e1); y = spow(y, e1); x = rr * spow(Math.cos(a), e2); z = rr * spow(Math.sin(a), e2); const k = tb + (tt - tb) * (y + 1) / 2; x *= k * h[0]; y *= h[1]; z *= k * h[2]; if (o.f) [x, y, z] = o.f(x, y, z); p.setXYZ(i, x, y, z); }
     g.computeVertexNormals(); return g;
+  }
+  /* vraie boîte aux bords adoucis (h = demi-tailles) : des faces plates, et une texture posée à l'échelle du monde, jamais étirée */
+  function geoB(h) {
+    const r = Math.min(0.05, Math.min(h[0], h[1], h[2]) * 0.3), g = new THREE.BoxGeometry(2, 2, 2, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, d = new V();
+    for (let i = 0; i < p.count; i++) {
+      const a = [p.getX(i), p.getY(i), p.getZ(i)], f = [n.getX(i), n.getY(i), n.getZ(i)], c = a.map((v, k) => Math.sign(v) * (h[k] - r)), q = a.map(v => (Math.abs(v) > 0.99 ? Math.sign(v) : 0));
+      d.set(...q).normalize(); const x = c[0] + d.x * r, y = c[1] + d.y * r, z = c[2] + d.z * r; p.setXYZ(i, x, y, z); n.setXYZ(i, d.x, d.y, d.z);
+      if (f[0]) uv.setXY(i, z * 0.25, y * 0.25); else if (f[1]) uv.setXY(i, x * 0.25, z * 0.25); else uv.setXY(i, x * 0.25, y * 0.25);
+    }
+    return g;
   }
   /* tube le long de points, avec un rayon qui change ; bouts fermés et arrondis */
   function geoT(pts, r, seg, flat) {
@@ -52,6 +62,7 @@
     b(par, x, y, z, rx, ry, rz) { const b = new THREE.Bone(); b.position.set(x || 0, y || 0, z || 0); b.rotation.set(rx || 0, ry || 0, rz || 0); b.userData.i = this.bones.length; b.userData.r = [rx || 0, ry || 0, rz || 0]; b.userData.p = [x || 0, y || 0, z || 0]; (par || this.root).add(b); this.bones.push(b); return b; }
     op(b, m, f, p, r, net) { if (!this.done) m.ops.push([(b || this.root), f, p, r, net]); } /* net : sans contour encré */
     s(b, m, h, p, o) { o = o || {}; this.op(b, m, sg => geoS(h, o, sg), p, o.r, o.net); }
+    bo(b, m, h, p, r) { this.op(b, m, () => geoB(h), p, r); }
     cy(b, m, rt, rb, h, p, r, open) { this.op(b, m, sg => new THREE.CylinderGeometry(rt, rb, h, Math.max(7, Math.round(sg * 0.9)), 1, !!open), p, r); }
     n(b, m, r, h, p, rot, n) { this.op(b, m, sg => new THREE.ConeGeometry(r, h, n || Math.max(6, Math.round(sg * 0.6))), p, rot); }
     t(b, m, pts, r0, r1, flat) { this.op(b, m, sg => geoT(pts, typeof r0 === 'function' ? r0 : [r0, r1 == null ? r0 : r1], sg, flat)); }
@@ -220,5 +231,5 @@
   /* une seule forme blanche, à colorer avec la matière qu'on veut (personnages : peau, vêtements…) */
   const FORMES = new Map();
   function forme(key, f, seg) { const k = new Kit('forme_' + key, {color: 0xffffff}); if (seg) k.seg = Math.max(6, Math.round(k.seg * seg)); const id = k.ck + k.seg; let g = FORMES.get(id); if (!g) { f(k, k.m('skin', 0xffffff)); k.root.updateMatrixWorld(true); g = k.bake().geo[0]; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.shared = true; g.computeBoundingBox(); FORMES.set(id, g); } return g; }
-  window.K3D = {R, Kit, fige, forme, geoS, geoT, geoX, two, rot, up, shade, mix, PI, NEUFS, vieux: false, neufs: () => true, lot: 0, reg(keys, f) { keys.split(' ').forEach(k => { if (K3D.lot) { if (!NEUFS.has(k) && R[k]) R['vx_' + k] = R[k]; NEUFS.add(k); } R[k] = f; }); }};
+  window.K3D = {R, Kit, fige, forme, geoB, geoS, geoT, geoX, two, rot, up, shade, mix, PI, NEUFS, vieux: false, neufs: () => true, lot: 0, reg(keys, f) { keys.split(' ').forEach(k => { if (K3D.lot) { if (!NEUFS.has(k) && R[k]) R['vx_' + k] = R[k]; NEUFS.add(k); } R[k] = f; }); }};
 })();

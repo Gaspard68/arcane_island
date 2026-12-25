@@ -9,7 +9,7 @@
   /* les vitres : une seule matière pour tout le jeu, plus lumineuse la nuit */
   const VITRE = K3.VITRE = new THREE.MeshBasicMaterial({color: 0xffe9a8}); VITRE.userData.shared = true;
   const vitre = (par, w, h, x, y, z, ry) => { const m = new THREE.Mesh(forme('vitre', (k, m) => k.s(null, m, [0.5, 0.5, 0.03], null, {e: 0.15, q: 0.6})), VITRE); m.scale.set(w, h, 1); m.position.set(x, y, z); m.rotation.y = ry || 0; m.userData.vitre = 1; par.add(m); return m; };
-  const boite = (k, m, w, h, d, x, y, z, r, b) => k.s(b || null, m, [w / 2, h / 2, d / 2], [x, y, z], {e: 0.12, q: 0.7, r});
+  const boite = (k, m, w, h, d, x, y, z, r, b) => k.bo(b || null, m, [w / 2, h / 2, d / 2], [x, y, z], r);
   /* rangées de tuiles arrondies qui se recouvrent : pan de toit posé dans l'os b, du faîte (y = 0) vers le bas */
   const tuiles = (k, b, m, m2, w, L, n) => { const h = L / n; for (let i = 0; i < n; i++) k.op(b, i % 2 && m2 ? m2 : m, () => { const c = Math.max(3, Math.round(w / 0.42)), S = new THREE.Shape(), u = w / c; S.moveTo(-w / 2, h * 0.35); S.lineTo(-w / 2, -h * 0.75); for (let j = 0; j < c; j++) S.quadraticCurveTo(-w / 2 + (j + 0.5) * u, -h * 1.15, -w / 2 + (j + 1) * u, -h * 0.75); S.lineTo(w / 2, h * 0.35); return new THREE.ExtrudeGeometry(S, {depth: 0.07, bevelEnabled: false, curveSegments: 3}); }, [0, -h * (i + 0.3), 0], [-0.07, 0, 0]); };
   const toit2 = (k, m, m2, w, d, y, h, n) => { const L = Math.hypot(d / 2, h), a = Math.atan2(d / 2, h); two(s => { const b = k.b(null, 0, y + h, 0, 0, s < 0 ? PI : 0, 0), c = k.b(b, 0, 0, 0, -a, 0, 0); boite(k, m, w - 0.1, L, 0.12, 0, -L / 2, -0.04, null, c); tuiles(k, c, m, m2, w, L, n || 6); }); k.t(null, m2 || m, [[-w / 2 - 0.05, y + h + 0.04, 0], [0, y + h + 0.06, 0], [w / 2 + 0.05, y + h + 0.04, 0]], 0.13); };

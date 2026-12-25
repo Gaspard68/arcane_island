@@ -83,7 +83,7 @@
     const self = m.pseudo === account && !guestVisit(), own = S.house, H = JSON.parse(JSON.stringify(self ? S.house : m.house || {}));
     H.style = Object.assign({}, H.style || {}); if (!H.style.name) H.style.name = `Maison de ${m.pseudo}`;
     S.house = H;
-    try { origBuildHouse(); if (H.murs && typeof window.__styleHouse === 'function') window.__styleHouse(H); } catch (e) { void e; } finally { S.house = own; }
+    try { origBuildHouse(); if (H.murs && typeof window.__styleHouse === 'function') window.__styleHouse(H); if (window.vitrine220) window.vitrine220(H, tr, self); /* les montures exposées, devant sa maison */ } catch (e) { void e; } finally { S.house = own; }
     const moved = new Set(), kids = worldGroup.children.slice(n0);
     kids.forEach(o => { const [x, z] = tr(o.position.x, o.position.z); o.position.x = x; o.position.z = z; o.rotation.y += a; moved.add(o.position); });
     colliders.slice(c0).forEach(k => { const [x, z] = tr(k.x, k.z); k.x = x; k.z = z; });
