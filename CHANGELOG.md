@@ -1,5 +1,19 @@
 # Historique des versions d'Arcane Island
 
+## [2.263.0](https://github.com/Gaspard68/arcane_island/compare/v2.262.0...v2.263.0) (2026-12-25)
+
+### Nouveautés
+
+* réglages qui suivent le compte sur tous les appareils, cadenas pour protéger une arme et confirmation pour les armes rares, bouton « ◀ Retour » dans les fenêtres, et touches affichées au survol des boutons ([d2dd31d](https://github.com/Gaspard68/arcane_island/commit/d2dd31d893a8b97108a639ae6e36dc346cf3f16a))
+* résumé après chaque boss avec tes records (/resumeboss), soins en vert et mana en bleu, couleur de danger des îles dans le bateau, et compteur des monstres à découvrir sur chaque île ([a61b5e7](https://github.com/Gaspard68/arcane_island/commit/a61b5e7e852f96b1235958fd5c60134f18459af7))
+* voyage rapide sous la grande carte vers les îles et mondes déjà visités, météo des 5 prochains jours (/previsions ou en touchant l'heure), « ! » doré au-dessus des personnages qui ont quelque chose pour toi, et fenêtre Ce que tu débloques ensuite (/adebloquer) ([d67595d](https://github.com/Gaspard68/arcane_island/commit/d67595d8b1e503d2c9521cec87bebb6b60a607a0))
+
+### Technique
+
+* boutons du cadenas et couleurs des îles créés sans HTML (analyse de sécurité) ([d54f5ed](https://github.com/Gaspard68/arcane_island/commit/d54f5ed6f1da7f46cf1973e44e468f4bf1eea606))
+* traduction anglaise de la note de version 2.262 ([4974099](https://github.com/Gaspard68/arcane_island/commit/49740993af3b1efa2367cac862c68a769cecd97f))
+* traduction d'une ligne de la fenêtre Mes boss ([06e4796](https://github.com/Gaspard68/arcane_island/commit/06e47968b9e6b4ea8bcfe11ce58130a75e51c3e4))
+
 ## [2.262.0](https://github.com/Gaspard68/arcane_island/compare/v2.261.0...v2.262.0) (2026-12-24)
 
 ### Nouveautés
