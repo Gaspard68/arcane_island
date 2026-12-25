@@ -28,7 +28,7 @@
   function dropIt(it) { const i = interactables.indexOf(it); if (i >= 0) interactables.splice(i, 1); }
   /* un personnage qu’on peut retirer ensuite (comme makeNPC, mais on garde les poignées) */
   function npc(x, z, colors, name, action, label) {
-    const h = makeHumanoid(colors); h.g.position.set(x, 0, z); h.g.lookAt(0, 0, 0); worldGroup.add(h.g);
+    const y = hAt(x, z), h = makeHumanoid(colors); h.g.position.set(x, y, z); h.g.lookAt(0, y, 0); worldGroup.add(h.g); /* sur une butte, il a les pieds sur l’herbe */
     animated.push(t => { h.head.rotation.y = Math.sin(t * 0.8 + x) * 0.3; h.armL.rotation.z = Math.sin(t * 2 + z) * 0.1; });
     const col = {x, z, r: 0.6}; colliders.push(col);
     const L = addLabel(h.g, 3.4, name, 'npc'); h.g.userData.npcName = String(name).replace(/<[^>]*>/g, '');
