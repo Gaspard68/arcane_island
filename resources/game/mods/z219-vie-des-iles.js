@@ -26,10 +26,12 @@
   const libre = (q, x, z) => !colliders.some(c => c !== q.col && Math.hypot(c.x - x, c.z - z) < (c.r || 0.5) + 0.75) && !interactables.some(i => i !== q.it && i.pos && Math.hypot(i.pos.x - x, i.pos.z - z) < 1.6) && Math.abs(solY(x, z) - solY(q.x, q.z)) < 0.7 && !inSea(x, z);
   function tenir(q, n) { if (q.tenuN === n) return; q.tenuN = n; if (q.tenu && q.tenu.parent) q.tenu.parent.remove(q.tenu); q.tenu = null; if (!n || !q.h.hand) return; const o = objet(n, TENU[n]); if (n === 'lanterne') { o.rotation.x = 1.25; const s = glowSprite(0xffc870, 1.1); s.position.y = -0.19; o.add(s); } q.h.hand.add(o); q.tenu = o; }
   const bulle = (q, t) => { if (!q.zz && t) { q.zz = addLabel(q.g, 3.0, t, 'npc'); } else if (q.zz && !t) { const l = q.zz; q.zz = null; l.el.remove(); const i = labels.indexOf(l); if (i >= 0) labels.splice(i, 1); } };
+  /* lookAt donne parfois un angle écrit « à l'envers » (π, y, π) : on garde seulement la direction, sinon l'habitant se retrouve la tête sous terre */
+  function droit(g) { if (!g.rotation.x && !g.rotation.z) return; const d = new V(0, 0, 1).applyQuaternion(g.quaternion); g.rotation.set(0, Math.atan2(d.x, d.z), 0); }
   function vivre(q, dt) {
     const h = q.h, g = q.g; if (g.userData.walk || g.userData.fixe217) return; const d = loin(g.position.x, g.position.z); q.dist = d; if (d > 48) return;
     const m = W.interior ? 'travail' : moment(), pres = d < 4.6 && !player.soar, t = time + q.ph, et = pres ? 'accueil' : m; q.t -= dt;
-    if (et !== q.etat) { q.etat = et; q.cible = null; q.t = rnd(1.5, 5); h.legL.rotation.x = h.legR.rotation.x = 0; limbJoints(h, 0, 0, 0); if (h.elbowR) h.elbowR.rotation.x = 0; h.armL.rotation.set(0, 0, 0); h.armR.rotation.set(0, 0, 0); h.head.rotation.x = 0; h.torso.rotation.x = 0; g.rotation.x = 0; q.salut = pres ? 1.4 : 0; bulle(q, et === 'nuit' ? '💤' : null); tenir(q, et === 'accueil' || et === 'nuit' ? null : et === 'soir' ? 'lanterne' : et === 'repas' ? 'pomme' : metier(q.nom)); }
+    if (et !== q.etat) { q.etat = et; q.cible = null; q.t = rnd(1.5, 5); h.legL.rotation.x = h.legR.rotation.x = 0; limbJoints(h, 0, 0, 0); if (h.elbowR) h.elbowR.rotation.x = 0; h.armL.rotation.set(0, 0, 0); h.armR.rotation.set(0, 0, 0); h.head.rotation.x = 0; h.torso.rotation.x = 0; droit(g); q.salut = pres ? 1.4 : 0; bulle(q, et === 'nuit' ? '💤' : null); tenir(q, et === 'accueil' || et === 'nuit' ? null : et === 'soir' ? 'lanterne' : et === 'repas' ? 'pomme' : metier(q.nom)); }
     let y = solY(g.position.x, g.position.z), marche = false, ang = null;
     if (et === 'accueil') { ang = Math.atan2(player.pos.x - g.position.x, player.pos.z - g.position.z); if (q.salut > 0) { q.salut -= dt; h.armR.rotation.x = -2.7; h.armR.rotation.z = 0.25 + Math.sin(t * 11) * 0.3; if (q.salut <= 0) { h.armR.rotation.x = 0; h.armR.rotation.z = 0; } } }
     else if (et === 'nuit') { NX.sit(h); y -= 0.62; h.head.rotation.x = 0.42 + Math.sin(t * 1.1) * 0.06; h.torso.rotation.x = 0.08 + Math.sin(t * 1.1) * 0.02; }
@@ -44,7 +46,7 @@
         else { h.armR.rotation.x = -0.55 + Math.sin(t * 2.6) * 0.12; h.armR.rotation.z = Math.sin(t * 2.6) * 0.22; } }
       else h.armR.rotation.x = s * 0.4;
     }
-    g.position.y += (y - g.position.y) * Math.min(1, dt * 6); if (ang != null) { const c = g.rotation.y, da = Math.atan2(Math.sin(ang - c), Math.cos(ang - c)); g.rotation.set(0, c + da * Math.min(1, dt * 7), 0); }
+    droit(g); g.position.y += (y - g.position.y) * Math.min(1, dt * 6); if (ang != null) { const c = g.rotation.y, da = Math.atan2(Math.sin(ang - c), Math.cos(ang - c)); g.rotation.set(0, c + da * Math.min(1, dt * 7), 0); }
   }
 
   /* ================= 18. empreintes dans la neige et le sable ================= */
