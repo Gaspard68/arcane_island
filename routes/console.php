@@ -2,6 +2,7 @@
 
 use App\Support\GameEvents;
 use App\Support\PlayerStats;
+use App\Support\WeekReport;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -38,3 +39,7 @@ Schedule::call(fn () => GameEvents::cleanup())->name('menage')->everyFiveMinutes
 
 // 2.192 : record de joueurs connectés en même temps (bouton « Stats » des admins)
 Schedule::call(fn () => PlayerStats::sample())->name('joueurs-connectes')->everyMinute()->withoutOverlapping(2);
+
+// liste 7 : le temps passé sur chaque île, et le bilan de la semaine pour les rois (dimanche à 20 h)
+Schedule::call(fn () => WeekReport::sampleIslands())->name('temps-par-ile')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => WeekReport::write())->name('bilan-de-la-semaine')->weeklyOn(0, '20:00')->timezone('Europe/Paris')->withoutOverlapping(10);

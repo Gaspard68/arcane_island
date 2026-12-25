@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AdminLog;
 use App\Support\Realtime;
 use App\Support\ServerSettings;
+use App\Support\WeekReport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ class ServerController extends Controller
             'closed' => (object) $s['closed'],
             'bonus' => (object) $s['bonus'],
             'rules' => (object) $s['rules'],
+            'models' => (bool) ($s['models']['on'] ?? false), // les nouveaux modèles 3D sont montrés à tous (sinon : aux rois seulement)
             'gone' => array_column($s['gone'], 'id'),
             'islands' => DB::table('admin_islands')->selectRaw('COUNT(*) as n, SUM(public) as p, MAX(updated_at) as t')->get()->map(fn ($i) => $i->n.'-'.$i->p.'-'.$i->t)->first(),
             'things' => $last->n.'-'.$last->id, // change quand une chose est posée ou enlevée
@@ -110,6 +112,24 @@ class ServerController extends Controller
         }
 
         return $this->change($me, 'rules', $all, $d['world']);
+    }
+
+    /** Liste 7 : montrer les nouveaux modèles 3D à tous les joueurs, ou seulement aux rois. */
+    public function models(Request $request): JsonResponse
+    {
+        $me = self::king($request);
+        $d = $request->validate(['on' => ['required', 'boolean']]);
+
+        return $this->change($me, 'models', $d['on'] ? ['on' => true, 'by' => $me->pseudo] : []);
+    }
+
+    /** Liste 7 : les bilans du dimanche, et la semaine en cours. */
+    public function reports(Request $request): JsonResponse
+    {
+        self::king($request);
+        $m = WeekReport::monday();
+
+        return response()->json(['now' => ['week' => $m->toDateString()] + WeekReport::numbers($m), 'reports' => WeekReport::last()]);
     }
 
     /* ------------------------------------------------------------ choses posées dans les mondes */
@@ -318,6 +338,14 @@ class ServerController extends Controller
     {
         $me = $request->user();
         abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+
+        return $me;
+    }
+
+    public static function king(Request $request): User
+    {
+        $me = $request->user();
+        abort_unless($me->isOwner(), 403, 'Réservé aux rois.');
 
         return $me;
     }

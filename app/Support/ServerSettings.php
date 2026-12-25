@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /** Réglages du serveur changés par les admins pendant le jeu : maintenance, tchat au ralenti, îles fermées, bonus, règles des îles. */
 class ServerSettings
 {
-    public const KEYS = ['maintenance', 'slow', 'closed', 'bonus', 'rules', 'gone'];
+    public const KEYS = ['maintenance', 'slow', 'closed', 'bonus', 'rules', 'gone', 'models'];
 
     /** @return array<string, mixed> */
     public static function get(string $key): array
