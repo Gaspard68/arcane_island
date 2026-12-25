@@ -3,8 +3,8 @@
   'use strict';
   const K = window.K2, K3 = window.K3D, {two, PI, shade, mix, fige} = K3, H2 = PI / 2, V = THREE.Vector3, OR = 0xffc933;
 
-  /* ---------- une coque qui entoure un membre (r = demi-largeur, a = ouverture vers l'avant en radians) ---------- */
-  const coque = (k, m, w, h, d, p, a, haut, net) => k.op(null, m, sg => { const n = Math.max(14, sg * 2), P = [], IX = [], U = [], ep = 0.03, R = (th, e) => { const c = Math.cos(th), s = Math.sin(th), q = Math.pow(Math.pow(Math.abs(s), 3.2) + Math.pow(Math.abs(c), 3.2), -1 / 3.2); return [s * q * (w + e), c * q * (d + e)]; }, A = (a || 0) / 2, tour = !a;
+  /* ---------- une coque carrée aux coins doux, à la forme des personnages, qui entoure un membre (r = demi-largeur, a = ouverture vers l'avant en radians) ---------- */
+  const coque = (k, m, w, h, d, p, a, haut, net) => k.op(null, m, sg => { const n = Math.max(24, sg * 2 - sg * 2 % 8), P = [], IX = [], U = [], ep = 0.03, R = (th, e) => { const c = Math.cos(th), s = Math.sin(th), q = Math.pow(Math.pow(Math.abs(s), 12) + Math.pow(Math.abs(c), 12), -1 / 12); return [s * q * (w + e), c * q * (d + e)]; }, A = (a || 0) / 2, tour = !a;
     for (let i = 0; i <= n; i++) { const th = A + (PI * 2 - A * 2) * i / n, o = R(th, 0), q = R(th, -ep), f = haut || 1, o1 = [o[0] * f, o[1] * f], q1 = [q[0] * f, q[1] * f]; [[o, -h / 2], [o1, h / 2], [q1, h / 2], [q, -h / 2], [o, -h / 2]].forEach(([x, y], j) => { P.push(x[0], y, x[1]); U.push(i / n * 4, j); }); }
     const nb = 5; for (let i = 0; i < n; i++) for (let j = 0; j < nb - 1; j++) { const x = i * nb + j, y = x + nb; IX.push(x, y, x + 1, y, y + 1, x + 1); } if (!tour) { IX.push(0, 1, 2, 0, 2, 3); const z = n * nb; IX.push(z, z + 2, z + 1, z, z + 3, z + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(IX); const e = g.toNonIndexed(); e.computeVertexNormals(); return e; }, p, null, net);
@@ -22,19 +22,19 @@
   }
   const PIECE = {
     casque: (k, M, x) => {
-      const o = x ? k.m('metal', OR) : M.b; k.s(null, M.m, [0.475, 0.36, 0.475], [0, 0.24, 0], {e: 0.72, q: 1.3, f: (X, Y, Z) => [X, Math.max(-0.02, Y), Z]}); coque(k, M.m, 0.47, 0.6, 0.47, [0, -0.03, 0], 2.1); coque(k, o, 0.49, 0.08, 0.49, [0, 0.23, 0], 0);
+      const o = x ? k.m('metal', OR) : M.b; k.s(null, M.m, [0.475, 0.36, 0.475], [0, 0.24, 0], {e: 0.3, q: 1.3, f: (X, Y, Z) => [X, Math.max(-0.02, Y), Z]}); coque(k, M.m, 0.47, 0.6, 0.47, [0, -0.03, 0], 2.1); coque(k, o, 0.49, 0.08, 0.49, [0, 0.23, 0], 0);
       k.x(null, M.b, [[-0.05, 0.2], [0.05, 0.2], [0.045, -0.1], [0, -0.16], [-0.045, -0.1]], 0.05, [0, 0.0, 0.47], null, {bv: 0.012}); two(s => { k.s(null, M.b, [0.05, 0.1, 0.1], [s * 0.48, 0.02, 0.02]); k.s(null, o, [0.035, 0.045, 0.045], [s * 0.52, 0.02, 0.02]); });
       [0.62, 1.4, 2.3, 3.14, -2.3, -1.4, -0.62].forEach((a, i) => M.orne([Math.sin(a) * 0.5, 0.33, Math.cos(a) * 0.5], i));
       if (x) { const cr = k.m('cloth', 0xe0304a); for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.36; k.s(null, cr, [0.05, 0.15, 0.09], [0, 0.26 + Math.cos(a) * 0.4, -Math.sin(a) * 0.42 - 0.02], {r: [-a, 0, 0]}); } k.d(null, k.m('crystal', 0xff3b5c), [0.05, 0.065, 0.03], [0, 0.28, 0.5]); }
     },
     plastron: (k, M, x) => {
-      const o = x ? k.m('metal', OR) : M.b; coque(k, M.m, 0.49, 0.6, 0.34, [0, 0.14, 0], 0, 0.98); coque(k, M.m, 0.46, 0.22, 0.315, [0, -0.25, 0], 0, 1.02); two(s => k.s(null, M.m, [0.225, 0.175, 0.1], [s * 0.21, 0.21, 0.3], {e: 0.85})); [0, -0.14].forEach((y, i) => two(s => k.s(null, M.m, [0.17, 0.065, 0.06], [s * 0.16, -0.02 + y, 0.315 - i * 0.01], {e: 0.7})));
+      const o = x ? k.m('metal', OR) : M.b; coque(k, M.m, 0.49, 0.6, 0.34, [0, 0.14, 0], 0, 0.98); coque(k, M.m, 0.485, 0.22, 0.33, [0, -0.25, 0], 0, 1.0); two(s => k.s(null, M.m, [0.225, 0.175, 0.1], [s * 0.21, 0.21, 0.3], {e: 0.85})); [0, -0.14].forEach((y, i) => two(s => k.s(null, M.m, [0.17, 0.065, 0.06], [s * 0.16, -0.02 + y, 0.315 - i * 0.01], {e: 0.7})));
       coque(k, o, 0.5, 0.07, 0.355, [0, -0.18, 0], 0); k.o(null, o, 0.27, 0.045, [0, 0.45, 0], [H2, 0, 0]); k.x(null, o, [[-0.09, 0.05], [0.09, 0.05], [0.07, -0.06], [0, -0.11], [-0.07, -0.06]], 0.04, [0, -0.17, 0.35], null, {bv: 0.012});
       two(s => { [[0.24, 0], [0.2, -0.08], [0.15, -0.15]].forEach(([r, y], i) => k.s(null, i % 2 ? M.b : M.m, [r, 0.115, r * 1.35], [s * (0.55 + i * 0.03), 0.44 + y, 0], {e: 0.85, f: (X, Y, Z) => [X, Math.max(-0.05, Y), Z]})); k.t(null, o, [[s * 0.38, 0.42, 0.24], [s * 0.72, 0.36, 0.22], [s * 0.76, 0.34, 0], [s * 0.72, 0.36, -0.22], [s * 0.38, 0.42, -0.24]], 0.025); M.orne([s * 0.58, 0.56, 0.1], 0); M.orne([s * 0.62, 0.55, -0.12], 1); M.orne([s * 0.4, 0.02, 0.36], 2); M.orne([s * 0.4, 0.33, 0.34], 3); M.orne([s * 0.3, 0.3, -0.36], 4); });
       if (x) { k.x(null, k.m('metal', OR), Array.from({length: 10}, (_, i) => { const a = i / 10 * PI * 2, q = i % 2 ? 0.06 : 0.135; return [Math.sin(a) * q, Math.cos(a) * q]; }), 0.03, [0, 0.24, 0.41], null, {bv: 0.008}); k.d(null, k.m('crystal', 0x3b8cff), [0.045, 0.045, 0.03], [0, 0.24, 0.44]); }
     },
     jambieres: (k, M, x) => { const o = x ? k.m('metal', OR) : M.b; coque(k, M.m, 0.215, 0.4, 0.215, [0, -0.2, 0], 0, 1.05); coque(k, o, 0.23, 0.05, 0.23, [0, -0.03, 0], 0); k.s(null, M.b, [0.13, 0.12, 0.09], [0, -0.39, 0.2], {e: 0.8}); k.s(null, o, [0.06, 0.06, 0.05], [0, -0.39, 0.27]); [-0.12, -0.24].forEach((y, i) => { k.t(null, M.b, [[-0.19, y, 0.2], [0, y - 0.05, 0.235], [0.19, y, 0.2]], 0.018); M.orne([0, y + 0.03, 0.23], i); }); },
-    bottes: (k, M, x) => { const o = x ? k.m('metal', OR) : M.b; coque(k, M.m, 0.21, 0.24, 0.215, [0, -0.56, 0], 0, 1.08); k.s(null, M.m, [0.215, 0.125, 0.31], [0, -0.68, 0.09], {e: 0.65, f: (X, Y, Z) => [X, Math.max(-0.07, Y), Z]}); [0.18, 0.27, 0.35].forEach((z, i) => k.t(null, M.b, [[-0.19 + i * 0.02, -0.7, z], [0, -0.575 - i * 0.022, z + 0.01], [0.19 - i * 0.02, -0.7, z]], 0.018)); coque(k, o, 0.235, 0.05, 0.24, [0, -0.45, 0], 0); M.orne([0, -0.52, 0.23], 0); two(s => M.orne([s * 0.21, -0.55, 0.05], 1)); if (x) two(s => k.x(null, k.m('feather', 0xffffff), [[0, 0], [0.2, 0.05, 0.12, -0.03], [0.26, 0.18, 0.26, 0.1], [0.1, 0.13], [0, 0.1]], 0.02, [s * 0.225, -0.56, -0.04], [0, H2 + s * 0.25, 0], {bv: 0.005})); }
+    bottes: (k, M, x) => { const o = x ? k.m('metal', OR) : M.b; coque(k, M.m, 0.21, 0.24, 0.215, [0, -0.56, 0], 0, 1.08); k.s(null, M.m, [0.215, 0.125, 0.31], [0, -0.68, 0.09], {e: 0.4, f: (X, Y, Z) => [X, Math.max(-0.07, Y), Z]}); [0.18, 0.27, 0.35].forEach((z, i) => k.t(null, M.b, [[-0.19 + i * 0.02, -0.7, z], [0, -0.575 - i * 0.022, z + 0.01], [0.19 - i * 0.02, -0.7, z]], 0.018)); coque(k, o, 0.235, 0.05, 0.24, [0, -0.45, 0], 0); M.orne([0, -0.52, 0.23], 0); two(s => M.orne([s * 0.21, -0.55, 0.05], 1)); if (x) two(s => k.x(null, k.m('feather', 0xffffff), [[0, 0], [0.2, 0.05, 0.12, -0.03], [0.26, 0.18, 0.26, 0.1], [0.1, 0.13], [0, 0.1]], 0.02, [s * 0.225, -0.56, -0.04], [0, H2 + s * 0.25, 0], {bv: 0.005})); }
   };
   const piece = (slot, a) => fige(`armure_${slot}_${a.m}_${a.x ? 1 : 0}`, {color: 0xffffff}, k => PIECE[slot](k, matiere(k, a.m), !!a.x), {seg: 0.75});
   K3.pieceArmure = piece;
@@ -43,7 +43,7 @@
     try {
       armorAcc.forEach(m => m.parent && m.parent.remove(m)); armorAcc = [];
       const met = (par, slot) => { const g = piece(slot, ar[slot]); g.traverse(m => { if (m.isMesh && !m.userData.trait) { m.userData.armorPiece = 1; } }); par.add(g); armorAcc.push(g); };
-      if (ar.casque) met(P.head, 'casque'); if (ar.plastron) met(P.torso, 'plastron'); [P.legL, P.legR].forEach(l => { if (ar.jambieres) met(l, 'jambieres'); if (ar.bottes) met(l.userData.low || l, 'bottes'); });
+      if (ar.casque) met(P.head, 'casque'); if (ar.plastron) met(P.torso, 'plastron'); [P.legL, P.legR].forEach(l => { if (ar.jambieres) met(l, 'jambieres'); if (ar.bottes) { const bas = l.userData.low || l; met(bas, 'bottes'); /* la botte suit le mollet, mais ses mesures partent de la hanche */ let y = 0; for (let o = bas; o && o !== l; o = o.parent) y += o.position.y; armorAcc[armorAcc.length - 1].position.y = -y; } });
       armorShown = sig;
     } catch (e) { console.warn('armure', e); armorShown = null; plat(sig); }
   };

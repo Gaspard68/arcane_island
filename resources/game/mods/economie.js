@@ -423,13 +423,17 @@
   CMDS['/teinturestout'] = () => { if (!admin()) return; const T = tn(); Object.keys(DYES).forEach(k => T.owned[k] = 1); persist(); openPanel('teintures'); log('Admin : toutes les teintures.', '#c9bfff'); };
   const ORIG = new WeakMap(), DYED = new WeakSet(), tmpC = new THREE.Color(), dyeC = new THREE.Color();
   const DS = {wm: null, wc: null, arr: null, an: 0, ac: null, rainbow: []};
-  const meshesOf = root => { const out = []; if (root) root.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.color) out.push(o); }); return out; };
+  const meshesOf = root => { const out = []; if (root) root.traverse(o => { if (o.isMesh && !o.userData.trait && o.material && !Array.isArray(o.material) && o.material.color) out.push(o); }); return out; }; /* le trait noir du contour ne se teint pas */
+  /* toutes les formes de l'armure portée : chaque pièce en relief est un groupe de plusieurs formes */
+  const formesArmure = () => (typeof armorAcc !== 'undefined' ? armorAcc : []).flatMap(meshesOf);
   function undye(list) { list.forEach(o => { if (!DYED.has(o)) return; const om = ORIG.get(o); if (om) { if (o.material !== om && o.material.dispose) o.material.dispose(); o.material = om; } DYED.delete(o); }); }
+  /* la lueur des cristaux prend aussi la couleur, sinon un cristal bleu teint en vert reste bleu */
+  const teindre = (m, om) => { m.color.copy(om.color).lerp(dyeC, 0.8); if (om.emissive && om.emissive.getHex()) { const f = Math.max(om.emissive.r, om.emissive.g, om.emissive.b); m.emissive.copy(dyeC).multiplyScalar(f).lerp(om.emissive, 0.2); } };
   function dye(list, k) {
     const out = [];
     list.forEach(o => {
       if (!DYED.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); DYED.add(o); }
-      const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); o.material.color.copy(om.color).lerp(dyeC, 0.8); }
+      const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); teindre(o.material, om); }
       out.push(o);
     });
     return out;
@@ -440,8 +444,8 @@
     let ch = false;
     if (weaponMesh !== DS.wm || wc !== DS.wc) { const L = meshesOf(weaponMesh); undye(L); if (wc) dye(L, wc); DS.wm = weaponMesh; DS.wc = wc; ch = true; }
     const arr = typeof armorAcc !== 'undefined' ? armorAcc : [];
-    if (arr !== DS.arr || arr.length !== DS.an || ac !== DS.ac) { undye(arr); if (ac) dye(arr, ac); DS.arr = arr; DS.an = arr.length; DS.ac = ac; ch = true; }
-    if (ch) DS.rainbow = (wc === 'arc' ? meshesOf(weaponMesh) : []).concat(ac === 'arc' ? arr : []);
+    if (arr !== DS.arr || arr.length !== DS.an || ac !== DS.ac) { const L = arr.flatMap(meshesOf); undye(L); if (ac) dye(L, ac); DS.arr = arr; DS.an = arr.length; DS.ac = ac; ch = true; }
+    if (ch) DS.rainbow = (wc === 'arc' ? meshesOf(weaponMesh) : []).concat(ac === 'arc' ? formesArmure() : []);
     if (DS.rainbow.length) { const h = (performance.now() / 4000) % 1; DS.rainbow.forEach((o, i) => { if (DYED.has(o)) { tmpC.setHSL((h + i * 0.03) % 1, 0.85, 0.55); o.material.color.copy(tmpC); } }); }
   });
   /* 2.238 : les autres joueurs voient aussi tes teintures (arme et armure, même l'arc-en-ciel) */
@@ -455,13 +459,13 @@
   if (typeof mpMakeHero === 'function') {
     const mk0 = mpMakeHero;
     mpMakeHero = function (...a) {
-      const arr = typeof armorAcc !== 'undefined' ? armorAcc : []; undye(arr); DS.arr = null;
+      undye(formesArmure()); DS.arr = null;
       return mk0.apply(this, a);
     };
   }
   const RDY = new WeakMap(), RBOW = new Set();
-  const remoteDye = (list, k) => { list.forEach(o => { if (!ORIG.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); } const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); o.material.color.copy(om.color).lerp(dyeC, 0.8); } }); };
-  const remoteUndye = list => { list.forEach(o => { const om = ORIG.get(o); if (om && o.material !== om) o.material.color.copy(om.color); }); };
+  const remoteDye = (list, k) => { list.forEach(o => { if (!ORIG.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); } const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); teindre(o.material, om); } }); };
+  const remoteUndye = list => { list.forEach(o => { const om = ORIG.get(o); if (om && o.material !== om) { o.material.color.copy(om.color); if (om.emissive) o.material.emissive.copy(om.emissive); } }); };
   HOOK.remote.push((R, p) => {
     if (!R || !R.h) return;
     const dw = dyeOk(p.dw), da = dyeOk(p.da), sig = dw + '|' + da + '|' + (R.wm ? R.wm.uuid : '') + '|' + R.h.g.uuid, old = RDY.get(R);
