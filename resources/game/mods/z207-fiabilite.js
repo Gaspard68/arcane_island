@@ -61,10 +61,10 @@
   };
   window.srvExplain207 = status => (BY_STATUS[status] ? BY_STATUS[status]() : '');
 
-  /* ================= 36. sauvegarde affichée ================= */
+  /* ================= 36. sauvegarde affichée (z-index 4 : sous l’interface, sinon le nuage passe devant les menus ouverts) ================= */
   const cl = document.createElement('button');
   cl.id = 'save207'; cl.type = 'button';
-  cl.style.cssText = 'position:fixed;z-index:19;display:none;width:28px;height:22px;padding:0;border:2px solid #1d2340;border-radius:11px;background:#fff;font-size:13px;line-height:18px;cursor:pointer;box-shadow:0 2px 0 #1d2340';
+  cl.style.cssText = 'position:fixed;z-index:4;display:none;width:28px;height:22px;padding:0;border:2px solid #1d2340;border-radius:11px;background:#fff;font-size:13px;line-height:18px;cursor:pointer;box-shadow:0 2px 0 #1d2340';
   const badge = document.createElement('span');
   badge.style.cssText = 'position:absolute;right:-2px;bottom:-3px;font-size:10px;font-weight:900;line-height:12px;min-width:12px;height:12px;border-radius:7px;color:#fff;text-align:center';
   cl.textContent = '☁️'; cl.appendChild(badge); document.body.appendChild(cl);
@@ -91,8 +91,8 @@
     const r = c.getBoundingClientRect(), dr = dot && dot.style.display !== 'none' ? dot.getBoundingClientRect() : null;
     const right = dr && dr.width ? dr.left - 4 : r.left - 4;
     let x = right - 28, y = r.top + r.height / 2 - 11;
-    const wb = document.getElementById('confortWheel'), wr = wb && wb.style.display !== 'none' ? wb.getBoundingClientRect() : null;
-    if (wr && wr.width && x < wr.right && x + 28 > wr.left && y < wr.bottom && y + 22 > wr.top) { x = (dr && dr.width ? dr.left : r.left) - 6; y = r.bottom + 5; } /* téléphone : le bouton 😀 est là, le nuage passe sous le point */
+    const hit = id => { const b = document.getElementById(id), q = b && b.style.display !== 'none' ? b.getBoundingClientRect() : null; return !!(q && q.width && x < q.right && x + 28 > q.left && y < q.bottom && y + 22 > q.top); };
+    if (hit('confortWheel') || hit('bChat')) { x = (dr && dr.width ? dr.left : r.left) - 6; y = r.bottom + 5; } /* téléphone : le bouton 😀 (ou, écran debout, celui du tchat) est là, le nuage passe sous le point */
     cl.style.display = 'block'; cl.style.left = Math.round(x) + 'px'; cl.style.top = Math.round(y) + 'px';
     const s = saveState();
     cl.style.opacity = s === 'wait' ? '0.65' : '1';
