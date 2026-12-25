@@ -44,8 +44,9 @@
     if (panelOpen) closePanel();
     const w = document.createElement('div'); wheelEl = w;
     w.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.35)';
-    const R0 = Math.min(150, Math.min(innerWidth, innerHeight) * 0.36);
-    let h = `<div style="position:relative;width:${R0 * 2 + 90}px;height:${R0 * 2 + 90}px">`;
+    const couche = innerHeight <= 500 && innerWidth > innerHeight; /* 2.271 : téléphone couché : la roue tient en hauteur et les messages rapides passent à côté */
+    const R0 = couche ? Math.min(150, (innerHeight - 98) / 2) : Math.min(150, Math.min(innerWidth, innerHeight) * 0.36);
+    let h = `<div style="position:relative;flex:none;width:${R0 * 2 + 90}px;height:${R0 * 2 + 90}px">`;
     h += `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:${R0 * 2 + 70}px;height:${R0 * 2 + 70}px;border-radius:50%;background:rgba(255,255,255,.75);border:3px solid #1d2340"></div>`;
     h += `<button class="btn alt" data-em="stop" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:70px">✋ Stop</button>`;
     WHEEL.forEach(([k, ic, nm], i) => {
@@ -53,7 +54,7 @@
       h += `<button class="btn" data-em="${k}" title="${nm}" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${x.toFixed(0)}px),calc(-50% + ${y.toFixed(0)}px));width:66px;height:66px;border-radius:50%;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span style="font-size:24px">${ic}</span><span style="font-size:10px">${nm}</span></button>`;
     });
     h += '</div>';
-    if (typeof window.qm41Html === 'function') { w.style.flexDirection = 'column'; h += window.qm41Html(); } /* 2.209 : messages rapides sous la roue */
+    if (typeof window.qm41Html === 'function') { if (couche) { w.style.gap = '10px'; h += `<div style="flex:0 1 auto;min-width:0">${window.qm41Html()}</div>`; } else { w.style.flexDirection = 'column'; w.style.overflow = 'auto'; w.style.justifyContent = 'safe center'; h += window.qm41Html(); } } /* 2.209 : messages rapides sous la roue */
     w.innerHTML = h;
     w.addEventListener('click', e => {
       const q = e.target.closest && e.target.closest('[data-qm]'); if (q) { wheelClose(); window.qm41Say(+q.dataset.qm); return; }

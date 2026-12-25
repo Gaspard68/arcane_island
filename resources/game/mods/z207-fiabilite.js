@@ -91,8 +91,12 @@
     const r = c.getBoundingClientRect(), dr = dot && dot.style.display !== 'none' ? dot.getBoundingClientRect() : null;
     const right = dr && dr.width ? dr.left - 4 : r.left - 4;
     let x = right - 28, y = r.top + r.height / 2 - 11;
-    const hit = id => { const b = document.getElementById(id), q = b && b.style.display !== 'none' ? b.getBoundingClientRect() : null; return !!(q && q.width && x < q.right && x + 28 > q.left && y < q.bottom && y + 22 > q.top); };
-    if (hit('confortWheel') || hit('bChat')) { x = (dr && dr.width ? dr.left : r.left) - 6; y = r.bottom + 5; } /* téléphone : le bouton 😀 (ou, écran debout, celui du tchat) est là, le nuage passe sous le point */
+    /* téléphone : si un bouton est déjà là (😀, tchat, 🎯, 💥…), le nuage passe sous le point, puis à gauche, puis sous l’heure ; 2.271 : aucun bouton n’est caché, même sur un iPhone SE */
+    const busy = ['stats', 'bMenu', 'mini', 'confortWheel', 'bChat', 'net196'].map(id => document.getElementById(id)).concat([...document.querySelectorAll('#mbtns button')]).map(b => (b && b.style.display !== 'none' ? b.getBoundingClientRect() : null)).filter(q => q && q.width);
+    const free = ([a, b]) => a >= 0 && !busy.some(q => a < q.right && a + 28 > q.left && b < q.bottom && b + 22 > q.top);
+    const under = r.bottom + 5, spots = [[x, y], [(dr && dr.width ? dr.left : r.left) - 6, under], [x - 34, y], [x - 68, y]];
+    for (const h of [under, under + 26, y]) for (let g = r.right - 32; g > r.left - 120; g -= 8) spots.push([g, h]); /* sinon : la première petite place libre sous l’heure */
+    [x, y] = spots.find(free) || spots[1];
     cl.style.display = 'block'; cl.style.left = Math.round(x) + 'px'; cl.style.top = Math.round(y) + 'px';
     const s = saveState();
     cl.style.opacity = s === 'wait' ? '0.65' : '1';
