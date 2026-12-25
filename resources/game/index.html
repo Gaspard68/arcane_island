@@ -4606,18 +4606,43 @@ const WX_NOISE = (() => { const c = document.createElement('canvas'); c.width = 
   const im = x.getImageData(0, 0, 256, 256), D = im.data, N = 65536, idx = new Uint32Array(N); for (let i = 0; i < N; i++) idx[i] = i; idx.sort((a, b) => D[a * 4] - D[b * 4] || a - b);
   for (let k = 0; k < N; k++) { const v = Math.floor(k / N * 255), o = idx[k] * 4; D[o] = D[o + 1] = D[o + 2] = v; D[o + 3] = 255; } x.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 7); return t; })();
+/* pas de neige sur l'eau : les mares et bassins posés sur le sol sont signalés avec wxEau(mesh) au moment où on les crée,
+   et la couche de neige est percée à leur place (une ellipse par mare). Les mondes dont tout le sol est de l'eau ont « surEau: true » dans WORLDS. */
+const WX_EAUX = [], WX_EAU_MAX = 24;
+function wxEau(m) { WX_EAUX.push({m, t: performance.now()}); return m; }
+function wxEauMasque(L) {
+  const now = performance.now(); if (now - L.eauT < 1000) return; L.eauT = now; // une mare peut être posée ou déplacée pendant la partie
+  const px = player.pos.x, pz = player.pos.z, list = [];
+  for (let i = WX_EAUX.length - 1; i >= 0; i--) {
+    const {m, t} = WX_EAUX[i]; let o = m; while (o.parent) o = o.parent;
+    if (o !== scene) { if (now - t > 10000) WX_EAUX.splice(i, 1); continue; } // monde quitté, ou mare enlevée
+    m.updateWorldMatrix(true, false); if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox, e = m.matrixWorld.elements, c = b.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+    // les deux demi-axes à plat : un disque est debout dans sa géométrie (x, y), un cylindre est déjà couché (x, z)
+    const ax = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].map((s, k) => [e[k * 4] * s / 2, e[k * 4 + 2] * s / 2]).sort((p, q) => Math.hypot(...q) - Math.hypot(...p));
+    list.push({d: Math.hypot(c.x - px, c.z - pz), c, a: ax[0], b: ax[1]});
+  }
+  list.sort((p, q) => p.d - q.d); const n = L.eauN.value = Math.min(WX_EAU_MAX, list.length);
+  for (let i = 0; i < n; i++) { const {c, a, b} = list[i], la = Math.max(1e-6, a[0] * a[0] + a[1] * a[1]) * 1.1, lb = Math.max(1e-6, b[0] * b[0] + b[1] * b[1]) * 1.1; L.eauC.value[i].set(c.x, c.z); L.eauA.value[i].set(a[0] / la, a[1] / la, b[0] / lb, b[1] / lb); }
+}
 function wxMakeLayer(env) {
   let geo; if (RELIEF) { geo = RELIEF.geometry.clone(); geo.deleteAttribute('color'); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.05); }
   else { geo = new THREE.RingGeometry(0.01, R, 160, 14).rotateX(-Math.PI / 2); shapeGeo(geo); geo.translate(0, 0.04, 0); }
   const col = env === 'eau' ? 0xc9b48a : env === 'espace' ? 0xa89cc8 : 0xf4f8ff, u = {value: 0};
+  const eauN = {value: 0}, eauC = {value: Array.from({length: WX_EAU_MAX}, () => new THREE.Vector2())}, eauA = {value: Array.from({length: WX_EAU_MAX}, () => new THREE.Vector4())};
   const mat = new THREE.MeshLambertMaterial({color: col, alphaMap: WX_NOISE, transparent: true, opacity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
-  mat.onBeforeCompile = sh => { sh.uniforms.uCov = u; sh.fragmentShader = 'uniform float uCov;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', 'float wxA = texture2D( alphaMap, vUv ).g; if ( wxA + uCov < 1.0 ) discard;'); };
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uCov = u; sh.uniforms.uEauN = eauN; sh.uniforms.uEauC = eauC; sh.uniforms.uEauA = eauA;
+    sh.vertexShader = 'varying vec2 vEau;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEau = (modelMatrix * vec4(position, 1.0)).xz;');
+    sh.fragmentShader = `uniform float uCov; uniform int uEauN; uniform vec2 uEauC[${WX_EAU_MAX}]; uniform vec4 uEauA[${WX_EAU_MAX}]; varying vec2 vEau;\n` + sh.fragmentShader.replace('#include <alphamap_fragment>', `float wxA = texture2D( alphaMap, vUv ).g; if ( wxA + uCov < 1.0 ) discard;
+for (int i = 0; i < ${WX_EAU_MAX}; i++) { if (i >= uEauN) break; vec2 q = vEau - uEauC[i]; q = vec2(dot(q, uEauA[i].xy), dot(q, uEauA[i].zw)); if (dot(q, q) < 1.0) discard; }`);
+  };
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.noRelief = true; m.visible = false; worldGroup.add(m);
   // la couche recouvre aussi la plage, jusqu'au bord de l'eau
   const bg = new THREE.RingGeometry(R - 0.3, R + 4.9, SHAPE ? 240 : 96, 8).rotateX(-Math.PI / 2), bp = bg.attributes.position;
   for (let i = 0; i < bp.count; i++) { const d = Math.hypot(bp.getX(i), bp.getZ(i)); bp.setY(i, d < R ? 0.05 : d < R + 0.3 ? 0.05 - (d - R) / 0.3 * 0.15 : d <= R + 4 ? -0.1 : -0.1 - (d - R - 4)); }
   shapeGeo(bg); const m2 = new THREE.Mesh(bg, mat); m2.receiveShadow = true; m2.userData.noRelief = true; m2.visible = false; worldGroup.add(m2);
-  WX.layer = {m, m2, u, env};
+  WX.layer = {m, m2, u, env, eauN, eauC, eauA, eauT: -1e9};
 }
 // feuilles mortes au sol en automne : deux couches de taches (orange et brun) qui s'étendent petit à petit
 /* 2.178 : de vraies feuilles mortes (érable, chêne, feuilles ovales) au lieu de taches : chaque feuille a sa valeur dans la texture,
@@ -4733,7 +4758,7 @@ function wxMeteor(impact, r) {
   WX.mets.push({l, g, head, from, to, t: 0, dur: impact ? 1.6 : 0.9 + rnd() * 0.6, impact});
   if (impact) sfx('meteor', 0.3);
 }
-function wxCrater(x, z) { if (W && (W.arena || W.tower)) return; // 2.133 : pas de cratère dans les arènes
+function wxCrater(x, z) { if (W && (W.arena || W.tower || W.surEau)) return; // 2.133 : pas de cratère dans les arènes, ni sur l'eau
   const y = hAt(x, z), g = new THREE.Group(); g.position.set(x, y + 0.05, z); g.userData.noRelief = true;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.9, 14).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x3a3440, polygonOffset: true, polygonOffsetFactor: -3})); g.add(ring);
   const core = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xff7a2a, transparent: true, opacity: 0.95})); core.position.y = 0.01; g.add(core);
@@ -5204,7 +5229,7 @@ function wxTick(dt) {
   if ((tp.snow || 0) > 0.05 && c.snow > 0.05) A.snow = Math.min(1, A.snow + dts * c.snow / 90);
   else if (A.snow > 0 && !(c.hail > 0.1)) { const m = Math.min(A.snow, rdt / 60); /* pas de fonte pendant la grêle */ A.snow -= m; if (env === 'air') A.wet = Math.min(1, A.wet + m * 0.6); }
   grow('wet', c.rain); grow('silt', c.silt); grow('dust', c.dust);
-  if (W && (W.arena || W.tower)) { A.snow = A.wet = A.silt = A.dust = A.leaves = A.sandL = 0; } // 2.133 : rien ne change le sol des arènes (ni neige, ni sable, ni feuilles, ni flaques)
+  if (W && (W.arena || W.tower || W.surEau)) { A.snow = A.wet = A.silt = A.dust = A.leaves = A.sandL = 0; } // 2.133 : rien ne change le sol des arènes (ni neige, ni sable, ni feuilles, ni flaques) ; pareil quand le sol est de l'eau (montgolfière)
   if (!c.met && WX.craters.length && Math.random() < dts / 25) { const o = WX.craters.shift(); if (o.g.parent) o.g.parent.remove(o.g); }
   if (env) {
     // feuilles mortes : elles tombent et s'entassent en automne, puis disparaissent en 20 secondes dès que l'automne est fini
@@ -5217,7 +5242,7 @@ function wxTick(dt) {
       if (WX.sandLay) WX.sandLay.forEach((L3, i) => { const cv = Math.min(0.92 - i * 0.12, A.sandL * (1.1 - i * 0.2)); L3.u.value = cv; L3.m.visible = cv > 0.002; }); }
     const lay = env === 'eau' ? A.silt : env === 'espace' ? A.dust : A.snow;
     if (lay > 0.002 && (!WX.layer || !WX.layer.m.parent)) wxMakeLayer(env);
-    if (WX.layer) { const L2 = WX.layer, y = lay * (env === 'air' ? 0.32 : 0.12); L2.u.value = Math.min(1, lay * 1.15); L2.m.visible = L2.m2.visible = lay > 0.002; L2.m.material.opacity = 0.35 + 0.65 * Math.min(1, lay * 1.2); L2.m.position.y = L2.m2.position.y = y; } // la neige s'ajoute par-dessus le sol : d'abord une fine pellicule, puis une couche qui s'épaissit
+    if (WX.layer) { const L2 = WX.layer, y = lay * (env === 'air' ? 0.32 : 0.12); L2.u.value = Math.min(1, lay * 1.15); L2.m.visible = L2.m2.visible = lay > 0.002; L2.m.material.opacity = 0.35 + 0.65 * Math.min(1, lay * 1.2); L2.m.position.y = L2.m2.position.y = y; if (env === 'air' && L2.m.visible) wxEauMasque(L2); } // la neige s'ajoute par-dessus le sol : d'abord une fine pellicule, puis une couche qui s'épaissit
     // l'herbe s'enfonce dans la neige
     if (WX.grass === undefined) WX.grass = worldGroup.children.find(o => o.isInstancedMesh && o.geometry && o.geometry.type === 'ConeGeometry') || null;
     if (WX.grass) { if (WX.grass.userData.y0 == null) { WX.grass.userData.y0 = WX.grass.position.y; WX.grass.userData.c0 = WX.grass.material.color.clone(); } WX.grass.position.y = WX.grass.userData.y0 - (env === 'air' ? A.snow * 0.45 : 0);
@@ -7381,7 +7406,7 @@ function buildWorldInner(id) {
   } else if (deco === 'oasis' || deco === 'canyon') {
     const palm = (x, z, sc) => { const g = new THREE.Group(); let px = 0; for (let k = 0; k < 5; k++) { const sg = CYL(0.22 * sc, 0.28 * sc, 0.8 * sc, 0x9b7653, 6); px += 0.08 * sc; sg.position.set(px, (0.4 + k * 0.75) * sc, 0); sg.rotation.z = -0.1; g.add(sg); } for (let k = 0; k < 6; k++) { const lf = B(2.2 * sc, 0.08, 0.5 * sc, k % 2 ? 0x4caf50 : 0x3f9a45); const a = k / 6 * Math.PI * 2; lf.position.set(px + Math.cos(a) * 0.9 * sc, 4 * sc - 0.3, Math.sin(a) * 0.9 * sc); lf.rotation.set(0, -a, -0.35); g.add(lf); } g.position.set(x, 0, z); worldGroup.add(g); harv(g, x, z, 'bois', 0.5); };
     if (deco === 'oasis') {
-      const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 20), M(0x2fb8d0, {basic: true})); pond.rotation.x = -Math.PI / 2; pond.position.set(-18, 0.04, -8); worldGroup.add(pond); colliders.push({x: -18, z: -8, r: 4.6});
+      const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 20), M(0x2fb8d0, {basic: true})); pond.rotation.x = -Math.PI / 2; pond.position.set(-18, 0.04, -8); worldGroup.add(wxEau(pond)); colliders.push({x: -18, z: -8, r: 4.6});
       for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; palm(-18 + Math.cos(a) * 6.5, -8 + Math.sin(a) * 6.5, 0.9 + rand() * 0.4); }
       for (let i = 0; i < 10; i++) { const p = freeSpot(rand, 16, R - 3, avoid); palm(p.x, p.z, 0.8 + rand() * 0.5); }
       for (let i = 0; i < 4; i++) { const p = freeSpot(rand, 17, R - 5, avoid); const tent = mesh(new THREE.ConeGeometry(2, 2.4, 4), [0xc0392b, 0xffc933, 0x2f6fb0, 0xffffff][i]); tent.position.set(p.x, 1.2, p.z); tent.rotation.y = rand(); worldGroup.add(tent); colliders.push({x: p.x, z: p.z, r: 1.6}); }
@@ -7712,7 +7737,7 @@ function decoFamily(T, rand, avoid) {
       addParticles(rand, 300, 0xffffff, 0.25, 'fall');
     } else if (v === 'toundra') {
       for (let i = 0; i < 30; i++) { const p = spot(9, R - 2); ipine(p.x, p.z, 0.8 + rand() * 0.6); }
-      for (let i = 0; i < 6; i++) { const p = spot(10, R - 4); const pond = new THREE.Mesh(new THREE.CircleGeometry(2 + rand() * 2, 14), M(0x9fd8ff, {basic: true})); pond.rotation.x = -Math.PI / 2; add(pond, p.x, 0.04, p.z); }
+      for (let i = 0; i < 6; i++) { const p = spot(10, R - 4); const pond = new THREE.Mesh(new THREE.CircleGeometry(2 + rand() * 2, 14), M(0x9fd8ff, {basic: true})); pond.rotation.x = -Math.PI / 2; add(wxEau(pond), p.x, 0.04, p.z); }
       for (let i = 0; i < 10; i++) { const p = spot(9, R - 2); rock(p.x, p.z, 0.5 + rand() * 0.8, 0xdfe6ff); }
       addParticles(rand, 400, 0xffffff, 0.25, 'fall');
     } else if (v === 'grotte') {
@@ -7974,7 +7999,7 @@ function decoFamily2(T, rand, avoid) {
     const bamboo = (x, z, n) => { for (let k = 0; k < n; k++) { const h2 = 6 + rand() * 6, bx = x + (rand() - 0.5) * 1.6, bz = z + (rand() - 0.5) * 1.6; const st = CYL(0.12, 0.14, h2, k % 2 ? 0x6abf4a : 0x5aa83f, 6); add(st, bx, h2 / 2, bz); if (HQ()) for (let j = 1; j < 4; j++) add(CYL(0.15, 0.15, 0.08, 0x3f7a2f, 6), bx, j * h2 / 4, bz); const lf = B(1.1, 0.04, 0.3, 0x7ad65a); lf.rotation.y = rand() * 6; add(lf, bx, h2 - 0.4, bz); } colliders.push({x, z, r: 1}); };
     const sakuraT = (x, z, s) => { const g = new THREE.Group(); const tr = CYL(0.25 * s, 0.4 * s, 2.2 * s, 0x5a3a2e, 6); tr.position.y = 1.1 * s; g.add(tr); for (let k = 0; k < 4; k++) { const f = mesh(new THREE.IcosahedronGeometry((0.9 + rand() * 0.6) * s, 0), [0xffb3d1, 0xff9ac0, 0xffd0e0, 0xffc0da][k]); f.position.set((rand() - 0.5) * 2 * s, (2.4 + rand() * 0.9) * s, (rand() - 0.5) * 2 * s); g.add(f); } g.position.set(x, 0, z); worldGroup.add(g); colliders.push({x, z, r: 0.5 * s}); };
     const toro = (x, z) => { add(B(0.5, 1.2, 0.5, 0x9a9aa6), x, 0.6, z); add(B(0.9, 0.7, 0.9, 0xb0b0ba), x, 1.55, z); add(B(0.5, 0.4, 0.95, 0xffe27a, {basic: true}), x, 1.55, z); const rf = mesh(new THREE.ConeGeometry(0.85, 0.5, 4), 0x8a8a96); rf.rotation.y = Math.PI / 4; add(rf, x, 2.15, z); colliders.push({x, z, r: 0.6}); };
-    const pond = (x, z, r2) => { const p2 = new THREE.Mesh(new THREE.CircleGeometry(r2, 18), M(0x4aa8c8, {basic: true})); p2.rotation.x = -Math.PI / 2; add(p2, x, 0.04, z); for (let k = 0; k < 3; k++) { const koi = B(0.5, 0.06, 0.18, k % 2 ? 0xff8a3d : 0xffffff, {basic: true}); worldGroup.add(koi); const ph = rand() * 6, rr = r2 * (0.3 + k * 0.2); animated.push(t => { const a = t * 0.5 + ph; koi.position.set(x + Math.cos(a) * rr, 0.08, z + Math.sin(a) * rr); koi.rotation.y = -a; }); } };
+    const pond = (x, z, r2) => { const p2 = new THREE.Mesh(new THREE.CircleGeometry(r2, 18), M(0x4aa8c8, {basic: true})); p2.rotation.x = -Math.PI / 2; add(wxEau(p2), x, 0.04, z); for (let k = 0; k < 3; k++) { const koi = B(0.5, 0.06, 0.18, k % 2 ? 0xff8a3d : 0xffffff, {basic: true}); worldGroup.add(koi); const ph = rand() * 6, rr = r2 * (0.3 + k * 0.2); animated.push(t => { const a = t * 0.5 + ph; koi.position.set(x + Math.cos(a) * rr, 0.08, z + Math.sin(a) * rr); koi.rotation.y = -a; }); } };
     if (v === 'hub') {
       for (let i = 0; i < 2; i++) { const p = spot(21, R - 6); pagoda(p.x, p.z, 4); }
       for (let i = 0; i < 3; i++) { const p = spot(17, R - 3); torii(p.x, p.z, 1); }
@@ -8175,7 +8200,7 @@ function decoFamily2(T, rand, avoid) {
     }
   } else if (T.fam === 'sanct') {
     for (let i = 0; i < 14; i++) { const p = spot(16, R - 2); tree(p.x, p.z, 0.8 + rand() * 0.6, rand() < 0.3 ? 'pine' : 'round', rand); }
-    for (let i = 0; i < 4; i++) { const p = spot(16, R - 5); const pond = new THREE.Mesh(new THREE.CircleGeometry(2.5 + rand() * 2, 16), M(0x5fc8e6, {basic: true})); pond.rotation.x = -Math.PI / 2; add(pond, p.x, 0.04, p.z); }
+    for (let i = 0; i < 4; i++) { const p = spot(16, R - 5); const pond = new THREE.Mesh(new THREE.CircleGeometry(2.5 + rand() * 2, 16), M(0x5fc8e6, {basic: true})); pond.rotation.x = -Math.PI / 2; add(wxEau(pond), p.x, 0.04, p.z); }
     for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < 0.2) continue; const post = B(0.2, 1.2, 0.2, 0xb08a5a); add(post, Math.cos(a) * (R - 1.5), 0.6, Math.sin(a) * (R - 1.5)); const rail = B(0.12, 0.12, 2.8, 0xb08a5a); rail.rotation.y = -a; add(rail, Math.cos(a) * (R - 1.5), 0.9, Math.sin(a) * (R - 1.5)); }
     for (let i = 0; i < 20; i++) { const p = spot(12, R - 2); flower(p.x, p.z, 0.4 + rand() * 0.3, [0xff9ad9, 0xffc933, 0xa99bff, 0xffffff][i % 4]); }
     addParticles(rand, 90, 0xff9ac0, 0.25, 'rise');
@@ -21083,7 +21108,7 @@ function startGame(user, save) {
         [-1, 1].forEach(k => { const po = B(0.22, 1.1, 0.22, 0xffffff); po.position.set(k * 3, 0.55, 0); g.add(po); });
         [0.45, 0.85].forEach(y => { const bar = B(6, 0.14, 0.14, 0xc0392b); bar.position.y = y; g.add(bar); for (let j = -2; j <= 2; j += 2) { const st = B(0.6, 0.15, 0.15, 0xffffff); st.position.set(j, y, 0); g.add(st); } });
       } else if (s.k === 'eau') {
-        const w = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({color: 0x3aa8e6, transparent: true, opacity: 0.8})); w.rotation.x = -Math.PI / 2; w.scale.set(3.6, 5, 1); w.position.y = 0.07; g.add(w);
+        const w = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({color: 0x3aa8e6, transparent: true, opacity: 0.8})); w.rotation.x = -Math.PI / 2; w.scale.set(3.6, 5, 1); w.position.y = 0.07; g.add(wxEau(w));
         animated.push(t => { w.material.opacity = 0.7 + Math.sin(t * 2 + i) * 0.1; });
         for (let j = 0; j < 6; j++) { const r = B(0.5, 0.3, 0.5, 0x8a8478); const a = j / 6 * Math.PI * 2; r.position.set(Math.cos(a) * 3.8, 0.15, Math.sin(a) * 5.1); g.add(r); }
       } else if (s.k === 'rampe') {
@@ -24727,7 +24752,7 @@ function startGame(user, save) {
   /* =========================================================
      3. MONTGOLFIÈRE (vol lent au-dessus de l'archipel)
      ========================================================= */
-  WORLDS.explo3_ciel = {name: __t('Ciel de l’archipel'), uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, sub: __t('En montgolfière au-dessus des îles')};
+  WORLDS.explo3_ciel = {name: __t('Ciel de l’archipel'), uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, surEau: true, sub: __t('En montgolfière au-dessus des îles')};
   THEMES.explo3_ciel = {ground: 0x2f8fd0, sand: 0x3aa0dc, sea: 0x3aa8e6, sky: 0xbfe6ff};
   const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 58, PAD_TOP = 1.1;
   const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false, isles: [], warnT: 0};
@@ -33318,7 +33343,7 @@ function startGame(user, save) {
     add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, H + 0.2), fallM), 0, H / 2, 3.05, g);
     const streaks = [];
     for (let k = 0; k < 10; k++) streaks.push(add(B(0.12, 1.2, 0.05, 0xffffff), -1.4 + k * 0.31, (k * 1.7) % H, 3.12, g));
-    add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.water[1]})), 0, 0.05, 5, g);
+    wxEau(add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.water[1]})), 0, 0.05, 5, g));
     const mist = add(glowSprite(0xffffff, 4), 0, 0.8, 3.6, g);
     /* le trésor au fond de la grotte */
     const ch = new THREE.Group(); ch.position.set(0, 0, -1.6); g.add(ch);
@@ -34802,7 +34827,7 @@ function startGame(user, save) {
     const g = new THREE.Group(), y0 = hAt(p.x, p.z); g.position.set(p.x, y0, p.z); worldGroup.add(g);
     const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
     const bottom = add(CYL(1, 1, 0.04, 0x2a4a3a, 24), 0, 0.03, 0); bottom.scale.set(RX, 1, RZ); bottom.castShadow = false;
-    const water = add(CYL(1, 1, 0.05, 0x3f9fb8, 24, {transparent: true, opacity: 0.72}), 0, 0.16, 0); water.scale.set(RX, 1, RZ); water.castShadow = false;
+    const water = add(CYL(1, 1, 0.05, 0x3f9fb8, 24, {transparent: true, opacity: 0.72}), 0, 0.16, 0); water.scale.set(RX, 1, RZ); water.castShadow = false; wxEau(water);
     for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, s = add(SPH(0.32 + (i % 3) * 0.06, [0x9a9aa6, 0x8a8478, 0xa8a8b2][i % 3]), Math.cos(a) * (RX + 0.2), 0.12, Math.sin(a) * (RZ + 0.2)); s.scale.y = 0.55; }
     [[-1.2, -0.5], [1.3, 0.6], [0.2, -0.9]].forEach(([x, z], i) => { const pad = add(CYL(0.32, 0.32, 0.03, 0x3f9a45, 10), x, 0.2, z); pad.castShadow = false; if (i !== 1) add(SPH(0.09, 0xff9ac0, {basic: true}), x + 0.08, 0.27, z); });
     add(B(0.25, 1.1, 0.25, 0x9a9aa6), RX + 1.1, 0.55, -RZ); add(B(0.55, 0.45, 0.55, 0xb0b0bc), RX + 1.1, 1.25, -RZ); add(B(0.5, 0.3, 0.5, 0xffd27a, {basic: true}), RX + 1.1, 1.25, -RZ + 0.02).scale.set(0.6, 0.8, 1.15);
@@ -54187,7 +54212,7 @@ setInterval(() => {
     const fo = []; for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 5 + i % 5), M(0xffffff, {basic: true, transparent: true, opacity: 0.45, depthWrite: false})); m.rotation.x = -Math.PI / 2; const s = i % 2 ? 1 : -1; m.position.set(s * (32 + (i * 13) % 70), -0.7, (i * 23) % 200 - 100); m.userData.noRelief = true; W0(m); fo.push(m); } const is = []; for (let i = 0; i < 5; i++) { const g = W0(new THREE.Group()); g.userData.noRelief = true; put(g, SPH(9 + i, 0xe8d29a), 0, -4, 0).scale.y = 0.5; put(g, SPH(7 + i, 0x5aa65a), 0, -1, 0).scale.y = 0.6; put(g, cone(2, 6, 0x3f8a4a), 0, 5, 0); g.position.set((i % 2 ? 1 : -1) * (95 + i * 12), 0, i * 70 - 150); is.push(g); } T.fo = fo; T.is = is;
     const w = WORLDS[stop()], th = THEMES[w.theme]; if (th) { const sg = K.canvasMesh(5, 1.6, 400, 128); sg.g.fillStyle = '#8b5a2b'; sg.g.fillRect(0, 0, 400, 128); sg.g.fillStyle = '#fff'; sg.g.textAlign = 'center'; sg.g.font = '700 30px system-ui'; sg.g.fillText(__t('Aujourd’hui près de'), 200, 48); sg.g.font = '700 34px system-ui'; sg.g.fillText(w.name.slice(0, 22), 200, 96); put(worldGroup, sg.mesh, 0, 3, -13); [-2, 2].forEach(x => put(worldGroup, CYL(0.12, 0.12, 3, 0x6b4a2e, 6), x, 1.5, -13.1)); }
     [[-12, -6], [13, -3], [-14, 7], [12, 11], [-5, 15], [6, -16]].forEach(([x, z], i) => { put(worldGroup, CYL(0.35, 0.5, 4, 0x8b6a3a, 7), x, 2, z).rotation.z = i % 2 ? 0.15 : -0.12; for (let k = 0; k < 6; k++) { const l = B(0.5, 0.08, 2.6, 0x4fae4a), a = k / 6 * TAU; l.position.set(x + Math.sin(a) * 1.2, 4 - 0.25, z + Math.cos(a) * 1.2); l.rotation.set(0.35, a, 0, 'YXZ'); W0(l); } colliders.push({x, z, r: 0.6}); });
-    const hs = W0(new THREE.Group()); hs.position.set(9, 0, -9); put(hs, CYL(3, 3.2, 0.5, 0x8a8a96, 20), 0, 0.1, 0); const wa = put(hs, CYL(2.6, 2.6, 0.1, 0x5fd0e8, 20), 0, 0.4, 0); void wa; for (let i = 0; i < 5; i++) { const s = put(hs, SPH(0.4, 0xffffff, {basic: true, transparent: true, opacity: 0.3}), i - 2, 1, (i % 2) - 0.5); animated.push(t => { const u = (t * 0.4 + i * 0.2) % 1; s.position.y = 0.6 + u * 3; s.material.opacity = 0.35 * (1 - u); }); } T.spa = [9, -9]; addLabel(hs, 3, __t('♨️ Source chaude'), 'npc');
+    const hs = W0(new THREE.Group()); hs.position.set(9, 0, -9); put(hs, CYL(3, 3.2, 0.5, 0x8a8a96, 20), 0, 0.1, 0); const wa = put(hs, CYL(2.6, 2.6, 0.1, 0x5fd0e8, 20), 0, 0.4, 0); wxEau(wa); for (let i = 0; i < 5; i++) { const s = put(hs, SPH(0.4, 0xffffff, {basic: true, transparent: true, opacity: 0.3}), i - 2, 1, (i % 2) - 0.5); animated.push(t => { const u = (t * 0.4 + i * 0.2) % 1; s.position.y = 0.6 + u * 3; s.material.opacity = 0.35 * (1 - u); }); } T.spa = [9, -9]; addLabel(hs, 3, __t('♨️ Source chaude'), 'npc');
     makeNPC(-6, -3, {skin: 0xc98a5a, shirt: 0x1f9a8a, pants: 0x3a3a42, hair: 0xe8e8e8}, __t('Capitaine Nacre'), () => openPanel('nx_tortue'), __t('Parler au Capitaine')); const d = TD(); if (d.tr !== K.ymd()) { const c = W0(new THREE.Group()); c.position.set(-9, 0, 12); put(c, B(1.8, 1, 1.2, 0x8b5a2b), 0, 0.5, 0); put(c, B(1.9, 0.4, 1.3, 0xffc933), 0, 1.15, 0); put(c, glowSprite(0xffd27a, 3), 0, 1, 0); interactables.push({pos: new THREE.Vector3(-9, 0, 12), r: 2.4, label: __t('Trésor de la marée'), action: () => { if (d.tr === K.ymd()) return; d.tr = K.ymd(); c.visible = false; const g = 3000 + S.level * 50; S.gold += g; S.ores = S.ores || {}; const o = w.ore && ORES[w.ore] ? w.ore : Object.keys(ORES)[0]; S.ores[o] = (S.ores[o] || 0) + 5; K.save(); sfx('level', 0.1); toast(__tt`🐢 Trésor de la marée : +${fmt(g)} $ et 5 ${ORES[o].name}`, '#ffc933'); }}); } K.exit(0, 17, 0x7ee0ff);
   });
   HOOK.tick.push(dt => { if (worldId !== TT || !T.fo) return; T.fo.forEach(m => { m.position.z += dt * 7; if (m.position.z > 100) m.position.z = -100; }); T.is.forEach(m => { m.position.z += dt * 2.2; if (m.position.z > 180) m.position.z = -190; }); if (Math.hypot(player.pos.x - T.spa[0], player.pos.z - T.spa[1]) < 2.8 && S.hp > 0 && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.08 * dt); } });
@@ -55863,7 +55888,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     mur: [__t('🧱 Mur'), (g, c) => { const col = paint(c, 0xb5563c); put(g, B(3, 1.8, 0.5, col), 0, 0.9, 0); put(g, B(3.1, 0.2, 0.62, 0x8a8f9f), 0, 1.85, 0); return 1; }],
     plateforme: [__t('🟫 Plateforme (on monte dessus)'), (g, c) => { put(g, CYL(1.7, 1.7, 0.4, paint(c, 0xb07a3e), 16), 0, 1.4, 0); put(g, CYL(0.3, 0.4, 1.3, 0x6b4a2e, 8), 0, 0.6, 0); return {r: 1.6, top: 1.6}; }],
     dalle: [__t('⬜ Dalle de chemin'), (g, c) => { put(g, CYL(1.3, 1.35, 0.1, paint(c, 0xc9ccd6), 8), 0, 0.06, 0); return 0; }],
-    mare: [__t('💧 Mare'), (g, c) => { put(g, CYL(2.6, 2.6, 0.06, paint(c, 0x4fb8e6), 22, {transparent: true, opacity: 0.85}), 0, 0.06, 0); for (let i = 0; i < 12; i++) put(g, mesh(new THREE.DodecahedronGeometry(0.32, 0), 0x9aa0ad), Math.cos(i * 0.52) * 2.6, 0.1, Math.sin(i * 0.52) * 2.6); return 0; }],
+    mare: [__t('💧 Mare'), (g, c) => { wxEau(put(g, CYL(2.6, 2.6, 0.06, paint(c, 0x4fb8e6), 22, {transparent: true, opacity: 0.85}), 0, 0.06, 0)); for (let i = 0; i < 12; i++) put(g, mesh(new THREE.DodecahedronGeometry(0.32, 0), 0x9aa0ad), Math.cos(i * 0.52) * 2.6, 0.1, Math.sin(i * 0.52) * 2.6); return 0; }],
     pont: [__t('🌉 Pont'), (g, c) => { const col = paint(c, 0xa8703a); for (let i = 0; i < 9; i++) put(g, B(2.4, 0.14, 0.75, col), 0, 0.3 + Math.sin(i / 8 * Math.PI) * 0.5, -3.2 + i * 0.8); [-1.15, 1.15].forEach(x => { for (let i = 0; i < 5; i++) put(g, B(0.12, 1, 0.12, 0x6b4a2e), x, 0.8 + Math.sin(i / 4 * Math.PI) * 0.5, -3 + i * 1.5); }); return 0; }],
     puits: [__t('🪣 Puits'), (g, c) => { put(g, CYL(1, 1.1, 0.9, 0x9aa0ad, 14), 0, 0.45, 0); put(g, CYL(0.8, 0.8, 0.05, 0x2f6fb0, 14), 0, 0.88, 0); [-0.9, 0.9].forEach(x => put(g, B(0.14, 2, 0.14, 0x7a4a26), x, 1.8, 0)); const r = put(g, cone(1.6, 0.9, paint(c, 0xb8402a), 4), 0, 3.1, 0); r.rotation.y = Math.PI / 4; return 1.1; }],
     tonneau: [__t('🛢️ Tonneau'), (g, c) => { put(g, CYL(0.5, 0.5, 1.1, paint(c, 0x8b5a2b), 12), 0, 0.55, 0); [0.25, 0.85].forEach(y => put(g, CYL(0.53, 0.53, 0.08, 0x3a3a42, 12), 0, y, 0)); return 0.6; }],

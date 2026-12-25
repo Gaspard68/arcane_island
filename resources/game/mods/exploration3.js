@@ -494,7 +494,7 @@
   /* =========================================================
      3. MONTGOLFIÈRE (vol lent au-dessus de l'archipel)
      ========================================================= */
-  WORLDS.explo3_ciel = {name: 'Ciel de l’archipel', uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, sub: 'En montgolfière au-dessus des îles'};
+  WORLDS.explo3_ciel = {name: 'Ciel de l’archipel', uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, surEau: true, sub: 'En montgolfière au-dessus des îles'};
   THEMES.explo3_ciel = {ground: 0x2f8fd0, sand: 0x3aa0dc, sea: 0x3aa8e6, sky: 0xbfe6ff};
   const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 58, PAD_TOP = 1.1;
   const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false, isles: [], warnT: 0};
