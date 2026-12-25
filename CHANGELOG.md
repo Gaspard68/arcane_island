@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.268.2](https://github.com/Gaspard68/arcane_island/compare/v2.268.1...v2.268.2) (2026-12-25)
+
+### Corrections
+
+* le nuage de sauvegarde et le point de connexion sont cachés pendant les voyages ([763a132](https://github.com/Gaspard68/arcane_island/commit/763a1325e130d92ec68bbb2f3a9db424ae2295bc))
+
 ## [2.268.1](https://github.com/Gaspard68/arcane_island/compare/v2.268.0...v2.268.1) (2026-12-25)
 
 ### Corrections
