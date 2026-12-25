@@ -55,6 +55,10 @@ async function allPanels(who) {
     /* eslint-disable no-undef */
     try { tutoStop(true); } catch (e) { void e; }
     if (S && IS_ADMIN) S.cheats = true;
+    /* Le décor 3D n'est pas dessiné pendant ce test : sans carte graphique, chaque image prend de 0,3 à plus d'une seconde
+       et le test durait de 10 à 45 minutes. Le jeu tourne toujours et les images 3D des fenêtres sont dessinées ;
+       les modèles et le décor ont leur propre test (modeles.mjs). */
+    const dessine = renderer.render; renderer.render = function (sc) { return sc === scene ? undefined : dessine.apply(this, arguments); };
     const out = [], wait = ms => new Promise(ok => setTimeout(ok, ms));
     let last = null; const onErr = e => { last = (e.error && e.error.message) || e.message || String(e.reason || e); };
     addEventListener('error', onErr); addEventListener('unhandledrejection', onErr);
