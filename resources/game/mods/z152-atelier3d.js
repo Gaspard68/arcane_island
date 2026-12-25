@@ -41,6 +41,8 @@
     }
     /* matière : kind = texture du jeu (fur, scales, metal, cloth, skin, rock, feather, bone, crystal, gel, wet, bark, chitin) */
     m(kind, color, extra) { const id = kind + color + (extra ? JSON.stringify(extra) : ''); let s = this.ids.get(id); if (!s) { const mt = smat(kind, this.teinte(color), this.mats, extra); if (kind === 'cloth') mt.bumpScale = 0.018; mt.vertexColors = true; mt.skinning = true; s = {mt, ops: [], col: color, ink: !mt.transparent}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    /* même monstre, autre silhouette (dragon à 2 têtes, sans ailes…) : la forme est gardée à part, et calculée aux couleurs d'origine */
+    variante(id, props) { if (!id) return; this.ck = this.key + '|' + id + '|' + this.seg; this.done = CACHE.get(this.ck); const d = ENEMIES[this.key]; if (!this.done && !this.essai && !this.base && d && this.def.baseDef) { const q = new Kit(this.key, Object.assign({}, d, props)); q.base = true; R[this.key](q, q.def); this.done = CACHE.get(this.ck); } }
     /* argile : des boules et des tubes fondus en une seule peau sans couture, qui se plie en douceur aux articulations (z208) */
     argile(m, o) { return new Argile(this, m, o || {}); }
     /* bébés d'élevage : couleur de l'autre parent ou couleurs choisies, aussi sur les modèles qui ont leurs propres couleurs (voir couleursDe) */
