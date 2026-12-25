@@ -524,6 +524,7 @@
     /* les îles de l'archipel, vues d'en haut */
     const hubIds = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i);
     const trunk = lambert(0x7a5232);
+    W.mapIsles = [{x: 0, z: 0, r: 5, ground: 0xa0773f, sand: 0x7cc45a, name: '🎈 Plateforme'}]; /* dessinées sur la carte (drawMap) */
     hubIds.forEach((id, i) => {
       const w = WORLDS[id], T = THEMES[w.theme] || THEMES.prairie || {ground: 0x7ccf5a, sand: 0xf2dc94};
       const inner = Math.min(9, hubIds.length), ring = i < inner ? 0 : 1, n = ring ? hubIds.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 6 + (i % 2) * 2.5;
@@ -532,6 +533,7 @@
       for (let k = 0; k < 4; k++) { const tx = x + Math.cos(k * 1.7 + i) * r * 0.55, tz = z + Math.sin(k * 1.7 + i) * r * 0.55; add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 5), trunk), tx, 2, tz); add(new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), leaf), tx, 3.6, tz); }
       colliders.push({x, z, r: r + 1, top: ISLE_TOP});
       BAL.isles.push({id, x, z, r: r + 1});
+      W.mapIsles.push({id, x, z, r, ground: T.ground || 0x7ccf5a, sand: T.sand || 0xf2dc94, name: w.name, lock: () => !isleOk(id)});
       addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name) + '<br><span style="font-size:11px">' + (isleOk(id) ? 'Descends dessus pour y aller' : '🔒 niveau ' + (w.req || 1)) + '</span>', 'portal');
     });
     /* nuages qui dérivent */
@@ -599,6 +601,7 @@
       balLandOn(is.id); return;
     }
     BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0;
+    if (mapOpen) { bottomHud('explo3_balHud', null); return; } /* ne cache pas les îles de la grande carte */
     const left = BAL_N - BAL.chests.filter(c => c.g.userData.open).length, keysTxt = IS_TOUCH ? '▲ ▼' : 'Maj / Alt';
     bottomHud('explo3_balHud', `🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · descends sur une île pour y aller`);
   }
