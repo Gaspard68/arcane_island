@@ -1,5 +1,19 @@
 # Historique des versions d'Arcane Island
 
+## [2.267.0](https://github.com/Gaspard68/arcane_island/compare/v2.266.0...v2.267.0) (2026-12-25)
+
+### Nouveautés
+
+* graphismes « Bas » pour les vieux ordinateurs, nuage qui montre si la partie est bien sauvegardée, erreurs du serveur expliquées simplement, et test automatique de toutes les fenêtres ([210d568](https://github.com/Gaspard68/arcane_island/commit/210d568adc4164f3c4602a2fa010c834b2117fb8))
+* pour les rois : joueurs connectés heure par heure sur 7 jours (/joueursparheure), annonce programmée à l’heure choisie, et une partie du pseudo suffit dans les fenêtres des admins ([7975e7b](https://github.com/Gaspard68/arcane_island/commit/7975e7b9a142fb0456f9d0836de7fb4ed1cb8e1a))
+* tutoriel complet, aide, manette et écran à deux à jour pour les nouveautés de la liste 6 ([8b3478b](https://github.com/Gaspard68/arcane_island/commit/8b3478b1a269c249900b3b6b19a2b540dd2d8c79))
+
+### Technique
+
+* message en français pour une date d’annonce trop lointaine ([3e83a55](https://github.com/Gaspard68/arcane_island/commit/3e83a5542c678c42bb2211e41ecc3d224cae1ac7))
+* traduction anglaise de la note de version ([a208ea0](https://github.com/Gaspard68/arcane_island/commit/a208ea088f9fb345fa49401d8878d6cdb15ceef6))
+* traduction anglaise de la note de version ([062a41e](https://github.com/Gaspard68/arcane_island/commit/062a41e30d08b298f14f0037c4fea6175590cbb5))
+
 ## [2.266.0](https://github.com/Gaspard68/arcane_island/compare/v2.265.0...v2.266.0) (2026-12-25)
 
 ### Nouveautés
