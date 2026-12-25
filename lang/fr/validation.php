@@ -4,6 +4,7 @@
 return [
     'accepted' => 'Il faut accepter : :attribute.',
     'after' => ':Attribute : choisis un moment plus tard.',
+    'before' => ':Attribute : choisis un moment plus tôt.',
     'array' => ':Attribute : la liste est mal remplie.',
     'between' => [
         'array' => ':Attribute : il en faut entre :min et :max.',
@@ -70,7 +71,7 @@ return [
     'url' => ':Attribute : ce lien n’est pas valable.',
 
     'attributes' => [
-        'amount' => 'le montant', 'answers' => 'les réponses', 'base' => 'le modèle', 'caption' => 'la légende', 'code' => 'le code', 'color' => 'la couleur',
+        'amount' => 'le montant', 'at' => 'l’heure de l’annonce', 'answers' => 'les réponses', 'base' => 'le modèle', 'caption' => 'la légende', 'code' => 'le code', 'color' => 'la couleur',
         'data' => 'les réglages', 'data.base' => 'le modèle', 'data.dmg' => 'les dégâts', 'data.fns' => 'les fonctions', 'data.gold' => 'l’argent', 'data.hp' => 'la vie',
         'data.item.key' => 'l’objet', 'data.lines' => 'les phrases', 'data.name' => 'le nom', 'data.size' => 'la taille', 'data.speed' => 'la vitesse', 'data.text' => 'le texte',
         'data.type' => 'le décor', 'days' => 'les jours', 'duration_min' => 'la durée', 'email' => 'l’adresse email', 'emoji' => 'l’emoji', 'ends_at' => 'la date de fin',
