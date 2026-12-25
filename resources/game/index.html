@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=6b0f957e3f"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=ce4fe314c8"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -2115,7 +2115,7 @@ async function onlineLogout() {
 const canvas = $('#c');
 const GFX_KEY = 'arcaneIsles.gfx.v1';
 let GFX = (() => { try { return localStorage.getItem(GFX_KEY); } catch (e) { return null; } })() || 'haute'; // 2.132 : graphismes élevés par défaut, aussi sur téléphone
-const HQ = () => GFX !== 'normal', ULTRA = () => GFX === 'ultra';
+const HQ = () => GFX !== 'normal' && GFX !== 'bas', ULTRA = () => GFX === 'ultra'; /* liste 6 : « bas » = encore plus léger que « normaux » (module z207) */
 const PHONE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); // téléphone ou tablette
 const pxMax = () => ULTRA() ? 3.7e6 : HQ() ? 2.4e6 : 2.1e6; // jamais plus de points que ça à calculer : sur un grand écran (2K, 4K), l'image est un peu agrandie au lieu de ramer
 const pxRatio = () => Math.min(window.devicePixelRatio || 1, HQ() ? (PHONE ? 1.6 : 2) : 1.25, Math.sqrt(pxMax() / Math.max(1, innerWidth * innerHeight))); // finesse de l'image : un peu moins de points sur téléphone, invisible à l'œil mais bien plus fluide
@@ -13463,7 +13463,7 @@ function renderPanel() {
       ${ONLINE ? __t('<div class="field"><label for="cvE">Email (facultatif : pour retrouver ton mot de passe)</label><input id="cvE" type="email" maxlength="120" autocomplete="email" data-enter="#cvGo" placeholder="ton@email.fr"></div>') : ''}
       <div id="cvErr" style="color:#c22a3a;font-weight:600;min-height:18px"></div>
       <button class="btn green" id="cvGo" data-act="convert" style="min-height:48px">Créer mon compte avec cette partie</button></div>`;
-    h += __tt`<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres douces dans les coins, rayons du soleil, lampes et cristaux qui éclairent la nuit, ombres 4K, soleil qui tourne, herbe très dense. « Élevés » : lumières qui brillent, eau avec reflets et écume, ombres fines, herbe dense. « Normaux » : arbres, rochers et sol détaillés, le plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', __t('Ultra (réalisme)')], ['haute', __t('Élevés')], ['normal', __t('Normaux')]].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
+    h += __tt`<div class="item"><b>Graphismes</b><small>« Ultra » (réalisme) : ombres douces dans les coins, rayons du soleil, lampes et cristaux qui éclairent la nuit, ombres 4K, soleil qui tourne, herbe très dense. « Élevés » : lumières qui brillent, eau avec reflets et écume, ombres fines, herbe dense. « Normaux » : arbres, rochers et sol détaillés, le plus fluide sur téléphone et petits ordinateurs.</small><div class="row" style="flex-wrap:wrap">${[['ultra', __t('Ultra (réalisme)')], ['haute', __t('Élevés')], ['normal', __t('Normaux')], ['bas', __t('Bas')]].map(([q, l]) => `<button class="btn ${GFX === q ? '' : 'alt'}" data-act="gfx" data-id="${q}" aria-pressed="${GFX === q}">${l}</button>`).join('')}</div></div>`;
     if (!resetAsk) h += __tt`<div class="item" style="background:#fff0f0"><b>Réinitialiser le compte</b><small>Efface toute la progression (niveau, argent, armes, montures, quêtes, mini-jeux) et repart de zéro sur l’île de Havrebrume. ${account ? __t('Le pseudo et le mot de passe sont gardés.') : ''}</small><button class="btn red" data-act="resetask">Réinitialiser le compte</button></div>`;
     else h += __tt`<div class="item" style="background:#ffd6d6;border-width:3px"><b>Tout effacer pour ${nm} ?</b><small>Cette action ne peut pas être annulée.</small><div class="row" style="flex-wrap:wrap"><button class="btn red" data-act="resetyes">Oui, tout effacer</button><button class="btn alt" data-act="resetno">Annuler</button></div></div>`;
     if (online && account && IS_ADMIN && !IS_ROOT) h += __tt`<div class="item" style="background:#fff7d6"><b>${IS_OWNER ? __t('👑 Tu es roi') : __t('🛡️ Tu es admin du jeu')}</b><small>${IS_OWNER ? __t('Gaspard t’a donné tous ses pouvoirs : panneau d’administration complet, tableau des comptes, commandes admin.') : __t('Tu as accès au tableau des comptes et aux commandes admin.')} Tu peux y renoncer à tout moment pour redevenir un joueur normal (seul Gaspard pourra te les redonner).</small><button class="btn red" data-act="abdicate" style="align-self:flex-start">Abandonner mes pouvoirs</button></div>`;
@@ -14195,7 +14195,7 @@ function panelAct(b, paid) {
   else if (a === 'combineall') { let n = 0; S.weapons.forEach(w => n += combineAll(w)); if (!n) toast(__t('Rien à combiner')); }
   else if (a === 'lvlcombo') { const n = +b.dataset.n; lvlCombo = n ? lvlCombo + n : 0; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
   else if (a === 'glvl') { giveLvl = +b.dataset.l; const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; return; }
-  else if (a === 'gfx') { setGfx(id); toast({ultra: __t('Graphismes Ultra (réalisme)'), haute: __t('Graphismes élevés'), normal: __t('Graphismes normaux')}[id]); }
+  else if (a === 'gfx') { setGfx(id); toast({ultra: __t('Graphismes Ultra (réalisme)'), haute: __t('Graphismes élevés'), normal: __t('Graphismes normaux'), bas: __t('Graphismes bas (le plus léger)')}[id]); }
   else if (a === 'opensell') { sellAsk = null; openPanel('sell'); return; }
   else if (a === 'sellask') { sellAsk = id; }
   else if (a === 'sellpot') { if (canSell()) sellPotion(+b.dataset.n); }
@@ -39122,7 +39122,7 @@ function startGame(user, save) {
   }
   /* une seule fois par jour : « nouvelle question du jour » dans le journal */
   function remind() {
-    const d = P.d; if (!d || d.mine != null || P.told === d.day) return;
+    const d = P.d; if (!d || !d.question || d.mine != null || P.told === d.day) return; /* pas de question (pas encore choisie) : rien à annoncer */
     P.told = d.day; log(__tt`🗳️ Sondage du jour : « ${d.question} » — tape /sondage pour voter !`, '#c9bfff');
   }
   const bar = (pct, col, me) => `<div style="height:16px;border-radius:8px;background:#e8e2d2;overflow:hidden;margin:3px 0;border:2px solid ${me ? '#1d2340' : 'transparent'}"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></i></div>`;
@@ -53002,7 +53002,7 @@ setInterval(() => {
   NX.load = async g => { if (!K.online()) return; let r; try { r = await api('GET', '/scores/' + g); } catch (e) { return; } if (r.ok) { NX.boards[g] = r.data; if (panelOpen) renderPanel(); } };
   NX.score = async (g, v) => { const d = K.data('records', {}), low = ['sac', 'bouee', 'ninja'].includes(g); v = Math.max(1, Math.round(v)); if (g !== 'ninja' && (!d[g] || (low ? v < d[g] : v > d[g]))) { d[g] = v; K.save(); } if (!K.online()) return; let r; try { r = await api('POST', '/scores/' + g, {score: v}); } catch (e) { return; } if (r.ok) { NX.boards[g] = r.data; if (r.data.best && r.data.rank) toast(__tt`🏆 Ton record ! Tu es ${r.data.rank === 1 ? 'premier' : r.data.rank + 'e'} du classement`, '#ffc933'); if (panelOpen) renderPanel(); } };
   NX.mine = g => K.data('records', {})[g] || 0;
-  NX.board = (g, show) => { const b = NX.boards[g]; if (!K.online()) return NX.mine(g) ? item(__t('🏆 Ton record'), show(NX.mine(g))) : ''; if (!b) { NX.boards[g] = {top: []}; NX.load(g); return item(__t('🏆 Classement'), __t('Chargement…')); } return item(b.weekly ? __t('🏆 Classement de la semaine') : __t('🏆 Classement'), (b.top.length ? b.top.map((t, i) => `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${t.mine ? `<b>${esc(t.pseudo)}</b>` : esc(t.pseudo)} · ${show(t.score)}`).join('<br>') : __t('Personne encore : sois le premier !')) + (b.mine && b.rank > 10 ? __tt`<br>Toi : ${b.rank}e · ${show(b.mine)}` : '')); };
+  NX.board = (g, show) => { const b = NX.boards[g]; if (b && !Array.isArray(b.top)) b.top = []; /* réponse incomplète du serveur : classement vide plutôt qu’une fenêtre cassée */ if (!K.online()) return NX.mine(g) ? item(__t('🏆 Ton record'), show(NX.mine(g))) : ''; if (!b) { NX.boards[g] = {top: []}; NX.load(g); return item(__t('🏆 Classement'), __t('Chargement…')); } return item(b.weekly ? __t('🏆 Classement de la semaine') : __t('🏆 Classement'), (b.top.length ? b.top.map((t, i) => `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${t.mine ? `<b>${esc(t.pseudo)}</b>` : esc(t.pseudo)} · ${show(t.score)}`).join('<br>') : __t('Personne encore : sois le premier !')) + (b.mine && b.rank > 10 ? __tt`<br>Toi : ${b.rank}e · ${show(b.mine)}` : '')); };
   /* une récompense, au plus max fois par jour */
   NX.pay = (key, max, k) => { if (!K.daily(key, max)) return 0; const g = Math.round((400 + (S.level || 1) * 25) * k); S.gold += g; K.save(); return g; };
 
@@ -55393,7 +55393,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const wear = () => { const i = LD().cape; if (mine && mine.parent) mine.parent.remove(mine); mine = null; mk = i; if (i >= 0 && RANKS[i]) { mine = cape(i); PP.torso.add(mine); } };
   NX.rx.cape = (id, d) => { const r = MP.remotes.get(id); if (!r || !r.h || !r.h.torso || r.cape7 === d.r) return; if (r.capeM) r.capeM.parent.remove(r.capeM); r.cape7 = d.r; r.capeM = RANKS[d.r] ? cape(d.r) : null; if (r.capeM) r.h.torso.add(r.capeM); };
   let sendT = 0; HOOK.tick.push((dt, t) => { void t; if (mk !== LD().cape || (mine && mine.parent !== PP.torso)) wear(); if (mine) mine.rotation.x = 0.13 + Math.min(0.5, player.swim ? 0.1 : (keys['z'] || keys['w'] || joy.active ? 0.28 : 0)) + Math.sin(time * 3) * 0.03; sendT -= dt; if (sendT <= 0) { sendT = 9; if (NX.humans() && (LD().cape >= 0 || L.sent)) { L.sent = LD().cape >= 0; NX.tx('cape', {r: LD().cape}); } } });
-  L.load = async () => { if (!K.online()) return; const d = await K.call('GET', '/ligue'); if (!d) return; const o = LD(), i = rankOf(d.me.points); L.d = d; if (!Array.isArray(o.open)) o.open = [];
+  L.load = async () => { if (!K.online()) return; const d = await K.call('GET', '/ligue'); if (!d || !d.me) return; /* réponse incomplète : on garde l’écran « Chargement… » */ const o = LD(), i = rankOf(d.me.points); L.d = d; if (!Array.isArray(o.open)) o.open = [];
     if (o.season !== d.season) { o.season = d.season; o.seen = 0; } if (i > o.seen && d.me.wins) { if (!o.open.includes(i)) o.open.push(i); if (o.cape >= 0 || o.seen === 0) o.cape = i; o.seen = i; toast(__tt`${RANKS[i][0]} Tu passes au rang ${RANKS[i][1]} ! Ta nouvelle cape est sur ton dos.`, '#ffc933'); sfx('level', 0.3); if (window.nxFete) window.nxFete(); }
     if (d.me.wins && !o.open.length) { o.open.push(0); o.cape = 0; toast(__t('🥉 Première victoire : voici la cape de bronze !'), '#ffc933'); } o.best = Math.max(o.best, i); if (d.last && d.last.wins && o.claim !== d.season) { o.claim = d.season; const k = rankOf(d.last.points), g = [500, 1500, 4000, 8000, 15000, 30000][k]; S.gold += g; toast(__tt`${RANKS[k][0]} Saison finie au rang ${RANKS[k][1]} : +${fmt(g)} $`, '#ffc933'); } K.save(); K.refresh('k2_ligue'); };
   const bar = p => { const i = rankOf(p), a = RANKS[i][2], b = RANKS[i + 1] ? RANKS[i + 1][2] : null; return `<div style="height:14px;border-radius:8px;background:#d9dcea;overflow:hidden;border:2px solid #1d2340"><div style="height:100%;width:${b ? Math.round((p - a) / (b - a) * 100) : 100}%;background:#${RANKS[i][3].toString(16).padStart(6, '0')}"></div></div><small>${b ? __tt`Encore ${b - p} points avant ${RANKS[i + 1][1]}` : __t('Tu es au rang le plus haut !')}</small>`; };
@@ -56075,11 +56075,12 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   /* juste avant de dessiner : le soleil du ciel est du même côté que les ombres (ultra) */
   const up0 = GFXFX.draw; GFXFX.draw = function (sc, cam, d) { if (sc === scene) { if (W && ULTRA() && !W.interior) skyMat.uniforms.sunDir.value.copy(sun.position).sub(sun.target.position).normalize(); snap(); } up0(sc, cam, d); };
   /* ---------- la fenêtre Graphismes (/graphismes), aussi à la manette et dans chaque moitié à 2 joueurs ---------- */
-  const NAMES = {ultra: () => __t('Ultra (réalisme)'), haute: () => __t('Élevés'), normal: () => __t('Normaux')};
+  const NAMES = {ultra: () => __t('Ultra (réalisme)'), haute: () => __t('Élevés'), normal: () => __t('Normaux'), bas: () => __t('Bas')};
   const INFO = {
     ultra: () => __t('Le plus beau : ombres douces dans les coins, rayons du soleil, lampes et cristaux qui éclairent la nuit, herbe très dense. Pour un bon ordinateur.'),
     haute: () => __t('Beau et rapide : lumières qui brillent, eau avec reflets et écume, herbe dense, nuit et couchers de soleil. Sur téléphone, les effets les plus lourds sont enlevés au début, et tu peux les remettre.'),
-    normal: () => __t('Le plus fluide : arbres, rochers et sol détaillés, belles couleurs, sans effets d’image. Pour les téléphones et petits ordinateurs.')
+    normal: () => __t('Fluide : arbres, rochers et sol détaillés, belles couleurs, sans effets d’image. Pour les téléphones et petits ordinateurs.'),
+    bas: () => __t('Le plus léger, pour les vieux ordinateurs et téléphones : pas d’ombres, moins d’herbe, image un peu moins fine et décor lointain caché par la brume. Le jeu reste fluide.')
   };
   const FX = [['eclat', () => __t('✨ Lumières qui brillent'), () => __t('Élevés et Ultra')], ['eau', () => __t('🌊 Eau vivante'), () => __t('Élevés et Ultra')], ['ombres', () => __t('🌑 Ombres douces'), () => __t('Ultra')], ['rayons', () => __t('☀️ Rayons du soleil'), () => __t('Ultra')]];
   PANELS.nx_gfx = {title: () => __t('🎨 Graphismes'), html: () => {
@@ -56092,15 +56093,15 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   }};
   ACTS.nx_gfxq = b => { const q = b.dataset.id; if (!NAMES[q]) return; if (GFX !== q) setGfx(q); toast(`🎨 Graphismes : ${NAMES[q]()}`, '#7ee0a1'); renderPanel(); };
   ACTS.nx_gfxe = b => { const k = b.dataset.id; if (!(k in DEF)) return; E[k] = !E[k]; keep(); if (k === 'eau' && S && HQ()) buildWorld(worldId); renderPanel(); };
-  CMDS['/graphismes'] = rest => { const q = {ultra: 'ultra', eleves: 'haute', eleve: 'haute', haute: 'haute', normaux: 'normal', normal: 'normal'}[norm(rest || '')]; if (q) { setGfx(q); toast(`🎨 Graphismes : ${NAMES[q]()}`, '#7ee0a1'); } else openPanel('nx_gfx'); };
+  CMDS['/graphismes'] = rest => { const q = {ultra: 'ultra', eleves: 'haute', eleve: 'haute', haute: 'haute', normaux: 'normal', normal: 'normal', bas: 'bas', basse: 'bas', leger: 'bas', tresbas: 'bas'}[norm(rest || '').replace(/[^a-z]/g, '')]; if (q) { setGfx(q); toast(`🎨 Graphismes : ${NAMES[q]()}`, '#7ee0a1'); } else openPanel('nx_gfx'); };
   CMDS['/graphisme'] = CMDS['/graphismes'];
   /* un raccourci dans Compte, à côté des trois boutons */
   const rp0 = renderPanel; renderPanel = function () { const r = rp0.apply(this, arguments); if (panelOpen === 'account') { const b = document.querySelector('#panelBody [data-act="gfx"]'), it = b && b.closest('.item'); if (it && !it.querySelector('[data-act="nx_gfxo"]')) it.insertAdjacentHTML('beforeend', row(__t('<button class="btn alt" data-act="nx_gfxo">🎨 Choisir les effets</button>'))); } return r; };
   ACTS.nx_gfxo = () => openPanel('nx_gfx');
-  HELP_EXTRA.push(__t('<div class="item"><b>🎨 Graphismes (/graphismes)</b><small>Trois réglages : <b>Normaux</b> (le plus fluide, pour les téléphones), <b>Élevés</b> (lumières qui brillent, eau avec reflets et écume, nuit) et <b>Ultra</b> (en plus : ombres douces, rayons du soleil, lampes qui éclairent la nuit, herbe très dense). Dans la même fenêtre, tu peux enlever un effet ou laisser le jeu régler tout seul : s’il rame, il s’allège en quelques secondes et s’en souvient. À la manette : choisis l’action « Graphismes » dans /manette. À 2 joueurs, chaque moitié a son réglage.</small></div>'));
-  AIDE_EXTRA.push(__t('🎨 Graphismes (/graphismes) : Normaux, Élevés ou Ultra, et les effets à garder'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🎨 Graphismes (/graphismes)</b><small>Quatre réglages : <b>Bas</b> (le plus léger, pour les vieux ordinateurs : sans ombres, moins d’herbe), <b>Normaux</b> (fluide, pour les téléphones), <b>Élevés</b> (lumières qui brillent, eau avec reflets et écume, nuit) et <b>Ultra</b> (en plus : ombres douces, rayons du soleil, lampes qui éclairent la nuit, herbe très dense). Dans la même fenêtre, tu peux enlever un effet ou laisser le jeu régler tout seul : s’il rame, il s’allège en quelques secondes et s’en souvient. À la manette : choisis l’action « Graphismes » dans /manette. À 2 joueurs, chaque moitié a son réglage.</small></div>'));
+  AIDE_EXTRA.push(__t('🎨 Graphismes (/graphismes) : Bas, Normaux, Élevés ou Ultra, et les effets à garder'));
   ACTIVITIES.push([__t('🎨 Graphismes'), '/graphismes']);
-  ACT_INFO['/graphismes'] = ['jeux', __t('🎨 Graphismes'), __t('Choisis entre Normaux, Élevés et Ultra, enlève les effets que tu ne veux pas, ou laisse le jeu régler tout seul.')];
+  ACT_INFO['/graphismes'] = ['jeux', __t('🎨 Graphismes'), __t('Choisis entre Bas, Normaux, Élevés et Ultra, enlève les effets que tu ne veux pas, ou laisse le jeu régler tout seul.')];
   CMD_EXTRA.push([__t('Graphismes : qualité et effets'), '/graphismes', false]);
   lampSet();
 })();
@@ -58299,6 +58300,127 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const adminHelp = __t('<div class="item"><b>👑 Pour les rois</b><small>📈 /joueursparheure : le graphique des joueurs connectés heure par heure sur 7 jours, avec le record et les heures les plus fréquentées. ⏰ Dans la fenêtre des annonces (/annoncejeu), « Programmer pour plus tard » affiche l’annonce toute seule au jour et à l’heure choisis. 🔎 Dans les fenêtres et commandes des admins, une partie du pseudo suffit : s’il y a plusieurs joueurs, le jeu les cite.</small></div>');
   HELP_EXTRA.push({toString: () => (IS_ADMIN ? adminHelp : '')}); /* seulement dans l’aide des admins */
   CMD_EXTRA.push([__t('Joueurs par heure (rois)'), '/joueursparheure', true], [__t('Annonce programmée'), '/annonceprogrammee', true]);
+})();
+
+</script>
+<script id="mod-z207-fiabilite">
+/* ===== Module 207 : fiabilité (liste 6, étape 8) —
+   🐢 graphismes « Bas » pour les vieux ordinateurs : pas d’ombres, moins d’herbe, image moins fine, décor lointain dans la brume ;
+   💬 erreurs du serveur en clair : un message simple dit ce qui se passe et quoi faire ;
+   ☁️ sauvegarde affichée : un petit nuage à côté de l’heure montre si la partie est bien enregistrée. ===== */
+(() => {
+  'use strict';
+  const low = () => GFX === 'bas';
+
+  /* ================= 33. graphismes « Bas » ================= */
+  const spr0 = renderer.setPixelRatio.bind(renderer);
+  renderer.setPixelRatio = v => spr0(low() ? Math.min(v, 0.8) : v);
+  function lowGrass() { /* l’herbe : un quart des touffes */
+    if (!low() || !worldGroup) return;
+    worldGroup.traverse(o => { if (o.isInstancedMesh && o.userData.herbe) o.count = Math.round(o.userData.herbe * 0.25); });
+  }
+  let farSet = null;
+  function applyLow() {
+    const on = low();
+    if (sun.castShadow === on) sun.castShadow = !on; /* sans ombres : la carte graphique n’a plus à les dessiner */
+    if (typeof playerBlob !== 'undefined' && on) playerBlob.visible = true; /* une petite ombre ronde sous le héros, presque gratuite */
+    const far = on ? 240 : 600;
+    if (farSet !== far) { farSet = far; camera.far = far; camera.updateProjectionMatrix(); }
+    if (on && scene.fog && scene.fog.far > 200) { scene.fog.far = 200; scene.fog.near = Math.min(scene.fog.near, 110); }
+  }
+  const g0 = setGfx;
+  setGfx = function (q) { const r = g0.apply(this, arguments); applyLow(); renderer.setPixelRatio(pxRatio()); resize(); setTimeout(lowGrass, 300); return r; };
+  HOOK.world.push(() => { applyLow(); setTimeout(lowGrass, 300); setTimeout(lowGrass, 2500); });
+  HOOK.start.push(() => { applyLow(); if (low()) { renderer.setPixelRatio(pxRatio()); resize(); } });
+  let gt = 0;
+  HOOK.tick.push(dt => { gt += dt; if (gt < 3) return; gt = 0; if (low()) { applyLow(); lowGrass(); } });
+
+  /* ================= 35. erreurs du serveur en clair ================= */
+  Object.assign(SRV_MSG, {
+    'Server Error': __t('Le serveur a eu un problème. Réessaie dans un instant ; si ça recommence, préviens un admin.'),
+    'Too Many Requests': SRV_MSG['Too Many Attempts.'],
+    'Forbidden': __t('Tu n’as pas le droit de faire ça.'),
+    'Page Expired': __t('La page est trop vieille : recharge-la.'),
+    'Payload Too Large': __t('C’est trop gros à envoyer : essaie avec moins de choses à la fois.'),
+    'The given data was invalid.': __t('Il manque quelque chose ou une case est mal remplie : vérifie et réessaie.'),
+    'Bad Gateway': __t('Le serveur ne répond pas pour le moment. Réessaie dans une minute.'),
+    'Gateway Timeout': __t('Le serveur met trop de temps à répondre. Réessaie dans une minute.'),
+    'Unauthenticated.': __t('Ta connexion a expiré : reconnecte-toi (ta partie est gardée sur cet appareil).')
+  });
+  const BY_STATUS = {
+    401: () => SRV_MSG['Unauthenticated.'], 403: () => SRV_MSG.Forbidden, 404: () => __t('Introuvable : ça n’existe plus.'), 413: () => SRV_MSG['Payload Too Large'],
+    419: () => SRV_MSG['Page Expired'], 422: () => SRV_MSG['The given data was invalid.'], 429: () => SRV_MSG['Too Many Attempts.'],
+    500: () => SRV_MSG['Server Error'], 502: () => SRV_MSG['Bad Gateway'], 503: () => SRV_MSG['Service Unavailable'], 504: () => SRV_MSG['Gateway Timeout']
+  };
+  const api0 = api;
+  api = async function () {
+    const r = await api0.apply(this, arguments);
+    try {
+      if (r && !r.ok && r.status) {
+        const d = r.data && typeof r.data === 'object' ? r.data : (r.data = {});
+        const hasMsg = typeof d.message === 'string' && d.message.trim();
+        if (!hasMsg && !(d.errors && Object.keys(d.errors).length) && BY_STATUS[r.status]) d.message = BY_STATUS[r.status]();
+        else if (!hasMsg && !BY_STATUS[r.status] && r.status >= 500) d.message = SRV_MSG['Server Error'];
+      }
+    } catch (e) { void e; }
+    return r;
+  };
+  window.srvExplain207 = status => (BY_STATUS[status] ? BY_STATUS[status]() : '');
+
+  /* ================= 36. sauvegarde affichée ================= */
+  const cl = document.createElement('button');
+  cl.id = 'save207'; cl.type = 'button';
+  cl.style.cssText = 'position:fixed;z-index:19;display:none;width:28px;height:22px;padding:0;border:2px solid #1d2340;border-radius:11px;background:#fff;font-size:13px;line-height:18px;cursor:pointer;box-shadow:0 2px 0 #1d2340';
+  const badge = document.createElement('span');
+  badge.style.cssText = 'position:absolute;right:-2px;bottom:-3px;font-size:10px;font-weight:900;line-height:12px;min-width:12px;height:12px;border-radius:7px;color:#fff;text-align:center';
+  cl.textContent = '☁️'; cl.appendChild(badge); document.body.appendChild(cl);
+  const ago = s => (s < 60 ? __tt`il y a ${s} s` : __tt`il y a ${Math.round(s / 60)} min`);
+  let dirtySince = 0;
+  function saveState() {
+    if (typeof SYNC === 'undefined') return 'ok';
+    if (SYNC.busy) return 'busy';
+    if (SYNC.error && SYNC.dirty) return 'bad';
+    if (SYNC.dirty) { if (!dirtySince) dirtySince = Date.now(); return Date.now() - dirtySince > 90000 ? 'bad' : 'wait'; }
+    dirtySince = 0; return 'ok';
+  }
+  function saveText(s) {
+    const t = SYNC.lastOk ? ago(Math.max(0, Math.round((Date.now() - SYNC.lastOk) / 1000))) : '';
+    if (s === 'ok') return __t('☁️ Partie bien sauvegardée sur ton compte') + (t ? ' (' + t + ')' : '');
+    if (s === 'busy') return __t('☁️ Sauvegarde en cours…');
+    if (s === 'wait') return __t('☁️ Tes derniers progrès partent dans quelques secondes');
+    return __t('☁️ La sauvegarde n’arrive pas au serveur : ta partie reste gardée sur cet appareil, et elle partira dès que la connexion revient.') + (SYNC.error ? ' (' + srvMsg(String(SYNC.error)) + ')' : '');
+  }
+  function placeCloud() {
+    const show = running && typeof online !== 'undefined' && online && account && !SPEC_ON && !VIEW_ONLY && !(S && S.save207 === 0);
+    const c = document.getElementById('clock'), dot = document.getElementById('net196');
+    if (!show || !c || c.offsetParent === null) { cl.style.display = 'none'; return; }
+    const r = c.getBoundingClientRect(), dr = dot && dot.style.display !== 'none' ? dot.getBoundingClientRect() : null;
+    const right = dr && dr.width ? dr.left - 4 : r.left - 4;
+    let x = right - 28, y = r.top + r.height / 2 - 11;
+    const wb = document.getElementById('confortWheel'), wr = wb && wb.style.display !== 'none' ? wb.getBoundingClientRect() : null;
+    if (wr && wr.width && x < wr.right && x + 28 > wr.left && y < wr.bottom && y + 22 > wr.top) { x = (dr && dr.width ? dr.left : r.left) - 6; y = r.bottom + 5; } /* téléphone : le bouton 😀 est là, le nuage passe sous le point */
+    cl.style.display = 'block'; cl.style.left = Math.round(x) + 'px'; cl.style.top = Math.round(y) + 'px';
+    const s = saveState();
+    cl.style.opacity = s === 'wait' ? '0.65' : '1';
+    badge.textContent = s === 'ok' ? '✓' : s === 'bad' ? '!' : s === 'busy' ? '…' : '';
+    badge.style.background = s === 'ok' ? '#2fb36b' : s === 'bad' ? '#e5484d' : s === 'busy' ? '#4f7cff' : 'transparent';
+    badge.style.display = badge.textContent ? 'block' : 'none';
+    cl.title = saveText(s); cl.setAttribute('aria-label', cl.title);
+    if (s === 'bad' && last207 !== 'bad') toast(__t('☁️ La sauvegarde n’arrive pas au serveur : ta partie est gardée sur cet appareil'), '#ffd84a');
+    if (s === 'ok' && last207 === 'bad') toast(__t('☁️ Partie de nouveau sauvegardée'), '#7ee081');
+    last207 = s;
+  }
+  let last207 = 'ok';
+  setInterval(placeCloud, 1000); addEventListener('resize', placeCloud);
+  cl.addEventListener('click', ev => { ev.stopPropagation(); const s = saveState(); toast(saveText(s), s === 'bad' ? '#ffd84a' : '#7ee081'); if (s !== 'busy' && typeof syncNow === 'function') try { syncNow(); } catch (e) { void e; } });
+  CMDS['/nuage'] = rest => { const a = norm(rest || ''); S.save207 = a === 'non' || a === 'off' ? 0 : a === 'oui' || a === 'on' ? 1 : S.save207 === 0 ? 1 : 0; persist(); placeCloud(); toast(S.save207 === 0 ? __t('☁️ Nuage de sauvegarde caché') : __t('☁️ Nuage de sauvegarde affiché à côté de l’heure'), '#7ee0a1'); };
+  CMDS['/sauvegarde'] = () => { const s = saveState(); toast(saveText(s), s === 'bad' ? '#ffd84a' : '#7ee081'); if (typeof syncNow === 'function') try { syncNow(); } catch (e) { void e; } };
+
+  HELP_EXTRA.push(__t('<div class="item"><b>☁️ Sauvegarde affichée</b><small>Le petit nuage à gauche de l’heure montre ta sauvegarde : ✓ vert = bien enregistrée sur ton compte, … = en cours, ! rouge = elle n’arrive pas au serveur (ta partie reste gardée sur l’appareil et part dès le retour du réseau). Touche-le pour sauvegarder tout de suite. /nuage pour le cacher.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🐢 Graphismes « Bas »</b><small>Pour un vieil ordinateur ou un téléphone qui rame : pas d’ombres, moins d’herbe, image un peu moins fine et décor lointain dans la brume. Dans Compte → Graphismes, ou /graphismes bas.</small></div>'));
+  AIDE_EXTRA.push(__t('☁️ /sauvegarde : savoir si ta partie est bien enregistrée, et l’envoyer tout de suite (/nuage pour cacher le nuage)'));
+  AIDE_EXTRA.push(__t('🐢 /graphismes bas : le réglage le plus léger, pour les vieux ordinateurs'));
+  CMD_EXTRA.push([__t('Ma sauvegarde (/sauvegarde)'), '/sauvegarde', false], ['Graphismes bas (vieux ordinateurs)', '/graphismes bas', false]);
 })();
 
 </script>

@@ -20,7 +20,7 @@
   }
   /* une seule fois par jour : « nouvelle question du jour » dans le journal */
   function remind() {
-    const d = P.d; if (!d || d.mine != null || P.told === d.day) return;
+    const d = P.d; if (!d || !d.question || d.mine != null || P.told === d.day) return; /* pas de question (pas encore choisie) : rien à annoncer */
     P.told = d.day; log(`🗳️ Sondage du jour : « ${d.question} » — tape /sondage pour voter !`, '#c9bfff');
   }
   const bar = (pct, col, me) => `<div style="height:16px;border-radius:8px;background:#e8e2d2;overflow:hidden;margin:3px 0;border:2px solid ${me ? '#1d2340' : 'transparent'}"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></i></div>`;

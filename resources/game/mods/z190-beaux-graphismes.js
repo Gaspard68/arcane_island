@@ -178,11 +178,12 @@
   /* juste avant de dessiner : le soleil du ciel est du même côté que les ombres (ultra) */
   const up0 = GFXFX.draw; GFXFX.draw = function (sc, cam, d) { if (sc === scene) { if (W && ULTRA() && !W.interior) skyMat.uniforms.sunDir.value.copy(sun.position).sub(sun.target.position).normalize(); snap(); } up0(sc, cam, d); };
   /* ---------- la fenêtre Graphismes (/graphismes), aussi à la manette et dans chaque moitié à 2 joueurs ---------- */
-  const NAMES = {ultra: () => 'Ultra (réalisme)', haute: () => 'Élevés', normal: () => 'Normaux'};
+  const NAMES = {ultra: () => 'Ultra (réalisme)', haute: () => 'Élevés', normal: () => 'Normaux', bas: () => 'Bas'};
   const INFO = {
     ultra: () => 'Le plus beau : ombres douces dans les coins, rayons du soleil, lampes et cristaux qui éclairent la nuit, herbe très dense. Pour un bon ordinateur.',
     haute: () => 'Beau et rapide : lumières qui brillent, eau avec reflets et écume, herbe dense, nuit et couchers de soleil. Sur téléphone, les effets les plus lourds sont enlevés au début, et tu peux les remettre.',
-    normal: () => 'Le plus fluide : arbres, rochers et sol détaillés, belles couleurs, sans effets d’image. Pour les téléphones et petits ordinateurs.'
+    normal: () => 'Fluide : arbres, rochers et sol détaillés, belles couleurs, sans effets d’image. Pour les téléphones et petits ordinateurs.',
+    bas: () => 'Le plus léger, pour les vieux ordinateurs et téléphones : pas d’ombres, moins d’herbe, image un peu moins fine et décor lointain caché par la brume. Le jeu reste fluide.'
   };
   const FX = [['eclat', () => '✨ Lumières qui brillent', () => 'Élevés et Ultra'], ['eau', () => '🌊 Eau vivante', () => 'Élevés et Ultra'], ['ombres', () => '🌑 Ombres douces', () => 'Ultra'], ['rayons', () => '☀️ Rayons du soleil', () => 'Ultra']];
   PANELS.nx_gfx = {title: () => '🎨 Graphismes', html: () => {
@@ -195,15 +196,15 @@
   }};
   ACTS.nx_gfxq = b => { const q = b.dataset.id; if (!NAMES[q]) return; if (GFX !== q) setGfx(q); toast(`🎨 Graphismes : ${NAMES[q]()}`, '#7ee0a1'); renderPanel(); };
   ACTS.nx_gfxe = b => { const k = b.dataset.id; if (!(k in DEF)) return; E[k] = !E[k]; keep(); if (k === 'eau' && S && HQ()) buildWorld(worldId); renderPanel(); };
-  CMDS['/graphismes'] = rest => { const q = {ultra: 'ultra', eleves: 'haute', eleve: 'haute', haute: 'haute', normaux: 'normal', normal: 'normal'}[norm(rest || '')]; if (q) { setGfx(q); toast(`🎨 Graphismes : ${NAMES[q]()}`, '#7ee0a1'); } else openPanel('nx_gfx'); };
+  CMDS['/graphismes'] = rest => { const q = {ultra: 'ultra', eleves: 'haute', eleve: 'haute', haute: 'haute', normaux: 'normal', normal: 'normal', bas: 'bas', basse: 'bas', leger: 'bas', tresbas: 'bas'}[norm(rest || '').replace(/[^a-z]/g, '')]; if (q) { setGfx(q); toast(`🎨 Graphismes : ${NAMES[q]()}`, '#7ee0a1'); } else openPanel('nx_gfx'); };
   CMDS['/graphisme'] = CMDS['/graphismes'];
   /* un raccourci dans Compte, à côté des trois boutons */
   const rp0 = renderPanel; renderPanel = function () { const r = rp0.apply(this, arguments); if (panelOpen === 'account') { const b = document.querySelector('#panelBody [data-act="gfx"]'), it = b && b.closest('.item'); if (it && !it.querySelector('[data-act="nx_gfxo"]')) it.insertAdjacentHTML('beforeend', row('<button class="btn alt" data-act="nx_gfxo">🎨 Choisir les effets</button>')); } return r; };
   ACTS.nx_gfxo = () => openPanel('nx_gfx');
-  HELP_EXTRA.push('<div class="item"><b>🎨 Graphismes (/graphismes)</b><small>Trois réglages : <b>Normaux</b> (le plus fluide, pour les téléphones), <b>Élevés</b> (lumières qui brillent, eau avec reflets et écume, nuit) et <b>Ultra</b> (en plus : ombres douces, rayons du soleil, lampes qui éclairent la nuit, herbe très dense). Dans la même fenêtre, tu peux enlever un effet ou laisser le jeu régler tout seul : s’il rame, il s’allège en quelques secondes et s’en souvient. À la manette : choisis l’action « Graphismes » dans /manette. À 2 joueurs, chaque moitié a son réglage.</small></div>');
-  AIDE_EXTRA.push('🎨 Graphismes (/graphismes) : Normaux, Élevés ou Ultra, et les effets à garder');
+  HELP_EXTRA.push('<div class="item"><b>🎨 Graphismes (/graphismes)</b><small>Quatre réglages : <b>Bas</b> (le plus léger, pour les vieux ordinateurs : sans ombres, moins d’herbe), <b>Normaux</b> (fluide, pour les téléphones), <b>Élevés</b> (lumières qui brillent, eau avec reflets et écume, nuit) et <b>Ultra</b> (en plus : ombres douces, rayons du soleil, lampes qui éclairent la nuit, herbe très dense). Dans la même fenêtre, tu peux enlever un effet ou laisser le jeu régler tout seul : s’il rame, il s’allège en quelques secondes et s’en souvient. À la manette : choisis l’action « Graphismes » dans /manette. À 2 joueurs, chaque moitié a son réglage.</small></div>');
+  AIDE_EXTRA.push('🎨 Graphismes (/graphismes) : Bas, Normaux, Élevés ou Ultra, et les effets à garder');
   ACTIVITIES.push(['🎨 Graphismes', '/graphismes']);
-  ACT_INFO['/graphismes'] = ['jeux', '🎨 Graphismes', 'Choisis entre Normaux, Élevés et Ultra, enlève les effets que tu ne veux pas, ou laisse le jeu régler tout seul.'];
+  ACT_INFO['/graphismes'] = ['jeux', '🎨 Graphismes', 'Choisis entre Bas, Normaux, Élevés et Ultra, enlève les effets que tu ne veux pas, ou laisse le jeu régler tout seul.'];
   CMD_EXTRA.push(['Graphismes : qualité et effets', '/graphismes', false]);
   lampSet();
 })();
