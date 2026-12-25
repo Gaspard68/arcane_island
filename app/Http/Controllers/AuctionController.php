@@ -38,7 +38,7 @@ class AuctionController extends Controller
                 $mine = DB::table('auctions')->where('id', $a->id)->whereNull('settled_at')->update(['settled_at' => now()]);
                 $item = ['kind' => $a->kind, 'key' => $a->key, 'qty' => (int) $a->qty, 'label' => $a->label];
                 if ($mine && $a->bidder_id) {
-                    MailController::deliver((int) $a->bidder_id, null, self::SENDER, "Bravo, tu as gagné l'enchère : {$a->label} ×{$a->qty} !", 0, [$item]);
+                    MailController::deliver((int) $a->bidder_id, null, self::SENDER, "Bravo, tu as gagné l'enchère de {$a->seller_pseudo} !", 0, [$item]);
                     MailController::deliver((int) $a->seller_id, null, self::SENDER, "Ta vente de {$a->label} ×{$a->qty} est finie : {$a->bidder_pseudo} l'a achetée.", (int) $a->bid);
                 } elseif ($mine) {
                     MailController::deliver((int) $a->seller_id, null, self::SENDER, "Personne n'a enchéri sur {$a->label} ×{$a->qty} : on te le rend.", 0, [$item]);
@@ -128,7 +128,7 @@ class AuctionController extends Controller
             DB::table('auctions')->where('id', $id)->update(['bid' => $data['amount'], 'bidder_id' => $me->id, 'bidder_pseudo' => $me->pseudo, 'bids' => $a->bids + 1, 'updated_at' => now()]);
             DB::table('auction_bids')->insert(['auction_id' => $id, 'user_id' => $me->id, 'amount' => $data['amount'], 'created_at' => now(), 'updated_at' => now()]);
             if ($a->bidder_id) {
-                MailController::deliver((int) $a->bidder_id, null, self::SENDER, "Quelqu'un a proposé plus que toi pour {$a->label} : on te rend ton argent.", (int) $a->bid);
+                MailController::deliver((int) $a->bidder_id, null, self::SENDER, "Quelqu'un a proposé plus que toi à l'enchère de {$a->seller_pseudo} : on te rend ton argent.", (int) $a->bid);
             }
 
             return [200, $led];

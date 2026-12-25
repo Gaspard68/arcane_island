@@ -251,8 +251,10 @@ class VillagePlusTest extends TestCase
     public function test_erreur_du_serveur_expliquee(): void
     {
         [$a] = $this->player('Alice');
+        [$g] = $this->player('Gaspard');
         Schema::drop('village_passes');
-        $this->as($a)->getJson('/api/village')->assertStatus(500)->assertJsonPath('message', fn ($m) => str_starts_with($m, 'QueryException : '));
+        $this->as($a)->getJson('/api/village')->assertStatus(500)->assertJsonPath('message', 'Le village ne répond pas : réessaie plus tard.');
+        $this->as($g)->getJson('/api/village')->assertStatus(500)->assertJsonPath('message', fn ($m) => str_starts_with($m, 'QueryException : ')); // les admins voient la cause
     }
 
     public function test_choisir_l_emplacement_de_sa_maison(): void

@@ -18,7 +18,7 @@
   const toPw = () => { openPanel('account'); setTimeout(() => { const e = document.getElementById('pwOld'); if (e) { e.scrollIntoView({block: 'center'}); e.focus(); } }, 80); };
   ACTS.dv228pw = toPw;
   window.devBtn228 = () => `<div class="item"><b>${__t('📱 Mes appareils')}</b><small>${__t('Vois où ton compte est ouvert, et déconnecte un appareil perdu ou prêté.')}</small>${K.row(K.btn('cmd', __t('Voir mes appareils'), ' data-cmd="/appareils"'))}</div>`;
-  K.add({cmd: '/appareils', alias: ['/mesappareils'], cat: 'reglages', title: __t('📱 Mes appareils'), desc: __t('vois où ton compte est ouvert et déconnecte un appareil'),
+  K.add({cmd: '/appareils', alias: ['/mesappareils'], cat: 'joueurs', title: __t('📱 Mes appareils'), desc: __t('vois où ton compte est ouvert et déconnecte un appareil'),
     help: __t('la liste des téléphones et ordinateurs où ton compte est ouvert. Tu peux en déconnecter un, ou tous les autres d’un coup.'), run: () => { D.list = null; D.sure = false; openPanel(P); if (K.online()) call('GET', '/account/appareils'); }});
   /* le serveur dit à la connexion si le mot de passe ne serait plus accepté aujourd'hui */
   window.weak228 = () => setTimeout(() => toast(__t('🔑 Ton mot de passe est facile à deviner : change-le (/monmotdepasse)'), '#ffc933'), 9000);

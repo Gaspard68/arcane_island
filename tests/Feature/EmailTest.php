@@ -307,4 +307,9 @@ class EmailTest extends TestCase
         (new GameCode('Alice', '042137', 'reset', 'alice@exemple.fr'))->assertSeeInHtml('Mot de passe oublié ?')->assertDontSeeInHtml('alice@exemple.fr')
             ->assertSeeInText('Changer le mot de passe et jouer');
     }
+
+    public function test_le_nouveau_mot_de_passe_ne_peut_pas_etre_le_pseudo(): void
+    {
+        $this->guest()->postJson('/api/password/reset', ['login' => 'Pirouette', 'code' => '123456', 'password' => 'pirouette'])->assertStatus(422)->assertJsonPath('message', 'Ton mot de passe ne peut pas être ton pseudo.');
+    }
 }

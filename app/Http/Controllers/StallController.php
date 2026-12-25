@@ -87,8 +87,9 @@ class StallController extends Controller
             }
             $led = Wallet::pay($me, (int) $s->price);
             DB::table('stalls')->where('id', $id)->update(['sold_at' => now(), 'buyer_id' => $me->id, 'buyer_pseudo' => $me->pseudo, 'updated_at' => now()]);
+            // le nom écrit par le vendeur ne va jamais dans un courrier du jeu : il pourrait y glisser un faux message
             $item = ['kind' => $s->kind, 'key' => $s->key, 'qty' => (int) $s->qty, 'label' => $s->label];
-            MailController::deliver((int) $me->id, null, self::SENDER, "Tu as acheté {$s->label} ×{$s->qty} au stand de {$s->seller_pseudo} !", 0, [$item]);
+            MailController::deliver((int) $me->id, null, self::SENDER, "Voici ton achat au stand de {$s->seller_pseudo} !", 0, [$item]);
             MailController::deliver((int) $s->seller_id, null, self::SENDER, "{$me->pseudo} a acheté {$s->label} ×{$s->qty} à ton stand !", (int) $s->price);
 
             return [200, null, (int) $s->price, $led];

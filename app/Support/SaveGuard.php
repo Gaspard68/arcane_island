@@ -23,6 +23,8 @@ class SaveGuard
 
     private const QUIET_MINUTES = 30; // pas deux notes du même genre en moins de temps
 
+    private const KEEP_DAYS = 60;
+
     /** @param array<string, mixed> $new */
     public static function look(User $u, ?GameSave $old, array $new): void
     {
@@ -40,6 +42,7 @@ class SaveGuard
             if ($b - $a <= $room || $b - $a - self::given($u, $f) <= $room || self::noted($u, $f)) {
                 continue;
             }
+            DB::table('save_flags')->where('created_at', '<', now()->subDays(self::KEEP_DAYS))->delete();
             DB::table('save_flags')->insert(['user_id' => $u->id, 'field' => $f, 'before' => $a, 'sent' => $b, 'minutes' => $minutes, 'created_at' => now()]);
         }
     }

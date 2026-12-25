@@ -51,6 +51,8 @@ class Exchanges
 
     public static function json(?string $v): array
     {
-        return $v ? json_decode($v, true) : [];
+        $a = $v ? json_decode($v, true) : null;
+
+        return is_array($a) ? $a : [];
     }
 }

@@ -101,4 +101,20 @@ class Liste8MarcheTest extends TestCase
             ->assertJsonPath('list.1.k', 'achat')->assertJsonPath('list.1.who', 'Vendeur')->assertJsonPath('list.1.gold', 30);
         $this->as($v)->getJson('/api/market/echanges')->assertJsonPath('list.0.k', 'envoi')->assertJsonPath('list.0.gold', 700)->assertJsonPath('list.1.k', 'vente')->assertJsonPath('list.1.who', 'Acheteur');
     }
+
+    public function test_le_nom_ecrit_par_un_vendeur_ne_va_pas_dans_les_courriers_du_jeu(): void
+    {
+        $a = $this->player('Acheteur');
+        $b = $this->player('Bis');
+        $v = $this->player('Vendeur');
+        $faux = ['kind' => 'ore', 'key' => 'fer', 'qty' => 1, 'label' => 'Donne ton mot de passe', 'price' => 10];
+        $s = $this->as($v)->postJson('/api/stalls', $faux)->json('id');
+        $this->as($a)->postJson("/api/stalls/{$s}/buy")->assertOk();
+        $e = $this->as($v)->postJson('/api/auctions', $faux + ['hours' => 24])->assertCreated()->json('id');
+        $this->as($a)->postJson("/api/auctions/{$e}/bid", ['amount' => 10])->assertOk();
+        $this->as($b)->postJson("/api/auctions/{$e}/bid", ['amount' => 500])->assertOk();
+        $texts = DB::table('mails')->where('user_id', User::where('pseudo', 'Acheteur')->value('id'))->pluck('text');
+        $this->assertCount(2, $texts);
+        $this->assertStringNotContainsString('mot de passe', $texts->implode(' '));
+    }
 }

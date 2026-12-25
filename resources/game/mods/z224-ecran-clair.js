@@ -28,7 +28,7 @@
   if (x) { x.before(bigB); bigB.addEventListener('click', () => setZoom(MINI_Z.i + 1)); }
   label();
 
-  K2.add({cmd: '/minicarte', alias: ['/zoomcarte'], cat: 'Réglages', title: __t('🔍 Taille de la mini-carte'), desc: __t('toute l’île, normale ou tout près'),
+  K2.add({cmd: '/minicarte', alias: ['/zoomcarte'], cat: 'aventure', title: __t('🔍 Taille de la mini-carte'), desc: __t('toute l’île, normale ou tout près'),
     help: __t('la mini-carte a trois tailles : toute l’île, normale, tout près. Touche la loupe à côté, tourne la molette dessus, ou ouvre la grande carte et touche « Mini-carte »'),
     run: () => setZoom(MINI_Z.i + 1, true)});
 
