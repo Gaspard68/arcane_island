@@ -267,6 +267,16 @@
         '<b>📶 Jouer à plusieurs</b> : le point à gauche de l’heure montre ta connexion (vert, orange, rouge). Dans la liste des joueurs, « ⋯ » ouvre toutes les actions. Un signalement joint les derniers messages du joueur (/messignalements pour voir ce qu’ils deviennent).',
         '<b>📸 Mon album</b> (/monalbum) : le jeu photographie tout seul tes grands moments. <b>⏱️ Course du jour</b> (/coursedujour) : le plus de monstres de ton niveau en 3 minutes, avec un classement de tous les joueurs.'
       ], [['Chercher', '/chercher'], ['Mon suivi', '/monsuivi'], ['Je suis perdu', '/perdu'], ['Course du jour', '/coursedujour'], ['Mon album', '/monalbum']]),
+      C('🛠️', 'Encore plus pratique', [ /* liste 6 */
+        '<b>⚙️ Réglages sur le compte</b> (/reglagescompte) : tes touches, la manette, la taille du texte, le son et la langue te suivent sur tous tes appareils. Le <b>◀ Retour</b> en haut d’une fenêtre ramène à la précédente, et sur ordinateur une bulle montre la touche de chaque bouton.',
+        '<b>🔒 Armes protégées</b> : un cadenas empêche de vendre une arme par erreur, et une arme rare (de quête, forgée, enchantée ou de niveau 50 et plus) demande un deuxième clic avant d’être vendue.',
+        '<b>🏆 Après un boss</b> : un résumé montre la durée, les dégâts et ton meilleur coup, comparés à ta dernière victoire (/resumeboss). Tes soins s’affichent en vert et ta mana en bleu.',
+        '<b>🗺️ Le monde</b> : dans le bateau, chaque île a une couleur de danger (vert, orange, rouge). Sous la grande carte (M), le voyage rapide t’emmène d’un clic dans un lieu déjà visité. Touche l’heure pour la météo des 5 prochains jours. Un « ! » doré montre les personnages qui ont quelque chose pour toi, et /adebloquer ce que ton prochain niveau ouvre.',
+        '<b>📒 Carnet d’argent</b> (/carnetargent) : ce que tu as gagné et dépensé ces 7 derniers jours. <b>📊 Comparer mes montures</b> (/comparermontures) : vitesse, vol, nage et pouvoirs dans un tableau.',
+        '<b>📱 Téléphone et tablette</b> : glisse une fenêtre vers le bas pour la fermer. Tenu debout, l’écran se range tout seul. Le <b>🧃 rappel de pause</b> (coupé de base) se règle dans Compte.',
+        '<b>🤝 Jouer ensemble</b> : 📍 marque un endroit pour ton groupe (/repere), la vie de tes coéquipiers s’affiche pendant les combats, @Pseudo dans le tchat prévient un joueur, les invitations ont Accepter / Refuser, et /bloques liste les joueurs bloqués.',
+        '<b>☁️ Sauvegarde</b> : le petit nuage à gauche de l’heure montre si ta partie est bien enregistrée (✓ vert). Si le jeu rame sur un vieil ordinateur, choisis les graphismes <b>Bas</b> (/graphismes bas).'
+      ], [['Réglages sur le compte', '/reglagescompte'], ['Météo', '/previsions'], ['Carnet d’argent', '/carnetargent'], ['Marquer un endroit', '/repere'], ['Joueurs bloqués', '/bloques']]),
       C('🎄', 'Fêtes, souvenirs et cadeaux', [
         '<b>Calendrier de l’Avent</b> (/avent) : en décembre, une porte par jour avec un cadeau, et la grande surprise le 24. Une porte ratée peut encore s’ouvrir jusqu’au 31 décembre.',
         '<b>Poisson d’avril</b> (/poisson) : le 1er avril, les monstres marchent à l’envers et tu colles des poissons dans le dos des autres. <b>14 juillet</b> (/14juillet) : bal et lampions sur l’Île de départ, et feu d’artifice à 22 h.',

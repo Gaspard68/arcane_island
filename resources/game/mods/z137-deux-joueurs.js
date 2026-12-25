@@ -131,6 +131,7 @@
 
   HELP_EXTRA.push('<div class="item"><b>🎮 Jouer à deux sur un seul écran (/deuxjoueurs)</b><small>L’écran se coupe en deux : chaque joueur a sa moitié, sa caméra et son propre compte. Deux manettes, ou une manette et le clavier, ou le clavier pour les deux (le joueur 2 prend les flèches et le pavé numérique). « Rejoindre l’autre joueur » vous met dans la même session en ligne.</small></div>');
   AIDE_EXTRA.push('🎮 /deuxjoueurs : écran partagé, chaque joueur avec sa moitié et son compte');
+  HELP_EXTRA.push('<div class="item"><b>🎮 À deux : jouer ensemble</b><small>Dans le même monde, l’autre joueur fait partie de ton groupe : sa vie s’affiche à gauche pendant les combats, et vous voyez les repères 📍 de l’autre (/repere). Les invitations s’affichent en haut de chaque moitié. Chaque moitié a ses graphismes (Bas, Normaux, Élevés ou Ultra) et son nuage de sauvegarde ☁️.</small></div>');
   ACT_INFO['/deuxjoueurs'] = ['joueurs', '🎮 Jouer à deux sur cet écran', 'Écran partagé : chaque joueur a sa moitié, sa caméra et son compte.'];
   CMD_EXTRA.push(['Jouer à deux sur le même écran (écran partagé)', '/deuxjoueurs', false]);
   ACTIVITIES.push(['🎮 Jouer à deux sur cet écran', '/deuxjoueurs']);

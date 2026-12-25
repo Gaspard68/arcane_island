@@ -107,8 +107,8 @@
     cur = Q.shift() || null;
     if (!cur) { if (box) box.style.display = 'none'; return; }
     if (!box) {
-      box = el('div', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 190px);z-index:19;width:min(400px,94vw);padding:12px 14px;display:flex;flex-direction:column;gap:6px');
-      box.id = 'inv205'; box.className = 'card'; box.setAttribute('role', 'alertdialog'); document.body.appendChild(box);
+      box = el('div', 'position:fixed;left:50%;transform:translateX(-50%);' + (typeof DUO_SLOT === 'number' && DUO_SLOT ? 'top:64px;' : 'bottom:calc(env(safe-area-inset-bottom, 0px) + 190px);') + 'z-index:19;width:min(400px,94vw);padding:12px 14px;display:flex;flex-direction:column;gap:6px');
+      box.id = 'inv205'; box.className = 'card nxbar'; /* nxbar : à la manette, la croix choisit le bouton et Y appuie */ box.setAttribute('role', 'alertdialog'); document.body.appendChild(box);
     }
     box.textContent = '';
     const top = el('div', 'display:flex;gap:10px;align-items:center');
@@ -181,8 +181,11 @@
   /* ================= groupe ================= */
   const myTag = () => { try { return guildTag(); } catch (e) { return ''; } };
   HOOK.state.push(st => { const g = myTag(); if (g) st.g205 = g; if (PING.mine && Date.now() - PING.mine.at < 60000) st.pg = {k: PING.mine.k, x: PING.mine.x, z: PING.mine.z, t: PING.mine.t}; });
+  /* à 2 joueurs sur le même écran : l’autre moitié fait toujours partie du groupe */
+  const duoMate = () => { try { if (typeof DUO_SLOT !== 'number' || !DUO_SLOT) return ''; const o = window.parent.frames[DUO_SLOT === 1 ? 'arcane-slot2' : 'arcane-slot1']; return o && typeof o.duo137info === 'function' ? norm(o.duo137info().account || '') : ''; } catch (e) { return ''; } };
   function inGroup(p) {
     if (!p || isBlocked(p.pseudo)) return false;
+    { const dm = duoMate(); if (dm && norm(p.pseudo) === dm) return true; }
     if (MP.session && (MP.session.public === false || MP.session.public === 0)) return true;
     const F = MP.friends && MP.friends.friends;
     if (F && F.some(f => +f.id === +p.id || norm(f.pseudo) === norm(p.pseudo))) return true;
@@ -308,7 +311,7 @@
   });
 
   /* ================= aide ================= */
-  HELP_EXTRA.push('<div class="item"><b>🤝 Jouer ensemble</b><small>Ton groupe, ce sont les joueurs de ta session privée, tes amis et ta guilde, dans le même monde. 📍 Marque un endroit pour eux (/repere, ou le bouton 📍 quand ils sont là). ❤️ Leur vie s’affiche à gauche pendant les combats (/viegroupe). 💬 Écris @Pseudo dans le tchat pour prévenir un joueur (Tab complète le pseudo). 📨 Une invitation (base, ami, duel) s’affiche avec Accepter / Refuser et un compte à rebours. 🚫 /bloques : la liste des joueurs bloqués.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🤝 Jouer ensemble</b><small>Ton groupe, ce sont les joueurs de ta session privée, tes amis et ta guilde, dans le même monde (et l’autre joueur, à 2 sur le même écran). 📍 Marque un endroit pour eux (/repere, ou le bouton 📍 quand ils sont là). ❤️ Leur vie s’affiche à gauche pendant les combats (/viegroupe). 💬 Écris @Pseudo dans le tchat pour prévenir un joueur (Tab complète le pseudo). 📨 Une invitation (base, ami, duel) s’affiche avec Accepter / Refuser et un compte à rebours. 🚫 /bloques : la liste des joueurs bloqués.</small></div>');
   AIDE_EXTRA.push('📍 /repere : marquer un endroit pour ton groupe (/repere boss, /repere ici, /repere danger, /repere tresor)');
   AIDE_EXTRA.push('❤️ /viegroupe : la vie de ton groupe à gauche (pendant les combats, toujours ou jamais)');
   AIDE_EXTRA.push('💬 @Pseudo dans le tchat : le joueur entend un son et voit ton message en couleur (/mentions pour couper)');
