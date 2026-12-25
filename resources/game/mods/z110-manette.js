@@ -2,7 +2,7 @@
    2.217 : manette bien meilleure
    - chaque bouton se choisit (/manette → Changer, puis appuie sur le bouton), comme les touches du clavier sur PC ;
      la manette appuie sur la touche du clavier choisie pour l’action (donc les touches au choix du PC marchent aussi) ;
-   - joystick droit : regarder à gauche, à droite, en haut, en bas (vue de derrière et 1re personne ; en vue de dessus il passe en vue de derrière) ;
+   - joystick droit : regarder à gauche, à droite, en haut, en bas (vue de derrière et 1re personne ; vue libre et vue tournante aussi ; en vue de dessus il passe en vue de derrière) ;
    - fenêtre ouverte : joystick gauche (ou droit) pour faire défiler, croix pour aller d’un bouton à l’autre, A pour appuyer, B pour fermer ;
    - vibrations quand on prend un coup, sensibilité et inversion du joystick droit. */
 (() => {
@@ -143,6 +143,7 @@
   function look(rx, ry, dt) {
     if (!running || winOpen() || voyage) return;
     const s = 0.4 + OPT.sens * 0.42, iy = OPT.inv ? -1 : 1;
+    if (orb) { orbLook(-rx * s * dt, ry * iy * s * 0.6 * dt); return; }
     if (!fpv && !tpv) {
       if (Math.abs(rx) > 0.6) { try { tpv = true; tpYaw = player.rot + Math.PI; localStorage.setItem(VIEW_KEY, 'tp'); } catch (e) { void e; } if (!viewHint) { viewHint = true; toast(__t('🎥 Vue de derrière : le joystick droit fait tourner la caméra (croix ↑ pour changer de vue)'), '#c9bfff'); } }
       else if (Math.abs(ry) > DEAD) camZoom = Math.max(0.6, Math.min(1.5, camZoom + ry * dt * 0.8));

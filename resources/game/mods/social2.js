@@ -348,6 +348,7 @@
   const GL = {want: false, pending: null, tri: 'top', page: 1, data: null, loading: false, busy: false, caption: ''};
   const MAX_LEN = 105000; /* le serveur accepte 80 Ko au plus */
   function glCapture() {
+    depPhoto();
     const src = renderer.domElement; if (!src.width || !src.height) return null;
     let w = Math.min(480, src.width);
     for (let tries = 0; tries < 4; tries++) {
