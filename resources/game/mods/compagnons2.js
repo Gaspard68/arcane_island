@@ -247,7 +247,7 @@
         [-1, 1].forEach(k => { const po = B(0.22, 1.1, 0.22, 0xffffff); po.position.set(k * 3, 0.55, 0); g.add(po); });
         [0.45, 0.85].forEach(y => { const bar = B(6, 0.14, 0.14, 0xc0392b); bar.position.y = y; g.add(bar); for (let j = -2; j <= 2; j += 2) { const st = B(0.6, 0.15, 0.15, 0xffffff); st.position.set(j, y, 0); g.add(st); } });
       } else if (s.k === 'eau') {
-        const w = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({color: 0x3aa8e6, transparent: true, opacity: 0.8})); w.rotation.x = -Math.PI / 2; w.scale.set(3.6, 5, 1); w.position.y = 0.07; g.add(w);
+        const w = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({color: 0x3aa8e6, transparent: true, opacity: 0.8})); w.rotation.x = -Math.PI / 2; w.scale.set(3.6, 5, 1); w.position.y = 0.07; g.add(wxEau(w));
         animated.push(t => { w.material.opacity = 0.7 + Math.sin(t * 2 + i) * 0.1; });
         for (let j = 0; j < 6; j++) { const r = B(0.5, 0.3, 0.5, 0x8a8478); const a = j / 6 * Math.PI * 2; r.position.set(Math.cos(a) * 3.8, 0.15, Math.sin(a) * 5.1); g.add(r); }
       } else if (s.k === 'rampe') {
