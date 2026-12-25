@@ -2,7 +2,8 @@
  * La place du village et les maisons.
  * Ouvre le vrai jeu dans Chrome, sur l'île d'un village, et vérifie que :
  * les montures exposées sont devant les maisons (pas au milieu de la place), avec un nom qui n'est pas coupé,
- * la fumée sort des cheminées (pas au-dessus de la fontaine), et les murs des maisons sont fermés et plats.
+ * la fumée sort des cheminées (pas au-dessus de la fontaine), les murs des maisons sont fermés et plats,
+ * et l'île a la taille de ses habitants, sans terrains vides autour.
  * Lancer : node tests/browser/village.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -67,6 +68,19 @@ for (const neufs of [false, true]) {
   verifie(r.vitrines.length === 2 && r.vitrines.every(d => d > 50), `${nom} : les vitrines ne sont pas devant les maisons ${JSON.stringify(r.vitrines)}`);
   verifie(r.fumee === 0, `${nom} : ${r.fumee} nuages de fumée au-dessus de la place`);
   verifie(r.noms.some(n => n.includes('« Foudre »')) && r.noms.every(n => !n.includes('«') || n.includes('»')), `${nom} : nom de monture coupé ${JSON.stringify(r.noms)}`);
+}
+/* la taille de l'île suit les habitants : pas de bande de terrains vides autour, et toutes les maisons sont sur l'île */
+for (const [n, max] of [[1, 62], [6, 65], [7, 81], [30, 87], [50, 105]]) {
+  const r = await page.evaluate(({village, n}) => {
+    const places = [50, 51, 52, 53, 54, 55, ...Array(50).keys()].slice(0, n);
+    vil131.data = {village: {...village, members: places.map((slot, i) => ({pseudo: i ? 'Ami' + i : 'Testeur', slot, house: {}}))}};
+    S.house = {}; buildWorld('base');
+    const loin = t => labels.filter(l => l.el.textContent.includes(t)).map(l => Math.hypot(l.obj.position.x, l.obj.position.z));
+    return {R: WORLDS.base.R, libres: loin('Terrain libre'), pris: loin('Terrain de ')};
+  }, {village: VILLAGE, n});
+  verifie(r.R <= max, `${n} habitants : l'île est trop grande (${r.R} m)`);
+  verifie(r.pris.length === n && r.pris.concat(r.libres).every(d => d < r.R - 5), `${n} habitants : une maison ou un terrain dépasse de l'île ${JSON.stringify(r)}`);
+  verifie(r.libres.filter(d => d > 60).length <= 2, `${n} habitants : ${r.libres.length} terrains vides autour du village`);
 }
 /* une boîte : fermée (chaque arête touche deux triangles) et à la bonne taille */
 const boite = await page.evaluate(() => {
