@@ -66,6 +66,15 @@ async function allPanels(who) {
       try { closePanel(); } catch (e) { void e; }
       if (err || empty) out.push({k, err, empty});
     }
+    /* le bouton « ◀ Retour » : trois fenêtres à la suite, puis deux vrais clics doivent ramener à la première */
+    try {
+      openPanel('quests'); openPanel('bag'); openPanel('account'); await wait(50);
+      for (const attendu of ['bag', 'quests']) {
+        const b = document.getElementById('back200'); if (b) b.click(); await wait(50);
+        if (panelOpen !== attendu) { out.push({k: 'bouton Retour', err: b ? `ouvre « ${panelOpen} » au lieu de « ${attendu} »` : 'absent'}); break; }
+      }
+      closePanel();
+    } catch (e) { out.push({k: 'bouton Retour', err: e.message}); }
     return {n: Object.keys(PANELS).length, out, running: typeof running !== 'undefined' && running};
   }).catch(e => ({n: 0, out: [{k: '(jeu)', err: e.message}], running: false}));
   await page.context().close();
