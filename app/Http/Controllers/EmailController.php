@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\EmailCodes;
+use App\Support\Passwords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -114,12 +115,15 @@ class EmailController extends Controller
         $data = $request->validate([
             'login' => ['required', 'string', 'max:120'],
             'code' => ['required', 'string', 'max:12'],
-            'password' => ['required', 'string', 'min:4', 'max:100'],
+            'password' => Passwords::rules(),
         ], [
             'code.required' => 'Entre le code reçu par email',
             'password.required' => 'Entre un nouveau mot de passe',
-            'password.min' => 'Nouveau mot de passe : 4 caractères minimum',
+            'password.min' => 'Nouveau mot de passe : 6 caractères minimum',
         ]);
+        if (Passwords::easy($data['password'], $data['login'])) {
+            return response()->json(['message' => 'Ton mot de passe ne peut pas être ton pseudo.'], 422);
+        }
         $user = $this->findUser($data['login']);
         $email = $user ? EmailCodes::check($user, 'reset', $data['code']) : ['message' => 'Ce code n’est plus valable : demande un nouveau code.'];
         if (is_array($email)) {

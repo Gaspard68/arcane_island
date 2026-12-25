@@ -7,6 +7,7 @@ use App\Support\AdminLog;
 use App\Support\Exchanges;
 use App\Support\FindPlayer;
 use App\Support\Realtime;
+use App\Support\SaveGuard;
 use App\Support\ServerSettings;
 use App\Support\Wallet;
 use App\Support\WebPush;
@@ -279,7 +280,18 @@ class HelpdeskController extends Controller
     {
         $me = ServerController::admin($request);
 
-        return response()->json(['players' => DB::table('player_watches as w')->join('users as u', 'u.id', '=', 'w.user_id')->where('w.admin_id', $me->id)->orderBy('u.pseudo')->get(['u.pseudo', 'u.last_seen_at'])]);
+        return response()->json(['players' => DB::table('player_watches as w')->join('users as u', 'u.id', '=', 'w.user_id')->where('w.admin_id', $me->id)->orderBy('u.pseudo')->get(['u.pseudo', 'u.last_seen_at']), 'suspects' => SaveGuard::suspects()]);
+    }
+
+    /** Un joueur noté par le serveur (gain impossible) joue en fait normalement. */
+    public function clearSuspect(Request $request, string $pseudo): JsonResponse
+    {
+        $me = ServerController::admin($request);
+        $u = self::find($pseudo);
+        DB::table('save_flags')->where('user_id', $u->id)->whereNull('ok_at')->update(['ok_at' => now()]);
+        AdminLog::add($me, 'suspect_normal', $u->pseudo);
+
+        return $this->watched($request);
     }
 
     public function watch(Request $request, string $pseudo): JsonResponse
@@ -338,7 +350,7 @@ class HelpdeskController extends Controller
         return response()->json([
             'online' => ServerSettings::online()->map(fn ($p) => ['pseudo' => $p->pseudo, 'world' => $p->world])->values(),
             'guests' => DB::table('guests')->where('last_seen_at', '>', now()->subSeconds(150))->count(),
-            'reports' => $wait('player_reports', 'open'), 'questions' => $wait('admin_questions', 'new'), 'appeals' => $wait('ban_appeals', 'new'), 'creations' => $wait('creations', 'wait'),
+            'reports' => $wait('player_reports', 'open'), 'questions' => $wait('admin_questions', 'new'), 'appeals' => $wait('ban_appeals', 'new'), 'creations' => $wait('creations', 'wait'), 'cheats' => SaveGuard::count(),
             'new_today' => User::where('created_at', '>', now()->subDay())->count(), 'accounts' => User::count(),
         ]);
     }

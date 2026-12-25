@@ -8,10 +8,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from 'playwright-core';
+import {ecran, ouvrir} from './navigateur.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const CDN = (process.env.GAME_CDN_MAP && JSON.parse(fs.readFileSync(process.env.GAME_CDN_MAP, 'utf8'))) || {}; /* pour tester sans internet : adresse du CDN → fichier local */
 const TYPES = {'.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.svg': 'image/svg+xml'};
 
@@ -40,12 +39,12 @@ const server = http.createServer((q, r) => {
 });
 await new Promise(ok => server.listen(0, ok));
 const URL_JEU = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({executablePath: CHROME, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio']});
+const browser = await ouvrir();
 
 /* ouvre le jeu, puis chaque fenêtre l'une après l'autre */
 async function allPanels(who) {
   role = who;
-  const page = await (await browser.newContext({viewport: {width: 1280, height: 720}})).newPage();
+  const page = await (await browser.newContext(ecran())).newPage();
   const boot = new Set();
   page.on('pageerror', e => boot.add(String(e.message)));
   await page.addInitScript(() => { localStorage.setItem('arcaneIsles.session.v1', JSON.stringify({token: 't', pseudo: 'Testeur'})); localStorage.setItem('arcaneIsles.lang', 'fr'); });

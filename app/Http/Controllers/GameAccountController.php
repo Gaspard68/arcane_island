@@ -6,8 +6,11 @@ use App\Models\GameSave;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use App\Support\AccountClosing;
+use App\Support\Devices;
 use App\Support\EmailCodes;
+use App\Support\Passwords;
 use App\Support\Pseudos;
+use App\Support\SaveGuard;
 use App\Support\Snapshots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,20 +32,23 @@ class GameAccountController extends Controller
     {
         $data = $request->validate([
             'pseudo' => ['required', 'string', 'regex:'.self::PSEUDO, 'unique:users,pseudo'],
-            'password' => ['required', 'string', 'min:4', 'max:100'],
+            'password' => Passwords::rules($request->boolean('legacy') ? 4 : Passwords::MIN), // un ancien compte de l'appareil passe en ligne avec son mot de passe
             'save' => ['nullable', 'array'],
             'saved_at' => ['nullable', 'integer', 'min:0'],
             'email' => ['nullable', 'string', ...EmailController::RULES], // facultatif : pour retrouver son mot de passe
         ], [
             'pseudo.regex' => 'Pseudo : 3 à 16 lettres ou chiffres',
             'pseudo.unique' => 'Ce pseudo est déjà pris',
-            'password.min' => 'Mot de passe : 4 caractères minimum',
+            'password.min' => 'Mot de passe : 6 caractères minimum',
         ] + EmailController::MESSAGES);
         if (Pseudos::closed($data['pseudo'])) {
             return response()->json(['message' => 'Ce pseudo est réservé.', 'errors' => ['pseudo' => ['Ce pseudo est réservé.']]], 422);
         }
         if (User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($data['pseudo'])])->exists()) { // pas deux pseudos qui ne diffèrent que par les majuscules
             return response()->json(['message' => 'Ce pseudo est déjà pris', 'errors' => ['pseudo' => ['Ce pseudo est déjà pris']]], 422);
+        }
+        if (Passwords::easy($data['password'], $data['pseudo']) && ! $request->boolean('legacy')) {
+            return response()->json(['message' => 'Ton mot de passe ne peut pas être ton pseudo.'], 422);
         }
         $email = isset($data['email']) ? EmailCodes::normalize($data['email']) : null;
         if ($email && EmailCodes::takenByOther($email, null)) {
@@ -57,6 +63,7 @@ class GameAccountController extends Controller
 
         if (! empty($data['save'])) {
             $user->gameSave()->create(['data' => $this->rawSave($request), 'saved_at' => $data['saved_at'] ?? 0]);
+            SaveGuard::look($user, null, $data['save']);
         }
         // l'email est relié quand le joueur tape le code reçu (onglet Compte)
         $mailError = $email ? EmailCodes::send($user, 'verify', $email) : null;
@@ -93,7 +100,7 @@ class GameAccountController extends Controller
             return response()->json(['message' => $notice, 'notice' => true], 403);
         }
 
-        return $this->session($user);
+        return $this->session($user, weak: Passwords::weak($data['password'], $user->pseudo));
     }
 
     /** 2.75 : date de la dernière sauvegarde du serveur (un onglet qui revient vérifie qu'il n'est pas en retard) */
@@ -109,6 +116,7 @@ class GameAccountController extends Controller
         if (! $user->playedByAdmin() && ($notice = self::takeNotice($user))) {
             return response()->json(['message' => $notice, 'notice' => true], 403);
         }
+        Devices::remember($user, $request->userAgent());
         $save = $user->gameSave()->first();
 
         return response()->json([
@@ -190,6 +198,7 @@ class GameAccountController extends Controller
         }
         // 2.214 : une copie par heure (sauvegardes d'avant) ; 2.255 : on note quand c'est un roi qui joue sur le compte
         Snapshots::maybe($user, $raw, (int) $data['saved_at'], $user->playedByAdmin() ? 'pendant la visite de '.substr((string) $user->currentAccessToken()->name, 6) : null);
+        SaveGuard::look($user, $current, $data['save']);
         // 2.150 : un joueur caché du classement y revient quand il réinitialise lui-même sa partie
         if ($user->board_hidden_at && (int) ($data['save']['_resetSelf'] ?? 0) > (int) $user->board_hidden_at) {
             $user->forceFill(['board_hidden_at' => null])->save();
@@ -207,19 +216,20 @@ class GameAccountController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    private function session(User $user, int $status = 200): JsonResponse
+    private function session(User $user, int $status = 200, bool $weak = false): JsonResponse
     {
         Cache::put(AppServiceProvider::knownPlace($user->pseudo, (string) request()->ip()), true, now()->addDays(90)); // ici, personne ne peut lui bloquer la connexion
         $save = $user->gameSave()->first();
 
         return response()->json([
-            'token' => $user->createToken('jeu')->plainTextToken,
+            'token' => $user->createToken(Devices::name(request()->userAgent()))->plainTextToken,
             'pseudo' => $user->pseudo,
             'admin' => $user->isAdmin(),
             'owner' => $user->isOwner(),
             'root' => $user->isRoot(),
             'save' => $this->decode($save),
             'saved_at' => $save?->saved_at ?? 0,
+            'weak' => $weak, // son mot de passe est trop court ou trop facile : le jeu lui conseille d'en changer
         ] + self::emailInfo($user), $status);
     }
 
@@ -306,15 +316,18 @@ class GameAccountController extends Controller
     {
         $data = $request->validate([
             'current' => ['required', 'string', 'max:100'],
-            'password' => ['required', 'string', 'min:4', 'max:100'],
+            'password' => Passwords::rules(),
         ], [
             'current.required' => 'Entre ton mot de passe actuel',
             'password.required' => 'Entre un nouveau mot de passe',
-            'password.min' => 'Nouveau mot de passe : 4 caractères minimum',
+            'password.min' => 'Nouveau mot de passe : 6 caractères minimum',
         ]);
         $user = $request->user();
         if (! Hash::check($data['current'], $user->password)) {
             return response()->json(['message' => 'Mot de passe actuel incorrect.'], 422);
+        }
+        if (Passwords::easy($data['password'], $user->pseudo)) {
+            return response()->json(['message' => 'Ton mot de passe ne peut pas être ton pseudo.'], 422);
         }
         $user->password = $data['password'];
         $user->save();

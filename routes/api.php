@@ -16,6 +16,7 @@ use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\CreationController;
 use App\Http\Controllers\DailyRunController;
+use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
@@ -264,6 +265,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     });
     Route::post('/bossmonde/hit', [WorldBossController::class, 'hit'])->middleware('throttle:mp-hit'); // au plus 2 000 points toutes les 2 s
     Route::put('/account/pseudo', [GameAccountController::class, 'changePseudo'])->middleware('throttle:account');
+    Route::get('/account/appareils', [DeviceController::class, 'index'])->middleware('throttle:mp'); // mes appareils connectés
+    Route::post('/account/appareils/autres', [DeviceController::class, 'destroyOthers'])->middleware('throttle:mp');
+    Route::delete('/account/appareils/{id}', [DeviceController::class, 'destroy'])->whereNumber('id')->middleware('throttle:mp');
     Route::put('/account/password', [GameAccountController::class, 'changePassword'])->middleware('throttle:account');
     Route::post('/account/email', [EmailController::class, 'send'])->middleware('throttle:mail'); // relier un email (code envoyé)
     Route::post('/account/email/verify', [EmailController::class, 'verify'])->middleware('throttle:account');
@@ -479,6 +483,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/pardons/{id}', [HelpdeskController::class, 'judge'])->whereNumber('id');
         Route::get('/surveiller', [HelpdeskController::class, 'watched']);
         Route::post('/user/{pseudo}/surveiller', [HelpdeskController::class, 'watch']);
+        Route::post('/user/{pseudo}/normal', [HelpdeskController::class, 'clearSuspect']);
         Route::get('/moderateurs', [HelpdeskController::class, 'moderators']);
         Route::post('/user/{pseudo}/moderateur', [HelpdeskController::class, 'moderator']);
         Route::get('/tableau', [HelpdeskController::class, 'dashboard']);

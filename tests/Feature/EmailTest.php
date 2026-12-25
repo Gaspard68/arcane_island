@@ -260,13 +260,13 @@ class EmailTest extends TestCase
         $code = $this->codeFor('alice@exemple.fr', 'reset');
 
         $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $code])->assertStatus(422)->assertJsonValidationErrors('password');
-        $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $code, 'password' => 'abc'])->assertStatus(422)->assertJsonPath('errors.password.0', 'Nouveau mot de passe : 4 caractères minimum');
-        $this->guest()->postJson('/api/password/reset', ['login' => 'Personne', 'code' => $code, 'password' => 'abcd'])->assertStatus(422);
-        $this->guest()->postJson('/api/password/reset', ['login' => 'SansEmail', 'code' => $code, 'password' => 'abcd'])->assertStatus(422);
+        $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $code, 'password' => 'abc'])->assertStatus(422)->assertJsonPath('errors.password.0', 'Nouveau mot de passe : 6 caractères minimum');
+        $this->guest()->postJson('/api/password/reset', ['login' => 'Personne', 'code' => $code, 'password' => 'licorne7'])->assertStatus(422);
+        $this->guest()->postJson('/api/password/reset', ['login' => 'SansEmail', 'code' => $code, 'password' => 'licorne7'])->assertStatus(422);
         $bad = $code === '000000' ? '111111' : '000000';
-        $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $bad, 'password' => 'abcd'])->assertStatus(422)->assertJsonPath('message', 'Code incorrect. Il te reste 4 essais.');
+        $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $bad, 'password' => 'licorne7'])->assertStatus(422)->assertJsonPath('message', 'Code incorrect. Il te reste 4 essais.');
         // le code de confirmation d'email ne sert pas à changer le mot de passe
-        $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $this->codeFor('alice@exemple.fr'), 'password' => 'abcd'])->assertStatus(422);
+        $this->guest()->postJson('/api/password/reset', ['login' => 'Alice', 'code' => $this->codeFor('alice@exemple.fr'), 'password' => 'licorne7'])->assertStatus(422);
         $this->guest()->postJson('/api/login', ['pseudo' => 'Alice', 'password' => 'secret1'])->assertOk();
     }
 
