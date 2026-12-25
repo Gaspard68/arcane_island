@@ -74,8 +74,9 @@
       const id = (btn.dataset.id || '').split('|')[0], it = btn.closest('.item'); if (!id || !it || seen.has(it) || !WEAPONS[id]) return; seen.add(it);
       if (it.querySelector('.lock200')) return;
       const on = locked(id), t = it.querySelector('b');
-      const h = `<button class="btn ${on ? 'green' : 'alt'} lock200" data-act="lock200" data-id="${esc(id)}" style="padding:2px 8px;font-size:13px;margin-left:6px" aria-pressed="${on}" title="${on ? __t('Enlever le cadenas') : __t('Protéger cette arme : elle ne pourra plus être vendue')}">${on ? '🔒' : '🔓'}</button>`;
-      if (t) t.insertAdjacentHTML('beforeend', h);
+      const lb = document.createElement('button'); lb.className = `btn ${on ? 'green' : 'alt'} lock200`; lb.dataset.act = 'lock200'; lb.dataset.id = id;
+      lb.style.cssText = 'padding:2px 8px;font-size:13px;margin-left:6px'; lb.setAttribute('aria-pressed', String(on)); lb.title = on ? __t('Enlever le cadenas') : __t('Protéger cette arme : elle ne pourra plus être vendue'); lb.textContent = on ? '🔒' : '🔓';
+      if (t) t.appendChild(lb);
       if (on) it.querySelectorAll('[data-act="sell"],[data-act="sellask"]').forEach(x => { x.disabled = true; });
     });
   }

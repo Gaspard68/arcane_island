@@ -112,7 +112,8 @@
       const it = btn.closest('.item'); if (!it || it.querySelector('.dg201')) return;
       const d = danger(btn.dataset.id); if (!d) return;
       it.style.borderLeft = `8px solid ${d[0]}`;
-      const t = it.querySelector('b'); if (t) t.insertAdjacentHTML('afterend', `<small class="dg201" style="color:${d[0]};font-weight:800">${d[1]} ${d[2]} · Nv ${d[3]}–${d[4]}</small>`);
+      const t = it.querySelector('b'); if (!t) return;
+      const sm = document.createElement('small'); sm.className = 'dg201'; sm.style.color = d[0]; sm.style.fontWeight = '800'; sm.textContent = `${d[1]} ${d[2]} · ${__tt`Nv ${d[3]}–${d[4]}`}`; t.insertAdjacentElement('afterend', sm);
     });
   }
 
