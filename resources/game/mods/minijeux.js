@@ -193,7 +193,7 @@
   const PH_POSES = [['', 'Aucune'], ['wave', 'Coucou'], ['dance', 'Danse'], ['flex', 'Muscles'], ['salute', 'Salut'], ['clap', 'Bravo'], ['sit', 'Assis'], ['laugh', 'Rire']];
   {
     const st = document.createElement('style');
-    st.textContent = 'body.mj-photo > *:not(#c):not(#mj_photoBar){display:none !important}'
+    st.textContent = 'body.mj-photo > *:not(#c):not(#mj_photoBar):not(#mj_photoCd){display:none !important}'
       + '#mj_photoBar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;background:#1d2340ee;color:#fff;border:3px solid #ffc933;border-radius:14px;padding:6px 10px;font:700 13px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-width:calc(100vw - 32px);box-sizing:border-box}'
       + '#mj_photoBar button,#mj_photoBar select{font:700 13px system-ui,sans-serif;border-radius:9px;border:2px solid #ffffff55;background:#2f3a6a;color:#fff;padding:5px 9px;cursor:pointer}'
       + '#mj_photoBar .mj-shot{background:#3f8a5a;border-color:#7ee0a1}#mj_photoBar .mj-quit{background:#a83a3a}'
@@ -210,6 +210,7 @@
       el.addEventListener('click', ev => {
         const b = ev.target.closest('button'); if (!b) return; const a = b.dataset.a;
         if (a === 'shot') PH.shot = true;
+        else if (a === 'timer') phTimer();
         else if (a === 'quit') phSet(false);
         else if (a === 'zin') PH.dist = clamp(PH.dist * 0.85, 2.5, 45);
         else if (a === 'zout') PH.dist = clamp(PH.dist / 0.85, 2.5, 45);
@@ -229,8 +230,24 @@
       + '<button data-a="zin" title="Zoomer (+)">➕</button><button data-a="zout" title="Dézoomer (−)">➖</button>'
       + '<select data-a="filter" title="Filtre">' + PH_FILTERS.map((f, i) => `<option value="${i}"${i === PH.filter ? ' selected' : ''}>🎨 ${f[0]}</option>`).join('') + '</select>'
       + '<select data-a="pose" title="Pose">' + PH_POSES.map(p => `<option value="${p[0]}"${p[0] === PH.pose ? ' selected' : ''}>🕺 ${p[1]}</option>`).join('') + '</select>'
-      + '<button class="mj-shot" data-a="shot">📸 Prendre la photo</button><button class="mj-quit" data-a="quit">✖ Quitter (Échap)</button>';
+      + '<button class="mj-shot" data-a="shot">📸 Prendre la photo</button><button data-a="timer" title="Retardateur (T)">⏱️ Dans 5 secondes</button><button class="mj-quit" data-a="quit">✖ Quitter (Échap)</button>';
   }
+  /* retardateur : l'appareil reste posé là, on peut courir se mettre devant, et la photo part toute seule au bout de 5 secondes */
+  function phTimer() {
+    if (PH.tim) { phTimerEnd(); return; }
+    PH.tim = {t: performance.now() + 5000, p: camera.position.clone(), q: camera.quaternion.clone(), n: 9}; PH.keys = {}; PH.drag = null;
+    let el = document.getElementById('mj_photoCd'); if (!el) { el = document.createElement('div'); el.id = 'mj_photoCd'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:0;right:0;top:12%;z-index:9998;pointer-events:none;text-align:center;color:#fff;font:900 88px system-ui,sans-serif;text-shadow:0 4px 0 #1d2340,0 0 14px #000a'; document.body.appendChild(el); }
+    document.body.classList.remove('mj-photo'); /* les boutons reviennent pour marcher : ils ne sont jamais sur la photo */
+    phTimerTick();
+  }
+  function phTimerEnd() { if (PH.tim && PH.on) document.body.classList.add('mj-photo'); PH.tim = null; const el = document.getElementById('mj_photoCd'); if (el) el.remove(); }
+  function phTimerTick() {
+    const T = PH.tim, el = document.getElementById('mj_photoCd'); if (!T || !el) return; const n = Math.ceil((T.t - performance.now()) / 1000);
+    if (n !== T.n) { T.n = n; if (n > 0) { el.innerHTML = `${n}<div style="font-size:20px">Va te placer devant l’appareil, et prends la pose !</div>`; sfx('click', n === 1 ? 0.6 : 0.3); } }
+    if (n <= 0) { el.textContent = ''; PH.shot = true; }
+  }
+  HOOK.state.push(st => { if (PH.tim) st.ph31 = 1; });
+  HOOK.remote.push((R, p) => { if (!R) return; if (p.ph31 && !R.ph31) toast(`📸 ${p.pseudo || 'Un joueur'} prend une photo de groupe dans 5 secondes : souris !`, '#ffc933'); R.ph31 = !!p.ph31; });
   function phPose(k) {
     PH.pose = k;
     if (!k) { if (player.emote) { player.emote = null; P.g.rotation.set(0, 0, 0); P.g.position.y = 0; } return; }
@@ -250,7 +267,7 @@
       canvas.style.filter = PH_FILTERS[PH.filter][1];
       toast('📷 Mode photo : flèches ou glisser pour tourner, molette ou +/− pour zoomer, Échap pour sortir', '#c9bfff');
     } else {
-      PH.on = false; PH.drag = null; PH.keys = {}; document.body.classList.remove('mj-photo'); canvas.style.filter = ''; fpv = PH.fpv;
+      phTimerEnd(); PH.on = false; PH.drag = null; PH.keys = {}; document.body.classList.remove('mj-photo'); canvas.style.filter = ''; fpv = PH.fpv;
       if (PH.pose && player.emote) { player.emote = null; P.g.rotation.set(0, 0, 0); P.g.position.y = 0; } PH.pose = '';
     }
     phBar();
@@ -274,6 +291,7 @@
     const orig = renderer.render.bind(renderer), look = new THREE.Vector3();
     renderer.render = (sc, cam) => {
       if (PH.on && cam === camera) {
+        if (PH.tim) { camera.position.copy(PH.tim.p); camera.quaternion.copy(PH.tim.q); camera.updateMatrixWorld(); phTimerTick(); orig(sc, cam); if (PH.shot) { PH.shot = false; phSave(); phTimerEnd(); } return; }
         const dt = 1 / 60, k = PH.keys;
         PH.yaw += ((k.arrowleft || k.q || k.a ? 1 : 0) - (k.arrowright || k.d ? 1 : 0)) * 1.6 * dt;
         PH.pitch = clamp(PH.pitch + ((k.arrowup || k.z || k.w ? 1 : 0) - (k.arrowdown || k.s ? 1 : 0)) * 1.1 * dt, -0.25, 1.45);
@@ -292,13 +310,15 @@
   window.addEventListener('keydown', ev => {
     if (!PH.on) return;
     if (ev.target && /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
-    const k = ev.key.toLowerCase(); ev.preventDefault(); ev.stopImmediatePropagation();
+    const k = ev.key.toLowerCase(); if (PH.tim && k !== 'escape' && k !== 'y') return; /* pendant le retardateur, on marche normalement */
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (k === 't') { if (!ev.repeat) phTimer(); return; }
     if (k === 'escape' || (k === 'y' && !ev.repeat)) { phSet(false); return; }
     if (k === ' ' || k === 'enter') { if (!ev.repeat) PH.shot = true; return; }
     PH.keys[k] = true;
   }, true);
-  window.addEventListener('keyup', ev => { if (PH.on) { PH.keys[ev.key.toLowerCase()] = false; ev.stopImmediatePropagation(); } }, true);
-  const onCanvas = ev => PH.on && ev.target === canvas;
+  window.addEventListener('keyup', ev => { if (PH.on && !PH.tim) { PH.keys[ev.key.toLowerCase()] = false; ev.stopImmediatePropagation(); } }, true);
+  const onCanvas = ev => PH.on && !PH.tim && ev.target === canvas;
   ['mousedown', 'mouseup', 'click', 'contextmenu', 'touchstart', 'touchmove', 'touchend'].forEach(t => window.addEventListener(t, ev => { if (onCanvas(ev)) { ev.stopImmediatePropagation(); if (ev.cancelable && t !== 'touchend') ev.preventDefault(); } }, {capture: true, passive: false}));
   window.addEventListener('pointerdown', ev => { if (!onCanvas(ev)) return; ev.stopImmediatePropagation(); PH.drag = {x: ev.clientX, y: ev.clientY, id: ev.pointerId}; }, true);
   window.addEventListener('pointermove', ev => {

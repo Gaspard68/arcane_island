@@ -205,8 +205,10 @@
     const b = def.baseDef; if (!b || def.miniboss) return null; const c = def.color !== b.color ? def.color : null, a = def.accent != null && def.accent !== b.accent ? def.accent : null; if (c == null && a == null) return null;
     return {plan: couleursDe(k, b).plan, c, a: a != null ? a : c != null ? shade(c, -0.14) : null};
   }
-  const core0 = makeCreatureCore;
-  makeCreatureCore = function (def) { const k = def.lowpoly ? null : keyOf(def), f = k && R[k]; if (f) { try { const q = new Kit(k, def); if (!q.done && ENEMIES[k] && def !== ENEMIES[k]) { f(new Kit(k, ENEMIES[k]), ENEMIES[k]); q.done = CACHE.get(q.ck); } /* les formes et les taches se calculent toujours aux couleurs d'origine, pas à celles d'un bébé */ q.T = teintes(k, def); return f(q, def); } catch (e) { console.warn('modele', k, e); } } return core0(def); };
+  /* NEUFS : les espèces dont le modèle a été refait. L'ancien modèle reste dans R['vx_…'] (ou dans le jeu de base) :
+     on le montre si le joueur le préfère (K3D.vieux) ou tant que les rois n'ont pas montré les nouveaux à tous (K3D.neufs) */
+  const NEUFS = new Set(), core0 = makeCreatureCore;
+  makeCreatureCore = function (def) { const k0 = def.lowpoly ? null : keyOf(def), vx = k0 && NEUFS.has(k0) && (K3D.vieux || !K3D.neufs()), k = vx ? 'vx_' + k0 : k0, f = k && R[k]; if (f) { try { const q = new Kit(k, def); if (!q.done && ENEMIES[k0] && def !== ENEMIES[k0]) { f(new Kit(k, ENEMIES[k0]), ENEMIES[k0]); q.done = CACHE.get(q.ck); } /* les formes et les taches se calculent toujours aux couleurs d'origine, pas à celles d'un bébé */ q.T = teintes(k, def); return f(q, def); } catch (e) { console.warn('modele', k, e); } } return core0(def); };
   /* objet qui ne bouge pas (arme, décor, meuble) : mêmes outils que les monstres, mais une forme simple, calculée une fois et partagée.
      o.trait = false : sans contour ; f(k) dessine, et peut renvoyer {halos: [[couleur, taille, x, y, z]]} */
   const FIGE = new Map(), INK2 = new THREE.MeshBasicMaterial({color: 0x1d2340, side: THREE.BackSide});
@@ -218,5 +220,5 @@
   /* une seule forme blanche, à colorer avec la matière qu'on veut (personnages : peau, vêtements…) */
   const FORMES = new Map();
   function forme(key, f, seg) { const k = new Kit('forme_' + key, {color: 0xffffff}); if (seg) k.seg = Math.max(6, Math.round(k.seg * seg)); const id = k.ck + k.seg; let g = FORMES.get(id); if (!g) { f(k, k.m('skin', 0xffffff)); k.root.updateMatrixWorld(true); g = k.bake().geo[0]; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.shared = true; g.computeBoundingBox(); FORMES.set(id, g); } return g; }
-  window.K3D = {R, Kit, fige, forme, geoS, geoT, geoX, two, rot, up, shade, mix, PI, reg(keys, f) { keys.split(' ').forEach(k => { R[k] = f; }); }};
+  window.K3D = {R, Kit, fige, forme, geoS, geoT, geoX, two, rot, up, shade, mix, PI, NEUFS, vieux: false, neufs: () => true, lot: 0, reg(keys, f) { keys.split(' ').forEach(k => { if (K3D.lot) { if (!NEUFS.has(k) && R[k]) R['vx_' + k] = R[k]; NEUFS.add(k); } R[k] = f; }); }};
 })();

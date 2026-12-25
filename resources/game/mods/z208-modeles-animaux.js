@@ -3,6 +3,7 @@
    Ces modèles servent partout : monstres, montures, compagnons, élevage, bestiaire. */
 (() => {
   'use strict';
+  window.K3D.lot = 1; /* à partir d'ici, les modèles sont « nouveaux » : l'ancien reste disponible (voir z152 et z221) */
   const {two, rot, up, shade, mix, PI, reg} = window.K3D, {trot, flames} = window.K3D, {GOLD} = window.K3D.lib, H2 = PI / 2;
   const NOIR = 0x1a1418;
 
