@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.270.1](https://github.com/Gaspard68/arcane_island/compare/v2.270.0...v2.270.1) (2026-12-25)
+
+### Corrections
+
+* jeux entre joueurs plus justes (échecs vérifiés par le serveur, tir à la corde, épreuves des villages), colocation gardée par les autres si son créateur supprime son compte, et comptes mieux protégés ([#14](https://github.com/Gaspard68/arcane_island/issues/14)) ([e576bc6](https://github.com/Gaspard68/arcane_island/commit/e576bc6d6fbcbaeef10656e6ad1003d11d15c326))
+
+### Technique
+
+* traduction anglaise des notes de version ([684fca0](https://github.com/Gaspard68/arcane_island/commit/684fca0d70102c34ef42c45f233f995aad9f59f1))
+
 ## [2.270.0](https://github.com/Gaspard68/arcane_island/compare/v2.269.0...v2.270.0) (2026-12-25)
 
 ### Nouveautés
