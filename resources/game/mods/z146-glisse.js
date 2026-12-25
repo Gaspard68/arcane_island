@@ -9,13 +9,14 @@
   /* ---------- modèles, aussi montrés sur les autres joueurs ---------- */
   const MODELS = {
     planeur: () => {
+      if (window.K3D && K3D.planeur) return K3D.planeur();
       const g = new THREE.Group(), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 1.5, -3.2, 0, -1.2, 0, 0.35, -0.7, 0, 0.5, 1.5, 0, 0.35, -0.7, 3.2, 0, -1.2], 3)); geo.computeVertexNormals();
       const wing = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: 0xff8a3d, side: THREE.DoubleSide})); wing.position.y = 2.9; g.add(wing);
       const b = add(g, CYL(0.05, 0.05, 1.6, 0x3a3a42, 6), 0, 2.35, 0.5); b.rotation.z = Math.PI / 2; [-1, 1].forEach(s => { const r = add(g, CYL(0.03, 0.03, 0.9, 0x3a3a42, 5), s * 0.5, 2.8, 0.4); r.rotation.z = s * 0.7; }); return g;
     },
     skate: () => { const g = new THREE.Group(); add(g, B(0.62, 0.09, 1.7, 0x3a8dff), 0, 0.26, 0); add(g, B(0.56, 0.03, 1.5, 0x1d1d28), 0, 0.32, 0); [-1, 1].forEach(s => { const e = add(g, B(0.6, 0.08, 0.35, 0x3a8dff), 0, 0.33, s * 0.95); e.rotation.x = -s * 0.5; [-1, 1].forEach(q => { const w = add(g, CYL(0.11, 0.11, 0.12, 0xffe27a, 10), q * 0.24, 0.12, s * 0.55); w.rotation.z = Math.PI / 2; }); }); return g; },
     neige: () => { const g = new THREE.Group(); add(g, B(0.6, 0.08, 2.1, 0xe53935), 0, 0.14, 0); add(g, B(0.4, 0.03, 1.5, 0xffc933), 0, 0.19, 0); [-1, 1].forEach(s => { const e = add(g, B(0.58, 0.07, 0.4, 0xe53935), 0, 0.22, s * 1.18); e.rotation.x = -s * 0.5; }); return g; },
-    traineau: () => { const g = new THREE.Group(); add(g, B(1.7, 0.18, 2.6, 0x8b5a2b), 0, 0.5, -0.2); add(g, B(1.7, 0.9, 0.16, 0xc0392b), 0, 0.95, -1.45); [-1, 1].forEach(s => { add(g, B(0.12, 0.5, 2.2, 0xc0392b), s * 0.84, 0.75, -0.3); add(g, B(0.1, 0.1, 3.4, 0xc9cfda), s * 0.7, 0.08, 0); add(g, B(0.08, 0.4, 0.08, 0xc9cfda), s * 0.7, 0.28, 0.7); add(g, B(0.08, 0.4, 0.08, 0xc9cfda), s * 0.7, 0.28, -0.9); }); return g; }
+    traineau: () => { if (window.K3D && K3D.traineau) return K3D.traineau(); const g = new THREE.Group(); add(g, B(1.7, 0.18, 2.6, 0x8b5a2b), 0, 0.5, -0.2); add(g, B(1.7, 0.9, 0.16, 0xc0392b), 0, 0.95, -1.45); [-1, 1].forEach(s => { add(g, B(0.12, 0.5, 2.2, 0xc0392b), s * 0.84, 0.75, -0.3); add(g, B(0.1, 0.1, 3.4, 0xc9cfda), s * 0.7, 0.08, 0); add(g, B(0.08, 0.4, 0.08, 0xc9cfda), s * 0.7, 0.28, 0.7); add(g, B(0.08, 0.4, 0.08, 0xc9cfda), s * 0.7, 0.28, -0.9); }); return g; }
   };
   let mine = null, mineK = null; /* le modèle porté en ce moment */
   function wear(k) { if (k === mineK && (!mine || mine.parent)) return; if (mine && mine.parent) mine.parent.remove(mine); mine = k ? MODELS[k]() : null; mineK = k; if (mine) playerGroup.add(mine); }

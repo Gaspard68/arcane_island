@@ -384,7 +384,7 @@
     if (!c) return;
     const [x, z] = c, y = hAt(x, z), g = new THREE.Group(); g.position.set(x, y + 5, z); worldGroup.add(g);
     const env = add(SPH(1.6, 0xff8a8a), 0, 1.4, 0, g); env.scale.set(1.9, 0.9, 0.9);
-    add(B(1.6, 0.6, 0.8, 0x8b5a2b), 0, 0, 0, g); add(CYL(0.03, 0.03, 5, 0xd8b98a, 4), 0, -2.6, 0, g);
+    add(B(1.6, 0.6, 0.8, 0x8b5a2b), 0, 0, 0, g); add(CYL(0.03, 0.03, 5, 0xd8b98a, 4), 0, -2.6, 0, g); nd(g, 'dirigeable2');
     animated.push(t => { g.position.y = y + 5 + Math.sin(t * 1.3) * 0.25; g.rotation.y = Math.sin(t * 0.3) * 0.2; });
     addLabel(g, 3, '🎈 Ton dirigeable', 'portal');
     interactables.push({pos: V3(x, 0, z), r: 2.6, label: 'Monter dans ton dirigeable (E)', action: () => openPanel('explo2_air')});

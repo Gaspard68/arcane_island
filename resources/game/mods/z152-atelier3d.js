@@ -121,8 +121,8 @@
     p(b, h, p, q) { this.L.push(Object.assign({e: 1, b: b || this.kit.root, h, p, tache: 1}, q)); return this; }
     /* point de la surface touché en venant de l'extérieur (dir), en face du point p, dans le repère de l'os b : pour poser un œil, un nez, une mèche au bon endroit */
     sur(b, p, dir) {
-      if (this.kit.done || this.kit.essai) return p; this.kit.root.updateMatrixWorld(true); if (this.pn !== this.L.length) { this.prepare(); this.pn = this.L.length; }
-      const v = new V(), l = Math.hypot(...dir), D = dir.map(x => x / l); for (let t = 1.2; t > -0.4;) { const q = [p[0] + D[0] * t, p[1] + D[1] * t, p[2] + D[2] * t]; v.set(...q).applyMatrix4(b.matrixWorld); const d = this.champ(v.x, v.y, v.z); if (d < 0.003) return q; t -= Math.max(0.004, Math.min(0.12, d * 0.8)); } return p;
+      if (this.kit.done || this.kit.essai) return p; b = b || this.kit.root; this.kit.root.updateMatrixWorld(true); if (this.pn !== this.L.length) { this.prepare(); this.pn = this.L.length; }
+      const v = new V(), l = Math.hypot(...dir), D = dir.map(x => x / l); const T0 = this.o.loin || 1.2; for (let t = T0; t > -T0 / 3;) { const q = [p[0] + D[0] * t, p[1] + D[1] * t, p[2] + D[2] * t]; v.set(...q).applyMatrix4(b.matrixWorld); const d = this.champ(v.x, v.y, v.z); if (d < 0.003) return q; t -= Math.max(0.004, Math.min(0.12, d * 0.8)); } return p;
     }
     /* pour l'élevage : la taille de la matière compte dans le choix des parties à repeindre */
     poids(b, h, p) { if (this.kit.essai) this.slot.ops.push([b, () => new THREE.SphereGeometry(Math.cbrt(h[0] * h[1] * h[2]), 5, 4), p]); }
