@@ -36,8 +36,8 @@
   const giveAll = items => (items || []).forEach(it => { try { mkGive(it.kind, it.key, it.level || 1, it.qty || 1); } catch (e) { void e; } });
 
   /* ---------- l'île du village : la Base, plus grande ----------
-     Les maisons des habitants font le tour de l'île, côte à côte (16 m entre deux maisons), porte tournée vers le centre :
-     un premier cercle de 24 maisons, puis un second. L'île grandit à chaque nouvel habitant. */
+     L'île est juste assez grande pour ses habitants : les 6 premières maisons vont à côté de celles des PNJ, puis les suivantes
+     font le tour de l'île, côte à côte (16 m entre deux maisons), porte tournée vers le centre : un cercle de 24 maisons, puis un second. */
   const BASE_R = 62, R1 = 70, R2 = 88, N1 = 24;
   /* 2.240 : 6 terrains de plus (n° 51 à 56), à côté des maisons des PNJ : là où étaient les maisons des PNJ enlevées du village */
   const NEAR_N = 6, NEAR_POS = (() => { try { return [OUTER_HOUSES[6], RING3[6], RING3[7], RING3[8], RING3[11], RING3[14]].map(h => [Math.cos(h.a) * h.r, Math.sin(h.a) * h.r]); } catch (e) { return []; } })();
@@ -48,11 +48,13 @@
     const x = Math.cos(t) * r, z = Math.sin(t) * r; return [x, z, Math.atan2(-x, -z)];
   }
   const doorOf = i => { const [x, z, a] = slotPos(i); return [x + Math.sin(a) * 4.6, z + Math.cos(a) * 4.6]; };
+  /* le rayon de l'île : la dernière maison touche presque la plage. Environ 62 m pour 1 habitant, 65 m pour 6, 80 m pour 7, 86 m pour 30, 104 m pour 50 */
   function islandR(v) {
-    const n = v ? v.members.length : 1, top = v ? Math.max(0, ...v.members.map(m => m.slot).filter(s => s < MAX)) : 0;
-    /* 2.235.1 : l'île grandit nettement avec les habitants : environ 81 m de rayon pour 1 habitant, 92 m pour 10, 140 m pour 50 */
-    return Math.max(80 + 1.2 * n, top >= N1 ? 102 : 0);
+    const n = v ? v.members.length : 1, top = v ? Math.max(-1, ...v.members.map(m => m.slot).filter(s => s < MAX)) : -1;
+    return top < 0 ? BASE_R + 0.5 * (n - 1) : top < N1 ? 78 + 0.25 * n : 96 + 0.15 * n;
   }
+  /* les sentiers où l'on se promène : celui du 1er cercle n'existe que si quelqu'un y habite */
+  const trails = () => WORLDS.base.R > R1 ? [17, 32, 48.4, R1 - 6.5] : [17, 32, 48.4, 48.4];
   /* ancienne île du village (2.229.0) : on est renvoyé sur la Base */
   WORLDS[VID] = {name: 'Village', uni: 'origine', builder: 'village_amis', theme: 'base', R: 30, req: 1, sub: 'Le village que tu partages avec tes amis'};
   WORLD_BUILDERS.village_amis = () => { setTimeout(() => travel('base', 'portal', 'Base'), 300); };
@@ -103,10 +105,16 @@
     if (!H.porte && (H.fond || H.murs)) { const [x, z] = doorOf(m.slot); interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, label: self ? 'Ta maison n’a pas encore de porte' : `La maison de ${m.pseudo} n’a pas encore de porte`, action: () => visit(m)}); }
     if (!H.fond && !H.murs) plot(m.slot, `Terrain de ${esc(m.pseudo)}<br><span style="font-size:11px">maison pas encore construite</span>`);
   }
-  /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord le 1er cercle, puis le 2e), et leur direction */
+  /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord à côté des PNJ, puis le 1er cercle, puis le 2e), et leur direction */
   const DIRS = () => [__t('nord'), __t('nord-est'), __t('est'), __t('sud-est'), __t('sud'), __t('sud-ouest'), __t('ouest'), __t('nord-ouest')];
   const dirOf = i => { const [x, z] = slotPos(i); return DIRS()[Math.round(((Math.atan2(x, -z) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
-  const freeSlots = v => { const used = new Set(v.members.map(m => m.slot)), out = []; for (let i = 0; i < MAX; i++) if (!used.has(i)) out.push(i); const r1 = out.filter(i => i < N1), near = []; for (let i = MAX; i < MAX + NEAR_N; i++) if (!used.has(i) && NEAR_POS[i - MAX]) near.push(i); return (r1.length ? r1 : out).concat(near); };
+  /* pas de bande de terrains vides autour du village : on propose les places à côté des PNJ et les trous entre deux maisons ; s'il n'y en a plus, les 2 places suivantes */
+  const freeSlots = v => {
+    const used = new Set(v.members.map(m => m.slot)), top = Math.max(-1, ...[...used].filter(i => i < MAX)), near = [], holes = [], next = [];
+    for (let i = MAX; i < MAX + NEAR_N; i++) if (!used.has(i) && NEAR_POS[i - MAX]) near.push(i);
+    for (let i = 0; i < MAX; i++) if (!used.has(i)) (i < top ? holes : next).push(i);
+    const out = near.concat(holes); return out.length ? out : next.slice(0, 2);
+  };
   function plot(i, txt) {
     const [x, z, a] = slotPos(i), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; worldGroup.add(g);
     const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
@@ -148,12 +156,12 @@
       for (let n = 0; n < 24; n++) {
         const kind = rnd(), a0 = Math.atan2(z0, x0), r0 = Math.hypot(x0, z0);
         let x, z;
-        if (kind < 0.45) { const r = [17, 32, 48.4, R1 - 6.5].reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (rnd() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
+        if (kind < 0.45) { const r = trails().reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (rnd() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
         else { const d = 5 + rnd() * 12, a = rnd() * Math.PI * 2; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; } // à travers l'herbe
         if (ok(x, z) && clear(x0, z0, x, z)) return [x, z];
       }
       /* coincé : il repart vers un point libre d'un sentier */
-      for (let n = 0; n < 40; n++) { const r = [17, 32, 48.4, R1 - 6.5][n % 4], a = rnd() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
+      for (let n = 0; n < 40; n++) { const r = trails()[n % 4], a = rnd() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
       return null;
     }
     /* 2.240 : un PNJ qui se promène suit un trajet calculé à partir du village et de son nom, et sa place dépend de l'heure du serveur :
@@ -190,7 +198,7 @@
     }
     [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
       const h = makeHumanoid({skin, shirt, pants: 0x3a3f5c}); worldGroup.add(h.g); h.g.userData.npcName = name;
-      const a0 = i * 2.1, r0 = [17, 28, R1 - 6.5][i], x = Math.cos(a0) * r0, z = Math.sin(a0) * r0; let n = 0;
+      const a0 = i * 2.1, r0 = [17, 28, trails()[3]][i], x = Math.cos(a0) * r0, z = Math.sin(a0) * r0; let n = 0;
       h.g.position.set(x, 0, z);
       addLabel(h.g, 3.2, name, 'npc');
       const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || ['Bonjour !'];
@@ -315,7 +323,7 @@
   }
   function placeVillage() {
     const v = SV(), add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
-    const used = v.members.map(m => m.slot), free = guestVisit() ? [] : freeSlots(v);
+    const used = v.members.map(m => m.slot), free = guestVisit() ? [] : freeSlots(v).filter(i => Math.hypot(...slotPos(i).slice(0, 2)) < WORLDS.base.R - 5); // pas de terrain dans la mer : quand tout est pris près des PNJ, il se choisit dans /village et l'île grandit
     const lots = used.concat(free), near = (x, z) => lots.some(i => { const [sx, sz] = slotPos(i); return Math.hypot(x - sx, z - sz) < 9; });
     /* les arbres et les fleurs de la Base laissent la place aux terrains des maisons */
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && near(o.position.x, o.position.z)) worldGroup.remove(o); });
@@ -342,12 +350,12 @@
     /* au centre : la fontaine, la forge, le blason, les tableaux, les tables d'échange et le marché */
     fountain(); flag(BD[0], BD[1], v, 6); // un seul drapeau, sur la place des tableaux
     boards(); stalls(); secondTable(6.5, 6.5); walkers();
-    /* plus l'île est grande, plus il y a d'arbres au bord (entre les maisons et la plage) */
-    {
-      const R0 = WORLDS.base.R, rnd = rng(strHash('vtrees:' + v.id)), nT = Math.round(Math.max(0, R0 - 80) * 0.9);
+    /* des arbres là où il n'y a pas encore de maison, autour du village : ils laissent la place aux nouveaux habitants */
+    if (WORLDS.base.R > R1) {
+      const R0 = WORLDS.base.R, rnd = rng(strHash('vtrees:' + v.id)), ring = used.filter(i => i < MAX).length, nT = Math.round(Math.max(24, ((R0 > R2 + 8 ? MAX : N1) - ring) * 2));
       for (let k = 0, tries = 0; k < nT && tries < nT * 12; tries++) {
-        const a = rnd() * Math.PI * 2, d = 77 + rnd() * Math.max(1, R0 - 83), x = Math.cos(a) * d, z = Math.sin(a) * d;
-        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || colliders.some(c => Math.hypot(c.x - x, c.z - z) < Math.max(c.air || 0, (c.r || 0.6) + 2))) continue;
+        const a = rnd() * Math.PI * 2, d = 66.5 + rnd() * (R0 - 73), x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || Math.abs(d - (R2 - 6.5)) < 2 || colliders.some(c => Math.hypot(c.x - x, c.z - z) < Math.max(c.air || 0, (c.r || 0.6) + 2))) continue;
         tree(x, z, 0.8 + rnd() * 0.5, rnd() < 0.4 ? 'pine' : 'round', rnd); k++;
       }
     }
@@ -589,7 +597,7 @@
   function mainHtml(d, v) {
     let h = '';
     if (!v) {
-      h += item('Comment ça marche ?', `Un village, c’est ta Base partagée avec tes amis (${MAX} habitants au plus) : l’île grandit avec eux, vos maisons en font le tour, et la grotte, la forge, le marché et les maisons des PNJ sont à tout le monde. En arrivant, tu rejoins la session du village. Tu peux quitter le village à tout moment.`);
+      h += item('Comment ça marche ?', `Un village, c’est ta Base partagée avec tes amis (${MAX} habitants au plus) : l’île grandit avec eux. Les 6 premières maisons sont à côté de celles des PNJ, les suivantes font le tour de l’île. La grotte, la forge, le marché et les maisons des PNJ sont à tout le monde. En arrivant, tu rejoins la session du village. Tu peux quitter le village à tout moment.`);
       (d.invites || []).forEach(iv => { h += `<div class="item"><b>📩 ${esc(iv.by)} t’invite dans « ${esc(iv.name)} »</b>${row(btn('vilaccept', '✅ Rejoindre', ` data-v="${iv.id}"`, 'green') + btn('vildecline', '❌ Refuser', ` data-v="${iv.id}"`, 'red'))}</div>`; });
       h += row(btn('viltab', '🔎 Voir les villages et demander à rejoindre', ' data-k="list"', 'green'));
       h += allowedHtml(d);
@@ -845,7 +853,7 @@
 
   /* ---------- aide, activités, commandes ---------- */
   ACT_INFO['/village'] = ['joueurs', '🏘️ Village entre amis', 'Ta Base devient un village partagé avec tes amis (50 habitants au plus) : maisons de chacun, marché, coffre commun, défi de la semaine, événements et visiteurs autorisés.'];
-  HELP_EXTRA.push('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Derrière la forge, la place des tableaux des meilleurs habitants ; le long du sentier du hameau, le marché de 5 stands tenus par des PNJ. Les trois quarts des PNJ de la Base gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>');
+  HELP_EXTRA.push('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant (les 6 premières maisons sont à côté de celles des PNJ, les suivantes font le tour de l’île), et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Derrière la forge, la place des tableaux des meilleurs habitants ; le long du sentier du hameau, le marché de 5 stands tenus par des PNJ. Les trois quarts des PNJ de la Base gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>');
   AIDE_EXTRA.push('🏘️ Village (/village, /villages) : ta Base partagée avec tes amis, marché, coffre, défi, événements');
   ACTIVITIES.push(['🏘️ Village entre amis', '/village']);
   CMD_EXTRA.push(['Village entre amis', '/village', false], ['Liste des villages', '/villages', false]);
