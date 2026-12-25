@@ -30,7 +30,7 @@
     add(CYL(1.1, 1.3, 0.35, 0x6b7080, 10), 0, 0.17, 0, g);
     const st = add(B(1.1, 2.4, 0.55, 0x8d93a8), 0, 1.5, 0, g); st.rotation.z = 0.05;
     const runeM = glowMat(0x6ff3ff, 0.9), rune = add(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.6), runeM), 0, 1.55, 0.29, g);
-    const rune2 = add(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.6), runeM), 0, 1.55, -0.29, g); rune2.rotation.y = Math.PI;
+    const rune2 = add(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.6), runeM), 0, 1.55, -0.29, g); rune2.rotation.y = Math.PI; nd(g, 'portaillum');
     const gl = add(glowSprite(0x6ff3ff, 2.4), 0, 3.1, 0, g);
     const ph = x + z;
     animated.push(t => { runeM.opacity = 0.55 + Math.sin(t * 2.4 + ph) * 0.35; gl.scale.setScalar(2 + Math.sin(t * 3 + ph) * 0.4); gl.position.y = 3.1 + Math.sin(t * 1.5) * 0.15; });

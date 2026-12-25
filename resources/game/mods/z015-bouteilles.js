@@ -56,7 +56,7 @@
       const g = new THREE.Group(); g.position.set(bx, -0.05, bz); worldGroup.add(g);
       const b = add(CYL(0.18, 0.22, 0.8, 0x7fc8a9, 8), 0, 0.2, 0, g); b.rotation.z = Math.PI / 2; b.material.transparent = true; b.material.opacity = 0.8;
       add(CYL(0.09, 0.09, 0.2, 0x8b5a2b, 6), 0.5, 0.2, 0, g).rotation.z = Math.PI / 2;
-      add(CYL(0.12, 0.12, 0.5, 0xf4ecd8, 6), 0, 0.2, 0, g).rotation.z = Math.PI / 2;
+      add(CYL(0.12, 0.12, 0.5, 0xf4ecd8, 6), 0, 0.2, 0, g).rotation.z = Math.PI / 2; nd(g, 'bouteille');
       const gl = add(glowSprite(0xbff6ff, 1.8), 0, 0.6, 0, g);
       animated.push(t => { g.rotation.y = Math.sin(t * 0.7) * 0.3; gl.scale.setScalar(1.5 + Math.sin(t * 3) * 0.4); });
       BT.bottle = g;

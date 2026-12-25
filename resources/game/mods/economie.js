@@ -120,7 +120,7 @@
     add(B(3.2, 1.05, 1.0, 0xf2ead2), 0, 0.52, 0); add(B(3.4, 0.1, 1.2, 0xc0392b), 0, 1.08, 0);
     [-1, 1].forEach(s => add(B(0.12, 2.8, 0.12, 0x6b4a2e), s * 1.55, 1.4, -0.5));
     add(B(3.6, 0.08, 1.8, 0xffffff), 0, 2.8, -0.1).rotation.x = 0.22;
-    add(CYL(0.35, 0.35, 0.3, 0x3a3a52, 12), -0.8, 1.28, 0); add(SPH(0.22, 0xff8a2a), 0.7, 1.3, 0);
+    add(CYL(0.35, 0.35, 0.3, 0x3a3a52, 12), -0.8, 1.28, 0); add(SPH(0.22, 0xff8a2a), 0.7, 1.3, 0); nd(g, 'resto');
     colliders.push({x, z, r: 1.7});
     const back = new THREE.Vector3(0, 0, -1.6).applyQuaternion(g.quaternion).add(g.position);
     makeNPC(back.x, back.z, {skin: 0xf5c99b, shirt: 0xffffff, pants: 0x1d2340, hat: 0xffffff}, 'Chef — Restaurant', () => openPanel('resto'), 'Servir les clients du restaurant');

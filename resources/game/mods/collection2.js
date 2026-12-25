@@ -76,7 +76,7 @@
       const g = new THREE.Group(); g.position.copy(groundPos(s.x, s.z)); worldGroup.add(g);
       const stem = CYL(0.04, 0.06, 0.6, 0x3f8a3a, 6); stem.position.y = 0.3; g.add(stem);
       const fl = SPH(0.17, p.col); fl.position.y = 0.66; g.add(fl);
-      [-1, 1].forEach(k => { const lf = SPH(0.11, 0x4fae4a); lf.scale.set(1.4, 0.3, 0.7); lf.position.set(k * 0.14, 0.3, 0); g.add(lf); });
+      [-1, 1].forEach(k => { const lf = SPH(0.11, 0x4fae4a); lf.scale.set(1.4, 0.3, 0.7); lf.position.set(k * 0.14, 0.3, 0); g.add(lf); }); nd(g, 'fleurlum', {c: p.col});
       const gl = glowSprite(p.col, 1.6); gl.position.y = 0.66; g.add(gl);
       animated.push(t => { gl.scale.setScalar(1.3 + Math.sin(t * 3 + i) * 0.35); g.rotation.y = t * 0.6; });
       const it = {pos: groundPos(s.x, s.z), r: 2.2, label: `Cueillir : ${p.name} 🌿 (touche E)`, action: () => {
