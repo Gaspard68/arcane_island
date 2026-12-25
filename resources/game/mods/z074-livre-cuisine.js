@@ -109,7 +109,7 @@
       Object.entries(PAGES).forEach(([p, [title, how]]) => {
         const row = L.filter(r => r.page === p), m = row.filter(r => c.got[r.k] > 0).length;
         h += `<div class="item" style="background:#fffaf0;border-color:#c9a26a"><b>${title} · ${m} / ${row.length}${c.rw[p] ? ' ✓' : ''}</b><small>${how}</small><div class="row" style="gap:6px;flex-wrap:wrap">`;
-        row.forEach(r => { const k = c.got[r.k] || 0; h += `<div style="width:140px;border:2px ${k ? 'solid #c9a26a' : 'dashed #b8b4cc'};border-radius:10px;padding:5px;background:#fff;text-align:center"><span style="font-size:24px;${k ? '' : 'filter:grayscale(1);opacity:.35'}">${r.ico}</span><br><b style="font-size:11px">${k ? esc(r.name) : '???'}</b><br><small style="font-size:10px">${k ? `${esc(r.need)} · cuisiné ${k} fois` : 'Recette à découvrir'}</small></div>`; });
+        row.forEach(r => { const k = c.got[r.k] || 0; h += `<div style="width:140px;border:2px ${k ? 'solid #c9a26a' : 'dashed #b8b4cc'};border-radius:10px;padding:5px;background:#fff;text-align:center"><span style="font-size:24px;${k ? '' : 'filter:grayscale(1);opacity:.35'}">${r.ico}</span><br><b style="font-size:12px">${k ? esc(r.name) : '???'}</b><br><small style="font-size:12px">${k ? `${esc(r.need)} · cuisiné ${k} fois` : 'Recette à découvrir'}</small></div>`; });
         h += '</div></div>';
       });
       return h;

@@ -81,8 +81,14 @@
       const got = all.filter(k => have[k]).length, hyb = Object.keys(have).filter(k => /^hyb_/.test(k));
       let h = item(`${got} / ${all.length} espèces trouvées`, 'Chaque monstre que tu apprivoises remplit une case. Les espèces 🌊 nagent, les ❔ te manquent encore.');
       const byW = {}; all.forEach(k => { let w = 'autre'; try { w = mountHome(k); } catch (e) { void e; } (byW[w] = byW[w] || []).push(k); });
-      Object.entries(byW).forEach(([w, ks]) => { const n = ks.filter(k => have[k]).length;
-        h += `<div class="item"><b>${esc((WORLDS[w] || {}).name || w)} · ${n} / ${ks.length}</b><div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${ks.map(k => `<span style="padding:2px 8px;border-radius:10px;border:2px solid var(--ink);font-size:12px;background:${have[k] ? '#d8f5e0' : '#eee'}">${have[k] ? '✅ ' + esc(MOUNTS[k].name) + (have[k] > 1 ? ' ×' + have[k] : '') : '❔ ' + esc(MOUNTS[k].name)}${swimmer(k) ? ' 🌊' : ''}</span>`).join('')}</div></div>`; });
+      /* liste 8 : une partie qui s'ouvre par univers (celui où tu es est ouvert), avec la photo de chaque espèce */
+      const cell = k => `<span class="${have[k] ? '' : 'no'}" style="background:${have[k] ? '#d8f5e0' : '#eee'}">${K2.monPic(k)}${have[k] ? '✅ ' : '❔ '}${esc(MOUNTS[k].name)}${have[k] > 1 ? ' ×' + have[k] : ''}${swimmer(k) ? ' 🌊' : ''}</span>`;
+      const byU = {}; Object.keys(byW).forEach(w => { const u = (WORLDS[w] || {}).uni || 'origine'; (byU[u] = byU[u] || []).push(w); });
+      const here = byU[W && W.uni] ? W.uni : 'origine';
+      Object.entries(byU).sort((a, b) => (b[0] === here) - (a[0] === here)).forEach(([u, ws]) => {
+        const ks = [].concat(...ws.map(w => byW[w])), n = ks.filter(k => have[k]).length;
+        h += K2.fold('album116:' + u, `${n === ks.length ? '✅ ' : ''}${esc((UNIVERSES[u] || {}).name || u)} · ${n} / ${ks.length}`, ws.map(w => `<small><b>${esc((WORLDS[w] || {}).name || w)}</b></small><div class="mg225" style="margin:4px 0 8px">${byW[w].map(cell).join('')}</div>`).join(''), u === here);
+      });
       if (hyb.length) h += item(`🧬 Espèces créées par élevage : ${hyb.length}`, hyb.map(k => esc(typeName(k))).join(' · '));
       return h + btn('cmd', '← Écurie', ' data-cmd="/ecurie"', 'alt');
     }

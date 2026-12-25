@@ -101,7 +101,7 @@
     html: () => {
       const c = C(), n = CONS.filter(x => c.got[x.k]).length, nt = isNight(), u = W && UNIVERSES[W.uni] ? W.uni : null;
       let h = `<div class="item"><b>${nt ? '🌙 C’est la nuit : les étoiles brillent !' : '☀️ C’est le jour : pas d’étoiles…'}</b><small>La nuit, dehors, observe le ciel et relie les étoiles d’une constellation. Chaque nuit, chaque univers montre une constellation différente. Nouvelle constellation : ${fmt(NEW_RW())} $ · carte complète : ${fmt(ALL_RW)} $ et le titre « Astronome ».</small>${nt && u && skyOk() ? `<small>Cette nuit dans l’${esc(UNIVERSES[u].name)} : ${c.got[tonight(u).k] ? `✓ ${esc(tonight(u).name)} (déjà sur ta carte)` : 'une constellation à découvrir !'}</small><button class="btn green" style="align-self:flex-start" data-act="b077_obs">🔭 Observer le ciel</button>` : ''}</div>`;
-      h += `<div class="item"><b>Ta carte du ciel : ${n} / ${CONS.length}</b><div class="row" style="gap:8px;flex-wrap:wrap">${CONS.map(cs => `<div style="text-align:center;width:104px">${mini(cs, !!c.got[cs.k])}<br><small style="font-size:10px">${c.got[cs.k] ? esc(cs.name) : '???'}</small></div>`).join('')}</div></div>`;
+      h += `<div class="item"><b>Ta carte du ciel : ${n} / ${CONS.length}</b><div class="row" style="gap:8px;flex-wrap:wrap">${CONS.map(cs => `<div style="text-align:center;width:104px">${mini(cs, !!c.got[cs.k])}<br><small style="font-size:12px">${c.got[cs.k] ? esc(cs.name) : '???'}</small></div>`).join('')}</div></div>`;
       return h;
     }
   };

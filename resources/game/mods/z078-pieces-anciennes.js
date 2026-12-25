@@ -49,7 +49,7 @@
   /* ---------- panneau ---------- */
   function coinHtml(c, n) {
     const own = n > 0;
-    return `<div style="width:112px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px"><div style="width:62px;height:62px;border-radius:50%;border:4px double ${own ? c.M.col : '#b8b4cc'};background:${own ? `radial-gradient(circle at 35% 30%, #fff8, ${c.M.col})` : '#ece9f5'};display:flex;align-items:center;justify-content:center;font-size:28px;${own ? '' : 'filter:grayscale(1);opacity:.4'}">${FACES[c.u] || '⭐'}</div><b style="font-size:11px;color:${own ? c.M.col : 'inherit'}">${own ? c.M.name : '???'}</b>${own ? `<small>× ${n}</small>` : ''}${n > 1 ? `<button class="btn alt" style="padding:2px 6px;font-size:10px" data-act="b078_sell" data-k="${c.k}">Vendre 1 double (${fmt(c.M.sell)} $)</button>` : ''}</div>`;
+    return `<div style="width:112px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px"><div style="width:62px;height:62px;border-radius:50%;border:4px double ${own ? c.M.col : '#b8b4cc'};background:${own ? `radial-gradient(circle at 35% 30%, #fff8, ${c.M.col})` : '#ece9f5'};display:flex;align-items:center;justify-content:center;font-size:28px;${own ? '' : 'filter:grayscale(1);opacity:.4'}">${FACES[c.u] || '⭐'}</div><b style="font-size:12px;color:${own ? c.M.col : 'inherit'}">${own ? c.M.name : '???'}</b>${own ? `<small>× ${n}</small>` : ''}${n > 1 ? `<button class="btn alt" style="padding:2px 6px;font-size:12px" data-act="b078_sell" data-k="${c.k}">Vendre 1 double (${fmt(c.M.sell)} $)</button>` : ''}</div>`;
   }
   PANELS.b078 = {
     title: () => '🪙 Pièces anciennes',
@@ -58,7 +58,7 @@
       let h = `<div class="item"><b>Pièces : ${n} / ${L.length}</b>${bar(n / Math.max(1, L.length) * 100, '#d9a000')}<small>Les monstres de chaque univers cachent parfois une pièce ancienne : bronze (assez rare), argent (rare) ou or (très rare). Les monstres dorés et les boss en laissent 3 fois plus souvent. Les 3 pièces d’un univers : ${fmt(UNI_RW())} $ · toutes : ${fmt(ALL_RW)} $ et le titre « Numismate ». Les doubles se vendent.</small></div>`;
       unis().forEach(u => {
         const row = L.filter(c => c.u === u), m = row.filter(c => q.got[c.k] > 0).length;
-        h += `<div class="item"><b>${esc(UNIVERSES[u].name)} · ${m} / ${row.length}${q.rw[u] ? ' ✓' : ''}</b><div class="row" style="gap:8px;flex-wrap:wrap">${row.map(c => coinHtml(c, q.got[c.k] || 0)).join('')}</div></div>`;
+        h += K2.fold('b078:' + u, `${esc(UNIVERSES[u].name)} · ${m} / ${row.length}${q.rw[u] ? ' ✓' : ''}`, `<div class="row" style="gap:8px;flex-wrap:wrap">${row.map(c => coinHtml(c, q.got[c.k] || 0)).join('')}</div>`, u === ((W && W.uni) || 'origine') || m > 0);
       });
       return h;
     }
