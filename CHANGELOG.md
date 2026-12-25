@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.268.1](https://github.com/Gaspard68/arcane_island/compare/v2.268.0...v2.268.1) (2026-12-25)
+
+### Corrections
+
+* les portails emmènent à nouveau sur l’île principale, même si on s’arrête dedans ou si on n’a plus le niveau ([51aab25](https://github.com/Gaspard68/arcane_island/commit/51aab25c1ed600ad86b34cfd8b87a6c0ff29f410))
+
 ## [2.268.0](https://github.com/Gaspard68/arcane_island/compare/v2.267.1...v2.268.0) (2026-12-25)
 
 ### Nouveautés
