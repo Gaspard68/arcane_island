@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.268.4](https://github.com/Gaspard68/arcane_island/compare/v2.268.3...v2.268.4) (2026-12-25)
+
+### Corrections
+
+* le boss géant ne reste plus bloqué à 1 point de vie, plus d’arbre dans la montgolfière du village et panneaux des classements plus nets ([ef6b11b](https://github.com/Gaspard68/arcane_island/commit/ef6b11b6063f63d46c4941cd9032d66b6ad303f8))
+
 ## [2.268.3](https://github.com/Gaspard68/arcane_island/compare/v2.268.2...v2.268.3) (2026-12-25)
 
 ### Corrections

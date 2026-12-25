@@ -86,6 +86,15 @@ async function allPanels(who) {
       await wait(200); const avant = rouges(); S.teintures.armure = 'rouge'; await wait(400);
       if (!formes().length || avant || rouges() !== formes().length) out.push({k: 'teinture d’armure', err: `${rouges()} forme(s) teinte(s) sur ${formes().length}`});
     } catch (e) { out.push({k: 'teinture d’armure', err: e.message}); }
+    /* la tenue suit l'armure : le haut change avec le plastron, pas le pantalon, et tout redevient normal sans armure */
+    try {
+      const haut = () => PP.torso.material.color.getHex(), bas = () => PP.legs[0].material.color.getHex();
+      S.teintures.armure = null; S.armor = {}; applyArmor(); await wait(200); const h0 = haut(), b0 = bas();
+      S.armor = {plastron: 't1'}; applyArmor(); await wait(200); const h1 = haut(), b1 = bas();
+      S.teintures.armure = 'rouge'; await wait(300); const h2 = haut();
+      S.armor = {}; applyArmor(); await wait(200);
+      if (h1 === h0 || b1 !== b0 || h2 === h1 || haut() !== h0) out.push({k: 'tenue accordée à l’armure', err: [h0, h1, h2, haut(), b0, b1].map(c => c.toString(16)).join(' ')});
+    } catch (e) { out.push({k: 'tenue accordée à l’armure', err: e.message}); }
     return {n: Object.keys(PANELS).length, out, running: typeof running !== 'undefined' && running};
   }).catch(e => ({n: 0, out: [{k: '(jeu)', err: e.message}], running: false}));
   await page.context().close();
