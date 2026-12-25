@@ -13034,6 +13034,7 @@ function renderPanel() {
     h += __tt`<div class="item"><b>Musique en cours : ${st ? st.name : '—'}</b><small>La musique change selon l’endroit (village, îles, mondes, sous l’eau, espace, boss…) et ce que tu fais (combat, mini-jeu, voyage, portail). Les bruitages suivent tes actions : coups, tirs, magie, monstres touchés, minage, coupe du bois, achats, montures, portails, bateaux…</small></div>`;
     h += __tt`<div class="item"><label for="auMusic"><b>Volume de la musique : <span id="auMusicV">${Math.round(AU.music * 100)} %</span></b></label><input id="auMusic" type="range" min="0" max="100" value="${Math.round(AU.music * 100)}" style="width:100%"></div>`;
     h += __tt`<div class="item"><label for="auSfx"><b>Volume des bruitages : <span id="auSfxV">${Math.round(AU.sfx * 100)} %</span></b></label><input id="auSfx" type="range" min="0" max="100" value="${Math.round(AU.sfx * 100)}" style="width:100%"></div>`;
+    h += __tt`<div class="item"><label for="auAmb"><b>Volume des sons de l’île (vagues, oiseaux, vent…) : <span id="auAmbV">${Math.round((AU.amb == null ? 0.6 : AU.amb) * 100)} %</span></b></label><input id="auAmb" type="range" min="0" max="100" value="${Math.round((AU.amb == null ? 0.6 : AU.amb) * 100)}" style="width:100%"></div>`;
     h += __tt`<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ${AU.mute ? 'red' : 'green'}" data-act="aumute">${AU.mute ? __t('Son coupé — réactiver') : __t('Couper le son (M)')}</button><button class="btn alt" data-act="autest">Tester un bruitage</button></div>`;
     h += __tt`<div class="item" style="background:#eaf6ff"><b>Le son ne marche pas ?</b><small>Touche chaque bouton et regarde lequel fait un bip :</small>
       <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn alt" data-act="sndt" data-k="direct">Test 1 : bip direct</button><button class="btn alt" data-act="sndt" data-k="lecteur">Test 2 : bip du jeu</button><button class="btn alt" data-act="sndt" data-k="file">Test 3 : bip fichier</button></div>
@@ -14080,6 +14081,7 @@ function applyCmdFilter() {
 $('#panelBody').addEventListener('input', e => {
   if (e.target.id === 'cmdFilter') { cmdFilter = e.target.value; applyCmdFilter(); }
   if (e.target.id === 'bestiQ') { BESTI.q = e.target.value; bestiFilter(); }
+  if (e.target.id === 'auAmb') { AU.amb = +e.target.value / 100; $('#auAmbV').textContent = Math.round(AU.amb * 100) + ' %'; audioSave(); }
   if (e.target.id === 'auMusic' || e.target.id === 'auSfx') { const v = +e.target.value / 100; if (e.target.id === 'auMusic') { AU.music = v; $('#auMusicV').textContent = Math.round(v * 100) + ' %'; } else { AU.sfx = v; $('#auSfxV').textContent = Math.round(v * 100) + ' %'; sfx('coin', 0.15); } audioSave(); }
 });
 $('#panelBody').addEventListener('click', e => {
@@ -16269,7 +16271,7 @@ function audioReset() {
   try { if (actx) actx.close(); } catch (e) {}
   actx = null; MUS.style = null; MUS.fading = false;
 }
-function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; if (typeof silentEl !== 'undefined' && silentEl && AU.mute) silentEl.pause(); if (auEl && AU.mute) auEl.pause(); }
+function audioApply() { if (!actx) return; auMaster.gain.value = AU.mute ? 0 : 1; musicBus.gain.value = AU.music * 0.6; sfxBus.gain.value = AU.sfx; if (window.ambVolume) ambVolume(); if (typeof silentEl !== 'undefined' && silentEl && AU.mute) silentEl.pause(); if (auEl && AU.mute) auEl.pause(); }
 function audioSave() { saveJSON(AUDIO_KEY, AU); audioApply(); }
 /* Débloquer le son sur mobile : Chrome (Android) et Safari (iPhone) n'autorisent le son qu'au moment où l'on
    LÈVE le doigt (touchend, click) ou au clavier, pas au simple contact (touchstart, pointerdown).
@@ -59703,7 +59705,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const D = K3.D = {}, grp = (par, x, y, z) => { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); if (par) par.add(g); return g; };
   /* enlève les vieilles formes ; garde les étiquettes, les lueurs et ce qui est dans « garde » */
   const vide = (g, garde) => { g.children.slice().forEach(c => { if (garde && garde.includes(c)) return; if (c.isMesh || c.isLine || (c.isGroup && !(garde && garde.length === 0))) g.remove(c); }); return g; };
-  window.nd = function (g, nom, p) { p = p || {}; if (!g || !D[nom]) return g; const t = new THREE.Group(), avant = g.children.slice(); try { D[nom](t, p, g); } catch (e) { console.warn('modele decor', nom, e); return g; } const G = p.garde || []; avant.forEach(c => { if (!G.includes(c) && (c.isMesh || c.isLine || (c.isGroup && !c.userData.lbl && c.children.length && !c.children.every(q => q.isSprite)))) g.remove(c); }); t.children.slice().forEach(c => g.add(c)); g.userData.nd = nom; return g; };
+  window.nd = function (g, nom, p) { p = p || {}; if (!g || !D[nom]) return g; const t = new THREE.Group(), avant = g.children.slice(); try { D[nom](t, p, g); } catch (e) { console.warn('modele decor', nom, e); return g; } const G = p.garde || []; avant.forEach(c => { if (!G.includes(c) && (c.isMesh || c.isLine || (c.isGroup && !c.userData.lbl && c.children.length && !c.children.every(q => q.isSprite)))) g.remove(c); }); t.children.slice().forEach(c => g.add(c)); g.userData.nd = nom; if (t.userData.fumee) g.userData.fumee = t.userData.fumee; return g; };
   const F = (par, cle, def, f, x, y, z, o) => { const m = fige(cle, def, f, Object.assign({seg: 0.8}, o)); m.position.set(x || 0, y || 0, z || 0); par.add(m); return m; };
   Object.assign(K3, {vide, fixe: F, grp});
 
@@ -60455,6 +60457,202 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   HOOK.state.push(st => { const n = S ? etape(curWeaponId()) : 0; if (n) st.wev = n; });
   HOOK.remote.push((R, p) => { const n = p.wev | 0; if (R && R.wm && n > 0 && n < 5 && R.wm.userData.orne !== n) { if (R.wm.userData.orne) { R.wm.children.filter(c => c.userData.orne217).forEach(c => R.wm.remove(c)); R.wm.userData.orne = 0; } orner(R.wm, n); } });
   K.tests.allure218 = n => { S.combat2 = S.combat2 || {}; S.combat2.wxp = S.combat2.wxp || {}; S.combat2.wxp[curWeaponId()] = [0, 50, 200, 600, 1500][n]; equip(); return weaponMesh.userData.orne || 0; };
+})();
+
+</script>
+<script id="mod-z219-vie-des-iles">
+/* ===== La vie des îles : la journée des habitants, empreintes, maisons éclairées, panneaux de direction, sons de chaque île, petits animaux ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, K3 = window.K3D, {two, PI, shade, fige, rot} = K3, H2 = PI / 2, V = THREE.Vector3;
+  const rnd = (a, b) => a + Math.random() * (b - a), pioche = L => L[Math.floor(Math.random() * L.length)], dehors = () => !!W && !W.interior && !W.dedans, loin = (x, z) => Math.hypot(x - player.pos.x, z - player.pos.z);
+  const leger = () => IS_TOUCH || !HQ(), solY = (x, z) => groundAt(x, z), theme = () => THEMES[W.theme] || {};
+
+  /* ================= 17. la journée des habitants : travail, repas, promenade, repos. On peut leur parler à toute heure ================= */
+  let HAB = [];
+  const OBJ = {}, objet = (n, f) => { const g = fige('tenu_' + n, {}, f, {seg: 0.55}); return g; };
+  const TENU = {
+    marteau: k => { k.cy(null, k.m('bark', 0x8b5a2b), 0.03, 0.03, 0.5, [0, 0.1, 0]); k.s(null, k.m('metal', 0x8d93a8), [0.13, 0.08, 0.08], [0, 0.36, 0], {e: 0.4}); },
+    balai: k => { k.cy(null, k.m('bark', 0x9a6a3a), 0.025, 0.025, 1.5, [0, -0.1, 0]); k.l(null, k.m('bark', 0xe0b860), [[0, 0], [0.05, 0], [0.16, -0.34], [0, -0.36]], [0, -0.82, 0]); },
+    livre: k => { two(s => k.op(null, k.m('cloth', 0xfffaf0), () => new THREE.BoxGeometry(0.2, 0.03, 0.28), [s * 0.1, 0, 0], [0, 0, s * 0.18])); k.op(null, k.m('cloth', 0x7a3f9a), () => new THREE.BoxGeometry(0.42, 0.02, 0.3), [0, -0.025, 0]); },
+    pomme: k => { k.s(null, k.m('wet', 0xe0342a), [0.09, 0.085, 0.09]); k.cy(null, k.m('bark', 0x5a3a22), 0.01, 0.01, 0.06, [0, 0.1, 0]); },
+    lanterne: k => { const m = k.m('metal', 0x3a3a48); k.cy(null, m, 0.1, 0.12, 0.04, [0, -0.32, 0]); k.n(null, m, 0.13, 0.1, [0, -0.02, 0]); k.cy(null, k.g(0xffd27a), 0.08, 0.08, 0.24, [0, -0.19, 0]); k.o(null, m, 0.07, 0.012, [0, 0.06, 0]); },
+    arrosoir: k => { const m = k.m('metal', 0x4a9ad9); k.cy(null, m, 0.12, 0.13, 0.22, [0, -0.2, 0]); k.t(null, m, [[0, -0.26, 0.1], [0, -0.14, 0.28], [0, -0.08, 0.34]], 0.025, 0.035); k.o(null, m, 0.09, 0.015, [0, -0.05, 0], [0, H2, 0]); }
+  };
+  const metier = n => (/forgeron|armuri|mineur/i.test(n) ? 'marteau' : /sage|enchant|biblioth|quête|astronom|cartograph|magic|postier/i.test(n) ? 'livre' : /druid|jardin|fermi|herbor|fleur/i.test(n) ? 'arrosoir' : 'balai');
+  /* suit aussi le jour ou la nuit imposés par la météo */
+  const moment = () => { const h = clockHour(), n = nightAmount(), m = h < 6.3 || h >= 22 ? 'nuit' : h < 12 ? 'travail' : h < 13.5 ? 'repas' : h < 18 ? 'travail' : 'soir'; return n < 0.1 && (m === 'nuit' || m === 'soir') ? 'travail' : n > 0.9 && (m === 'travail' || m === 'repas') ? 'soir' : m; };
+  const makeNPC0 = makeNPC; makeNPC = function (x, z, c, name) {
+    const ni = interactables.length, nc = colliders.length, r = makeNPC0.apply(this, arguments), it = interactables[ni], col = colliders[nc], g = worldGroup.children.slice().reverse().find(o => o.userData && o.userData.isHuman && Math.abs(o.position.x - x) < 0.01 && Math.abs(o.position.z - z) < 0.01), h = g && NPC_HUM.get(g);
+    if (h && it) HAB.push({h, g, it, col, x, z, nom: String(name), wg: worldGroup, ph: Math.random() * 9, etat: '', cible: null, t: rnd(1, 5), y0: g.position.y, ang0: g.rotation.y, tenu: null, dist: 99}); return r;
+  };
+  const libre = (q, x, z) => !colliders.some(c => c !== q.col && Math.hypot(c.x - x, c.z - z) < (c.r || 0.5) + 0.75) && !interactables.some(i => i !== q.it && i.pos && Math.hypot(i.pos.x - x, i.pos.z - z) < 1.6) && Math.abs(solY(x, z) - solY(q.x, q.z)) < 0.7 && !inSea(x, z);
+  function tenir(q, n) { if (q.tenuN === n) return; q.tenuN = n; if (q.tenu && q.tenu.parent) q.tenu.parent.remove(q.tenu); q.tenu = null; if (!n || !q.h.hand) return; const o = objet(n, TENU[n]); if (n === 'lanterne') { o.rotation.x = 1.25; const s = glowSprite(0xffc870, 1.1); s.position.y = -0.19; o.add(s); } q.h.hand.add(o); q.tenu = o; }
+  const bulle = (q, t) => { if (!q.zz && t) { q.zz = addLabel(q.g, 3.0, t, 'npc'); } else if (q.zz && !t) { const l = q.zz; q.zz = null; l.el.remove(); const i = labels.indexOf(l); if (i >= 0) labels.splice(i, 1); } };
+  function vivre(q, dt) {
+    const h = q.h, g = q.g; if (g.userData.walk || g.userData.fixe217) return; const d = loin(g.position.x, g.position.z); q.dist = d; if (d > 48) return;
+    const m = W.interior ? 'travail' : moment(), pres = d < 4.6 && !player.soar, t = time + q.ph, et = pres ? 'accueil' : m; q.t -= dt;
+    if (et !== q.etat) { q.etat = et; q.cible = null; q.t = rnd(1.5, 5); h.legL.rotation.x = h.legR.rotation.x = 0; limbJoints(h, 0, 0, 0); if (h.elbowR) h.elbowR.rotation.x = 0; h.armL.rotation.set(0, 0, 0); h.armR.rotation.set(0, 0, 0); h.head.rotation.x = 0; h.torso.rotation.x = 0; g.rotation.x = 0; q.salut = pres ? 1.4 : 0; bulle(q, et === 'nuit' ? '💤' : null); tenir(q, et === 'accueil' || et === 'nuit' ? null : et === 'soir' ? 'lanterne' : et === 'repas' ? 'pomme' : metier(q.nom)); }
+    let y = solY(g.position.x, g.position.z), marche = false, ang = null;
+    if (et === 'accueil') { ang = Math.atan2(player.pos.x - g.position.x, player.pos.z - g.position.z); if (q.salut > 0) { q.salut -= dt; h.armR.rotation.x = -2.7; h.armR.rotation.z = 0.25 + Math.sin(t * 11) * 0.3; if (q.salut <= 0) { h.armR.rotation.x = 0; h.armR.rotation.z = 0; } } }
+    else if (et === 'nuit') { NX.sit(h); y -= 0.62; h.head.rotation.x = 0.42 + Math.sin(t * 1.1) * 0.06; h.torso.rotation.x = 0.08 + Math.sin(t * 1.1) * 0.02; }
+    else if (et === 'repas') { NX.sit(h); y -= 0.62; const u = Math.max(0, Math.sin(t * 1.3)); h.armR.rotation.x = -0.7 - u * 1.1; if (h.elbowR) h.elbowR.rotation.x = -0.6 - u * 0.9; h.head.rotation.x = Math.sin(t * 9) * 0.03 * u; }
+    else {
+      if (q.cible) { const dx = q.cible[0] - g.position.x, dz = q.cible[1] - g.position.z, l = Math.hypot(dx, dz), v = 1.1 * dt; if (l < 0.08) { q.cible = null; q.t = rnd(4, 10); } else { marche = true; g.position.x += dx / l * Math.min(v, l); g.position.z += dz / l * Math.min(v, l); ang = Math.atan2(dx, dz); q.it.pos.set(g.position.x, 0, g.position.z); if (q.col) { q.col.x = g.position.x; q.col.z = g.position.z; } } }
+      else if (q.t <= 0) { q.t = rnd(3, 8); if (!W.interior) { const R = et === 'soir' ? 3.2 : 2, a = Math.random() * PI * 2, x = q.x + Math.cos(a) * R * Math.random(), z = q.z + Math.sin(a) * R * Math.random(); if (libre(q, x, z) && libre(q, (x + g.position.x) / 2, (z + g.position.z) / 2)) q.cible = [x, z]; } }
+      const s = marche ? Math.sin(t * 8) : 0; h.legL.rotation.x = s * 0.55; h.legR.rotation.x = -s * 0.55; limbJoints(h, Math.max(0, -s) * 0.6, Math.max(0, s) * 0.6); h.armL.rotation.x = -s * 0.4;
+      if (et === 'soir') { h.armR.rotation.x = -0.75; if (h.elbowR) h.elbowR.rotation.x = -0.5; }
+      else if (!marche) { const k = metier(q.nom); if (k === 'marteau') { const u = (t * 1.1) % 1; h.armR.rotation.x = u < 0.7 ? -0.5 - u * 2.1 : -1.97 + (u - 0.7) * 4.6; if (h.elbowR) h.elbowR.rotation.x = -0.5; if (u < 0.05 && d < 12 && !q.toc) { q.toc = 1; sfxAmb(() => tone(rnd(1500, 1900), 0.12, {type: 'triangle', vol: 0.05 * (1 - d / 12), bus: ambBus})); } else if (u > 0.2) q.toc = 0; }
+        else if (k === 'livre') { h.armR.rotation.x = -1.0; if (h.elbowR) h.elbowR.rotation.x = -0.7; h.head.rotation.x = 0.3; }
+        else { h.armR.rotation.x = -0.55 + Math.sin(t * 2.6) * 0.12; h.armR.rotation.z = Math.sin(t * 2.6) * 0.22; } }
+      else h.armR.rotation.x = s * 0.4;
+    }
+    g.position.y += (y - g.position.y) * Math.min(1, dt * 6); if (ang != null) { const c = g.rotation.y, da = Math.atan2(Math.sin(ang - c), Math.cos(ang - c)); g.rotation.set(0, c + da * Math.min(1, dt * 7), 0); }
+  }
+
+  /* ================= 18. empreintes dans la neige et le sable ================= */
+  const NEIGE = /glace|toundra|grottes|blizzard|montagne|ski|bonhomme|igloo/, SABLE = /desert|oasis|canyon|pyramides|tempete|crique|tresor|pirate_hub|plage|western|ville_west|lune|toundra|mont_sacre/;
+  const solMou = () => { if (!dehors()) return null; const id = W.theme || '', T = theme(); if (typeof WX !== 'undefined' && WX.acc && WX.acc.snow > 0.3) return 'neige'; if (NEIGE.test(id) || T.fam === 'glace' || worldId === 'k2_ski') return 'neige'; if (SABLE.test(id) || T.fam === 'pirate' || T.fam === 'western') return 'sable'; return null; };
+  const NP = 220, FORMES = {pied: g => [[0, 0.05, 0.13, 0.2], [0, -0.21, 0.1, 0.1]], patte: () => [[0, -0.05, 0.13, 0.12], [-0.13, 0.12, 0.055, 0.07], [0, 0.17, 0.055, 0.07], [0.13, 0.12, 0.055, 0.07]], griffe: () => [[0, -0.02, 0.06, 0.12], [-0.12, 0.12, 0.035, 0.13], [0, 0.18, 0.035, 0.14], [0.12, 0.12, 0.035, 0.13]]};
+  const EMP = {}; const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P0 = new V(), S0 = new V(), N0 = new V(), UP = new V(0, 1, 0), C0 = new THREE.Color();
+  function moule(n) {
+    if (EMP[n]) return EMP[n]; const L = FORMES[n]().map(([x, z, a, b]) => { const g = new THREE.CircleGeometry(1, 10); g.rotateX(-H2); g.scale(a, 1, b); g.translate(x, 0, z); return g; }), P = [], I = []; L.forEach(g => { const b = P.length / 3; P.push(...g.attributes.position.array); g.index.array.forEach(i => I.push(b + i)); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+    const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}), NP); m.frustumCulled = false; m.count = NP; m.renderOrder = 1; M4.makeScale(0, 0, 0); for (let i = 0; i < NP; i++) { m.setMatrixAt(i, M4); m.setColorAt(i, C0.set(0)); } scene.add(m); return (EMP[n] = {m, i: 0, L: Array(NP).fill(null)});
+  }
+  const DUREE = 26;
+  function pose(E, i, p, k) { const e = 0.35, y = solY(p.x, p.z); N0.set(solY(p.x - e, p.z) - solY(p.x + e, p.z), 2 * e, solY(p.x, p.z - e) - solY(p.x, p.z + e)).normalize(); Q.setFromUnitVectors(UP, N0); Q2.setFromAxisAngle(UP, p.r); Q.multiply(Q2); P0.set(p.x, y + 0.025, p.z); S0.set(p.s * k * p.c, k, p.s * k); E.m.setMatrixAt(i, M4.compose(P0, Q, S0)); }
+  function empreinte(n, x, z, r, s, c) { const E = moule(n), i = E.i = (E.i + 1) % NP, p = E.L[i] = {x, z, r, s, c: c || 1, t: time}; pose(E, i, p, 1); const so = sol; C0.setHex(so === 'neige' ? 0x1c3058 : 0x3a2208); /* sombre et transparent : juste de jour comme de nuit */ E.m.setColorAt(i, C0); E.m.instanceMatrix.needsUpdate = true; if (E.m.instanceColor) E.m.instanceColor.needsUpdate = true; }
+  let sol = null; const PAS = new WeakMap();
+  /* un marcheur laisse une trace tous les « pas » mètres, un pied après l'autre */
+  function marcheur(o, x, z, r, forme, s, ecart) { let q = PAS.get(o); if (!q) PAS.set(o, q = {x, z, c: 1}); const l = Math.hypot(x - q.x, z - q.z); if (l < 0.62 * s + 0.12) return; if (l > 6) { q.x = x; q.z = z; return; } q.c = -q.c; q.x = x; q.z = z; empreinte(forme, x + Math.cos(r) * ecart * q.c, z - Math.sin(r) * ecart * q.c, r, s, q.c); }
+  const wp0 = wxPrint; wxPrint = function () { if (solMou()) return; return wp0.apply(this, arguments); }; /* une seule sorte d'empreintes à la fois */
+  let lent = 0;
+  function empreintes(dt) {
+    lent -= dt; if (lent <= 0) { lent = 0.5; sol = solMou(); for (const n in EMP) { const E = EMP[n]; let ch = false; E.L.forEach((p, i) => { if (!p) return; const a = time - p.t; if (a > DUREE || a < 0 || !sol) { E.L[i] = null; M4.makeScale(0, 0, 0); E.m.setMatrixAt(i, M4); ch = true; } else if (a > DUREE - 6) { pose(E, i, p, (DUREE - a) / 6); ch = true; } }); if (ch) E.m.instanceMatrix.needsUpdate = true; } }
+    if (!sol || voyage) return; const terre = (x, z, y) => Math.abs((y || 0) - solY(x, z)) < 0.12 && !inSea(x, z);
+    if (!player.swim && !player.soar && terre(player.pos.x, player.pos.z, player.jy)) { const m = player.riding; marcheur(player, player.pos.x, player.pos.z, player.rot, m ? 'patte' : 'pied', m ? 1.5 : 1, m ? 0.4 : 0.17); }
+    if (typeof MP !== 'undefined') MP.remotes.forEach(R => { if (loin(R.x, R.z) < 40 && R.root && terre(R.x, R.z, R.root.position.y)) marcheur(R, R.x, R.z, R.rot || 0, 'pied', 1, 0.17); });
+    for (const e of enemies) { if (e.dead || e.def.fly || e.D || loin(e.pos.x, e.pos.z) > 30 || !e.g.visible || e.lift > 0) continue; const f = e.f219 || (e.f219 = /humanoid/.test(e.def.shape || '') ? 'pied' : /dino|raptor|trex|dragon|oiseau|manchot|harpie|griffon|crabe|scorpion/.test(e.kind) || e.def.shape === 'dragon' ? 'griffe' : /slime|serpent|ver|meduse|poisson|fantome|spectre|nuage|esprit|tornade|elem/.test(e.kind) || e.def.shape === 'blob' || e.def.shape === 'fish' || e.def.shape === 'ghost' ? '-' : 'patte'); if (f !== '-') marcheur(e, e.pos.x, e.pos.z, e.g.rotation.y, f, Math.min(2.6, 0.9 * e.def.size), 0.18 * e.def.size); }
+    for (const q of HAB) if (q.cible && q.dist < 30) marcheur(q, q.g.position.x, q.g.position.z, q.g.rotation.y, 'pied', 1, 0.17);
+  }
+
+  /* ================= 19. maisons éclairées et habitées ================= */
+  const JOUR = new THREE.Color(0xa8cfe0), NUIT = new THREE.Color(0xffdf8a); let FEN = [], CHE = [], OMB = [];
+  const texOmbre = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = 64; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#3a2418'; x.beginPath(); x.arc(32, 34, 15, 0, 7); x.fill(); x.beginPath(); x.moveTo(6, 96); x.quadraticCurveTo(8, 52, 32, 52); x.quadraticCurveTo(56, 52, 58, 96); x.fill(); return (t = new THREE.CanvasTexture(c)); }; })();
+  const texFumee = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); [[32, 34, 20], [22, 30, 14], [42, 28, 14]].forEach(([a, b, r]) => { const g = x.createRadialGradient(a, b, 1, a, b, r); g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }); return (t = new THREE.CanvasTexture(c)); }; })();
+  function maisons() { FEN = []; CHE = []; OMB = []; if (!worldGroup) return; worldGroup.updateMatrixWorld(true); worldGroup.traverse(o => { if (o.isMesh && o.material === K3.VITRE) FEN.push(o); if (o.userData && o.userData.fumee) CHE.push({o, L: [], t: 0, p: new V(...o.userData.fumee)}); }); }
+  function fumees(dt, n) {
+    const L = CHE.filter(c => { c.o.getWorldPosition(P0); c.d = loin(P0.x, P0.z); return c.d < 55 && c.o.visible; }).sort((a, b) => a.d - b.d).slice(0, leger() ? 3 : 7);
+    for (const c of CHE) { const on = L.includes(c); c.t -= dt; if (on && c.t <= 0 && c.L.length < 7) { c.t = rnd(0.5, 0.8); const s = new THREE.Sprite(new THREE.SpriteMaterial({map: texFumee(), color: 0xd8d8e0, transparent: true, opacity: 0, depthWrite: false})); P0.copy(c.p); c.o.localToWorld(P0); s.position.copy(P0); s.userData.trait = true; worldGroup.add(s); c.L.push({s, a: 0, x: P0.x, y: P0.y, z: P0.z, k: rnd(0.8, 1.2)}); }
+      for (let i = c.L.length - 1; i >= 0; i--) { const f = c.L[i]; f.a += dt; const u = f.a / 4.2; if (u >= 1) { worldGroup.remove(f.s); f.s.material.dispose(); c.L.splice(i, 1); continue; } f.s.position.set(f.x + Math.sin(f.a * 1.3 + f.x) * 0.18 + u * 0.7, f.y + u * 3.2, f.z + u * 0.3); f.s.scale.setScalar((0.4 + u * 1.5) * f.k); f.s.material.opacity = 0.42 * Math.sin(Math.min(1, u * 1.2) * PI) * (1 - 0.35 * n); } }
+  }
+  let tf = 0;
+  function eclairer(dt) {
+    const n = dehors() ? nightAmount() : 1; K3.VITRE.color.copy(JOUR).lerp(NUIT, Math.min(1, n * 1.15)); fumees(dt, n);
+    tf -= dt; if (tf <= 0) { tf = 1.5; /* des silhouettes passent derrière les fenêtres les plus proches, le soir */
+      const h = clockHour(), veille = n > 0.35 && !(h > 1 && h < 5), L = !veille ? [] : FEN.map(o => { o.getWorldPosition(P0); return [loin(P0.x, P0.z), o]; }).filter(q => q[0] < 32).sort((a, b) => a[0] - b[0]).slice(0, leger() ? 5 : 12).map(q => q[1]).filter((o, i) => (o.id + Math.floor(h)) % 3 !== 0 || i < 2);
+      OMB = OMB.filter(q => { if (L.includes(q.o)) return true; if (q.m.parent) q.m.parent.remove(q.m); q.m.material.dispose(); return false; });
+      L.forEach(o => { if (OMB.some(q => q.o === o)) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.62), new THREE.MeshBasicMaterial({map: texOmbre(), transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide})); m.userData.trait = true; const g = new THREE.Group(); g.add(m); m.position.set(0, -0.17, 0.04 / Math.max(0.01, o.scale.z) + 0.02); const m2 = m.clone(); m2.position.z = -m.position.z; g.add(m2); o.add(g); OMB.push({o, m: g, ph: Math.random() * 9, L: [m, m2]}); g.material = m.material; }); }
+    for (const q of OMB) { const t = time * 0.35 + q.ph, u = Math.sin(t) + Math.sin(t * 2.3) * 0.4, x = Math.max(-0.27, Math.min(0.27, u * 0.34)); q.L.forEach(m => { m.position.x = x; m.material.opacity = Math.abs(u) > 1.05 ? 0 : 0.72; }); }
+  }
+
+  /* ================= 20. panneaux de direction ================= */
+  const ROLES = [[/forgeron/i, '🔨'], [/enchant/i, '✨'], [/écurie|palefrenier/i, '🐴'], [/capitaine.*bateau/i, '⚓'], [/postier|poste/i, '📬'], [/druide/i, '🌿'], [/banqu/i, '🏦'], [/marchand/i, '🛒'], [/quête/i, '❗']];
+  function lieux() { const L = portals.filter(p => WORLDS[p.target]).map(p => ({x: p.pos.x, z: p.pos.z, n: (p.locked ? '🔒 ' : '🌀 ') + WORLDS[p.target].name})); HAB.forEach(q => { const n = q.nom.replace(/<[^>]*>/g, '').split(' — ')[0].replace(/^\p{Extended_Pictographic}️?\s*/u, ''), r = ROLES.find(([re]) => re.test(q.nom)); if (r) L.push({x: q.x, z: q.z, n: r[1] + ' ' + n, metier: 1}); }); return L.filter((p, i) => L.findIndex(o => o.n === p.n) === i); }
+  function planche(txt) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d'), F = t => { x.font = `700 ${t}px Fredoka, sans-serif`; return x.measureText(txt).width; }; let t = 58; while (F(t) > 484 && t > 26) t -= 2; x.fillStyle = '#fff8e6'; x.strokeStyle = '#3a2414'; x.lineWidth = 8; x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeText(txt, 256, 58, 496); x.fillText(txt, 256, 58, 496); const q = new THREE.CanvasTexture(c); q.anisotropy = 4; return q; }
+  const bois = () => fige('panneau_poteau', {}, k => { const b = k.m('bark', 0x8b5a2b); k.cy(null, b, 0.11, 0.14, 3.3, [0, 1.65, 0]); k.n(null, k.m('bark', 0x6b4426), 0.2, 0.24, [0, 3.4, 0]); k.s(null, k.m('rock', 0x8a8a94), [0.34, 0.16, 0.34], [0, 0.05, 0]); }, {seg: 0.8});
+  const latte = () => fige('panneau_latte', {}, k => { k.x(null, k.m('bark', 0xb07a42), [[-0.35, -0.2], [1.7, -0.2], [2.05, 0], [1.7, 0.2], [-0.35, 0.2], [-0.27, 0]], 0.09, [0, 0, 0], null, {bv: 0.02}); two(s => k.s(null, k.m('metal', 0x4a4f60), [0.035, 0.035, 0.07], [0, s * 0.1, 0])); }, {seg: 0.8});
+  function panneau(x, z, L) {
+    const g = new THREE.Group(); g.position.set(x, solY(x, z), z); g.userData.panneau = L.length; g.add(bois());
+    L.slice(0, 5).forEach((p, i) => { const b = new THREE.Group(); b.position.y = 3.0 - i * 0.47; b.rotation.y = Math.atan2(p.x - x, p.z - z) - H2; b.add(latte()); const d = Math.round(Math.hypot(p.x - x, p.z - z)), t = planche(`${p.n} · ${d} m`), geo = new THREE.PlaneGeometry(1.5, 0.328), mt = new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false}); [1, -1].forEach(s => { const m = new THREE.Mesh(geo, mt); m.position.set(0.93, 0, s * 0.075); if (s < 0) m.rotation.y = PI; m.userData.trait = true; b.add(m); }); g.add(b); });
+    worldGroup.add(g); colliders.push({x, z, r: 0.35}); return g;
+  }
+  function panneaux() {
+    if (!dehors() || W.arena || W.race || !(W.hub || W.depart || W.baseIsle || W.market || worldId === 'base' || worldId === 'commerce' || worldId === 'village_amis')) return; const L = lieux(); if (L.length < 2) return;
+    const p0 = player.pos, C = [[p0.x + 3.4, p0.z - 1.5], [-p0.x * 0.6, -p0.z * 0.6 - 3]], F = []; for (const [x0, z0] of C) { for (let e = 0; e < 26; e++) { const a = e * 2.4, r = e * 0.28, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (Math.hypot(x, z) > R - 3 || inSea(x, z) || F.some(f => Math.hypot(f[0] - x, f[1] - z) < 13) || HAB.some(q => Math.hypot(q.x - x, q.z - z) < 3.6) || Math.hypot(x - p0.x, z - p0.z) < 2.4) continue; if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.5) + 1.3) || interactables.some(i => i.pos && Math.hypot(i.pos.x - x, i.pos.z - z) < 2.6)) continue; F.push([x, z]); break; } }
+    F.forEach(([x, z]) => { const T = L.map(p => ({...p, d: Math.hypot(p.x - x, p.z - z)})).filter(p => p.d > 3).sort((a, b) => a.d - b.d), G = [], ang = []; for (const p of [...T.filter(p => p.metier).slice(0, 3), ...T]) { if (G.length >= 5) break; if (G.includes(p)) continue; G.push(p); ang.push(p); } panneau(x, z, G); });
+  }
+
+  /* ================= 21. les sons de chaque île ================= */
+  let ambBus = null; const vol = () => (AU.amb == null ? 0.6 : AU.amb);
+  window.ambVolume = () => { if (!actx || !auMaster) return; if (!ambBus || ambBus.context !== actx) { ambBus = actx.createGain(); ambBus.connect(auMaster); } ambBus.gain.value = vol() * 0.9; };
+  const sfxAmb = f => { if (!actx || AU.mute || vol() <= 0 || document.hidden) return; if (!ambBus || ambBus.context !== actx) ambVolume(); try { f(); } catch (e) { void e; } };
+  const N = (d, o) => noise(d, Object.assign({bus: ambBus}, o)), T = (f, d, o) => tone(f, d, Object.assign({bus: ambBus}, o));
+  const SON = { /* [attente en secondes, son] */
+    vagues: [[4, 7], () => { N(3.4, {type: 'lowpass', freq: 420, slide: 900, q: 0.5, vol: 0.1, attack: 1.5}); N(1.6, {type: 'highpass', freq: 3200, q: 0.4, vol: 0.018, attack: 0.9, at: 1.4}); }],
+    oiseaux: [[2, 6], () => { const f = rnd(2200, 3600), n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) T(f * rnd(0.92, 1.12), 0.09, {at: i * rnd(0.11, 0.16), slide: f * rnd(1.1, 1.4), vol: 0.035, rev: 0.4}); }],
+    mouettes: [[5, 11], () => { for (let i = 0; i < 3; i++) T(rnd(1000, 1200), 0.28, {type: 'triangle', at: i * 0.32, slide: 760, vol: 0.035, rev: 0.4}); }],
+    grillons: [[0.9, 1.6], () => { const f = rnd(4100, 4600); for (let i = 0; i < 4; i++) T(f, 0.03, {at: i * 0.055, vol: 0.02}); }],
+    hibou: [[9, 18], () => { [0, 0.42, 0.62].forEach((a, i) => T(390, i ? 0.32 : 0.22, {at: a, slide: 340, vol: 0.05, rev: 0.7})); }],
+    vent: [[4, 8], () => N(4.2, {freq: rnd(300, 420), slide: rnd(500, 800), q: 2.5, vol: 0.055, attack: 1.8})],
+    ventfroid: [[3, 6], () => N(3.8, {freq: rnd(500, 700), slide: rnd(900, 1300), q: 6, vol: 0.05, attack: 1.4, rev: 0.5})],
+    feuilles: [[3, 7], () => N(1.8, {freq: 3600, slide: 2400, q: 0.5, vol: 0.03, attack: 0.7})],
+    singes: [[8, 16], () => { for (let i = 0; i < 5; i++) T(420 + i * 55, 0.12, {type: 'triangle', at: i * 0.15, slide: 620 + i * 60, vol: 0.035, rev: 0.5}); }],
+    grenouilles: [[3, 7], () => { for (let i = 0; i < 3; i++) T(rnd(170, 210), 0.13, {type: 'sawtooth', at: i * 0.24, slide: 130, filter: 900, vol: 0.05}); }],
+    gouttes: [[1.4, 4], () => T(rnd(900, 1700), 0.12, {slide: 500, vol: 0.045, rev: 1})],
+    lave: [[2, 5], () => { N(1.6, {type: 'lowpass', freq: 160, slide: 60, q: 0.7, vol: 0.14, attack: 0.5}); for (let i = 0; i < 3; i++) T(rnd(90, 160), 0.16, {at: rnd(0, 1.2), slide: 240, vol: 0.05}); }],
+    feu: [[0.7, 1.6], () => { for (let i = 0; i < 3; i++) N(0.03, {freq: rnd(2600, 5200), q: 3, vol: 0.03, at: rnd(0, 0.5)}); }],
+    machines: [[1.6, 2.4], () => { [0, 0.4].forEach(a => { N(0.16, {type: 'lowpass', freq: 700, slide: 200, vol: 0.06, at: a}); T(110, 0.14, {type: 'square', filter: 420, vol: 0.03, at: a}); }); if (Math.random() < 0.25) N(0.9, {type: 'highpass', freq: 3600, vol: 0.03, attack: 0.05, at: 0.8}); }],
+    tictac: [[1, 1], () => { T(1900, 0.03, {type: 'square', filter: 4200, vol: 0.02}); T(1500, 0.03, {type: 'square', filter: 3600, vol: 0.02, at: 0.5}); }],
+    ordi: [[1.5, 4], () => { for (let i = 0; i < 4; i++) T(pioche([520, 660, 880, 1040, 1320]), 0.05, {type: 'square', filter: 2600, at: i * 0.08, vol: 0.02}); }],
+    espace: [[5, 8], () => { T(rnd(70, 100), 5, {type: 'sawtooth', filter: 260, vol: 0.045, attack: 2}); if (Math.random() < 0.4) T(rnd(1200, 1900), 0.7, {vol: 0.018, rev: 1, at: 2}); }],
+    magie: [[3, 7], () => { [0, 4, 7, 12].forEach((d, i) => T(660 * Math.pow(2, (d + pioche([0, 2, 5])) / 12), 0.7, {at: i * 0.13, vol: 0.022, rev: 1})); }],
+    fantomes: [[6, 13], () => T(rnd(320, 460), 2.2, {slide: rnd(200, 280), vol: 0.035, attack: 0.7, rev: 1})],
+    bulles: [[1.5, 4], () => { for (let i = 0; i < 5; i++) T(rnd(300, 700), 0.09, {at: i * rnd(0.07, 0.14), slide: 1000, vol: 0.035}); }],
+    bonbons: [[2.5, 5], () => { [523, 659, 784, 659].forEach((f, i) => T(f * 2, 0.16, {type: 'triangle', at: i * 0.17, vol: 0.022, rev: 0.4})); }],
+    dinos: [[9, 18], () => { N(1.3, {type: 'lowpass', freq: 380, slide: 120, q: 3, vol: 0.13, attack: 0.15, rev: 0.7}); T(95, 1.2, {type: 'sawtooth', slide: 52, filter: 480, vol: 0.06, rev: 0.6}); }],
+    cigales: [[2, 3.5], () => N(1.9, {freq: 5200, q: 9, vol: 0.022, attack: 0.6})],
+    bambou: [[6, 11], () => { T(420, 0.09, {type: 'triangle', vol: 0.07, rev: 0.7}); T(300, 0.12, {type: 'triangle', vol: 0.05, at: 0.05, rev: 0.7}); }],
+    train: [[14, 26], () => { [0, 0.6].forEach(a => { T(466, 0.5, {type: 'triangle', at: a, vol: 0.03, rev: 0.6}); T(587, 0.5, {type: 'triangle', at: a, vol: 0.03, rev: 0.6}); }); }],
+    foule: [[3, 6], () => { for (let i = 0; i < 4; i++) N(0.35, {freq: rnd(320, 700), q: 6, vol: 0.02, at: rnd(0, 1.6), attack: 0.1}); }]
+  };
+  const JN = n => n > 0.55, LIEUX = [
+    [/abysses|recif|fosse|engloutie/, () => ['bulles', 'vagues']], [/station|lune|nebuleuse|asteroides/, () => ['espace']], [/grotte|mine|cristallerie|donjon/, () => ['gouttes', 'vent']], [/volcan|enfer|fournaise|riviere|citadelle|dragon|forge/, () => ['lave', 'feu']],
+    [/horlogerie|sablier/, () => ['tictac', 'machines']], [/desert|canyon|pyramides|tempete/, n => ['vent', JN(n) ? 'grillons' : 'cigales']], [/tonnerre|nuages|aurore|celeste|ciel/, () => ['vent', 'magie']], [/marais|marecage|mare\b/, n => ['grenouilles', JN(n) ? 'grillons' : 'oiseaux']]
+  ], FAMS = {sucre: () => ['bonbons', 'feuilles'], jungle: n => ['singes', JN(n) ? 'grillons' : 'oiseaux', 'feuilles'], glace: () => ['ventfroid', 'vent'], ombre: () => ['fantomes', 'hibou', 'vent'], pirate: () => ['vagues', 'mouettes'], fee: n => ['magie', JN(n) ? 'grillons' : 'oiseaux'], dino: n => ['dinos', JN(n) ? 'grillons' : 'cigales'], meca: () => ['machines'], enfer: () => ['lave', 'feu'], info: () => ['ordi', 'machines'], arcane: () => ['magie', 'vent'], olympe: n => ['cigales', JN(n) ? 'hibou' : 'oiseaux'], nippon: n => ['bambou', JN(n) ? 'grillons' : 'oiseaux'], micro: n => [JN(n) ? 'grillons' : 'cigales', 'feuilles'], western: n => ['vent', JN(n) ? 'grillons' : 'train'], jouets: () => ['tictac', 'bonbons']};
+  const ambiance = () => { if (!W) return []; const n = nightAmount(), id = W.theme || ''; if (W.interior) return W.interior === 'mine' ? ['gouttes'] : /forge/.test(worldId) ? ['feu'] : ['tictac']; if (typeof UW !== 'undefined' && UW.on) return ['bulles']; const L = LIEUX.find(([r]) => r.test(id)); const o = L ? L[1](n) : FAMS[theme().fam] ? FAMS[theme().fam](n) : [JN(n) ? 'grillons' : 'oiseaux', JN(n) ? 'hibou' : 'feuilles']; if (!L && !['info', 'meca', 'arcane', 'jouets'].includes(theme().fam) && Math.hypot(player.pos.x, player.pos.z) > R * 0.6) o.push('vagues'); if (W.hub || W.depart || worldId === 'commerce') o.push('foule'); return o; };
+  const PROCH = {}; function sons(dt) { if (!actx || AU.mute || voyage || mgOpen || vol() <= 0) return; for (const k of ambiance()) { const S0 = SON[k]; if (PROCH[k] == null || PROCH[k] < time - 30) PROCH[k] = time + rnd(0.3, S0[0][1]); if (time >= PROCH[k]) { PROCH[k] = time + rnd(...S0[0]); sfxAmb(S0[1]); } } }
+
+  /* ================= 22. petits animaux du décor : ils vivent leur vie et s'enfuient quand on approche ================= */
+  const oeil = (k, x, y, z, r) => { const n = k.g(0x14101a); two(s => k.s(null, n, [r, r, r * 0.7], [s * x, y, z], {net: 1, q: 0.6})); };
+  const PETITS = {
+    oiseau: {vole: 1, c: [0x4a90e2, 0xe0533a, 0xf2c038, 0x8a5a3a], f: (k, c) => { const A = k.argile(k.m('skin', c), {k: 0.05, pas: 0.03}); A.e(null, [0.13, 0.13, 0.17], [0, 0.17, 0]).e(null, [0.1, 0.1, 0.1], [0, 0.31, 0.1]).e(null, [0.1, 0.09, 0.12], [0, 0.13, 0.06], {c: 0xfff2dc, k: 0.03}); k.x(null, k.m('feather', shade(c, -0.2)), [[-0.05, 0], [0.05, 0], [0.08, -0.2], [-0.08, -0.2]], 0.02, [0, 0.19, -0.13], [H2 - 0.2, 0, 0]); k.n(null, k.m('horn', 0xf5a81c), 0.03, 0.09, [0, 0.3, 0.23], [H2, 0, 0]); oeil(k, 0.075, 0.34, 0.16, 0.02); two(s => k.cy(null, k.m('horn', 0xd98a2a), 0.01, 0.01, 0.08, [s * 0.05, 0.03, 0.01])); }, aile: (k, c) => k.x(null, k.m('feather', shade(c, -0.12)), [[0, 0.08], [0.24, 0.05, 0.14, 0.12], [0.32, -0.08, 0.32, 0.02], [0, -0.1, 0.12, -0.12]], 0.02, null, [H2, 0, 0]), ay: 0.22},
+    papillon: {vole: 1, flotte: 1, c: [0x5a8cff, 0xffb03a, 0xff8ad0, 0xfff07a], f: k => { k.s(null, k.m('chitin', 0x2a2030), [0.018, 0.018, 0.09], [0, 0, 0]); two(s => k.t(null, k.m('chitin', 0x2a2030), [[0, 0.01, 0.08], [s * 0.03, 0.05, 0.13]], 0.005)); }, aile: (k, c) => { k.x(null, k.m('feather', c), [[0, 0], [0.18, 0.13, 0.05, 0.16], [0.13, -0.02, 0.24, 0.02], [0.1, -0.13, 0.16, -0.08], [0, -0.02, 0.02, -0.12]], 0.008, null, [H2, 0, 0], {bv: 0}); }, ay: 0.01},
+    ecureuil: {c: [0xc0622a, 0x8a5a3a], f: (k, c) => { const A = k.argile(k.m('fur', c), {k: 0.06, poil: 0.004, pas: 0.034}); A.e(null, [0.12, 0.17, 0.13], [0, 0.17, 0]).e(null, [0.11, 0.1, 0.12], [0, 0.36, 0.08]).e(null, [0.08, 0.12, 0.05], [0, 0.17, 0.1], {c: 0xfff0dc, k: 0.03}); two(s => { A.e(null, [0.03, 0.06, 0.02], [s * 0.06, 0.46, 0.05], {k: 0.02}); A.e(null, [0.05, 0.03, 0.09], [s * 0.08, 0.03, 0.05]); A.t(null, [[s * 0.08, 0.24, 0.08], [s * 0.04, 0.24, 0.17]], 0.03, 0.025); }); A.t(null, [[0, 0.08, -0.12], [0, 0.24, -0.26], [0, 0.46, -0.24], [0, 0.54, -0.12]], 0.07, 0.1); oeil(k, 0.075, 0.385, 0.16, 0.022); k.s(null, k.m('wet', 0x2a1a1a), [0.016, 0.013, 0.012], [0, 0.36, 0.205]); k.s(null, k.m('bark', 0x9a6a3a), [0.035, 0.045, 0.035], [0, 0.25, 0.2]); }},
+    lapin: {bond: 1, c: [0xd8c8b0, 0x9a8a7a, 0xffffff], f: (k, c) => { const A = k.argile(k.m('fur', c), {k: 0.06, poil: 0.004, pas: 0.036}); A.e(null, [0.14, 0.14, 0.19], [0, 0.15, -0.02]).e(null, [0.11, 0.11, 0.12], [0, 0.28, 0.16]).e(null, [0.06, 0.06, 0.06], [0, 0.17, -0.21], {c: 0xffffff}); two(s => { A.t(null, [[s * 0.045, 0.36, 0.12], [s * 0.06, 0.52, 0.07]], 0.03, 0.026); A.e(null, [0.045, 0.03, 0.1], [s * 0.09, 0.03, 0.02]); }); oeil(k, 0.08, 0.31, 0.23, 0.022); k.s(null, k.m('skin', 0xff9ab0), [0.018, 0.014, 0.012], [0, 0.285, 0.28]); }},
+    crabe: {cote: 1, c: [0xe8622e, 0xd94a5a], f: (k, c) => { const m = k.m('chitin', c); k.s(null, m, [0.17, 0.09, 0.12], [0, 0.12, 0]); two(s => { [-0.06, 0, 0.06].forEach(z => k.t(null, m, [[s * 0.14, 0.12, z], [s * 0.24, 0.14, z * 1.4], [s * 0.28, 0.0, z * 1.6]], 0.016, 0.01)); k.t(null, m, [[s * 0.13, 0.12, 0.08], [s * 0.2, 0.16, 0.17]], 0.022); k.s(null, m, [0.05, 0.035, 0.065], [s * 0.2, 0.17, 0.21]); k.cy(null, m, 0.01, 0.01, 0.07, [s * 0.05, 0.22, 0.08]); }); oeil(k, 0.05, 0.265, 0.085, 0.022); }},
+    lezard: {c: [0x5fae4a, 0xc98a3a], f: (k, c) => { const A = k.argile(k.m('scales', c), {k: 0.04, pas: 0.03}); A.t(null, [[0, 0.07, 0.2], [0, 0.075, 0], [0, 0.06, -0.18], [0.05, 0.04, -0.36], [-0.03, 0.025, -0.5]], 0.075, 0.015).e(null, [0.075, 0.055, 0.1], [0, 0.085, 0.27]); [0.12, -0.12].forEach(z => two(s => A.t(null, [[s * 0.05, 0.06, z], [s * 0.15, 0.06, z + 0.04], [s * 0.18, 0.01, z + 0.06]], 0.024, 0.018))); oeil(k, 0.055, 0.12, 0.31, 0.02); }},
+    grenouille: {bond: 1, c: [0x5fbf4a, 0x3f9a6a], f: (k, c) => { const A = k.argile(k.m('wet', c), {k: 0.05, pas: 0.03}); A.e(null, [0.15, 0.1, 0.16], [0, 0.12, 0]).e(null, [0.12, 0.07, 0.1], [0, 0.16, 0.13]).e(null, [0.11, 0.05, 0.1], [0, 0.07, 0.08], {c: 0xf2f0b0, k: 0.03}); two(s => { A.e(null, [0.045, 0.045, 0.045], [s * 0.075, 0.235, 0.14], {k: 0.02}); A.e(null, [0.05, 0.07, 0.1], [s * 0.15, 0.07, -0.06]); A.e(null, [0.05, 0.015, 0.07], [s * 0.17, 0.015, 0.05]); }); oeil(k, 0.085, 0.245, 0.175, 0.024); }},
+    souris: {c: [0x9a9aa8, 0x8a6a4a], f: (k, c) => { const A = k.argile(k.m('fur', c), {k: 0.04, pas: 0.028}); A.e(null, [0.085, 0.08, 0.13], [0, 0.085, -0.02]).e(null, [0.06, 0.055, 0.085], [0, 0.1, 0.12]); two(s => k.s(null, k.m('skin', 0xffb8c8), [0.045, 0.045, 0.015], [s * 0.055, 0.17, 0.08])); oeil(k, 0.038, 0.125, 0.17, 0.015); k.t(null, k.m('skin', 0xffa8b8), [[0, 0.06, -0.14], [0.06, 0.03, -0.26], [-0.02, 0.04, -0.38]], 0.012, 0.005); k.s(null, k.m('skin', 0xff9ab0), [0.013, 0.012, 0.012], [0, 0.1, 0.205]); }},
+    herisson: {c: [0x8a6a4a], f: (k, c) => { k.s(null, k.m('fur', 0xe8d0a8), [0.11, 0.09, 0.15], [0, 0.1, 0.05]); const p = k.m('bark', 0x5a4028); k.s(null, p, [0.15, 0.14, 0.17], [0, 0.14, -0.04]); for (let i = 0; i < 34; i++) { const a = i * 2.4, y = i / 34, r = Math.sqrt(1 - y * y); k.n(null, p, 0.02, 0.09, [Math.sin(a) * r * 0.155, 0.14 + y * 0.15, -0.05 + Math.cos(a) * r * 0.165], [Math.cos(a) * r * 1.3, 0, -Math.sin(a) * r * 1.3], 4); } oeil(k, 0.055, 0.13, 0.18, 0.018); k.s(null, k.m('wet', 0x1a1014), [0.022, 0.02, 0.02], [0, 0.1, 0.225]); void c; }},
+    luciole: {vole: 1, flotte: 1, nuit: 1, c: [0xf2ff7a], f: k => { k.s(null, k.m('chitin', 0x3a3020), [0.018, 0.018, 0.035], [0, 0, 0.02]); k.s(null, k.g(0xf2ff7a), [0.022, 0.022, 0.03], [0, 0, -0.02]); }, aile: k => k.s(null, k.m('feather', 0xffffff), [0.04, 0.004, 0.02], [0.04, 0.01, 0]), ay: 0.02, lueur: 0xe8ff6a}
+  };
+  const PAR = [[/desert|oasis|canyon|pyramides|western|ville_west|bisons|mine_or/, ['lezard', 'lezard', 'souris', 'oiseau']], [/abysses|recif|fosse|station|lune|nebuleuse|asteroides|volcan|fournaise|riviere|citadelle|enfer|blizzard|codesource|circuits|firewall|usine|forteresse/, []], [/crique|pirate|tresor|epave|plage|regate|hub_abysses/, ['crabe', 'crabe', 'oiseau']], [/marais|marecage|mare\b/, ['grenouille', 'grenouille', 'papillon', 'luciole']], [/glace|toundra|grottes/, ['lapin', 'oiseau']], [/hantee|cimetiere|chateau\b|ombre/, ['souris', 'luciole', 'herisson']], [/sucre|guimauve|sucettes|chocolat|fee|palais|bois_fee|prairie_fee|sakura|nippon|bambous|mont_sacre/, ['papillon', 'papillon', 'lapin', 'oiseau', 'luciole']], [/jouets|circuit|cubes|coffre|grenier/, ['souris', 'souris']], [/info|cloud|pixel|reseau|meca|horlogerie|arcane|bibliotheque|runes|tour|mana|astrale|sablier|cristallerie|illusions|nexus|sanctum/, ['papillon', 'luciole']]];
+  const DEF = ['oiseau', 'oiseau', 'papillon', 'papillon', 'ecureuil', 'lapin', 'herisson', 'luciole', 'grenouille']; let BET = [];
+  function petite(n, i) { const D = PETITS[n], c = D.c[i % D.c.length], g = new THREE.Group(), b = new THREE.Group(); g.add(b); b.add(fige('petit_' + n + c, {color: c}, k => D.f(k, c), {seg: 0.5, trait: false})); const W2 = []; if (D.aile) two(s => { const w = new THREE.Group(); w.position.set(s * 0.05 * (n === 'oiseau' ? 2 : 0.3), D.ay, 0); const a = fige('petitea_' + n + c, {color: c}, k => D.aile(k, c), {seg: 0.4, trait: false}); if (s < 0) a.rotation.z = PI; w.add(a); b.add(w); W2.push([w, s]); }); if (D.lueur) { const h = glowSprite(D.lueur, 0.4); b.add(h); } g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return {g, b, W2, D}; }
+  function animaux() {
+    BET = []; if (!dehors() || W.arena || W.race || W.tower || W.boss || voyage) return; const id = W.theme || '', r = PAR.find(([re]) => re.test(id)), L = r ? r[1] : /^k2_|combat|raid|obstacles|labyrinthe|enigmes|tour_|arene|b052|bac_a|social2/.test(worldId) ? [] : DEF; if (!L.length) return; const nb = leger() ? 6 : 14;
+    for (let i = 0; i < nb; i++) { const n = L[i % L.length], p = freeSpot(Math.random, 6, R - 4, [{x: 0, z: 0, r: 5}]); if (!p || inSea(p.x, p.z)) continue; const q = Object.assign(petite(n, i), {n, x: p.x, z: p.z, hx: p.x, hz: p.z, y: 0, h: 0, r: Math.random() * 6, t: rnd(0, 3), ph: Math.random() * 9, etat: 'calme', cx: p.x, cz: p.z, k: rnd(0.9, 1.25)}); q.g.position.set(p.x, solY(p.x, p.z), p.z); q.g.scale.setScalar(q.k); q.g.userData.petit = n; worldGroup.add(q.g); BET.push(q); }
+  }
+  function bouger(q, dt, nu) {
+    const D = q.D; if (D.nuit) { const on = nu > 0.4; if (q.g.visible !== on) q.g.visible = on; if (!on) return; } const d = loin(q.x, q.z); if (d > 46) { if (q.g.visible && !D.nuit) q.g.visible = false; return; } if (!D.nuit && q.etat !== 'cache') q.g.visible = true;
+    q.t -= dt; const t = time + q.ph;
+    if (q.etat === 'cache') { if (q.t <= 0 && d > 14) { q.etat = 'calme'; q.x = q.hx; q.z = q.hz; q.h = 0; q.t = 1; q.cx = q.x; q.cz = q.z; } else { q.g.visible = false; return; } }
+    if (q.etat === 'calme' && d < (D.flotte ? 2.2 : 4.4) && !player.soar) { q.etat = 'fuite'; q.t = D.vole ? 2.6 : 1.9; const a = Math.atan2(q.x - player.pos.x, q.z - player.pos.z) + rnd(-0.5, 0.5); q.r = a; if (q.n === 'oiseau') sfxAmb(() => N(0.35, {freq: 900, slide: 500, q: 1.2, vol: 0.06})); }
+    let v = 0, bat = 0;
+    if (q.etat === 'fuite') { v = D.vole ? 5 : D.cote ? 3.4 : 5.2; bat = 1; if (D.vole && !D.flotte) q.h += dt * 3.4; if (q.t <= 0) { q.etat = D.flotte ? 'calme' : 'cache'; q.t = rnd(9, 18); if (!D.flotte) { puffDoux(q); q.g.visible = false; return; } } }
+    else if (q.t <= 0) { q.t = rnd(1.5, 5); const a = Math.random() * PI * 2, l = rnd(0.5, 3.5); q.cx = q.hx + Math.cos(a) * l; q.cz = q.hz + Math.sin(a) * l; }
+    if (q.etat === 'calme') { const dx = q.cx - q.x, dz = q.cz - q.z, l = Math.hypot(dx, dz); if (l > 0.12) { v = D.flotte ? 0.9 : D.bond ? 1.3 : 0.8; const a = Math.atan2(dx, dz); q.r += Math.atan2(Math.sin(a - q.r), Math.cos(a - q.r)) * Math.min(1, dt * 6); } }
+    if (v) { const nx = q.x + Math.sin(q.r) * v * dt, nz = q.z + Math.cos(q.r) * v * dt; if (Math.hypot(nx, nz) < edgeAt(nx, nz) - 0.8 && !(q.h < 1 && !D.vole && colliders.some(c => Math.hypot(c.x - nx, c.z - nz) < (c.r || 0.4)))) { q.x = nx; q.z = nz; } else if (q.etat === 'fuite') q.r += dt * 6; else { q.cx = q.x; q.cz = q.z; } }
+    let y = solY(q.x, q.z) + q.h; if (D.flotte) { y += 1.1 + Math.sin(t * 1.7) * 0.35 + Math.sin(t * 4.1) * 0.08; bat = 1; } q.g.position.set(q.x, y, q.z); q.g.rotation.y = D.cote ? q.r + H2 : q.r; const saut = v && !D.vole ? Math.abs(Math.sin(t * (D.bond ? 6 : 13))) : 0; q.b.position.y = saut * (D.bond ? 0.22 : 0.05); q.b.rotation.x = v && !D.vole ? Math.cos(t * (D.bond ? 6 : 13)) * 0.12 : q.n === 'oiseau' && !v ? Math.max(0, Math.sin(t * 2.1) - 0.6) * 1.9 : 0;
+    q.W2.forEach(([w, s]) => { w.rotation.z = s * (bat ? Math.sin(t * (D.flotte ? 13 : 24)) * 0.95 : q.n === 'oiseau' ? -1.25 : 0.4); });
+  }
+  const puffDoux = q => { if (loin(q.x, q.z) < 25 && !q.D.vole) puff(q.x, q.z, q.n === 'crabe' ? 0xf2dc94 : 0x9ac07a); };
+
+  /* ---------- tout ensemble ---------- */
+  HOOK.world.push(() => { const w = worldGroup; HAB = HAB.filter(q => q.wg === w); [maisons, panneaux, animaux].forEach(f => { try { f(); } catch (e) { console.warn('vie des îles', f.name, e); } }); setTimeout(() => { if (worldGroup === w) try { maisons(); } catch (e) { void e; } }, 1500); });
+  HOOK.tick.push(dt => { if (!W || voyage) return; const nu = nightAmount(); for (const q of HAB) try { vivre(q, dt); } catch (e) { q.g.userData.fixe217 = true; console.warn('habitant', e); } empreintes(dt); eclairer(dt); sons(dt); for (const q of BET) bouger(q, dt, nu); });
+  K.tests.vie219 = () => ({habitants: HAB.map(q => [q.nom, q.etat]), fenetres: FEN.length, silhouettes: OMB.length, cheminees: CHE.length, animaux: BET.map(q => q.n + ':' + q.etat), empreintes: Object.fromEntries(Object.entries(EMP).map(([k, E]) => [k, E.L.filter(Boolean).length])), sol, ambiance: ambiance(), moment: moment()});
 })();
 
 </script>
