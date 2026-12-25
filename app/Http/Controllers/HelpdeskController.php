@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\FindPlayer;
 use App\Support\Realtime;
 use App\Support\ServerSettings;
 use App\Support\Wallet;
@@ -362,7 +363,6 @@ class HelpdeskController extends Controller
 
     private static function find(string $pseudo): User
     {
-        return User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first()
-            ?? abort(404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        return FindPlayer::admin($pseudo);
     }
 }

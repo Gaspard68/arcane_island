@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\FindPlayer;
 use App\Support\Perms;
 use App\Support\Realtime;
 use App\Support\SaveRead;
@@ -470,8 +471,7 @@ class MultiplayerController extends Controller
     {
         $me = $request->user();
         abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
-        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
-        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        $u = FindPlayer::admin($pseudo);
         if ($u->id !== $me->id) {
             AdminLog::add($me, 'rejoindre', $u->pseudo); // 2.191 : journal des actions admin
         }
@@ -499,8 +499,7 @@ class MultiplayerController extends Controller
     {
         $me = $request->user();
         abort_unless($me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
-        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
-        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
+        $u = FindPlayer::admin($pseudo);
         if ($u->id !== $me->id) {
             AdminLog::add($me, 'teleporter', $u->pseudo); // 2.191 : journal des actions admin
         }

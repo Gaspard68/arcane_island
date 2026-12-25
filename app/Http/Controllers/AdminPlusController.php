@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\FindPlayer;
 use App\Support\Gains;
 use App\Support\Pseudos;
 use App\Support\Realtime;
@@ -518,10 +519,7 @@ class AdminPlusController extends Controller
 
     private function find(string $pseudo): User
     {
-        $u = User::where('pseudo', $pseudo)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->first();
-        abort_unless($u, 404, 'Aucun joueur avec le pseudo « '.$pseudo.' ».');
-
-        return $u;
+        return FindPlayer::admin($pseudo);
     }
 
     /** Un joueur qu'on peut geler ou avertir : pas soi-même, pas un admin. */

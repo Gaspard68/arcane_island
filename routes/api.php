@@ -271,6 +271,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
     Route::post('/admin/annonce', [AnnouncementController::class, 'store'])->middleware('throttle:admin'); // 2.191 : annonce à tous les joueurs
     Route::post('/admin/annonce/stop', [AnnouncementController::class, 'stop'])->middleware('throttle:admin');
+    Route::get('/admin/annonce/prevues', [AnnouncementController::class, 'planned'])->middleware('throttle:admin'); // liste 6 : annonces programmées
+    Route::post('/admin/annonce/{id}/annuler', [AnnouncementController::class, 'cancel'])->whereNumber('id')->middleware('throttle:admin');
+    Route::get('/admin/joueurs-par-heure', [ChatFilterController::class, 'hours'])->middleware('throttle:admin'); // liste 6 : graphique des rois
     Route::get('/admin/journal', [AnnouncementController::class, 'journal'])->middleware('throttle:admin'); // 2.191 : journal des actions admin (rois)
     Route::get('/admin/stats', [ChatFilterController::class, 'stats'])->middleware('throttle:admin'); // 2.192 : statistiques des joueurs (admins)
     Route::middleware('throttle:admin')->group(function () { // 2.192 : mots interdits du tchat (rois)

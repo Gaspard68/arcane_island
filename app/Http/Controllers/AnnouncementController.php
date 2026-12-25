@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\AdminLog;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,9 @@ class AnnouncementController extends Controller
     /** La dernière annonce encore valable (public). */
     public function show(): JsonResponse
     {
-        $a = DB::table('announcements')->where('expires_at', '>', now())->orderByDesc('id')->first();
+        $a = DB::table('announcements')->where('expires_at', '>', now())
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now())) // liste 6 : une annonce programmée attend son heure
+            ->orderByDesc('id')->first();
 
         return response()->json(['announcement' => $a ? [
             'id' => (int) $a->id,
@@ -36,16 +39,45 @@ class AnnouncementController extends Controller
             'text' => ['required', 'string', 'min:2', 'max:200'],
             'sender' => ['required', 'in:jeu,admins'],
             'minutes' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'at' => ['nullable', 'date', 'after:now', 'before:+31 days'], // liste 6 : annonce programmée
         ]);
         $text = trim(preg_replace('/\s+/u', ' ', $data['text']));
+        $start = isset($data['at']) ? Carbon::parse($data['at'])->utc() : null;
         $id = DB::table('announcements')->insertGetId([
-            'user_id' => $me->id, 'pseudo' => $me->pseudo, 'sender' => $data['sender'], 'text' => $text,
-            'expires_at' => now()->addMinutes($data['minutes'] ?? 5), 'created_at' => now(), 'updated_at' => now(),
+            'user_id' => $me->id, 'pseudo' => $me->pseudo, 'sender' => $data['sender'], 'text' => $text, 'starts_at' => $start,
+            'expires_at' => ($start ?? now())->copy()->addMinutes($data['minutes'] ?? 5), 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('announcements')->where('expires_at', '<', now()->subDay())->delete();
-        AdminLog::add($me, 'annonce', null, ['texte' => $text, 'de' => $data['sender'] === 'admins' ? 'les admins' : 'le jeu']);
+        AdminLog::add($me, $start ? 'annonce_programmee' : 'annonce', null, array_filter(['texte' => $text, 'de' => $data['sender'] === 'admins' ? 'les admins' : 'le jeu', 'a' => $start?->toIso8601String()]));
 
-        return response()->json(['ok' => true, 'id' => $id], 201);
+        return response()->json(['ok' => true, 'id' => $id, 'starts_at' => $start?->toIso8601String()], 201);
+    }
+
+    /** Liste 6 : les annonces programmées qui n'ont pas encore commencé (admins). */
+    public function planned(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+        $rows = DB::table('announcements')->where('starts_at', '>', now())->orderBy('starts_at')->limit(50)->get()->map(fn ($a) => [
+            'id' => (int) $a->id, 'text' => $a->text, 'sender' => $a->sender, 'by' => $a->pseudo,
+            'starts_at' => Carbon::parse($a->starts_at)->toIso8601String(),
+            'minutes' => (int) round(Carbon::parse($a->starts_at)->diffInMinutes(Carbon::parse($a->expires_at))),
+        ]);
+
+        return response()->json(['planned' => $rows]);
+    }
+
+    /** Liste 6 : annuler une annonce programmée (admins). */
+    public function cancel(Request $request, int $id): JsonResponse
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
+        $a = DB::table('announcements')->where('id', $id)->where('starts_at', '>', now())->first();
+        abort_unless($a, 404, 'Cette annonce programmée n’existe plus (elle a peut-être déjà commencé).');
+        DB::table('announcements')->where('id', $id)->delete();
+        AdminLog::add($me, 'annonce_annulee', null, ['texte' => $a->text]);
+
+        return response()->json(['ok' => true]);
     }
 
     /** Arrêter l'annonce en cours (admins). */
@@ -53,7 +85,8 @@ class AnnouncementController extends Controller
     {
         $me = $request->user();
         abort_unless($me && $me->isAdmin(), 403, 'Commande réservée aux admins du jeu.');
-        $n = DB::table('announcements')->where('expires_at', '>', now())->update(['expires_at' => now()]);
+        $n = DB::table('announcements')->where('expires_at', '>', now())
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))->update(['expires_at' => now()]); // les annonces programmées restent
         if ($n) {
             AdminLog::add($me, 'annonce_stop');
         }

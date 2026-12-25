@@ -138,6 +138,16 @@ class ChatFilterController extends Controller
         return $this->index($request);
     }
 
+    /** Liste 6 : joueurs connectés heure par heure sur 7 jours (rois). */
+    public function hours(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        abort_unless($me && $me->isOwner(), 403, 'Réservé aux rois.');
+        PlayerStats::sample();
+
+        return response()->json(['hours' => PlayerStats::hours()]);
+    }
+
     /** Statistiques des joueurs (admins) : connectés maintenant, records, comptes, activité. */
     public function stats(Request $request): JsonResponse
     {
