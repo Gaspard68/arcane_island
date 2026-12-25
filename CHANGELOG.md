@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.265.0](https://github.com/Gaspard68/arcane_island/compare/v2.264.0...v2.265.0) (2026-12-25)
+
+### Nouveautés
+
+* glisser une fenêtre vers le bas pour la fermer, écran rangé pour le téléphone et la tablette tenus debout, et rappel de pause (coupé de base, dans Compte) ([5df7541](https://github.com/Gaspard68/arcane_island/commit/5df7541d7620f4b32428f56636efbb206adda22e))
+
+### Technique
+
+* traduction anglaise de la note de version ([e10406c](https://github.com/Gaspard68/arcane_island/commit/e10406cc21ab879ba4f96729cf275d2975a509ed))
+
 ## [2.264.0](https://github.com/Gaspard68/arcane_island/compare/v2.263.0...v2.264.0) (2026-12-25)
 
 ### Nouveautés
