@@ -205,5 +205,13 @@
   }
   const core0 = makeCreatureCore;
   makeCreatureCore = function (def) { const k = def.lowpoly ? null : keyOf(def), f = k && R[k]; if (f) { try { const q = new Kit(k, def); if (!q.done && ENEMIES[k] && def !== ENEMIES[k]) { f(new Kit(k, ENEMIES[k]), ENEMIES[k]); q.done = CACHE.get(q.ck); } /* les formes et les taches se calculent toujours aux couleurs d'origine, pas à celles d'un bébé */ q.T = teintes(k, def); return f(q, def); } catch (e) { console.warn('modele', k, e); } } return core0(def); };
-  window.K3D = {R, Kit, two, rot, up, shade, mix, PI, reg(keys, f) { keys.split(' ').forEach(k => { R[k] = f; }); }};
+  /* objet qui ne bouge pas (arme, décor, meuble) : mêmes outils que les monstres, mais une forme simple, calculée une fois et partagée.
+     o.trait = false : sans contour ; f(k) dessine, et peut renvoyer {halos: [[couleur, taille, x, y, z]]} */
+  const FIGE = new Map(), INK2 = new THREE.MeshBasicMaterial({color: 0x1d2340, side: THREE.BackSide});
+  function fige(key, def, f, o) {
+    const k0 = new Kit('fige_' + key, def || {}), id = k0.ck + '|' + (o && o.seg || ''); let D = FIGE.get(id);
+    if (!D) { if (o && o.seg) k0.seg = Math.max(6, Math.round(k0.seg * o.seg)); k0.halo = () => new THREE.Object3D(); const r = f(k0, def) || {}; k0.root.updateMatrixWorld(true); const b = k0.bake(), L = []; k0.slots.forEach((s, i) => { const g = b.geo[i]; if (!g) return; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.shared = true; s.mt.skinning = false; s.mt.userData.shared = true; L.push([g, s.mt, !s.glow && s.mt.opacity > 0.5]); }); if (b.ink) { b.ink.deleteAttribute('skinIndex'); b.ink.deleteAttribute('skinWeight'); b.ink.userData.shared = true; } D = {L, ink: b.ink, halos: r.halos || []}; FIGE.set(id, D); }
+    const g = new THREE.Group(); D.L.forEach(([q, m, c]) => { const e = new THREE.Mesh(q, m); e.castShadow = e.receiveShadow = c; g.add(e); }); if (D.ink && HQ() && !(o && o.trait === false)) { const e = new THREE.Mesh(D.ink, INK2); e.userData.ink = e.userData.trait = true; g.add(e); } if (!(o && o.halos === false)) D.halos.forEach(h => { const s = glowSprite(h[0], h[1]); s.position.set(h[2] || 0, h[3] || 0, h[4] || 0); g.add(s); }); return g;
+  }
+  window.K3D = {R, Kit, fige, geoS, geoT, geoX, two, rot, up, shade, mix, PI, reg(keys, f) { keys.split(' ').forEach(k => { R[k] = f; }); }};
 })();
