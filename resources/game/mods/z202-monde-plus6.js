@@ -15,12 +15,13 @@
   function fastHtml() {
     const ids = fastList();
     const dot = id => { const d = typeof window.danger201 === 'function' ? window.danger201(id) : null; return d ? d[1] + ' ' : ''; };
-    const hubs = ids.filter(isHub).sort((a, b) => BOAT_DESTS.indexOf(a) - BOAT_DESTS.indexOf(b)), worlds = ids.filter(id => !isHub(id)).sort((a, b) => (WORLDS[a].lvl[0] - WORLDS[b].lvl[0]));
+    const isles = voyageOrder(BOAT_DESTS.filter(id => ids.includes(id))), hubs = isles.filter(id => voyageRank(id) < 3), specials = isles.filter(id => voyageRank(id) === 3), worlds = ids.filter(id => !isHub(id)).sort((a, b) => (WORLDS[a].lvl[0] - WORLDS[b].lvl[0]));
     const chip = id => { const w = WORLDS[id], lock = S.level < (w.req || 1); return `<button class="btn alt" data-act="fast202" data-id="${esc(id)}" style="padding:4px 10px;font-size:13px" ${lock ? 'disabled' : ''}>${dot(id)}${esc(w.name)}${!isHub(id) && w.lvl ? ` <small style="display:inline">Nv ${w.lvl[0]}–${w.lvl[1]}</small>` : ''}</button>`; };
     let h = `<b style="font-size:14px">🧭 ${__t('Voyage rapide')}</b> <small style="display:inline">${__t('Touche une île ou un monde déjà visité pour y aller tout de suite.')}</small>`;
     if (!ids.length) return h + `<div><small>${__t('Les îles et les mondes que tu visites apparaîtront ici.')}</small></div>`;
     if (hubs.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${hubs.map(chip).join('')}</div>`;
     if (worlds.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${worlds.map(chip).join('')}</div>`;
+    if (specials.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${specials.map(chip).join('')}</div>`; /* tout en bas */
     return h;
   }
   function paintFast() {
