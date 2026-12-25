@@ -79,6 +79,13 @@ async function allPanels(who) {
       }
       closePanel();
     } catch (e) { out.push({k: 'bouton Retour', err: e.message}); }
+    /* la teinture choisie doit colorer l'armure portée */
+    try {
+      S.armors = {t1: {s: 'plastron', m: 'fer', x: 0}}; S.armor = {plastron: 't1'}; S.teintures = {owned: {rouge: 1}, arme: {}, armure: null}; applyArmor();
+      const formes = () => { const L = []; armorAcc.forEach(g => g.traverse(o => { if (o.isMesh && !o.userData.trait) L.push(o); })); return L; }, rouges = () => formes().filter(o => o.material.color.r > o.material.color.b * 1.5).length;
+      await wait(200); const avant = rouges(); S.teintures.armure = 'rouge'; await wait(400);
+      if (!formes().length || avant || rouges() !== formes().length) out.push({k: 'teinture d’armure', err: `${rouges()} forme(s) teinte(s) sur ${formes().length}`});
+    } catch (e) { out.push({k: 'teinture d’armure', err: e.message}); }
     return {n: Object.keys(PANELS).length, out, running: typeof running !== 'undefined' && running};
   }).catch(e => ({n: 0, out: [{k: '(jeu)', err: e.message}], running: false}));
   await page.context().close();
