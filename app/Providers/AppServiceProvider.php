@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +18,12 @@ class AppServiceProvider extends ServiceProvider
         //
     }
 
+    /** Le souvenir d'une connexion réussie de ce joueur à cette adresse (l'adresse n'est pas gardée en clair). */
+    public static function knownPlace(string $pseudo, string $ip): string
+    {
+        return 'auth-ok.'.hash_hmac('sha256', mb_strtolower($pseudo).'|'.$ip, (string) config('app.key'));
+    }
+
     /**
      * Bootstrap any application services.
      */
@@ -25,11 +32,18 @@ class AppServiceProvider extends ServiceProvider
         // Limites de requêtes, chacune avec son propre compteur : la synchronisation multijoueur
         // (plusieurs fois par seconde) ne doit pas épuiser la limite de la sauvegarde, du chat, etc.
         $by = fn (string $name, int $perMinute) => RateLimiter::for($name, fn (Request $r) => Limit::perMinute($perMinute)->by($name.'|'.($r->user()?->id ?: $r->ip())));
-        // inscription, connexion : 10 par minute pour un appareil, et 30 par heure pour un même pseudo (deviner un mot de passe depuis plusieurs appareils)
-        RateLimiter::for('auth', fn (Request $r) => [
-            Limit::perMinute(10)->by('auth|'.($r->user()?->id ?: $r->ip())),
-            Limit::perHour(30)->by('auth-u|'.(mb_strtolower(trim((string) ($r->input('pseudo') ?? $r->input('login') ?? ''))) ?: $r->ip())),
-        ]);
+        // inscription, connexion : 10 par minute pour un appareil, et 30 par heure pour un même pseudo (deviner un mot de passe depuis plusieurs appareils) ;
+        // là où le joueur s'est déjà connecté, les essais sont comptés à part : un autre ne peut pas l'empêcher de se connecter en se trompant exprès
+        RateLimiter::for('auth', function (Request $r) {
+            $name = $r->input('pseudo') ?? $r->input('login');
+            $name = is_string($name) ? mb_strtolower(trim($name)) : '';
+            $home = $name !== '' && Cache::has(self::knownPlace($name, (string) $r->ip()));
+
+            return [
+                Limit::perMinute(10)->by('auth|'.($r->user()?->id ?: $r->ip())),
+                Limit::perHour(30)->by('auth-u|'.($name ?: $r->ip()).($home ? '|'.$r->ip() : '')),
+            ];
+        });
         $by('save', 120);       // sauvegarde de la partie
         $by('account', 10);     // suppression du compte
         $by('admin', 60);       // commandes d'administration

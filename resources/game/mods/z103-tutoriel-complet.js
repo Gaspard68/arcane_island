@@ -308,7 +308,7 @@
       C('♟️', 'Échecs, bataille navale et jeux de groupe', [
         '<b>Échecs</b> (/echecs) : les pièces sont des monstres qui se battent (slime = pion, golem = tour, pégase = cavalier, spectre = fou, harpie = dame, pharaon = roi). Touche ta pièce, puis une case verte ou rouge.',
         '<b>Bataille navale</b> (/bataillenavale) : cache tes 5 bateaux, puis tirez chacun votre tour. <b>Chifoumi</b> (/chifoumi) : pierre, feuille, ciseaux, le premier à 2 points gagne.',
-        'Ces trois jeux se jouent contre le jeu, ou contre un ami avec un compte : la partie l’attend, même si vous n’êtes pas connectés en même temps.',
+        'Ces trois jeux se jouent contre le jeu, ou contre un ami avec un compte : la partie l’attend, même si vous n’êtes pas connectés en même temps. Aux échecs contre un ami, le serveur vérifie chaque coup et annonce lui-même le mat ou l’égalité.',
         '<b>Tir à la corde</b> et <b>Qui est l’imposteur ?</b> (/jeux) : à plusieurs, dans la même session. À la corde, appuie sur « Tire ! » quand le cercle devient vert.'
       ], [['Échecs', '/echecs'], ['Bataille navale', '/bataillenavale'], ['Chifoumi', '/chifoumi'], ['Jeux de groupe', '/jeux']]),
       C('🍻', 'La taverne et les jeux de plein air', [

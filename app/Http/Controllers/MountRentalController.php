@@ -36,6 +36,14 @@ class MountRentalController extends Controller
         return response()->json($this->view($request->user()));
     }
 
+    /** La monture dans la partie enregistrée de son propriétaire, ou null s'il ne l'a pas (ou plus). */
+    private static function mountOf(int $owner, string $uid): ?array
+    {
+        $save = json_decode((string) DB::table('game_saves')->where('user_id', $owner)->value('data'), true);
+
+        return collect($save['boxes'] ?? [])->flatten(1)->first(fn ($m) => is_array($m) && (string) ($m['uid'] ?? '') === $uid);
+    }
+
     /** Proposer une monture : le serveur la prend dans la partie enregistrée (on ne peut proposer que ce qu'on a). */
     public function store(Request $request): JsonResponse
     {
@@ -47,8 +55,7 @@ class MountRentalController extends Controller
         if ($stop = ChatFilterController::check($me, $data['name'], 'mot')) {
             return $stop;
         }
-        $save = json_decode((string) DB::table('game_saves')->where('user_id', $me->id)->value('data'), true);
-        $mount = collect($save['boxes'] ?? [])->flatten(1)->first(fn ($m) => is_array($m) && (string) ($m['uid'] ?? '') === $data['uid']);
+        $mount = self::mountOf((int) $me->id, $data['uid']);
         if (! $mount) {
             return response()->json(['message' => 'Cette monture n’est pas dans ta partie enregistrée : réessaie dans quelques secondes.'], 409);
         }
@@ -65,6 +72,9 @@ class MountRentalController extends Controller
     public function rent(Request $request, int $id): JsonResponse
     {
         $me = $request->user();
+        if ($stop = Perms::deny($me, 'acheter')) {
+            return $stop;
+        }
 
         return DB::transaction(function () use ($me, $id) {
             $r = DB::table('mount_rentals')->where('id', $id)->whereNull('ends_at')->lockForUpdate()->first();
@@ -73,6 +83,11 @@ class MountRentalController extends Controller
             }
             if (DB::table('mount_rentals')->where('renter_id', $me->id)->where('ends_at', '>', now())->exists()) {
                 return response()->json(['message' => 'Tu loues déjà une monture : attends qu’elle rentre chez elle.'], 409);
+            }
+            if (! self::mountOf((int) $r->owner_id, $r->uid)) { // vendue ou donnée depuis
+                DB::table('mount_rentals')->where('id', $id)->delete();
+
+                return response()->json(['message' => 'Cette monture n’est plus à louer.'], 409);
             }
             $led = Wallet::pay($me, (int) $r->price);
             DB::table('mount_rentals')->where('id', $id)->update(['renter_id' => $me->id, 'ends_at' => now()->addMinutes(self::HOUR), 'updated_at' => now()]);

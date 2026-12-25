@@ -129,17 +129,32 @@ class SharedHomeController extends Controller
             return self::no('Seule la personne qui a créé la maison peut faire ça', 403);
         }
         self::tell((int) $m->home_id, $uid);
-        DB::transaction(function () use ($m, $who, $owner) {
-            DB::table('shared_home_members')->where('home_id', $m->home_id)->where('user_id', $who)->delete();
-            $next = DB::table('shared_home_members')->where('home_id', $m->home_id)->whereNotNull('room')->orderBy('id')->value('user_id');
-            if (! $next) {
-                DB::table('shared_homes')->where('id', $m->home_id)->delete();
-            } elseif ($who === $owner) {
-                DB::table('shared_homes')->where('id', $m->home_id)->update(['owner_id' => $next]);
-            }
-        });
+        self::drop((int) $m->home_id, $who);
 
         return self::view($uid);
+    }
+
+    /** Un habitant s'en va : la maison reste aux autres (elle passe au plus ancien si c'était la sienne), ou disparaît s'il n'y a plus personne. */
+    private static function drop(int $home, int $who): void
+    {
+        DB::transaction(function () use ($home, $who) {
+            DB::table('shared_home_members')->where('home_id', $home)->where('user_id', $who)->delete();
+            $next = DB::table('shared_home_members')->where('home_id', $home)->whereNotNull('room')->orderBy('id')->value('user_id');
+            if (! $next) {
+                DB::table('shared_homes')->where('id', $home)->delete();
+            } else {
+                DB::table('shared_homes')->where('id', $home)->where('owner_id', $who)->update(['owner_id' => $next]);
+            }
+        });
+    }
+
+    /** Le compte est supprimé : ses colocataires gardent la maison. */
+    public static function removeUser(int $uid): void
+    {
+        if ($m = self::membership($uid)) {
+            self::tell((int) $m->home_id, $uid);
+            self::drop((int) $m->home_id, $uid);
+        }
     }
 
     /** Les objets d'une pièce : le salon (à tous) ou ma chambre. */

@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=3da6ce0b59"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eb7ca03fa6"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -3594,7 +3594,7 @@ const ORB_DIST = Math.hypot(21, 17), ORB_PITCH = Math.atan2(21, 17), ORB_MIN = 0
 let orb = false, orbYaw = 0, orbPitch = ORB_PITCH; try { orb = localStorage.getItem(VIEW_KEY) === 'orb'; } catch (e) {}
 const orbOn = () => orb && !(window.NX && NX.camOn); /* un jeu qui place lui-même la caméra garde sa caméra et ses commandes */
 const orbLook = (dYaw, dPitch) => { if (!orbOn()) return; orbYaw += dYaw; orbPitch = Math.max(ORB_MIN, Math.min(ORB_MAX, orbPitch + dPitch)); };
-const viewBtnText = () => { const n = fpv ? __t('Vue du dragon') : tpv ? __t('Vue de haut') : orb ? '1re personne' : IS_TOUCH ? __t('Vue libre') : __t('Vue tournante'); return IS_TOUCH ? n : n + ' (V)'; };
+const viewBtnText = () => { const n = fpv ? __t('Vue du dragon') : tpv ? __t('Vue de haut') : orb ? __t('1re personne') : IS_TOUCH ? __t('Vue libre') : __t('Vue tournante'); return IS_TOUCH ? n : n + ' (V)'; };
 /* un bâtiment ou un grand panneau entre la caméra et le joueur : la caméra passe devant (seuls les grands objets comptent, pas les arbres ni les habitants) */
 const ORB_WALL = {wg: null, t: 0, L: [], ray: new THREE.Raycaster(), n: 0, max: ORB_DIST, d: ORB_DIST};
 function orbWalls() {
@@ -43858,7 +43858,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       C('♟️', __t('Échecs, bataille navale et jeux de groupe'), [
         __t('<b>Échecs</b> (/echecs) : les pièces sont des monstres qui se battent (slime = pion, golem = tour, pégase = cavalier, spectre = fou, harpie = dame, pharaon = roi). Touche ta pièce, puis une case verte ou rouge.'),
         __t('<b>Bataille navale</b> (/bataillenavale) : cache tes 5 bateaux, puis tirez chacun votre tour. <b>Chifoumi</b> (/chifoumi) : pierre, feuille, ciseaux, le premier à 2 points gagne.'),
-        __t('Ces trois jeux se jouent contre le jeu, ou contre un ami avec un compte : la partie l’attend, même si vous n’êtes pas connectés en même temps.'),
+        __t('Ces trois jeux se jouent contre le jeu, ou contre un ami avec un compte : la partie l’attend, même si vous n’êtes pas connectés en même temps. Aux échecs contre un ami, le serveur vérifie chaque coup et annonce lui-même le mat ou l’égalité.'),
         __t('<b>Tir à la corde</b> et <b>Qui est l’imposteur ?</b> (/jeux) : à plusieurs, dans la même session. À la corde, appuie sur « Tire ! » quand le cercle devient vert.')
       ], [[__t('Échecs'), '/echecs'], [__t('Bataille navale'), '/bataillenavale'], [__t('Chifoumi'), '/chifoumi'], [__t('Jeux de groupe'), '/jeux']]),
       C('🍻', __t('La taverne et les jeux de plein air'), [
@@ -51242,7 +51242,7 @@ setInterval(() => {
   ACTS.k2_bacc = async b => { const d = await K.call('POST', `/boards/${+b.dataset.k}/accept`); if (d) { load(); show(d.game); } };
   ACTS.k2_bleave = async b => { const g = B8.list.find(x => x.id === +b.dataset.k); if (g && g.status === 'on' && !confirm(__t('Abandonner cette partie ? L’autre joueur gagne.'))) return; if (await K.call('POST', `/boards/${+b.dataset.k}/leave`)) load(); };
   ACTS.k2_bopen = async b => { const g = await get(+b.dataset.k); if (g) show(g); };
-  K.poke.plateau = async d => { await load(); const g = B8.list.find(x => x.id === d.id); if (!g) return; const live = CH.id === g.id && worldId === CID ? chessOpen : NV.id === g.id && NV.o && NV.o.open ? navalOpen : PF.id === g.id && PF.o && PF.o.open ? pfcOpen : null; if (live) { const f = await get(g.id); if (f) live(f); return; } if (g.status === 'invite' && !g.first) { toast(__tt`${NAMES[g.type]} : ${g.other} t’invite ! (${g.type === 'pfc' ? '/chifoumi' : g.type === 'naval' ? '/bataillenavale' : '/echecs'})`, '#ffc933'); sfx('special', 0.2); } else if (g.status === 'on' && g.my_turn) toast(__tt`${NAMES[g.type]} : à toi de jouer contre ${g.other} !`, '#7ee0a1'); };
+  K.poke.plateau = async d => { await load(); const g = B8.list.find(x => x.id === d.id); if (!g) return; const live = CH.id === g.id && worldId === CID ? chessOpen : NV.id === g.id && NV.o && NV.o.open ? navalOpen : PF.id === g.id && PF.o && PF.o.open ? pfcOpen : null; if (live) { const f = await get(g.id); if (f) live(f); return; } if (g.status === 'invite' && !g.first) { toast(__tt`${NAMES[g.type]} : ${g.other} t’invite ! (${g.type === 'pfc' ? '/chifoumi' : g.type === 'naval' ? '/bataillenavale' : '/echecs'})`, '#ffc933'); sfx('special', 0.2); } else if (g.status === 'on' && g.my_turn) toast(__tt`${NAMES[g.type]} : à toi de jouer contre ${g.other} !`, '#7ee0a1'); else if (g.status === 'done' && g.won === false) toast(__tt`${NAMES[g.type]} : ${g.other} a gagné la partie.`, '#c9bfff'); };
   HOOK.start.push(() => { B8.list = []; B8.loaded = false; setTimeout(() => { if (S) load(); }, 9000); });
 
   /* ================= Règles des échecs ================= P pion, T tour, C cavalier, F fou, D dame, R roi ; majuscule = blancs */
@@ -58571,7 +58571,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   CMDS['/programmer'] = CMDS['/annonceprogrammee'];
 
   /* ================= aide ================= */
-  const adminHelp = __t('<div class="item"><b>👑 Pour les rois</b><small>📈 /joueursparheure : le graphique des joueurs connectés heure par heure sur 7 jours, avec le record et les heures les plus fréquentées. ⏰ Dans la fenêtre des annonces (/annoncejeu), « Programmer pour plus tard » affiche l’annonce toute seule au jour et à l’heure choisis. 🔎 Dans les fenêtres et commandes des admins, une partie du pseudo suffit : s’il y a plusieurs joueurs, le jeu les cite.</small></div>');
+  const adminHelp = __t('<div class="item"><b>👑 Pour les rois</b><small>📈 /joueursparheure : le graphique des joueurs connectés heure par heure sur 7 jours, avec le record et les heures les plus fréquentées. ⏰ Dans la fenêtre des annonces (/annoncejeu), « Programmer pour plus tard » affiche l’annonce toute seule au jour et à l’heure choisis. 🔎 Dans les fenêtres et commandes des admins, une partie du pseudo suffit : s’il y a plusieurs joueurs, le jeu les cite. Pour supprimer ou réinitialiser un compte, et pour nommer un admin ou un roi, écris le pseudo en entier.</small></div>');
   HELP_EXTRA.push({toString: () => (IS_ADMIN ? adminHelp : '')}); /* seulement dans l’aide des admins */
   CMD_EXTRA.push([__t('Joueurs par heure (rois)'), '/joueursparheure', true], [__t('Annonce programmée'), '/annonceprogrammee', true]);
 })();

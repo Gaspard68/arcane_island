@@ -50,10 +50,11 @@ class VillageWarController extends Controller
         return min(self::DAYS - 1, (int) Carbon::parse($w->starts_at)->tz('Europe/Paris')->startOfDay()->diffInDays(now('Europe/Paris')->startOfDay()));
     }
 
-    /** Les points par habitant, pour qu'un petit village ait sa chance. */
+    /** Les points par habitant, pour qu'un petit village ait sa chance. Celui qui a marqué des points puis est parti compte encore : renvoyer du monde ne fait pas monter la moyenne. */
     private static function score(object $w, int $vid): float
     {
-        $n = max(1, DB::table('village_members')->where('village_id', $vid)->count());
+        $here = DB::table('village_members')->where('village_id', $vid)->pluck('user_id');
+        $n = max(1, DB::table('village_war_points')->where('war_id', $w->id)->where('village_id', $vid)->pluck('user_id')->merge($here)->unique()->count());
 
         return round(DB::table('village_war_points')->where('war_id', $w->id)->where('village_id', $vid)->sum('points') / $n, 1);
     }

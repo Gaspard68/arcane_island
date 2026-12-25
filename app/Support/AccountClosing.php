@@ -6,13 +6,14 @@ use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
+use App\Http\Controllers\SharedHomeController;
 use App\Http\Controllers\VillageController;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Supprimer un compte sans rien faire perdre aux autres : la base efface tout ce qui appartient au compte, donc on met d'abord
- * à l'abri ce qui est aussi aux autres joueurs (sa guilde, son village, les enchères déjà payées, les prêts, les coffres partagés).
+ * à l'abri ce qui est aussi aux autres joueurs (sa guilde, son village, sa colocation, les enchères déjà payées, les prêts, les coffres partagés).
  */
 class AccountClosing
 {
@@ -26,6 +27,7 @@ class AccountClosing
             GuildController::removeMember($id);
             VillageController::removeUser($id);
             MarketController::closeStandOf($id);
+            SharedHomeController::removeUser($id);
             self::auctions($u);
             self::loans($u);
             self::chests($u);

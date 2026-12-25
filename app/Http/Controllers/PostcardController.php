@@ -13,6 +13,8 @@ class PostcardController extends Controller
 {
     public const KEEP = 20;
 
+    public const PER_SENDER = 5; // au-delà, dans un album plein, un joueur remplace ses propres cartes
+
     public const GAP_S = 30;
 
     private function list(User $me): JsonResponse
@@ -49,8 +51,12 @@ class PostcardController extends Controller
         }
         DB::table('postcards')->insert(['to_id' => $to->id, 'from_id' => $me->id, 'from_pseudo' => $me->pseudo, 'text' => GuestbookController::clean($data['text']),
             'image' => $data['image'], 'created_at' => now(), 'updated_at' => now()]);
-        $keep = DB::table('postcards')->where('to_id', $to->id)->orderByDesc('id')->limit(self::KEEP)->pluck('id');
-        DB::table('postcards')->where('to_id', $to->id)->whereNotIn('id', $keep)->delete();
+        // album plein : celui qui en envoie beaucoup remplace d'abord ses propres cartes, pas celles des autres
+        $all = DB::table('postcards')->where('to_id', $to->id)->orderByDesc('id')->get(['id', 'from_id']);
+        if ($all->count() > self::KEEP) {
+            $mine = $all->where('from_id', $me->id);
+            DB::table('postcards')->where('id', ($mine->count() > self::PER_SENDER ? $mine : $all)->last()->id)->delete();
+        }
         Realtime::player((int) $to->id, 'poke', ['what' => 'carte']);
 
         return response()->json(['ok' => true, 'to' => $to->pseudo], 201);

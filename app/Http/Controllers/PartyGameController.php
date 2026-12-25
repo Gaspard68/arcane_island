@@ -420,9 +420,13 @@ class PartyGameController extends Controller
         if (! $g || $g->status !== 'on' || $g->type !== 'corde') {
             return response()->json(['message' => 'Pas de tir à la corde en cours'], 409);
         }
-        $p = DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->first();
-        $sec = ($now - max((int) $p->last_ms, Carbon::parse($g->started_at)->getTimestampMs())) / 1000;
-        DB::table('party_players')->where('id', $p->id)->update(['score' => (float) $p->score + min($data['pulls'], (int) ceil($sec * self::PULLS_SEC)), 'last_ms' => $now]);
+        DB::transaction(function () use ($g, $me, $now, $data) {
+            $p = DB::table('party_players')->where('game_id', $g->id)->where('user_id', $me)->lockForUpdate()->first();
+            $from = max((int) $p->last_ms, Carbon::parse($g->started_at)->getTimestampMs());
+            $n = max(0, min($data['pulls'], intdiv(($now - $from) * self::PULLS_SEC, 1000)));
+            // le temps pas encore utilisé sert au prochain envoi (une seconde au plus) : envoyer plus souvent ne fait pas tirer plus vite
+            DB::table('party_players')->where('id', $p->id)->update(['score' => (float) $p->score + $n, 'last_ms' => max($from + (int) ceil($n * 1000 / self::PULLS_SEC), $now - 1000)]);
+        });
         if (abs(self::rope(self::players((int) $g->id))) >= self::ROPE) {
             self::finish($g);
             self::notify($g, 'fin', $me);

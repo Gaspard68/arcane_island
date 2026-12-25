@@ -51,7 +51,7 @@ class SocialPlusController extends Controller
         $me = $request->user();
         $u = $this->other($data['pseudo'], $me);
         $details = trim((string) ($data['details'] ?? '')) ?: null;
-        $chat = array_values(array_filter(array_map(fn ($l) => trim((string) $l), $data['chat'] ?? []))) ?: null;
+        $chat = $this->said($u, $data['chat'] ?? []) ?: null;
         $chat = $chat ? json_encode($chat, JSON_UNESCAPED_UNICODE) : null;
         $open = DB::table('player_reports')->where('reporter_id', $me->id)->where('target_id', $u->id)->where('status', 'open')->first();
         if ($open) {
@@ -64,6 +64,23 @@ class SocialPlusController extends Controller
         DB::table('player_reports')->insert(['reporter_id' => $me->id, 'target_id' => $u->id, 'reason' => $data['reason'], 'details' => $details, 'chat' => $chat, 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['ok' => true, 'updated' => false], 201);
+    }
+
+    /**
+     * Le tchat joint vient du jeu de celui qui signale : on ne garde que ce que le joueur a vraiment écrit (sinon on pourrait lui inventer des insultes).
+     *
+     * @param  array<int, ?string>  $lines  « Pseudo : message »
+     * @return list<string>
+     */
+    private function said(User $u, array $lines): array
+    {
+        if (! $lines) {
+            return [];
+        }
+        $real = DB::table('mp_messages')->where('user_id', $u->id)->orderByDesc('id')->limit(500)->get(['pseudo', 'text'])
+            ->map(fn (object $m) => mb_substr($m->pseudo.' : '.$m->text, 0, 200))->flip();
+
+        return array_values(array_filter(array_map(fn (?string $l) => trim((string) $l), $lines), fn (string $l) => $real->has(mb_substr($l, 0, 200))));
     }
 
     public function reports(Request $request): JsonResponse

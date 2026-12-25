@@ -106,7 +106,7 @@
   CMDS['/programmer'] = CMDS['/annonceprogrammee'];
 
   /* ================= aide ================= */
-  const adminHelp = '<div class="item"><b>👑 Pour les rois</b><small>📈 /joueursparheure : le graphique des joueurs connectés heure par heure sur 7 jours, avec le record et les heures les plus fréquentées. ⏰ Dans la fenêtre des annonces (/annoncejeu), « Programmer pour plus tard » affiche l’annonce toute seule au jour et à l’heure choisis. 🔎 Dans les fenêtres et commandes des admins, une partie du pseudo suffit : s’il y a plusieurs joueurs, le jeu les cite.</small></div>';
+  const adminHelp = '<div class="item"><b>👑 Pour les rois</b><small>📈 /joueursparheure : le graphique des joueurs connectés heure par heure sur 7 jours, avec le record et les heures les plus fréquentées. ⏰ Dans la fenêtre des annonces (/annoncejeu), « Programmer pour plus tard » affiche l’annonce toute seule au jour et à l’heure choisis. 🔎 Dans les fenêtres et commandes des admins, une partie du pseudo suffit : s’il y a plusieurs joueurs, le jeu les cite. Pour supprimer ou réinitialiser un compte, et pour nommer un admin ou un roi, écris le pseudo en entier.</small></div>';
   HELP_EXTRA.push({toString: () => (IS_ADMIN ? adminHelp : '')}); /* seulement dans l’aide des admins */
   CMD_EXTRA.push(['Joueurs par heure (rois)', '/joueursparheure', true], ['Annonce programmée', '/annonceprogrammee', true]);
 })();

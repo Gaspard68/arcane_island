@@ -18,6 +18,8 @@ use Illuminate\Support\Str;
 /** Aider et surveiller les joueurs : cadeau à tous, historique, échange annulé, comptes liés, questions, pardons, joueurs surveillés, aide-admins, tableau de bord. */
 class HelpdeskController extends Controller
 {
+    private const DEVICES = 30; // appareils gardés par joueur, les plus récents
+
     /* ------------------------------------------------------------ cadeaux */
 
     /** Un cadeau pour tous les comptes (et les invités venus depuis 30 jours), même pas connectés. */
@@ -168,6 +170,8 @@ class HelpdeskController extends Controller
         $me = $request->user();
         if (! $me->playedByAdmin()) {
             DB::table('player_devices')->updateOrInsert(['user_id' => $me->id, 'device' => hash('sha256', $d['id'])], ['updated_at' => now()]);
+            $old = DB::table('player_devices')->where('user_id', $me->id)->orderByDesc('updated_at')->orderByDesc('id')->skip(self::DEVICES)->take(100)->pluck('id');
+            DB::table('player_devices')->whereIn('id', $old)->delete();
         }
 
         return response()->json(['ok' => true]);
