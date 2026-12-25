@@ -79,10 +79,10 @@
       const have = {}; [].concat(...(S.boxes || []), S.sanct || [], S.chestMounts || []).forEach(m => { if (m && m.type) have[m.type] = (have[m.type] || 0) + 1; });
       const all = Object.keys(ENEMIES).filter(k => MOUNTS[k] && !/^hyb_/.test(k));
       const got = all.filter(k => have[k]).length, hyb = Object.keys(have).filter(k => /^hyb_/.test(k));
-      let h = item(`${got} / ${all.length} espèces trouvées`, 'Chaque monstre que tu apprivoises remplit une case. Les espèces 🌊 nagent, les ❔ te manquent encore.');
+      let h = item(`${got} / ${all.length} espèces trouvées`, 'Chaque monstre que tu apprivoises remplit une case. Les espèces 🌊 nagent, les ❔ te manquent encore : touche-les pour savoir où les trouver.');
       const byW = {}; all.forEach(k => { let w = 'autre'; try { w = mountHome(k); } catch (e) { void e; } (byW[w] = byW[w] || []).push(k); });
       /* liste 8 : une partie qui s'ouvre par univers (celui où tu es est ouvert), avec la photo de chaque espèce */
-      const cell = k => `<span class="${have[k] ? '' : 'no'}" style="background:${have[k] ? '#d8f5e0' : '#eee'}">${K2.monPic(k)}${have[k] ? '✅ ' : '❔ '}${esc(MOUNTS[k].name)}${have[k] > 1 ? ' ×' + have[k] : ''}${swimmer(k) ? ' 🌊' : ''}</span>`;
+      const cell = k => `<${have[k] ? 'span' : /*fr*/'button class="no" data-act="ou226" data-k="mob:' + k + '"'} style="background:${have[k] ? '#d8f5e0' : '#eee'}">${K2.monPic(k)}${have[k] ? '✅ ' : '❔ '}${esc(MOUNTS[k].name)}${have[k] > 1 ? ' ×' + have[k] : ''}${swimmer(k) ? ' 🌊' : ''}</${have[k] ? 'span' : 'button'}>`;
       const byU = {}; Object.keys(byW).forEach(w => { const u = (WORLDS[w] || {}).uni || 'origine'; (byU[u] = byU[u] || []).push(w); });
       const here = byU[W && W.uni] ? W.uni : 'origine';
       Object.entries(byU).sort((a, b) => (b[0] === here) - (a[0] === here)).forEach(([u, ws]) => {

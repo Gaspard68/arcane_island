@@ -7,7 +7,7 @@
     + '.mp225{width:100%;aspect-ratio:1;object-fit:contain;display:block}.mp225:not([src]){visibility:hidden}'
     + '.mg225{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}'
     + '.mg225>button,.mg225>span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:4px;font-size:13px;line-height:1.15;text-align:center;white-space:normal;overflow-wrap:anywhere;min-width:0;height:auto}'
-    + '.mg225>span{border:2px solid var(--ink);border-radius:10px;font-weight:600}.mg225 .no .mp225{filter:brightness(0) opacity(.35)}';
+    + '.mg225>span,.mg225>button.no{color:var(--ink);font-family:inherit;border:2px solid var(--ink);border-radius:10px;font-weight:600}.mg225>button.no{cursor:pointer}.mg225 .no .mp225{filter:brightness(0) opacity(.35)}';
   document.head.appendChild(css);
 
   /* une partie qui s'ouvre et se ferme ; le choix est gardé jusqu'à ce que tu quittes le jeu */
