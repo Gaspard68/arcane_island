@@ -40,7 +40,7 @@
       const hs = {}, c = new THREE.Color(def.color); c.getHSL(hs); c.setHSL(hs.h, Math.min(1, hs.s * 1.1 + 0.03), Math.max(0.17, hs.l)); this.c = c.getHex(); this.a = def.accent || 0xffd84a;
     }
     /* matière : kind = texture du jeu (fur, scales, metal, cloth, skin, rock, feather, bone, crystal, gel, wet, bark, chitin) */
-    m(kind, color, extra) { const id = kind + color + (extra ? JSON.stringify(extra) : ''); let s = this.ids.get(id); if (!s) { const mt = smat(kind, this.teinte(color), this.mats, extra); if (kind === 'cloth') mt.bumpScale = 0.018; mt.vertexColors = true; mt.skinning = true; s = {mt, ops: [], col: color, ink: !mt.transparent}; this.ids.set(id, s); this.slots.push(s); } return s; }
+    m(kind, color, extra) { const id = kind + color + (extra ? JSON.stringify(extra) : ''); let s = this.ids.get(id); if (!s) { const mt = smat(kind, this.teinte(color), this.mats, extra); if (kind === 'cloth') mt.bumpScale = 0.018; mt.vertexColors = true; mt.skinning = true; s = {mt, ops: [], col: color, kind, ink: !mt.transparent}; this.ids.set(id, s); this.slots.push(s); } return s; }
     /* même monstre, autre silhouette (dragon à 2 têtes, sans ailes…) : la forme est gardée à part, et calculée aux couleurs d'origine */
     variante(id, props) { if (!id) return; this.ck = this.key + '|' + id + '|' + this.seg; this.done = CACHE.get(this.ck); const d = ENEMIES[this.key]; if (!this.done && !this.essai && !this.base && d && this.def.baseDef) { const q = new Kit(this.key, Object.assign({}, d, props)); q.base = true; R[this.key](q, q.def); this.done = CACHE.get(this.ck); } }
     /* argile : des boules et des tubes fondus en une seule peau sans couture, qui se plie en douceur aux articulations (z208) */
@@ -62,12 +62,12 @@
     halo(b, color, size, x, y, z) { const s = glowSprite(color, size); s.position.set(x || 0, y || 0, z || 0); (b || this.root).add(s); return s; }
     /* yeux : deux yeux ronds avec iris, pupille, reflet et paupières qui clignent ; o.angry incline les paupières */
     eyes(b, x, y, z, r, o) {
-      o = o || {}; this.oeil = true; const w = this.m('wet', o.white || 0xf8f5ee, {roughness: 0.1}), ir = this.m('wet', o.iris || 0x3a6ea8, {roughness: 0.1}), bk = this.g(0x0b0a10), hl = this.g(0xffffff); this.oeil = false; [w, ir, bk, hl].forEach(q => { q.oeil = true; }); const xs = o.one ? [0] : [-1, 1], yaw = o.yaw || 0;
+      o = o || {}; this.tb = this.tb || b; this.oeil = true; const w = this.m('wet', o.white || 0xf8f5ee, {roughness: 0.1}), ir = this.m('wet', o.iris || 0x3a6ea8, {roughness: 0.1}), bk = this.g(0x0b0a10), hl = this.g(0xffffff); this.oeil = false; [w, ir, bk, hl].forEach(q => { q.oeil = true; }); const xs = o.one ? [0] : [-1, 1], yaw = o.yaw || 0;
       xs.forEach(k => { const at = (dx, dy, dz) => { const a = k * yaw, X = dx * Math.cos(a) + dz * Math.sin(a), Z = -dx * Math.sin(a) + dz * Math.cos(a); return [k * x + X, y + dy, z + Z]; }, ry = {r: [0, k * yaw, 0], q: 0.7}; this.s(b, w, [r, r * (o.tall || 1), r * 0.8], at(0, 0, 0), ry); this.s(b, ir, [r * 0.62, r * 0.68, r * 0.22], at(0, 0, r * 0.66), ry); this.s(b, bk, [r * (o.slit ? 0.14 : 0.36), r * 0.46, r * 0.14], at(0, 0, r * 0.82), ry); this.s(b, hl, [r * 0.15, r * 0.15, r * 0.06], at(r * 0.22, r * 0.26, r * 0.9), ry);
         if (o.angry) this.s(b, o.lid || w, [r * 1.12, r * 0.42, r * 0.9], at(0, r * 0.72, r * 0.08), {r: [0, k * yaw, k * o.angry], q: 0.7}); });
       if (o.lid) { const L = this.b(b, 0, y, z); xs.forEach(k => this.s(L, o.lid, [r * 1.1, r * 1.1 * (o.tall || 1), r * 0.98], [k * x, 0, 0], {r: [0, k * yaw, 0], q: 0.7, net: 1})); (this.lids = this.lids || []).push(L); L.scale.y = 0.02; L.userData.up = r * 0.7; }
     }
-    glowEyes(b, x, y, z, r, color, o) { const g = this.g(color); o = o || {}; (o.one ? [0] : [-1, 1]).forEach(k => this.s(b, g, [r * (o.w || 1), r * (o.h || 1), r * 0.5], [k * x, y, z], {r: [0, k * (o.yaw || 0), k * (o.tilt || 0)], q: 0.7})); }
+    glowEyes(b, x, y, z, r, color, o) { this.tb = this.tb || b; const g = this.g(color); o = o || {}; (o.one ? [0] : [-1, 1]).forEach(k => this.s(b, g, [r * (o.w || 1), r * (o.h || 1), r * 0.5], [k * x, y, z], {r: [0, k * (o.yaw || 0), k * (o.tilt || 0)], q: 0.7})); }
     /* aile à plumes, à plat vers l'extérieur, plumes vers l'arrière ; renvoie [épaule, coude] */
     feather(par, k, x, y, z, L, m1, m2, o) {
       o = o || {}; const n = o.n || 7, a = this.b(par, k * x, y, z, o.rx || 0, o.ry ? k * o.ry : 0, 0), b = this.b(a, k * L * 0.42, 0, 0); this.t(a, m1, [[0, 0, 0], [k * L * 0.22, 0.03, 0.05], [k * L * 0.44, 0, 0]], 0.09 * (o.k || 1), 0.07 * (o.k || 1)); this.t(b, m1, [[0, 0, 0], [k * L * 0.25, 0, 0.03], [k * L * 0.5, 0, -0.1]], 0.07 * (o.k || 1), 0.03);
@@ -90,7 +90,7 @@
       const D = this.done, sk = new THREE.Skeleton(this.bones, D.inv);
       const put = (geo, mt, cast) => { const o = new THREE.SkinnedMesh(geo, mt); o.castShadow = cast; o.receiveShadow = cast; o.bind(sk, new THREE.Matrix4()); g.add(o); return o; };
       this.slots.forEach((s, i) => { if (D.geo[i]) { const o = put(D.geo[i], s.mt, !s.glow && s.mt.opacity > 0.5); if (this.lueur && s.glow && s.corps) o.userData.lueur = true; } }); if (this.lueur) g.userData.lueur = true; if (D.ink && HQ()) { const o = put(D.ink, INK, false); o.userData.ink = o.userData.trait = true; /* trait : jamais repeint à l'élevage */ }
-      g.scale.setScalar(def.size); g.userData.k3d = true; if (seat) g.userData.seat = seat;
+      g.scale.setScalar(def.size); g.userData.k3d = true; g.userData.tete = this.tb; g.userData.os = this.bones; { let mx = 0; this.slots.forEach((s, i) => { const n = s.kind && !s.oeil && D.geo[i] ? D.geo[i].attributes.position.count : 0; if (n > mx) { mx = n; g.userData.matiere = s.kind; } }); } if (seat) g.userData.seat = seat;
       const lids = this.lids || [], fx = this.fx, ph = Math.random() * 4;
       return {g, mats: this.mats, bones: this.bones, anim: (t, mv, fly) => { anim(t, mv, fly); if (lids.length) { const b = (t + ph) % 4.1 < 0.13; lids.forEach(l => { l.scale.y = b ? 1 : 0.02; l.position.y = l.userData.p[1] + (b ? 0 : l.userData.up); }); } fx.forEach(f => f(t, mv)); }};
     }
