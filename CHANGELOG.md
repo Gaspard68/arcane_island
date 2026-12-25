@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.268.3](https://github.com/Gaspard68/arcane_island/compare/v2.268.2...v2.268.3) (2026-12-25)
+
+### Corrections
+
+* la teinture choisie colore à nouveau l'armure, et les armures sont ajustées aux personnages ([a520fdd](https://github.com/Gaspard68/arcane_island/commit/a520fdd4e6d83843d204645aaf7b275010223014))
+
 ## [2.268.2](https://github.com/Gaspard68/arcane_island/compare/v2.268.1...v2.268.2) (2026-12-25)
 
 ### Corrections
