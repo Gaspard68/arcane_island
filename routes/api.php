@@ -450,6 +450,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/serveur/ile', [ServerController::class, 'island']);
         Route::post('/serveur/bonus', [ServerController::class, 'bonus']);
         Route::post('/serveur/regles', [ServerController::class, 'rules']);
+        Route::post('/serveur/modeles', [ServerController::class, 'models']); // liste 7 : les rois
+        Route::get('/bilans', [ServerController::class, 'reports']);
         Route::post('/choses/{id?}', [ServerController::class, 'put'])->whereNumber('id');
         Route::post('/choses/{id}/enlever', [ServerController::class, 'drop'])->whereNumber('id');
         Route::post('/choses/lot', [ServerController::class, 'paste']);
