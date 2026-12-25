@@ -1026,6 +1026,9 @@ const WORLDS = {
 };
 const UNIVERSES = {origine:{name:__t('Univers Origine'),hub:'hub_origine',portals:['plaines','foret','desert','volcan']},abyssal:{name:__t('Univers Abyssal'),hub:'hub_abysses',portals:['abysses']},sable:{name:__t('Univers des Sables'),hub:'hub_desert',portals:['canyon','pyramides','tempete']},celeste:{name:__t('Univers Céleste'),hub:'hub_celeste',portals:['nuages','aurore','tonnerre']},cosmos:{name:__t('Univers Cosmos'),hub:'hub_cosmos',portals:['lune','nebuleuse','asteroides']}};
 const BOAT_DESTS = ['hub_origine', 'hub_abysses', 'hub_desert', 'hub_cosmos', 'hub_celeste', 'ile_boss'];
+/* ordre des tableaux de voyage : île de départ, îles des univers et leurs mondes, îles de boss, puis tout en bas les îles spéciales (Base, Sanctuaire, commerce, arènes, jeux…) */
+function voyageRank(id) { const w = WORLDS[id]; return w.depart ? 0 : w.ax ? 3 : w.hub ? 1 : w.boss ? 2 : w.lvl ? ((w.enemies || []).length ? 1 : 2) : 3; }
+function voyageOrder(ids) { return ids.slice().sort((a, b) => voyageRank(a) - voyageRank(b)); }
 const QUESTS = {
   sylves:{name:__t('Le Bâton des Sylves'),desc:__t('Vaincre 3 Ents anciens (Forêt d’Émeraude).'),target:'ent',count:3,reward:'baton_sylves'},
   maree:{name:__t('Le Trident des marées'),desc:__t('Vaincre 4 Pieuvres géantes (Abysses de Corail).'),target:'pieuvre',count:4,reward:'trident_marees'},
@@ -13172,7 +13175,7 @@ function renderPanel() {
     title.textContent = __t('Bateau — îles');
     h += __tt`<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;background:#eaf6ff"><b style="flex:1;min-width:180px">⛵ ${boatStyle().name ? '« ' + esc(boatStyle().name) + ' »' : __t('Ton bateau')}</b><button class="btn" data-act="boatdeco">Personnaliser le bateau</button></div>`;
     h += __tt`<small>Le bateau (ou le dirigeable) relie les îles principales des ${Object.keys(UNIVERSES).length} univers et l’île du boss. Les mondes s’ouvrent avec les portails de chaque île.</small><div class="grid">`;
-    for (const id of BOAT_DESTS) {
+    for (const id of voyageOrder(BOAT_DESTS)) {
       const w = WORLDS[id], here = worldId === id, ok = S.level >= w.req || S.unlockedCosmos && id === 'hub_cosmos';
       const sub = w.depart ? __t('Le point de départ des aventuriers') : w.arena ? (w.sub || __t('Île arène')) : w.market ? __t('Marché : vends et achète des objets entre joueurs') : w.baseIsle ? __t('Ta base : coffre d’armes') : w.boss ? __tt`Île du boss : ${ENEMIES[w.boss].name} (Nv ${w.lvl[0]})` : w.sanct ? __tt`Montures relâchées : ${S.sanct.length}` : UNIVERSES[w.uni].name;
       h += `<div class="item"><b>${w.name}</b><small>${sub}${w.req > 1 ? __t(' · niveau ') + w.req + ' requis' : ''}</small><button class="btn ${w.boss ? 'red' : ''}" data-act="sail" data-id="${id}" ${here || !ok ? 'disabled' : ''}>${here ? __t('Vous êtes ici') : __t('Embarquer')}</button></div>`;
@@ -13187,7 +13190,8 @@ function renderPanel() {
     h += `<div class="item" style="background:#efeaff;border-width:3px"><b>${player.soar ? (W.interior === 'mine' ? __t('Tu survoles la mine') : __t('Tu survoles l’île')) : (W.interior === 'mine' ? __t('Survoler la mine') : __t('Survoler l’île'))}</b><small>${player.soar ? __t('Tu planes en altitude : rien ne te bloque et les monstres ne peuvent pas t’atteindre (mais tu ne peux pas attaquer).') : __t('Monte en altitude et plane au-dessus des arbres, des rochers et des monstres.')}</small><button class="btn ${player.soar ? 'alt' : 'violet'}" data-act="soar" ${W.interior && W.interior !== 'mine' ? 'disabled' : ''}>${player.soar ? __t('Atterrir') : __t('Décoller et survoler')}</button></div>`;
     h += __tt`<small>${scope === 'all' ? __t('La raie du vide traverse les univers.') : __t('Vol d’île en île dans cet univers.')} Le voyage se fait en vol, à dos de ${esc(mountObj.def.name)}.</small>`;
     h += `<input id="flyQ" type="search" value="${esc(FLY_Q)}" placeholder="${esc(__t('🔎 Chercher une île ou un univers…'))}" aria-label="${esc(__t('Chercher une île'))}" style="height:40px;border:3px solid var(--ink);border-radius:12px;padding:0 10px;font-size:15px"><small id="flyNone" style="display:none">${__t('Aucune île ne correspond.')}</small><div class="grid" id="flyGrid">`;
-    for (const [id, w] of Object.entries(WORLDS)) {
+    for (const id of voyageOrder(Object.keys(WORLDS))) {
+      const w = WORLDS[id];
       if (w.interior) continue;
       if (scope !== 'all' && w.uni !== W.uni) continue;
       const ok = S.level >= w.req;
@@ -57622,12 +57626,13 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   function fastHtml() {
     const ids = fastList();
     const dot = id => { const d = typeof window.danger201 === 'function' ? window.danger201(id) : null; return d ? d[1] + ' ' : ''; };
-    const hubs = ids.filter(isHub).sort((a, b) => BOAT_DESTS.indexOf(a) - BOAT_DESTS.indexOf(b)), worlds = ids.filter(id => !isHub(id)).sort((a, b) => (WORLDS[a].lvl[0] - WORLDS[b].lvl[0]));
+    const isles = voyageOrder(BOAT_DESTS.filter(id => ids.includes(id))), hubs = isles.filter(id => voyageRank(id) < 3), specials = isles.filter(id => voyageRank(id) === 3), worlds = ids.filter(id => !isHub(id)).sort((a, b) => (WORLDS[a].lvl[0] - WORLDS[b].lvl[0]));
     const chip = id => { const w = WORLDS[id], lock = S.level < (w.req || 1); return `<button class="btn alt" data-act="fast202" data-id="${esc(id)}" style="padding:4px 10px;font-size:13px" ${lock ? 'disabled' : ''}>${dot(id)}${esc(w.name)}${!isHub(id) && w.lvl ? __tt` <small style="display:inline">Nv ${w.lvl[0]}–${w.lvl[1]}</small>` : ''}</button>`; };
     let h = `<b style="font-size:14px">🧭 ${__t('Voyage rapide')}</b> <small style="display:inline">${__t('Touche une île ou un monde déjà visité pour y aller tout de suite.')}</small>`;
     if (!ids.length) return h + `<div><small>${__t('Les îles et les mondes que tu visites apparaîtront ici.')}</small></div>`;
     if (hubs.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${hubs.map(chip).join('')}</div>`;
     if (worlds.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${worlds.map(chip).join('')}</div>`;
+    if (specials.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${specials.map(chip).join('')}</div>`; /* tout en bas */
     return h;
   }
   function paintFast() {
