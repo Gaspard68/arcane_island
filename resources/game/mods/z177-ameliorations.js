@@ -115,11 +115,12 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   });
 
   /* ================= 6. visages vivants ================= */
-  const faces = new Set(), mouthMat = new THREE.MeshBasicMaterial({color: 0x7a2b2b}), mouthGeo = new THREE.BoxGeometry(1, 1, 0.03);
+  const faces = new Set(), mouthMat = new THREE.MeshBasicMaterial({color: 0x7a2b2b}), tubeB = P2 => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P2.map(p => new THREE.Vector3(...p))), 10, 0.011, 5),
+    MOUTH = {'': tubeB([[-0.075, 0.02, -0.004], [-0.035, -0.003, 0.004], [0, -0.01, 0.006], [0.035, -0.003, 0.004], [0.075, 0.02, -0.004]]), mal: tubeB([[-0.065, -0.025, -0.006], [0, 0.01, 0.004], [0.065, -0.025, -0.006]]), joie: new THREE.CylinderGeometry(0.085, 0.085, 0.03, 14, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.025, -0.008), aie: new THREE.SphereGeometry(1, 12, 8).scale(0.042, 0.058, 0.02)}; /* une bouche par humeur */
   const face = h => {
     if (!h || !h.head || !h.eyes || h.face) return h; const g = new THREE.Group(); g.position.set(0, -0.17, 0.368);
-    const mk = (x, y, w, hh) => { const m = new THREE.Mesh(mouthGeo, mouthMat); m.position.set(x, y, 0); m.scale.set(w, hh, 1); g.add(m); return m; };
-    h.face = {g, mid: mk(0, 0, 0.18, 0.045), l: mk(-0.11, 0.025, 0.05, 0.05), r: mk(0.11, 0.025, 0.05, 0.05), next: Math.random() * 4, blink: 0, mood: '', until: 0, on: false}; h.head.add(g); faces.add(h); return h;
+    const mid = new THREE.Mesh(MOUTH[''], mouthMat); g.add(mid);
+    h.face = {g, mid, next: Math.random() * 4, blink: 0, mood: '', until: 0, on: false}; h.head.add(g); faces.add(h); return h;
   };
   const mh0 = makeHumanoid; makeHumanoid = function () { return face(mh0.apply(this, arguments)); }; face(P);
   const mood = window.nxHumeur = (h, m, s) => { if (h && h.face) { h.face.mood = m; h.face.until = time + (s || 1); } };
@@ -129,7 +130,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     faces.forEach(h => {
       const f = h.face; f.next -= dt; if (f.blink > 0) { f.blink -= dt; if (f.blink <= 0) h.eyes.forEach(e => { e.scale.y = 1; }); } else if (f.next <= 0) { f.next = 1.8 + Math.random() * 4; f.blink = 0.13; h.eyes.forEach(e => { e.scale.y = 0.12; }); }
       const m = time < f.until ? f.mood : h === P && S && S.hp < maxHp() * 0.25 ? 'mal' : ''; if (m === f.now) return; f.now = m;
-      const up = m === 'mal' ? -0.03 : m === 'joie' ? 0.045 : 0.025; f.l.position.y = f.r.position.y = up; f.mid.scale.set(m === 'joie' ? 0.24 : m === 'aie' ? 0.13 : 0.18, m === 'aie' ? 0.15 : m === 'joie' ? 0.08 : 0.045, 1); f.l.position.x = m === 'joie' ? -0.14 : -0.11; f.r.position.x = -f.l.position.x; f.l.visible = f.r.visible = m !== 'aie';
+      f.mid.geometry = MOUTH[m] || MOUTH[''];
     });
   });
   HOOK.kill.push(() => mood(P, 'joie', 1.6)); HOOK.hurt.push(d => { if (d > 0) mood(P, 'aie', 0.6); return 1; });

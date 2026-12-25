@@ -213,5 +213,8 @@
     if (!D) { if (o && o.seg) k0.seg = Math.max(6, Math.round(k0.seg * o.seg)); k0.halo = () => new THREE.Object3D(); const r = f(k0, def) || {}; k0.root.updateMatrixWorld(true); const b = k0.bake(), L = []; k0.slots.forEach((s, i) => { const g = b.geo[i]; if (!g) return; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.shared = true; s.mt.skinning = false; s.mt.userData.shared = true; L.push([g, s.mt, !s.glow && s.mt.opacity > 0.5]); }); if (b.ink) { b.ink.deleteAttribute('skinIndex'); b.ink.deleteAttribute('skinWeight'); b.ink.userData.shared = true; } D = {L, ink: b.ink, halos: r.halos || []}; FIGE.set(id, D); }
     const g = new THREE.Group(); D.L.forEach(([q, m, c]) => { const e = new THREE.Mesh(q, m); e.castShadow = e.receiveShadow = c; g.add(e); }); if (D.ink && HQ() && !(o && o.trait === false)) { const e = new THREE.Mesh(D.ink, INK2); e.userData.ink = e.userData.trait = true; g.add(e); } if (!(o && o.halos === false)) D.halos.forEach(h => { const s = glowSprite(h[0], h[1]); s.position.set(h[2] || 0, h[3] || 0, h[4] || 0); g.add(s); }); return g;
   }
-  window.K3D = {R, Kit, fige, geoS, geoT, geoX, two, rot, up, shade, mix, PI, reg(keys, f) { keys.split(' ').forEach(k => { R[k] = f; }); }};
+  /* une seule forme blanche, à colorer avec la matière qu'on veut (personnages : peau, vêtements…) */
+  const FORMES = new Map();
+  function forme(key, f, seg) { const k = new Kit('forme_' + key, {color: 0xffffff}); if (seg) k.seg = Math.max(6, Math.round(k.seg * seg)); const id = k.ck + k.seg; let g = FORMES.get(id); if (!g) { f(k, k.m('skin', 0xffffff)); k.root.updateMatrixWorld(true); g = k.bake().geo[0]; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.shared = true; g.computeBoundingBox(); FORMES.set(id, g); } return g; }
+  window.K3D = {R, Kit, fige, forme, geoS, geoT, geoX, two, rot, up, shade, mix, PI, reg(keys, f) { keys.split(' ').forEach(k => { R[k] = f; }); }};
 })();
