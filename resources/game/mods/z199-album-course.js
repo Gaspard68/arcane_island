@@ -17,6 +17,7 @@
   const autoOn = () => lsGet('album199_auto', '1') !== '0';
   let want = null; /* le texte de la photo à prendre à la prochaine image */
   function shoot(txt) {
+    depPhoto();
     const src = renderer.domElement; if (!src.width || !src.height) return;
     const w = 360, h = Math.round(src.height * w / src.width), c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h);

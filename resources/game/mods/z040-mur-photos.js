@@ -53,7 +53,7 @@
       const out = prev.apply(this, arguments);
       if (SNAP.want && cam === camera) {
         SNAP.want = false; let url = null;
-        try { const el = renderer.domElement; url = thumb(el, el.width, el.height, el.style.filter || 'none'); } catch (e) { url = null; }
+        try { depPhoto(); const el = renderer.domElement; url = thumb(el, el.width, el.height, el.style.filter || 'none'); } catch (e) { url = null; }
         setTimeout(() => addPic(url, ''), 20);
       }
       return out;

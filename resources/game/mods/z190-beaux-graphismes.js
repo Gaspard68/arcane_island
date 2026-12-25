@@ -48,7 +48,7 @@
     + ' if (fx.y > 0.0) c *= mix(vec3(0.2, 0.18, 0.32), vec3(1.0), mix(1.0, texture2D(ao, vUv).r, fx.y));\n'
     + ' if (fx.x > 0.0) { vec3 b = (texture2D(b1, vUv).rgb * 0.55 + texture2D(b2, vUv).rgb * 0.75) * fx.x; c = 1.0 - (1.0 - c) * (1.0 - clamp(b, 0.0, 1.0)); }\n'
     + ' if (fx.z > 0.0) c += rc * texture2D(ry, vUv).r * fx.z * (1.0 - c * 0.6);\n'
-    + ' vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * fx.w; c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }',
+    + ' vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * fx.w; c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, texture2D(t, vUv).a); }', /* le dernier nombre : transparent à la place des tableaux nets (depNet) */
     {t: T0(), b1: T0(), b2: T0(), ao: T0(), ry: T0(), px: V2(), fx: {value: new THREE.Vector4()}, rc: {value: new THREE.Color(0xffe2a8)}, net: {value: 0.2}});
 
   let RT = null; const size = new THREE.Vector2(), sv = new THREE.Vector3(), sd = new THREE.Vector3();
