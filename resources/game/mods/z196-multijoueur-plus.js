@@ -8,9 +8,9 @@
 
   const btn = (act, txt, extra, cls) => `<button class="btn ${cls || ''}" data-act="${act}"${extra || ''}>${txt}</button>`;
 
-  /* ================= connexion ================= */
+  /* ================= connexion (z-index 4 : sous l’interface, sinon le point passe devant les menus ouverts) ================= */
   const st = document.createElement('style');
-  st.textContent = '#net196{position:fixed;z-index:19;width:15px;height:15px;border-radius:50%;border:2px solid #1d2340;box-shadow:0 0 0 2px #fff;cursor:pointer;display:none;padding:0}'
+  st.textContent = '#net196{position:fixed;z-index:4;width:15px;height:15px;border-radius:50%;border:2px solid #1d2340;box-shadow:0 0 0 2px #fff;cursor:pointer;display:none;padding:0}'
     + '#net196.ok{background:#2ecc71}#net196.mid{background:#ffb020;animation:net196 1s infinite alternate}#net196.bad{background:#ff4d4d;animation:net196 .8s infinite alternate}'
     + '@keyframes net196{to{opacity:.5}}';
   document.head.appendChild(st);
