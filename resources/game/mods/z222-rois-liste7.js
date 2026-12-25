@@ -28,7 +28,7 @@
 
   /* ================= 39. bilan de la semaine ================= */
   const B9 = {d: null, err: '', busy: false, i: -1};
-  async function charger() { if (B9.busy) return; B9.busy = true; try { const r = await api('GET', '/admin/bilans'); if (r.ok) { B9.d = r.data; B9.err = ''; } else B9.err = apiError(r.data); } catch (e) { B9.err = 'Impossible de joindre le serveur.'; } B9.busy = false; if (panelOpen === 'bilan222') renderPanel(); }
+  async function charger() { if (B9.busy) return; B9.busy = true; try { const r = await api('GET', '/admin/bilans'); if (r.ok && r.data && r.data.now) { B9.d = r.data; B9.err = ''; } else B9.err = apiError(r.data) || 'Impossible de charger'; } catch (e) { B9.err = 'Impossible de joindre le serveur.'; } B9.busy = false; if (panelOpen === 'bilan222') renderPanel(); }
   const ile = w => esc((WORLDS[w] && WORLDS[w].name) || w), duree = m => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0')), jour = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   PANELS.bilan222 = {title: () => '📊 Bilan de la semaine', html: () => {
     if (!roi()) return '<div class="item"><small>Réservé aux rois.</small></div>';
