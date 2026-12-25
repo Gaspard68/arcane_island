@@ -78,7 +78,7 @@
   NX.stick = () => { if (busy()) return {x: 0, y: 0}; let x = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['q'] || keys['a'] || keys['arrowleft'] ? 1 : 0), y = (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0); if (joy.active) { x += joy.x * 1.2; y -= joy.y * 1.2; } return {x: clamp(x, -1, 1), y: clamp(y, -1, 1)}; };
   /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null */
   const CAMS = []; NX.cam = f => CAMS.push(f); const up0 = update;
-  NX.camGo = dt => { if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); break; } } };
+  NX.camGo = dt => { NX.camOn = false; if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); NX.camOn = true; break; } } };
   update = function (dt) { const r = up0(dt); NX.camGo(dt); return r; };
   /* direction « en avant » quand la caméra du jeu tourne : f() renvoie un angle ou null */
   const TURN = []; NX.turns = TURN; NX.turn = () => { for (const f of TURN) { const a = f(); if (a != null) return a; } return null; };

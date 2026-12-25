@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=2e767f0fad"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=747d481f7f"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -3581,16 +3581,35 @@ const player = {pos: new THREE.Vector3(0, 0, 2), rot: Math.PI, vel: new THREE.Ve
 const P = makeHumanoid({skin: 0xf5c99b, shirt: 0x7b6cff, pants: 0x2e3561, hair: 0x5a3a22});
 /* vue à la première personne (V ou bouton « Vue ») : on regarde par les yeux du personnage */
 const VIEW_KEY = 'arcaneIsles.view.v1';
-// vues : de haut (par défaut) → 1re personne → vue du dragon (caméra derrière le personnage, qui tourne avec ← →) → de haut
+// vues : de haut (par défaut) → vue libre (tactile) ou vue tournante (PC) → 1re personne → vue du dragon (caméra derrière le personnage, qui tourne avec ← →) → de haut
 let fpv = false, tpv = false, tpYaw = 0, fpvPitch = 0, tpLift = 0; /* tpLift (2.217) : vue de derrière, caméra plus haute ou plus basse (joystick droit de la manette) */ try { const v0 = localStorage.getItem(VIEW_KEY); fpv = v0 === 'fp'; tpv = v0 === 'tp'; } catch (e) {}
-const viewBtnText = () => { const n = fpv ? __t('Vue du dragon') : tpv ? __t('Vue de haut') : '1re personne'; return IS_TOUCH ? n : n + ' (V)'; };
+/* vue libre (tactile, on glisse le doigt) et vue tournante (PC, flèches ← →) : la même caméra, qui part exactement de la vue de haut et tourne autour du joueur */
+const ORB_DIST = Math.hypot(21, 17), ORB_PITCH = Math.atan2(21, 17), ORB_MIN = 0.25, ORB_MAX = 1.45;
+let orb = false, orbYaw = 0, orbPitch = ORB_PITCH; try { orb = localStorage.getItem(VIEW_KEY) === 'orb'; } catch (e) {}
+const orbOn = () => orb && !(window.NX && NX.camOn); /* un jeu qui place lui-même la caméra garde sa caméra et ses commandes */
+const orbLook = (dYaw, dPitch) => { if (!orbOn()) return; orbYaw += dYaw; orbPitch = Math.max(ORB_MIN, Math.min(ORB_MAX, orbPitch + dPitch)); };
+const viewBtnText = () => { const n = fpv ? __t('Vue du dragon') : tpv ? __t('Vue de haut') : orb ? '1re personne' : IS_TOUCH ? __t('Vue libre') : __t('Vue tournante'); return IS_TOUCH ? n : n + ' (V)'; };
+/* un bâtiment ou un grand panneau entre la caméra et le joueur : la caméra passe devant (seuls les grands objets comptent, pas les arbres ni les habitants) */
+const ORB_WALL = {wg: null, t: 0, L: [], ray: new THREE.Raycaster(), n: 0, max: ORB_DIST, d: ORB_DIST};
+function orbWalls() {
+  ORB_WALL.wg = worldGroup; ORB_WALL.t = time + 3; ORB_WALL.L = []; const skip = new Set(); enemies.forEach(e => skip.add(e.g)); harvest.forEach(h => skip.add(h.obj)); worldGroup.updateMatrixWorld(true);
+  for (const r of worldGroup.children) { if (skip.has(r) || r.userData.isHuman || r.userData.npcName) continue; r.traverseVisible(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || !o.material || o.material.transparent) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const size = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (size > 2.2 && size < 40) ORB_WALL.L.push(o); }); }
+}
+function orbDist(look, dir, dt) { // dir : du joueur vers la caméra (longueur 1)
+  const full = ORB_DIST * camZoom, w = ORB_WALL; if (orbYaw === 0 && orbPitch === ORB_PITCH) return w.d = w.max = full; // au départ : exactement la vue de haut
+  if (w.wg !== worldGroup || time > w.t || time < w.t - 3) { orbWalls(); w.n = 0; }
+  if (w.n-- <= 0) { w.n = 3; w.ray.set(look, dir); w.ray.far = full; w.ray.camera = camera; const h = w.ray.intersectObjects(w.L, false)[0]; w.max = h ? Math.max(4.5, h.distance - 0.8) : full; }
+  const to = Math.min(full, w.max); w.d += (to - w.d) * Math.min(1, dt * (to < w.d ? 14 : 3)); return w.d;
+}
 function toggleView() {
-  if (!fpv && !tpv) fpv = true; else if (fpv) { fpv = false; tpv = true; tpYaw = player.rot + Math.PI; } else tpv = false;
-  fpvPitch = 0; try { localStorage.setItem(VIEW_KEY, fpv ? 'fp' : tpv ? 'tp' : 'top'); } catch (e) {}
+  if (orb) { orb = false; fpv = true; } else if (!fpv && !tpv) { orb = true; orbYaw = 0; orbPitch = ORB_PITCH; } else if (fpv) { fpv = false; tpv = true; tpYaw = player.rot + Math.PI; } else tpv = false;
+  fpvPitch = 0; try { localStorage.setItem(VIEW_KEY, fpv ? 'fp' : tpv ? 'tp' : orb ? 'orb' : 'top'); } catch (e) {}
   if (!fpv && document.pointerLockElement) document.exitPointerLock();
   const b = document.getElementById('bView'); if (b) b.textContent = viewBtnText();
   toast(fpv ? (IS_TOUCH ? __t('Vue à la 1re personne : joystick pour avancer et tourner, glisse le doigt sur l’écran pour regarder en haut, en bas et autour') : __t('Vue à la 1re personne : flèches ← → pour tourner, ZQSD pour bouger, ; et , pour lever et baisser la tête'))
-    : tpv ? (IS_TOUCH ? __t('Vue du dragon : la caméra suit ton personnage par derrière, glisse le doigt pour la tourner') : __t('Vue du dragon : caméra derrière toi, flèches ← → pour la tourner, ZQSD pour bouger')) : __t('Vue de haut'), '#c9bfff');
+    : tpv ? (IS_TOUCH ? __t('Vue du dragon : la caméra suit ton personnage par derrière, glisse le doigt pour la tourner') : __t('Vue du dragon : caméra derrière toi, flèches ← → pour la tourner, ZQSD pour bouger')) : orb ? (IS_TOUCH ? __t('Vue libre : la caméra part de la vue de haut, glisse le doigt sur l’écran pour la tourner, la monter ou la baisser') : __t('Vue tournante : la caméra part de la vue de haut, flèches ← → pour tourner autour de toi, ZQSD pour bouger')) : __t('Vue de haut'), '#c9bfff');
 }
 const playerGroup = new THREE.Group(); playerGroup.add(P.g); scene.add(playerGroup);
 const aura = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 28), new THREE.MeshBasicMaterial({color: 0xffc933, transparent: true, opacity: 0.6, side: THREE.DoubleSide}));
@@ -6190,7 +6209,7 @@ async function mpTick() {
   MP.lastHttp = performance.now(); MP.forceHttp = false;
   MP.busy = true;
   const moved = MP.lastPos ? Math.hypot(player.pos.x - MP.lastPos.x, player.pos.z - MP.lastPos.z) > 0.04 : false; MP.lastPos = {x: player.pos.x, z: player.pos.z};
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, ml: player.riding && mountObj ? mountObj.ml : undefined, mp: player.riding && mountObj ? mountObj.mp : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), m: moved ? 1 : 0, a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : orb ? 3 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : orb ? +orbPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : orb ? +orbYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, ml: player.riding && mountObj ? mountObj.ml : undefined, mp: player.riding && mountObj ? mountObj.mp : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   { const mon = mpMonSnapshot(); if (mon && mon.length) st.mon = mon; const sx = specSxOut(); if (sx) st.sx = sx; }
@@ -6349,7 +6368,7 @@ async function roleRefresh() {
 // on envoie sa position aux joueurs du même monde (seulement si elle a changé, sinon toutes les 2 s)
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
-  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, ml: player.riding && mountObj ? mountObj.ml : undefined, mp: player.riding && mountObj ? mountObj.mp : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : orb ? 3 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : orb ? +orbPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : orb ? +orbYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, ml: player.riding && mountObj ? mountObj.ml : undefined, mp: player.riding && mountObj ? mountObj.mp : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -10756,14 +10775,14 @@ window.addEventListener('touchmove', e => {
 }, {passive: false});
 const look = {id: null, x: 0, y: 0};
 window.addEventListener('touchstart', e => {
-  if (!(fpv || tpv) || look.id !== null || panelOpen || mapOpen) return;
+  if (!(fpv || tpv || orb) || look.id !== null || panelOpen || mapOpen) return;
   const t = e.changedTouches[0], tg = e.target; if (!(tg === canvas || tg.id === 'mobile' || tg.id === 'mbtns')) return; // pas sur un bouton ni sur le joystick
   look.id = t.identifier; look.x = t.clientX; look.y = t.clientY;
 }, {passive: true});
 window.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === look.id) {
     const dx = t.clientX - look.x, dy = t.clientY - look.y; look.x = t.clientX; look.y = t.clientY;
-    if (fpv) { player.rot -= dx * 0.007; fpvPitch = Math.max(-1.25, Math.min(1.25, fpvPitch - dy * 0.006)); } else tpYaw -= dx * 0.007; // 2.19
+    if (fpv) { player.rot -= dx * 0.007; fpvPitch = Math.max(-1.25, Math.min(1.25, fpvPitch - dy * 0.006)); } else if (tpv) tpYaw -= dx * 0.007; else orbLook(-dx * 0.007, dy * 0.006); // 2.19
   }
 }, {passive: true});
 const endLook = e => { for (const t of e.changedTouches) if (t.identifier === look.id) look.id = null; };
@@ -11023,7 +11042,7 @@ function admFullHtml(D) {
 }
 /* 2.183 : quelle touche fait quoi (les touches sont les mêmes pour tous les joueurs) */
 function admKeysHtml() {
-  const K = [[__t('Z Q S D / W A S D / flèches'), __t('se déplacer')], [__t('Souris'), 'viser'], [__t('Clic gauche ou X'), 'attaquer'], [__t('Espace ou Maj'), __t('sauter, grimper sur les rochers')], ['1 à 5', __t('changer d’arme')], ['E', __t('parler, interagir, câlin pour apprivoiser, creuser')], ['R', __t('monter ou descendre de sa monture (ou fermer la fenêtre)')], ['G', __t('attaque spéciale (monture ou arme ★)')], ['N', __t('auto-clic (VIP)')], ['F', 'voler'], ['H', __t('boire une potion')], ['K', 'roulade'], ['O', 'parade'], ['L', __t('sort combiné')], ['T', 'transformation (Goku, Vegeta)'], ['V', __t('vue à la 1re personne')], ['0', __t('roue des emotes')], ['M', __t('couper le son')], [__t('Entrée'), 'chat'], ['I', 'sac'], ['J', __t('quêtes')], ['B', __t('écurie')], ['C', 'commandes'], ['P', 'multijoueur'], [__t('Molette'), 'zoom'], [__t('Échap'), __t('fermer la fenêtre')]];
+  const K = [[__t('Z Q S D / W A S D / flèches'), __t('se déplacer')], [__t('Souris'), 'viser'], [__t('Clic gauche ou X'), 'attaquer'], [__t('Espace ou Maj'), __t('sauter, grimper sur les rochers')], ['1 à 5', __t('changer d’arme')], ['E', __t('parler, interagir, câlin pour apprivoiser, creuser')], ['R', __t('monter ou descendre de sa monture (ou fermer la fenêtre)')], ['G', __t('attaque spéciale (monture ou arme ★)')], ['N', __t('auto-clic (VIP)')], ['F', 'voler'], ['H', __t('boire une potion')], ['K', 'roulade'], ['O', 'parade'], ['L', __t('sort combiné')], ['T', 'transformation (Goku, Vegeta)'], ['V', __t('changer de vue')], ['0', __t('roue des emotes')], ['M', __t('couper le son')], [__t('Entrée'), 'chat'], ['I', 'sac'], ['J', __t('quêtes')], ['B', __t('écurie')], ['C', 'commandes'], ['P', 'multijoueur'], [__t('Molette'), 'zoom'], [__t('Échap'), __t('fermer la fenêtre')]];
   return __t('<small>Les touches sont les mêmes pour tous les joueurs (on ne peut pas les changer). Sur mobile : joystick à gauche et boutons à l’écran (Attaque, Saut, Action, Monture, Potion, Spécial, Parade, Roulade…).</small>') + K.map(([k, d]) => `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #d8d2f0;padding:4px 0"><kbd style="font-weight:800">${k}</kbd><small style="text-align:right">${d}</small></div>`).join('');
 }
 /* 2.182 : bouton Infos du tableau des comptes : une fiche avec les infos du compte et, en dessous, toutes les commandes utilisables sur ce joueur */
@@ -11195,7 +11214,7 @@ function admGuestsHtml(ago) {
 /* =========================================================
    2.50 : MODE SPECTATEUR (rois) — voir un joueur jouer, à travers ses yeux
    Le roi est invisible, ne bouge pas et ne se bat pas ; il suit le joueur de monde en monde
-   et reprend sa vue (de haut, 1re personne, vue du dragon). Il peut toujours interagir (E) avec ce qui l'entoure.
+   et reprend sa vue (de haut, libre ou tournante, 1re personne, vue du dragon). Il peut toujours interagir (E) avec ce qui l'entoure.
    ========================================================= */
 const SPEC = {on: false, id: null, pseudo: '', saved: null, timer: null, lost: 0, busy: false};
 var REMOTE = {watcher: null, mv: null};
@@ -11294,7 +11313,7 @@ async function specStartGuest(n) {
   persist(); syncNow(true);
   SPEC.gen = (SPEC.gen || 0) + 1; SPEC.gbusy = false;
   SPEC.on = true; SPEC_ON = true; SPEC.guest = +n; SPEC.id = -1; SPEC.pseudo = __tt`Invité #${n}`; SPEC.lost = 0; SPEC.live = null; SPEC.msgId = null; SPEC.lookK = null; SPEC.t0 = performance.now(); SPEC.trav = false;
-  SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z};
+  SPEC.saved = {fpv, tpv, orb, pitch: fpvPitch, yaw: tpYaw, oYaw: orbYaw, oPitch: orbPitch, world: worldId, x: player.pos.x, z: player.pos.z};
   SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; SPEC.pn = undefined; SPEC.mirrored = false;
   if (r.data.save) specGuestSave(r.data.save); else $('#pname').textContent = '👁️ ' + SPEC.pseudo;
   closePanel(); specBar();
@@ -11387,7 +11406,7 @@ function specGuestFrame(dt) {
     const dx = last.x - player.pos.x, dz = last.z - player.pos.z, far = Math.hypot(dx, dz) > 5, kk = far ? 1 : Math.min(1, dt * (since < 1200 ? 0.8 : 3));
     const ox = player.pos.x, oz = player.pos.z; player.pos.x += dx * kk; player.pos.z += dz * kk; if (since >= 1200) { player.jy = last.jy || 0; player.vy = 0; }
     specAnim(since < 1200 ? 0 : Math.hypot(player.pos.x - ox, player.pos.z - oz) / Math.max(dt, 0.001), last.a, last.as, last.em);
-    if (since >= 1200) { const k2 = Math.min(1, dt * 4); player.rot = angLerp(player.rot, last.rot, k2); if (last.vw === 2) tpYaw = angLerp(tpYaw, last.ty, k2); }
+    if (since >= 1200) { const k2 = Math.min(1, dt * 4); player.rot = angLerp(player.rot, last.rot, k2); if (last.vw === 2) tpYaw = angLerp(tpYaw, last.ty, k2); if (last.vw === 3) orbYaw = angLerp(orbYaw, last.ty, k2); }
     if (S && last.hp != null && S.hp !== last.hp) { S.hp = last.hp; refreshHud(); }
     return;
   }
@@ -11395,9 +11414,10 @@ function specGuestFrame(dt) {
   const k = at ? 1 : Math.min(1, dt * 6), ox = player.pos.x, oz = player.pos.z; player.pos.x += (st.x - player.pos.x) * k; player.pos.z += (st.z - player.pos.z) * k; player.jy = st.jy || 0; player.vy = 0;
   specAnim(Math.hypot(player.pos.x - ox, player.pos.z - oz) / Math.max(dt, 0.001), st.a, st.as, st.em);
   player.rot = angLerp(player.rot, st.rot, k);
-  fpv = st.vw === 1; tpv = st.vw === 2;
+  fpv = st.vw === 1; tpv = st.vw === 2; orb = st.vw === 3;
   if (fpv) fpvPitch += ((st.vp || 0) - fpvPitch) * k;
   if (tpv) tpYaw = angLerp(tpYaw, st.ty, k);
+  if (orb) { orbYaw = angLerp(orbYaw, st.ty || 0, k); orbPitch += ((st.vp || ORB_PITCH) - orbPitch) * k; }
   const pn = st.pn || ''; if (pn !== SPEC.pn && SPEC.loaded) { SPEC.pn = pn; specMirrorPanel(pn); }
   if (S && (st.hp != null && S.hp !== st.hp || st.mn != null && Math.round(S.mana) !== st.mn)) { if (st.hp != null) S.hp = st.hp; if (st.mn != null) S.mana = st.mn; refreshHud(); }
 }
@@ -11408,7 +11428,7 @@ function specStart(pseudo, id) {
   if (player.riding) setRiding(false); if (player.soar) soarSet(false);
   persist(); syncNow(true);
   SPEC.gen = (SPEC.gen || 0) + 1; SPEC.busy = false;
-  SPEC.on = true; SPEC_ON = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, pitch: fpvPitch, yaw: tpYaw, world: worldId, x: player.pos.x, z: player.pos.z, visit: MP.visit || null};
+  SPEC.on = true; SPEC_ON = true; SPEC.id = +id; SPEC.pseudo = pseudo; SPEC.lost = 0; SPEC.saved = {fpv, tpv, orb, pitch: fpvPitch, yaw: tpYaw, oYaw: orbYaw, oPitch: orbPitch, world: worldId, x: player.pos.x, z: player.pos.z, visit: MP.visit || null};
   SPEC.mine = S; SPEC.minePseudo = $('#pname').textContent; specLoadSave(); SPEC.pn = undefined; SPEC.mirrored = false; SPEC.loadTimer = setInterval(specLoadSave, 3000);
   playerGroup.visible = false; closePanel();
   admTp(pseudo);
@@ -11423,7 +11443,7 @@ function specStop(silent) {
   if (wasGuest) api('POST', `/admin/guests/${wasGuest}/watch`, {stop: true}).catch(() => {});
   if (SPEC.mine) { S = SPEC.mine; SPEC.mine = null; registerForged && registerForged(); equip(); refreshHud(true); renderHotbar(); if (SPEC.minePseudo) $('#pname').textContent = SPEC.minePseudo; }
   { if (wasGuest && player.riding) setRiding(false); const r0 = running; running = false; try { outfitKey = null; armorShown = null; applyOutfit(wornFor(W)); applyArmor(); equip(); } finally { running = r0; } try { applyProfileAvatar(); } catch (e) {} } // 2.74 : on reprend NOTRE apparence (tenue, couleurs, armure, arme), pour un compte comme pour un invité
-  const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0;
+  const sv = SPEC.saved || {}; fpv = !!sv.fpv; tpv = !!sv.tpv; fpvPitch = sv.pitch || 0; tpYaw = sv.yaw || 0; orb = !!sv.orb; orbYaw = sv.oYaw || 0; orbPitch = sv.oPitch || ORB_PITCH;
   if (!wasGuest && 'visit' in sv) { MP.visit = sv.visit; visitSave(); } // 2.75
   if (sv.world) { if (WORLDS[sv.world] && sv.world !== worldId) travel(sv.world, 'center', __t('Retour'), () => { player.pos.set(sv.x || 0, 0, sv.z || 0); }, 'portal'); else player.pos.set(sv.x || 0, 0, sv.z || 0); }
   const vb = document.getElementById('bView'); if (vb) vb.textContent = viewBtnText();
@@ -11449,9 +11469,10 @@ function specFrame(dt) {
   if (SPEC.guest) { specGuestFrame(dt); return; }
   const R2 = MP.remotes.get(SPEC.id); if (!R2 || !R2.p) return;
   player.pos.set(R2.x, 0, R2.z); player.jy = R2.jy || 0; player.vy = 0; player.rot = R2.rot;
-  const vw = R2.p.vw || 0; fpv = vw === 1; tpv = vw === 2;
+  const vw = R2.p.vw || 0; fpv = vw === 1; tpv = vw === 2; orb = vw === 3;
   if (fpv) fpvPitch += ((R2.p.vp || 0) - fpvPitch) * Math.min(1, dt * 10);
   if (tpv) { let d = (R2.p.ty || 0) - tpYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tpYaw += d * Math.min(1, dt * 8); }
+  if (orb) { orbYaw = angLerp(orbYaw, R2.p.ty || 0, Math.min(1, dt * 8)); orbPitch += ((R2.p.vp || ORB_PITCH) - orbPitch) * Math.min(1, dt * 8); }
   playerGroup.position.copy(R2.root.position); playerGroup.rotation.y = R2.rot; playerGroup.updateMatrixWorld(true);
   // 2.54 : ses fenêtres — quand il ouvre ou ferme une fenêtre, la même s'ouvre ou se ferme chez le roi (avec sa partie)
   const pn = R2.p.pn || ''; if (pn !== SPEC.pn && SPEC.loaded) { SPEC.pn = pn; specMirrorPanel(pn); }
@@ -13525,7 +13546,8 @@ function renderPanel() {
     <div class="item"><b>Multijoueur</b><small>Avec un compte en ligne, bouton « Multijoueur » (touche P). Tu es toujours dans une session (25 joueurs maximum) : tu y vois les autres joueurs dans chaque monde et tu leur parles avec le chat (Entrée). Ta session a un code (il change toutes les 15 minutes, l’ancien reste valable 15 minutes de plus) : « Partager le code » pour inviter, « Rejoindre avec un code » pour entrer dans une autre. Une fois dans la même session, « Aller le voir » t’emmène dans le monde d’un joueur. Les sessions où il n’y a plus personne sont supprimées. Une session devient publique 1 heure après sa création et apparaît alors dans la liste. Tu peux créer une nouvelle session ou changer quand tu veux : ta partie (niveau, objets, maison…) te suit partout. Amis : envoie une demande avec un pseudo ; quand il accepte, un bouton permet de rejoindre sa session. Les demandes que tu reçois arrivent dans la boîte « Demandes d’ami reçues », en haut du panneau Multijoueur (un compteur rouge s’affiche sur le bouton) : accepte ou refuse-les. Dans ta base, seuls les joueurs que tu invites te rejoignent, et on ne peut pas s’y battre.</small></div>
     <div class="item"><b>Arène entre joueurs</b><small>Sur l’île Arène, mise de l’argent, de la force et/ou un objet pour entrer dans le combat contre les joueurs de ta session. Dès que deux joueurs ont misé, le combat commence (5 s). Le dernier debout remporte toutes les mises. Si un combattant se déconnecte, le combat est annulé et chacun récupère sa mise ; quitter l’île en plein combat compte comme un abandon. On ne peut se battre entre joueurs que là.</small></div>
     <div class="item"><b>Île du Commerce</b><small>Prends le bateau jusqu’à l’île du Commerce. <b>Stands</b> (vendre à tout le monde) : installe-toi à n’importe quel stand libre, mets tes objets (armes à un niveau, minerais, bois et pierre, potions) au prix que tu veux en argent et/ou en force ; les joueurs de ta session sur l’île les achètent en s’approchant de ton stand. Si tu quittes l’île ou la session, ton stand disparaît et tes objets invendus te reviennent ; tes gains arrivent à ton prochain passage. <b>Tables</b> (vendre à une personne) : assieds-toi à une table ; quand un joueur s’assoit en face, proposez chacun ce que vous donnez, écrivez ce que vous demandez, et l’échange se fait quand vous acceptez tous les deux. Bouger te fait lever.</small></div>
-    <div class="item"><b>Vue à la 1re personne</b><small>Touche V ou bouton « 1re personne » (en haut à droite) pour voir par les yeux de ton personnage, et de nouveau pour revenir à la vue de haut. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
+    <div class="item"><b>Changer de vue</b><small>Touche V, ou le bouton de vue du menu (il porte le nom de la vue suivante). Dans l’ordre : vue de haut → vue libre (écran tactile) ou vue tournante (PC) → 1re personne → vue du dragon. <b>Vue libre</b>, sur écran tactile : glisse le doigt sur l’écran pour tourner la caméra autour de toi, la monter ou la baisser. <b>Vue tournante</b>, sur PC : les flèches ← et → tournent la caméra autour de toi, Z/Q/S/D pour bouger. Les deux partent de la vue de haut.</small></div>
+    <div class="item"><b>Vue à la 1re personne</b><small>Touche V (ou le bouton de vue du menu) jusqu’à « 1re personne » pour voir par les yeux de ton personnage. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
     <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance. S’il touche un animal sauvage, il tourne autour de lui pendant 6 secondes : l’animal est immobilisé et chaque coup fait 15 dégâts de plus que le précédent (tous ses dégâts sont multipliés par ta transformation de Goku ou Vegeta), puis le disque revient. Il ne peut pas le faire deux lancers de suite : le lancer d’après rebondit seulement. Recharge : 1 seconde après l’avoir rattrapé. Sinon (boss, obstacles, filons), il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. Lancé, il coupe les arbres d’un coup et passe au travers ; son coup circulaire donne un coup de hache aux 3 arbres les plus proches à portée (4 coups pour en abattre un). En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
     <div class="item"><b>Intérieur de ta maison</b><small>Une fois la porte construite, entre dans ta maison : 5 pièces reliées par des portes. Le salon (entrée, coffre d’armes et d’animaux) mène à la cuisine, à la chambre (ton lit pour dormir) et à la salle de bain ; la cuisine mène à l’atelier. Dans chaque pièce, le chevalet « Décorer » (ou le bouton du chantier) permet de choisir la couleur des murs, du sol et des tissus, et les meubles de la pièce : cheminée, piano, aquarium… ; fourneau, évier, marmite… ; armoire, bureau, peluche… ; baignoire avec canard, douche, lavabo… ; établi, enclume, forge, présentoir de tes armes et de tes minerais…</small></div>
@@ -15139,24 +15161,24 @@ function update(dt) {
       const look = (keys[';'] ? 1 : 0) - (keys[','] ? 1 : 0); if (look) fpvPitch = Math.max(-1.25, Math.min(1.25, fpvPitch + look * 1.5 * dt)); // 2.17
       const sn = Math.sin(player.rot), cs = Math.cos(player.rot);
       mx = fw * sn - st * cs; mz = fw * cs + st * sn;
-    } else if (tpv) { // vue du dragon : ← → tournent la caméra, ZQSD (et joystick) bougent par rapport à la caméra
-      const turn = (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0); tpYaw += turn * 2.2 * dt;
+    } else if (tpv || orbOn()) { // vue du dragon, vue libre et vue tournante : ← → tournent la caméra, ZQSD (et joystick) bougent par rapport à la caméra
+      const turn = (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0); if (tpv) tpYaw += turn * 2.2 * dt; else orbLook(turn * 2.2 * dt, 0);
       mx = (keys['d'] ? 1 : 0) - (keys['q'] || keys['a'] ? 1 : 0) + (joy.active ? joy.x : 0);
       mz = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) + (joy.active ? joy.y : 0);
-      const c = Math.cos(tpYaw), s2 = Math.sin(tpYaw), rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
-      if (IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
+      const cy = tpv ? tpYaw : orbYaw, c = Math.cos(cy), s2 = Math.sin(cy), rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
+      if (tpv && IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
     }
   }
   /* un jeu qui tourne la caméra (NX.turn) : « en avant » suit la caméra */
-  if ((mx || mz) && window.NX && !fpv && !tpv && !(!IS_TOUCH && mouse.active && (keys['arrowup'] || keys['arrowdown'] || keys['arrowleft'] || keys['arrowright']))) { const a = NX.turn(); if (a != null) { const sn = Math.sin(a), cs = Math.cos(a), f = -mz, r = mx; mx = f * sn - r * cs; mz = f * cs + r * sn; } }
+  if ((mx || mz) && window.NX && !fpv && !tpv && !orbOn() && !(!IS_TOUCH && mouse.active && (keys['arrowup'] || keys['arrowdown'] || keys['arrowleft'] || keys['arrowright']))) { const a = NX.turn(); if (a != null) { const sn = Math.sin(a), cs = Math.cos(a), f = -mz, r = mx; mx = f * sn - r * cs; mz = f * cs + r * sn; } }
   if (SPEC.on) { // 2.60 : le roi déplace le joueur observé (la direction est envoyée, son corps à lui ne bouge pas)
-    const tn = (fpv || tpv) ? (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0) - (fpv && joy.active ? joy.x : 0) : 0;
+    const tn = (fpv || tpv || orbOn()) ? (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0) - (fpv && joy.active ? joy.x : 0) : 0;
     specSendMove(mx, mz, tn);
     /* 2.241 : un invité met presque 1 s à recevoir l'ordre : on le fait bouger tout de suite chez nous, puis on recale doucement sur sa vraie position */
     if (SPEC.guest && (mx || mz || tn)) SPEC.ctrlAt = performance.now(); else { mx = 0; mz = 0; }
   } else if (REMOTE.mv && performance.now() < REMOTE.mv.until) { // un roi me déplace
     mx += REMOTE.mv.x; mz += REMOTE.mv.z;
-    if (REMOTE.mv.t) { if (fpv) player.rot += REMOTE.mv.t * 2.4 * dt; else if (tpv) tpYaw += REMOTE.mv.t * 2.2 * dt; }
+    if (REMOTE.mv.t) { if (fpv) player.rot += REMOTE.mv.t * 2.4 * dt; else if (tpv) tpYaw += REMOTE.mv.t * 2.2 * dt; else orbLook(REMOTE.mv.t * 2.2 * dt, 0); }
   }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const moving = ml > 0.1 || (SPEC.on && (SPEC.spd || 0) > 0.8); /* 2.241 : en observation, son personnage marche quand il marche */
@@ -15394,6 +15416,7 @@ function update(dt) {
   let off;
   if (tpv) { // vue du dragon : derrière le personnage, plus bas pour voir loin devant
     camOff.set(Math.sin(tpYaw) * (22 - tpLift * 0.6) * camZoom, (7 + tpLift) * camZoom + (drg ? drg.pos.y * 0.3 : 0), Math.cos(tpYaw) * (22 - tpLift * 0.6) * camZoom); off = camOff;
+  } else if (orb) { const h = Math.cos(orbPitch); off = camOff.set(Math.sin(orbYaw) * h, Math.sin(orbPitch), Math.cos(orbYaw) * h); off.multiplyScalar(orbDist(look, off, dt)); // vue libre / tournante : sur une sphère autour du joueur
   } else { off = camOff.set(0, 21 * camZoom, 17 * camZoom); }
   camPos.copy(look).add(off); camLook.copy(look);
   camera.position.copy(camPos);
@@ -16092,7 +16115,7 @@ function guestLiveStop() { clearInterval(GL.timer); GL.timer = null; GL.msgs = [
 function guestLive() {
   if (!ONLINE || account || GEDIT || !running || !S) { guestLiveStop(); return; }
   if (GL.busy) return; GL.busy = true;
-  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : 0, vp: +fpvPitch.toFixed(2), ty: +tpYaw.toFixed(2), pn: panelOpen || '', msgs: GL.msgs, a: MP.atk, as: player.atkStyle || undefined, em: player.emote && player.emote.k || undefined, sw: player.swim ? 1 : undefined};
+  const st = {w: worldId, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), jy: +(player.jy || 0).toFixed(2), hp: Math.round(S.hp), mn: Math.round(S.mana || 0), lvl: S.level, g: Math.round(S.gold || 0), sl: S.slot || 0, rd: player.riding ? 1 : 0, vw: fpv ? 1 : tpv ? 2 : orb ? 3 : 0, vp: +(orb ? orbPitch : fpvPitch).toFixed(2), ty: +(orb ? orbYaw : tpYaw).toFixed(2), pn: panelOpen || '', msgs: GL.msgs, a: MP.atk, as: player.atkStyle || undefined, em: player.emote && player.emote.k || undefined, sw: player.swim ? 1 : undefined};
   { const mon = mpMonSnapshot(true); if (mon && mon.length) st.mon = mon; const sx = specSxOut(true); if (sx) st.sx = sx; st.ss = S.ssj || 0; }
   const body = {key: guestId(), st}, t = S._t || 0;
   if (t !== GL.t && Date.now() - GL.saveAt > 1500) body.save = S; // 2.71 : sa partie remonte au roi dès qu'elle change
@@ -43462,7 +43485,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       ], [[__t('Mon compte'), '/compte']]),
       C('🕹️', __t('Se déplacer et regarder'), [
         T ? __t('Le <b>joystick</b> en bas à gauche te fait marcher : pose ton pouce dessus et fais-le glisser. Le bouton <b>Saut</b> te fait sauter et grimper sur les rochers.') : __t('<b>Z Q S D</b>, <b>W A S D</b> ou les <b>flèches</b> pour marcher. La <b>souris</b> sert à viser. <b>Espace</b> (ou Maj) pour sauter et grimper sur les rochers. La <b>molette</b> rapproche ou éloigne la caméra.'),
-        __t('Touche <b>V</b> (ou le bouton « 1re personne » en haut à droite) pour voir par les yeux de ton personnage, et encore une fois pour revenir à la vue de haut.'),
+        T ? __t('Dans le <b>menu</b>, le bouton de vue change de caméra. Avec la <b>vue libre</b>, glisse le doigt sur l’écran pour tourner la caméra autour de toi, la monter ou la baisser. Il y a aussi la 1re personne (tu vois par les yeux de ton personnage) et la vue du dragon (derrière toi).') : __t('Touche <b>V</b> (ou le bouton de vue du menu) pour changer de caméra. Avec la <b>vue tournante</b>, les flèches ← et → tournent la caméra autour de toi. Il y a aussi la 1re personne (tu vois par les yeux de ton personnage) et la vue du dragon (derrière toi).'),
         __t('Dans l’eau, tu nages. Avec certaines montures, tu peux <b>voler</b> (touche F ou bouton Voler).'),
         __t('<b>Voler avec une monture</b> : sur une monture qui vole, touche F (ou le bouton Voler) ouvre la liste des îles où aller. Tape dans la <b>barre de recherche</b> en haut le nom d’une île ou d’un univers pour la trouver tout de suite.'),
         __t('La <b>mini-carte</b> en haut montre où tu es (flèche blanche), les monstres (points rouges), les personnages (points verts), les autres joueurs (points bleus), les portails (carrés violets) et les mini-jeux cachés (étoile dorée). Touche-la pour l’ouvrir en grand : tant que la grande carte est ouverte, les monstres ne peuvent pas te toucher.'),
@@ -43654,7 +43677,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Sac (I)</b> : tes armes, objets, minerais, potions et ressources ; équipe une arme, mange, vends ou trie. · <b>Quêtes (J)</b> : tes quêtes en cours et leur récompense. · <b>Écurie (B)</b> : tes montures, rangées en boîtes : choisis celle à monter, renomme, relâche, élevage, expéditions. · <b>Compagnons</b> : les animaux qui te suivent et t’aident à combattre.'),
         __t('<b>Toutes les activités</b> : la liste de tout ce qu’on peut faire dans le jeu, avec un bouton pour chaque activité. · <b>Défis du jour</b> : 3 petits défis qui changent chaque jour, avec une récompense. · <b>Poissons</b> : ton carnet de pêche (les poissons attrapés et ceux qui manquent).'),
         __t('<b>Multijoueur (P)</b> : les joueurs connectés, tes amis et les demandes d’amis, les invitations, rejoindre une session, l’arène et les échanges. · <b>📬 Courrier</b> : écrire une lettre à un joueur, lire tes lettres et récupérer les objets envoyés. · <b>🔔 Notifications</b> : tout ce que tu as reçu ces dernières 24 heures, avec un bouton pour répondre. · <b>💬 Tchat</b> : afficher ou cacher la zone des messages.'),
-        __t('<b>Compte</b> : pseudo, mot de passe, e-mail, langue, graphismes, taille et place des boutons, mode une main, daltonien, notifications du téléphone. · <b>1re personne (V)</b> : voir par les yeux de ton personnage. · <b>Son</b> : musique et bruitages. · <b>Commandes (C)</b> : toutes les commandes à taper dans le tchat. · <b>Aide</b> : toutes les explications, avec une recherche, et ce tutoriel. · <b>Quitter</b> : enregistrer et revenir à l’écran de connexion.'),
+        __t('<b>Compte</b> : pseudo, mot de passe, e-mail, langue, graphismes, taille et place des boutons, mode une main, daltonien, notifications du téléphone. · <b>Vue (V)</b> : changer de caméra (de haut, libre ou tournante, 1re personne, dragon). · <b>Son</b> : musique et bruitages. · <b>Commandes (C)</b> : toutes les commandes à taper dans le tchat. · <b>Aide</b> : toutes les explications, avec une recherche, et ce tutoriel. · <b>Quitter</b> : enregistrer et revenir à l’écran de connexion.'),
         __t('Les fenêtres des activités s’ouvrent aussi avec leur commande (par exemple /prets ou /elevage) : les derniers chapitres de ce tutoriel les donnent toutes, rangées par sorte, avec à quoi elles servent et comment faire.')
       ], [[__t('Activités'), '/activites'], [__t('Commandes'), '/commandes'], [__t('Aide'), '/aide']]),
       C('⚙️', __t('Réglages'), [
@@ -44484,7 +44507,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
    2.217 : manette bien meilleure
    - chaque bouton se choisit (/manette → Changer, puis appuie sur le bouton), comme les touches du clavier sur PC ;
      la manette appuie sur la touche du clavier choisie pour l’action (donc les touches au choix du PC marchent aussi) ;
-   - joystick droit : regarder à gauche, à droite, en haut, en bas (vue de derrière et 1re personne ; en vue de dessus il passe en vue de derrière) ;
+   - joystick droit : regarder à gauche, à droite, en haut, en bas (vue de derrière et 1re personne ; vue libre et vue tournante aussi ; en vue de dessus il passe en vue de derrière) ;
    - fenêtre ouverte : joystick gauche (ou droit) pour faire défiler, croix pour aller d’un bouton à l’autre, A pour appuyer, B pour fermer ;
    - vibrations quand on prend un coup, sensibilité et inversion du joystick droit. */
 (() => {
@@ -44625,6 +44648,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   function look(rx, ry, dt) {
     if (!running || winOpen() || voyage) return;
     const s = 0.4 + OPT.sens * 0.42, iy = OPT.inv ? -1 : 1;
+    if (orb) { orbLook(-rx * s * dt, ry * iy * s * 0.6 * dt); return; }
     if (!fpv && !tpv) {
       if (Math.abs(rx) > 0.6) { try { tpv = true; tpYaw = player.rot + Math.PI; localStorage.setItem(VIEW_KEY, 'tp'); } catch (e) { void e; } if (!viewHint) { viewHint = true; toast(__t('🎥 Vue de derrière : le joystick droit fait tourner la caméra (croix ↑ pour changer de vue)'), '#c9bfff'); } }
       else if (Math.abs(ry) > DEAD) camZoom = Math.max(0.6, Math.min(1.5, camZoom + ry * dt * 0.8));
@@ -53202,7 +53226,7 @@ setInterval(() => {
   NX.stick = () => { if (busy()) return {x: 0, y: 0}; let x = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['q'] || keys['a'] || keys['arrowleft'] ? 1 : 0), y = (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0); if (joy.active) { x += joy.x * 1.2; y -= joy.y * 1.2; } return {x: clamp(x, -1, 1), y: clamp(y, -1, 1)}; };
   /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null */
   const CAMS = []; NX.cam = f => CAMS.push(f); const up0 = update;
-  NX.camGo = dt => { if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); break; } } };
+  NX.camGo = dt => { NX.camOn = false; if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); NX.camOn = true; break; } } };
   update = function (dt) { const r = up0(dt); NX.camGo(dt); return r; };
   /* direction « en avant » quand la caméra du jeu tourne : f() renvoie un angle ou null */
   const TURN = []; NX.turns = TURN; NX.turn = () => { for (const f of TURN) { const a = f(); if (a != null) return a; } return null; };
