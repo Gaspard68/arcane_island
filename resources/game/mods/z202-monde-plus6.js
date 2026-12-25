@@ -1,45 +1,6 @@
-/* ===== Module 202 : voyage rapide depuis la carte, météo sur 5 jours, « ! » des personnages et ce que tu débloques ensuite (liste 6, étape 3) ===== */
+/* ===== Module 202 : météo sur 5 jours, « ! » des personnages et ce que tu débloques ensuite (liste 6, étape 3) ===== */
 (() => {
   'use strict';
-
-  /* ---------- 12. Voyage rapide depuis la grande carte ---------- */
-  SAVE_MAPS.push('vis202');
-  const VIS = () => { if (!S.vis202 || typeof S.vis202 !== 'object' || Array.isArray(S.vis202)) S.vis202 = {}; return S.vis202; };
-  const isHub = id => BOAT_DESTS.includes(id);
-  const okWorld = id => { const w = WORLDS[id]; if (!w) return false; if (isHub(id)) return !w.boss && !w.arena && !w.sanct; return !!(w.lvl && (w.enemies || []).length && !w.boss && !w.interior && !w.arena && !w.sanct && !w.race && !w.ax); };
-  HOOK.world.push(id => { try { if (S && okWorld(id)) { const v = VIS(); if (!v[id]) { v[id] = Date.now(); persist(); } } } catch (e) { void e; } });
-  function fastList() {
-    const v = VIS(); if (S && okWorld(worldId) && !v[worldId]) v[worldId] = Date.now();
-    return Object.keys(v).filter(id => okWorld(id) && id !== worldId);
-  }
-  function fastHtml() {
-    const ids = fastList();
-    const dot = id => { const d = typeof window.danger201 === 'function' ? window.danger201(id) : null; return d ? d[1] + ' ' : ''; };
-    const isles = voyageOrder(BOAT_DESTS.filter(id => ids.includes(id))), hubs = isles.filter(id => voyageRank(id) < 3), specials = isles.filter(id => voyageRank(id) === 3), worlds = ids.filter(id => !isHub(id)).sort((a, b) => (WORLDS[a].lvl[0] - WORLDS[b].lvl[0]));
-    const chip = id => { const w = WORLDS[id], lock = S.level < (w.req || 1); return `<button class="btn alt" data-act="fast202" data-id="${esc(id)}" style="padding:4px 10px;font-size:13px" ${lock ? 'disabled' : ''}>${dot(id)}${esc(w.name)}${!isHub(id) && w.lvl ? ` <small style="display:inline">Nv ${w.lvl[0]}–${w.lvl[1]}</small>` : ''}</button>`; };
-    let h = `<b style="font-size:14px">🧭 ${__t('Voyage rapide')}</b> <small style="display:inline">${__t('Touche une île ou un monde déjà visité pour y aller tout de suite.')}</small>`;
-    if (!ids.length) return h + `<div><small>${__t('Les îles et les mondes que tu visites apparaîtront ici.')}</small></div>`;
-    if (hubs.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${hubs.map(chip).join('')}</div>`;
-    if (worlds.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${worlds.map(chip).join('')}</div>`;
-    if (specials.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${specials.map(chip).join('')}</div>`; /* tout en bas */
-    return h;
-  }
-  function paintFast() {
-    const card = document.getElementById('bigMapCard'); if (!card) return;
-    let el = document.getElementById('fast202');
-    if (!el) { el = document.createElement('div'); el.id = 'fast202'; el.style.cssText = 'max-height:22vh;overflow:auto;flex:none'; const leg = document.getElementById('bigMapLeg'); if (leg) leg.insertAdjacentElement('beforebegin', el); else card.appendChild(el); el.addEventListener('click', e => e.stopPropagation()); }
-    el.innerHTML = fastHtml();
-  }
-  const obm0 = openBigMap;
-  openBigMap = function () { const r = obm0.apply(this, arguments); try { if (mapOpen) paintFast(); } catch (e) { void e; } return r; };
-  ACTS.fast202 = b => {
-    const id = b.dataset.id, w = WORLDS[id]; if (!w || !okWorld(id)) return;
-    if (S.level < (w.req || 1)) { toast(__tt`${w.name} : niveau ${w.req} requis`, '#ff9a8b'); return; }
-    try { closeBigMap(); } catch (e) { void e; }
-    if (isHub(id)) travel(id, 'dock', __t('Le bateau prend la mer…'), null, 'voyage');
-    else travel(id, 'center', w.name, null, 'portal');
-  };
-  CMDS['/voyagerapide'] = () => { openBigMap(); };
 
   /* ---------- 13. Météo des 5 prochains jours du jeu ---------- */
   /* la météo automatique change toutes les 6 minutes réelles ; un jour du jeu dure 2 heures réelles */
@@ -143,16 +104,14 @@
   let lastL = null;
   HOOK.tick.push(() => { if (!S) return; if (lastL == null) { lastL = S.level; return; } if (S.level > lastL) { const opened = BOAT_DESTS.filter(id => (WORLDS[id].req || 1) > lastL && (WORLDS[id].req || 1) <= S.level); lastL = S.level; if (opened.length) setTimeout(() => toast(__tt`🔓 Nouvelle île débloquée : ${opened.map(id => WORLDS[id].name).join(', ')} ! (/adebloquer)`, '#7ee0a1'), 2500); } else lastL = S.level; });
 
-  HELP_EXTRA.push('<div class="item"><b>🧭 Voyage rapide (grande carte)</b><small>Sous la grande carte (touche M), touche une île ou un monde déjà visité pour y aller tout de suite. La pastille 🟢🟠🔴 dit s’il est facile, à ta mesure ou trop fort.</small></div>');
   HELP_EXTRA.push('<div class="item"><b>🌦️ Météo des 5 prochains jours (/previsions)</b><small>Touche l’heure en haut à droite, ou tape /previsions : le temps du matin, de l’après-midi, du soir et de la nuit pour les 5 prochains jours du jeu, sur l’île où tu es.</small></div>');
   HELP_EXTRA.push('<div class="item"><b>❗ Personnages qui t’appellent</b><small>Un « ! » doré au-dessus d’un personnage veut dire qu’il a quelque chose pour toi : il a une quête du jour, ou (avant le niveau 15) tu ne lui as encore jamais parlé. /pnj pour les cacher.</small></div>');
   HELP_EXTRA.push('<div class="item"><b>🔓 Ce que tu débloques ensuite (/adebloquer)</b><small>Les prochaines îles et les prochains mondes, à quel niveau, avec les armes de leur forge et leurs monstres.</small></div>');
-  AIDE_EXTRA.push('🧭 Voyage rapide : sous la grande carte (M), touche une île déjà visitée');
   AIDE_EXTRA.push('🌦️ /previsions : la météo des 5 prochains jours du jeu (ou touche l’heure)');
   AIDE_EXTRA.push('❗ /pnj : montrer ou cacher les « ! » des personnages');
   AIDE_EXTRA.push('🔓 /adebloquer : les îles et les mondes des prochains niveaux');
   ACT_INFO['/previsions'] = ['aventure', '🌦️ Météo des 5 jours', 'Le temps qu’il fera sur ton île : matin, après-midi, soir et nuit, pour les 5 prochains jours du jeu.'];
   ACT_INFO['/adebloquer'] = ['aventure', '🔓 Ce que tu débloques', 'Les prochaines îles et les prochains mondes, avec leurs armes et leurs monstres.'];
   ACTIVITIES.push(['🌦️ Météo des 5 jours', '/previsions'], ['🔓 Ce que tu débloques', '/adebloquer']);
-  CMD_EXTRA.push(['Météo des 5 prochains jours', '/previsions', false], ['Ce que tu débloques aux prochains niveaux', '/adebloquer', false], ['Voyage rapide (grande carte)', '/voyagerapide', false], ['« ! » des personnages (oui / non)', '/pnj', false]);
+  CMD_EXTRA.push(['Météo des 5 prochains jours', '/previsions', false], ['Ce que tu débloques aux prochains niveaux', '/adebloquer', false], ['« ! » des personnages (oui / non)', '/pnj', false]);
 })();
