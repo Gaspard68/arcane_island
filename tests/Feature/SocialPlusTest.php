@@ -78,9 +78,12 @@ class SocialPlusTest extends TestCase
         DB::table('users')->where('pseudo', 'Gaspard')->update(['is_admin' => true]);
         $a = $this->player('Alice');
         $c = $this->player('Chloe');
-        $this->player('Bob');
+        $b = $this->player('Bob');
+        foreach (['t’es nul', 'je triche', 'encore'] as $text) {
+            $this->as($b)->postJson('/api/mp/chat', ['text' => $text])->assertCreated();
+        }
         $this->as($a)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'insultes', 'chat' => array_fill(0, 16, 'x')])->assertStatus(422);
-        $this->as($a)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'insultes', 'chat' => [' Bob : t’es nul ', '', 'Bob : je triche']])->assertCreated();
+        $this->as($a)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'insultes', 'chat' => [' Bob : t’es nul ', '', 'Bob : inventé', 'Bob : je triche']])->assertCreated(); // « inventé » : Bob ne l'a jamais écrit
         $this->as($c)->postJson('/api/report', ['pseudo' => 'Bob', 'reason' => 'triche'])->assertCreated();
         $this->as($a)->getJson('/api/report/mine')->assertOk()->assertJsonPath('reports.0.target', 'Bob')->assertJsonPath('reports.0.status', 'open')->assertJsonPath('reports.0.done_at', null);
 

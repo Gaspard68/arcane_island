@@ -265,7 +265,8 @@ class IdeesTest extends TestCase
         $this->as($b)->postJson("/api/boards/$id/play", ['end' => 'mat'])->assertOk()->assertJsonPath('game.won', false); // celui qui ne peut plus jouer annonce sa défaite
         $this->as($a)->getJson('/api/boards')->assertOk()->assertJsonPath('games.0.won', true)->assertJsonPath('games.0.state.end', 'mat');
         $id = $this->board($a, $b, 'echecs');
-        $this->as($a)->postJson("/api/boards/$id/play", ['end' => 'pat'])->assertOk()->assertJsonPath('game.won', null)->assertJsonPath('game.status', 'done');
+        $this->as($a)->postJson("/api/boards/$id/play", ['end' => 'pat'])->assertStatus(409); // on peut encore jouer : pas d'égalité
+        $this->as($a)->postJson("/api/boards/$id/play", ['end' => 'mat'])->assertOk()->assertJsonPath('game.status', 'done');
         $this->as($a)->postJson("/api/boards/$id/play", ['move' => 'e2e4'])->assertStatus(404);
 
         $id = $this->board($a, $b, 'pfc');

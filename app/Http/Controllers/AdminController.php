@@ -218,7 +218,7 @@ class AdminController extends Controller
         if (! $data['admin'] && ! $me->isOwner()) {
             return response()->json(['message' => 'Seul '.config('services.game.owner').' (ou un roi) peut retirer les droits admin.'], 403);
         }
-        $u = $this->find($pseudo);
+        $u = FindPlayer::exact($pseudo);
         if (! $data['admin'] && $u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas te retirer toi-même les droits admin.'], 422);
         }
@@ -442,7 +442,7 @@ class AdminController extends Controller
     public function resetPlayer(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
-        $u = $this->controllable($me, $pseudo);
+        $u = $this->controllable($me, FindPlayer::exact($pseudo)->pseudo);
         if ($u instanceof JsonResponse) {
             return $u;
         }
@@ -515,7 +515,7 @@ class AdminController extends Controller
         if (! $me->isOwner()) {
             return response()->json(['message' => 'Seul '.config('services.game.owner').' (ou un roi) peut supprimer un compte.'], 403);
         }
-        $u = $this->find($pseudo);
+        $u = FindPlayer::exact($pseudo);
         if ($u->id === $me->id) {
             return response()->json(['message' => 'Tu ne peux pas supprimer ton propre compte avec cette commande.'], 422);
         }
@@ -630,7 +630,7 @@ class AdminController extends Controller
             return response()->json(['message' => 'Seul '.config('services.game.owner').' peut nommer un roi.'], 403);
         }
         $data = $request->validate(['king' => ['required', 'boolean']]);
-        $u = $this->find($pseudo);
+        $u = FindPlayer::exact($pseudo);
         if ($u->isRoot()) {
             return response()->json(['message' => 'C’est déjà toi le roi !'], 422);
         }

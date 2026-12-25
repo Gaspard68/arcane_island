@@ -11,6 +11,15 @@ use App\Models\User;
  */
 class FindPlayer
 {
+    /** Pour ce qui ne se rattrape pas (supprimer, réinitialiser, donner tous les pouvoirs) : le pseudo entier, sinon une faute de frappe toucherait un autre joueur. */
+    public static function exact(string $pseudo): User
+    {
+        $u = self::admin($pseudo);
+        abort_unless(mb_strtolower($u->pseudo) === mb_strtolower(trim($pseudo)), 422, 'Pour cette commande, écris le pseudo en entier. Tu voulais dire « '.$u->pseudo.' » ?');
+
+        return $u;
+    }
+
     public static function admin(string $pseudo): User
     {
         $q = trim($pseudo);

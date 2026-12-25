@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Chess;
 use App\Support\Realtime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Jeux à deux, chacun son tour, même sans être connectés en même temps :
- * - échecs (echecs) : le serveur garde la liste des coups et le tour ; le jeu des deux joueurs vérifie les règles, et c'est celui qui
- *   ne peut plus jouer qui annonce sa défaite (mat) ou l'égalité (pat) : personne ne peut donc s'inventer une victoire ;
+ * - échecs (echecs) : le serveur garde la liste des coups et le tour, refuse un coup impossible et décide du mat ou de l'égalité (App\Support\Chess) :
+ *   personne ne peut s'inventer une victoire, ni transformer une défaite en égalité ;
  * - bataille navale (naval) : le serveur garde les bateaux cachés et dit seulement « touché », « coulé » ou « dans l'eau » ;
  * - pierre, feuille, ciseaux (pfc) : le geste de l'autre reste caché tant que les deux n'ont pas joué. Premier à 2 manches.
  */
@@ -123,7 +124,7 @@ class BoardGameController extends Controller
     {
         $me = (int) $request->user()->id;
         $g = DB::table('board_games')->where('id', $id)->where('b_id', $me)->where('status', 'invite')->first() ?? abort(404, 'Cette invitation n’existe plus.');
-        DB::table('board_games')->where('id', $id)->update(['status' => 'on', 'turn_id' => $g->type === 'echecs' ? $g->a_id : null, 'updated_at' => now()]);
+        DB::table('board_games')->where('id', $id)->where('status', 'invite')->update(['status' => 'on', 'turn_id' => $g->type === 'echecs' ? $g->a_id : null, 'updated_at' => now()]);
 
         return self::reply($id, $me);
     }
@@ -132,17 +133,20 @@ class BoardGameController extends Controller
     public function leave(Request $request, int $id): JsonResponse
     {
         $me = (int) $request->user()->id;
-        $g = self::mine($me)->where('id', $id)->where('status', '!=', 'done')->first() ?? abort(404, 'Cette partie est finie.');
-        $o = self::side($g, $me) === 'a' ? $g->b_id : $g->a_id;
-        if ($g->status === 'invite') {
-            DB::table('board_games')->where('id', $id)->delete();
-            Realtime::player((int) $o, 'poke', ['what' => 'plateau', 'id' => $id, 'type' => $g->type]);
 
-            return response()->json(['game' => null]);
-        }
-        self::end($id, (int) $o);
+        return DB::transaction(function () use ($me, $id) { // sur la même ligne que play() : on ne peut pas abandonner pendant que l'autre joue son dernier coup
+            $g = self::mine($me)->where('id', $id)->where('status', '!=', 'done')->lockForUpdate()->first() ?? abort(404, 'Cette partie est finie.');
+            $o = self::side($g, $me) === 'a' ? $g->b_id : $g->a_id;
+            if ($g->status === 'invite') {
+                DB::table('board_games')->where('id', $id)->delete();
+                Realtime::player((int) $o, 'poke', ['what' => 'plateau', 'id' => $id, 'type' => $g->type]);
 
-        return self::reply($id, $me);
+                return response()->json(['game' => null]);
+            }
+            self::end($id, (int) $o);
+
+            return self::reply($id, $me);
+        }, 5);
     }
 
     private static function end(int $id, ?int $winner): void
@@ -180,12 +184,20 @@ class BoardGameController extends Controller
     {
         $data = $request->validate(['move' => ['required_without:end', 'regex:/^[a-h][1-8][a-h][1-8][dtfc]?$/D'], 'end' => ['nullable', 'in:mat,pat']]);
         $o = $s === 'a' ? 'b' : 'a';
-        if (isset($data['end'])) {
+        $board = Chess::replay($st['moves'] ?? []);
+        if (isset($data['end'])) { // les parties commencées avant que le serveur connaisse les règles : le joueur au trait annonce la fin
+            abort_if($data['end'] === 'pat' && $board->over() !== 'pat', 409, 'La partie n’est pas finie : tu peux encore jouer.');
+
             return [['end' => $data['end']] + $st, $o, $data['end'] === 'mat' ? $o : 'nul'];
         }
+        abort_unless($board->legal($data['move']), 422, 'Ce coup n’est pas permis.');
         $st['moves'][] = $data['move'];
+        $end = $board->after($data['move'])->over();
+        if ($end === null) {
+            return [$st, $o, count($st['moves']) >= 600 ? 'nul' : null];
+        }
 
-        return [$st, $o, count($st['moves']) >= 600 ? 'nul' : null];
+        return [['end' => $end] + $st, $o, $end === 'mat' ? $s : 'nul'];
     }
 
     private function naval(Request $request, array $st, string $s): array
@@ -198,7 +210,7 @@ class BoardGameController extends Controller
 
             return [$st, isset($st[$o]) ? 'a' : $o, null];
         }
-        $cell = $request->validate(['cell' => ['required', 'integer', 'between:0,99']])['cell'];
+        $cell = (int) $request->validate(['cell' => ['required', 'integer', 'between:0,99']])['cell'];
         abort_if(in_array($cell, $st['shots_'.$s] ?? [], true), 409, 'Tu as déjà tiré ici.');
         $st['shots_'.$s][] = $cell;
 

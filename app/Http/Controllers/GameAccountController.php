@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\GameSave;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use App\Support\AccountClosing;
 use App\Support\EmailCodes;
 use App\Support\Pseudos;
@@ -208,6 +209,7 @@ class GameAccountController extends Controller
 
     private function session(User $user, int $status = 200): JsonResponse
     {
+        Cache::put(AppServiceProvider::knownPlace($user->pseudo, (string) request()->ip()), true, now()->addDays(90)); // ici, personne ne peut lui bloquer la connexion
         $save = $user->gameSave()->first();
 
         return response()->json([
