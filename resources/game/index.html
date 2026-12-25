@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eb7ca03fa6"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=56e2cdd7d7"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -9571,8 +9571,8 @@ function buildVillage(rand) {
     { const hs = VILLAGE_HOUSES[i], d = houseDoor(hs); addLabel(g, 6.6, __tt`Maison de ${hs.owner}`, 'npc'); interactables.push({pos: new THREE.Vector3(d.x, 0, d.z), r: 2.3, label: __tt`Entrer chez ${hs.owner}`, action: () => enterHouse(hs)}); }
     // fumée de cheminée
     const puffs = [0, 1, 2].map(k => { const p = SPH(0.3, 0xe8e8ee, {transparent: true, opacity: 0.6}); worldGroup.add(p); return p; });
-    const cw = new THREE.Vector3(); chim.getWorldPosition(cw);
-    animated.push(t => puffs.forEach((p, k) => { const u = (t * 0.35 + k / 3 + i * 0.17) % 1; p.position.set(cw.x + Math.sin(t + k) * 0.3 * u, cw.y + 0.8 + u * 3, cw.z); p.scale.setScalar(0.6 + u * 1.4); p.material.opacity = 0.55 * (1 - u); }));
+    const cw = new THREE.Vector3(...(g.userData.fumee || [1.1, 5.2, -0.6])); g.updateMatrixWorld(true); g.localToWorld(cw); /* sur le toit : la cheminée d'origine n'est plus dans la maison quand le nouveau modèle la remplace */
+    animated.push(t => puffs.forEach((p, k) => { const u = (t * 0.35 + k / 3 + i * 0.17) % 1; p.position.set(cw.x + Math.sin(t + k) * 0.3 * u, cw.y + u * 3, cw.z); p.scale.setScalar(0.6 + u * 1.4); p.material.opacity = 0.55 * (1 - u); }));
   });
   // puits
   const well = new THREE.Group(); well.position.set(13, 0, 5);
@@ -48211,7 +48211,7 @@ setInterval(() => {
     const self = m.pseudo === account && !guestVisit(), own = S.house, H = JSON.parse(JSON.stringify(self ? S.house : m.house || {}));
     H.style = Object.assign({}, H.style || {}); if (!H.style.name) H.style.name = __tt`Maison de ${m.pseudo}`;
     S.house = H;
-    try { origBuildHouse(); if (H.murs && typeof window.__styleHouse === 'function') window.__styleHouse(H); } catch (e) { void e; } finally { S.house = own; }
+    try { origBuildHouse(); if (H.murs && typeof window.__styleHouse === 'function') window.__styleHouse(H); if (window.vitrine220) window.vitrine220(H, tr, self); /* les montures exposées, devant sa maison */ } catch (e) { void e; } finally { S.house = own; }
     const moved = new Set(), kids = worldGroup.children.slice(n0);
     kids.forEach(o => { const [x, z] = tr(o.position.x, o.position.z); o.position.x = x; o.position.z = z; o.rotation.y += a; moved.add(o.position); });
     colliders.slice(c0).forEach(k => { const [x, z] = tr(k.x, k.z); k.x = x; k.z = z; });
@@ -51445,7 +51445,7 @@ setInterval(() => {
 (() => {
   'use strict';
   const R = {}, CACHE = new Map(), V = THREE.Vector3, PI = Math.PI;
-  const spow = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+  const spow = (v, e) => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.pow(Math.abs(v), e)); /* un presque-zéro reste zéro : sinon une fente s'ouvre sur un côté des boîtes */
   const shade = (c, dl, ds, dh) => { const k = new THREE.Color(c); k.offsetHSL(dh || 0, ds || 0, dl || 0); return k.getHex(); };
   const mix = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u).getHex();
 
@@ -51462,6 +51462,16 @@ setInterval(() => {
     if (e1 === 1 && e2 === 1 && tt === 1 && tb === 1 && !o.f) { g.scale(h[0], h[1], h[2]); return g; }
     for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const r = Math.hypot(x, z), a = Math.atan2(z, x), rr = spow(r, e1); y = spow(y, e1); x = rr * spow(Math.cos(a), e2); z = rr * spow(Math.sin(a), e2); const k = tb + (tt - tb) * (y + 1) / 2; x *= k * h[0]; y *= h[1]; z *= k * h[2]; if (o.f) [x, y, z] = o.f(x, y, z); p.setXYZ(i, x, y, z); }
     g.computeVertexNormals(); return g;
+  }
+  /* vraie boîte aux bords adoucis (h = demi-tailles) : des faces plates, et une texture posée à l'échelle du monde, jamais étirée */
+  function geoB(h) {
+    const r = Math.min(0.05, Math.min(h[0], h[1], h[2]) * 0.3), g = new THREE.BoxGeometry(2, 2, 2, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, d = new V();
+    for (let i = 0; i < p.count; i++) {
+      const a = [p.getX(i), p.getY(i), p.getZ(i)], f = [n.getX(i), n.getY(i), n.getZ(i)], c = a.map((v, k) => Math.sign(v) * (h[k] - r)), q = a.map(v => (Math.abs(v) > 0.99 ? Math.sign(v) : 0));
+      d.set(...q).normalize(); const x = c[0] + d.x * r, y = c[1] + d.y * r, z = c[2] + d.z * r; p.setXYZ(i, x, y, z); n.setXYZ(i, d.x, d.y, d.z);
+      if (f[0]) uv.setXY(i, z * 0.25, y * 0.25); else if (f[1]) uv.setXY(i, x * 0.25, z * 0.25); else uv.setXY(i, x * 0.25, y * 0.25);
+    }
+    return g;
   }
   /* tube le long de points, avec un rayon qui change ; bouts fermés et arrondis */
   function geoT(pts, r, seg, flat) {
@@ -51492,6 +51502,7 @@ setInterval(() => {
     b(par, x, y, z, rx, ry, rz) { const b = new THREE.Bone(); b.position.set(x || 0, y || 0, z || 0); b.rotation.set(rx || 0, ry || 0, rz || 0); b.userData.i = this.bones.length; b.userData.r = [rx || 0, ry || 0, rz || 0]; b.userData.p = [x || 0, y || 0, z || 0]; (par || this.root).add(b); this.bones.push(b); return b; }
     op(b, m, f, p, r, net) { if (!this.done) m.ops.push([(b || this.root), f, p, r, net]); } /* net : sans contour encré */
     s(b, m, h, p, o) { o = o || {}; this.op(b, m, sg => geoS(h, o, sg), p, o.r, o.net); }
+    bo(b, m, h, p, r) { this.op(b, m, () => geoB(h), p, r); }
     cy(b, m, rt, rb, h, p, r, open) { this.op(b, m, sg => new THREE.CylinderGeometry(rt, rb, h, Math.max(7, Math.round(sg * 0.9)), 1, !!open), p, r); }
     n(b, m, r, h, p, rot, n) { this.op(b, m, sg => new THREE.ConeGeometry(r, h, n || Math.max(6, Math.round(sg * 0.6))), p, rot); }
     t(b, m, pts, r0, r1, flat) { this.op(b, m, sg => geoT(pts, typeof r0 === 'function' ? r0 : [r0, r1 == null ? r0 : r1], sg, flat)); }
@@ -51660,7 +51671,7 @@ setInterval(() => {
   /* une seule forme blanche, à colorer avec la matière qu'on veut (personnages : peau, vêtements…) */
   const FORMES = new Map();
   function forme(key, f, seg) { const k = new Kit('forme_' + key, {color: 0xffffff}); if (seg) k.seg = Math.max(6, Math.round(k.seg * seg)); const id = k.ck + k.seg; let g = FORMES.get(id); if (!g) { f(k, k.m('skin', 0xffffff)); k.root.updateMatrixWorld(true); g = k.bake().geo[0]; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.shared = true; g.computeBoundingBox(); FORMES.set(id, g); } return g; }
-  window.K3D = {R, Kit, fige, forme, geoS, geoT, geoX, two, rot, up, shade, mix, PI, NEUFS, vieux: false, neufs: () => true, lot: 0, reg(keys, f) { keys.split(' ').forEach(k => { if (K3D.lot) { if (!NEUFS.has(k) && R[k]) R['vx_' + k] = R[k]; NEUFS.add(k); } R[k] = f; }); }};
+  window.K3D = {R, Kit, fige, forme, geoB, geoS, geoT, geoX, two, rot, up, shade, mix, PI, NEUFS, vieux: false, neufs: () => true, lot: 0, reg(keys, f) { keys.split(' ').forEach(k => { if (K3D.lot) { if (!NEUFS.has(k) && R[k]) R['vx_' + k] = R[k]; NEUFS.add(k); } R[k] = f; }); }};
 })();
 
 </script>
@@ -59885,7 +59896,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   /* les vitres : une seule matière pour tout le jeu, plus lumineuse la nuit */
   const VITRE = K3.VITRE = new THREE.MeshBasicMaterial({color: 0xffe9a8}); VITRE.userData.shared = true;
   const vitre = (par, w, h, x, y, z, ry) => { const m = new THREE.Mesh(forme('vitre', (k, m) => k.s(null, m, [0.5, 0.5, 0.03], null, {e: 0.15, q: 0.6})), VITRE); m.scale.set(w, h, 1); m.position.set(x, y, z); m.rotation.y = ry || 0; m.userData.vitre = 1; par.add(m); return m; };
-  const boite = (k, m, w, h, d, x, y, z, r, b) => k.s(b || null, m, [w / 2, h / 2, d / 2], [x, y, z], {e: 0.12, q: 0.7, r});
+  const boite = (k, m, w, h, d, x, y, z, r, b) => k.bo(b || null, m, [w / 2, h / 2, d / 2], [x, y, z], r);
   /* rangées de tuiles arrondies qui se recouvrent : pan de toit posé dans l'os b, du faîte (y = 0) vers le bas */
   const tuiles = (k, b, m, m2, w, L, n) => { const h = L / n; for (let i = 0; i < n; i++) k.op(b, i % 2 && m2 ? m2 : m, () => { const c = Math.max(3, Math.round(w / 0.42)), S = new THREE.Shape(), u = w / c; S.moveTo(-w / 2, h * 0.35); S.lineTo(-w / 2, -h * 0.75); for (let j = 0; j < c; j++) S.quadraticCurveTo(-w / 2 + (j + 0.5) * u, -h * 1.15, -w / 2 + (j + 1) * u, -h * 0.75); S.lineTo(w / 2, h * 0.35); return new THREE.ExtrudeGeometry(S, {depth: 0.07, bevelEnabled: false, curveSegments: 3}); }, [0, -h * (i + 0.3), 0], [-0.07, 0, 0]); };
   const toit2 = (k, m, m2, w, d, y, h, n) => { const L = Math.hypot(d / 2, h), a = Math.atan2(d / 2, h); two(s => { const b = k.b(null, 0, y + h, 0, 0, s < 0 ? PI : 0, 0), c = k.b(b, 0, 0, 0, -a, 0, 0); boite(k, m, w - 0.1, L, 0.12, 0, -L / 2, -0.04, null, c); tuiles(k, c, m, m2, w, L, n || 6); }); k.t(null, m2 || m, [[-w / 2 - 0.05, y + h + 0.04, 0], [0, y + h + 0.06, 0], [w / 2 + 0.05, y + h + 0.04, 0]], 0.13); };
@@ -60625,18 +60636,22 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   ACTS.dec220 = b => { const d = DEC()[+b.dataset.i]; if (!d || visite()) return; const nom = houseStyle().name; S.house.style = Object.assign(copie(d.s), {name: nom}); S.house.rooms = copie(d.r); S.house.pl = copie(d.p); restyleHouse(() => {}); K.ok(__tt`✨ Ta maison est décorée comme « ${d.n} »`); };
 
   /* ================= 32. la vitrine à montures : S.house.vit = [{u, t, lk, g, q, o, n}] ================= */
-  const VIT = [[4.6, -4.4], [7.6, -5.2], [10.6, -6.2]]; let EXP = [];
+  const VIT = [[4.6, -4.4], [7.6, -5.2], [10.6, -6.2]], VITV = [[3.6, -2], [6.6, -2], [-3.6, -2]] /* au village : de l'autre côté du chemin */; let EXP = [];
   const lisse = L => (Array.isArray(L) ? L : []).slice(0, 3).map(v => (v && typeof v.t === 'string' && (mountResolve(v.t), ENEMIES[v.t]) ? v : null));
-  const socle = () => K3.fige('vitrine_socle', {}, k => { const p = k.m('rock', 0xe8e0f0), o = k.m('metal', 0xffc933), b = k.m('bark', 0x6b4a2e); k.l(null, p, [[0, 0], [1.35, 0], [1.4, 0.12], [1.2, 0.2], [1.2, 0.42], [1.32, 0.5], [1.3, 0.6], [0, 0.6]]); k.o(null, o, 1.24, 0.045, [0, 0.31, 0], [PI / 2, 0, 0]); k.x(null, b, [[-0.75, -0.2], [0.75, -0.2], [0.75, 0.2], [-0.75, 0.2]], 0.08, [0, 0.38, 1.28], [-0.25, 0, 0]); k.x(null, o, [[-0.66, -0.13], [0.66, -0.13], [0.66, 0.13], [-0.66, 0.13]], 0.02, [0, 0.385, 1.335], [-0.25, 0, 0]); }, {seg: 0.9});
-  function exposer(H) {
-    EXP = []; const L = lisse(H.vit); if (!L.some(Boolean)) return;
-    L.forEach((v, i) => { if (!v) return; const [x0, z0] = VIT[i]; let x = x0, z = z0; for (let e = 0; e < 30 && colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.5) + 1.5); e++) { x = x0 + Math.cos(e * 2.4) * e * 0.22; z = z0 + Math.sin(e * 2.4) * e * 0.22; } const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = 0.12 * (1 - i); g.add(socle()); worldGroup.add(g); colliders.push({x, z, r: 1.5}); g.userData.vitrine = v.t;
-      let c; if (v.t === 'dragon_ancien') { const D = buildDragonModel(drgFeatO(v.lk)); c = {g: new THREE.Group(), anim: (t, m, f) => dragonMountAnim(D, t, m, f)}; c.g.add(D.root); } else c = avec(v.v, () => makeCreature(lookDef(v.t, v.lk))); if (v.lk) paintParts(c.g, v.lk); if (v.g) goldify(c.g); if (v.q) nightAura(c.g, v.t); if (v.o) shadowLook(c.g, v.t); const b = boite(c.g).getSize(new V()), k = Math.min(1.15, 2.3 / Math.max(b.y, b.x, b.z * 0.8, 0.4)); c.g.scale.multiplyScalar(k); c.g.position.y = 0.6; c.g.userData.trait = true; g.add(c.g); addLabel(g, 0.6 + b.y * k + 0.5, `🐴 ${esc(String(v.n || ENEMIES[v.t].name).slice(0, 24))}`, 'npc'); EXP.push({c, x, z, ph: i * 1.7, vol: !!(MOUNTS[v.t] && MOUNTS[v.t].fly)}); });
+  const socle = () => K3.fige('vitrine_socle', {}, k => { const p = k.m('bone', 0xe8e0f0), o = k.m('metal', 0xffc933), b = k.m('bark', 0x6b4a2e); k.l(null, p, [[0, 0], [1.35, 0], [1.4, 0.12], [1.2, 0.2], [1.2, 0.42], [1.32, 0.5], [1.3, 0.6], [0, 0.6]]); k.o(null, o, 1.24, 0.045, [0, 0.31, 0], [PI / 2, 0, 0]); k.x(null, b, [[-0.75, -0.2], [0.75, -0.2], [0.75, 0.2], [-0.75, 0.2]], 0.08, [0, 0.38, 1.28], [-0.25, 0, 0]); k.x(null, o, [[-0.66, -0.13], [0.66, -0.13], [0.66, 0.13], [-0.66, 0.13]], 0.02, [0, 0.385, 1.335], [-0.25, 0, 0]); }, {seg: 0.9});
+  /* le nom entier de la monture ; les anciens noms, gardés coupés, sont refermés proprement */
+  const nomVit = (v, moi) => { const m = moi && findMount(v.u); let n = String((m && m.type === v.t ? mountNm(m).replace(/<[^>]*>/g, '') : v.n) || ENEMIES[v.t].name).slice(0, 60); if (n.includes('«') && !n.includes('»')) n = n.replace(/\s*«\s*$/, '').replace(/(«.*\S)\s*$/, '$1… »'); return n; };
+  /* tr : au village, passe du repère de la maison à son terrain (z131 déplace ensuite tout ce qui est ajouté ici) */
+  function exposer(H, tr, moi) {
+    const L = lisse(H.vit); if (!L.some(Boolean)) return; const P0 = tr ? VITV : VIT, libre = (x, z) => { const [a, b] = tr ? tr(x, z) : [x, z]; return !colliders.some(c => Math.hypot(c.x - a, c.z - b) < (c.r || 0.5) + 1.5); };
+    L.forEach((v, i) => { if (!v) return; const [x0, z0] = P0[i]; let x = x0, z = z0; for (let e = 0; e < 30 && !libre(x, z); e++) { x = x0 + Math.cos(e * 2.4) * e * 0.22; z = z0 + Math.sin(e * 2.4) * e * 0.22; } const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = 0.12 * (1 - i); g.add(socle()); worldGroup.add(g); colliders.push({x, z, r: 1.5}); g.userData.vitrine = v.t;
+      let c; if (v.t === 'dragon_ancien') { const D = buildDragonModel(drgFeatO(v.lk)); c = {g: new THREE.Group(), anim: (t, m, f) => dragonMountAnim(D, t, m, f)}; c.g.add(D.root); } else c = avec(v.v, () => makeCreature(lookDef(v.t, v.lk))); if (v.lk) paintParts(c.g, v.lk); if (v.g) goldify(c.g); if (v.q) nightAura(c.g, v.t); if (v.o) shadowLook(c.g, v.t); const b = boite(c.g).getSize(new V()), k = v.t === 'dragon_ancien' ? 0.17 /* ses ailes se replient : le mesurer ailes ouvertes le rendait minuscule */ : Math.min(1.15, 2.3 / Math.max(b.y, b.x, b.z * 0.8, 0.4)); c.g.scale.multiplyScalar(k); c.g.position.y = 0.6; c.g.userData.trait = true; g.add(c.g); addLabel(g, 0.6 + b.y * k + 0.5, `🐴 ${esc(nomVit(v, moi))}`, 'npc'); EXP.push({c, g, ph: i * 1.7, vol: !!(MOUNTS[v.t] && MOUNTS[v.t].fly)}); });
   }
-  const bh0 = buildHouse; buildHouse = function () { const r = bh0.apply(this, arguments); try { exposer(S.house); } catch (e) { console.warn('vitrine', e); } return r; };
-  HOOK.tick.push(dt => { void dt; if (!EXP.length || !W || !W.baseIsle) return; for (const e of EXP) if (Math.hypot(e.x - player.pos.x, e.z - player.pos.z) < 45) { const t = time + e.ph, m = t % 9 > 6; e.c.anim(t, m, false); } });
+  const bh0 = buildHouse; buildHouse = function () { const r = bh0.apply(this, arguments); EXP = []; if (window.vil131 && window.vil131.skip) return r; /* au village, pas de maison au milieu de la place : la vitrine est devant chaque maison */ try { exposer(S.house, null, !visite()); } catch (e) { console.warn('vitrine', e); } return r; };
+  window.vitrine220 = (H, tr, moi) => { if (moi || EXP.length < 12) exposer(H, tr, moi); };
+  HOOK.tick.push(dt => { void dt; if (!EXP.length || !W || !W.baseIsle) return; for (const e of EXP) if (Math.hypot(e.g.position.x - player.pos.x, e.g.position.z - player.pos.z) < 45) { const t = time + e.ph, m = t % 9 > 6; e.c.anim(t, m, false); } });
   pan('vitrine220', () => { if (visite()) return ['🏆 Vitrine à montures', item(__t('Tu es en visite'), __t('Reviens sur ta Base pour choisir les montures de ta vitrine.'))]; const L = lisse(S.house.vit), M0 = allMounts(); let h = item(__t('🏆 Trois montures devant ta maison'), __t('Choisis jusqu’à trois montures : elles bougent sur leur socle, et tes visiteurs voient leur nom. Tu peux toujours les monter.')); for (let i = 0; i < 3; i++) { const v = L[i]; h += `<div class="item"><b>Socle ${i + 1}</b>${v ? `<div style="text-align:center">${monImg(v.t, {type: v.t, lk: v.lk, gold: v.g, nuit: v.q, om: v.o}, '')}</div>` : ''}${row(K.select('vit220_' + i, [['', '— Vide —']].concat(M0.map(q => [q.m.uid, mountNm(q.m)])), v ? v.u : ''))}</div>`; } return ['🏆 Vitrine à montures', h + row(btn('vit220ok', __t('✅ Exposer ces montures'), '', 'green'))]; });
-  ACTS.vit220ok = () => { if (visite()) return; const vus = new Set(); S.house.vit = [0, 1, 2].map(i => { const m = findMount(+K.val('vit220_' + i)); if (!m || vus.has(m.uid)) return null; vus.add(m.uid); return {u: m.uid, t: m.type, lk: m.lk || undefined, g: m.gold ? 1 : undefined, q: m.nuit ? 1 : undefined, o: m.om ? 1 : undefined, v: ancien(m.type) ? 1 : undefined, n: String(mountNm(m)).replace(/<[^>]*>/g, '').slice(0, 24)}; }); restyleHouse(() => {}); renderPanel(); K.ok(__t('🏆 Ta vitrine est prête, devant ta maison')); };
+  ACTS.vit220ok = () => { if (visite()) return; const vus = new Set(); S.house.vit = [0, 1, 2].map(i => { const m = findMount(+K.val('vit220_' + i)); if (!m || vus.has(m.uid)) return null; vus.add(m.uid); return {u: m.uid, t: m.type, lk: m.lk || undefined, g: m.gold ? 1 : undefined, q: m.nuit ? 1 : undefined, o: m.om ? 1 : undefined, v: ancien(m.type) ? 1 : undefined, n: String(mountNm(m)).replace(/<[^>]*>/g, '').slice(0, 60)}; }); restyleHouse(() => {}); renderPanel(); K.ok(__t('🏆 Ta vitrine est prête, devant ta maison')); };
   CMDS['/vitrine'] = () => openPanel('vitrine220'); ACTS.vit220 = () => openPanel('vitrine220');
   /* une monture vendue ou donnée quitte la vitrine */
   HOOK.world.push(() => { if (visite() || !S || !Array.isArray(S.house.vit)) return; S.house.vit = S.house.vit.map(v => (v && findMount(v.u) ? v : null)); });
