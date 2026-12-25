@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=56e2cdd7d7"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=a3158d7b6d"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -200,6 +200,8 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 #mountBtns{position:absolute;left:12px;top:262px;display:flex;gap:6px}
 #mountBtns .btn{font-size:13px;padding:6px 10px}
 #toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
+.toast.tap{pointer-events:auto;cursor:pointer;touch-action:manipulation}.toast.tap::after{content:' ›';font-weight:900}
+body:not(.touch):not(.duo137) #toast{left:12px;top:var(--toast-top,372px);transform:none;align-items:flex-start;width:min(340px,30vw)}body:not(.touch):not(.duo137) .toast{font-size:14px;line-height:1.3}
 .toast{padding:6px 14px;font-weight:700;animation:tin .25s ease-out}
 @keyframes tin{from{transform:translateY(-10px);opacity:0}}
 #lvlFx{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;text-align:center;animation:lvlBox 3s ease-out forwards}
@@ -13128,9 +13130,9 @@ function renderPanel() {
     h += '</div>';
   } else if (panelOpen === 'quests') {
     title.textContent = __t('Quêtes spéciales');
-    for (const [id, q] of Object.entries(QUESTS)) {
-      const p = q.minigames ? mgQuestProg() : (S.quests[id] || 0);
-      h += __tt`<div class="item"><b>${q.name}${S.done[id] ? __t(' — terminée') : ''}</b><small>${q.desc}</small><div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
+    for (const id of questSort(Object.keys(QUESTS))) {
+      const q = QUESTS[id], p = questProg(id), at = questAt(id), soon = !S.done[id] && at.lvl > S.level;
+      h += __tt`<div class="item"><b>${q.name}${S.done[id] ? __t(' — terminée') : ''}</b><small>${q.desc}</small>${soon ? `<small style="font-weight:700">${__tt`🔒 À partir du niveau ${at.lvl}`}</small>` : ''}<div class="bar"><i style="width:${100 * Math.min(1, p / q.count)}%;background:var(--mana)"></i><span>${Math.min(p, q.count)} / ${q.count}</span></div><small>Récompense : ${WEAPONS[q.reward].name}</small></div>`;
     }
     h += __tt`<div class="item"><b>Mini-jeux cachés (${Object.keys(S.minigames).length} / ${Object.keys(MINIGAMES).length})</b><small>Dans les mondes, cherche le <b>rayon doré</b> et l’<b>étoile</b> sur la carte, puis appuie sur E (ou Action). Chaque mini-jeu réussi pour la première fois rapporte 250 $.</small><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px">${Object.entries(MINIGAMES).map(([k, mgm]) => `<div style="border:2px solid var(--ink);border-radius:10px;padding:6px 8px;background:${S.minigames[k] ? '#d9f7e2' : '#fff'}"><b style="font-size:14px">${S.minigames[k] ? '✓' : '★'} ${mgm.name}</b><br><small>${mgWorldOf(k)} · ${mgWins(k) >= MG_TIMES ? __t('réussi ') + mgWins(k) + __t(' fois ✓✓') : __tt`réussi ${mgWins(k)} / ${MG_TIMES}`}</small></div>`).join('')}</div></div>`;
   } else if (panelOpen === 'sound') {
@@ -14837,22 +14839,56 @@ function toast(text, color) {
   const say = / : « /.test(text); // un PNJ qui parle
   /* 2.255 : le même message qui revient (seuls les nombres changent) ne s'empile plus : il se compte (×3) */
   const gk = say ? '' : String(text).replace(/[\d\s.,+−-]+/g, '#'), T0 = $('#toast');
-  const same = gk && T0 && [...T0.children].find(o => o.dataset.gk === gk && o.style.opacity !== '0');
+  const same = gk && T0 && [...T0.children].find(o => o.dataset.gk === gk && !o.dataset.out);
   if (same) {
     const n = (+same.dataset.n || 1) + 1; same.dataset.n = n; same.textContent = text + ' ×' + n; if (color) same.style.background = color;
-    clearTimeout(same._t); same._t = setTimeout(() => { same.style.transition = 'opacity .5s'; same.style.opacity = '0'; setTimeout(() => same.remove(), 500); }, 4500);
+    clearTimeout(same._t); same.dataset.until = Date.now() + 4500; same._t = setTimeout(() => toastEnd(same), 4500); if (TOASTQ.length) toastHurry();
     same.animate([{transform: 'scale(1.06)'}, {transform: 'scale(1)'}], {duration: 180});
     return;
   }
-  const el = document.createElement('div'); el.dataset.gk = gk; el.className = 'card toast' + (say ? ' say' : ''); el.textContent = text; if (color) el.style.background = color;
-  const T = $('#toast'); if (say) [...T.querySelectorAll('.say')].forEach(o => o.remove()); T.appendChild(el);
-  while (T.children.length > (IS_TOUCH ? 3 : 4)) { const old = T.querySelector('.toast:not(.say)') || T.firstChild; T.removeChild(old); }
+  /* liste 8, n° 1 : les messages passent l'un après l'autre, sur le côté ; ceux qui répondent à ce que tu viens de faire (rouges) passent devant */
+  const it = {text: String(text), color, gk, n: 1};
+  if (!say) {
+    const wait = gk && TOASTQ.find(o => o.gk === gk); if (wait) { wait.n++; wait.text = it.text; wait.color = color; return; }
+    if (toastShown().length >= TOAST_MAX()) {
+      if (color === '#ff9a8b') TOASTQ.unshift(it); else TOASTQ.push(it);
+      if (TOASTQ.length > 12) TOASTQ.splice(TOASTQ.findIndex(o => o.color !== '#ff9a8b'), 1); /* le centre des notifications garde tout */
+      toastHurry(); return;
+    }
+  }
+  toastShow(it, say);
+}
+const TOASTQ = [], TOAST_MAX = () => (IS_TOUCH || document.body.classList.contains('duo137') ? 1 : 2);
+const toastShown = () => [...$('#toast').children].filter(o => !o.classList.contains('say') && !o.dataset.out);
+function toastEnd(el) { if (el.dataset.out) return; el.dataset.out = '1'; clearTimeout(el._t); el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 400); if (!el.classList.contains('say')) toastNext(); }
+function toastNext() { while (TOASTQ.length && toastShown().length < TOAST_MAX()) toastShow(TOASTQ.shift(), false); if (TOASTQ.length) toastHurry(); }
+/* quand d'autres messages attendent, celui qui est affiché reste juste le temps d'être lu */
+function toastHurry() {
+  toastShown().forEach(el => {
+    const left = Math.max(2200, Math.min(6000, 1200 + el.textContent.length * 40)) - (Date.now() - el.dataset.t0);
+    if (+el.dataset.until - Date.now() > left) { clearTimeout(el._t); el.dataset.until = Date.now() + left; el._t = setTimeout(() => toastEnd(el), Math.max(0, left)); }
+  });
+}
+/* liste 8, n° 5 : la commande écrite dans un message (« tape /calendrier ») s'ouvre quand on touche le message ; seulement les commandes de la fenêtre
+   Activités et celles-ci, pour qu'un texte écrit par un joueur ne puisse jamais lancer autre chose */
+const TOAST_CMDS = new Set(/*fr*/'ambulant armure avent badges bilan boss bossmonde adebloquer calendrier carte cartepostale courrier echange ferme fete feux forger gemmes guilde hotel iles invasion jeux livredor mairie manette monalbum murphotos perdu prets primes quetedujour quetesjoueurs radio raid reputation saison signalements tableau tournoi venger village vip'.split(' ').map(c => '/' + c));
+function toastCmd(text) {
+  for (const m of String(text).matchAll(/(?:^|[\s(«:])(\/[a-zà-ÿ][a-zà-ÿ0-9_]+)/gi)) { const c = norm(m[1]); if (CMDS[c] && (TOAST_CMDS.has(c) || ACTIVITIES.some(a => a[1] === c))) return c; }
+  return '';
+}
+function toastShow(it, say) {
+  const text = it.text, el = document.createElement('div'), T = $('#toast'), cmd = say ? '' : toastCmd(text);
+  el.dataset.gk = it.gk; el.dataset.n = it.n; el.dataset.t0 = Date.now(); el.className = 'card toast' + (say ? ' say' : '') + (cmd ? ' tap' : ''); el.textContent = text + (it.n > 1 ? ' ×' + it.n : ''); if (it.color) el.style.background = it.color;
+  if (say) [...T.querySelectorAll('.say')].forEach(o => o.remove());
+  T.appendChild(el);
   if (say) { el.style.pointerEvents = 'auto'; el.title = __t('Touche pour fermer'); el.addEventListener('pointerdown', () => el.remove()); }
+  else if (cmd) { el.title = __t('Touche pour ouvrir'); el.addEventListener('click', e => { e.stopPropagation(); toastEnd(el); runCommand(cmd); }); }
   /* 2.163 : plus de temps pour lire : un dialogue reste 2,5 s + 90 ms par lettre (entre 7 et 20 s) ; les autres messages 2,5 s + 60 ms par lettre
      (entre 4,5 et 11 s) ; ils s'effacent en douceur, et un message long garde sa place même si d'autres arrivent */
   const life = say ? Math.max(7000, Math.min(20000, 2500 + text.length * 90)) : Math.max(4500, Math.min(11000, 2500 + text.length * 60));
   el.dataset.until = Date.now() + life;
-  el._t = setTimeout(() => { el.style.transition = 'opacity .5s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 500); }, life);
+  el._t = setTimeout(() => toastEnd(el), life);
+  if (!say && TOASTQ.length) toastHurry();
 }
 /* miniatures 3D des armes : chaque arme est rendue avec son vrai modèle (mis en cache) */
 const WTHUMB = {cache: {}, queue: [], r: null, scene: null, cam: null, busy: false};
@@ -14914,17 +14950,31 @@ function renderHotbar() {
 }
 $('#hotbar').addEventListener('click', e => { const b = e.target.closest('.slot'); if (!b) return; document.body.classList.remove('hotbarOpen'); if (b.dataset.pot) usePotion(); else if (b.dataset.mpot) useManaPotion(); else { if (SPEC.on) remoteKey('slot', +b.dataset.i); S.slot = +b.dataset.i; equip(); } });
 function updateBanner() { { const inMine = W && W.interior === 'mine', b = document.getElementById('pcMineTp'), mb = document.getElementById('bMineTp'); if (b) b.style.display = inMine ? '' : 'none'; if (mb) mb.style.display = inMine ? 'block' : 'none'; } const visiting = typeof MP !== 'undefined' && MP.visit && (W.baseIsle || W.interior === 'chez_moi'); $('#wTitle').textContent = visiting ? __tt`${W.name} de ${MP.visit.pseudo}` : W.name; $('#wSub').textContent = visiting ? __t('En visite · tu ne peux rien modifier ici · Multijoueur (P) pour rentrer') : W.arena ? (W.sub || __t('Île arène')) + __t(' · combats entre joueurs') : W.race ? __t('Courses de montures · parle au Starter pour le départ') : W.tower ? __t('Bats 3 vagues par étage avant la fin du chrono') : W.market ? __t('Marché entre joueurs · tour des épreuves · potager · trophées') : W.interior === 'mine' ? __t('Sous la Base · minerais de tous les univers et pierre · sortie au sud') : W.interior === 'chez_moi' ? (curRoom() === 'salon' ? __t('Chez toi · portes vers les autres pièces · chevalet pour décorer · sortie au sud') : __t('Chez toi · le chevalet sert à décorer · porte vers les autres pièces')) : W.interior ? __t('Hameau de la Base · sortie au sud (E)') : W.baseIsle ? __t('Ta base · coffre d’armes · portail du Sanctuaire') : W.sanct ? __t('Les montures relâchées vivent ici ensemble') : W.boss ? __tt`Île du boss · Nv ${W.lvl[0]}` : UNIVERSES[W.uni].name + (W.lvl ? __tt` · Nv ${W.lvl[0]}–${W.lvl[1]}` : __t(' · île principale')); $('#bossBar').style.display = W.boss ? '' : 'none'; }
+/* liste 8, n° 2 : l'île et le niveau d'une quête ; les quêtes à ton niveau d'abord (celles déjà commencées en premier), puis les plus proches */
+const QUEST_AT = {};
+function questAt(id) {
+  if (QUEST_AT[id]) return QUEST_AT[id];
+  const q = QUESTS[id]; let best = null;
+  if (q.target) for (const w of Object.values(WORLDS)) if (((w.enemies || []).includes(q.target) || (w.extra && w.extra[q.target]) || w.boss === q.target) && (!best || (w.req || 1) < best.lvl)) best = {lvl: w.req || 1, name: w.name};
+  return QUEST_AT[id] = best || {lvl: q.minLevel || 1, name: ''};
+}
+const questProg = id => (QUESTS[id].minigames ? mgQuestProg() : S.quests[id] || 0);
+function questSort(ids) {
+  const rank = id => { if (S.done[id]) return 3; return questAt(id).lvl > S.level ? 2 : questProg(id) > 0 ? 0 : 1; };
+  return ids.map((id, i) => ({id, i, r: rank(id), l: questAt(id).lvl})).sort((a, b) => a.r - b.r || a.l - b.l || a.i - b.i).map(o => o.id);
+}
 function refreshQuests() {
-  let h = __t('<h4>Quêtes spéciales</h4>'), shown = 0;
-  const open = Object.keys(QUESTS).filter(id => !S.done[id]);
-  for (const id of open) {
+  let h = __t('<h4>Quêtes spéciales</h4>');
+  const open = questSort(Object.keys(QUESTS).filter(id => !S.done[id])), ready = open.filter(id => questAt(id).lvl <= S.level).slice(0, 4), next = ready.length < 4 && open.find(id => questAt(id).lvl > S.level);
+  for (const id of ready) {
     const q = QUESTS[id];
-    if (shown++ >= 4) { h += __tt`<small style="color:var(--muted)">+ ${open.length - 4} autres quêtes (J)</small>`; break; }
-    const p = q.minigames ? mgQuestProg() : (S.quests[id] || 0);
-    h += `<div class="q"><b style="font-size:13px">${q.name}</b><span style="color:var(--muted);font-size:12px">${q.desc}</span><div class="bar"><i style="width:${100 * p / q.count}%;background:var(--mana)"></i></div></div>`;
+    h += `<div class="q"><b style="font-size:13px">${q.name}</b><span style="color:var(--muted);font-size:12px">${q.desc}</span><div class="bar"><i style="width:${100 * questProg(id) / q.count}%;background:var(--mana)"></i></div></div>`;
   }
+  if (next) h += `<div class="q" style="opacity:.85"><b style="font-size:13px">🔒 ${QUESTS[next].name}</b><span style="color:var(--muted);font-size:12px">${__tt`Bientôt : au niveau ${questAt(next).lvl}`}</span></div>`;
+  const more = open.length - ready.length - (next ? 1 : 0);
+  if (more > 0) h += __tt`<small style="color:var(--muted)">+ ${more} autres quêtes (J)</small>`;
   if (Object.keys(S.done).length === Object.keys(QUESTS).length) h += __t('<span>Toutes les quêtes sont terminées !</span>');
-  $('#quests').innerHTML = h;
+  $('#quests').innerHTML = h; $('#quests').dataset.lvl = S.level;
 }
 let hudT = 0;
 function updWname() { const w = WEAPONS[curWeaponId()], en = S.enchants[curWeaponId()];
@@ -14940,12 +14990,13 @@ function refreshHud(force) {
   $('#xpBar').style.width = (100 * S.xp / xpNeed()) + '%'; $('#xpTxt').textContent = `${fmt(Math.floor(S.xp))} / ${fmt(xpNeed())} XP`;
   $('#plvl').textContent = `Niveau ${S.level}${S.vip ? ' · VIP' : ''}${S.cheats && IS_ADMIN ? ' · TEST' : ''}${invisOn() ? ' · 👻 INVISIBLE' : ''}`;
   $('#gold').textContent = fmtG(S.gold); $('#power').textContent = fmt(S.power); $('#resBois').textContent = fmt(S.res.bois || 0); $('#resPierre').textContent = fmt(S.res.pierre || 0); updWname();
+  if (+$('#quests').dataset.lvl !== S.level) refreshQuests();
   $('#avatar').style.borderColor = S.vip ? '#ffc933' : '#1d2340';
 }
 const mini = $('#mini').getContext('2d');
 /* carte : la mini-carte en haut à droite, et la grande carte (clic sur la mini-carte) qui montre tout ce qu'il y a sur l'île */
 function drawMap(c, s, big) {
-  const k = (s / 2 - 6) / Math.max(shapeMax() + 6, W.interior ? 0 : Math.hypot(player.pos.x, player.pos.z) + 4), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : 1; // u : taille des marques
+  const k = (s / 2 - 6) / Math.max(shapeMax() + 6, W.interior ? 0 : Math.hypot(player.pos.x, player.pos.z) + 4), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : MINI_Z.u; // u : taille des marques
   c.clearRect(0, 0, s, s);
   c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
   c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
@@ -14998,7 +15049,15 @@ function drawMap(c, s, big) {
   c.save(); c.translate(px, py); c.scale(u, u); c.rotate(-player.rot + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#1d2340'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(0, -6); c.lineTo(5, 5); c.lineTo(-5, 5); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
-function drawMini() { drawMap(mini, 150, false); }
+/* liste 8, n° 4 : la mini-carte a trois tailles (toute l'île, normale, tout près) et reste centrée sur toi quand elle zoome */
+const MINI_Z = {i: 1, u: 1, k: [1, 2, 4]};
+function drawMini() {
+  const z = W.interior ? 1 : MINI_Z.k[MINI_Z.i] || 1; if (z === 1) { drawMap(mini, 150, false); return; }
+  const k = 69 / Math.max(shapeMax() + 6, Math.hypot(player.pos.x, player.pos.z) + 4);
+  mini.save(); mini.fillStyle = '#' + new THREE.Color(THEMES[W.theme].sea).getHexString(); mini.fillRect(0, 0, 150, 150);
+  mini.setTransform(z, 0, 0, z, 75 - z * (75 + player.pos.x * k), 75 - z * (75 + player.pos.z * k)); MINI_Z.u = 1 / Math.pow(z, 0.75);
+  try { drawMap(mini, 150, false); } finally { MINI_Z.u = 1; mini.restore(); }
+}
 /* 2.255 : étoile dorée sur la carte (monstres de quête) */
 function mapStar(c, x, y, r) { c.save(); c.fillStyle = '#ffd84a'; c.strokeStyle = '#1d2340'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); c.restore(); }
 /* 2.255 : sur la grande carte, le métier des personnages importants au lieu de leur seul prénom */
@@ -57407,7 +57466,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   /* ---------- 1. Réglages qui suivent le compte ---------- */
   /* les réglages gardés seulement sur l'appareil (les autres sont déjà dans la sauvegarde) ; les graphismes restent propres à chaque appareil */
   const KEYS = ['confort_touches', 'confort_dalto', 'confort_daltoI', 'b094_mode', 'b095_hud', 'b095_names', 'b095_z', 'b099_on', 'joy194_follow', 'joy194_size',
-    'pad_binds', 'pad_inv', 'pad_sens', 'pad_vib', 'arcaneIsles.audio.v1', 'lis198_hc', 'lis198_cap', 'album199_auto'];
+    'pad_binds', 'pad_inv', 'pad_sens', 'pad_vib', 'arcaneIsles.audio.v1', 'lis198_hc', 'lis198_cap', 'album199_auto', 'arcaneIsles.miniZoom'];
   SAVE_MAPS.push('cfg200');
   const off = () => lsGet('cfg200_off', '0') === '1';
   const snap = () => { const o = {}; KEYS.forEach(k => { const v = lsGet(k, null); if (v != null) o[k] = v; }); return o; };
@@ -60852,6 +60911,52 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   });
   if (typeof TUTO_EXTRA !== 'undefined') TUTO_EXTRA.push({t: __t('🛡️ Tenue accordée à l’armure'), d: __t('Ta tenue prend la couleur de l’armure que tu portes, pièce par pièce : casque, plastron, jambières et bottes. Une teinture d’armure colore aussi la tenue.')});
   try { const k = outfitKey; if (k) { outfitKey = null; applyOutfit(k); } } catch (e) { void e; }
+})();
+
+</script>
+<script id="mod-z224-ecran-clair">
+/* ===== Liste 8 (étape 1) : la taille de la mini-carte (bouton, molette, grande carte) et la place des messages ===== */
+(() => {
+  'use strict';
+  const KEY = 'arcaneIsles.miniZoom', $id = i => document.getElementById(i);
+  const NAMES = [__t('toute l’île'), __t('normale'), __t('tout près')];
+  try { const v = localStorage.getItem(KEY); if (v !== null && NAMES[+v]) MINI_Z.i = +v; } catch (e) { void e; }
+
+  const css = document.createElement('style');
+  css.textContent = '#mz224{position:absolute;width:34px;height:34px;min-height:0;min-width:0;border-radius:50%;padding:0;font-size:16px;line-height:1;display:none;align-items:center;justify-content:center;z-index:2}'
+    + 'body:not(.touch) #mz224.ok{display:flex}body.phone #mz224big{padding:6px 10px}body.phone #mz224big span{display:none}';
+  document.head.appendChild(css);
+
+  const b = document.createElement('button'); b.id = 'mz224'; b.className = 'btn alt pe'; b.textContent = '🔍';
+  const bigB = document.createElement('button'); bigB.className = 'btn alt'; bigB.id = 'mz224big';
+  function label() {
+    const n = NAMES[MINI_Z.i], t = __tt`Taille de la mini-carte : ${n}`;
+    b.title = t; b.setAttribute('aria-label', t); bigB.title = t; bigB.setAttribute('aria-label', t); bigB.innerHTML = `🔍<span> ${__tt`Mini-carte : ${n}`}</span>`;
+  }
+  function setZoom(i, say) {
+    MINI_Z.i = (i + NAMES.length) % NAMES.length; try { localStorage.setItem(KEY, MINI_Z.i); } catch (e) { void e; }
+    label(); if (say) toast(__tt`🔍 Mini-carte : ${NAMES[MINI_Z.i]}`, '#c9bfff');
+  }
+  const topr = $id('topr'), mini = $id('mini'), x = $id('bigMapX');
+  if (topr && mini) {
+    topr.appendChild(b); b.addEventListener('click', e => { e.stopPropagation(); setZoom(MINI_Z.i + 1, true); });
+    mini.addEventListener('wheel', e => { e.preventDefault(); const i = MINI_Z.i + (e.deltaY < 0 ? 1 : -1); if (NAMES[i]) setZoom(i); }, {passive: false});
+  }
+  if (x) { x.before(bigB); bigB.addEventListener('click', () => setZoom(MINI_Z.i + 1)); }
+  label();
+
+  K2.add({cmd: '/minicarte', alias: ['/zoomcarte'], cat: __t('Réglages'), title: __t('🔍 Taille de la mini-carte'), desc: __t('toute l’île, normale ou tout près'),
+    help: __t('la mini-carte a trois tailles : toute l’île, normale, tout près. Touche la loupe à côté, tourne la molette dessus, ou ouvre la grande carte et touche « Mini-carte »'),
+    run: () => setZoom(MINI_Z.i + 1, true)});
+
+  /* place : la loupe au bord de la mini-carte ; les messages sous les boutons de gauche (ordinateur) */
+  let pT = 0;
+  HOOK.tick.push(dt => {
+    pT -= dt; if (pT > 0 || IS_TOUCH) return; pT = 0.5;
+    if (mini && mini.offsetParent) { b.classList.add('ok'); const l = mini.offsetLeft + 'px', t = mini.offsetTop + mini.offsetHeight - 32 + 'px'; if (b.style.left !== l) b.style.left = l; if (b.style.top !== t) b.style.top = t; }
+    let bot = 0; for (const id of ['stats', 'mountBtns', 'confortWheel']) { const e = $id(id), r = e && e.getBoundingClientRect(); if (r && r.height && r.left < 200 && r.bottom < innerHeight * 0.7) bot = Math.max(bot, r.bottom); }
+    const v = Math.round(bot + 10) + 'px', root = document.documentElement.style; if (bot && root.getPropertyValue('--toast-top') !== v) root.setProperty('--toast-top', v);
+  });
 })();
 
 </script>
