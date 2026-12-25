@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.264.0](https://github.com/Gaspard68/arcane_island/compare/v2.263.0...v2.264.0) (2026-12-25)
+
+### Nouveautés
+
+* carnet d'argent des 7 derniers jours avec d'où vient l'argent (/carnetargent), visible aussi par les admins dans la fiche Infos, et tableau pour comparer ses montures (/comparermontures) ([020438a](https://github.com/Gaspard68/arcane_island/commit/020438ac8fa5b6651f9127dd93c57b7fc99fcc9c))
+
 ## [2.263.0](https://github.com/Gaspard68/arcane_island/compare/v2.262.0...v2.263.0) (2026-12-25)
 
 ### Nouveautés
