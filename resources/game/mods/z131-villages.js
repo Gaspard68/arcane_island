@@ -347,7 +347,7 @@
       const R0 = WORLDS.base.R, rnd = rng(strHash('vtrees:' + v.id)), nT = Math.round(Math.max(0, R0 - 80) * 0.9);
       for (let k = 0, tries = 0; k < nT && tries < nT * 12; tries++) {
         const a = rnd() * Math.PI * 2, d = 77 + rnd() * Math.max(1, R0 - 83), x = Math.cos(a) * d, z = Math.sin(a) * d;
-        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.6) + 2)) continue;
+        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || colliders.some(c => Math.hypot(c.x - x, c.z - z) < Math.max(c.air || 0, (c.r || 0.6) + 2))) continue;
         tree(x, z, 0.8 + rnd() * 0.5, rnd() < 0.4 ? 'pine' : 'round', rnd); k++;
       }
     }

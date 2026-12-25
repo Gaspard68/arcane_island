@@ -122,13 +122,14 @@
   }
 
   /* place libre sur une île (pour mes objets sur les îles principales et la Base) */
-  function spotOn(seed, rMin, rMax, rad) {
+  const BAL_AIR = 7, noTree = (x, z) => !harvest.some(h => h.kind === 'bois' && Math.hypot(h.pos.x - x, h.pos.z - z) < BAL_AIR);
+  function spotOn(seed, rMin, rMax, rad, ok) {
     const h = strHash(seed + ':' + worldId), span = Math.max(1, Math.round(rMax - rMin));
     for (let k = 0; k < 70; k++) {
       const a = (h % 628) / 100 + k * 0.83, d = rMin + ((h >>> 3) + k * 7) % span, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > edge(x, z) - 4) continue;
       if (z > R - 14 && Math.abs(x) < 7) continue;
-      if (!clearAt(x, z, rad)) continue;
+      if (!clearAt(x, z, rad) || (ok && !ok(x, z))) continue;
       return {x, z};
     }
     return null;
@@ -627,13 +628,13 @@
   HOOK.world.push(id => {
     if (!S || !W || OWN.has(id) || !(attrHere(id) || W.baseIsle)) return;
     if (W.baseIsle && typeof MP !== 'undefined' && MP.visit) return;
-    let c = W.depart ? DEP_SPOTS.ballon : [[-14, R - 10], [14, R - 10], [-17, R - 16], [17, R - 16], [-10, R - 18], [10, R - 18]].find(([x, z]) => Math.hypot(x, z) < edge(x, z) - 3 && clearAt(x, z, 2.6));
-    if (!c) { const p = spotOn('ballon', 14, R - 7, 2.6); if (p) c = [p.x, p.z]; }
+    let c = W.depart ? DEP_SPOTS.ballon : [[-14, R - 10], [14, R - 10], [-17, R - 16], [17, R - 16], [-10, R - 18], [10, R - 18]].find(([x, z]) => Math.hypot(x, z) < edge(x, z) - 3 && clearAt(x, z, 2.6) && noTree(x, z));
+    if (!c) { const p = spotOn('ballon', 14, R - 7, 2.6, noTree) || spotOn('ballon', 14, R - 7, 2.6); if (p) c = [p.x, p.z]; }
     if (!c) return;
     const [x, z] = c, y = hAt(x, z), m = balloonModel(0.9); m.g.position.set(x, y + 0.3, z); worldGroup.add(m.g);
     animated.push(t => { m.g.position.y = y + 0.3 + Math.sin(t * 1.1) * 0.08; m.fl.scale.setScalar(1 + Math.sin(t * 5) * 0.15); });
     addLabel(m.g, 9, '🎈 Montgolfière', 'portal');
-    colliders.push({x, z, r: 1.3});
+    colliders.push({x, z, r: 1.3, air: BAL_AIR}); /* air : la toile est bien plus large que la nacelle, aucun arbre ne doit y pousser */
     interactables.push({pos: V3(x, 0, z), r: 2.8, label: 'Monter dans la montgolfière (E)', action: balBoard});
   });
   CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
