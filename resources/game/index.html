@@ -15357,7 +15357,9 @@ function update(dt) {
   if (player.portalLock <= 0) for (const p of portals) {
     if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 1.8 && !player.soar && (player.jy || 0) - groundAt(player.pos.x, player.pos.z) < 1.2) { // pas de voyage si on passe au-dessus (en volant ou en sautant)
       const w = WORLDS[p.target];
-      if (S.level < w.req) { toast(__tt`Niveau ${w.req} requis pour ${w.name}`); player.portalLock = 1.5; }
+      const back = W && !W.hub && UNIVERSES[W.uni] && UNIVERSES[W.uni].hub === p.target; /* le portail « Retour » vers l'île principale est toujours ouvert, même si on n'a plus le niveau : sinon on reste coincé */
+      player.portalLock = 1.5; /* un seul voyage à la fois : sinon, quand on s'arrête dans le portail, le voyage recommence à chaque image et n'arrive jamais */
+      if (S.level < w.req && !back) toast(__tt`Niveau ${w.req} requis pour ${w.name}`);
       else travel(p.target, 'center', w.name, null, 'portal');
       break;
     }
