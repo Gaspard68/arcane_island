@@ -389,12 +389,13 @@
   const STAGES = [['Normale', 0, '#c8d0e0'], ['Aguerrie', 50, '#7ee0a1'], ['Héroïque', 200, '#7fb8ff'], ['Épique', 600, '#c48cff'], ['Légendaire', 1500, '#ffc933']];
   const wxp = id => Math.max(0, +C().wxp[id] || 0);
   const stageOf = id => { const x = wxp(id); let s = 0; STAGES.forEach((st, i) => { if (x >= st[1]) s = i; }); return s; };
+  window.stageArme = stageOf; /* l'allure de l'arme suit son étape (z218) */
   function addWxp(id, n) {
     if (!id || !WEAPONS[id]) return;
     const before = stageOf(id); C().wxp[id] = wxp(id) + n; const after = stageOf(id);
     if (after > before) {
       const st = STAGES[after]; toast('⚔️ Ton arme ' + WEAPONS[id].name + ' devient ' + st[0] + ' ! (+' + after * 6 + ' % de dégâts)', st[2]);
-      sfx('level', 0.2); sparks(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffc933, 16, 0.4); achCheck();
+      sfx('level', 0.2); sparks(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffc933, 16, 0.4); if (id === curWeaponId()) equip(); achCheck();
     }
   }
   HOOK.hit.push((e, wid) => (wid && WEAPONS[wid] ? 1 + stageOf(wid) * 0.06 : 1));
