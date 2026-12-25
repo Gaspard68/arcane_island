@@ -35,6 +35,7 @@ use App\Http\Controllers\LeagueController;
 use App\Http\Controllers\LegendController;
 use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MailController;
+use App\Http\Controllers\MarketAlertController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MayorController;
 use App\Http\Controllers\MountRentalController;
@@ -493,6 +494,10 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::middleware('throttle:market')->group(function () {
         Route::get('/market', [MarketController::class, 'index']);
         Route::post('/market', [MarketController::class, 'store']);
+        Route::get('/market/alerts', [MarketAlertController::class, 'index']); // « préviens-moi quand… »
+        Route::post('/market/alerts', [MarketAlertController::class, 'store']);
+        Route::delete('/market/alerts/{id}', [MarketAlertController::class, 'destroy'])->whereNumber('id');
+        Route::get('/market/echanges', [MarketAlertController::class, 'exchanges']); // mes derniers échanges
         Route::post('/market/claim', [MarketController::class, 'claim']);
         Route::post('/market/close', [MarketController::class, 'close']);
         Route::post('/market/{id}/buy', [MarketController::class, 'buy'])->whereNumber('id');

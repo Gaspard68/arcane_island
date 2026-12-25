@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=75480ea30b"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=5b5c481eb4"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -6117,6 +6117,8 @@ async function mkCancel(id) {
   } catch (e) { toast(__t('Impossible de joindre le marché'), '#ff9a8b'); }
   MKT.busy = false; persist(); syncNow(true); refreshHud(true); mkRefresh(true);
 }
+/* liste 8 : chercher et trier (le module z227 les remplace) */
+let mkShown = () => true, mkOrder = () => 0, mkTools = () => '';
 function mkPanel() {
   let h = '';
   if (!mkOnline()) return __tt`<small>Le marché entre joueurs demande un <b>compte en ligne</b> : crée un compte (bouton Compte) pour vendre tes objets et acheter ceux des autres.</small>`;
@@ -6126,10 +6128,11 @@ function mkPanel() {
   if (MKT.err) h += `<small style="color:#c22a3a">${MKT.err}</small>`;
   if (MKT.tab === 'buy') {
     if (MKT.seller) h += __tt`<div class="row" style="gap:6px;align-items:center"><b>Stand de ${esc(MKT.seller)}</b><button class="btn alt" data-act="mkall" style="padding:4px 10px">Tous les stands</button></div>`;
-    const L = MKT.listings.filter(l => !MKT.seller || l.seller === MKT.seller).sort((a, b) => (b.id === MKT.focus) - (a.id === MKT.focus));
+    const L = MKT.listings.filter(l => (!MKT.seller || l.seller === MKT.seller) && mkShown(l)).sort((a, b) => (b.id === MKT.focus) - (a.id === MKT.focus) || mkOrder(a, b));
+    h += mkTools(L.length);
     h += L.length ? '<div class="grid">' + L.map(l => { const ok = S.gold >= l.gold && S.power >= l.power, wpn = l.kind === 'weapon' && WEAPONS[l.key];
-      return __tt`<div class="item" style="${l.id === MKT.focus ? 'border-width:3px;background:#fff7d6' : ''}">${wpn ? `<div class="wtbig">${wThumb(l.key, wIconSvg(l.key))}</div>` : ''}<b>${l.qty > 1 ? l.qty + ' × ' : ''}${mkName(l.kind, l.key, l.level)}</b><small>${MKT_KINDS[l.kind] || ''} · stand de <b>${esc(l.seller || '?')}</b></small><small>Prix : <b>${mkPrice(l.gold, l.power)}</b></small><button class="btn green" data-act="mkbuy" data-id="${l.id}" ${ok && !MKT.busy ? '' : 'disabled'}>${ok ? __t('Acheter') : __t('Pas assez')}</button></div>`; }).join('') + '</div>'
-      : __t('<small>Aucun objet en vente pour le moment sur les stands de ta session.</small>');
+      return __tt`<div class="item" style="${l.id === MKT.focus ? 'border-width:3px;background:#fff7d6' : ''}">${wpn ? `<div class="wtbig">${wThumb(l.key, wIconSvg(l.key))}</div>` : ''}<b>${l.qty > 1 ? l.qty + ' × ' : ''}${mkName(l.kind, l.key, l.level)}</b><small>${MKT_KINDS[l.kind] || ''} · stand de <b>${esc(l.seller || '?')}</b></small><small>Prix : <b>${mkPrice(l.gold, l.power)}</b>${l.qty > 1 && l.gold ? __tt` (${fmtG(Math.round(l.gold / l.qty * 100) / 100)} $ l’unité)` : ''}</small><button class="btn green" data-act="mkbuy" data-id="${l.id}" ${ok && !MKT.busy ? '' : 'disabled'}>${ok ? __t('Acheter') : __t('Pas assez')}</button></div>`; }).join('') + '</div>'
+      : MKT.listings.length ? __t('<small>Rien ne correspond à ta recherche.</small>') : __t('<small>Aucun objet en vente pour le moment sur les stands de ta session.</small>');
   } else if (MKT.tab === 'sell') {
     const items = mkSellable();
     if (MKT.myStand == null) h += __t('<small><b>Choisis d’abord un stand libre</b> sur l’île du Commerce (approche-toi d’un stand marqué « libre »).</small>');
@@ -17757,7 +17760,7 @@ function startGame(user, save) {
   const T = {stalls: [], mine: [], max: 6, tab: 'voir', q: '', sel: '', busy: false, loaded: false};
   const tSet = d => { T.stalls = d.stalls || []; T.mine = d.mine || []; T.max = d.max || 6; T.loaded = true; const sold = T.mine.filter(s => s.sold).length; if (sold > am().ventes) am().ventes = sold; };
   function standLoad() { if (!logged()) return; api('GET', '/stalls' + (T.q ? '?q=' + encodeURIComponent(T.q) : '')).then(r => { if (r.ok) { tSet(r.data); refresh('amis_stand'); } }).catch(() => {}); }
-  const sRow = s => `<div class="item"><b>${itIco(s.kind)} ${esc(itReal(s))} ×${fmt(s.qty)}</b><small>${fmt(s.price)} $${s.mine ? (s.sold ? __tt` · ✅ vendu à ${esc(s.buyer || '?')} (l’argent est dans ton courrier)` : ' · en vente') : ''}</small>`
+  const sRow = (s, who) => `<div class="item"><b>${itIco(s.kind)} ${esc(itReal(s))} ×${fmt(s.qty)}</b><small>${fmt(s.price)} $${s.mine ? (s.sold ? __tt` · ✅ vendu à ${esc(s.buyer || '?')} (l’argent est dans ton courrier)` : ' · en vente') : who === true ? __tt` · stand de ${esc(s.seller)}` : ''}</small>`
     + (s.mine ? (s.sold ? '' : row(btn('amis_scancel', __t('↩️ Retirer'), ` data-k="${s.id}"`, 'alt'))) : row(btn('amis_sbuy', __tt`🛒 Acheter ${fmt(s.price)} $`, ` data-k="${s.id}" data-n="${s.price}"`, 'green'))) + '</div>';
   PANELS.amis_stand = {
     title: () => __t('🏪 Stands de vente'),
@@ -17777,7 +17780,8 @@ function startGame(user, save) {
         }
         return h;
       }
-      h += row(input('amisSQ', __t('Chercher (fer, potion, pseudo…)'), '', T.q) + btn('amis_ssearch', '🔎'));
+      h += row(input('amisSQ', __t('Chercher (fer, potion, pseudo…)'), '', T.q) + btn('amis_ssearch', '🔎')) + (window.sort227 ? window.sort227.bar() : '');
+      if (window.sort227 && window.sort227.on() && T.stalls.length) return h + T.stalls.filter(s => window.sort227.ok(s.price)).sort((a, b) => window.sort227.cmp(a.price / a.qty, b.price / b.qty)).map(s => sRow(s, true)).join('');
       if (!T.stalls.length) return h + item(__t('Aucun stand'), __t('Personne ne vend ça pour l’instant. Ouvre ton propre stand !'));
       const by = {}; T.stalls.forEach(s => { (by[s.seller] = by[s.seller] || []).push(s); });
       return h + Object.keys(by).map(p => __tt`<div class="item" style="background:#f6f7fb"><b>🏪 Stand de ${esc(p)}</b></div>` + by[p].map(sRow).join('')).join('');
@@ -61239,6 +61243,103 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   /* le bestiaire : un bouton sous le monstre ouvert */
   const rp0 = window.renderPanel;
   window.renderPanel = function () { const r = rp0.apply(this, arguments); try { if (panelOpen === 'bestiaire' && BESTI.sel && ENEMIES[BESTI.sel] && !$id('ou226b')) { const pb = $id('panelBody'); pb.insertAdjacentHTML('afterbegin', `<div id="ou226b" class="row">${K.btn('ou226', __t('📍 Où le trouver ?'), ` data-k="mob:${esc(BESTI.sel)}"`, 'green')}</div>`); } } catch (e) { console.warn('z226', e); } return r; };
+})();
+
+</script>
+<script id="mod-z227-marche-plus">
+/* ===== Liste 8 (étape 4) : chercher et trier au marché, alertes du marché (/alertes) et mes derniers échanges (/echanges) ===== */
+(() => {
+  'use strict';
+  const K = K2, $id = i => document.getElementById(i), inp = 'box-sizing:border-box;height:40px;border:3px solid var(--ink);border-radius:10px;padding:0 10px;font:inherit;font-size:16px;min-width:0';
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const needAcc = () => K.item(__t('Il faut un compte'), __t('Crée un compte (bouton Compte) pour acheter et vendre avec les autres joueurs.'));
+  const online = () => mkOnline();
+  const say = r => toast(apiError(r && r.data), '#ff9a8b'), lost = () => toast(__t('Impossible de joindre le serveur. Réessaie.'), '#ff9a8b');
+
+  /* ---------------- 22 : chercher et trier ---------------- */
+  const F = {q: '', sort: 'new', can: false};
+  const cmp = (a, b) => (F.sort === 'up' ? a - b : F.sort === 'down' ? b - a : 0);
+  mkShown = l => (!F.can || (S.gold >= l.gold && S.power >= l.power)) && (!F.q || norm(mkName(l.kind, l.key, l.level) + ' ' + (MKT_KINDS[l.kind] || '') + ' ' + (l.seller || '')).includes(norm(F.q.trim())));
+  mkOrder = (a, b) => cmp(a.gold / a.qty, b.gold / b.qty) || (F.sort === 'new' ? 0 : cmp(a.power, b.power));
+  const bar = () => `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><select id="mk227s" aria-label="${esc(__t('Trier les objets'))}" style="${inp}">${[['new', __t('Les plus récents')], ['up', __t('Du moins cher au plus cher')], ['down', __t('Du plus cher au moins cher')]].map(([k, n]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`
+    + `<button class="btn ${F.can ? 'green' : 'alt'}" data-act="mk227c" aria-pressed="${F.can}">💰 ${__t('Seulement ce que je peux acheter')}</button></div>`;
+  const links = () => K.row(K.btn('cmd', '🔔 ' + __t('Alertes'), ' data-cmd="/alertesmarche"', 'alt') + K.btn('cmd', '🔁 ' + __t('Mes échanges'), ' data-cmd="/echanges"', 'alt'));
+  mkTools = n => links() + `<input id="mk227q" type="search" autocomplete="off" value="${esc(F.q)}" placeholder="${esc(__t('🔎 Chercher : fer, katana, un vendeur…'))}" aria-label="${esc(__t('Chercher au marché'))}" style="${inp};width:100%;flex:none">` + bar()
+    + (F.q || F.can ? `<small>${__tt`${n} objet(s) sur ${MKT.listings.length}`}</small>` : '');
+  /* les stands de vente (/stand) se trient avec les mêmes boutons */
+  window.sort227 = {bar: () => bar() + links(), on: () => F.can || F.sort !== 'new', ok: price => !F.can || S.gold >= price, cmp};
+  ACTS.mk227c = () => { F.can = !F.can; renderPanel(); };
+  const keep = id => { const e = $id(id), at = e && e.selectionStart; renderPanel(); const n = $id(id); if (n) { n.focus(); try { n.setSelectionRange(at, at); } catch (x) { void x; } } };
+  let typing = 0;
+  document.addEventListener('input', e => {
+    const id = e.target && e.target.id;
+    if (id === 'mk227q') F.q = e.target.value; else if (id === 'al227q') A.q = e.target.value; else return;
+    clearTimeout(typing); typing = setTimeout(() => { if ($id(id)) keep(id); }, 180);
+  });
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'mk227s') { F.sort = e.target.value; keep('mk227s'); } });
+
+  /* ---------------- 23 : alertes ---------------- */
+  const A = {list: null, max: 10, q: '', pick: null, busy: false}, PA = 'alertes227';
+  let cat = null;
+  /* tout ce qui peut se vendre : au marché ou sur un stand */
+  function catalog() {
+    if (cat) return cat; const out = [], add = (kind, key, name) => { if (name && name !== key) out.push({kind, key, name: String(name)}); };
+    Object.keys(WEAPONS).forEach(k => { const w = WEAPONS[k]; if (w.type !== 'book' && !w.forged && !w.outfitWeapon) add('weapon', k, w.name); });
+    Object.keys(ORES).forEach(k => add('ore', k, ORES[k].name));
+    ['bois', 'pierre', 'cristalmine', ...Object.keys(WOODS)].forEach(k => add('res', k, mkName('res', k)));
+    add('potion', 'potion', mkName('potion')); add('mpotion', 'mpotion', mkName('mpotion'));
+    Object.keys(FISH_DB).forEach(k => add('fish', k, FISH_DB[k].name));
+    Object.keys(MOUNTS).forEach(k => add('mount', k, __tt`Monture : ${MOUNTS[k].name}`));
+    Object.keys(PET_UNI).forEach(k => add('pet', k, __tt`Compagnon : ${PET_UNI[k][1]}`));
+    Object.keys(UNIVERSES).forEach(k => add('egg', k, __tt`Œuf : ${UNIVERSES[k].name}`));
+    return cat = out.filter(o => /^[a-z0-9_]{1,40}$/.test(o.key));
+  }
+  const nameOf = a => { const i = a.item.indexOf(':'), o = catalog().find(c => c.kind === a.item.slice(0, i) && c.key === a.item.slice(i + 1)); return o ? o.name : a.label; };
+  const set = r => { if (!r.ok) { say(r); return false; } A.list = r.data.alerts || []; A.max = r.data.max || 10; if (panelOpen === PA) renderPanel(); return true; };
+  const loadA = () => api('GET', '/market/alerts').then(set).catch(lost);
+  PANELS[PA] = {title: () => __t('🔔 Alertes du marché'), html: () => {
+    if (!online()) return needAcc(); if (!A.list) return `<small>${__t('Chargement…')}</small>`;
+    let h = K.item(__t('Comment ça marche'), __t('Choisis un objet et ton prix. Dès qu’un joueur le vend à ce prix ou moins (au marché de ta session ou sur un stand), tu reçois un message, même sur ton téléphone si tu as permis les notifications.'));
+    h += `<div class="item"><b>${__tt`Mes alertes (${A.list.length}/${A.max})`}</b>${A.list.length ? A.list.map(a => `<div class="row" style="align-items:center;gap:8px"><span style="flex:1;min-width:0">${esc(nameOf(a))} · <b>${fmt(a.max)} $</b> ${__t('ou moins')}</span>${K.btn('al227d', '🗑️ ' + __t('Enlever'), ` data-id="${a.id}"`, 'alt')}</div>`).join('') : `<small>${__t('Tu n’as pas encore d’alerte.')}</small>`}</div>`;
+    h += `<div class="item"><b>${__t('➕ Nouvelle alerte')}</b>`;
+    if (A.pick) h += `<div>${esc(A.pick.name)}</div><label for="al227p"><small>${__t('Prix le plus haut pour un seul ($)')}</small></label><div class="row" style="gap:8px;flex-wrap:wrap"><input id="al227p" type="number" inputmode="numeric" min="1" value="${A.price || 100}" style="${inp};width:150px">${K.btn('al227ok', __t('Me prévenir'), A.busy ? ' disabled' : '', 'green')}${K.btn('al227x', __t('Changer d’objet'), '', 'alt')}</div>`;
+    else {
+      const q = norm(A.q.trim()), L = q.length < 2 ? [] : catalog().filter(o => norm(o.name).includes(q)).sort((a, b) => norm(b.name).startsWith(q) - norm(a.name).startsWith(q)).slice(0, 12);
+      h += `<input id="al227q" type="search" autocomplete="off" value="${esc(A.q)}" placeholder="${esc(__t('🔎 Quel objet ? (fer, katana, saumon…)'))}" aria-label="${esc(__t('Chercher un objet'))}" style="${inp};width:100%">`
+        + (L.length ? K.row(L.map(o => K.btn('al227k', esc(o.name), ` data-k="${o.kind}|${esc(o.key)}"`, 'alt')).join('')) : q.length > 1 ? `<small>${__t('Aucun objet de ce nom.')}</small>` : '');
+    }
+    return h + '</div>' + K.row(K.btn('cmd', __t('🏪 Stands de vente'), ' data-cmd="/stand"', 'alt'));
+  }};
+  ACTS.al227k = b => { const [kind, key] = b.dataset.k.split('|'); A.pick = catalog().find(o => o.kind === kind && o.key === key) || null; renderPanel(); const p = $id('al227p'); if (p) { p.focus(); p.select(); } };
+  ACTS.al227x = () => { A.pick = null; renderPanel(); };
+  ACTS.al227ok = () => {
+    const max = Math.floor(+(($id('al227p') || {}).value) || 0); if (!A.pick || A.busy) return; if (!(max >= 1)) return toast(__t('Prix invalide'), '#ff9a8b');
+    A.busy = true; A.price = max; const p = A.pick;
+    api('POST', '/market/alerts', {kind: p.kind, key: p.key, label: p.name.slice(0, 60), max}).then(r => { A.busy = false; if (r.ok) { A.pick = null; A.q = ''; K.ok(__tt`🔔 C’est noté : ${p.name} à ${fmt(max)} $ ou moins`); } set(r); }).catch(() => { A.busy = false; lost(); });
+  };
+  ACTS.al227d = b => { api('DELETE', '/market/alerts/' + (+b.dataset.id)).then(set).catch(lost); };
+  K.add({cmd: '/alertesmarche', alias: ['/alertemarche', '/alerteprix'], cat: 'joueurs', title: __t('🔔 Alertes du marché'), desc: __t('sois prévenu quand un objet est en vente à ton prix'),
+    help: __t('choisis un objet et un prix : tu reçois un message dès qu’un joueur le vend à ce prix ou moins, au marché ou sur un stand.'), run: () => { openPanel(PA); if (online()) loadA(); }});
+
+  /* ---------------- 24 : mes derniers échanges ---------------- */
+  const E = {list: null, f: 'tout'}, PE = 'echanges227';
+  const itemTxt = i => { if (i.level == null && /\*/.test(i.key)) { const [k, l] = i.key.split('*'); return mkName(i.kind, k, +l); } return mkName(i.kind, i.key, i.level || 1); };
+  const pack = o => { const L = []; if (o && o.gold > 0) L.push(`${fmt(o.gold)} $`); if (o && o.power > 0) L.push(__tt`${fmt(o.power)} de force`); ((o && o.items) || []).forEach(i => L.push(`${i.qty > 1 ? fmt(i.qty) + ' × ' : ''}${itemTxt(i)}`)); return L.length ? esc(L.join(', ')) : __t('rien'); };
+  const KIND = {echange: ['🤝', __t('Table d’échange')], vente: ['💰', __t('Vente')], achat: ['🛒', __t('Achat')], envoi: ['📤', __t('Courrier envoyé')], courrier: ['📥', __t('Courrier reçu')]};
+  const sides = t => (t.k === 'echange' ? [t.gave, t.got] : t.k === 'vente' ? [{items: [t.item]}, t] : t.k === 'achat' ? [t, {items: [t.item]}] : t.k === 'envoi' ? [t, null] : [null, t]);
+  const when = at => { const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(at) ? at : String(at).replace(' ', 'T') + 'Z'); return d.toLocaleDateString(window.__LANG ? 'en-GB' : 'fr-FR', {day: 'numeric', month: 'long'}) + ' · ' + d.toLocaleTimeString(window.__LANG ? 'en-GB' : 'fr-FR', {hour: '2-digit', minute: '2-digit'}); };
+  PANELS[PE] = {title: () => __t('🔁 Mes derniers échanges'), html: () => {
+    if (!online()) return needAcc(); if (!E.list) return `<small>${__t('Chargement…')}</small>`;
+    const T = [['tout', __t('Tout')], ['echange', __t('Tables')], ['vente', __t('Ventes')], ['achat', __t('Achats')], ['mail', __t('Courrier')]];
+    const L = E.list.filter(t => E.f === 'tout' || t.k === E.f || (E.f === 'mail' && (t.k === 'envoi' || t.k === 'courrier')));
+    return K.row(T.map(([k, n]) => K.btn('ec227', n, ` data-k="${k}" aria-pressed="${E.f === k}"`, E.f === k ? '' : 'alt')).join(''))
+      + (L.length ? L.map(t => { const [gave, got] = sides(t), k = KIND[t.k] || ['🔁', '']; return `<div class="item"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${k[0]} ${k[1]} · ${esc(t.who || '?')}</b><small>${when(t.at)}</small></div>`
+        + (t.undone ? `<small>↩️ ${__t('Échange annulé par un admin')}</small>` : '') + (gave ? `<div>➖ ${__t('Donné :')} <b>${pack(gave)}</b></div>` : '') + (got ? `<div>➕ ${__t('Reçu :')} <b>${t.shut ? '🎁 ' + __t('un cadeau à déballer') : pack(got)}</b></div>` : '') + '</div>'; }).join('')
+        : K.item(__t('Rien ici'), __t('Tes échanges avec les autres joueurs s’afficheront ici : tables, marché, stands, enchères et courrier.')));
+  }};
+  ACTS.ec227 = b => { E.f = b.dataset.k; renderPanel(); };
+  K.add({cmd: '/echanges', alias: ['/mesechanges', '/dernierechanges'], cat: 'joueurs', title: __t('🔁 Mes derniers échanges'), desc: __t('ce que tu as donné et reçu, avec qui et quand'),
+    help: __t('la liste de tes échanges, ventes, achats et cadeaux par courrier : ce que tu as donné, ce que tu as reçu, avec qui et quand.'), run: () => { openPanel(PE); if (online()) api('GET', '/market/echanges').then(r => { if (!r.ok) return say(r); E.list = r.data.list || []; if (panelOpen === PE) renderPanel(); }).catch(lost); }});
 })();
 
 </script>

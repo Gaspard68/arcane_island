@@ -61,6 +61,8 @@ class StallController extends Controller
             'price' => $data['price'], 'created_at' => now(), 'updated_at' => now(),
         ]), Wallet::pay($me, items: [$it])]);
 
+        MarketAlertController::listed($me, $it['kind'], $it['key'], $it['qty'], (int) $data['price']);
+
         return response()->json(['ok' => true, 'id' => $id, 'led' => $led] + $this->index($request)->getData(true), 201);
     }
 
