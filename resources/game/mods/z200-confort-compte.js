@@ -94,13 +94,13 @@
   const cp0 = window.closePanel;
   window.closePanel = function () { STACK.length = 0; return cp0.apply(this, arguments); };
   try { const pc = document.getElementById('panelClose'); if (pc) pc.onclick = () => window.closePanel(); } catch (e) { void e; }
-  ACTS.back200 = () => { let p = STACK.pop(); while (p && (!PANELS[p] && p === panelOpen)) p = STACK.pop(); if (!p) return; backing = true; try { openPanel(p); } finally { backing = false; } };
+  ACTS.back200 = () => { let p = STACK.pop(); while (p && p === panelOpen) p = STACK.pop(); if (!p) return; backing = true; try { openPanel(p); } finally { backing = false; } };
   function backButton() {
     const head = document.getElementById('panelHead'); if (!head) return;
     let bb = document.getElementById('back200');
     const show = STACK.length > 0 && STACK[STACK.length - 1] !== panelOpen;
     if (!show) { if (bb) bb.remove(); return; }
-    if (!bb) { head.insertAdjacentHTML('afterbegin', `<button class="btn alt" id="back200" data-act="back200" style="margin-right:8px;flex:none" aria-label="${__t('Retour')}">◀ ${__t('Retour')}</button>`); }
+    if (!bb) { head.insertAdjacentHTML('afterbegin', `<button class="btn alt" id="back200" data-act="back200" style="margin-right:8px;flex:none" aria-label="${__t('Retour')}">◀ ${__t('Retour')}</button>`); document.getElementById('back200').onclick = () => ACTS.back200(); /* le jeu n'écoute que les boutons du corps de la fenêtre, pas ceux du titre */ }
   }
 
   const rp0 = window.renderPanel;
