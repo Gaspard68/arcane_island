@@ -45,7 +45,7 @@ class VillageTest extends TestCase
         $this->as($a)->postJson('/api/village/house', ['house' => ['fond' => true]])->assertStatus(404);
         $this->as($a)->postJson('/api/village', ['name' => 'x'])->assertStatus(422);
         $this->as($a)->postJson('/api/village', ['name' => '<b>Les Pins</b>'])->assertCreated()
-            ->assertJsonPath('village.name', 'Les Pins')->assertJsonPath('village.owner', $ai)->assertJsonPath('village.members.0.slot', 0);
+            ->assertJsonPath('village.name', 'Les Pins')->assertJsonPath('village.owner', $ai)->assertJsonPath('village.members.0.slot', 50);
         $this->as($a)->postJson('/api/village', ['name' => 'Encore'])->assertStatus(409);
 
         // seulement ses amis (une demande en attente ne compte pas), et pas soi-même
@@ -56,7 +56,7 @@ class VillageTest extends TestCase
         $vid = DB::table('villages')->value('id');
         $this->as($c)->postJson('/api/village/accept', ['village' => $vid])->assertStatus(404);
         $this->as($b)->postJson('/api/village/accept', ['village' => $vid])->assertOk()
-            ->assertJsonPath('village.members.1.pseudo', 'Bob')->assertJsonPath('village.members.1.slot', 1)->assertJsonPath('invites', []);
+            ->assertJsonPath('village.members.1.pseudo', 'Bob')->assertJsonPath('village.members.1.slot', 51)->assertJsonPath('invites', []);
         $this->as($a)->postJson('/api/village/invite', ['user' => $bi])->assertStatus(409);
 
         // maisons : copie de la maison de la partie

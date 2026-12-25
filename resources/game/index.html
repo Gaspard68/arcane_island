@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=5b5c481eb4"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=e63a20cf09"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -16141,9 +16141,11 @@ const VERSIONS = [
   ['2.269.0', 'La tenue prend la couleur et l\'aspect de l\'armure portée, pièce par pièce, avec sa teinture (#10) ; Plus de neige posée sur l’eau (vol en montgolfière, mares et bassins) (#12) ; Tableaux des classements très nets dans tous les réglages de graphismes, même en Bas ; Deux nouvelles vues qui partent de la vue de haut — vue libre sur écran tactile (glisse le doigt pour tourner la caméra) et vue tournante sur PC (flèches ← →) (#13)'],
   ['2.270.0', 'Îles spéciales en bas des tableaux de voyage et îles visibles sur la carte du ciel (#11)'],
   ['2.270.1', 'Jeux entre joueurs plus justes (échecs vérifiés par le serveur, tir à la corde, épreuves des villages), colocation gardée par les autres si son créateur supprime son compte, et comptes mieux protégés (#14)'],
-  ['2.270.2', 'Plus de fumée grise au-dessus de la fontaine du village, montures exposées devant ta maison avec leur nom entier, et vrais murs sur toutes les maisons (#16)']
+  ['2.270.2', 'Plus de fumée grise au-dessus de la fontaine du village, montures exposées devant ta maison avec leur nom entier, et vrais murs sur toutes les maisons (#16)'],
+  ['2.270.3', 'L’île du village a la taille de ses habitants, sans bande de terrains vides autour (#18)'],
+  ['2.270.4', 'La carte (clic sur la mini-carte ou touche M) ne propose plus de voyage rapide (#15)']
 ];
-const GAME_VERSION = '2.270.2'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.270.4'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -43822,9 +43824,9 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('Un <b>village</b>, c’est ta <b>Base partagée</b> avec tes amis : 50 habitants au plus. Il faut un compte en ligne. Ouvre-le avec <b>Multijoueur → 🏘️ Village</b>, /village, ou Menu → Activités → 🏘️ Village entre amis. Sans village, ce bouton montre la liste des villages.'),
         __t('<b>Fonder un village</b> : donne-lui un nom et clique sur « Fonder le village ». Tu en es le chef 👑. <b>Inviter</b> : onglet 👥 Habitants, clique sur le pseudo d’un de tes amis. Il reçoit une notification et choisit « Rejoindre » ou « Refuser ».'),
         __t('<b>Demander à rejoindre</b> : dans la liste des villages (/villages), clique sur « 🙋 Demander à rejoindre ». Le chef et ses adjoints reçoivent une notification et voient ta demande en haut de /village : ils cliquent sur « Accepter » ou « Refuser ».'),
-        __t('<b>La Base du village</b> : quand tu es dans un village, ta Base devient celle de tous les habitants. L’île <b>grandit</b> à chaque nouvel habitant : un village d’1 habitant est un peu plus grand qu’une Base, et un village de 50 habitants est presque 2 fois plus large, avec plus d’arbres au bord. Vos maisons font le tour de l’île, côte à côte, porte tournée vers le centre (un 2e cercle s’ajoute après 24 maisons). La grotte, la forge et le portail sont partagés. Les trois quarts des PNJ de la Base gardent leur maison (23 sur 30, dont le forgeron, l’enchanteresse, la druidesse, le tailleur et le palefrenier), et des villageois se promènent sur les sentiers et dans l’herbe : approche-toi et appuie sur E pour leur parler.'),
-        __t('<b>Choisir l’emplacement de ta maison</b> : dans /village, « 🏠 Ta maison », choisis un terrain libre (son numéro et sa direction : nord, est…), ou va sur un terrain libre de l’île et appuie sur E. Le chef déplace sa maison tout de suite. Pour les autres habitants, le chef reçoit la demande et l’accepte ou la refuse. Tu peux annuler ta demande tant qu’il n’a pas répondu.'),
-        __t('<b>Une maison à côté des PNJ</b> : 6 terrains (n° 51 à 56) sont entre les maisons des PNJ, au milieu du village, là où il y avait des maisons de PNJ. Ils sont marqués « 🏡 PNJ » dans la liste des terrains libres.'),
+        __t('<b>La Base du village</b> : quand tu es dans un village, ta Base devient celle de tous les habitants. L’île <b>grandit</b> à chaque nouvel habitant : un village d’1 habitant a la taille d’une Base, et un village de 50 habitants est une fois et demie plus large. Les 6 premières maisons sont à côté de celles des PNJ. Les suivantes font le tour de l’île, côte à côte, porte tournée vers le centre (un 2e cercle s’ajoute après 24 maisons). La grotte, la forge et le portail sont partagés. Les trois quarts des PNJ de la Base gardent leur maison (23 sur 30, dont le forgeron, l’enchanteresse, la druidesse, le tailleur et le palefrenier), et des villageois se promènent sur les sentiers et dans l’herbe : approche-toi et appuie sur E pour leur parler.'),
+        __t('<b>Choisir l’emplacement de ta maison</b> : dans /village, « 🏠 Ta maison », choisis un terrain libre (son numéro et sa direction : nord, est… ; quand tout est pris, les 2 places suivantes sont proposées), ou va sur un terrain libre de l’île et appuie sur E. Le chef déplace sa maison tout de suite. Pour les autres habitants, le chef reçoit la demande et l’accepte ou la refuse. Tu peux annuler ta demande tant qu’il n’a pas répondu.'),
+        __t('<b>Une maison à côté des PNJ</b> : 6 terrains (n° 51 à 56) sont entre les maisons des PNJ, au milieu du village, là où il y avait des maisons de PNJ. Les premiers habitants s’y installent tout seuls. Quand quelqu’un quitte le village, la maison la plus loin prend une place plus près du centre et l’île peut rétrécir. Ces terrains sont marqués « 🏡 PNJ » dans la liste des terrains libres.'),
         __t('<b>Le centre du village</b> : la fontaine au milieu de la place, avec la forge, le drapeau et les <b>2 tables d’échange</b>. Il y a aussi 2 petites places pavées : au nord, derrière la forge, les 3 <b>tableaux des meilleurs habitants</b> (niveau, force, argent) autour du blason, et à l’est, le long du sentier du hameau, le <b>marché</b> de 5 stands en fer à cheval.'),
         __t('<b>Le marché</b> : approche-toi d’un stand libre et appuie sur E. Coche jusqu’à 6 objets, choisis la quantité et le prix à l’unité, puis « Ouvrir mon stand ». Le marchand PNJ les vend même quand tu n’es pas là, jusqu’à ce que tout soit vendu ou que tu reprennes tes objets. Un stand par habitant. Récupère l’argent de tes ventes dans /village. Au marché, 2 marchands PNJ vendent aussi leurs marchandises : Rosalie (potions) et Gustave (bois, pierre, fer, cristal).'),
         __t('<b>La session du village</b> : en multijoueur, dès que tu arrives au village (Base, grotte, maisons), tu rejoins automatiquement la session du village (jusqu’à 50 joueurs) et tu retrouves les habitants présents. En repartant, tu retrouves automatiquement la session où tu étais avant. Dans Multijoueur, elle s’affiche avec ses 50 places, et on ne peut pas y entrer avec son code : seulement en allant sur l’île du village.'),
@@ -43915,7 +43917,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>⚙️ Réglages sur le compte</b> (/reglagescompte) : tes touches, la manette, la taille du texte, le son et la langue te suivent sur tous tes appareils. Le <b>◀ Retour</b> en haut d’une fenêtre ramène à la précédente, et sur ordinateur une bulle montre la touche de chaque bouton.'),
         __t('<b>🔒 Armes protégées</b> : un cadenas empêche de vendre une arme par erreur, et une arme rare (de quête, forgée, enchantée ou de niveau 50 et plus) demande un deuxième clic avant d’être vendue.'),
         __t('<b>🏆 Après un boss</b> : un résumé montre la durée, les dégâts et ton meilleur coup, comparés à ta dernière victoire (/resumeboss). Tes soins s’affichent en vert et ta mana en bleu.'),
-        __t('<b>🗺️ Le monde</b> : dans le bateau, chaque île a une couleur de danger (vert, orange, rouge). Sous la grande carte (M), le voyage rapide t’emmène d’un clic dans un lieu déjà visité. Touche l’heure pour la météo des 5 prochains jours. Un « ! » doré montre les personnages qui ont quelque chose pour toi, et /adebloquer ce que ton prochain niveau ouvre.'),
+        __t('<b>🗺️ Le monde</b> : dans le bateau, chaque île a une couleur de danger (vert, orange, rouge). Touche l’heure pour la météo des 5 prochains jours. Un « ! » doré montre les personnages qui ont quelque chose pour toi, et /adebloquer ce que ton prochain niveau ouvre.'),
         __t('<b>📒 Carnet d’argent</b> (/carnetargent) : ce que tu as gagné et dépensé ces 7 derniers jours. <b>📊 Comparer mes montures</b> (/comparermontures) : vitesse, vol, nage et pouvoirs dans un tableau.'),
         __t('<b>📱 Téléphone et tablette</b> : glisse une fenêtre vers le bas pour la fermer. Tenu debout, l’écran se range tout seul. Le <b>🧃 rappel de pause</b> (coupé de base) se règle dans Compte.'),
         __t('<b>🤝 Jouer ensemble</b> : 📍 marque un endroit pour ton groupe (/repere), la vie de tes coéquipiers s’affiche pendant les combats, @Pseudo dans le tchat prévient un joueur, les invitations ont Accepter / Refuser, et /bloques liste les joueurs bloqués.'),
@@ -44710,7 +44712,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['duo', __t('Jouer à deux sur cet écran'), null], ['sacpret', __t('Prendre le sac prêt suivant'), null], ['graph', __t('Graphismes'), null], ['repere', __t('Marquer un endroit pour ton groupe'), null], ['viser', __t('Voyage rapide (grande carte)'), null], ['sauver', __t('Sauvegarder tout de suite'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['duo', __t('Jouer à deux sur cet écran'), null], ['sacpret', __t('Prendre le sac prêt suivant'), null], ['graph', __t('Graphismes'), null], ['repere', __t('Marquer un endroit pour ton groupe'), null], ['sauver', __t('Sauvegarder tout de suite'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
@@ -44721,6 +44723,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     __t('Clic joystick gauche (L3)'), __t('Clic joystick droit (R3)'), __t('Croix ↑'), __t('Croix ↓'), __t('Croix ←'), __t('Croix →'), __t('Bouton central')];
   const DEF = {0: 'saut', 1: 'roulade', 2: 'attaque', 3: 'interagir', 4: 'potion', 5: 'special', 6: 'parade', 7: 'attaque', 8: 'monture', 9: 'menu', 10: 'voler', 11: 'autoclic', 12: 'vue', 13: 'roue', 14: 'armePrec', 15: 'armeSuiv', 16: 'sac'};
   let BIND = {}; try { BIND = JSON.parse(lsGet('pad_binds', '{}')) || {}; } catch (e) { BIND = {}; }
+  Object.keys(BIND).forEach(i => { if (BIND[i] === 'viser') BIND[i] = 'carte'; }); /* l'ancien bouton « Voyage rapide » ouvre la grande carte */
   const actOf = i => (BIND[i] !== undefined ? BIND[i] : DEF[i]) || '';
   const saveBind = () => lsSet('pad_binds', JSON.stringify(BIND));
   const OPT = {sens: +lsGet('pad_sens', '5') || 5, inv: lsGet('pad_inv', '') === '1', vib: lsGet('pad_vib', '1') !== '0'};
@@ -44743,7 +44746,6 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs' || a === 'simple' || a === 'coffre' || a === 'serie' || a === 'duo' || a === 'sacpret' || a === 'graph')) return;
     if (a === 'sacpret') { if (running && !panelOpen && window.nxSacs) try { window.nxSacs.next(); } catch (e) { void e; } return; }
     if (a === 'repere') { if (running && !panelOpen && CMDS['/repere']) try { CMDS['/repere'](''); } catch (e) { void e; } return; } /* liste 6 */
-    if (a === 'viser') { if (running && !panelOpen && CMDS['/voyagerapide']) try { CMDS['/voyagerapide'](''); } catch (e) { void e; } return; }
     if (a === 'sauver') { if (running && CMDS['/sauvegarde']) try { CMDS['/sauvegarde'](''); } catch (e) { void e; } return; }
     if (a === 'graph') { if (running && !panelOpen && CMDS['/graphismes']) try { CMDS['/graphismes'](''); } catch (e) { void e; } return; }
     if (a === 'duo') { if (running && !panelOpen && CMDS['/deuxjoueurs']) try { CMDS['/deuxjoueurs'](); } catch (e) { void e; } return; }
@@ -48263,8 +48265,8 @@ setInterval(() => {
   const giveAll = items => (items || []).forEach(it => { try { mkGive(it.kind, it.key, it.level || 1, it.qty || 1); } catch (e) { void e; } });
 
   /* ---------- l'île du village : la Base, plus grande ----------
-     Les maisons des habitants font le tour de l'île, côte à côte (16 m entre deux maisons), porte tournée vers le centre :
-     un premier cercle de 24 maisons, puis un second. L'île grandit à chaque nouvel habitant. */
+     L'île est juste assez grande pour ses habitants : les 6 premières maisons vont à côté de celles des PNJ, puis les suivantes
+     font le tour de l'île, côte à côte (16 m entre deux maisons), porte tournée vers le centre : un cercle de 24 maisons, puis un second. */
   const BASE_R = 62, R1 = 70, R2 = 88, N1 = 24;
   /* 2.240 : 6 terrains de plus (n° 51 à 56), à côté des maisons des PNJ : là où étaient les maisons des PNJ enlevées du village */
   const NEAR_N = 6, NEAR_POS = (() => { try { return [OUTER_HOUSES[6], RING3[6], RING3[7], RING3[8], RING3[11], RING3[14]].map(h => [Math.cos(h.a) * h.r, Math.sin(h.a) * h.r]); } catch (e) { return []; } })();
@@ -48275,11 +48277,13 @@ setInterval(() => {
     const x = Math.cos(t) * r, z = Math.sin(t) * r; return [x, z, Math.atan2(-x, -z)];
   }
   const doorOf = i => { const [x, z, a] = slotPos(i); return [x + Math.sin(a) * 4.6, z + Math.cos(a) * 4.6]; };
+  /* le rayon de l'île : la dernière maison touche presque la plage. Environ 62 m pour 1 habitant, 65 m pour 6, 80 m pour 7, 86 m pour 30, 104 m pour 50 */
   function islandR(v) {
-    const n = v ? v.members.length : 1, top = v ? Math.max(0, ...v.members.map(m => m.slot).filter(s => s < MAX)) : 0;
-    /* 2.235.1 : l'île grandit nettement avec les habitants : environ 81 m de rayon pour 1 habitant, 92 m pour 10, 140 m pour 50 */
-    return Math.max(80 + 1.2 * n, top >= N1 ? 102 : 0);
+    const n = v ? v.members.length : 1, top = v ? Math.max(-1, ...v.members.map(m => m.slot).filter(s => s < MAX)) : -1;
+    return top < 0 ? BASE_R + 0.5 * (n - 1) : top < N1 ? 78 + 0.25 * n : 96 + 0.15 * n;
   }
+  /* les sentiers où l'on se promène : celui du 1er cercle n'existe que si quelqu'un y habite */
+  const trails = () => WORLDS.base.R > R1 ? [17, 32, 48.4, R1 - 6.5] : [17, 32, 48.4, 48.4];
   /* ancienne île du village (2.229.0) : on est renvoyé sur la Base */
   WORLDS[VID] = {name: __t('Village'), uni: 'origine', builder: 'village_amis', theme: 'base', R: 30, req: 1, sub: __t('Le village que tu partages avec tes amis')};
   WORLD_BUILDERS.village_amis = () => { setTimeout(() => travel('base', 'portal', __t('Base')), 300); };
@@ -48330,10 +48334,16 @@ setInterval(() => {
     if (!H.porte && (H.fond || H.murs)) { const [x, z] = doorOf(m.slot); interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.2, label: self ? __t('Ta maison n’a pas encore de porte') : __tt`La maison de ${m.pseudo} n’a pas encore de porte`, action: () => visit(m)}); }
     if (!H.fond && !H.murs) plot(m.slot, __tt`Terrain de ${esc(m.pseudo)}<br><span style="font-size:11px">maison pas encore construite</span>`);
   }
-  /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord le 1er cercle, puis le 2e), et leur direction */
+  /* 2.235 : les terrains libres où l'on peut déplacer sa maison (d'abord à côté des PNJ, puis le 1er cercle, puis le 2e), et leur direction */
   const DIRS = () => [__t('nord'), __t('nord-est'), __t('est'), __t('sud-est'), __t('sud'), __t('sud-ouest'), __t('ouest'), __t('nord-ouest')];
   const dirOf = i => { const [x, z] = slotPos(i); return DIRS()[Math.round(((Math.atan2(x, -z) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
-  const freeSlots = v => { const used = new Set(v.members.map(m => m.slot)), out = []; for (let i = 0; i < MAX; i++) if (!used.has(i)) out.push(i); const r1 = out.filter(i => i < N1), near = []; for (let i = MAX; i < MAX + NEAR_N; i++) if (!used.has(i) && NEAR_POS[i - MAX]) near.push(i); return (r1.length ? r1 : out).concat(near); };
+  /* pas de bande de terrains vides autour du village : on propose les places à côté des PNJ et les trous entre deux maisons ; s'il n'y en a plus, les 2 places suivantes */
+  const freeSlots = v => {
+    const used = new Set(v.members.map(m => m.slot)), top = Math.max(-1, ...[...used].filter(i => i < MAX)), near = [], holes = [], next = [];
+    for (let i = MAX; i < MAX + NEAR_N; i++) if (!used.has(i) && NEAR_POS[i - MAX]) near.push(i);
+    for (let i = 0; i < MAX; i++) if (!used.has(i)) (i < top ? holes : next).push(i);
+    const out = near.concat(holes); return out.length ? out : next.slice(0, 2);
+  };
   function plot(i, txt) {
     const [x, z, a] = slotPos(i), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; worldGroup.add(g);
     const at = (o, a, b, c) => { o.position.set(a, b, c); g.add(o); return o; };
@@ -48375,12 +48385,12 @@ setInterval(() => {
       for (let n = 0; n < 24; n++) {
         const kind = rnd(), a0 = Math.atan2(z0, x0), r0 = Math.hypot(x0, z0);
         let x, z;
-        if (kind < 0.45) { const r = [17, 32, 48.4, R1 - 6.5].reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (rnd() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
+        if (kind < 0.45) { const r = trails().reduce((b, q) => Math.abs(q - r0) < Math.abs(b - r0) ? q : b), a = a0 + (rnd() - 0.5) * 18 / r; x = Math.cos(a) * r; z = Math.sin(a) * r; } // le long d'un sentier
         else { const d = 5 + rnd() * 12, a = rnd() * Math.PI * 2; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; } // à travers l'herbe
         if (ok(x, z) && clear(x0, z0, x, z)) return [x, z];
       }
       /* coincé : il repart vers un point libre d'un sentier */
-      for (let n = 0; n < 40; n++) { const r = [17, 32, 48.4, R1 - 6.5][n % 4], a = rnd() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
+      for (let n = 0; n < 40; n++) { const r = trails()[n % 4], a = rnd() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z)) return [x, z]; }
       return null;
     }
     /* 2.240 : un PNJ qui se promène suit un trajet calculé à partir du village et de son nom, et sa place dépend de l'heure du serveur :
@@ -48417,7 +48427,7 @@ setInterval(() => {
     }
     [WALKERS[4], WALKERS[7], WALKERS[5]].forEach(([name, skin, shirt], i) => {
       const h = makeHumanoid({skin, shirt, pants: 0x3a3f5c}); worldGroup.add(h.g); h.g.userData.npcName = name;
-      const a0 = i * 2.1, r0 = [17, 28, R1 - 6.5][i], x = Math.cos(a0) * r0, z = Math.sin(a0) * r0; let n = 0;
+      const a0 = i * 2.1, r0 = [17, 28, trails()[3]][i], x = Math.cos(a0) * r0, z = Math.sin(a0) * r0; let n = 0;
       h.g.position.set(x, 0, z);
       addLabel(h.g, 3.2, name, 'npc');
       const pos = new THREE.Vector3(x, 0, z), lines = WANDER_LINES[name] || [__t('Bonjour !')];
@@ -48542,7 +48552,7 @@ setInterval(() => {
   }
   function placeVillage() {
     const v = SV(), add = (m, x, y, z) => { m.position.set(x, y, z); worldGroup.add(m); return m; };
-    const used = v.members.map(m => m.slot), free = guestVisit() ? [] : freeSlots(v);
+    const used = v.members.map(m => m.slot), free = guestVisit() ? [] : freeSlots(v).filter(i => Math.hypot(...slotPos(i).slice(0, 2)) < WORLDS.base.R - 5); // pas de terrain dans la mer : quand tout est pris près des PNJ, il se choisit dans /village et l'île grandit
     const lots = used.concat(free), near = (x, z) => lots.some(i => { const [sx, sz] = slotPos(i); return Math.hypot(x - sx, z - sz) < 9; });
     /* les arbres et les fleurs de la Base laissent la place aux terrains des maisons */
     worldGroup.children.slice().forEach(o => { if (o !== RELIEF && !o.userData.noRelief && near(o.position.x, o.position.z)) worldGroup.remove(o); });
@@ -48569,12 +48579,12 @@ setInterval(() => {
     /* au centre : la fontaine, la forge, le blason, les tableaux, les tables d'échange et le marché */
     fountain(); flag(BD[0], BD[1], v, 6); // un seul drapeau, sur la place des tableaux
     boards(); stalls(); secondTable(6.5, 6.5); walkers();
-    /* plus l'île est grande, plus il y a d'arbres au bord (entre les maisons et la plage) */
-    {
-      const R0 = WORLDS.base.R, rnd = rng(strHash('vtrees:' + v.id)), nT = Math.round(Math.max(0, R0 - 80) * 0.9);
+    /* des arbres là où il n'y a pas encore de maison, autour du village : ils laissent la place aux nouveaux habitants */
+    if (WORLDS.base.R > R1) {
+      const R0 = WORLDS.base.R, rnd = rng(strHash('vtrees:' + v.id)), ring = used.filter(i => i < MAX).length, nT = Math.round(Math.max(24, ((R0 > R2 + 8 ? MAX : N1) - ring) * 2));
       for (let k = 0, tries = 0; k < nT && tries < nT * 12; tries++) {
-        const a = rnd() * Math.PI * 2, d = 77 + rnd() * Math.max(1, R0 - 83), x = Math.cos(a) * d, z = Math.sin(a) * d;
-        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || colliders.some(c => Math.hypot(c.x - x, c.z - z) < Math.max(c.air || 0, (c.r || 0.6) + 2))) continue;
+        const a = rnd() * Math.PI * 2, d = 66.5 + rnd() * (R0 - 73), x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (Math.hypot(x, z - (R0 - 4)) < 10 || near(x, z) || Math.abs(d - (R2 - 6.5)) < 2 || colliders.some(c => Math.hypot(c.x - x, c.z - z) < Math.max(c.air || 0, (c.r || 0.6) + 2))) continue;
         tree(x, z, 0.8 + rnd() * 0.5, rnd() < 0.4 ? 'pine' : 'round', rnd); k++;
       }
     }
@@ -48816,7 +48826,7 @@ setInterval(() => {
   function mainHtml(d, v) {
     let h = '';
     if (!v) {
-      h += item(__t('Comment ça marche ?'), __tt`Un village, c’est ta Base partagée avec tes amis (${MAX} habitants au plus) : l’île grandit avec eux, vos maisons en font le tour, et la grotte, la forge, le marché et les maisons des PNJ sont à tout le monde. En arrivant, tu rejoins la session du village. Tu peux quitter le village à tout moment.`);
+      h += item(__t('Comment ça marche ?'), __tt`Un village, c’est ta Base partagée avec tes amis (${MAX} habitants au plus) : l’île grandit avec eux. Les 6 premières maisons sont à côté de celles des PNJ, les suivantes font le tour de l’île. La grotte, la forge, le marché et les maisons des PNJ sont à tout le monde. En arrivant, tu rejoins la session du village. Tu peux quitter le village à tout moment.`);
       (d.invites || []).forEach(iv => { h += __tt`<div class="item"><b>📩 ${esc(iv.by)} t’invite dans « ${esc(iv.name)} »</b>${row(btn('vilaccept', __t('✅ Rejoindre'), ` data-v="${iv.id}"`, 'green') + btn('vildecline', __t('❌ Refuser'), ` data-v="${iv.id}"`, 'red'))}</div>`; });
       h += row(btn('viltab', __t('🔎 Voir les villages et demander à rejoindre'), ' data-k="list"', 'green'));
       h += allowedHtml(d);
@@ -49072,7 +49082,7 @@ setInterval(() => {
 
   /* ---------- aide, activités, commandes ---------- */
   ACT_INFO['/village'] = ['joueurs', __t('🏘️ Village entre amis'), __t('Ta Base devient un village partagé avec tes amis (50 habitants au plus) : maisons de chacun, marché, coffre commun, défi de la semaine, événements et visiteurs autorisés.')];
-  HELP_EXTRA.push(__t('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant, vos maisons en font le tour, et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Derrière la forge, la place des tableaux des meilleurs habitants ; le long du sentier du hameau, le marché de 5 stands tenus par des PNJ. Les trois quarts des PNJ de la Base gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>'));
+  HELP_EXTRA.push(__t('<div class="item"><b>🏘️ Villages entre amis</b><small>Multijoueur → 🏘️ Village, Menu → Activités ou /village. Fonde un village, accepte une invitation ou demande à rejoindre un village de la liste (son chef ou un adjoint accepte ou refuse) : 50 habitants au plus. Le village devient la Base de tous ses habitants : l’île grandit à chaque habitant (les 6 premières maisons sont à côté de celles des PNJ, les suivantes font le tour de l’île), et au centre il y a la fontaine, la forge, le blason et 2 tables d’échange. Derrière la forge, la place des tableaux des meilleurs habitants ; le long du sentier du hameau, le marché de 5 stands tenus par des PNJ. Les trois quarts des PNJ de la Base gardent leur maison, des villageois se promènent, et la grotte est partagée. En arrivant, tu rejoins la session du village (50 joueurs) ; en partant, tu retrouves ta session d’avant. Le chef et ses adjoints invitent, renvoient, acceptent les demandes, autorisent des visiteurs (pour une visite de 24 h ou pour toujours) et retirent du coffre commun. Le niveau du village (monstres battus et ventes des habitants) donne un bonus d’argent et d’expérience. Défi de la semaine, tchat du village, événements spéciaux (pluie d’étoiles, chasse au trésor, fête), tableau des notes et livre d’or au port. Il faut un compte en ligne.</small></div>'));
   AIDE_EXTRA.push(__t('🏘️ Village (/village, /villages) : ta Base partagée avec tes amis, marché, coffre, défi, événements'));
   ACTIVITIES.push([__t('🏘️ Village entre amis'), '/village']);
   CMD_EXTRA.push([__t('Village entre amis'), '/village', false], [__t('Liste des villages'), '/villages', false]);
@@ -57830,48 +57840,9 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
 
 </script>
 <script id="mod-z202-monde-plus6">
-/* ===== Module 202 : voyage rapide depuis la carte, météo sur 5 jours, « ! » des personnages et ce que tu débloques ensuite (liste 6, étape 3) ===== */
+/* ===== Module 202 : météo sur 5 jours, « ! » des personnages et ce que tu débloques ensuite (liste 6, étape 3) ===== */
 (() => {
   'use strict';
-
-  /* ---------- 12. Voyage rapide depuis la grande carte ---------- */
-  SAVE_MAPS.push('vis202');
-  const VIS = () => { if (!S.vis202 || typeof S.vis202 !== 'object' || Array.isArray(S.vis202)) S.vis202 = {}; return S.vis202; };
-  const isHub = id => BOAT_DESTS.includes(id);
-  const okWorld = id => { const w = WORLDS[id]; if (!w) return false; if (isHub(id)) return !w.boss && !w.arena && !w.sanct; return !!(w.lvl && (w.enemies || []).length && !w.boss && !w.interior && !w.arena && !w.sanct && !w.race && !w.ax); };
-  HOOK.world.push(id => { try { if (S && okWorld(id)) { const v = VIS(); if (!v[id]) { v[id] = Date.now(); persist(); } } } catch (e) { void e; } });
-  function fastList() {
-    const v = VIS(); if (S && okWorld(worldId) && !v[worldId]) v[worldId] = Date.now();
-    return Object.keys(v).filter(id => okWorld(id) && id !== worldId);
-  }
-  function fastHtml() {
-    const ids = fastList();
-    const dot = id => { const d = typeof window.danger201 === 'function' ? window.danger201(id) : null; return d ? d[1] + ' ' : ''; };
-    const isles = voyageOrder(BOAT_DESTS.filter(id => ids.includes(id))), hubs = isles.filter(id => voyageRank(id) < 3), specials = isles.filter(id => voyageRank(id) === 3), worlds = ids.filter(id => !isHub(id)).sort((a, b) => (WORLDS[a].lvl[0] - WORLDS[b].lvl[0]));
-    const chip = id => { const w = WORLDS[id], lock = S.level < (w.req || 1); return `<button class="btn alt" data-act="fast202" data-id="${esc(id)}" style="padding:4px 10px;font-size:13px" ${lock ? 'disabled' : ''}>${dot(id)}${esc(w.name)}${!isHub(id) && w.lvl ? __tt` <small style="display:inline">Nv ${w.lvl[0]}–${w.lvl[1]}</small>` : ''}</button>`; };
-    let h = `<b style="font-size:14px">🧭 ${__t('Voyage rapide')}</b> <small style="display:inline">${__t('Touche une île ou un monde déjà visité pour y aller tout de suite.')}</small>`;
-    if (!ids.length) return h + `<div><small>${__t('Les îles et les mondes que tu visites apparaîtront ici.')}</small></div>`;
-    if (hubs.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${hubs.map(chip).join('')}</div>`;
-    if (worlds.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${worlds.map(chip).join('')}</div>`;
-    if (specials.length) h += `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:4px">${specials.map(chip).join('')}</div>`; /* tout en bas */
-    return h;
-  }
-  function paintFast() {
-    const card = document.getElementById('bigMapCard'); if (!card) return;
-    let el = document.getElementById('fast202');
-    if (!el) { el = document.createElement('div'); el.id = 'fast202'; el.style.cssText = 'max-height:22vh;overflow:auto;flex:none'; const leg = document.getElementById('bigMapLeg'); if (leg) leg.insertAdjacentElement('beforebegin', el); else card.appendChild(el); el.addEventListener('click', e => e.stopPropagation()); }
-    el.innerHTML = fastHtml();
-  }
-  const obm0 = openBigMap;
-  openBigMap = function () { const r = obm0.apply(this, arguments); try { if (mapOpen) paintFast(); } catch (e) { void e; } return r; };
-  ACTS.fast202 = b => {
-    const id = b.dataset.id, w = WORLDS[id]; if (!w || !okWorld(id)) return;
-    if (S.level < (w.req || 1)) { toast(__tt`${w.name} : niveau ${w.req} requis`, '#ff9a8b'); return; }
-    try { closeBigMap(); } catch (e) { void e; }
-    if (isHub(id)) travel(id, 'dock', __t('Le bateau prend la mer…'), null, 'voyage');
-    else travel(id, 'center', w.name, null, 'portal');
-  };
-  CMDS['/voyagerapide'] = () => { openBigMap(); };
 
   /* ---------- 13. Météo des 5 prochains jours du jeu ---------- */
   /* la météo automatique change toutes les 6 minutes réelles ; un jour du jeu dure 2 heures réelles */
@@ -57975,18 +57946,16 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   let lastL = null;
   HOOK.tick.push(() => { if (!S) return; if (lastL == null) { lastL = S.level; return; } if (S.level > lastL) { const opened = BOAT_DESTS.filter(id => (WORLDS[id].req || 1) > lastL && (WORLDS[id].req || 1) <= S.level); lastL = S.level; if (opened.length) setTimeout(() => toast(__tt`🔓 Nouvelle île débloquée : ${opened.map(id => WORLDS[id].name).join(', ')} ! (/adebloquer)`, '#7ee0a1'), 2500); } else lastL = S.level; });
 
-  HELP_EXTRA.push(__t('<div class="item"><b>🧭 Voyage rapide (grande carte)</b><small>Sous la grande carte (touche M), touche une île ou un monde déjà visité pour y aller tout de suite. La pastille 🟢🟠🔴 dit s’il est facile, à ta mesure ou trop fort.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>🌦️ Météo des 5 prochains jours (/previsions)</b><small>Touche l’heure en haut à droite, ou tape /previsions : le temps du matin, de l’après-midi, du soir et de la nuit pour les 5 prochains jours du jeu, sur l’île où tu es.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>❗ Personnages qui t’appellent</b><small>Un « ! » doré au-dessus d’un personnage veut dire qu’il a quelque chose pour toi : il a une quête du jour, ou (avant le niveau 15) tu ne lui as encore jamais parlé. /pnj pour les cacher.</small></div>'));
   HELP_EXTRA.push(__t('<div class="item"><b>🔓 Ce que tu débloques ensuite (/adebloquer)</b><small>Les prochaines îles et les prochains mondes, à quel niveau, avec les armes de leur forge et leurs monstres.</small></div>'));
-  AIDE_EXTRA.push(__t('🧭 Voyage rapide : sous la grande carte (M), touche une île déjà visitée'));
   AIDE_EXTRA.push(__t('🌦️ /previsions : la météo des 5 prochains jours du jeu (ou touche l’heure)'));
   AIDE_EXTRA.push(__t('❗ /pnj : montrer ou cacher les « ! » des personnages'));
   AIDE_EXTRA.push(__t('🔓 /adebloquer : les îles et les mondes des prochains niveaux'));
   ACT_INFO['/previsions'] = ['aventure', __t('🌦️ Météo des 5 jours'), __t('Le temps qu’il fera sur ton île : matin, après-midi, soir et nuit, pour les 5 prochains jours du jeu.')];
   ACT_INFO['/adebloquer'] = ['aventure', __t('🔓 Ce que tu débloques'), __t('Les prochaines îles et les prochains mondes, avec leurs armes et leurs monstres.')];
   ACTIVITIES.push([__t('🌦️ Météo des 5 jours'), '/previsions'], [__t('🔓 Ce que tu débloques'), '/adebloquer']);
-  CMD_EXTRA.push([__t('Météo des 5 prochains jours'), '/previsions', false], [__t('Ce que tu débloques aux prochains niveaux'), '/adebloquer', false], [__t('Voyage rapide (grande carte)'), '/voyagerapide', false], [__t('« ! » des personnages (oui / non)'), '/pnj', false]);
+  CMD_EXTRA.push([__t('Météo des 5 prochains jours'), '/previsions', false], [__t('Ce que tu débloques aux prochains niveaux'), '/adebloquer', false], [__t('« ! » des personnages (oui / non)'), '/pnj', false]);
 })();
 
 </script>

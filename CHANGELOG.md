@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.270.4](https://github.com/Gaspard68/arcane_island/compare/v2.270.3...v2.270.4) (2026-12-25)
+
+### Corrections
+
+* la carte (clic sur la mini-carte ou touche M) ne propose plus de voyage rapide ([#15](https://github.com/Gaspard68/arcane_island/issues/15)) ([697934f](https://github.com/Gaspard68/arcane_island/commit/697934f2531d7ce47c2d642af9348bd046be4251))
+
+## [2.270.3](https://github.com/Gaspard68/arcane_island/compare/v2.270.2...v2.270.3) (2026-12-25)
+
+### Corrections
+
+* l’île du village a la taille de ses habitants, sans bande de terrains vides autour ([#18](https://github.com/Gaspard68/arcane_island/issues/18)) ([8acbb30](https://github.com/Gaspard68/arcane_island/commit/8acbb301529e843d108f72e2cca343a972d69a0f))
+
 ## [2.270.2](https://github.com/Gaspard68/arcane_island/compare/v2.270.1...v2.270.2) (2026-12-25)
 
 ### Corrections
