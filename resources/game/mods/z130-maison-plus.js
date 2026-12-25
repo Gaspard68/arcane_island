@@ -65,20 +65,22 @@
     const by = new Map();
     items.forEach((it, i) => { const r = find(i); if (!by.has(r)) by.set(r, []); by.get(r).push(it); });
     by.forEach(list => {
-      const bb = {x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity};
-      list.forEach(({bb: b}) => { bb.x0 = Math.min(bb.x0, b.x0); bb.x1 = Math.max(bb.x1, b.x1); bb.z0 = Math.min(bb.z0, b.z0); bb.z1 = Math.max(bb.z1, b.z1); });
+      const bb = {x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity};
+      list.forEach(({bb: b}) => { bb.x0 = Math.min(bb.x0, b.x0); bb.x1 = Math.max(bb.x1, b.x1); bb.z0 = Math.min(bb.z0, b.z0); bb.z1 = Math.max(bb.z1, b.z1); bb.y0 = Math.min(bb.y0, b.y0); bb.y1 = Math.max(bb.y1, b.y1); });
       const cx = (bb.x0 + bb.x1) / 2, cz = (bb.z0 + bb.z1) / 2, [tx, tz] = spot(cx, cz), dx = tx - cx, dz = tz - cz;
       list.forEach(({o}) => { o.position.x += dx; o.position.z += dz; o.userData.k130 = {dx, dz}; moved.add(o.position); });
-      clusters.push({bb, dx, dz});
+      clusters.push({bb, dx, dz, list});
     });
-    pts.forEach(o => { const c = clusters.find(k => dist2(k.bb, o.position.x, o.position.z) < 0.25); const [tx, tz] = spot(o.position.x, o.position.z); const dx = c ? c.dx : tx - o.position.x, dz = c ? c.dz : tz - o.position.z; o.position.x += dx; o.position.z += dz; o.userData.k130 = {dx, dz}; moved.add(o.position); });
+    pts.forEach(o => { const c = clusters.find(k => dist2(k.bb, o.position.x, o.position.z) < 0.25); if (c) (c.pts = c.pts || []).push(o); const [tx, tz] = spot(o.position.x, o.position.z); const dx = c ? c.dx : tx - o.position.x, dz = c ? c.dz : tz - o.position.z; o.position.x += dx; o.position.z += dz; o.userData.k130 = {dx, dz}; moved.add(o.position); });
+    /* les meubles que le joueur a déplacés ou tournés (module 220) */
+    if (root === worldGroup && window.meubles29) clusters.forEach(c => { c.tr = window.meubles29(c); });
     return clusters;
   }
   /* ce qui va avec les meubles (là où l'on appuie sur E, les obstacles, les marques de la carte) se déplace avec eux */
   function follow(e, x, z, clusters, reach) {
     let best = null, bd = reach * reach;
     clusters.forEach(c => { const d = dist2(c.bb, x, z); if (d < bd) { bd = d; best = c; } });
-    if (best) return [best.dx, best.dz];
+    if (best) { if (!best.tr) return [best.dx, best.dz]; const [a, b] = best.tr(x + best.dx, z + best.dz); return [a - x, b - z, best.tr.r]; }
     const [tx, tz] = spot(x, z); return [tx - x, tz - z];
   }
   const tagged = new WeakSet();
@@ -100,7 +102,7 @@
         g.position.x = ax - bx + (d.side === 'W' ? -gap : d.side === 'E' ? gap : 0); g.position.z = az - bz + (d.side === 'N' ? -gap : d.side === 'S' ? gap : 0);
       });
     });
-    each(typeof interactables !== 'undefined' ? interactables : null, e => { if (!e.pos || e.k130 || moved.has(e.pos)) return; const [dx, dz] = e.spotOnly ? (([tx, tz]) => [tx - e.pos.x, tz - e.pos.z])(spot(e.pos.x, e.pos.z)) : e.sx != null ? follow(e, e.sx, e.sz, clusters, 1.2) : follow(e, e.pos.x, e.pos.z, clusters, 2.2); /* une chaise, un lit : on suit le meuble lui-même */ e.pos.x += dx; e.pos.z += dz; e.dx = dx; e.dz = dz; moved.add(e.pos); });
+    each(typeof interactables !== 'undefined' ? interactables : null, e => { if (!e.pos || e.k130 || moved.has(e.pos)) return; const [dx, dz, r] = e.spotOnly ? (([tx, tz]) => [tx - e.pos.x, tz - e.pos.z])(spot(e.pos.x, e.pos.z)) : e.sx != null ? follow(e, e.sx, e.sz, clusters, 1.2) : follow(e, e.pos.x, e.pos.z, clusters, 2.2); /* une chaise, un lit : on suit le meuble lui-même */ if (e.sx != null && r) { /* chaise ou lit tourné : la place devant et le sens où l'on s'assoit tournent aussi */ const c = clusters.reduce((m, q) => (dist2(q.bb, e.sx, e.sz) < dist2(m.bb, e.sx, e.sz) ? q : m)), [a, b] = c.tr(e.pos.x + c.dx, e.pos.z + c.dz), act = e.action; e.pos.x = a; e.pos.z = b; e.action = () => { act(); player.rot += r; }; } else { e.pos.x += dx; e.pos.z += dz; } e.dx = dx; e.dz = dz; moved.add(e.pos); });
     each(typeof colliders !== 'undefined' ? colliders : null, e => { if (typeof e.x !== 'number') return; const [dx, dz] = follow(e, e.x, e.z, clusters, 1.2); e.x += dx; e.z += dz; });
     each(typeof mapStructs !== 'undefined' ? mapStructs : null, e => { if (typeof e.x !== 'number') return; const [dx, dz] = follow(e, e.x, e.z, clusters, 1.2); e.x += dx; e.z += dz; });
   }

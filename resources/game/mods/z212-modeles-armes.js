@@ -140,7 +140,7 @@
   const ligne = (P0, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P0), 3)); return new THREE.Line(g, new THREE.LineBasicMaterial({color: c})); };
   const make0 = makeWeaponMesh;
   makeWeaponMesh = function (id) {
-    const w = WEAPONS[id]; if (!w || w.type === 'book' || w.disc) return make0(id);
+    const w = WEAPONS[id]; if (!w || w.type === 'book' || w.disc || !K3D.neufs()) return make0(id);
     try {
       const [pr, f] = FORME[id] || autre(w), q = PRISE[pr], out = new THREE.Group(), g = new THREE.Group(), ud = out.userData; out.add(g); g.position.y = q.y || 0; ud.kind = q.kind; ud.rest = q.rest; ud.strike = q.strike; if (q.left) ud.left = true; if (pr === 'epee' && (w.icon === 'sword' || !w.icon) || q.fwd) ud.fwd = g;
       const m = fige('arme_' + (FORME[id] ? id : (w.icon || '') + '|' + norm(w.name || '') + '|' + w.color + (w.glow ? 'g' : '') + (w.crystal ? 'c' : '') + (w.short ? 's' : '')), {color: w.color}, k => f(k, w), {seg: 0.7}); if (pr === 'boom') { m.rotation.x = H2; m.position.set(0, 0.25, 0.05); } if (pr === 'bombe') m.position.set(0, 0.2, 0.05); g.add(m); if (w.crystal && w.short) g.scale.set(0.9, 0.62, 0.9);
