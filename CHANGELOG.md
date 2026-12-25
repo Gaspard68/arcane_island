@@ -1,5 +1,33 @@
 # Historique des versions d'Arcane Island
 
+## [2.268.0](https://github.com/Gaspard68/arcane_island/compare/v2.267.1...v2.268.0) (2026-12-25)
+
+### Nouveautés
+
+* 15 dragons vraiment différents et plus légers ([fe08a40](https://github.com/Gaspard68/arcane_island/commit/fe08a40b52657090ab1a8228cf140ced75fa71e4))
+* animaux 10 fois plus légers, Base plus fluide et arrivée sur une île plus rapide ([fa12b6a](https://github.com/Gaspard68/arcane_island/commit/fa12b6af28f69c9e7788a028a2947ddbfcb6956d))
+* armes, montures et véhicules en 3D, meubles à déplacer, décorations gardées, retardateur photo et vitrine à montures ([a93dc54](https://github.com/Gaspard68/arcane_island/commit/a93dc54bdde233fd6a74a9e543c13f8d6d7eb94b))
+* armures en relief et armes dont l'allure change avec leur expérience ([1871b6d](https://github.com/Gaspard68/arcane_island/commit/1871b6da7bdf6c75639412ec68fca63d8e6e33da))
+* dinosaures, oiseaux, insectes et animaux marins refaits en 3D ([ec434eb](https://github.com/Gaspard68/arcane_island/commit/ec434eb6367c0ea6ef50829789334ea582d78f0c))
+* la vie des îles — habitants qui travaillent, mangent et dorment, empreintes, maisons éclairées, panneaux, sons et petits animaux ([950d63a](https://github.com/Gaspard68/arcane_island/commit/950d63aca2956204d912f6897fc9074ccc1ecf18))
+* le héros, les autres joueurs et les habitants ont un nouveau modèle 3D avec un vrai visage et de vraies coiffures ([dd1b5d8](https://github.com/Gaspard68/arcane_island/commit/dd1b5d8062bd21581a0574dc9f3064ba46a43de3))
+* les armes ont toutes leur vraie forme en 3D, et le Revolver, le Colt et le Lance-pierre ne sont plus des arcs ([e847244](https://github.com/Gaspard68/arcane_island/commit/e8472443b68ef5458609b97cba6bfd23528ef55b))
+* mini-boss habillés, monstres variés, points faibles, entrée des boss et disparitions par famille ([28a86f5](https://github.com/Gaspard68/arcane_island/commit/28a86f5ac1a91e103fe3e58e3bba2a564595856d))
+* nouveaux modèles 3D pour la ferme, les animaux de la mer et les véhicules ([ce07528](https://github.com/Gaspard68/arcane_island/commit/ce075289b6031a40fc29a852d337cc02395a28ad))
+* nouveaux modèles 3D pour les maisons, les arbres, les coraux et les objets du décor ([5c4230d](https://github.com/Gaspard68/arcane_island/commit/5c4230d9f7ac0ec5296c02a5fdac5e8adcd70396))
+* nouveaux modèles vus d'abord par les rois, bilan de la semaine et test automatique des modèles ([11d6fb1](https://github.com/Gaspard68/arcane_island/commit/11d6fb1b6ce7c548c7981103c0a33619d8dec008))
+* personnages, boss, gelées, nuages, arbres et jouets vivants refaits en 3D ([885149a](https://github.com/Gaspard68/arcane_island/commit/885149ad38136c0394d90ce8cbb597b3cd385ba6))
+* serpents, vers, reptiles et animaux à quatre pattes refaits en 3D ([56194a7](https://github.com/Gaspard68/arcane_island/commit/56194a7917cc373a9d7cb65a78913e5c8a8ca050))
+
+### Corrections
+
+* dragons, joueurs et habitants d'origine remis, et bouton « Retour » des fenêtres réparé ([948554f](https://github.com/Gaspard68/arcane_island/commit/948554f0a95da9e47a32607da373c9610607543e))
+* les revolvers tirent des balles, habitants bien posés au sol, coffre plus joli ouvert ([dd4c6d3](https://github.com/Gaspard68/arcane_island/commit/dd4c6d3ee5794e884813bb76e75eea1abd8217b1))
+
+### Technique
+
+* ouverture des fenêtres en une minute au lieu de 10 à 45, et arrêt automatique d'un test bloqué ([dd02600](https://github.com/Gaspard68/arcane_island/commit/dd02600c91ddacfaffb61661009c1fa26e0ed340))
+
 ## [2.267.1](https://github.com/Gaspard68/arcane_island/compare/v2.267.0...v2.267.1) (2026-12-25)
 
 ### Corrections
