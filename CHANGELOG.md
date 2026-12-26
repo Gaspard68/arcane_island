@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.280.1](https://github.com/Gaspard68/arcane_island/compare/v2.280.0...v2.280.1) (2026-12-26)
+
+### Corrections
+
+* la base de données du site accepte les dessins de t-shirt, et chercher un pseudo inconnu ne plante plus ([#38](https://github.com/Gaspard68/arcane_island/issues/38)) ([a176074](https://github.com/Gaspard68/arcane_island/commit/a1760740c57fd83a2ba20f40972e9c1de656e379))
+
 ## [2.280.0](https://github.com/Gaspard68/arcane_island/compare/v2.279.0...v2.280.0) (2026-12-26)
 
 ### Nouveautés
