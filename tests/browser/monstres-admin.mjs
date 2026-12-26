@@ -61,6 +61,7 @@ async function ouvrir(options) {
 }
 const page = await ouvrir({viewport: {width: 640, height: 360}});
 const erreurs = [];
+await page.evaluate(() => { die = () => { S.hp = maxHp(); }; }); /* une défaite (météo, monstre de nuit…) changerait d'île au milieu du test */
 page.on('pageerror', e => erreurs.push(e.message));
 page.on('console', m => { if (m.type() === 'warning' && /ax chose|module/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
 for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'plaines']) {
@@ -68,7 +69,7 @@ for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'pla
     const pause = ms => new Promise(ok => setTimeout(ok, ms)), joue = (s, f) => { for (let i = 0; i < s * 30; i++) { update(1 / 30); if (f) f(); } };
     const jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
     const o = {}, vie = () => { S.hp = maxHp(); player.dying = false; };
-    if (worldId !== w) buildWorld(w); player.pos.set(9, 0, 9); joue(1); await AX.poll(); await pause(300);
+    if (worldId !== w) buildWorld(w); player.pos.set(9, 0, 9); enemies.forEach(q => { q.dead = true; q.respawn = 1e9; q.g.visible = false; }); /* les monstres de l'île ne viennent pas gêner */ vie(); joue(1); await AX.poll(); await pause(300);
     const poser = async (fen, act, v) => { AX.open(fen, v); const b = document.createElement('button'); await ACTS[act](b); closePanel(); };
     /* un char « Très grand », comme sur la capture de PE */
     await poser('ax_mons', 'ax_mkmon', {name: 'Char', base: 'tank', size: '2.5', hp: '500', dmg: '10', speed: '1', gold: '0', l0: 'Pan !', f: {parler: ''}, when: 'toucher', color: '', color2: '', loot: ''});
@@ -81,8 +82,8 @@ for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'pla
     AX.v = {}; await ACTS.ax_del({dataset: {k: String(e.ax.id)}}); await jusqua(() => !trouve()); o.monstreEnleve = !trouve() && !e.g.parent;
     /* un monstre calme parle quand on le touche */
     await poser('ax_mons', 'ax_mkmon', {name: 'Doux', base: 'loup', size: '1', hp: '50', dmg: '0', speed: '1', gold: '0', calm: true, l0: 'Bonjour', f: {parler: '', suivre: ''}, when: 'toucher', color: '', color2: '', loot: ''});
-    const doux = () => enemies.find(q => q.ax && q.ax.data.name === 'Doux'); await jusqua(doux); const c = doux(); dit = 0; player.pos.copy(c.pos).setY(0); joue(0.2); await pause(150); o.calmeParle = dit > 0 && !c.aggro;
-    player.pos.x += 9; joue(5); o.calmeSuit = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 5; await ACTS.ax_del({dataset: {k: String(c.ax.id)}}); await jusqua(() => !doux());
+    const doux = () => enemies.find(q => q.ax && q.ax.data.name === 'Doux'); await jusqua(doux); const c = doux(); dit = 0; player.pos.copy(c.pos).setY(0); vie(); joue(0.2); await pause(150); o.calmeParle = dit > 0 && !c.aggro;
+    { const k = Math.hypot(c.pos.x, c.pos.z) || 1; player.pos.set(c.pos.x - c.pos.x / k * 9, 0, c.pos.z - c.pos.z / k * 9); } /* vers le milieu de l'île, jamais dans la mer */ joue(5); o.calmeSuit = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 5; await ACTS.ax_del({dataset: {k: String(c.ax.id)}}); await jusqua(() => !doux());
     /* un personnage */
     player.pos.set(9, 0, 9); await poser('ax_npcs', 'ax_mkpnj', {name: 'Bob', size: '1', skin: '16111003', shirt: '3837439', pants: '2235956', hair: '', hat: '', l0: 'Salut', f: {parler: ''}, when: 'parler'});
     const bob = () => interactables.find(q => q.label === 'Parler à Bob'); await jusqua(bob); dit = 0; if (bob()) bob().action(); o.pnjParle = dit > 0;
