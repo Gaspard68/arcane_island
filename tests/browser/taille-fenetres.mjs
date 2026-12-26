@@ -1,5 +1,5 @@
 /*
- * Choisir la taille des fenêtres : le bouton ⤢, tirer un bord ou le coin, deux fenêtres côte à côte, et la couleur de la bande.
+ * Déplacer les fenêtres et choisir leur taille : la bande à tirer, le bouton ⤢, tirer un bord ou le coin, deux fenêtres côte à côte, et la couleur de la bande.
  * Lancer : node tests/browser/taille-fenetres.mjs   (CHROME=/chemin/vers/chrome si besoin ; CAPTURES=dossier pour garder des images)
  */
 import http from 'node:http';
@@ -87,6 +87,23 @@ async function ordinateur() {
   await page.click('[data-fin232]'); verifie(!await boite(page, 'cote232') && (await boite(page, 'panel')).w === s.w, 'fermer celle d’à côté rend la taille d’avant', await boite(page, 'panel'));
   await page.context().close();
 }
+async function deplacer() {
+  const page = await jeu({viewport: {width: 1440, height: 900}, deviceScaleFactor: process.env.CAPTURES ? 2 : 1});
+  await ouvre(page, 'account'); const n = await boite(page, 'panel'), bande = b => [b.x + 200, b.y + 25];
+  await tire(page, ...bande(n), -250, 100); let r = await boite(page, 'panel'); verifie(r && pres(r.x, n.x - 250) && pres(r.y, n.y + 100) && r.w === n.w && r.h === n.h, 'déplacer une fenêtre', [n, r]); await image(page, 'deplacee');
+  await tire(page, r.d + 3, 500, 80, 0); let s = await boite(page, 'panel'); verifie(pres(s.x, r.x) && pres(s.d, r.d + 80), 'déplacée puis agrandie à droite : la gauche ne bouge pas', [r, s]);
+  await tire(page, s.x - 3, 500, -40, 0); r = await boite(page, 'panel'); verifie(pres(r.d, s.d) && pres(r.x, s.x - 40), 'agrandie à gauche : la droite ne bouge pas', [s, r]);
+  await tire(page, ...bande(r), 1200, 800); s = await boite(page, 'panel'); verifie(s.d <= 1441 && s.b <= 900, 'jamais hors de l’écran', s);
+  await page.evaluate(() => closePanel()); await ouvre(page, 'bag'); r = await boite(page, 'panel'); verifie(pres(r.d, s.d), 'la place est gardée', [s, r]);
+  await page.setViewportSize({width: 1150, height: 700}); await page.waitForTimeout(150); r = await boite(page, 'panel'); verifie(r.x >= 0 && r.d <= 1151 && r.b <= 700, 'écran plus petit : toujours visible', r); await page.setViewportSize({width: 1440, height: 900});
+  await page.click('#tai248'); await page.click('[data-place]'); r = await boite(page, 'panel'); verifie(pres(r.x + r.w / 2, 720), 'remettre à sa place', r); await page.click('#tai248'); await taille(page, 'normale'); await page.click('#tai248');
+  /* deux fenêtres : l'active passe devant, un clic sur l'autre l'active sans rien bouger */
+  await page.click('#cot232'); await ouvre(page, 'quests'); let g = await boite(page, 'cote232'); const d = await boite(page, 'panel');
+  await tire(page, ...bande(g), 300, 60); let g2 = await boite(page, 'cote232'); verifie(pres(g2.x, g.x + 300) && pres(g2.y, g.y + 60) && await page.evaluate(() => panelOpen) === 'quests', 'déplacer la fenêtre d’à côté', [g, g2]);
+  const dessus = (x, y) => page.evaluate(([a, b]) => { const e = document.elementFromPoint(a, b).closest('#panel,#cote232'); return e && e.id; }, [x, y]); verifie(await dessus(d.x + 60, d.y + 300) === 'panel', 'la fenêtre active passe devant'); await image(page, 'deux-deplacees');
+  await page.mouse.click(g2.x + 100, g2.y + 25); await page.waitForTimeout(100); const a = await boite(page, 'panel'), c = await boite(page, 'cote232'); verifie(await page.evaluate(() => panelOpen) === 'bag' && pres(a.x, g2.x) && pres(a.y, g2.y) && pres(c.x, d.x), 'un clic sur la bande active la fenêtre sans la bouger', [g2, d, a, c]);
+  await page.evaluate(() => closePanel()); verifie(await boite(page, 'cote232'), 'fermer l’active laisse l’autre visible'); await page.context().close();
+}
 async function telephone() {
   const page = await jeu({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: process.env.CAPTURES ? 2 : 1});
   await ouvre(page, 'account'); const n = await boite(page, 'panel'); verifie(!await boite(page, 'tai248'), 'téléphone : pas de bouton en plus dans la bande');
@@ -95,8 +112,8 @@ async function telephone() {
   await page.evaluate(() => CMDS['/taillefenetre']('normale')); r = await boite(page, 'panel'); verifie(r.w === n.w && r.h === n.h, 'téléphone : normale', [n, r]);
   await page.context().close();
 }
-await Promise.all([ordinateur(), telephone()].map(p => p.catch(e => verifie(false, 'test arrêté', e.message))));
+await Promise.all([ordinateur(), deplacer(), telephone()].map(p => p.catch(e => verifie(false, 'test arrêté', e.message))));
 await browser.close();
 server.close();
 if (rate.length) { console.error(`${rate.length} problème(s) de taille de fenêtre`); process.exit(1); }
-console.log('Les tailles des fenêtres marchent.');
+console.log('Déplacer et changer la taille des fenêtres : tout marche.');
