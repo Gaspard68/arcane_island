@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.272.0](https://github.com/Gaspard68/arcane_island/compare/v2.271.2...v2.272.0) (2026-12-26)
+
+### Nouveautés
+
+* 50 nouveautés : jeux, aventures, animaux, maison, amis et comptes ([#22](https://github.com/Gaspard68/arcane_island/issues/22)) ([ca89784](https://github.com/Gaspard68/arcane_island/commit/ca89784c68547b12b174470b7bfc0026c20681e4))
+
 ## [2.271.2](https://github.com/Gaspard68/arcane_island/compare/v2.271.1...v2.271.2) (2026-12-26)
 
 ### Corrections
