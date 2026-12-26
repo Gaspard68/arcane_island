@@ -213,7 +213,8 @@
       kinds().forEach(mastCheck); save();
       const c = C(), L = kinds(), done = L.filter(k => c.mast[k]);
       let h = `<div class="item"><b>Étoiles de maîtrise : ${done.length} / ${L.length}</b>${bar(done.length / L.length * 100, '#ffc933')}<small>Bats ${MAST_N} monstres d’une même sorte pour gagner une étoile : +10 % de dégâts contre cette sorte pour toujours, et ${fmt(MAST_RW())} $.</small></div>`;
-      if (done.length) h += `<div class="item"><b>⭐ Maîtrisés</b><div class="row" style="gap:6px;flex-wrap:wrap">${done.map(k => `<span class="btn alt" style="padding:3px 8px;cursor:default">⭐ ${esc(ENEMIES[k].name)}</span>`).join('')}</div></div>`;
+      if (done.length && !window.maitrise249) h += `<div class="item"><b>⭐ Maîtrisés</b><div class="row" style="gap:6px;flex-wrap:wrap">${done.map(k => `<span class="btn alt" style="padding:3px 8px;cursor:default">⭐ ${esc(ENEMIES[k].name)}</span>`).join('')}</div></div>`;
+      if (window.maitrise249) return h + maitrise249(L, k => !!c.mast[k], huntN, MAST_N);
       const run = L.filter(k => !c.mast[k]).map(k => [k, huntN(k)]).sort((a, b) => b[1] - a[1]).slice(0, 40);
       h += '<div class="item"><b>En cours</b>';
       run.forEach(([k, n]) => { h += `<div style="margin:4px 0"><small>${esc(ENEMIES[k].name)} : ${fmt(n)} / ${MAST_N}</small>${bar(n / MAST_N * 100, '#7b6cff')}</div>`; });

@@ -153,10 +153,11 @@
     const voy = document.getElementById('voy'), fade = document.getElementById('fade');
     let on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
     if (!on && tipShown && performance.now() - tipAt < 3500) on = true; /* un voyage court : l’astuce reste 3 secondes et demie pour avoir le temps de la lire */
+    if (on && tipShown && window.placeLibre) placeLibre(tipEl);
     if (on === tipShown) return;
     tipShown = on;
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'tip92'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
-    if (on) { tipAt = performance.now(); tipEl.innerHTML = '💡 ' + nextTip(); tipEl.style.display = 'block'; }
+    if (on) { tipAt = performance.now(); tipEl.innerHTML = '💡 ' + nextTip(); tipEl.style.display = 'block'; if (window.placeLibre) placeLibre(tipEl); }
     else tipEl.style.display = 'none';
   }
   setInterval(tipTick, 200);

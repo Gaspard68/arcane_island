@@ -51,7 +51,7 @@
       h += item('💎 Tes gemmes', Object.entries(GEM).map(([g, x]) => `${x.ico} ${x.name} : ${+G2[g] || 0}`).join(' · '));
       Object.entries(KIND).forEach(([kind, K]) => {
         h += `<b>${K.ico} Fabriquer un${kind === 'bague' ? 'e' : ''} ${K.name.toLowerCase()} : ${K.gems} gemme(s) + ${Object.entries(K.ore).map(([o, n]) => `${n} ${oreName(o)} (${fmt(S.ores[o] || 0)})`).join(' + ')} + ${fmt(K.gold)} $</b><div class="bgrid">`
-          + Object.entries(GEM).map(([g, x]) => `<div class="item"><b>${x.ico} ${jName(key(kind, g))}</b><small>+${pct(kind, g)} % ${x.d}</small>${canMake(kind, g) ? btn('b029_make', 'Fabriquer', ` data-k="${key(kind, g)}"`, 'green') : '<small style="color:#ff9a8b">Il te manque quelque chose</small>'}</div>`).join('') + '</div>';
+          + Object.entries(GEM).map(([g, x]) => `<div class="item"><b>${x.ico} ${jName(key(kind, g))}</b><small>+${pct(kind, g)} % ${x.d}</small>${window.essayer249 ? `<button class="btn alt" data-act="essai249" data-t="bijou" data-k="${key(kind, g)}">👀 Essayer</button>` : ''}${canMake(kind, g) ? btn('b029_make', 'Fabriquer', ` data-k="${key(kind, g)}"`, 'green') : '<small style="color:#ff9a8b">Il te manque quelque chose</small>'}</div>`).join('') + '</div>';
       });
       const inv = Object.entries(J.inv).filter(([k, n]) => n > 0 && parse(k));
       h += '<b>Ta boîte à bijoux</b><div class="bgrid">' + (inv.map(([k, n]) => `<div class="item"><b>${jIco(k)} ${jName(k)} × ${n}</b><small>${jFx(k)}</small>${btn('b029_wear', 'Porter', ` data-k="${k}"`, 'green')}</div>`).join('') || '<small>Ta boîte est vide.</small>') + '</div>';

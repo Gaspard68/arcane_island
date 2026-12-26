@@ -94,7 +94,8 @@
       h += '<div class="bgrid">' + Object.entries(F2).map(([id, R2]) => {
         const w = WEAPONS[id], own = S.weapons.includes(id), ok = f2Ok(R2);
         const cost = Object.entries(R2.ore).map(([k, n]) => `${n} ${oreName(k)} (${fmt(S.ores[k] || 0)})`).concat([`${R2.bois} bois`, `${fmt(R2.gold)} $`]).join(' · ');
-        return `<div class="item"><b>${esc(w.name)}</b><small>Dégâts ${w.dmg}${own ? ' · <span style="color:#7ee0a1">tu l’as</span>' : ''}<br>${cost}</small>${ok ? btn('metiers_forger', 'Forger', ` data-k="${id}"`, 'green') : '<small style="color:#ff9a8b">Il te manque des matériaux</small>'}</div>`;
+        const mat = Object.entries(R2.ore).map(([k, n]) => [`#${new THREE.Color(ORES[k] ? ORES[k].color : 0x9aa0ad).getHexString()}`, oreName(k), S.ores[k] || 0, n, 'pierre']).concat([['#a0713f', 'bois', S.res.bois || 0, R2.bois, 'bois']]);
+        return `<div class="item forge249"><div class="arme249">${wThumb(id, wIconSvg(id))}</div><b>${esc(w.name)}</b><div class="mats249">${mat.map(m => window.materiau249 ? materiau249(...m) : '').join('')}</div><small>Dégâts ${w.dmg}${own ? ' · <span style="color:#7ee0a1">tu l’as</span>' : ''}<br>${cost}</small>${ok ? btn('metiers_forger', 'Forger', ` data-k="${id}"`, 'green') : '<small style="color:#ff9a8b">Il te manque des matériaux</small>'}</div>`;
       }).join('') + '</div>';
       return h;
     }

@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=76c9eb78d9"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=24c63158f5"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -213,7 +213,7 @@ body:not(.touch):not(.duo137) #toast{left:12px;top:var(--toast-top,372px);transf
 @keyframes lvlPop{0%{transform:scale(.2)}100%{transform:scale(1)}}
 @keyframes lvlSub{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes lvlRays{from{transform:translate(-50%,-50%) rotate(0) scale(.4)}20%{transform:translate(-50%,-50%) rotate(25deg) scale(1)}to{transform:translate(-50%,-50%) rotate(110deg) scale(1.1)}}
-.lbl{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;text-align:center;font-weight:700;font-size:12px;white-space:nowrap;color:#fff;text-shadow:0 1px 0 #1d2340,0 -1px 0 #1d2340,1px 0 0 #1d2340,-1px 0 0 #1d2340}
+.lbl{transition:opacity .2s;position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;text-align:center;font-weight:700;font-size:12px;white-space:nowrap;color:#fff;text-shadow:0 1px 0 #1d2340,0 -1px 0 #1d2340,1px 0 0 #1d2340,-1px 0 0 #1d2340}
 .lbl .hp{width:56px;height:7px;margin:2px auto 0;border:1.5px solid var(--ink);border-radius:4px;background:#5b1d25;overflow:hidden}
 .lbl .hp i{display:block;height:100%;background:var(--hp)}
 .lbl.tame{color:#ffe27a}
@@ -8314,25 +8314,116 @@ function decoFamily2(T, rand, avoid) {
     addParticles(rand, 90, 0xff9ac0, 0.25, 'rise');
   }
 }
+/* Liste 10 n° 1 : chaque île principale a sa vraie place (forme du sol, marchands, portails et grand décor à elle) */
+const HUB_PLANS = {
+  origine: {f: 'rond', p: 'arc', m: [[-9, 5], [9, 5], [-5, 10], [5, 10]], d: 'puits', at: [-12, -2]},
+  cosmos: {f: 'hexa', p: 'ligne', m: [[-10, 0], [10, 0], [-9, 6], [9, 6]], d: 'fusee', at: [11, -5.5]},
+  abyssal: {f: 'coquille', p: 'arc', m: [[-7, 9], [7, 9], [-11, 3], [11, 3]], d: 'perle', at: [-12, -3]},
+  sable: {f: 'carre', p: 'ligne', m: [[-10, 9.5], [10, 9.5], [-10, 0], [10, 0]], d: 'oasis', at: [-10.5, -5]},
+  celeste: {f: 'nuage', p: 'vee', m: [[-8, 2], [8, 2], [-8, 8.5], [8, 8.5]], d: 'arcenciel', at: [0, -5]},
+  sucre: {f: 'fleur', p: 'arc', m: [[-10, 4], [10, 4], [-6, 10], [6, 10]], d: 'gateau', at: [12, -2.5]},
+  jungle: {f: 'feuille', p: 'vee', m: [[-7, 5], [7, 5], [-4.5, 11], [4.5, 11]], d: 'totem', at: [-9, -3.5]},
+  glace: {f: 'flocon', p: 'ligne', m: [[-10, 5], [10, 5], [-5, 10], [5, 10]], d: 'igloo', at: [11.5, -3.5]},
+  ombre: {f: 'croix', p: 'ligne', m: [[-11, 2], [11, 2], [-11, -2.5], [11, -2.5]], d: 'manoir', at: [-9.5, 9]},
+  pirate: {f: 'navire', p: 'arc', m: [[-6, 4], [6, 4], [-5.5, 10], [5.5, 10]], d: 'mat', at: [-6.5, -2.5]},
+  fee: {f: 'fleur', p: 'vee', m: [[-10.5, 4.5], [10.5, 4.5], [-7, 10], [7, 10]], d: 'champignons', at: [-11, -2]},
+  dino: {f: 'patte', p: 'arc', m: [[-10, 6], [10, 6], [-5, 11], [5, 11]], d: 'squelette', at: [11.5, -1]},
+  meca: {f: 'engrenage', p: 'ligne', m: [[-9, 7], [9, 7], [-11, 1.5], [11, 1.5]], d: 'horloge', at: [-11, -4]},
+  info: {f: 'puce', p: 'arc', m: [[-10, 9.5], [10, 9.5], [-10, 4], [10, 4]], d: 'serveurs', at: [-6, -3]},
+  arcane: {f: 'etoile', p: 'arc', m: [[-7, 8], [7, 8], [-4.5, 11.5], [4.5, 11.5]], d: 'cristal', at: [0, -5]},
+  enfer: {f: 'penta', p: 'vee', m: [[-9, 3], [9, 3], [-6, 9], [6, 9]], d: 'demon', at: [0, -5]},
+  olympe: {f: 'temple', p: 'ligne', m: [[-7, 6], [7, 6], [-7, 11], [7, 11]], d: 'colonnes', at: [0, -5]},
+  nippon: {f: 'temple', p: 'ligne', m: [[-7.5, 1], [7.5, 1], [-7.5, 8], [7.5, 8]], d: 'torii', at: [0, -5]},
+  micro: {f: 'feuille', p: 'arc', m: [[-7, 3], [7, 3], [-6, 9], [6, 9]], d: 'geantes', at: [-10, -2]},
+  western: {f: 'rue', p: 'ligne', m: [[-7.5, 0], [7.5, 0], [-7.5, 9], [7.5, 9]], d: 'saloon', at: [-11, 4.5]},
+  jouets: {f: 'puzzle', p: 'arc', m: [[-10, 8], [10, 8], [-10, 2], [10, 2]], d: 'cubes', at: [11.5, -3]}
+};
+/* le contour de la place : liste de points [x, z] (rayon de 14 au plus, comme l'ancienne place) */
+function hubContour(f) {
+  const polar = (n, r) => Array.from({length: n}, (_, i) => { const a = i / n * Math.PI * 2, d = r(a, i); return [Math.sin(a) * d, Math.cos(a) * d]; });
+  const box = (w, a, b) => [[-w, a], [w, a], [w, b], [-w, b]];
+  switch (f) {
+    case 'hexa': return polar(6, () => 14);
+    case 'penta': return polar(5, () => 14).map(([x, z]) => [x, -z]);
+    case 'coquille': return polar(72, a => 11.6 + 2.2 * Math.abs(Math.cos(a * 6.5)));
+    case 'carre': return box(12, -12.5, 12);
+    case 'nuage': return polar(80, a => 11.2 + 2.6 * Math.abs(Math.sin(a * 3)));
+    case 'fleur': return polar(80, a => 11 + 3 * Math.abs(Math.cos(a * 4)));
+    case 'feuille': return polar(48, a => 14 - 4.5 * Math.pow(Math.abs(Math.sin(a)), 3));
+    case 'flocon': return polar(24, (a, i) => i % 4 === 0 ? 14.2 : i % 2 ? 10.6 : 12.4);
+    case 'croix': return [[-5, -14], [5, -14], [5, -5], [13.5, -5], [13.5, 5], [5, 5], [5, 14], [-5, 14], [-5, 5], [-13.5, 5], [-13.5, -5], [-5, -5]];
+    case 'navire': return [[0, -14.3], [5, -11], [8, -6], [8.6, 0], [8.2, 8], [6.6, 13.4], [-6.6, 13.4], [-8.2, 8], [-8.6, 0], [-8, -6], [-5, -11]];
+    case 'patte': return polar(60, a => { const d = Math.abs(((a + Math.PI) % (Math.PI * 2)) - Math.PI); return d > 1.9 ? 10.5 + 3.7 * Math.abs(Math.cos((a - Math.PI) * 2.4)) : 12.5; });
+    case 'engrenage': return polar(64, (a, i) => i % 4 < 2 ? 14 : 12);
+    case 'puce': return [].concat(...[0, 1, 2, 3].map(q => { const o = []; for (let i = 0; i < 6; i++) { const u = -11 + i * 4; o.push([u, 11.4], [u, 13], [u + 2, 13], [u + 2, 11.4]); } const c = Math.cos(q * Math.PI / 2), s = Math.sin(q * Math.PI / 2); return o.map(([x, z]) => [x * c + z * s, -x * s + z * c]); }));
+    case 'etoile': return polar(16, (a, i) => i % 2 ? 9.8 : 14.3);
+    case 'temple': return box(9.5, -14, 13.5);
+    case 'rue': return box(8.8, -14, 14.2);
+    case 'puzzle': { const o = []; const cote = (x0, z0, dx, dz, s) => { for (let i = 0; i <= 20; i++) { const u = i / 20, b = Math.abs(u - 0.5) < 0.16 ? Math.sqrt(Math.max(0, 0.0256 - (u - 0.5) ** 2)) * 16 * s : 0; o.push([x0 + dx * u - dz / 22 * b, z0 + dz * u + dx / 22 * b]); } }; cote(-11, 11, 22, 0, 1); cote(11, 11, 0, -22, 1); cote(11, -11, -22, 0, -1); cote(-11, -11, 0, 22, -1); return o; }
+    default: return polar(40, () => 14);
+  }
+}
+function hubSol(f, haut, k, col, extra) {
+  const pts = hubContour(f).map(([x, z]) => new THREE.Vector2(x * k, -z * k)), sh = new THREE.Shape(pts), geo = new THREE.ExtrudeGeometry(sh, {depth: haut, bevelEnabled: false});
+  geo.rotateX(-Math.PI / 2); const m = mesh(geo, col, extra); m.castShadow = false; return m;
+}
+/* l'étal d'un marchand, derrière lui : toit rayé aux couleurs de l'île, objets selon son métier */
+function hubEtal(x, z, HS, i) {
+  const a = Math.atan2(-x, -z), g = new THREE.Group(); g.position.set(x - Math.sin(a) * 1.5, 0, z - Math.cos(a) * 1.5); g.rotation.y = a;
+  const bois = 0x7a5534; [-1.3, 1.3].forEach(k => { const p = CYL(0.07, 0.09, 2.6, bois, 6); p.position.set(k, 1.3, -0.35); g.add(p); });
+  for (let s = 0; s < 5; s++) { const t = B(0.56, 0.08, 1.5, s % 2 ? 0xffffff : HS.inner); t.position.set(-1.12 + s * 0.56, 2.62, 0.1); t.rotation.x = 0.28; g.add(t); }
+  const c = B(2.4, 0.75, 0.5, bois); c.position.set(0, 0.38, -0.3); g.add(c);
+  if (i === 0) { const e = B(0.5, 0.3, 0.28, 0x4b4f5c); e.position.set(-0.6, 0.9, -0.3); const l = B(0.08, 0.7, 0.04, 0xdfe6ff); l.position.set(0.5, 1.1, -0.3); l.rotation.z = 0.3; g.add(e, l); }
+  else if (i === 1) { [0x7b6cff, 0x5ff0ff, 0xff7ad9].forEach((q, k) => { const b = SPH(0.15, q, {basic: true}); b.position.set(-0.6 + k * 0.6, 0.92, -0.3); g.add(b); }); }
+  else if (i === 2) { const b = B(0.9, 0.6, 0.06, 0xf2e2c0); b.position.set(0, 1.1, -0.35); b.rotation.x = -0.2; g.add(b); }
+  else { [-0.5, 0.45].forEach(k => { const b = CYL(0.28, 0.28, 0.4, 0xe0b84a, 10); b.rotation.z = Math.PI / 2; b.position.set(k, 0.95, -0.3); g.add(b); }); }
+  worldGroup.add(g); colliders.push({x: g.position.x, z: g.position.z, r: 1});
+}
+/* le grand décor de l'île ; renvoie les obstacles [x, z, r] (vus depuis le décor) */
+const HUB_DECOR = {
+  puits(g, add) { add(CYL(1.5, 1.6, 1, 0x9aa0ad, 14), 0, 0.5, 0); add(CYL(1.2, 1.2, 0.1, 0x4fb6d8, 14), 0, 0.98, 0); [-1.2, 1.2].forEach(k => add(CYL(0.1, 0.1, 2.6, 0x7a5534, 6), k, 1.9, 0)); add(mesh(new THREE.ConeGeometry(2, 1.2, 4), 0xc4553d), 0, 3.6, 0).rotation.y = Math.PI / 4; add(CYL(0.12, 0.12, 2.4, 0x5b4636, 6), 0, 2.7, 0).rotation.z = Math.PI / 2; return [[0, 0, 1.8]]; },
+  fusee(g, add) { add(CYL(2.4, 2.6, 0.3, 0x5b6282, 8), 0, 0.15, 0); add(CYL(0.9, 1.1, 4.6, 0xf2f4ff, 14), 0, 3.2, 0); add(mesh(new THREE.ConeGeometry(0.9, 1.8, 14), 0xff5a5a), 0, 6.4, 0); [0, 1, 2].forEach(k => { const a = k * 2.094, f = B(0.14, 1.7, 1.1, 0xff5a5a); add(f, Math.sin(a) * 1.35, 1.4, Math.cos(a) * 1.35); f.rotation.y = a; }); add(SPH(0.42, 0x5ff0ff, {basic: true}), 0, 4.2, 0.72); return [[0, 0, 2]]; },
+  perle(g, add) { [0, 1].forEach(k => { const s = mesh(new THREE.SphereGeometry(2.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), k ? 0xff9ac0 : 0xffc9d9, {side: THREE.DoubleSide}); s.scale.y = 0.5; add(s, 0, k ? 0.9 : 1.1, k ? -0.9 : 0); s.rotation.x = k ? -0.9 : Math.PI; }); add(SPH(0.75, 0xfff6fa), 0, 1.25, 0.2); const l = glowSprite(0xbff6ff, 4); add(l, 0, 1.4, 0.2); return [[0, 0, 2.1]]; },
+  oasis(g, add) { add(CYL(2.4, 2.6, 0.3, 0xe8cf9a, 18), 0, 0.15, 0); add(CYL(2.1, 2.1, 0.1, 0x2fb8d0, 18), 0, 0.3, 0); [[-1.9, -1.4, 0.18], [1.7, -1.7, -0.15]].forEach(([x, z, r]) => { const t = CYL(0.16, 0.26, 4, 0x9a6b3c, 7); add(t, x, 2, z).rotation.z = r; for (let k = 0; k < 6; k++) { const p = new THREE.Group(), f = B(0.4, 0.07, 1.9, 0x3fa34a); f.position.z = 0.9; p.add(f); add(p, x - Math.sin(r) * 2, 4, z); p.rotation.set(0.45, k * 1.047, 0, 'YXZ'); } }); return [[0, 0, 2.4]]; },
+  arcenciel(g, add) { [0xff5a5a, 0xff9a3d, 0xffe27a, 0x7ee081, 0x5fb7ff, 0xb48cff].forEach((c, k) => { add(mesh(new THREE.TorusGeometry(5 - k * 0.28, 0.15, 6, 40, Math.PI), c), 0, 0, 0); }); [-1, 1].forEach(s => { for (let k = 0; k < 4; k++) add(SPH(0.9 + (k % 2) * 0.3, 0xffffff), s * (4.3 + (k - 1.5) * 0.55), 0.35, (k % 2) * 0.7 - 0.3); }); return [[-4.3, 0, 1.4], [4.3, 0, 1.4]]; },
+  gateau(g, add) { [[2.3, 1.2, 0xffd6e8], [1.7, 1.1, 0xfff2c9], [1.1, 1, 0xc9e8ff]].reduce((y, [r, h, c]) => { add(CYL(r, r, h, c, 20), 0, y + h / 2, 0); add(CYL(r + 0.1, r + 0.1, 0.18, 0xffffff, 20), 0, y + h, 0); for (let k = 0; k < 8; k++) add(SPH(0.16, [0xff4d5e, 0x7ee0a1, 0xa99bff][k % 3]), Math.sin(k * 0.785) * r, y + h + 0.16, Math.cos(k * 0.785) * r); return y + h; }, 0); add(CYL(0.09, 0.09, 0.8, 0xff6b8a, 8), 0, 3.8, 0); add(SPH(0.15, 0xffc933, {basic: true}), 0, 4.3, 0); return [[0, 0, 2.4]]; },
+  totem(g, add) { [0xc4553d, 0xe0a83a, 0x3f9a6a, 0x4a7fc4].forEach((c, k) => { add(CYL(0.85, 0.9, 1.3, c, 8), 0, 0.65 + k * 1.3, 0); [-0.32, 0.32].forEach(e => { add(SPH(0.2, 0xffffff), e, 0.85 + k * 1.3, 0.78); add(SPH(0.1, 0x1d2340), e, 0.85 + k * 1.3, 0.95); }); add(B(0.8, 0.16, 0.2, 0x3a1f12), 0, 0.4 + k * 1.3, 0.82); }); [-1, 1].forEach(s => { add(B(1.9, 0.6, 0.18, 0xe0a83a), s * 1.5, 4.4, 0).rotation.z = s * 0.35; }); return [[0, 0, 1.2]]; },
+  igloo(g, add) { add(mesh(new THREE.SphereGeometry(2.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xf2faff), 0, 0, 0); const e = CYL(0.95, 0.95, 1.4, 0xdff0fa, 12); add(e, -1.9, 0.2, 0.9).rotation.set(Math.PI / 2, 0, 1.1); [[0, 2.4, 1], [1.3, 1.9, 0.7], [-1.2, 1.8, 0.6]].forEach(([x, y, s]) => add(mesh(new THREE.OctahedronGeometry(0.6 * s), 0x9fe8ff), x, y + 0.3, -0.5).scale.y = 2.2); return [[0, 0, 2.4]]; },
+  manoir(g, add) { add(B(3, 3, 2.4, 0x3a3048), 0, 1.5, 0); add(mesh(new THREE.ConeGeometry(2.4, 2.2, 4), 0x241c30), 0, 4.1, 0).rotation.y = Math.PI / 4; add(CYL(0.6, 0.65, 4.6, 0x463a58, 8), 1.6, 2.3, 0.6); add(mesh(new THREE.ConeGeometry(0.85, 1.6, 8), 0x241c30), 1.6, 5.4, 0.6); [[-0.8, 1.9], [0.3, 1.9]].forEach(([x, y]) => add(B(0.5, 0.7, 0.1, 0xffc95a, {basic: true}), x, y, 1.21)); add(B(0.7, 1.3, 0.1, 0x1a1220), -0.3, 0.65, 1.22); return [[0, 0, 2.1]]; },
+  mat(g, add) { add(CYL(0.24, 0.34, 9, 0x7a5534, 8), 0, 4.5, 0); [[6, 4.4, 2.4], [3.4, 5, 2]].forEach(([y, w, h]) => { add(CYL(0.09, 0.09, w + 0.5, 0x5b4636, 6), 0, y + h / 2, 0.2).rotation.z = Math.PI / 2; const v = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 6, 4), M(0xf6efe0, {side: THREE.DoubleSide})), a = v.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, 0.6 * (1 - (a.getX(i) / w * 2) ** 2)); v.geometry.computeVertexNormals(); add(v, 0, y, 0.25); }); add(CYL(0.8, 0.6, 0.7, 0x8b5a2b, 10), 0, 8.1, 0); const f = B(1.5, 0.9, 0.05, 0x1d1d28); add(f, 0.8, 9.2, 0); animated.push(t => { f.rotation.y = Math.sin(t * 2.4) * 0.25; }); return [[0, 0, 0.7]]; },
+  champignons(g, add) { [[0, 0, 1.5, 0xff6b8a], [1.9, 1.1, 0.9, 0xb48cff], [-1.5, 1.5, 0.7, 0xffc933]].forEach(([x, z, s, c]) => { add(CYL(0.4 * s, 0.55 * s, 2.2 * s, 0xfff2e0, 9), x, 1.1 * s, z); add(mesh(new THREE.SphereGeometry(1.4 * s, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), c), x, 2 * s, z); for (let k = 0; k < 6; k++) add(SPH(0.17 * s, 0xffffff), x + Math.sin(k * 1.047) * 0.95 * s, 2.95 * s, z + Math.cos(k * 1.047) * 0.95 * s); }); return [[0, 0, 1], [1.9, 1.1, 0.6], [-1.5, 1.5, 0.5]]; },
+  squelette(g, add) { const os = 0xf2e8d0; for (let k = 0; k < 6; k++) { const s = 1.7 - Math.abs(k - 2.5) * 0.28; add(mesh(new THREE.TorusGeometry(s, 0.13, 5, 16, Math.PI), os), 0, 0.1, -2.4 + k * 0.85); } const c = B(0.25, 0.25, 6.4, os); add(c, 0, 1.75, 0); add(B(1.3, 0.8, 1.7, os), 0, 1.8, 3.6); add(B(1.1, 0.25, 1.4, os), 0, 1.1, 3.7).rotation.x = 0.25; [-0.4, 0.4].forEach(e => add(SPH(0.2, 0x2a2018), e, 2, 4.3)); return [[0, -1.5, 1.4], [0, 0.8, 1.4], [0, 3.6, 1]]; },
+  horloge(g, add) { add(B(2.2, 5.4, 2.2, 0x8a6a4a), 0, 2.7, 0); add(mesh(new THREE.ConeGeometry(1.9, 1.7, 4), 0xb0783a), 0, 6.25, 0).rotation.y = Math.PI / 4; const c = CYL(0.85, 0.85, 0.12, 0xfff6e0, 24); add(c, 0, 4.3, 1.13).rotation.x = Math.PI / 2; const ai = [[0.6, 1], [0.42, 12]].map(([l]) => { const h = new THREE.Group(), b = B(0.08, l, 0.05, 0x1d2340); b.position.y = l / 2; h.add(b); add(h, 0, 4.3, 1.23); return h; }); const r = [[-1.2, 1.6, 0.8], [0.2, 1.1, 0.6]].map(([x, y, s]) => { const o = mesh(new THREE.TorusGeometry(s, 0.16, 5, 12), 0xd9a441); add(o, x + 0.3, y, 1.25); return o; }); animated.push(t => { ai[0].rotation.z = -t * 0.5; ai[1].rotation.z = -t * 0.042; r[0].rotation.z = t; r[1].rotation.z = -t * 1.33; }); return [[0, 0, 1.6]]; },
+  serveurs(g, add) { [-1.5, 0, 1.5].forEach((x, i) => { add(B(1.2, 3 + i * 0.5, 1, 0x232a3c), x, 1.5 + i * 0.25, 0); for (let k = 0; k < 6; k++) add(B(0.9, 0.09, 0.05, [0x5ff0ff, 0x7ee081, 0xff7ad9][(k + i) % 3], {basic: true}), x, 0.5 + k * 0.42, 0.53); }); return [[-1.5, 0, 0.8], [0, 0, 0.8], [1.5, 0, 0.8]]; },
+  cristal(g, add) { add(CYL(1.3, 1.6, 0.6, 0x3a2f6a, 8), 0, 0.3, 0); const c = mesh(new THREE.OctahedronGeometry(1), 0xb48cff, {basic: true}); c.scale.y = 1.8; add(c, 0, 3, 0); add(glowSprite(0xb48cff, 6), 0, 3, 0); const L = [0, 1, 2, 3, 4].map(k => add(B(0.6, 0.14, 0.45, [0xc4553d, 0x3f9a6a, 0x4a7fc4, 0xe0a83a, 0xd94a9a][k]), 0, 2, 0)); animated.push(t => { c.rotation.y = t * 0.6; c.position.y = 3 + Math.sin(t) * 0.2; L.forEach((o, k) => { const a = t * 0.5 + k * 1.257; o.position.set(Math.cos(a) * 1.9, 2.4 + Math.sin(t * 1.3 + k) * 0.35, Math.sin(a) * 1.9); o.rotation.y = -a; }); }); return [[0, 0, 1.6]]; },
+  demon(g, add) { const n = 0x2a1818; [-1, 1].forEach(s => { add(CYL(0.6, 0.9, 4.2, n, 6), s * 3, 2.1, 0); add(mesh(new THREE.ConeGeometry(0.4, 1.9, 6), 0xd9c9a8), s * 3.3, 5.2, 0).rotation.z = -s * 0.4; }); add(B(6.6, 0.8, 1, n), 0, 4, 0); add(mesh(new THREE.OctahedronGeometry(0.75), 0xff4d2a, {basic: true}), 0, 4.9, 0); add(glowSprite(0xff4d2a, 5), 0, 4.9, 0); const F = [-3, 3].map(x => add(glowSprite(0xff8a3d, 2.4), x, 4.5, 0.6)); animated.push(t => F.forEach((f, k) => f.scale.setScalar(2.2 + Math.sin(t * 9 + k * 2) * 0.35))); return [[-3, 0, 1], [3, 0, 1]]; },
+  colonnes(g, add) { [-3.6, -1.9, 1.9, 3.6].forEach(x => { add(CYL(0.36, 0.42, 4, 0xfaf6ea, 12), x, 2.2, 0); add(B(1, 0.25, 1, 0xf2ead2), x, 0.13, 0); add(B(1, 0.25, 1, 0xf2ead2), x, 4.3, 0); }); add(B(8.6, 0.55, 1.3, 0xfaf6ea), 0, 4.7, 0); const s = new THREE.Shape([new THREE.Vector2(-4.4, 0), new THREE.Vector2(4.4, 0), new THREE.Vector2(0, 1.6)]); add(mesh(new THREE.ExtrudeGeometry(s, {depth: 1, bevelEnabled: false}), 0xf2ead2), 0, 4.98, -0.5); add(SPH(0.42, 0xffc933), 0, 5.55, 0.4); return [[-3.6, 0, 0.6], [-1.9, 0, 0.6], [1.9, 0, 0.6], [3.6, 0, 0.6]]; },
+  torii(g, add) { const r = 0xd8412f; [-2.8, 2.8].forEach(x => { add(CYL(0.25, 0.31, 4.6, r, 10), x, 2.3, 0); add(CYL(0.4, 0.44, 0.4, 0x2a2024, 10), x, 0.2, 0); }); add(B(6.4, 0.3, 0.36, r), 0, 3.7, 0); add(B(7.8, 0.42, 0.6, r), 0, 4.75, 0); add(B(8.2, 0.18, 0.8, 0x2a2024), 0, 5.05, 0); const L = [-1.7, 1.7].map(x => add(SPH(0.32, 0xffb35a, {basic: true}), x, 3.1, 0)); animated.push(t => L.forEach((o, k) => { o.position.x = (k ? 1.7 : -1.7) + Math.sin(t * 1.5 + k) * 0.07; })); return [[-2.8, 0, 0.5], [2.8, 0, 0.5]]; },
+  geantes(g, add) { [[0, 0, 5.4, 0xff9ac0], [1.7, 1.4, 3.8, 0xffe27a], [-1.3, 1.6, 3, 0xffffff]].forEach(([x, z, h, c], n) => { add(CYL(0.13, 0.19, h, 0x4aa83f, 7), x, h / 2, z); const f = new THREE.Group(); for (let k = 0; k < 8; k++) { const p = SPH(0.55, c); p.scale.set(0.62, 0.22, 1.2); p.position.set(Math.sin(k * 0.785) * 0.85, 0, Math.cos(k * 0.785) * 0.85); p.rotation.y = k * 0.785; f.add(p); } f.add(SPH(0.45, 0xe0a020)); add(f, x, h, z).rotation.x = 0.7; animated.push(t => { f.rotation.z = Math.sin(t + n) * 0.1; }); }); return [[0, 0, 0.5], [1.7, 1.4, 0.4], [-1.3, 1.6, 0.4]]; },
+  saloon(g, add) { add(B(3.6, 3.4, 2.6, 0xb0713c), 0, 1.7, 0); add(B(4.2, 1.5, 0.3, 0x8b5a2b), 0, 4, 1.25); add(B(3, 0.7, 0.1, 0xffe2a8), 0, 4.1, 1.45); add(B(4.2, 0.14, 1.4, 0x7a4a24), 0, 2.6, 1.9); [-1.8, 1.8].forEach(x => add(CYL(0.09, 0.09, 2.6, 0x5b3a1e, 6), x, 1.3, 2.4)); [-0.35, 0.35].forEach(x => add(B(0.62, 1.1, 0.08, 0xe0a05a), x, 0.95, 1.34)); [-1.3, 1.3].forEach(x => add(B(0.6, 0.8, 0.08, 0xffe9a8, {basic: true}), x, 1.6, 1.33)); return [[0, 0, 2.3]]; },
+  cubes(g, add) { [[-1.1, 0.8, 0, 1.6, 0xff5a5a], [0.8, 0.8, 0.2, 1.6, 0x4a9aff], [-0.1, 2.4, 0.1, 1.6, 0xffc933], [0.1, 3.75, 0, 1.1, 0x7ee081]].forEach(([x, y, z, s, c], k) => { const b = add(B(s, s, s, c), x, y, z); b.rotation.y = k * 0.25; const f = B(s * 0.6, s * 0.6, 0.04, 0xffffff); f.position.z = s / 2 + 0.02; b.add(f); }); add(SPH(0.7, 0xff7ad9), 1.6, 0.7, 1.9); add(SPH(0.72, 0xffffff), 1.6, 0.7, 1.9).scale.y = 0.25; return [[0, 0, 1.9], [1.6, 1.9, 0.8]]; }
+};
 function buildHub(rand, T) {
-
-  const space = W.uni === 'cosmos', sea = W.uni === 'abyssal', HS = HUB_STYLE[W.uni];
-  const plaza = CYL(14, 14.3, 0.2, HS.plaza, 32); plaza.position.y = 0.02; plaza.castShadow = false; worldGroup.add(plaza);
-  const inner = CYL(4, 4, 0.25, HS.inner, 24, HS.glow ? {basic: true} : undefined); inner.position.y = 0.05; inner.castShadow = false; worldGroup.add(inner);
+  const space = W.uni === 'cosmos', HS = HUB_STYLE[W.uni], P = HUB_PLANS[W.uni] || HUB_PLANS.origine;
+  worldGroup.add(hubSol(P.f, 0.12, 1, HS.plaza)); const bord = hubSol(P.f, 0.05, 1.045, HS.inner); worldGroup.add(bord);
+  const inner = hubSol(P.f, 0.055, 0.27, HS.inner, HS.glow ? {basic: true} : undefined); inner.position.y = 0.12; worldGroup.add(inner);
   // portails vers les mondes de cet univers
-  const ids = UNIVERSES[W.uni].portals, n = ids.length;
+  const ids = UNIVERSES[W.uni].portals, n = ids.length, rang = n > 5 ? 'arc' : P.p;
   ids.forEach((wid, i) => {
-    const a = Math.PI + (i - (n - 1) / 2) * (n > 8 ? 0.42 : 0.48), d = n > 8 ? 14 : 12; // 10 portails sur l'Île Arcane
-    const x = Math.sin(a) * d, z = Math.cos(a) * d;
+    const a = Math.PI + (i - (n - 1) / 2) * (n > 8 ? 0.42 : 0.48), d = n > 8 ? 14 : 12, k = i - (n - 1) / 2; // 10 portails sur l'Île Arcane
+    const x = rang === 'arc' ? Math.sin(a) * d : k * 5, z = rang === 'arc' ? Math.cos(a) * d : rang === 'vee' ? -13 + Math.abs(k) * 2 : -12;
     const w = WORLDS[wid], col = THEMES[w.theme].ground, lock = S.level < w.req;
     makePortal(x, z, col, w.name, lock ? __tt`Niveau ${w.req} requis` : __tt`Nv ${w.lvl[0]}–${w.lvl[1]}`, wid, lock);
   });
   // PNJ
-  const npcC = space ? [0xdfe6ff, 0x5b6282, 0x2e3561] : [0xf5c99b, 0x8b5a3c, 0x2e3561];
-  makeNPC(-9, 5, {skin: npcC[0], shirt: 0x5b4636, pants: npcC[2], hair: 0x2a1a10, arms: npcC[0]}, HS.names[0], () => openPanel('shop'), __t('Parler au forgeron'));
-  makeNPC(9, 5, {skin: npcC[0], shirt: 0x7b6cff, pants: 0x3b2a66, hat: 0x3b2a66}, HS.names[1], () => openPanel('enchant'), __t('Enchanter une arme'));
-  makeNPC(-5, 10, {skin: npcC[0], shirt: 0x3f9a45, pants: 0x2a4a2a, hair: 0xd9d2c0}, HS.names[2], () => openPanel('quests'), __t('Voir les quêtes spéciales'));
-  makeNPC(5, 10, {skin: npcC[0], shirt: 0xffb347, pants: 0x5b4636, hair: 0x8b5a3c}, HS.names[3], () => openPanel('stable'), __t('Ouvrir l’écurie'));
+  const npcC = space ? [0xdfe6ff, 0x5b6282, 0x2e3561] : [0xf5c99b, 0x8b5a3c, 0x2e3561], [A, E, Q, H] = P.m;
+  makeNPC(A[0], A[1], {skin: npcC[0], shirt: 0x5b4636, pants: npcC[2], hair: 0x2a1a10, arms: npcC[0]}, HS.names[0], () => openPanel('shop'), __t('Parler au forgeron'));
+  makeNPC(E[0], E[1], {skin: npcC[0], shirt: 0x7b6cff, pants: 0x3b2a66, hat: 0x3b2a66}, HS.names[1], () => openPanel('enchant'), __t('Enchanter une arme'));
+  makeNPC(Q[0], Q[1], {skin: npcC[0], shirt: 0x3f9a45, pants: 0x2a4a2a, hair: 0xd9d2c0}, HS.names[2], () => openPanel('quests'), __t('Voir les quêtes spéciales'));
+  makeNPC(H[0], H[1], {skin: npcC[0], shirt: 0xffb347, pants: 0x5b4636, hair: 0x8b5a3c}, HS.names[3], () => openPanel('stable'), __t('Ouvrir l’écurie'));
+  P.m.forEach(([x, z], i) => hubEtal(x, z, HS, i));
+  const g = new THREE.Group(), [dx, dz] = P.at, tourne = dx ? Math.atan2(-dx, -dz + 4) : 0; g.position.set(dx, 0, dz); g.rotation.y = tourne; worldGroup.add(g);
+  HUB_DECOR[P.d](g, (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; }).forEach(([x, z, r]) => colliders.push({x: dx + x * Math.cos(tourne) + z * Math.sin(tourne), z: dz - x * Math.sin(tourne) + z * Math.cos(tourne), r}));
   makeDock(HS.dock, npcC[0]);
 }
 function makeDock(kind, skin) {
@@ -9314,6 +9405,8 @@ function buildHouse() {
 }
 /* petit village de la Base : chaumières, chemin, puits, marché, PNJ (services + villageois) */
 /* maisons du village visitables : chaque propriétaire a un intérieur lié à son métier */
+/* « Maison du Tailleur », « Maison de la Druidesse », « Maison d’Usopp » (en anglais, le nom reste entier) */
+const maisonDe = n => { const fr = !window.__LANG; return fr && /^le /i.test(n) ? __tt`Maison du ${n.slice(3)}` : fr && /^Forgeron /.test(n) ? __tt`Maison du ${n}` : fr && /^[AEIOUYÉÈÊ]/.test(n) ? __tt`Maison d’${n}` : __tt`Maison de ${n}`; };
 const VILLAGE_HOUSES = [
   {a: -0.5, key: 'forge', owner: __t('Forgeron du hameau'), wall: 0xf2e6c8, floor: 0x6b5a4a},
   {a: 0.15, key: 'peche', owner: __t('Gaston le pêcheur'), wall: 0xe8d2b0, floor: 0x9b7653},
@@ -9322,9 +9415,9 @@ const VILLAGE_HOUSES = [
   {a: 3.0, key: 'couture', owner: __t('le Tailleur'), wall: 0xefe0c0, floor: 0xa0773f},
   {a: 3.65, key: 'ecurie', owner: __t('le Palefrenier'), wall: 0xe6d5b8, floor: 0x8b6a3e}
 ];
-VILLAGE_HOUSES.forEach(hs => { WORLDS['maison_' + hs.key] = {name: __tt`Maison de ${hs.owner}`, uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
+VILLAGE_HOUSES.forEach(hs => { WORLDS['maison_' + hs.key] = {name: maisonDe(hs.owner), uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
 const houseDoor = hs => { const r = (hs.r || 21) - 2.8; return {x: Math.cos(hs.a) * r, z: Math.sin(hs.a) * r}; };
-function enterHouse(hs) { travel('maison_' + hs.key, 'center', __tt`Maison de ${hs.owner}`, () => { player.pos.set(0, 0, 4.2); player.rot = Math.PI; }, 'door'); }
+function enterHouse(hs) { travel('maison_' + hs.key, 'center', maisonDe(hs.owner), () => { player.pos.set(0, 0, 4.2); player.rot = Math.PI; }, 'door'); }
 function leaveHouse() {
   const hs = VILLAGE_HOUSES.find(h => 'maison_' + h.key === worldId), d = hs ? houseDoor(hs) : {x: 0, z: 8};
   travel('base', 'portal', __t('Base'), () => { player.pos.set(d.x * 0.93, 0, d.z * 0.93); player.rot = Math.atan2(-d.x, -d.z); }, 'door');
@@ -9369,7 +9462,7 @@ const OUTER_HOUSES = [
   {a: 2.3, key: 'usopp', owner: __t('Usopp'), wall: 0xe8d2b0, floor: 0x8b6a3e, roof: 0xe0a04a, npc: {skin: 0xb07a4a, shirt: 0xe8c86a, pants: 0x8b6a3e, hair: 0x1d1d28}, lines: [__t('J’ai 8 000 disciples ! Enfin… presque.'), __t('Mon Kabuto vise toujours juste. Il t’attend dans mon atelier.'), __t('Si un monstre approche, je… je te couvre de loin !')]},
   {a: 2.95, key: 'fermier', owner: __t('le Fermier Paul'), wall: 0xe6d5b8, floor: 0x8b6a3e, roof: 0xb5651d, npc: {skin: 0xd9a066, shirt: 0xd1405a, pants: 0x2f5fa8, hat: 0xe8c86a}, lines: [__t('La récolte est bonne cette année !'), __t('Il y a un panier de ma récolte chez moi : prends-le, il donne des forces !'), __t('Les sangliers mangent mes carottes… apprivoise-les !')]}
 ];
-OUTER_HOUSES.forEach(hs => { hs.r = 37; VILLAGE_HOUSES.push(hs); WORLDS['maison_' + hs.key] = {name: __tt`Maison de ${hs.owner}`, uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
+OUTER_HOUSES.forEach(hs => { hs.r = 37; VILLAGE_HOUSES.push(hs); WORLDS['maison_' + hs.key] = {name: maisonDe(hs.owner), uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
 Object.assign(HOUSE_LOOT, {
   /* 2.229 : moins de la moitié des maisons de la Base donnent une arme : l'Agent Martin, la Capitaine Flamme et le Fermier Paul donnent autre chose */
   police: {name: __t('la prime du village'), at: [3.5, -1.5], give() { S.gold = Math.round((S.gold + 250) * 100) / 100; refreshHud(true); return __t('la prime du village : 250 $'); }, model(g) { const tb = B(1.4, 0.8, 1, 0x5a4636); tb.position.y = 0.4; g.add(tb); const bx = B(0.5, 0.3, 0.35, 0xffc933); bx.position.set(0, 0.95, 0); g.add(bx); }},
@@ -9409,7 +9502,7 @@ function buildOuterHouses() {
   const path = new THREE.Mesh(new THREE.RingGeometry(31.2, 32.8, 80), M(0xc9a26a)); path.rotation.x = -Math.PI / 2; path.position.y = 0.03; worldGroup.add(path);
   OUTER_HOUSES.forEach(hs => {
     const x = Math.cos(hs.a) * hs.r, z = Math.sin(hs.a) * hs.r, g = makeCottage(x, z, hs.wall, hs.roof);
-    addLabel(g, 6.6, __tt`Maison de ${hs.owner}`, 'npc');
+    addLabel(g, 6.6, maisonDe(hs.owner), 'npc');
     const d = houseDoor(hs); interactables.push({pos: new THREE.Vector3(d.x, 0, d.z), r: 2.3, label: __tt`Entrer chez ${hs.owner}`, action: () => enterHouse(hs)});
     const nx = Math.cos(hs.a + 0.09) * (hs.r - 4.2), nz = Math.sin(hs.a + 0.09) * (hs.r - 4.2); let n = 0;
     makeNPC(nx, nz, hs.npc, hs.owner.replace(/^(l’|le |la )/, '').replace(/^./, c => c.toUpperCase()), () => { toast(`${hs.owner.replace(/^(l’|le |la )/, '')} : « ${hs.lines[n % hs.lines.length]} »`, '#fff7d6'); n++; }, __tt`Parler à ${hs.owner.replace(/^(l’|le |la )/, '')}`);
@@ -9462,7 +9555,7 @@ const RING3 = [
   {key: 'artiste', owner: __t('l’Artiste Pigment'), wall: 0xfff8f0, floor: 0xb08a5a, roof: 0xff6b8a, npc: {skin: 0xf5c99b, shirt: 0xf2ead2, pants: 0x3a3a52, hat: 0xc0392b}, lines: [__t('Chaque île est un tableau.'), __t('Prends mon pinceau géant !'), __t('Change ta photo de profil en cliquant dessus.')]},
   {key: 'armuriere', owner: __t('l’Armurière Bastion'), wall: 0xc9cfda, floor: 0x5a5a66, roof: 0x3a3a42, npc: {skin: 0xd9a066, shirt: 0x8d93a8, pants: 0x3a3a42, hair: 0x1d1d28}, lines: [__t('Une bonne lame, c’est la moitié du combat.'), __t('Cette épée noire t’ira bien.'), __t('Combine deux armes pareilles pour monter leur niveau.')]}
 ];
-RING3.forEach((hs, i) => { hs.a = Math.PI / 2 + 0.32 + i * (Math.PI * 2 - 0.64) / (RING3.length - 1); hs.r = 53; VILLAGE_HOUSES.push(hs); WORLDS['maison_' + hs.key] = {name: __tt`Maison de ${hs.owner}`, uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
+RING3.forEach((hs, i) => { hs.a = Math.PI / 2 + 0.32 + i * (Math.PI * 2 - 0.64) / (RING3.length - 1); hs.r = 53; VILLAGE_HOUSES.push(hs); WORLDS['maison_' + hs.key] = {name: maisonDe(hs.owner), uni: 'origine', theme: 'base', interior: hs.key, R: 6.6, req: 1}; });
 const giveP = n => { S.inv.potion = (S.inv.potion || 0) + n; renderHotbar(); };
 const tableAt = (g, c) => { const t = B(1.4, 0.8, 1, c || 0x8b5a2b); t.position.y = 0.4; g.add(t); };
 Object.assign(HOUSE_LOOT, {
@@ -9507,7 +9600,7 @@ function buildRing3Houses() {
   const path = new THREE.Mesh(new THREE.RingGeometry(47.6, 49.2, 96), M(0xc9a26a)); path.rotation.x = -Math.PI / 2; path.position.y = 0.03; worldGroup.add(path);
   RING3.forEach(hs => {
     const x = Math.cos(hs.a) * hs.r, z = Math.sin(hs.a) * hs.r, g = makeCottage(x, z, hs.wall, hs.roof);
-    addLabel(g, 6.6, __tt`Maison de ${hs.owner}`, 'npc');
+    addLabel(g, 6.6, maisonDe(hs.owner), 'npc');
     const d = houseDoor(hs); interactables.push({pos: new THREE.Vector3(d.x, 0, d.z), r: 2.3, label: __tt`Entrer chez ${hs.owner}`, action: () => enterHouse(hs)});
     const nx = Math.cos(hs.a + 0.07) * (hs.r - 4.4), nz = Math.sin(hs.a + 0.07) * (hs.r - 4.4), nm = hs.owner.replace(/^(l’|le |la )/, ''); let n = 0;
     makeNPC(nx, nz, hs.npc, nm.replace(/^./, c => c.toUpperCase()), () => { toast(`${nm} : « ${hs.lines[n % hs.lines.length]} »`, '#fff7d6'); n++; }, __tt`Parler à ${nm}`);
@@ -9611,7 +9704,7 @@ function buildVillage(rand) {
     const box = B(1.2, 0.3, 0.35, 0x8b5a2b); box.position.set(-1.35, 1.2, 2.0); g.add(box);
     for (let f = 0; f < 3; f++) { const fl = B(0.16, 0.16, 0.16, [0xff6b8a, 0xffe27a, 0xa99bff][(f + i) % 3]); fl.position.set(-1.7 + f * 0.35, 1.45, 2.0); g.add(fl); } nd(g, 'chalet', {mur: walls[i], toit: roofs[i]});
     g.lookAt(0, 0, 0); worldGroup.add(g); colliders.push({x, z, r: 2.7});
-    { const hs = VILLAGE_HOUSES[i], d = houseDoor(hs); addLabel(g, 6.6, __tt`Maison de ${hs.owner}`, 'npc'); interactables.push({pos: new THREE.Vector3(d.x, 0, d.z), r: 2.3, label: __tt`Entrer chez ${hs.owner}`, action: () => enterHouse(hs)}); }
+    { const hs = VILLAGE_HOUSES[i], d = houseDoor(hs); addLabel(g, 6.6, maisonDe(hs.owner), 'npc'); interactables.push({pos: new THREE.Vector3(d.x, 0, d.z), r: 2.3, label: __tt`Entrer chez ${hs.owner}`, action: () => enterHouse(hs)}); }
     // fumée de cheminée
     const puffs = [0, 1, 2].map(k => { const p = SPH(0.3, 0xe8e8ee, {transparent: true, opacity: 0.6}); worldGroup.add(p); return p; });
     const cw = new THREE.Vector3(...(g.userData.fumee || [1.1, 5.2, -0.6])); g.updateMatrixWorld(true); g.localToWorld(cw); /* sur le toit : la cheminée d'origine n'est plus dans la maison quand le nouveau modèle la remplace */
@@ -13528,7 +13621,7 @@ function renderPanel() {
       h += __tt`<b>Pièce</b><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(ARMOR_SLOTS).map(([k, n]) => `<button class="btn ${k === sl ? '' : 'alt'}" data-act="forgeslot" data-id="${k}" aria-pressed="${k === sl}" style="padding:4px 12px">${n}</button>`).join('')}</div>`;
       h += __tt`<b>Matériau</b> <small>(${Object.keys(FORGE_MATS).length} matériaux, du moins au plus protecteur)</small><div class="grid">${Object.entries(FORGE_MATS).sort((a1, b1) => armorRed({m: a1[0]}) - armorRed({m: b1[0]})).map(([k, m]) => { const ok = forgeCostOk(m); return `<button class="item" data-act="forgeamat" data-id="${k}" aria-pressed="${k === fm2}" style="text-align:left;cursor:pointer;${k === fm2 ? 'outline:4px solid #ffc933;outline-offset:1px;' : ''}${ok ? '' : 'opacity:.7'}"><b><span style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--ink);background:#${new THREE.Color(m.color).getHexString()}"></span> ${m.name[0].toUpperCase() + m.name.slice(1)} · −${fmtPct(armorRed({m: k}))}</b><small>${forgeCostTxt(m)}</small><small>${forgeHave(m)} · ${fmtG(S.gold)}/${fmt(m.gold)} $</small></button>`; }).join('')}</div>`;
       h += __tt`<div class="item" style="background:#fff7d6;border-width:3px"><b>${ARMOR_SLOTS[sl]} ${mt2.adj.m}</b><small>Protection : <b>−${fmtPct(red)}</b> de dégâts reçus (ou <b>−${fmtPct(armorRed({m: fm2, x: 1}))}</b> si parfaite ★) · coût : ${forgeCostTxt(mt2)}</small>
-        <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgeargo" ${ok2 ? '' : 'disabled'}>Forger (mini-jeu)</button></div>${ok2 ? '' : __t('<small style="color:#b3261e">Il te manque des matériaux.</small>')}</div>`;
+        <div class="row" style="gap:6px;flex-wrap:wrap"><input id="forgeName" maxlength="28" placeholder="Nom (facultatif)" value="${esc(FORGE.name || '')}" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px"><button class="btn green" data-act="forgeargo" ${ok2 ? '' : 'disabled'}>Forger (mini-jeu)</button><button class="btn alt" data-act="essai249" data-t="armure" data-k="${sl}:${fm2}">👀 Essayer</button></div>${ok2 ? '' : __t('<small style="color:#b3261e">Il te manque des matériaux.</small>')}</div>`;
       h += __tt`<b>Tes armures</b>` + armorListHtml();
       $('#panelBody').innerHTML = h; return;
     }
@@ -15665,10 +15758,11 @@ function update(dt) {
     if (tmpV.distanceToSquared(player.pos) > 1600) { lblV(L, false); L.skip = 3; continue; }
     tmpV.project(camera);
     if (tmpV.z > 1) { lblV(L, false); continue; }
-    lblV(L, true); L.skip = 0;
-    const tr = `translate(${(tmpV.x * w2 + w2).toFixed(1)}px,${(-tmpV.y * h2 + h2).toFixed(1)}px) translate(-50%,-100%)`;
+    lblV(L, true); L.skip = 0; L.prof = tmpV.z; L.sx = tmpV.x * w2 + w2; L.sy = -tmpV.y * h2 + h2; L.dy = L.dy ? L.dy + ((L.haut || 0) - L.dy) * 0.25 : (L.haut || 0) * 0.25; if (Math.abs(L.dy) < 0.3 && !L.haut) L.dy = 0;
+    const tr = `translate(${L.sx.toFixed(1)}px,${(L.sy - L.dy).toFixed(1)}px) translate(-50%,-100%)`;
     if (L.tr !== tr) { L.tr = tr; L.el.style.transform = tr; }
   }
+  if (frame % 8 === 0) ecarterNoms();
   for (let i = dmgs.length - 1; i >= 0; i--) {
     const d = dmgs[i]; d.t += dt; d.pos.y += dt * 1.6;
     tmpV.copy(d.pos).project(camera);
@@ -15679,6 +15773,18 @@ function update(dt) {
   if (frame % 3 === 0) { drawMini(); updateBossBar(); if (mapOpen) drawBigMap(); }
   refreshHud();
   saveT += dt; if (saveT > 5) { saveT = 0; persist(); }
+}
+/* les noms ne s'écrivent plus les uns sur les autres : le plus proche garde sa place, les autres montent un peu ; sans place, le nom lointain s'efface (jamais la vie d'un monstre) */
+function ecarterNoms() {
+  const L0 = labels.filter(l => l.vis && l.sx > -150 && l.sx < innerWidth + 150 && l.sy > -30 && l.sy < innerHeight + 90 && l.el.style.display !== 'none');
+  for (const l of L0) if (!l.w || l.txt !== l.el.textContent) { l.txt = l.el.textContent; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+  L0.sort((a, b) => a.prof - b.prof); const pris = [];
+  for (const l of L0) {
+    if (!l.w) continue; const x0 = l.sx - l.w / 2 + 3, x1 = l.sx + l.w / 2 - 3; let y = l.sy, ok = false;
+    for (let k = 0; k < 6 && !ok; k++) { const g = pris.find(p => x0 < p[1] && x1 > p[0] && y - l.h + 2 < p[3] && y - 2 > p[2]); if (!g) ok = true; else y = g[2]; }
+    const monstre = !!l.el.querySelector('.hp'); if (l.sy - y > 90) ok = false; l.haut = ok ? l.sy - y : 0; const o = ok || monstre ? '' : '0'; if (l.el.style.opacity !== o) l.el.style.opacity = o;
+    if (ok || monstre) pris.push([x0, x1, l.sy - l.haut - l.h, l.sy - l.haut]);
+  }
 }
 const sm = (t, a, b) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 let wristK = 0, bowDraw = 0;
@@ -19376,7 +19482,8 @@ function startGame(user, save) {
       kinds().forEach(mastCheck); save();
       const c = C(), L = kinds(), done = L.filter(k => c.mast[k]);
       let h = __tt`<div class="item"><b>Étoiles de maîtrise : ${done.length} / ${L.length}</b>${bar(done.length / L.length * 100, '#ffc933')}<small>Bats ${MAST_N} monstres d’une même sorte pour gagner une étoile : +10 % de dégâts contre cette sorte pour toujours, et ${fmt(MAST_RW())} $.</small></div>`;
-      if (done.length) h += __tt`<div class="item"><b>⭐ Maîtrisés</b><div class="row" style="gap:6px;flex-wrap:wrap">${done.map(k => `<span class="btn alt" style="padding:3px 8px;cursor:default">⭐ ${esc(ENEMIES[k].name)}</span>`).join('')}</div></div>`;
+      if (done.length && !window.maitrise249) h += __tt`<div class="item"><b>⭐ Maîtrisés</b><div class="row" style="gap:6px;flex-wrap:wrap">${done.map(k => `<span class="btn alt" style="padding:3px 8px;cursor:default">⭐ ${esc(ENEMIES[k].name)}</span>`).join('')}</div></div>`;
+      if (window.maitrise249) return h + maitrise249(L, k => !!c.mast[k], huntN, MAST_N);
       const run = L.filter(k => !c.mast[k]).map(k => [k, huntN(k)]).sort((a, b) => b[1] - a[1]).slice(0, 40);
       h += '<div class="item"><b>En cours</b>';
       run.forEach(([k, n]) => { h += `<div style="margin:4px 0"><small>${esc(ENEMIES[k].name)} : ${fmt(n)} / ${MAST_N}</small>${bar(n / MAST_N * 100, '#7b6cff')}</div>`; });
@@ -20300,6 +20407,7 @@ function startGame(user, save) {
     if (!ws.length) return bw;
     return ws[(strHash('c2clue' + u) + i) % ws.length];
   }
+  const sbKind = u => { const w = WORLDS[sbBossWorld(u)]; return w.enemies[strHash('c2k' + u) % w.enemies.length]; };
   const sbUnis = () => Object.keys(UNIVERSES).filter(u => sbBossWorld(u));
   const clues = u => { const c = C(); if (!Array.isArray(c.cl[u])) c.cl[u] = []; return c.cl[u]; };
   const sbRec = u => { const c = C(); if (!c.sb[u] || typeof c.sb[u] !== 'object') c.sb[u] = {n: 0, day: -1}; return c.sb[u]; };
@@ -20329,7 +20437,7 @@ function startGame(user, save) {
   }
   function sbSpawn(u) {
     if (SB.e && !SB.e.dead && enemies.includes(SB.e)) return;
-    const w = WORLDS[sbBossWorld(u)], kind = w.enemies[strHash('c2k' + u) % w.enemies.length];
+    const kind = sbKind(u);
     const r = rng(strHash('c2b' + u + DAY())), p = freeSpot(r, 12, Math.max(14, R - 8), [{x: 0, z: 0, r: 10}]);
     const e = bigBoss(kind, __t('🌟 Boss secret · ') + (ENEMIES[kind] ? ENEMIES[kind].name : kind), 15, 1.3, p.x, p.z, 2.1);
     if (!e) return; e.c2secret = u; SB.e = e; camShake = Math.max(camShake, 0.5); sfx('heavy', 0.3);
@@ -20352,7 +20460,7 @@ function startGame(user, save) {
       let where = '';
       if (cl.length >= 3) where = __t('Le boss t’attend dans : <b>') + esc(bw.name) + '</b>' + (r.day === DAY() ? __t(' (déjà vaincu aujourd’hui, reviens demain)') : '');
       else { const miss = [0, 1, 2].filter(i => !cl.includes(i)).map(i => WORLDS[sbClueWorld(u, i)].name); where = __t('Pierres à trouver dans : ') + esc([...new Set(miss)].join(', ')); }
-      h += '<div class="item"><b>' + (r.n ? '✅ ' : '❓ ') + esc(UNIVERSES[u].name) + ' · pierres ' + Math.min(3, cl.length) + ' / 3</b><small>' + where + __t(' · Victoires : ') + r.n + (r.n ? __t(' · titre « ') + esc(sbTitle(u)) + ' »' : '') + '</small></div>';
+      h += __t('<div class="item boss249') + (r.n ? '' : ' non') + '">' + K2.monPic(sbKind(u)) + '<b>' + (r.n ? '✅ ' : '❓ ') + esc(UNIVERSES[u].name) + '</b><span class="pi249">' + [0, 1, 2].map(i => '<i class="' + (cl.includes(i) ? 'ok' : '') + '"></i>').join('') + '</span><b>' + (r.n ? esc(ENEMIES[sbKind(u)].name) + ' · ' : '') + 'pierres ' + Math.min(3, cl.length) + ' / 3</b><small>' + where + __t(' · Victoires : ') + r.n + (r.n ? __t(' · titre « ') + esc(sbTitle(u)) + ' »' : '') + '</small></div>';
     }
     return h + titlesHtml();
   }};
@@ -24359,7 +24467,7 @@ function startGame(user, save) {
   });
   function jRecord(m) {
     const o = X(); if (o.j[m.p.k]) return;
-    o.j[m.p.k] = today(); const n = Object.keys(o.j).length;
+    o.j[m.p.k] = today(); const n = Object.keys(o.j).length; if (window.photoLieu249) photoLieu249(m.p.k);
     m.gl.material.color.set(0x9fb4c8); m.L.el.innerHTML = esc(m.p.n);
     sfx('magic'); sparks(V3(m.x, m.y + 2, m.z), 0xffe27a, 16, 0.3);
     toast(__tt`📖 Nouveau lieu dans ton journal : ${m.p.n} (${n}/${jList().length})`, '#ffe27a');
@@ -24382,7 +24490,7 @@ function startGame(user, save) {
       Object.keys(groups).forEach(u => {
         const list = groups[u], f = list.filter(p => o.j[p.k]).length;
         h += `<b style="display:block;margin-top:10px">${esc(u)} (${f}/${list.length})</b><div class="bgrid">`;
-        list.forEach(p => { const w = WORLDS[p.w], ok = o.j[p.k]; h += `<div class="item"><b>${ok ? '✅ ' + esc(p.n) : '❓ ???'}</b><small>${w ? esc(w.name) : ''}</small></div>`; });
+        list.forEach(p => { const w = WORLDS[p.w], ok = o.j[p.k]; h += `<div class="item">${window.imgLieu249 ? imgLieu249(p.k, p.w, ok) : ''}<b>${ok ? '✅ ' + esc(p.n) : '❓ ???'}</b><small>${w ? esc(w.name) : ''}</small></div>`; });
         h += '</div>';
       });
       return h;
@@ -27931,7 +28039,8 @@ function startGame(user, save) {
       h += '<div class="bgrid">' + Object.entries(F2).map(([id, R2]) => {
         const w = WEAPONS[id], own = S.weapons.includes(id), ok = f2Ok(R2);
         const cost = Object.entries(R2.ore).map(([k, n]) => `${n} ${oreName(k)} (${fmt(S.ores[k] || 0)})`).concat([`${R2.bois} bois`, `${fmt(R2.gold)} $`]).join(' · ');
-        return __tt`<div class="item"><b>${esc(w.name)}</b><small>Dégâts ${w.dmg}${own ? __t(' · <span style="color:#7ee0a1">tu l’as</span>') : ''}<br>${cost}</small>${ok ? btn('metiers_forger', __t('Forger'), ` data-k="${id}"`, 'green') : __t('<small style="color:#ff9a8b">Il te manque des matériaux</small>')}</div>`;
+        const mat = Object.entries(R2.ore).map(([k, n]) => [`#${new THREE.Color(ORES[k] ? ORES[k].color : 0x9aa0ad).getHexString()}`, oreName(k), S.ores[k] || 0, n, 'pierre']).concat([['#a0713f', 'bois', S.res.bois || 0, R2.bois, 'bois']]);
+        return __tt`<div class="item forge249"><div class="arme249">${wThumb(id, wIconSvg(id))}</div><b>${esc(w.name)}</b><div class="mats249">${mat.map(m => window.materiau249 ? materiau249(...m) : '').join('')}</div><small>Dégâts ${w.dmg}${own ? __t(' · <span style="color:#7ee0a1">tu l’as</span>') : ''}<br>${cost}</small>${ok ? btn('metiers_forger', __t('Forger'), ` data-k="${id}"`, 'green') : __t('<small style="color:#ff9a8b">Il te manque des matériaux</small>')}</div>`;
       }).join('') + '</div>';
       return h;
     }
@@ -34939,7 +35048,7 @@ function startGame(user, save) {
       h += item(__t('💎 Tes gemmes'), Object.entries(GEM).map(([g, x]) => `${x.ico} ${x.name} : ${+G2[g] || 0}`).join(' · '));
       Object.entries(KIND).forEach(([kind, K]) => {
         h += __tt`<b>${K.ico} Fabriquer un${kind === 'bague' ? 'e' : ''} ${K.name.toLowerCase()} : ${K.gems} gemme(s) + ${Object.entries(K.ore).map(([o, n]) => `${n} ${oreName(o)} (${fmt(S.ores[o] || 0)})`).join(' + ')} + ${fmt(K.gold)} $</b><div class="bgrid">`
-          + Object.entries(GEM).map(([g, x]) => `<div class="item"><b>${x.ico} ${jName(key(kind, g))}</b><small>+${pct(kind, g)} % ${x.d}</small>${canMake(kind, g) ? btn('b029_make', __t('Fabriquer'), ` data-k="${key(kind, g)}"`, 'green') : __t('<small style="color:#ff9a8b">Il te manque quelque chose</small>')}</div>`).join('') + '</div>';
+          + Object.entries(GEM).map(([g, x]) => `<div class="item"><b>${x.ico} ${jName(key(kind, g))}</b><small>+${pct(kind, g)} % ${x.d}</small>${window.essayer249 ? `<button class="btn alt" data-act="essai249" data-t="bijou" data-k="${key(kind, g)}">👀 Essayer</button>` : ''}${canMake(kind, g) ? btn('b029_make', __t('Fabriquer'), ` data-k="${key(kind, g)}"`, 'green') : __t('<small style="color:#ff9a8b">Il te manque quelque chose</small>')}</div>`).join('') + '</div>';
       });
       const inv = Object.entries(J.inv).filter(([k, n]) => n > 0 && parse(k));
       h += __t('<b>Ta boîte à bijoux</b><div class="bgrid">') + (inv.map(([k, n]) => `<div class="item"><b>${jIco(k)} ${jName(k)} × ${n}</b><small>${jFx(k)}</small>${btn('b029_wear', __t('Porter'), ` data-k="${k}"`, 'green')}</div>`).join('') || __t('<small>Ta boîte est vide.</small>')) + '</div>';
@@ -40787,7 +40896,7 @@ function startGame(user, save) {
       Object.entries(PAGES).forEach(([p, [title, how]]) => {
         const row = L.filter(r => r.page === p), m = row.filter(r => c.got[r.k] > 0).length;
         h += `<div class="item" style="background:#fffaf0;border-color:#c9a26a"><b>${title} · ${m} / ${row.length}${c.rw[p] ? ' ✓' : ''}</b><small>${how}</small><div class="row" style="gap:6px;flex-wrap:wrap">`;
-        row.forEach(r => { const k = c.got[r.k] || 0; h += `<div style="width:140px;border:2px ${k ? 'solid #c9a26a' : 'dashed #b8b4cc'};border-radius:10px;padding:5px;background:#fff;text-align:center"><span style="font-size:24px;${k ? '' : 'filter:grayscale(1);opacity:.35'}">${r.ico}</span><br><b style="font-size:12px">${k ? esc(r.name) : '???'}</b><br><small style="font-size:12px">${k ? __tt`${esc(r.need)} · cuisiné ${k} fois` : __t('Recette à découvrir')}</small></div>`; });
+        row.forEach(r => { const k = c.got[r.k] || 0; h += `<div style="width:140px;border:2px ${k ? 'solid #c9a26a' : 'dashed #b8b4cc'};border-radius:10px;padding:5px;background:#fff;text-align:center">${window.dessinPlat ? dessinPlat(r.k, !k) : `<span style="font-size:24px">${r.ico}</span>`}<br><b style="font-size:12px">${k ? esc(r.name) : '???'}</b><br><small style="font-size:12px">${k ? __tt`${esc(r.need)} · cuisiné ${k} fois` : __t('Recette à découvrir')}</small></div>`; });
         h += '</div></div>';
       });
       return h;
@@ -44798,7 +44907,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
       h += RECIPES.map(R => {
         const ok = canCook(R), made = (S.b108 && S.b108[R.k]) || 0;
         const ings = Object.entries(R.need).map(([i, n]) => { const hv = have(i); return `<span style="color:${hv >= n ? '#1f8a4c' : '#c22a3a'}">${n} × ${esc(ingName(i))} (${fmt(hv)})</span>`; }).join(' · ');
-        return `<div class="item" style="gap:3px"><b>${R.ico} ${esc(R.name)}${made ? __tt` <small style="opacity:.6">· cuisiné ${fmt(made)} fois</small>` : ''}</b><small>${esc(R.txt)}</small><small>${ings}</small><div><button class="btn ${ok ? 'green' : 'alt'}" data-act="b108_cook" data-k="${R.k}"${ok ? '' : ' disabled'}>🍳 Cuisiner</button></div></div>`;
+        return `<div class="item plat249" style="gap:3px">${window.dessinPlat ? dessinPlat(R.k) : ''}<b>${window.dessinPlat ? '' : R.ico} ${esc(R.name)}${made ? __tt` <small style="opacity:.6">· cuisiné ${fmt(made)} fois</small>` : ''}</b><small>${esc(R.txt)}</small><small>${ings}</small><div><button class="btn ${ok ? 'green' : 'alt'}" data-act="b108_cook" data-k="${R.k}"${ok ? '' : ' disabled'}>🍳 Cuisiner</button></div></div>`;
       }).join('');
       return h + __t('<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="cmd" data-cmd="/jardin">🥕 Potager</button><button class="btn alt" data-act="cmd" data-cmd="/poissons">🐟 Poissons</button><button class="btn alt" data-act="cmd" data-cmd="/livrecuisine">📖 Livre de cuisine</button></div>');
     }
@@ -46756,10 +46865,11 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const voy = document.getElementById('voy'), fade = document.getElementById('fade');
     let on = (voy && !voy.hidden) || (fade && fade.classList.contains('on'));
     if (!on && tipShown && performance.now() - tipAt < 3500) on = true; /* un voyage court : l’astuce reste 3 secondes et demie pour avoir le temps de la lire */
+    if (on && tipShown && window.placeLibre) placeLibre(tipEl);
     if (on === tipShown) return;
     tipShown = on;
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'tip92'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
-    if (on) { tipAt = performance.now(); tipEl.innerHTML = '💡 ' + nextTip(); tipEl.style.display = 'block'; }
+    if (on) { tipAt = performance.now(); tipEl.innerHTML = '💡 ' + nextTip(); tipEl.style.display = 'block'; if (window.placeLibre) placeLibre(tipEl); }
     else tipEl.style.display = 'none';
   }
   setInterval(tipTick, 200);
@@ -61041,6 +61151,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   ACTS.st220voir = () => { const m = findMount(S.selMount); if (m) voir('monture', m.type); }; ACTS.st220anc = () => { const m = findMount(S.selMount); if (m) { changer(m.type); renderPanel(); } };
   [['/modeles', 'collection', __t('🖼️ Galerie des modèles'), __t('Toutes les armes, montures et véhicules en 3D : tourne-les, zoome et regarde-les bouger.')], ['/meubles', 'collection', __t('🪑 Déplacer mes meubles'), __t('Dans ta maison : attrape un meuble, tourne-le et pose-le où tu veux, avec un bouton pour annuler.')], ['/vitrine', 'collection', __t('🏆 Vitrine à montures'), __t('Expose trois montures devant ta maison : elles bougent, et tes visiteurs voient leur nom.')]].forEach(([c, k, n, t]) => { ACT_INFO[c] = [k, n, t]; HELP_EXTRA.push(`<div class="item"><b>${n} (${c})</b><small>${t}</small></div>`); AIDE_EXTRA.push(`${n} (${c}) : ${t}`); });
   HELP_EXTRA.push(__t('<div class="item"><b>🔍 Voir une arme en 3D</b><small>Dans la boutique, la forge ou ton sac, touche l’image d’une arme : elle apparaît dans la main de ton personnage, avec son attaque.</small></div><div class="item"><b>🎨 Décorations gardées</b><small>Dans « Décorer ta maison », garde jusqu’à 5 décorations et change d’un clic.</small></div><div class="item"><b>⏱️ Retardateur photo</b><small>Dans le mode photo (touche Y), le bouton « Dans 5 secondes » laisse l’appareil posé : cours te placer devant avec tes amis.</small></div><div class="item"><b>🕰️ Ancien modèle d’une monture</b><small>Dans l’écurie, choisis entre l’ancien et le nouveau modèle de chaque monture.</small></div>'));
+  window.montrer220 = montrer;
   K.tests.fen220 = {voir, V3, M9, fais9, commencer, finir9, listes, VEHI, scVehicule, scArme, scMonture, get exp() { return EXP; }, changer, G};
 })();
 
@@ -63769,6 +63880,149 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   AIDE_EXTRA.push('⤢ ' + __t('/taillefenetre grande : la taille des fenêtres (petite, normale, grande ou plein)'));
   CMD_EXTRA.push([__t('Taille des fenêtres'), '/taillefenetre', false]);
   window.K2.tests.taille248 = () => ({D, libre, lire, place, largeurs, choisir});
+})();
+
+</script>
+<script id="mod-z249-ce-qui-gene">
+/* ===== Liste 10 (étape 1) : nom de l'île et astuces bien placés, tenue avant le départ, fenêtres en images (forge, boss secrets, journal, recettes, maîtrise), bijoux et armures à essayer ===== */
+(() => {
+  'use strict';
+  const K = window.K2, {item, btn, row} = K;
+  const st = document.createElement('style');
+  st.textContent = `.forge249{align-items:center;text-align:center}.arme249{height:84px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#f4f0ff,#c9c2f0);border-radius:10px;width:100%}.arme249 .wtbox{width:80px;height:80px;display:flex;align-items:center;justify-content:center}.arme249 img,.arme249 svg{width:78px;height:78px;object-fit:contain}
+.mats249{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.mats249 span{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;color:#1f7a4d;line-height:1.1}.mats249 span.non{color:#a8202f}.mats249 svg{width:38px;height:38px}.mats249 .non svg{filter:brightness(0);opacity:.28}
+.boss249{display:grid;grid-template-columns:86px 1fr;column-gap:10px;align-items:center}.boss249 .mp225{grid-row:1/5;width:86px;height:86px;background:radial-gradient(circle,#fff,#d9d2f4);border-radius:10px}.boss249.non .mp225{background:none;filter:brightness(0) opacity(.4)}
+.pi249{display:flex;gap:6px}.pi249 i{width:16px;height:20px;clip-path:polygon(50% 0,100% 30%,82% 100%,18% 100%,0 30%);background:#b8b4cc}.pi249 i.ok{background:#2f8fe0}
+.lieu249{width:100%;aspect-ratio:2/1.2;object-fit:cover;border-radius:8px;border:2px solid var(--ink,#1d2340);display:block}.lieu249.non{filter:grayscale(1) brightness(.6) blur(3px);opacity:.5}
+.plat249>svg,.dess249{width:92px;height:70px;display:block;margin:0 auto}.dess249.non{filter:brightness(0);opacity:.22}
+.mai249 .btn,.mai249 span.c{position:relative}.mai249 .jauge{display:block;width:100%;height:7px;border-radius:4px;background:#d9d6ea;overflow:hidden;border:1px solid var(--ink,#1d2340)}.mai249 .jauge i{display:block;height:100%;background:#7b6cff}
+#tenue249{position:fixed;left:50%;transform:translateX(-50%);z-index:29;max-width:min(430px,92vw);display:flex;align-items:center;gap:10px;padding:8px 12px;box-sizing:border-box;pointer-events:none}#tenue249 .btn{pointer-events:auto;white-space:nowrap}#tenue249 small{display:block}#tstack>#tenue249{position:static;transform:none;width:100%;max-width:none;pointer-events:auto}`;
+  document.head.append(st);
+
+  /* ================= n° 2, 3 et 6 : une place libre à l'écran, sans rien cacher ================= */
+  const cadres = sauf => {
+    const R0 = [], w = innerWidth, h = innerHeight;
+    document.querySelectorAll('#hud>*,#topr>*,#menuBtns>*,#mbtns>*,#tstack>*,#joyBase,.nxbar,#k2bar,#tenue249,#tip92,#tutoBox,#envWarn,#voyTop,#voyRoute,#voyIcons,#voySkip,#net196,#save207').forEach(e => {
+      if (e === sauf || e.id === 'mobile' || e.id === 'topr' || e.id === 'menuBtns' || e.id === 'mbtns' || e.id === 'tstack' || e.contains(sauf)) return;
+      const b = e.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || b.width > w * 0.85 && b.height > h * 0.6) return;
+      const c = getComputedStyle(e); if (c.visibility === 'hidden' || c.display === 'none' || c.opacity === '0') return; R0.push(b);
+    });
+    return R0;
+  };
+  /* pose el au milieu, en bas de préférence (haut : en haut) ; renvoie faux et le cache s'il n'y a de place nulle part */
+  window.placeLibre = (el, haut) => {
+    const R0 = cadres(el), w = innerWidth, h = innerHeight; el.style.visibility = ''; el.style.bottom = 'auto'; el.style.transform = 'none'; el.style.width = 'max-content';
+    for (const large of [560, 380, 270]) {
+      el.style.maxWidth = Math.min(large, w - 16) + 'px'; const lw = el.offsetWidth, lh = el.offsetHeight;
+      for (let i = 0; i <= (h - lh - 16) / 8; i++) {
+        const y = haut ? 8 + i * 8 : h - lh - 8 - i * 8; if (!haut && y < h * 0.3) break; if (haut && y > h * 0.5) break; /* jamais sur le personnage */
+        for (const x of [(w - lw) / 2, 8, w - lw - 8, w * 0.28 - lw / 2, w * 0.72 - lw / 2]) {
+          if (x < 6 || x + lw > w - 6) continue; if (y < h * 0.62 && y + lh > h * 0.36 && x < w * 0.6 && x + lw > w * 0.4) continue;
+          if (!R0.some(b => x < b.right + 4 && x + lw > b.left - 4 && y < b.bottom + 4 && y + lh > b.top - 4)) { el.style.left = x + 'px'; el.style.top = y + 'px'; return true; }
+        }
+      }
+    }
+    el.style.visibility = 'hidden'; return false;
+  };
+  /* le nom de l'île se range entre ta vie et les boutons ; sans place, il descend juste dessous */
+  let bT = 0, sig = '';
+  function rangerNom() {
+    const b = document.getElementById('banner'); if (!b || document.body.classList.contains('touch') || !b.offsetWidth) return;
+    const s0 = document.getElementById('stats').getBoundingClientRect(), L = [...document.querySelectorAll('#topr>*,#menuBtns>*')].filter(e => e.id !== 'menuBtns').map(e => e.getBoundingClientRect()).filter(r => r.width > 4);
+    const k = [innerWidth, innerHeight, b.textContent, s0.right, L.length].join(); if (k === sig) return; sig = k;
+    const w = b.offsetWidth, h = b.offsetHeight, g = Math.max(8, s0.right + 8), libre = (x, y) => x >= g && x + w <= innerWidth - 6 && !L.some(r => x < r.right + 6 && x + w > r.left - 6 && y < r.bottom + 6 && y + h > r.top - 6);
+    const mid = (innerWidth - w) / 2; for (let y = 12; y < innerHeight * 0.4; y += 6) for (const x of [mid, g, (g + innerWidth - w) / 2]) if (libre(x, y)) { b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.transform = 'none'; return; }
+    b.style.left = b.style.top = b.style.transform = '';
+  }
+  addEventListener('resize', () => { sig = ''; });
+  HOOK.tick.push(dt => { bT += dt; if (bT > 0.4) { bT = 0; rangerNom(); tenue(); } });
+
+  /* ================= n° 6 : la tenue proposée devant le portail (elle n'empêche jamais de partir) ================= */
+  const touch = () => document.body.classList.contains('touch'); let tEl = null; const refus = new Set();
+  function tenue() {
+    let p = null; if (!panelOpen && !voyage && !player.dying && document.getElementById('envWarn').style.display !== 'flex') p = portals.find(q => WORLDS[q.target] && !q.locked && Math.hypot(q.pos.x - player.pos.x, q.pos.z - player.pos.z) < 6.5 && !outfitOk(WORLDS[q.target]) && !refus.has(outfitFor(WORLDS[q.target])));
+    if (!p) { if (tEl) { tEl.remove(); tEl = null; } return; }
+    const k = outfitFor(WORLDS[p.target]), prix = outfitPrice(k), riche = S.gold >= prix;
+    if (!tEl || tEl.dataset.k !== k + riche + p.target) {
+      if (tEl) tEl.remove(); tEl = document.createElement('div'); tEl.id = 'tenue249'; tEl.className = 'card'; tEl.dataset.k = k + riche + p.target; tEl.setAttribute('role', 'status');
+      tEl.innerHTML = `<div><b>🧥 ${esc(OUTFITS[k].name)}</b><small>${__tt`Conseillée pour ${esc(WORLDS[p.target].name)} : sans elle, tu perds de la vie là-bas.`}</small></div>${riche ? `<button class="btn green" data-o>${fmt(prix)} $</button>` : `<small><b>${fmt(prix)} $</b></small>`}<button class="btn alt" data-n aria-label="Fermer">✕</button>`;
+      tEl.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); if ('n' in b.dataset) refus.add(k); else buyOutfit(k); tenue(); });
+      (touch() ? document.getElementById('tstack') : document.body).append(tEl);
+    }
+    if (!touch()) window.placeLibre(tEl, true);
+  }
+  HOOK.travel.push(() => { refus.clear(); if (tEl) { tEl.remove(); tEl = null; } });
+
+  /* ================= n° 7 : les minerais de la forge, en ombre quand il en manque ================= */
+  window.materiau249 = (col, nom, a, faut, sorte) => { const d = '#' + new THREE.Color(col).multiplyScalar(0.55).getHexString(), c = '#' + new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.5).getHexString(); return `<span class="${a >= faut ? '' : 'non'}" title="${esc(nom)}"><svg viewBox="0 0 40 40" aria-hidden="true" stroke="${d}" stroke-width="1.6" stroke-linejoin="round">${sorte === 'bois' ? `<rect x="5" y="17" width="28" height="13" rx="6" fill="${col}"/><ellipse cx="32" cy="23.5" rx="4.5" ry="6.5" fill="${c}"/><path d="M10 21h12M9 26h15" fill="none"/>` : `<path d="M7 27L12 11L24 6L34 16L31 32L14 35Z" fill="${col}"/><path d="M12 11L24 6L22 18Z" fill="${c}"/><path d="M22 18L34 16M22 18L14 35M22 18L31 32" fill="none"/>`}</svg>${esc(nom)}<b>${fmt(a)} / ${faut}</b></span>`; };
+
+  /* ================= n° 9 : la photo du jour où tu as trouvé le lieu (gardée sur cet appareil) ================= */
+  const CLE = () => 'arcaneIsles.lieux.' + (typeof account !== 'undefined' && account || 'invite'); let PH = null, phC = '';
+  const lieux = () => { const c = CLE(); if (PH && phC === c) return PH; phC = c; try { PH = JSON.parse(localStorage.getItem(c)) || {}; } catch (e) { PH = {}; void e; } return PH; };
+  window.photoLieu249 = k => { setTimeout(() => { try { const im = new Image(), src = K.photo(320, 192); if (!src) return; im.onload = () => { const c = document.createElement('canvas'); c.width = 240; c.height = 144; c.getContext('2d').drawImage(im, 0, 0, 240, 144); lieux()[k] = c.toDataURL('image/jpeg', 0.6); try { localStorage.setItem(CLE(), JSON.stringify(PH)); } catch (e) { void e; } }; im.src = src; } catch (e) { console.warn(__t('photo du lieu'), e); } }, 250); };
+  const peint = {}; const peinture = w => { if (!peint[w]) try { peint[w] = K.tests.monde230().peinture(w).image.toDataURL('image/jpeg', 0.75); } catch (e) { peint[w] = 'data:,'; void e; } return peint[w]; };
+  window.imgLieu249 = (k, w, ok) => { const p = ok && lieux()[k], s = typeof p === 'string' && p.startsWith('data:image/jpeg') ? p : peinture(w); return `<img class="lieu249${ok ? '' : ' non'}" src="${s}" alt="">`; };
+
+  /* ================= n° 10 : un vrai dessin pour chaque plat ================= */
+  const E = (x, y, a, b, f, s) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"${s ? ` stroke="${s}" stroke-width="1.6"` : ''}/>`, P = (d, f, s, w) => `<path d="${d}" fill="${f || 'none'}"${s ? ` stroke="${s}" stroke-width="${w || 1.6}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+  const assiette = E(60, 72, 50, 13, '#ffffff', '#8a86a8') + E(60, 70, 36, 8, '#eceaf6'), bol = (c, dessus) => P('M14 42H106C104 66 88 82 60 82S16 66 14 42Z', '#e8604c', '#8a2f22', 2) + P('M22 56C40 62 80 62 98 56', '', '#ffd9a0', 4) + E(60, 42, 46, 11, c, '#8a2f22') + dessus, vapeur = [44, 60, 76].map((x, i) => P(`M${x} ${26 - i % 2 * 3}c-5-6 5-9 0-16`, '', '#cfcbe4', 3)).join('');
+  const carotte = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${P('M-16 0C-8-7 8-8 14-5C17-2 17 2 14 5C8 8-8 7-16 0Z', '#ff8a2a', '#b4541a')}${P('M14 0l9-7M14 0h11M14 0l9 7', '', '#3f9a45', 3)}</g>`, fraise = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${P('M0 13C-11 6-13-6-7-9C-3-11 3-11 7-9C13-6 11 6 0 13Z', '#e8344a', '#98182a')}${P('M-7-9l4 3 3-6 3 6 4-3', '#4aa83f', '#2f6a2f', 1.2)}${[[-4, -1], [3, 0], [0, 6]].map(q => E(q[0], q[1], 0.9, 1.4, '#ffe9a8')).join('')}</g>`;
+  const poisson = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${P('M24 0L40-12C37-4 37 4 40 12Z', c, '#4a3a2a')}${P('M-32 0C-18-17 12-17 28 0C12 17-18 17-32 0Z', c, '#4a3a2a', 2)}${P('M-10-10C-6-3-6 3-10 10M2-11C6-3 6 3 2 11M12-8C15-3 15 3 12 8', '', '#4a3a2a', 1.6)}${E(-21, -3, 2.6, 2.6, '#fff')}${E(-21, -3, 1.3, 1.3, '#1d2340')}</g>`, feuille = (x, y, r, c = '#5fbf4a') => `<g transform="translate(${x} ${y}) rotate(${r})">${P('M-14 0C-7-9 7-9 14 0C7 9-7 9-14 0Z', c, '#2f6a2f', 1.4)}${P('M-12 0H12', '', '#2f6a2f', 1)}</g>`;
+  const citrouille = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${E(-12, 0, 13, 15, '#f0791a', '#9a4208')}${E(12, 0, 13, 15, '#f0791a', '#9a4208')}${E(0, 0, 11, 16, '#ff9a3a', '#9a4208')}${P('M0-15c0-6 4-7 7-8', '', '#4a7a2a', 4)}</g>`, oeuf = (x, y) => P(`M${x - 17} ${y}c-3-9 8-13 17-10c10-4 20 3 17 11c1 9-12 11-18 8c-8 3-17 0-16-9Z`, '#fffdf4', '#c8c0a0') + E(x, y, 7, 6, '#ffc21a', '#d08a00'), lune = (x, y) => [0, 1, 2, 3, 4].map(i => `<g transform="translate(${x} ${y}) rotate(${i * 72})">${E(0, -8, 4.5, 7.5, '#f2dcff', '#9a6bc0')}</g>`).join('') + E(x, y, 4, 4, '#ffe27a');
+  const tranche = (c, garni) => P('M22 66L60 34L104 60L62 78Z', c, '#7a4a1a', 2) + P('M22 66L62 78V88L22 75Z', '#e0a860', '#7a4a1a', 2) + P('M62 78L104 60V69L62 88Z', '#c88a44', '#7a4a1a', 2) + garni;
+  const feu = P('M22 80L98 72M22 72L98 80', '', '#6a4426', 8) + P('M60 76C40 76 38 62 48 54C48 60 54 60 54 54C54 46 62 42 62 34C74 44 84 56 78 68C75 74 70 76 60 76Z', '#ff8a2a', '#c4461a') + P('M60 76C51 75 51 66 58 60C62 66 70 66 68 72C66 75 64 76 60 76Z', '#ffe27a');
+  const COLP = {c: '#a8b4bc', r: '#5fa8e8', e: '#b48cff', l: '#ffc933'};
+  const DP = {
+    soupe: () => vapeur + bol('#ffa63d', [[42, 40], [58, 44], [76, 40]].map(q => E(q[0], q[1], 6, 3.5, '#ff7a1a', '#b4541a')).join('') + feuille(62, 37, 10).replace('<g', '<g opacity=".9"')),
+    salade: () => bol('#8fd16a', feuille(38, 36, -30) + feuille(82, 36, 28) + feuille(60, 30, 0, '#7ee081') + fraise(48, 38, 0.8) + fraise(72, 38, 0.8) + fraise(60, 42, 0.7)),
+    salade_magique: () => bol('#8fd16a', feuille(38, 36, -30, '#9b6bff') + feuille(82, 36, 28, '#b48cff') + feuille(60, 30, 0) + carotte(60, 40, -14)),
+    grille: () => assiette + poisson(56, 58, '#d99a5a') + feuille(94, 70, -20) + feuille(20, 72, 30),
+    tarte: () => assiette + tranche('#ff9a3a', E(56, 54, 9, 5, '#fff') + E(56, 50, 5, 4, '#fff') + E(56, 47, 2.5, 2.5, '#e8344a')), tarte_fraise: () => assiette + tranche('#ffd0d8', fraise(52, 54, 0.75) + fraise(70, 58, 0.75) + fraise(62, 66, 0.6)),
+    sushi: () => P('M12 74H108L102 86H18Z', '#a0713f', '#5b3a1e', 2) + [28, 60, 92].map((x, i) => E(x, 64, 14, 9, '#fff', '#a8a4b8') + (i === 1 ? E(x, 58, 11, 6, '#1f3a2a', '#0f2018') + E(x, 57, 6, 3, '#ff8a5a') : P(`M${x - 15} 60C${x - 10} 48 ${x + 10} 48 ${x + 15} 60C${x + 6} 57 ${x - 6} 57 ${x - 15} 60Z`, i ? '#ff6b5a' : '#ff9a6a', '#b4482a') + P(`M${x - 6} 53l3 5M${x + 3} 52l3 5`, '', '#ffe0d0', 2))).join(''),
+    bento: () => P('M10 36H110V84H10Z', '#2a2024', '#0f0c10', 3) + P('M16 42H56V78H16Z', '#fff', '#8a86a8') + P('M62 42H104V58H62Z', '#8fd16a', '#2f6a2f') + P('M62 63H104V78H62Z', '#ffd9a0', '#b48a4a') + E(36, 60, 6, 6, '#e8344a') + carotte(82, 50, 0).replace('scale', 'x') + poisson(82, 71, '#5fa8e8', 0.42),
+    festin: () => assiette + poisson(60, 60, '#5fa8e8', 0.9) + lune(28, 52) + lune(94, 48) + E(60, 30, 13, 13, '#fff6c8', '#d8b84a'),
+    royal: () => assiette + poisson(60, 60, '#b48cff') + lune(24, 66) + feuille(96, 68, -20) + P('M42 36L38 14L50 24L60 8L70 24L82 14L78 36Z', '#ffc933', '#a8740a', 2) + E(60, 29, 3.5, 3.5, '#e8344a'),
+    potion: () => citrouille(60, 58, 1.5) + E(60, 38, 14, 4, '#7ee081', '#2f8a4a') + [[52, 28], [64, 20], [70, 31]].map(q => E(q[0], q[1], 4, 4, '#9ff0b0', '#2f8a4a')).join(''), lune: () => assiette + poisson(66, 62, '#5fa8e8', 0.8) + lune(34, 46) + P('M92 18A15 15 0 1 0 98 42A12 12 0 0 1 92 18Z', '#ffe27a', '#b48a1a'),
+    omelette: () => assiette + P('M20 62C30 36 90 36 100 62C80 74 40 74 20 62Z', '#ffd84a', '#b88a10', 2) + P('M34 56C48 48 72 48 86 56', '', '#fff2b0', 3) + feuille(60, 58, 0).replace('<g', '<g opacity=".8"'), crepes: () => assiette + [68, 61, 54, 47].map((y, i) => E(60, y, 38 - i, 9, i % 2 ? '#f0c070' : '#ffd890', '#a8702a')).join('') + P('M46 44C52 38 70 38 76 45C74 58 70 52 68 62C64 58 62 50 56 52C52 54 50 48 46 44Z', '#c4661a', '#7a3a0a', 1.4),
+    gateau: () => assiette + P('M26 42V66C26 78 94 78 94 66V42Z', '#fff2dc', '#a8885a', 2) + P('M26 54C40 62 80 62 94 54', '', '#ff9ac0', 6) + E(60, 42, 34, 10, '#fff', '#a8885a') + [40, 60, 80].map(x => fraise(x, 36, 0.7)).join(''),
+    brochette: () => assiette + P('M12 74L110 28', '', '#a0713f', 4) + [['#c4663a', 34], ['#ff8a2a', 50], ['#5fbf4a', 65], ['#c4663a', 82]].map(([c, x]) => `<rect x="${x - 8}" y="${72 - (x - 12) * 0.47 - 9}" width="16" height="17" rx="5" fill="${c}" stroke="#5a2a14" stroke-width="1.6"/>`).join(''), smoothie: () => P('M36 26H84L77 86H43Z', '#ff9ab4', '#a83a5a', 2) + P('M38 36H82', '', '#ffd0dc', 5) + P('M66 32L78 4H92', '', '#5fb7ff', 5) + fraise(38, 28, 0.9),
+    ragout: () => vapeur + P('M16 44H104V68C104 86 16 86 16 68Z', '#4b4f5c', '#1d2030', 2) + E(60, 44, 44, 10, '#a85a2a', '#1d2030') + E(44, 43, 7, 4, '#ff8a2a') + E(70, 46, 8, 4, '#f0a030') + E(60, 40, 6, 3, '#5fbf4a') + P('M16 54H6M104 54H114', '', '#1d2030', 6), gaufre: () => assiette + P('M24 40L70 28L98 56L48 74Z', '#e8a84a', '#8a5a1a', 2) + P('M36 37L62 69M50 33L76 64M62 30L88 60M31 50L80 38M38 60L90 47', '', '#a8702a', 2.4) + P('M56 40C70 38 78 48 70 54C74 64 62 66 60 56C50 54 48 44 56 40Z', '#ffb81a', '#c47a00', 1.2)
+  };
+  const ALIAS = {resto_salade: 'salade_magique', resto_tarte: 'tarte_fraise', plat_festin: 'royal'}, LEG = {carotte: () => carotte(48, 44, -20) + carotte(70, 40, 24), fraise: () => fraise(50, 42) + fraise(70, 40, 1.1), herbe: () => feuille(48, 42, -40, '#9b6bff') + feuille(70, 40, 35, '#b48cff'), citrouille: () => citrouille(60, 38, 1.1), lune: () => lune(60, 36)};
+  window.dessinPlat = (k, non) => {
+    let s = ''; const f = ALIAS[k] || k.replace(/^(resto|plat)_/, '');
+    try { s = k.startsWith('feu_') ? feu + poisson(56, 26, COLP[k.slice(4)] || '#a8b4bc', 0.85) + P('M8 26H112', '', '#6a4426', 2.5) : k.startsWith('jar_') ? feu + (LEG[k.slice(4)] || LEG.carotte)() : (DP[f] || DP.soupe)(); } catch (e) { console.warn('plat', k, e); }
+    return `<svg class="dess249${non ? ' non' : ''}" viewBox="0 0 120 92" aria-hidden="true">${s}</svg>`;
+  };
+
+  /* ================= n° 11 : maîtrise des monstres : portraits, tri et recherche ================= */
+  const MM = {q: '', tri: 'proche', n: 48};
+  const TRIS = {proche: __t('Bientôt finis'), nom: __t('De A à Z'), fait: __t('Maîtrisés')};
+  window.maitrise249 = (L, fini, combien, but) => {
+    const q = norm(MM.q); let l = L.filter(k => !q || norm(ENEMIES[k].name).includes(q)).map(k => ({k, n: combien(k), ok: fini(k)}));
+    if (MM.tri === 'fait') l = l.filter(x => x.ok); else if (MM.tri === 'proche') l = l.filter(x => !x.ok).sort((a, b) => b.n - a.n); if (MM.tri !== 'proche') l.sort((a, b) => ENEMIES[a.k].name.localeCompare(ENEMIES[b.k].name));
+    let h = row(Object.entries(TRIS).map(([k, n]) => btn('mai249tri', __t(n), ` data-k="${k}" aria-pressed="${MM.tri === k}"`, MM.tri === k ? '' : 'alt')).join('')) + `<div class="row" style="gap:6px;margin:6px 0"><input id="mai249q" type="search" maxlength="30" placeholder="Chercher un monstre" value="${esc(MM.q)}" style="flex:1;min-width:120px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px">${btn('mai249ok', __t('🔎 Chercher'), '', '')}</div>`;
+    h += l.length ? '<div class="mg225 mai249">' + l.slice(0, MM.n).map(x => `<span class="c${x.n || x.ok ? '' : ' no'}">${K.monPic(x.k)}<b>${x.ok ? '⭐ ' : ''}${x.n || x.ok ? esc(ENEMIES[x.k].name) : '???'}</b>${x.ok ? '' : `<span class="jauge" style="padding:0"><i style="width:${Math.min(100, x.n / but * 100)}%"></i></span>${fmt(x.n)} / ${but}`}</span>`).join('') + '</div>' : item(__t('Aucun monstre ici'), __t('Change de tri ou efface ta recherche.'));
+    return h + (l.length > MM.n ? row(btn('mai249plus', __tt`Voir ${Math.min(48, l.length - MM.n)} monstres de plus`, '', 'alt')) : '');
+  };
+  ACTS.mai249tri = b => { MM.tri = TRIS[b.dataset.k] ? b.dataset.k : 'proche'; MM.n = 48; renderPanel(); }; ACTS.mai249ok = () => { MM.q = K.val('mai249q'); MM.n = 48; renderPanel(); }; ACTS.mai249plus = () => { MM.n += 48; const b = document.getElementById('panelBody'), y = b.scrollTop; renderPanel(); b.scrollTop = y; };
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'mai249q') { e.preventDefault(); ACTS.mai249ok(); } });
+
+  /* ================= n° 12 : essayer un bijou ou une armure sur ton personnage ================= */
+  const GC = {rubis: 0xe0115f, saphir: 0x2f6fe0, emeraude: 0x1fae5a, topaze: 0xffc21a, amethyste: 0x9b4bd8};
+  const bijou = (h, k) => {
+    const [t, g] = k.split('_'), or = new THREE.MeshPhongMaterial({color: 0xffd24a, emissive: 0x4a3000, shininess: 110}), gem = new THREE.MeshPhongMaterial({color: GC[g] || 0xffffff, emissive: GC[g] || 0, emissiveIntensity: 0.35, shininess: 140, flatShading: true});
+    if (t === 'collier') { const c = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 8, 28), or); c.scale.set(1, 1.05, 1); c.position.set(0, 0.27, 0.27); c.rotation.x = -0.28; h.torso.add(c); [-0.1, 0.1].forEach(x => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), gem); o.position.set(x, -0.07, 0.4); h.torso.add(o); }); } else { const c = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.045, 8, 24), or); c.rotation.x = Math.PI / 2; h.handL.add(c); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), gem); o.position.set(0, 0.03, 0.2); h.handL.add(o); }
+  };
+  window.essayer249 = true;
+  ACTS.essai249 = b => {
+    const t = b.dataset.t, k = String(b.dataset.k || ''); let sg = armorShown || '', nom = '';
+    if (t === 'armure') { const [sl, m] = k.split(':'); if (!ARMOR_SLOTS[sl] || !FORGE_MATS[m]) return; const o = armorFromSig(sg); o[sl] = {m, x: false}; sg = Object.entries(o).map(([a, v]) => `${a}:${v.m}:${v.x ? 1 : 0}`).join(','); nom = `${ARMOR_SLOTS[sl]} ${FORGE_MATS[m].adj.m}`; } else { const [a, g] = k.split('_'); if (!GC[g]) return; nom = a === 'bague' ? __t('Bague') : __t('Collier'); }
+    const V = K.tests.fen220.V3, h = mpMakeHero(outfitKey || 'base', S.ssj || 0, sg, lookStr(), null), g = new THREE.Group(); g.add(h.g); if (t === 'bijou') bijou(h, k);
+    const ov = K.overlay('essai249', '👀 ' + esc(nom), `<div class="vue220" data-v></div><small>${__t('C’est un essai : tu n’as rien acheté. Fais glisser pour tourner autour de ton personnage.')}</small>`, () => { if (V.on) { BESTI.ls.remove(V.on.g); V.on = null; } });
+    window.montrer220(ov.wrap.querySelector('[data-v]'), {g, yaw: 0.3, y: t === 'bijou' ? 1.25 : 1.05, rad: t === 'bijou' ? 0.95 : 1.35, anim: s => { walkAnim(h, s * 1.2, 0); if (k.startsWith('bague')) { h.armL.rotation.x = -1.15; h.armL.rotation.z = 0.25; } }});
+  };
+  K.tests.gene249 = () => ({cadres, rangerNom, tenue, DP, MM, lieux, get tEl() { return tEl; }});
 })();
 
 </script>

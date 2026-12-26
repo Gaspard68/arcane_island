@@ -440,7 +440,7 @@
   });
   function jRecord(m) {
     const o = X(); if (o.j[m.p.k]) return;
-    o.j[m.p.k] = today(); const n = Object.keys(o.j).length;
+    o.j[m.p.k] = today(); const n = Object.keys(o.j).length; if (window.photoLieu249) photoLieu249(m.p.k);
     m.gl.material.color.set(0x9fb4c8); m.L.el.innerHTML = esc(m.p.n);
     sfx('magic'); sparks(V3(m.x, m.y + 2, m.z), 0xffe27a, 16, 0.3);
     toast(`📖 Nouveau lieu dans ton journal : ${m.p.n} (${n}/${jList().length})`, '#ffe27a');
@@ -463,7 +463,7 @@
       Object.keys(groups).forEach(u => {
         const list = groups[u], f = list.filter(p => o.j[p.k]).length;
         h += `<b style="display:block;margin-top:10px">${esc(u)} (${f}/${list.length})</b><div class="bgrid">`;
-        list.forEach(p => { const w = WORLDS[p.w], ok = o.j[p.k]; h += `<div class="item"><b>${ok ? '✅ ' + esc(p.n) : '❓ ???'}</b><small>${w ? esc(w.name) : ''}</small></div>`; });
+        list.forEach(p => { const w = WORLDS[p.w], ok = o.j[p.k]; h += `<div class="item">${window.imgLieu249 ? imgLieu249(p.k, p.w, ok) : ''}<b>${ok ? '✅ ' + esc(p.n) : '❓ ???'}</b><small>${w ? esc(w.name) : ''}</small></div>`; });
         h += '</div>';
       });
       return h;
