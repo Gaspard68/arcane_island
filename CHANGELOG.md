@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.278.0](https://github.com/Gaspard68/arcane_island/compare/v2.277.1...v2.278.0) (2026-12-26)
+
+### Nouveautés
+
+* mélange les types des monstres que tu poses (doré et paisible, élite et doré…), avec le nouveau type paisible ([#35](https://github.com/Gaspard68/arcane_island/issues/35)) ([de7ab20](https://github.com/Gaspard68/arcane_island/commit/de7ab20b2736a7cc4cd5bf32f204f7d4163d682f))
+
 ## [2.277.1](https://github.com/Gaspard68/arcane_island/compare/v2.277.0...v2.277.1) (2026-12-26)
 
 ### Corrections
