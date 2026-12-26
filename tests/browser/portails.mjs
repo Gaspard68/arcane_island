@@ -3,7 +3,7 @@
  * Ouvre le vrai jeu dans Chrome et, dans un monde de chaque univers, pose le joueur dans le portail « Retour » sans le faire bouger :
  * il doit arriver sur l'île principale, en un seul voyage, même s'il n'a pas (ou plus) le niveau demandé par cette île.
  * Vérifie aussi que la carte de la Grande mine montre la caverne.
- * Et que les lieux fermés ou sous terre n'ont pas de mer autour, alors que les vraies îles la gardent.
+ * Et que les lieux fermés ou sous terre n'ont pas de mer autour, ni de pluie à l'intérieur, alors que les vraies îles les gardent.
  * Lancer : node tests/browser/portails.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -83,10 +83,12 @@ const res = await page.evaluate(async () => {
   for (const id of Object.keys(WORLDS).filter(i => sansMer(i) && !WORLDS[i].interior)) {
     buildWorld(id); S.world = id; closePanel();
     if (vagues() || canSwim() || fishWaterAt(R + 90, 0)) out.push(`${id} : il y a la mer dans un lieu fermé`);
+    if (sansCiel(id) && wxEnv() !== null) out.push(`${id} : il peut pleuvoir à l'intérieur`);
   }
   for (const id of ['plaines', 'ile_depart', 'base', 'commerce', 'k2_banquise']) {
     buildWorld(id); S.world = id; closePanel();
     if (!vagues() || !canSwim() || !fishWaterAt(R + 90, 0)) out.push(`${id} : une vraie île a perdu sa mer`);
+    if (id !== 'k2_banquise' && wxEnv() !== 'air') out.push(`${id} : une vraie île a perdu sa météo`);
   }
   return {n, out};
 });
