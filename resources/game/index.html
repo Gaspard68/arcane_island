@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eb26ea10e7"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eeef6979c3"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -52698,6 +52698,17 @@ setInterval(() => {
   AX.lab = (l, h) => `<label style="display:flex;flex-direction:column;gap:3px;flex:1;min-width:150px"><small>${l}</small>${h}</label>`;
   AX.in = (key, l, more, def) => { if (AX.v[key] === undefined) AX.v[key] = def === undefined ? '' : def; return AX.lab(l, `<input id="ax_${key}" ${more || ''} value="${esc(String(AX.v[key]))}" oninput="AX.v.${key} = this.value" autocomplete="off" style="${ip}">`); };
   AX.sel = (key, l, list, def, redraw) => { if (AX.v[key] === undefined) AX.v[key] = def === undefined ? String(list[0][0]) : def; return AX.lab(l, `<select id="ax_${key}" onchange="AX.v.${key} = this.value;${redraw ? 'renderPanel()' : ''}" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${String(k) === String(AX.v[key]) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`); };
+  /* un choix tout prêt, ou « Autre… » pour écrire ce qu'on veut. o : {min, max, unit} pour un nombre, {color: true} pour une couleur, {get, set} si la valeur n'est pas dans AX.v */
+  const FREE = {};
+  AX.free = (key, l, list, def, o) => {
+    const get = o.get || (() => AX.v[key]), set = o.set || (v => { AX.v[key] = v; }); if (get() === undefined) set(def === undefined ? String(list[0][0]) : String(def));
+    const v = String(get()), X = AX.v.libre || (AX.v.libre = {}), on = X[key] || !list.some(([k]) => String(k) === v); FREE[key] = {set, o};
+    const s = `<select aria-label="${esc(l)}" onchange="AX.freeSel('${key}', this.value)" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${!on && String(k) === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="libre"${on ? ' selected' : ''}>✏️ Autre…</option></select>`;
+    const q = !on ? '' : o.color ? `<input type="color" aria-label="${esc(l)}" value="#${(+v || 0).toString(16).padStart(6, '0')}" oninput="AX.freeIn('${key}', parseInt(this.value.slice(1), 16))" style="${ip}">` : `<input aria-label="${esc(l)}" inputmode="decimal" maxlength="9" value="${esc(v)}" oninput="AX.freeIn('${key}', this.value)" autocomplete="off" style="${ip}"><small>${__tt`De ${o.min} à ${o.max}${o.unit ? ' ' + o.unit : ''}`}</small>`;
+    return AX.lab(l, s + q);
+  };
+  AX.freeSel = (key, v) => { const X = AX.v.libre || (AX.v.libre = {}), f = FREE[key]; X[key] = v === 'libre'; if (v !== 'libre') f.set(v); else if (f.o.color) f.set('16777215'); renderPanel(); };
+  AX.freeIn = (key, v) => { const o = FREE[key].o; if (o.color) { FREE[key].set(String(v)); return; } const n = +String(v).replace(/\s/g, '').replace(',', '.'); if (String(v).trim() !== '' && isFinite(n)) FREE[key].set(String(clamp(n, o.min, o.max))); };
   AX.box = (key, l) => `<button class="btn ${AX.v[key] ? 'green' : 'alt'}" data-act="ax_box" data-k="${key}" aria-pressed="${!!AX.v[key]}">${AX.v[key] ? '☑' : '☐'} ${l}</button>`;
   ACTS.ax_box = b => { AX.v[b.dataset.k] = !AX.v[b.dataset.k]; renderPanel(); };
   AX.open = (name, v) => { AX.v = v || {}; openPanel(name); };
@@ -53237,19 +53248,26 @@ setInterval(() => {
   /* =========================== les fonctions (30 et 31) =========================== */
   const games = () => { const bad = /^\/(touches|feux)$/; return Object.keys(ACT_INFO).filter(c => ACT_INFO[c][0] === 'jeux' && CMDS[c] && !bad.test(c)).map(c => [c, ACT_INFO[c][1]]).sort((a, b) => a[1].replace(/^\S+\s/, '').localeCompare(b[1].replace(/^\S+\s/, ''))); };
   const secs = l => l.map(n => [String(n), n < 60 ? `${n} secondes` : `${n / 60} minute${n > 60 ? 's' : ''}`]);
+  const dur = (l, def, max) => ({l: __t('Pendant'), list: () => secs(l), def, free: {min: 1, max, unit: 'secondes'}});
+  const gifts = () => [['or', __t('💰 De l’argent')], ['potion', __t('Potions de soin')], ['mpotion', __t('Potions de mana')], ['bois', __t('Bois')], ['pierre', __t('Pierre')], ['niveau', __t('⭐ Des niveaux')]].concat(loots().filter(([k]) => /^(ore|egg|weapon):/.test(k)).map(([k, n]) => [k.replace(':', '.'), n]), [['egg', __t('Un œuf')]]);
+  /* chaque fonction : [nom, ses réglages]. Un réglage : {l: son nom, list: choix tout prêts, def, free: bornes si on peut écrire sa valeur}. Ils sont gardés ensemble : « or:12345:jour » */
   const FN = {
     parler: [__t('💬 Dire ses phrases'), null],
-    jeu: [__t('🎮 Ouvrir un mini-jeu'), games],
-    geler: [__t('🧊 Geler le joueur'), () => secs([3, 5, 10, 20, 30])],
-    soigner: [__t('❤️ Soigner le joueur'), null],
-    blesser: [__t('💥 Blesser le joueur'), () => [['10', __t('Un peu')], ['25', __t('Moyen')], ['50', __t('Beaucoup')]]],
-    cadeau: [__t('🎁 Donner un cadeau (1 fois par jour)'), () => [['or:500', '500 $'], ['or:5000', '5 000 $'], ['or:50000', '50 000 $'], ['potion:3', __t('3 potions de soin')], ['mpotion:3', __t('3 potions de mana')], ['bois:20', __t('20 bois')], ['pierre:20', '20 pierres'], ['egg:1', __t('Un œuf')]]],
-    voyage: [__t('🌀 Envoyer sur une île'), () => AX.worlds()],
-    effet: [__t('✨ Changer le joueur (1 minute)'), () => [['geant', __t('🦒 Il devient géant')], ['mini', __t('🐜 Il devient minuscule')], ['saut', __t('🦘 Il saute très haut')], ['danse', __t('💃 Il se met à danser')]]],
-    vitesse: [__t('💨 Changer sa vitesse (30 secondes)'), () => [[1.6, __t('Plus rapide')], [2.2, __t('Très rapide')], [0.5, __t('Plus lent')]]],
-    suivre: [__t('🐾 Suivre le joueur (1 minute)'), null],
-    pousser: [__t('🌬️ Pousser le joueur au loin'), null]
+    jeu: [__t('🎮 Ouvrir un mini-jeu'), [{l: __t('Lequel ?'), list: games}]],
+    geler: [__t('🧊 Geler le joueur'), [dur([3, 5, 10, 20, 30], '5', 120)]],
+    soigner: [__t('❤️ Soigner le joueur'), [{l: __t('Combien ?'), list: () => [['100', __t('Toute sa vie')], ['50', __t('La moitié')], ['25', __t('Un peu')]], free: {min: 1, max: 100, unit: __t('% de sa vie')}}]],
+    blesser: [__t('💥 Blesser le joueur'), [{l: __t('Combien ?'), list: () => [['10', __t('Un peu')], ['25', __t('Moyen')], ['50', __t('Beaucoup')]], free: {min: 1, max: 100, unit: __t('% de sa vie')}}]],
+    cadeau: [__t('🎁 Donner un cadeau'), [{l: __t('Quoi ?'), list: gifts}, {l: __t('Combien ?'), list: () => [['1', '1'], ['5', '5'], ['20', '20'], ['500', '500'], ['5000', '5 000'], ['50000', '50 000']], def: '500', free: {min: 1, max: 10000000, unit: ''}}, {l: __t('Quand ?'), list: () => [['jour', __t('Une fois par jour')], ['heure', __t('Toutes les heures')], ['une', __t('Une seule fois')], ['toujours', __t('À chaque fois')]]}]],
+    voyage: [__t('🌀 Envoyer sur une île'), [{l: __t('Laquelle ?'), list: () => AX.worlds()}]],
+    effet: [__t('✨ Changer le joueur'), [{l: __t('Comment ?'), list: () => [['geant', __t('🦒 Il devient géant')], ['mini', __t('🐜 Il devient minuscule')], ['saut', __t('🦘 Il saute très haut')], ['danse', __t('💃 Il se met à danser')]]}, dur([10, 30, 60, 300], '60', 600)]],
+    vitesse: [__t('💨 Changer sa vitesse'), [{l: __t('Vitesse'), list: () => [[1.6, __t('Plus rapide')], [2.2, __t('Très rapide')], [0.5, __t('Plus lent')]], free: {min: 0.2, max: 4, unit: '(1 = normale)'}}, dur([10, 30, 60], '30', 600)]],
+    suivre: [__t('🐾 Suivre le joueur'), [dur([10, 30, 60, 300], '60', 600)]],
+    pousser: [__t('🌬️ Pousser le joueur au loin'), [{l: __t('Force'), list: () => [['14', __t('Un peu')], ['26', __t('Fort')], ['45', __t('Très fort')]], def: '26', free: {min: 5, max: 80, unit: ''}}]]
   };
+  const GIFT_MAX = {egg: 9, niveau: 100, weapon: 20};
+  const EVERY = {heure: () => Math.floor(srvNow() / 3600000), une: () => 1};
+  /* un cadeau : vrai si le joueur peut l'avoir maintenant (et c'est noté) */
+  const droit = (id, k) => { if (k === 'toujours') return true; if (!EVERY[k]) return K.daily('ax' + id, 1); const d = K.data('cadeauxAX', {}), n = EVERY[k](); if (d[id] === n) return false; d[id] = n; return true; };
   AX.FN = FN;
   const fx = {speed: 1, speedT: 0, jumpT: 0, size: 1, sizeT: 0};
   AX.fx = fx;
@@ -53265,31 +53283,39 @@ setInterval(() => {
     const F = data.fns || [], fns = F.length ? F : data.lines && data.lines.length ? [{k: 'parler'}] : [];
     let wait = 0; const L = data.lines || [];
     fns.forEach(f => {
-      const v = String(f.v || '');
+      const v = String(f.v || ''), R = v.split(':');
       if (f.k === 'parler' && L.length) { o.n = ((o.n === undefined ? -1 : o.n) + 1) % L.length; o.say(L[o.n]); wait = 1200; }
-      else if (f.k === 'soigner') { S.hp = maxHp(); S.mana = maxMana(); dmgNum(player.pos, '❤️', '#7ee0a1', 3); sfx('level', 0.3); }
-      else if (f.k === 'blesser') { if (W && W.depart) dmgNum(player.pos, '💥', '#ff9a8b', 3); else hurtPlayer(maxHp() * Math.min(50, +v || 10) / 100, {pos: o.pos}); }
-      else if (f.k === 'geler') { const until = srvNow() + 1000 * Math.min(30, +v || 5); if (!godOn()) window.adm124remote({k: 'freeze', until, reason: null, by: o.name}); }
-      else if (f.k === 'vitesse') { fx.speed = clamp(+v || 1.6, 0.4, 2.5); fx.speedT = 30; dmgNum(player.pos, fx.speed > 1 ? '💨' : '🐌', '#9fdcff', 3); }
-      else if (f.k === 'pousser') { const a = Math.atan2(player.pos.x - o.pos.x, player.pos.z - o.pos.z); player.kbv = new THREE.Vector3(Math.sin(a) * 26, 0, Math.cos(a) * 26); player.vy = 9; puff(player.pos.x, player.pos.z, 0xffffff); }
-      else if (f.k === 'effet') { if (v === 'danse') { if (!player.riding) startEmote('dance'); } else if (v === 'saut') { fx.jumpT = 60; toast(__t('🦘 Pendant 1 minute, tu sautes très haut'), '#7ee0a1'); } else { fx.size = v === 'mini' ? 0.4 : 2; fx.sizeT = 60; sfx('level', 0.3); } }
-      else if (f.k === 'suivre') { if (o.follow) o.follow(60); }
+      else if (f.k === 'soigner') { const p = clamp(+v || 100, 1, 100) / 100; S.hp = Math.min(maxHp(), S.hp + maxHp() * p); S.mana = Math.min(maxMana(), S.mana + maxMana() * p); dmgNum(player.pos, '❤️', '#7ee0a1', 3); sfx('level', 0.3); }
+      else if (f.k === 'blesser') { if (W && W.depart) dmgNum(player.pos, '💥', '#ff9a8b', 3); else hurtPlayer(maxHp() * clamp(+v || 10, 1, 100) / 100, {pos: o.pos}); }
+      else if (f.k === 'geler') { const until = srvNow() + 1000 * clamp(+v || 5, 1, 120); if (!godOn()) window.adm124remote({k: 'freeze', until, reason: null, by: o.name}); }
+      else if (f.k === 'vitesse') { fx.speed = clamp(+R[0] || 1.6, 0.2, 4); fx.speedT = clamp(+R[1] || 30, 1, 600); dmgNum(player.pos, fx.speed > 1 ? '💨' : '🐌', '#9fdcff', 3); }
+      else if (f.k === 'pousser') { const F2 = clamp(+v || 26, 5, 80), a = Math.atan2(player.pos.x - o.pos.x, player.pos.z - o.pos.z); player.kbv = new THREE.Vector3(Math.sin(a) * F2, 0, Math.cos(a) * F2); player.vy = 9; puff(player.pos.x, player.pos.z, 0xffffff); }
+      else if (f.k === 'effet') { const n = clamp(+R[1] || 60, 1, 600); if (R[0] === 'danse') { if (!player.riding) startEmote('dance'); } else if (R[0] === 'saut') { fx.jumpT = n; toast(__t('🦘 Pendant un moment, tu sautes très haut'), '#7ee0a1'); } else { fx.size = R[0] === 'mini' ? 0.4 : 2; fx.sizeT = n; sfx('level', 0.3); } }
+      else if (f.k === 'suivre') { if (o.follow) o.follow(clamp(+v || 60, 1, 600)); }
       else if (f.k === 'cadeau') {
-        if (!K.daily('ax' + o.id, 1)) { toast(__tt`${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
-        const [k, q] = v.split(':'), n = Math.max(1, +q || 1); if (k === 'or') S.gold += n; else if (k === 'bois' || k === 'pierre') mkGive('res', k, 1, Math.min(50, n)); else if (k === 'egg') mkGive('egg', 'origine', 1, 1); else mkGive(k, k, 1, Math.min(10, n));
-        toast(__tt`🎁 ${o.name} te donne : ${k === 'or' ? fmt(n) + ' $' : k === 'egg' ? __t('un œuf') : `${n} × ${k === 'bois' || k === 'pierre' ? k : k === 'potion' ? __t('potion de soin') : __t('potion de mana')}`}`, '#ffd84a'); sfx('chest', 0.3); K.save();
+        if (!droit(o.id, R[2])) { toast(R[2] === 'heure' ? __tt`${o.name} t’a déjà donné son cadeau : reviens dans une heure` : R[2] === 'une' ? __tt`${o.name} t’a déjà donné son cadeau` : __tt`${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
+        const [k0, key] = (R[0] || 'or').split('.'), kind = k0 === 'bois' || k0 === 'pierre' ? 'res' : k0 === 'niveau' ? 'level' : k0, what = key || (kind === 'res' ? k0 : kind === 'egg' ? 'origine' : kind), n = clamp(Math.round(+R[1] || 1), 1, k0 === 'or' ? 1e7 : GIFT_MAX[k0] || 1000);
+        if (k0 === 'or') S.gold += n; else mkGive(kind, what, 1, n);
+        toast(__tt`🎁 ${o.name} te donne : ${k0 === 'or' ? fmt(n) + ' $' : k0 === 'niveau' ? `${n} niveau${n > 1 ? 'x' : ''}` : `${n} × ${mkName(kind, what, 1)}`}`, '#ffd84a'); sfx('chest', 0.3); K.save();
       } else if (f.k === 'jeu' && /^\/[a-z0-9_-]+$/.test(v) && ACT_INFO[v]) setTimeout(() => { if (!mgOpen && !voyage && !panelOpen) runCommand(v); }, wait + 100);
       else if (f.k === 'voyage' && WORLDS[v]) setTimeout(() => { if (!mgOpen && !voyage) travel(v, 'center', '🌀 ' + WORLDS[v].name, null, 'portal'); }, wait + 100);
     });
   };
+  AX.fnSet = {};
   const fnsHtml = () => {
     const f = AX.v.f || (AX.v.f = {parler: ''}), n = Object.keys(f).length;
-    return __tt`<div class="item"><b>⚙️ Ce qu’il fait (${n} sur 6)</b><small>Choisis une ou plusieurs fonctions : elles marchent toutes ensemble.</small>${Object.entries(FN).map(([k, [l, opts]]) => { const on = f[k] !== undefined; let h = `<button class="btn ${on ? 'green' : 'alt'}" data-act="ax_fn" data-k="${k}" aria-pressed="${on}">${on ? '☑' : '☐'} ${l}</button>`; if (on && opts) { const L = opts(); if (!f[k]) f[k] = String(L[0][0]); h += `<select aria-label="${l}" onchange="AX.v.f['${k}'] = this.value" style="flex:1;min-width:140px;min-height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit">${L.map(([a, b]) => `<option value="${esc(String(a))}"${String(a) === f[k] ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`; } return row(h); }).join('')}</div>`;
+    return __tt`<div class="item"><b>⚙️ Ce qu’il fait (${n} sur 6)</b><small>Choisis une ou plusieurs fonctions : elles marchent toutes ensemble. « Autre… » te laisse écrire ce que tu veux.</small>${Object.entries(FN).map(([k, [l, opts]]) => { const on = f[k] !== undefined; const h = `<button class="btn ${on ? 'green' : 'alt'}" data-act="ax_fn" data-k="${k}" aria-pressed="${on}">${on ? '☑' : '☐'} ${l}</button>`; return row(h) + (on && opts ? row(opts.map((q, i) => {
+      const part = () => String(f[k]).split(':'), set = v => { const P = part(); while (P.length < i) P.push(''); P[i] = String(v).replace(/:/g, ''); f[k] = P.join(':'); }, L = q.list(); if (!part()[i]) set(q.def || L[0][0]);
+      const get = () => part()[i]; if (q.free) return AX.free('fn_' + k + i, q.l, L, q.def, Object.assign({get, set}, q.free));
+      AX.fnSet[k + i] = set; return AX.lab(q.l, `<select aria-label="${esc(q.l)}" onchange="AX.fnSet['${k}${i}'](this.value)" style="min-height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;width:100%">${L.map(([a, b]) => `<option value="${esc(String(a))}"${String(a) === get() ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`);
+    }).join('')) : ''); }).join('')}</div>`;
   };
   ACTS.ax_fn = b => { const f = AX.v.f, k = b.dataset.k; if (f[k] !== undefined) delete f[k]; else if (Object.keys(f).length >= 6) { K.bad(__t('6 fonctions au plus')); return; } else f[k] = ''; renderPanel(); };
   const fnsOf = () => Object.entries(AX.v.f || {}).map(([k, v]) => (v ? {k, v} : {k}));
-  const linesHtml = () => __tt`<div class="item"><b>💬 Ses phrases</b>${row([0, 1, 2, 3].map(i => AX.in('l' + i, `Phrase ${i + 1}`, 'maxlength="160"')).join(''))}</div>`;
-  const linesOf = () => [0, 1, 2, 3].map(i => String(AX.v['l' + i] || '').trim()).filter(Boolean);
+  const nbL = () => { let n = AX.v.nl || 4; for (let i = n; i < 8; i++) if (AX.v['l' + i]) n = i + 1; return n; };
+  ACTS.ax_phrase = () => { AX.v.nl = Math.min(8, nbL() + 1); renderPanel(); };
+  const linesHtml = () => __tt`<div class="item"><b>💬 Ses phrases</b>${row(Array.from({length: nbL()}, (_, i) => AX.in('l' + i, `Phrase ${i + 1}`, 'maxlength="160"')).join(''))}${nbL() < 8 ? row(btn('ax_phrase', __t('➕ Une phrase de plus'), '', 'alt')) : ''}</div>`;
+  const linesOf = () => [0, 1, 2, 3, 4, 5, 6, 7].map(i => String(AX.v['l' + i] || '').trim()).filter(Boolean);
 
   /* =========================== fabriquer ce qui est posé =========================== */
   const paint = (c, d) => (c === undefined || c === null || c === '' ? d : +c);
@@ -53391,34 +53417,36 @@ setInterval(() => {
   const near = kind => list.filter(t => t.kind === kind).map(t => [t, Math.hypot(t.x - player.pos.x, t.z - player.pos.z)]).sort((a, b) => a[1] - b[1]);
   const mineHtml = (kind, nameOf) => { const L = near(kind); return __tt`<div class="item"><b>Déjà sur cette île : ${L.length}</b>${L.slice(0, 20).map(([t, d]) => row(__tt`<small style="flex:1;min-width:120px">${esc(nameOf(t.data))} · à ${Math.round(d)} pas · ${esc(t.by)}</small>` + (kind === 'decor' ? '' : btn('ax_edit', __t('✏️ Modifier'), ` data-k="${t.id}"`, 'alt')) + btn('ax_del', __t('🗑️ Enlever'), ` data-k="${t.id}"`, 'red'))).join('') || __t('<small>Rien pour l’instant.</small>')}</div>`; };
   ACTS.ax_del = async b => { const t = list.find(x => x.id === +b.dataset.k); if (!t) return; if (await post(`/choses/${t.id}/enlever`, {})) { AX.did(__t('Enlevé : ') + (t.data.name || (DEC[t.data.type] || [''])[0] || 'chose'), async () => { const r = await post('/choses', {world: worldId, kind: t.kind, x: t.x, z: t.z, rot: t.rot, data: t.data}); AX.poll(); return r; }); await AX.poll(); if (panelOpen) renderPanel(); } };
+  AX.size = () => AX.free('size', __t('Taille'), SIZE, '1', {min: 0.3, max: 6, unit: '(1 = normale)'}); AX.color = (key, l, list, def) => AX.free(key, l, list, def, {color: true});
+  AX.chance = () => AX.free('pct', __t('Chance'), [['5', '5 %'], ['20', '20 %'], ['50', '50 %'], ['100', __t('À chaque fois')]], '20', {min: 1, max: 100, unit: '%'});
   AX.near = near; AX.mineHtml = mineHtml; AX.loots = () => loots();
   const SIZE = [[0.5, __t('Petit')], ['1', __t('Normal')], [1.5, __t('Grand')], [2.5, __t('Très grand')], ['4', __t('Géant')]];
 
-  PANELS.ax_build = {title: () => __t('🌳 Poser des décors'), html: () => __tt`<div class="item">${row(AX.sel('type', __t('Quoi ?'), Object.entries(DEC).map(([k, d]) => [k, d[0]]), 'arbre', true) + AX.sel('size', __t('Taille'), SIZE, '1') + AX.sel('color', __t('Couleur'), COLS))}${AX.v.type === 'panneau' ? row(AX.in('text', __t('Le texte du panneau'), 'maxlength="120"')) : ''}${row(btn('ax_put', __t('✅ Poser devant moi'), '', 'green'))}<small>Il se tourne vers toi. Tous les joueurs le voient, et il reste jusqu’à ce qu’un admin l’enlève.</small></div>` + mineHtml('decor', d => (DEC[d.type] || ['?'])[0] + (d.text ? ` « ${d.text} »` : ''))};
+  PANELS.ax_build = {title: () => __t('🌳 Poser des décors'), html: () => __tt`<div class="item">${row(AX.sel('type', __t('Quoi ?'), Object.entries(DEC).map(([k, d]) => [k, d[0]]), 'arbre', true) + AX.size() + AX.color('color', __t('Couleur'), COLS))}${AX.v.type === 'panneau' ? row(AX.in('text', __t('Le texte du panneau'), 'maxlength="120"')) : ''}${row(btn('ax_put', __t('✅ Poser devant moi'), '', 'green'))}<small>Il se tourne vers toi. Tous les joueurs le voient, et il reste jusqu’à ce qu’un admin l’enlève.</small></div>` + mineHtml('decor', d => (DEC[d.type] || ['?'])[0] + (d.text ? ` « ${d.text} »` : ''))};
   ACTS.ax_put = async b => { const v = AX.v; if (v.type === 'panneau' && !String(v.text || '').trim()) { K.bad(__t('Écris le texte du panneau')); return; } const data = {type: v.type, size: +v.size}; if (v.color) data.color = +v.color; if (v.type === 'panneau') data.text = v.text.trim(); b.disabled = true; if (await put('decor', data, DEC[v.type][0])) closePanel(); else b.disabled = false; };
   AX.cmd('/poser', __t('🌳 Poser des décors'), __t('Pose des arbres, bancs, lampadaires, statues, panneaux avec ton texte, fontaines, tentes… Tout le monde les voit, et tu peux les enlever.'), () => { if (wild()) { AX.open('ax_build'); AX.poll(); } }, __t('Construire'));
 
   const WHEN = {pnj: [['parler', __t('Quand on lui parle')], ['approche', __t('Dès qu’on s’approche')]], monstre: [['toucher', __t('Quand il touche un joueur')], ['approche', __t('Dès qu’on s’approche')], ['mort', __t('Quand il est battu')]]};
-  PANELS.ax_npcs = {title: () => (AX.v.id ? __t('✏️ Modifier le personnage') : __t('🧑 Créer un personnage')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Capitaine Moustache"') + AX.sel('size', __t('Taille'), SIZE, '1'))}${row(AX.sel('skin', __t('Peau'), SKIN) + AX.sel('shirt', __t('Haut'), HAIR, '3837439') + AX.sel('pants', __t('Pantalon'), HAIR, '2235956') + AX.sel('hair', __t('Cheveux'), [['', __t('Aucun')]].concat(HAIR), '9132587') + AX.sel('hat', __t('Chapeau'), [['', __t('Aucun')]].concat(HAIR)))}</div>` + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.pnj))}${row(btn('ax_mkpnj', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_npcs"', 'alt') : ''))}</div>` + mineHtml('pnj', d => d.name)};
+  PANELS.ax_npcs = {title: () => (AX.v.id ? __t('✏️ Modifier le personnage') : __t('🧑 Créer un personnage')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Capitaine Moustache"') + AX.size())}${row(AX.color('skin', __t('Peau'), SKIN) + AX.color('shirt', __t('Haut'), HAIR, '3837439') + AX.color('pants', __t('Pantalon'), HAIR, '2235956') + AX.color('hair', __t('Cheveux'), [['', __t('Aucun')]].concat(HAIR), '9132587') + AX.color('hat', __t('Chapeau'), [['', __t('Aucun')]].concat(HAIR)))}</div>` + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.pnj))}${row(btn('ax_mkpnj', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_npcs"', 'alt') : ''))}</div>` + mineHtml('pnj', d => d.name)};
   ACTS.ax_mkpnj = async b => { const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) { K.bad(__t('Écris au moins une phrase, ou enlève « Dire ses phrases »')); return; } const look = {}; ['skin', 'shirt', 'pants', 'hair', 'hat'].forEach(k => { if (v[k]) look[k] = +v[k]; }); b.disabled = true; if (await put('pnj', {name: v.name.trim(), size: +v.size, look, lines, fns, when: v.when}, '🧑 ' + v.name.trim())) closePanel(); else b.disabled = false; };
   AX.cmd('/creerpnj', __t('🧑 Créer un personnage'), __t('Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_npcs'); AX.poll(); } }, __t('Construire'));
 
   const loots = () => [['', __t('Rien de plus')], ['potion:potion', __t('Potion de soin')], ['mpotion:mpotion', __t('Potion de mana')], ['res:bois', __t('Bois')], ['res:pierre', __t('Pierre')]].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, __tt`Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
-  PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.sel('size', __t('Taille'), SIZE, '1'))}${row(AX.sel('color', __t('Couleur'), COLS) + AX.sel('color2', __t('Deuxième couleur'), COLS))}</div>`
-    + __tt`<div class="item"><b>Sa force</b>${row(AX.in('hp', __t('Vie'), 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', __t('Dégâts'), 'inputmode="numeric" maxlength="6"', '10') + AX.sel('speed', __t('Vitesse'), [[0.5, __t('Lent')], ['1', __t('Normal')], [1.6, __t('Rapide')], [2.5, __t('Très rapide')]], '1'))}${row(AX.box('calm', __t('😌 Il n’attaque pas')))}</div>`
-    + __tt`<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', __t('Argent en plus'), 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', __t('Objet'), loots(), '', true) + (AX.v.loot ? AX.in('qty', __t('Combien ? (1 à 20)'), 'inputmode="numeric" maxlength="2"', '1') + AX.sel('pct', __t('Chance'), [['5', '5 %'], ['20', '20 %'], ['50', '50 %'], ['100', __t('À chaque fois')]], '20') : ''))}</div>`
+  PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', __t('Couleur'), COLS) + AX.color('color2', __t('Deuxième couleur'), COLS))}</div>`
+    + __tt`<div class="item"><b>Sa force</b>${row(AX.in('hp', __t('Vie'), 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', __t('Dégâts'), 'inputmode="numeric" maxlength="6"', '10') + AX.free('speed', __t('Vitesse'), [[0.5, __t('Lent')], ['1', __t('Normal')], [1.6, __t('Rapide')], [2.5, __t('Très rapide')]], '1', {min: 0, max: 4, unit: '(1 = normale)'}) + AX.in('level', __t('Niveau (facultatif)'), __t('inputmode="numeric" maxlength="6" placeholder="selon l’île"')) + AX.in('delay', __t('Il revient après (secondes, 3 à 3 600)'), 'inputmode="numeric" maxlength="4"', '45'))}${row(AX.box('calm', __t('😌 Il n’attaque pas')))}</div>`
+    + __tt`<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', __t('Argent en plus'), 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', __t('Objet'), loots(), '', true) + (AX.v.loot ? AX.in('qty', __t('Combien ? (1 à 20)'), 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
     + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => d.name || (ENEMIES[d.base] || {}).name || '?')};
   const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
   ACTS.ax_mkmon = async b => {
     const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) fns.splice(fns.findIndex(f => f.k === 'parler'), 1);
-    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), lines, fns, when: v.when}; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
-    if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: +v.pct}; }
+    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
+    if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: int(v.pct, 1, 100)}; }
     b.disabled = true; if (await put('monstre', data, '👾 ' + data.name)) closePanel(); else b.disabled = false;
   };
   AX.cmd('/creermonstre', __t('👾 Créer un monstre'), __t('Choisis son modèle, son nom, sa taille, ses couleurs, sa force, son butin, et ce qu’il fait aux joueurs : geler, pousser, parler, ouvrir un mini-jeu… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_mons'); AX.poll(); } }, __t('Construire'));
   ACTS.ax_new = b => AX.open(b.dataset.k);
   ACTS.ax_edit = b => {
-    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold)};
+    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold), level: s(d.level), delay: s(d.delay)};
     Object.entries(d.look || {}).forEach(([k, x]) => { v[k] = s(x); }); if (t.kind === 'pnj') ['hair', 'hat'].forEach(k => { if (v[k] === undefined) v[k] = ''; }); (d.lines || []).forEach((l, i) => { v['l' + i] = l; }); (d.fns || []).forEach(f => { v.f[f.k] = f.v || ''; }); if (d.item) { v.loot = `${d.item.kind}:${d.item.key}`; v.qty = s(d.item.qty); v.pct = s(d.item.pct); }
     Object.keys(v).forEach(k => v[k] === undefined && delete v[k]); AX.open(t.kind === 'pnj' ? 'ax_npcs' : 'ax_mons', v);
   };
@@ -56326,11 +56354,11 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   };
 
   /* ---------- la fenêtre « tout poser » ---------- */
-  const SIZE = [[0.5, __t('Petit')], ['1', __t('Normal')], [1.5, __t('Grand')], [2.5, __t('Très grand')], ['4', __t('Géant')]], KIN = {spawner: __t('🌀 Apparition de monstres'), arbre: __t('🌳 Arbre à couper'), rocher: __t('🪨 Rocher à casser'), minerai: __t('⛏️ Minerai'), coffre: __t('🎁 Coffre'), portail: __t('🌀 Portail')};
+  const KIN = {spawner: __t('🌀 Apparition de monstres'), arbre: __t('🌳 Arbre à couper'), rocher: __t('🪨 Rocher à casser'), minerai: __t('⛏️ Minerai'), coffre: __t('🎁 Coffre'), portail: __t('🌀 Portail')};
   const every = [['jour', __t('Une fois par jour')], ['heure', __t('Toutes les heures')], ['une', __t('Une seule fois')]], bosses = () => AX.kinds(false).concat(AX.kinds(true).map(([k, n]) => [k, '👑 ' + n]));
-  const size = () => AX.sel('size', __t('Taille'), SIZE, '1'), color = () => AX.sel('color', __t('Couleur'), AX.COLS), num = (k, l, def, ph) => AX.in(k, l, `inputmode="numeric" maxlength="9"${ph ? ` placeholder="${ph}"` : ''}`, def);
+  const size = AX.size, color = () => AX.color('color', __t('Couleur'), AX.COLS), num = (k, l, def, ph) => AX.in(k, l, `inputmode="numeric" maxlength="9"${ph ? ` placeholder="${ph}"` : ''}`, def);
   const FORM = {
-    spawner: () => row(AX.sel('base', __t('Quel monstre ?'), bosses(), 'slime') + num('count', __t('Combien ? (1 à 12)'), '4') + num('level', __t('Niveau'), String(W.lvl ? W.lvl[0] : 10))) + row(num('radius', __t('Autour, à combien de pas ? (1 à 30)'), '6') + num('delay', __t('Ils reviennent après (secondes)'), '30') + size()) + row(AX.in('name', 'Autre nom (facultatif)', 'maxlength="30"') + color() + num('hp', __t('Vie (facultatif)'), '', __t('selon le niveau')) + num('dmg', __t('Dégâts (facultatif)'), '', __t('selon le niveau'))) + row(num('gold', __t('Argent en plus'), '0') + AX.sel('loot', __t('Objet laissé'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') + AX.sel('pct', __t('Chance'), [['5', '5 %'], ['20', '20 %'], ['50', '50 %'], ['100', __t('À chaque fois')]], '20') : '')) + row(AX.box('calm', __t('😌 Ils n’attaquent pas'))),
+    spawner: () => row(AX.sel('base', __t('Quel monstre ?'), bosses(), 'slime') + num('count', __t('Combien ? (1 à 12)'), '4') + num('level', __t('Niveau'), String(W.lvl ? W.lvl[0] : 10))) + row(num('radius', __t('Autour, à combien de pas ? (1 à 30)'), '6') + num('delay', __t('Ils reviennent après (secondes)'), '30') + size()) + row(AX.in('name', 'Autre nom (facultatif)', 'maxlength="30"') + color() + num('hp', __t('Vie (facultatif)'), '', __t('selon le niveau')) + num('dmg', __t('Dégâts (facultatif)'), '', __t('selon le niveau'))) + row(num('gold', __t('Argent en plus'), '0') + AX.sel('loot', __t('Objet laissé'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') + AX.chance() : '')) + row(AX.box('calm', __t('😌 Ils n’attaquent pas'))),
     arbre: () => row(AX.sel('type', 'Quelle forme ?', [['rond', __t('🌳 Rond')], ['pin', __t('🌲 Sapin')], ['palmier', __t('🌴 Palmier')], ['mort', __t('🪵 Sans feuilles')]]) + AX.sel('wood', __t('Quel bois donne-t-il ?'), woods()) + size() + color()),
     rocher: () => row(AX.sel('type', __t('Lequel ?'), [['pierre', __t('🪨 Pierre')], ['cristal', __t('🔮 Cristal')]]) + size() + color()), minerai: () => row(AX.sel('ore', __t('Quel minerai ?'), ores())),
     coffre: () => row(num('gold', __t('Argent dedans'), '1000') + AX.sel('loot', __t('Objet dedans'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') : '')) + row(AX.sel('every', __t('On peut l’ouvrir'), every) + size() + color()),
@@ -56346,7 +56374,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     const v = AX.v, k = v.k, d = {}; if (!AX.wild()) return; if (v.size && k !== 'minerai') d.size = +v.size; if (v.color) d.color = +v.color; if (String(v.name || '').trim()) d.name = v.name.trim();
     if (k === 'spawner') { Object.assign(d, {base: v.base, count: int(v.count, 1, 12, 4), radius: int(v.radius, 1, 30, 6), delay: int(v.delay, 3, 3600, 30), level: int(v.level, 1, 100000, 10), calm: !!v.calm}); const hp = int(v.hp, 1, 1e9), dm = int(v.dmg, 0, 1e6); if (hp) d.hp = hp; if (dm !== undefined) d.dmg = dm; }
     if (k === 'arbre' || k === 'rocher') d.type = v.type; if (k === 'arbre' && v.wood) d.wood = v.wood; if (k === 'minerai') d.ore = v.ore; if (k === 'coffre') d.every = v.every; if (k === 'portail') d.to = v.to;
-    if (k === 'coffre' || k === 'spawner') { const g = int(v.gold, 0, 1e7, 0); if (g) d.gold = g; if (v.loot) { const [a, q] = v.loot.split(':'); d.item = {kind: a, key: q, qty: int(v.qty, 1, 20, 1), pct: k === 'coffre' ? 100 : +v.pct || 20}; } }
+    if (k === 'coffre' || k === 'spawner') { const g = int(v.gold, 0, 1e7, 0); if (g) d.gold = g; if (v.loot) { const [a, q] = v.loot.split(':'); d.item = {kind: a, key: q, qty: int(v.qty, 1, 20, 1), pct: k === 'coffre' ? 100 : int(v.pct, 1, 100, 20)}; } }
     b.disabled = true; if (await AX.put(k, d, KIN[k])) closePanel(); else b.disabled = false;
   };
   const ed0 = ACTS.ax_edit; ACTS.ax_edit = b => { const t = AX.things().find(x => x.id === +b.dataset.k); if (!t || !KIN[t.kind]) return ed0(b); const d = t.data, v = {k: t.kind, id: t.id, px: t.x, pz: t.z, pr: t.rot}; Object.entries(d).forEach(([k, x]) => { if (x !== null && typeof x !== 'object') v[k] = k === 'calm' ? !!x : String(x); }); if (d.item) { v.loot = d.item.kind + ':' + d.item.key; v.qty = String(d.item.qty); v.pct = String(d.item.pct); } AX.open('ax_lib', v); };

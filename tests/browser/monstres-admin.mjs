@@ -61,6 +61,7 @@ async function ouvrir(options) {
 }
 const page = await ouvrir({viewport: {width: 640, height: 360}});
 const erreurs = [];
+await page.evaluate(() => { die = () => { S.hp = maxHp(); }; }); /* une défaite (météo, monstre de nuit…) changerait d'île au milieu du test */
 page.on('pageerror', e => erreurs.push(e.message));
 page.on('console', m => { if (m.type() === 'warning' && /ax chose|module/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
 for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'plaines']) {
@@ -68,7 +69,7 @@ for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'pla
     const pause = ms => new Promise(ok => setTimeout(ok, ms)), joue = (s, f) => { for (let i = 0; i < s * 30; i++) { update(1 / 30); if (f) f(); } };
     const jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
     const o = {}, vie = () => { S.hp = maxHp(); player.dying = false; };
-    if (worldId !== w) buildWorld(w); player.pos.set(9, 0, 9); joue(1); await AX.poll(); await pause(300);
+    if (worldId !== w) buildWorld(w); player.pos.set(9, 0, 9); enemies.forEach(q => { q.dead = true; q.respawn = 1e9; q.g.visible = false; }); /* les monstres de l'île ne viennent pas gêner */ vie(); joue(1); await AX.poll(); await pause(300);
     const poser = async (fen, act, v) => { AX.open(fen, v); const b = document.createElement('button'); await ACTS[act](b); closePanel(); };
     /* un char « Très grand », comme sur la capture de PE */
     await poser('ax_mons', 'ax_mkmon', {name: 'Char', base: 'tank', size: '2.5', hp: '500', dmg: '10', speed: '1', gold: '0', l0: 'Pan !', f: {parler: ''}, when: 'toucher', color: '', color2: '', loot: ''});
@@ -81,8 +82,8 @@ for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'pla
     AX.v = {}; await ACTS.ax_del({dataset: {k: String(e.ax.id)}}); await jusqua(() => !trouve()); o.monstreEnleve = !trouve() && !e.g.parent;
     /* un monstre calme parle quand on le touche */
     await poser('ax_mons', 'ax_mkmon', {name: 'Doux', base: 'loup', size: '1', hp: '50', dmg: '0', speed: '1', gold: '0', calm: true, l0: 'Bonjour', f: {parler: '', suivre: ''}, when: 'toucher', color: '', color2: '', loot: ''});
-    const doux = () => enemies.find(q => q.ax && q.ax.data.name === 'Doux'); await jusqua(doux); const c = doux(); dit = 0; player.pos.copy(c.pos).setY(0); joue(0.2); await pause(150); o.calmeParle = dit > 0 && !c.aggro;
-    player.pos.x += 9; joue(5); o.calmeSuit = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 5; await ACTS.ax_del({dataset: {k: String(c.ax.id)}}); await jusqua(() => !doux());
+    const doux = () => enemies.find(q => q.ax && q.ax.data.name === 'Doux'); await jusqua(doux); const c = doux(); dit = 0; player.pos.copy(c.pos).setY(0); vie(); joue(0.2); await pause(150); o.calmeParle = dit > 0 && !c.aggro;
+    { const k = Math.hypot(c.pos.x, c.pos.z) || 1; player.pos.set(c.pos.x - c.pos.x / k * 9, 0, c.pos.z - c.pos.z / k * 9); } /* vers le milieu de l'île, jamais dans la mer */ joue(5); o.calmeSuit = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 5; await ACTS.ax_del({dataset: {k: String(c.ax.id)}}); await jusqua(() => !doux());
     /* un personnage */
     player.pos.set(9, 0, 9); await poser('ax_npcs', 'ax_mkpnj', {name: 'Bob', size: '1', skin: '16111003', shirt: '3837439', pants: '2235956', hair: '', hat: '', l0: 'Salut', f: {parler: ''}, when: 'parler'});
     const bob = () => interactables.find(q => q.label === 'Parler à Bob'); await jusqua(bob); dit = 0; if (bob()) bob().action(); o.pnjParle = dit > 0;
@@ -99,9 +100,30 @@ for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'pla
   for (const [k, t] of Object.entries({bouge: 'le monstre créé ne bouge pas', attaque: 'le monstre créé n’attaque pas', parle: 'sa fonction ne marche pas quand il touche', revient: 'il ne revient pas après sa mort', monstreEnleve: 'le monstre créé ne s’enlève pas', calmeParle: 'le monstre calme ne réagit pas', calmeSuit: 'le monstre calme ne suit pas', pnjParle: 'le personnage ne parle pas', pnjEnleve: 'le personnage ne s’enlève pas', spawnAttaque: 'le monstre de /spawn n’attaque pas', spawnEnleve: '/despawn ne l’enlève pas'})) verifie(r[k], dit + t);
   verifie(bless ? r.degats > 0 && r.spawnDegats > 0 : r.degats === 0 && r.spawnDegats === 0, `${dit}dégâts ${r.degats} et ${r.spawnDegats}`);
 }
+/* tout choisir : l'argent offert, l'objet, quand, les couleurs, la taille… et tout retrouver avec « Modifier » */
+const regl = await page.evaluate(async () => {
+  const pause = ms => new Promise(ok => setTimeout(ok, ms)), jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
+  const choisir = (nom, i, v) => { const s = [...document.querySelectorAll(`#panelBody select[aria-label="${nom}"]`)][i]; s.value = v; s.dispatchEvent(new Event('change')); };
+  const ecrire = (nom, v) => { const q = [...document.querySelectorAll(`#panelBody input[aria-label="${nom}"]`)].pop(); q.value = v; q.dispatchEvent(new Event('input')); };
+  const o = {}; player.pos.set(9, 0, 9);
+  AX.open('ax_npcs', {name: 'Riche', l0: 'Tiens', l5: 'Sixième phrase', f: {cadeau: ''}});
+  choisir('Combien ?', 0, 'libre'); ecrire('Combien ?', '12345'); choisir('Quand ?', 0, 'toujours'); choisir('Taille', 0, 'libre'); ecrire('Taille', '1.7'); choisir('Haut', 0, 'libre'); ecrire('Haut', '#123456');
+  o.v = AX.v.f.cadeau; o.phrases = !!document.querySelector('#ax_l5');
+  await ACTS.ax_mkpnj(document.createElement('button')); closePanel(); await jusqua(() => AX.near('pnj').length); const t = AX.near('pnj')[0][0]; o.data = [t.data.size, t.data.look.shirt, t.data.lines.length, t.data.fns[0].v];
+  const it = interactables.find(q => q.label === 'Parler à Riche'); let g = S.gold; it.action(); o.argent = S.gold - g; g = S.gold; it.action(); o.encore = S.gold - g;
+  ACTS.ax_edit({dataset: {k: String(t.id)}}); o.relu = [document.querySelector('#panelBody input[aria-label="Combien ?"]')?.value, document.querySelector('#panelBody input[aria-label="Taille"]')?.value, document.querySelector('#panelBody input[aria-label="Haut"]')?.value]; closePanel();
+  const donne = (id, v) => AX.runFns({id, name: 'X', pos: player.pos, say() {}}, {fns: [{k: 'cadeau', v}]});
+  const ore = Object.keys(ORES)[0]; let n = S.ores[ore] || 0; donne('t1', `ore.${ore}:7:une`); donne('t1', `ore.${ore}:7:une`); o.minerai = S.ores[ore] - n; n = S.ores[ore]; donne('t2', `ore.${ore}:3:heure`); donne('t2', `ore.${ore}:3:heure`); o.heure = S.ores[ore] - n;
+  g = S.gold; donne('t3', 'or:500'); donne('t3', 'or:500'); o.ancien = S.gold - g; /* les anciens cadeaux restent « une fois par jour » */
+  AX.open('ax_mons', {name: 'Rapide', base: 'loup', f: {}, level: '33', delay: '9', speed: '3.3', loot: 'res:bois', pct: '37'}); await ACTS.ax_mkmon(document.createElement('button')); closePanel(); await jusqua(() => enemies.some(q => q.ax && q.ax.data.name === 'Rapide')); const e = enemies.find(q => q.ax && q.ax.data.name === 'Rapide'); o.monstre = [e.level, e.ax.data.delay, e.ax.data.speed, e.ax.data.item.pct];
+  ACTS.ax_edit({dataset: {k: String(e.ax.id)}}); o.mrelu = [AX.v.level, AX.v.delay, AX.v.speed, AX.v.pct]; closePanel();
+  return o;
+});
+const attendu = {v: 'or:12345:toujours', phrases: true, data: [1.7, 0x123456, 2, 'or:12345:toujours'], argent: 12345, encore: 12345, relu: ['12345', '1.7', '#123456'], minerai: 7, heure: 3, ancien: 500, monstre: [33, 9, 3.3, 37], mrelu: ['33', '9', '3.3', '37']};
+for (const [k, v] of Object.entries(attendu)) verifie(JSON.stringify(regl[k]) === JSON.stringify(v), `réglages, ${k} : ${JSON.stringify(regl[k])} au lieu de ${JSON.stringify(v)}`);
 verifie(!erreurs.length, 'erreurs : ' + [...new Set(erreurs)].join(' | '));
 await browser.close();
 server.close();
 if (out.length) { console.error(`Monstres des admins : ${out.length} problème(s)\n- ` + out.join('\n- ')); process.exit(1); }
-console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles.');
+console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles, et leurs réglages sont gardés.');
 process.exit(0);

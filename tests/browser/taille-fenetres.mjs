@@ -95,7 +95,7 @@ async function deplacer() {
   await tire(page, s.x - 3, 500, -40, 0); r = await boite(page, 'panel'); verifie(pres(r.d, s.d) && pres(r.x, s.x - 40), 'agrandie à gauche : la droite ne bouge pas', [s, r]);
   await tire(page, ...bande(r), 1200, 800); s = await boite(page, 'panel'); verifie(s.d <= 1441 && s.b <= 900, 'jamais hors de l’écran', s);
   await page.evaluate(() => closePanel()); await ouvre(page, 'bag'); r = await boite(page, 'panel'); verifie(pres(r.d, s.d), 'la place est gardée', [s, r]);
-  await page.setViewportSize({width: 1150, height: 700}); await page.waitForTimeout(150); r = await boite(page, 'panel'); verifie(r.x >= 0 && r.d <= 1151 && r.b <= 700, 'écran plus petit : toujours visible', r); await page.setViewportSize({width: 1440, height: 900});
+  await page.setViewportSize({width: 1150, height: 700}); for (let i = 0; i < 25; i++) { await page.waitForTimeout(150); r = await boite(page, 'panel'); if (r.d <= 1151 && r.b <= 700) break; } /* une machine lente met plus de temps à prévenir la page */ verifie(r.x >= 0 && r.d <= 1151 && r.b <= 700, 'écran plus petit : toujours visible', r); await page.setViewportSize({width: 1440, height: 900});
   await page.click('#tai248'); await page.click('[data-place]'); r = await boite(page, 'panel'); verifie(pres(r.x + r.w / 2, 720), 'remettre à sa place', r); await page.click('#tai248'); await taille(page, 'normale'); await page.click('#tai248');
   /* deux fenêtres : l'active passe devant, un clic sur l'autre l'active sans rien bouger */
   await page.click('#cot232'); await ouvre(page, 'quests'); let g = await boite(page, 'cote232'); const d = await boite(page, 'panel');
