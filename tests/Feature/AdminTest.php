@@ -164,6 +164,7 @@ class AdminTest extends TestCase
         $this->as($alice)->postJson('/api/admin/user/Tricheur/delete')->assertStatus(403); // admin, mais pas Gaspard
         $this->as($g)->postJson('/api/admin/user/Gaspard/delete')->assertStatus(422); // pas soi-même
         $this->as($g)->postJson('/api/admin/user/tricheur/delete')->assertOk()->assertJsonPath('pseudo', 'Tricheur');
+        $this->emptyTrash();
         $this->assertDatabaseMissing('users', ['pseudo' => 'Tricheur']);
         $this->assertSame(0, DB::table('game_saves')->whereNotIn('user_id', DB::table('users')->pluck('id'))->count());
         $this->as($tricheur)->getJson('/api/me')->assertStatus(401);
@@ -426,6 +427,7 @@ class AdminTest extends TestCase
             $this->assertTrue(DB::table('users')->where('pseudo', $p)->exists(), "roi $i supprimé");
             if ($i % 3 === 0) {
                 $this->as($g)->postJson("/api/admin/user/$p/delete")->assertOk(); // Gaspard peut
+                $this->emptyTrash();
                 $this->assertFalse(DB::table('users')->where('pseudo', $p)->exists());
             }
         }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AccountTrash;
 use App\Support\GameEvents;
 use App\Support\PlayerStats;
 use App\Support\WeekReport;
@@ -36,6 +37,9 @@ Schedule::call(fn () => GameEvents::emptySessions())->name('sessions-vides')->ev
 
 // liste 9 : cagnottes de plus de 7 jours (elles partent toutes seules) et trésors enterrés de plus de 14 jours (ils reviennent)
 Schedule::call(fn () => GameEvents::friendGifts())->name('cagnottes-et-tresors')->hourly()->withoutOverlapping(10);
+
+// liste 9 : les comptes supprimés depuis 7 jours disparaissent vraiment
+Schedule::call(fn () => AccountTrash::purge())->name('corbeille-des-comptes')->hourly()->withoutOverlapping(10);
 
 // le ménage des vieilles données
 Schedule::call(fn () => GameEvents::cleanup())->name('menage')->everyFiveMinutes()->withoutOverlapping(10);

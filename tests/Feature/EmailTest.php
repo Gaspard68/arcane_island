@@ -276,6 +276,7 @@ class EmailTest extends TestCase
         $this->as($t)->postJson('/api/account/email', ['email' => 'a@exemple.fr'])->assertOk();
         $this->assertDatabaseCount('email_codes', 1);
         $this->as($t)->deleteJson('/api/account', ['password' => 'secret1'])->assertOk();
+        $this->emptyTrash();
         $this->assertDatabaseCount('email_codes', 0);
     }
 

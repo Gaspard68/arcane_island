@@ -99,6 +99,7 @@ class FriendsAndAccountTest extends TestCase
         $this->as($a)->postJson('/api/mp/hello');
         $this->as($a)->deleteJson('/api/account', ['password' => 'mauvais'])->assertStatus(422);
         $this->as($a)->deleteJson('/api/account', ['password' => 'secret1'])->assertOk();
+        $this->emptyTrash();
 
         $this->assertDatabaseMissing('users', ['pseudo' => 'Alice']);
         $this->assertSame(0, DB::table('game_saves')->count());

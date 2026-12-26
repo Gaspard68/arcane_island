@@ -42,8 +42,10 @@ class Failles2Test extends TestCase
         $home = $this->as($a)->postJson('/api/coloc', ['name' => 'Chez nous'])->assertOk()->json('home.id');
         DB::table('shared_home_members')->insert(['home_id' => $home, 'user_id' => $this->id('Bob'), 'room' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->as($g)->postJson('/api/admin/user/Alice/delete')->assertOk();
+        $this->emptyTrash();
         $this->as($b)->getJson('/api/coloc')->assertOk()->assertJsonPath('home.id', $home)->assertJsonPath('home.mine', true)->assertJsonCount(1, 'home.members');
         $this->as($g)->postJson('/api/admin/user/Bob/delete')->assertOk();
+        $this->emptyTrash();
         $this->assertSame(0, DB::table('shared_homes')->count()); // plus personne
     }
 

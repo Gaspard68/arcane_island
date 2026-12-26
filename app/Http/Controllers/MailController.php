@@ -122,7 +122,7 @@ class MailController extends Controller
         if ($stop = Perms::denyItems($me, 'donner', $data['items'] ?? [])) {
             return $stop;
         }
-        $to = User::where('pseudo', trim($data['to']))->first();
+        $to = User::where('pseudo', trim($data['to']))->whereNull('trashed_at')->first();
         if (! $to) {
             return response()->json(['message' => 'Aucun joueur ne s’appelle comme ça'], 404);
         }

@@ -68,7 +68,7 @@ class TreasureMapController extends Controller
         if ($stop = Perms::deny($me, 'donner') ?? Perms::denyItems($me, 'donner', $items) ?? ChatFilterController::check($me, (string) ($data['note'] ?? ''), 'lettre')) {
             return $stop;
         }
-        $to = User::where('pseudo', trim($data['to']))->first();
+        $to = User::where('pseudo', trim($data['to']))->whereNull('trashed_at')->first();
         if (! $to || (int) $to->id === (int) $me->id) {
             return response()->json(['message' => 'Écris le pseudo d’un ami'], 422);
         }

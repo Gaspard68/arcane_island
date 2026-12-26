@@ -69,6 +69,7 @@ class FaillesTest extends TestCase
         $this->village('Alice', 'Bob');
 
         $this->as($a)->deleteJson('/api/account', ['password' => 'secret1'])->assertOk();
+        $this->emptyTrash();
 
         $this->as($b)->getJson('/api/guild')->assertJsonPath('guild.owner', true)->assertJsonPath('guild.bank', 777);
         $this->as($b)->getJson('/api/village')->assertJsonPath('village.owner', $this->id('Bob'));
@@ -76,6 +77,7 @@ class FaillesTest extends TestCase
         $c = $this->player('Chloe');
         $this->as($b)->deleteJson('/api/account', ['password' => 'secret1'])->assertOk();
         $this->as($c)->deleteJson('/api/account', ['password' => 'secret1'])->assertOk();
+        $this->emptyTrash();
         $this->assertSame([0, 0, 0], [DB::table('guilds')->count(), DB::table('villages')->count(), DB::table('users')->count()]);
     }
 
@@ -97,6 +99,7 @@ class FaillesTest extends TestCase
         DB::table('shared_chests')->insert(['a_id' => $chloe, 'b_id' => $t, 'items' => '[]', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->as($g)->postJson('/api/admin/user/Triche/delete')->assertOk();
+        $this->emptyTrash();
 
         $mails = collect($this->as($b)->getJson('/api/mail')->json('mails'));
         $this->assertEqualsCanonicalizing([500, 40, 60, 0], $mails->pluck('gold')->all());

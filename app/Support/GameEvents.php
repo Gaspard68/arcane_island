@@ -11,6 +11,7 @@ use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GroupGiftController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildRaidController;
+use App\Http\Controllers\HardSpotController;
 use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MayorController;
@@ -159,6 +160,7 @@ class GameEvents
         DB::table('session_bosses')->where('slot', '<', intdiv($now, MultiplayerController::BOSS_EVERY_MS) - 24)->delete();
         DB::table('world_spawns')->where('at', '<', $now - 10 * SpawnController::FRESH_MS)->delete(); // plus de 10 minutes
         DB::table('invasions')->where('ends_ms', '<', $now - 86_400_000)->delete();
+        HardSpotController::tidy(); // endroits difficiles de plus de 8 semaines
         BoardGameController::tidy(); // parties à deux oubliées
         DB::table('live_shows')->where('ends_ms', '<', $now - 86_400_000)->delete(); // animations d'hier
         DB::table('mount_rentals')->where('ends_at', '<', now()->subDay())->delete(); // locations finies

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   SAVE_MAPS.push('k2');
-  const K2 = window.K2 = {tests: {}, poke: {}};
+  const K2 = window.K2 = {tests: {}, poke: {}, infos: {}};
 
   /* une case de sauvegarde par nouveauté (S.k2.planeur, S.k2.avent…) */
   K2.data = (key, def) => {
@@ -131,6 +131,7 @@
   /* ---------- ajoute une nouveauté partout : aide, /aide, activités, commandes, tutoriel ---------- */
   K2.add = f => {
     CMDS[f.cmd] = f.run || (() => openPanel(f.panel));
+    if (f.panel) K2.infos[f.panel] = f; /* liste 9 : le « ? » de chaque fenêtre */
     (f.alias || []).forEach(c => { CMDS[c] = CMDS[f.cmd]; });
     ACT_INFO[f.cmd] = [f.cat, f.title, f.desc];
     ACTIVITIES.push([f.title, f.cmd]);

@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Models\User;
+use App\Support\AccountTrash;
 use App\Support\Wallet;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,13 @@ abstract class TestCase extends BaseTestCase
             'pets' => array_merge($pets(3, 500, ['u' => 'enfer', 'gold' => true, 'lvl' => 25]), $pets(3, 600, ['u' => 'origine', 'gold' => true, 'lvl' => 43])),
         ];
         User::where('pseudo', $pseudo)->firstOrFail()->gameSave()->updateOrCreate([], ['data' => json_encode($s), 'saved_at' => 1]);
+    }
+
+    /** Liste 9 : les 7 jours de la corbeille des comptes sont passés. */
+    protected function emptyTrash(): void
+    {
+        DB::table('users')->whereNotNull('trashed_at')->update(['trashed_at' => now()->subDays(8)]);
+        AccountTrash::purge();
     }
 
     /** La partie enregistrée d'un joueur. */

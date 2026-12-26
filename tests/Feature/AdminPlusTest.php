@@ -300,6 +300,8 @@ class AdminPlusTest extends TestCase
         $this->getJson('/api/compte-supprime/Tricheur')->assertOk()->assertJsonPath('deleted', true)->assertJsonPath('message', 'Compte supprimé. Raison : Triche avec un logiciel');
         $this->getJson('/api/compte-supprime/Personne')->assertOk()->assertJsonPath('deleted', false);
 
+        $this->emptyTrash(); // les 7 jours sont passés : le pseudo est libre, et le message reste
+        $this->getJson('/api/compte-supprime/Tricheur')->assertJsonPath('deleted', true);
         // quelqu'un reprend le pseudo : c'est son compte, plus le message
         $this->player('Tricheur');
         $this->getJson('/api/compte-supprime/Tricheur')->assertOk()->assertJsonPath('deleted', false);

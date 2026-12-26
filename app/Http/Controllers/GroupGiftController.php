@@ -64,7 +64,7 @@ class GroupGiftController extends Controller
     {
         $data = $request->validate(['to' => ['required', 'string', 'max:40'], 'occasion' => ['required', 'string', 'max:60']]);
         $me = $request->user();
-        $to = User::where('pseudo', trim($data['to']))->first();
+        $to = User::where('pseudo', trim($data['to']))->whereNull('trashed_at')->first();
         if (! $to || ! in_array((int) $to->id, self::friends((int) $me->id), true)) {
             return response()->json(['message' => 'Choisis un joueur de ta liste d’amis'], 422);
         }

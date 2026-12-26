@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\GameSave;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
-use App\Support\AccountClosing;
+use App\Support\AccountTrash;
 use App\Support\Devices;
 use App\Support\EmailCodes;
 use App\Support\Passwords;
@@ -86,6 +86,9 @@ class GameAccountController extends Controller
 
         if (! $user && ($moved = AdminPlusController::renamedMessage($data['pseudo'], $data['password']))) {
             return response()->json($moved, 403); // 2.222 : pseudo changé par un admin
+        }
+        if ($user && ($no = AccountTrash::refuse($user, Hash::check($data['password'], $user->password)))) {
+            return response()->json($no, 403); // liste 9 : compte dans la corbeille
         }
         if (! $user && ($gone = AdminPlusController::deletedMessage($data['pseudo']))) {
             return response()->json(['message' => $gone, 'deleted' => true], 403); // 2.216 : compte supprimé par un admin
@@ -216,7 +219,7 @@ class GameAccountController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    private function session(User $user, int $status = 200, bool $weak = false): JsonResponse
+    public function session(User $user, int $status = 200, bool $weak = false): JsonResponse
     {
         Cache::put(AppServiceProvider::knownPlace($user->pseudo, (string) request()->ip()), true, now()->addDays(90)); // ici, personne ne peut lui bloquer la connexion
         $save = $user->gameSave()->first();
@@ -337,7 +340,7 @@ class GameAccountController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** Supprimer définitivement son compte (et sa partie), après avoir confirmé son mot de passe. */
+    /** Supprimer son compte (et sa partie), après avoir confirmé son mot de passe : il attend 7 jours dans la corbeille, au cas où le joueur change d'avis. */
     public function destroy(Request $request): JsonResponse
     {
         $data = $request->validate(['password' => ['required', 'string']]);
@@ -348,8 +351,8 @@ class GameAccountController extends Controller
         if ($user->isRoot()) {
             return response()->json(['message' => 'Le compte du propriétaire du jeu ne peut pas être supprimé.'], 422);
         }
-        AccountClosing::close($user);
+        AccountTrash::put($user);
 
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'days' => AccountTrash::DAYS]);
     }
 }

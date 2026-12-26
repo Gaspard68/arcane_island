@@ -39,6 +39,7 @@
     const l = colliders.filter(c => isFinite(c.x) && isFinite(c.z) && c.r >= 0.4 && Math.hypot(c.x, c.z) < edgeAt(c.x, c.z)).map(c => [c.r >= 2.4 ? 2 : c.r >= 1.1 ? 1 : 0, Math.round(c.x), Math.round(c.z), Math.hypot(c.x - x0, c.z - z0) - c.r * 9]).sort((a, b) => a[3] - b[3]);
     for (const c of l) { if (rep.length >= 34) break; if (pris.some(([x, z]) => Math.hypot(x - c[1], z - c[2]) < 4.5)) continue; pris.push([c[1], c[2]]); rep.push(c.slice(0, 3)); } return {cote, reperes: rep};
   };
+  window.carte243 = {releve};
   const ech = (cv, m) => cv.width / 2 / (Math.max(...m.cote) * 1.22);
   function parchemin(cv, m, chemin, croix) {
     const g = cv.getContext('2d'), w = cv.width, c = w / 2, e = ech(cv, m), r = rng(strHash(m.cote.join())); g.setTransform(1, 0, 0, 1, 0, 0); const f = g.createRadialGradient(c, c, w * 0.1, c, c, w * 0.75); f.addColorStop(0, '#f6e4b4'); f.addColorStop(0.75, '#e6c787'); f.addColorStop(1, '#b98a4a'); g.fillStyle = f; g.fillRect(0, 0, w, w);
