@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.276.0](https://github.com/Gaspard68/arcane_island/compare/v2.275.1...v2.276.0) (2026-12-26)
+
+### Nouveautés
+
+* les trésors cachés n’apparaissent plus que 1 fois sur 3, et seulement sur les îles ([#32](https://github.com/Gaspard68/arcane_island/issues/32)) ([9c39acc](https://github.com/Gaspard68/arcane_island/commit/9c39acc94ec5f2e559812f39f0b2efba845d6d33))
+
 ## [2.275.1](https://github.com/Gaspard68/arcane_island/compare/v2.275.0...v2.275.1) (2026-12-26)
 
 ### Corrections
