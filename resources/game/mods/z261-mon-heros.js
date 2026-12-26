@@ -1,7 +1,7 @@
 /* ===== Liste 10 (étape 10) : les ailes (/ailes), le sac à dos visible (/sacados), le parapluie (/parapluie), les démarches (/demarche), le dessin du t-shirt (/tshirt) et la carte de héros (/cartedeheros) ===== */
 (() => {
   'use strict';
-  const K = K2, NX = window.NX, {btn, row, item} = K, {sin, cos} = Math, TAU = Math.PI * 2, hx = c => '#' + c.toString(16).padStart(6, '0');
+  const K = K2, NX = window.NX, {btn, row, item} = K, {sin, cos, hypot: hyp} = Math, TAU = Math.PI * 2, hx = c => '#' + c.toString(16).padStart(6, '0');
   const put = (p, m, x, y, z) => { m.position.set(x || 0, y || 0, z || 0); p.add(m); return m; }, mesh = (g, c, o) => new THREE.Mesh(g, M(c, o)), ico = (c, o) => new THREE.MeshLambertMaterial(Object.assign({color: c, side: THREE.DoubleSide}, o || {}));
   const CO = [0xe5484d, 0xff8a3d, 0xffc933, 0x43b047, 0x35c8d8, 0x3a6ad8, 0x7a4fd0, 0xff8fc0, 0xffffff, 0x6b4a2e, 0x23252f], NCO = ['Rouge', 'Orange', 'Jaune', 'Vert', 'Turquoise', 'Bleu', 'Violet', 'Rose', 'Blanc', 'Marron', 'Noir'];
   const AI = {p: ['🦋', 'Ailes de papillon', 8000, 6], m: ['⚙️', 'Ailes mécaniques', 20000, 5], a: ['🕊️', 'Ailes d’ange', 30000, 8], d: ['🐉', 'Ailes de dragon', 45000, 0]};
@@ -139,7 +139,7 @@
 
   /* ================= la fenêtre « Mon style » ================= */
   const ONG = [['a', '🪽 Ailes', 'sty261a'], ['s', '🎒 Sac à dos', 'sty261s'], ['p', '☂️ Parapluie', 'sty261p'], ['m', '🚶 Démarche', 'sty261m'], ['t', '👕 T-shirt', 'sty261t'], ['c', '🃏 Ma carte', 'car261']];
-  const onglets = p => `<div class="tabs" role="tablist">${ONG.map(([, l, q]) => `<button class="btn ${p === q ? 'gold' : 'alt'}" role="tab" aria-selected="${p === q}" data-act="ong261" data-k="${q}">${__t(l)}</button>`).join('')}</div>`; ACTS.ong261 = b => { if (ONG.some(o => o[2] === b.dataset.k)) openPanel(b.dataset.k); };
+  const onglets = p => `<div class="tabs" role="tablist" style="flex-wrap:wrap">${ONG.map(([, l, q]) => `<button class="btn ${p === q ? 'gold' : 'alt'}" role="tab" aria-selected="${p === q}" data-act="ong261" data-k="${q}">${__t(l)}</button>`).join('')}</div>`; ACTS.ong261 = b => { if (ONG.some(o => o[2] === b.dataset.k)) openPanel(b.dataset.k); };
   const coul = (k, on) => `<div style="display:flex;flex-wrap:wrap;gap:6px">${CO.map((c, i) => `<button data-act="sty261c" data-c="${k}" data-k="${i}" aria-label="${__t(NCO[i])}" title="${__t(NCO[i])}" style="width:38px;height:38px;border-radius:9px;background:${hx(c)};border:3px solid ${on === i ? '#ffc933' : '#1d2340'};${on === i ? 'box-shadow:0 0 0 2px #1d2340;' : ''}cursor:pointer"></button>`).join('')}</div>`, choix = (k, l, on) => `<div style="display:flex;flex-wrap:wrap;gap:6px">${l.map(([v, t]) => `<button class="btn ${on === v ? 'gold' : 'alt'}" data-act="sty261c" data-c="${k}" data-k="${esc(String(v))}" aria-pressed="${on === v}" style="min-height:40px">${t}</button>`).join('')}</div>`;
   const deux = (img, h) => `<div style="display:flex;flex-wrap:wrap;gap:12px"><div style="flex:1 1 200px;max-width:300px;margin:0 auto"><img src="${img}" alt="" style="width:100%;border-radius:14px;border:3px solid var(--ink)"></div><div style="flex:2 1 260px;display:flex;flex-direction:column;gap:8px">${h}</div></div>`;
   const garde = f => { const p = document.getElementById('panelBody'), y = p ? p.scrollTop : 0; f(); renderPanel(); const q = document.getElementById('panelBody'); if (q) q.scrollTop = y; };
