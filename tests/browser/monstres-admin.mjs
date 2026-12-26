@@ -58,7 +58,7 @@ async function ouvrir(options) {
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load', timeout: 120000});
   await page.waitForFunction(() => { try { return running === true && !!W; } catch { return false; } }, null, {timeout: 60000});
   /* le temps n'avance que quand le test le demande */
-  await page.evaluate(() => { try { tutoStop(true); } catch (e) { void e; } renderer.render = () => {}; requestAnimationFrame = () => 0; closePanel(); mgOpen = false; enemies.forEach(e => { e.dead = true; e.respawn = 1e9; }); const st = document.createElement('style'); st.textContent = '#tuto{display:none!important}'; document.head.append(st); S.cheats = true;  });
+  await page.evaluate(() => { try { tutoStop(true); } catch (e) { void e; } wxKind = () => 'soleil'; WX.world = null; /* beau temps tout de suite. Sinon la météo change toutes les 6 minutes : une tempête de sable pousserait le joueur pendant le test */ renderer.render = () => {}; requestAnimationFrame = () => 0; closePanel(); mgOpen = false; enemies.forEach(e => { e.dead = true; e.respawn = 1e9; }); const st = document.createElement('style'); st.textContent = '#tuto{display:none!important}'; document.head.append(st); S.cheats = true;  });
   return page;
 }
 const page = await ouvrir({viewport: {width: 640, height: 360}});
