@@ -277,6 +277,16 @@
         '<b>🤝 Jouer ensemble</b> : 📍 marque un endroit pour ton groupe (/repere), la vie de tes coéquipiers s’affiche pendant les combats, @Pseudo dans le tchat prévient un joueur, les invitations ont Accepter / Refuser, et /bloques liste les joueurs bloqués.',
         '<b>☁️ Sauvegarde</b> : le petit nuage à gauche de l’heure montre si ta partie est bien enregistrée (✓ vert). Si le jeu rame sur un vieil ordinateur, choisis les graphismes <b>Bas</b> (/graphismes bas).'
       ], [['Réglages sur le compte', '/reglagescompte'], ['Météo', '/previsions'], ['Carnet d’argent', '/carnetargent'], ['Marquer un endroit', '/repere'], ['Joueurs bloqués', '/bloques']]),
+      C('🎉', 'Nouveaux jeux et nouvelles aventures', [ /* liste 9 */
+        '<b>❓ Le « ? »</b> en haut de chaque fenêtre l’explique en trois phrases, et le bouton à toucher en premier clignote. Tu ne sais pas quoi faire ? <b>/envie</b> te propose une activité selon ton humeur.',
+        '<b>⚔️ Combats</b> : reste 6 secondes près d’un ami à terre pour le relever. Garde Tab (ou ton doigt sur la barre d’armes) pour ouvrir la roue des armes. Entraîne-toi contre un boss sans rien perdre (/repetition), joue une carte défi (/defiboss), choisis ton rôle dans le groupe (/role) ou fais combattre ton monstre (/duelmonstres).',
+        '<b>🕹️ Jeux</b> : les bornes d’arcade (/arcade), les mots mêlés du jour (/motscaches), le champ de mines des gobelins (/mines), le baby-foot (/babyfoot), la pétanque (/petanque), la course de relais (/relais) et le manoir à plusieurs (/escape).',
+        '<b>🗺️ Aventures</b> : le jet-ski (/jetski), les grandes fouilles (/fouilles), la banquise qui dérive (/banquise) et les souterrains du village (/souterrains).',
+        '<b>🐑 Animaux</b> : coiffe tes moutons (/moutons), regarde tes montures jouer ensemble (/pre) et choisis leur cri (/cri).',
+        '<b>🏡 Maison et métiers</b> : le taxi des îles (/taxi), ta roulotte à crêpes (/roulotte), le souffleur de verre (/verre), les vitraux (/vitraux), le jardin zen (/jardinzen) et la maquette de ta maison (/maquette).',
+        '<b>🎁 Entre amis</b> : l’orchestre (/orchestre), la pyramide de joueurs (/pyramide), le cadeau à plusieurs (/cagnotte), la carte au trésor pour un ami (/tresorami) et les photos décorées (/decorphoto).',
+        '<b>💻 Ton compte</b> : ouvre-le sur un ordinateur avec ton téléphone, sans mot de passe (/ordinateur), et garde une copie de ta partie (/copiepartie). Un compte supprimé attend 7 jours : tu peux encore changer d’avis en te reconnectant.'
+      ], [['Selon ton envie', '/envie'], ['Bornes d’arcade', '/arcade'], ['Les souterrains', '/souterrains'], ['Carte au trésor', '/tresorami'], ['Copie de ma partie', '/copiepartie']]),
       C('🎄', 'Fêtes, souvenirs et cadeaux', [
         '<b>Calendrier de l’Avent</b> (/avent) : en décembre, une porte par jour avec un cadeau, et la grande surprise le 24. Une porte ratée peut encore s’ouvrir jusqu’au 31 décembre.',
         '<b>Poisson d’avril</b> (/poisson) : le 1er avril, les monstres marchent à l’envers et tu colles des poissons dans le dos des autres. <b>14 juillet</b> (/14juillet) : bal et lampions sur l’Île de départ, et feu d’artifice à 22 h.',

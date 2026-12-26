@@ -79,12 +79,12 @@ async function commun(page, nom, bouton, tourner, joystick) {
   verifie(proche(apres.d, debut.d), `${nom} : la distance a changé en tournant`);
   const m = await avance(page, joystick);
   verifie(m.long > 1 && m.ecart < 0.1, `${nom} : « avancer » ne suit pas la caméra ${JSON.stringify(m)}`);
-  /* un grand mur entre la caméra et le joueur : la caméra passe devant, puis reprend sa distance */
+  /* un grand mur entre la caméra et le joueur : le mur devient transparent (liste 9), ou bien la caméra passe devant, puis tout revient */
   const mur = await page.evaluate(() => {
     const joueur = () => P.g.getWorldPosition(new THREE.Vector3()), dist = () => { const j = joueur(); j.y += 1.2; return camera.position.distanceTo(j); }, joue = () => { for (let i = 0; i < 240; i++) update(1 / 60); }, m = new THREE.Mesh(new THREE.BoxGeometry(12, 40, 12), new THREE.MeshBasicMaterial());
-    const j = joueur(); m.position.set(j.x + Math.sin(orbYaw) * 16, 0, j.z + Math.cos(orbYaw) * 16); worldGroup.add(m); joue(); const avec = dist(); worldGroup.remove(m); joue(); return {avec, sans: dist()};
+    const j = joueur(); m.position.set(j.x + Math.sin(orbYaw) * 16, 0, j.z + Math.cos(orbYaw) * 16); worldGroup.add(m); joue(); const avec = dist(), voile = m.material.transparent ? m.material.opacity : 1; worldGroup.remove(m); joue(); return {avec, voile, sans: dist()};
   });
-  verifie(mur.avec < 17 && mur.avec > 4 && proche(mur.sans, debut.d, 0.1), `${nom} : un mur cache le joueur ${JSON.stringify(mur)}`);
+  verifie((mur.voile < 0.35 || mur.avec < 17) && mur.avec > 4 && proche(mur.sans, debut.d, 0.1), `${nom} : un mur cache le joueur ${JSON.stringify(mur)}`);
   /* un jeu qui place lui-même la caméra */
   const jeu = await page.evaluate(() => {
     let on = true; NX.cam(() => (on ? [1, 30, 2, 0, 0, 0] : null)); update(0.001); update(0.001);

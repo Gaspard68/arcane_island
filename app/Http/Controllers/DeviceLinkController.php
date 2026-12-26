@@ -50,7 +50,7 @@ class DeviceLinkController extends Controller
             return response()->json(['state' => 'attente']);
         }
         $u = User::find($l->user_id);
-        if (! DB::table('device_links')->where('id', $l->id)->delete() || $u->isBanned() || $u->trashed_at) {
+        if (! DB::table('device_links')->where('id', $l->id)->delete() || ! $u || $u->isBanned() || $u->trashed_at) {
             return response()->json(['state' => 'fini']);
         }
         $r = app(GameAccountController::class)->session($u);
