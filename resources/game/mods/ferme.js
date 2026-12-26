@@ -175,7 +175,7 @@
     put(head, B(0.3, 0.3, 0.26, dark), 0.14, 0, 0); put(head, SPH(0.14, wool, undefined, 6, 5), 0.06, 0.15, 0);
     [-1, 1].forEach(s => { put(head, B(0.06, 0.06, 0.16, dark), 0.06, 0.05, s * 0.18); put(head, SPH(0.03, 0xffffff, {basic: true}), 0.29, 0.06, s * 0.08); });
     const legs = [[0.32, 0.18], [0.32, -0.18], [-0.32, 0.18], [-0.32, -0.18]].map(([x, z]) => put(g, B(0.1, 0.46, 0.1, dark), x, 0.23, z));
-    return {g, head, legs, sp: 0.5, kind: 'mouton'};
+    return {g, head, legs, sp: 0.5, kind: 'mouton', laine: g.children.slice(0, 4)};
   }
   const MAKERS = {poule: makeHen, vache: makeCow, mouton: makeSheep};
   /* zone où les animaux se promènent : devant la cabane, dans l'enclos */
@@ -189,9 +189,11 @@
     for (let i = 0; i < n; i++) {
       const a = MAKERS[k](); a.x = A.x0 + Math.random() * (A.x1 - A.x0); a.z = A.z0 + Math.random() * (A.z1 - A.z0);
       a.g.position.set(a.x, 0, a.z); a.g.rotation.y = Math.random() * 6.28; a.ph = Math.random() * 10; a.wait = Math.random() * 3; pick(a, A);
-      FM.g.add(a.g); FM.ani.push(a);
+      FM.g.add(a.g); FM.ani.push(a); if (k === 'mouton' && window.coiffe239) window.coiffe239(a, i); /* liste 9 : sa coupe du salon */
     }
   }
+
+  window.pen239 = () => fillPen('mouton');
 
   function fence(g, P) {
     const col = 0xb08a5a, x0 = P.ox - P.w / 2, z0 = -P.d / 2;
