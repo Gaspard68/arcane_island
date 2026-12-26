@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.273.0](https://github.com/Gaspard68/arcane_island/compare/v2.272.0...v2.273.0) (2026-12-26)
+
+### Nouveautés
+
+* choisis la taille des fenêtres (bouton ⤢, bords et coin à tirer), et la fenêtre gardée à côté retrouve sa bande de couleur ([#24](https://github.com/Gaspard68/arcane_island/issues/24)) ([0ceda7e](https://github.com/Gaspard68/arcane_island/commit/0ceda7e9389f390a6e792eb1ae4ad40c4e9b70bf))
+
+### Corrections
+
+* avec /traverser, on peut redescendre et se poser (Alt, F ou ▼), et Maj ne reste plus bloquée quand on quitte la fenêtre ([#26](https://github.com/Gaspard68/arcane_island/issues/26)) ([30344d5](https://github.com/Gaspard68/arcane_island/commit/30344d5b968f728d923c461e62fdcb8d34e23e8e))
+* les minerais de la Petite mine ne sont plus à l’intérieur de la colline ([#23](https://github.com/Gaspard68/arcane_island/issues/23)) ([bc733a7](https://github.com/Gaspard68/arcane_island/commit/bc733a7c06236417b5f530e8444e7250ec3395bd))
+* plus de mer, de pluie ni de nuages dans les lieux fermés ou sous terre ([#25](https://github.com/Gaspard68/arcane_island/issues/25)) ([faa7e12](https://github.com/Gaspard68/arcane_island/commit/faa7e12df24e93443dbe11452a6bf7b947f85273))
+
 ## [2.272.0](https://github.com/Gaspard68/arcane_island/compare/v2.271.2...v2.272.0) (2026-12-26)
 
 ### Nouveautés
