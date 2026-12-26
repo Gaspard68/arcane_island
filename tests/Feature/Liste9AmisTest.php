@@ -101,6 +101,22 @@ class Liste9AmisTest extends TestCase
         $this->assertSame(1, DB::table('group_gifts')->count()); // les deux vides ont disparu
     }
 
+    public function test_cagnotte_pour_un_compte_dans_la_corbeille_est_remboursee(): void
+    {
+        foreach ([fn (int $id) => $this->as('Bob')->postJson("/api/cagnottes/$id/envoyer")->assertOk(), function () {
+            $this->travel(8)->days();
+            GameEvents::friendGifts();
+        }] as $i => $envoi) {
+            DB::table('users')->where('pseudo', 'Lea')->update(['trashed_at' => null]);
+            $id = $this->open();
+            $this->as('Zoe')->postJson("/api/cagnottes/$id/part", ['gold' => 60, 'word' => 'Coucou'])->assertOk();
+            DB::table('users')->where('pseudo', 'Lea')->update(['trashed_at' => now()]);
+            $envoi($id);
+            $this->assertSame($i + 1, DB::table('mails')->where('user_id', $this->id('Zoe'))->where('gold', 60)->count());
+            $this->assertSame([0, 0], [DB::table('mails')->where('user_id', $this->id('Lea'))->count(), DB::table('group_gifts')->count()]);
+        }
+    }
+
     public function test_un_joueur_interdit_de_donner_ne_participe_pas(): void
     {
         $id = $this->open();

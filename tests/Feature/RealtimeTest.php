@@ -68,6 +68,9 @@ class RealtimeTest extends TestCase
         $auth($b, "private-player.$aliceId")->assertForbidden();
         $auth($a, "presence-mp.$sa.plaines")->assertOk()->assertJsonPath('channel_data', json_encode(['user_id' => (string) $aliceId, 'user_info' => ['id' => $aliceId, 'pseudo' => 'Alice']]));
         $auth($a, "presence-mp.$sa.base@$aliceId")->assertOk();
+        DB::table('users')->where('id', $aliceId)->update(['is_admin' => true]); // un admin est signalé aux autres : lui seul peut être invisible
+        $auth($a, "presence-mp.$sa.plaines")->assertOk()->assertJsonPath('channel_data', json_encode(['user_id' => (string) $aliceId, 'user_info' => ['id' => $aliceId, 'pseudo' => 'Alice', 'a' => 1]]));
+        DB::table('users')->where('id', $aliceId)->update(['is_admin' => false]);
         $auth($b, "presence-mp.$sa.plaines")->assertForbidden();
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
