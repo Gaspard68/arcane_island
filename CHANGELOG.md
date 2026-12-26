@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.275.0](https://github.com/Gaspard68/arcane_island/compare/v2.274.1...v2.275.0) (2026-12-26)
+
+### Nouveautés
+
+* choisis tout quand tu crées un monstre ou un personnage (argent et objets offerts, durées, couleurs, taille, niveau…) ([#30](https://github.com/Gaspard68/arcane_island/issues/30)) ([8a05e1a](https://github.com/Gaspard68/arcane_island/commit/8a05e1ad2a07cfce2fd1fef081dc600a129a6ada))
+
 ## [2.274.1](https://github.com/Gaspard68/arcane_island/compare/v2.274.0...v2.274.1) (2026-12-26)
 
 ### Corrections
