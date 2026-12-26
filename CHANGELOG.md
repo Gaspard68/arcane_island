@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.274.1](https://github.com/Gaspard68/arcane_island/compare/v2.274.0...v2.274.1) (2026-12-26)
+
+### Corrections
+
+* les monstres créés par un admin bougent, attaquent et s’enlèvent sur toutes les îles (plus de statues) ([#29](https://github.com/Gaspard68/arcane_island/issues/29)) ([94a6650](https://github.com/Gaspard68/arcane_island/commit/94a6650b185159ff0dbd0b96a2bbfd98f8180010))
+
 ## [2.274.0](https://github.com/Gaspard68/arcane_island/compare/v2.273.0...v2.274.0) (2026-12-26)
 
 ### Nouveautés
