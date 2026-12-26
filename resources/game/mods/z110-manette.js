@@ -21,7 +21,7 @@
     ['special', __t('Attaque spéciale'), 'special'], ['transfo', __t('Transformation'), 'transfo'], ['monture', __t('Monter ou descendre de sa monture'), 'monture'],
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
-    ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
+    ['role', __t('Action de groupe (mon rôle)'), null], ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
     ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['duo', __t('Jouer à deux sur cet écran'), null], ['sacpret', __t('Prendre le sac prêt suivant'), null], ['graph', __t('Graphismes'), null], ['repere', __t('Marquer un endroit pour ton groupe'), null], ['sauver', __t('Sauvegarder tout de suite'), null], ['ou', __t('Où trouver ça ?'), null], ['minicarte', __t('Taille de la mini-carte'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
@@ -49,8 +49,11 @@
   window.addEventListener('gamepadconnected', e => { if (!seen) { seen = true; try { toast(__tt`🎮 Manette branchée : ${String(e.gamepad.id || 'manette').slice(0, 40)} (réglages : /manette)`, '#7ee0a1'); } catch (er) { void er; } } });
 
   /* ---------- une action (appui ou relâchement) ---------- */
+  let roueT = 0;
   function doAct(a, down) {
     if (!a) return;
+    if (window.roue233 && (a === 'armePrec' || a === 'armeSuiv')) { if (down) { roueT = running && !panelOpen ? performance.now() : 0; return; } if (!roueT) return; roueT = 0; down = true; } /* appui court : arme suivante ; appui long : la roue */
+    if (a === 'role') { if (down && running && !panelOpen && window.agir233) window.agir233(); return; }
     if (down && typeof window.inp134 === 'function') window.inp134();
     if (a === 'attaque') { atkHeld = down && running && !panelOpen; return; }
     if (!down && (a === 'armePrec' || a === 'armeSuiv' || a === 'menu' || a === 'carte' || a === 'village' || a === 'notifs' || a === 'simple' || a === 'coffre' || a === 'serie' || a === 'duo' || a === 'sacpret' || a === 'graph')) return;
@@ -164,6 +167,9 @@
     const gp = Array.from(pads || []).find(p => p && p.connected);
     if (!gp) { if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay), rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, rm = Math.hypot(rx, ry);
+    /* roue des armes : on garde la croix gauche ou droite, et un joystick vise */
+    const ro = window.roue233; if (roueT && !ro.on && performance.now() - roueT > 320) { ro.ouvrir(); if (!ro.on) roueT = 0; }
+    if (ro && ro.on) { ro.viser(rm > m ? rx : ax, rm > m ? ry : ay, 0.45); joy.active = false; joy.x = joy.y = 0; gp.buttons.forEach((b, i) => { const p = pressed(b); if (!p && prev[i] && /^arme/.test(actOf(i))) { roueT = 0; ro.fermer(); } prev[i] = p; }); return; }
     /* déplacement : on ne touche pas au joystick tactile s'il est utilisé */
     if (!joy.active || joy.id === 'pad') {
       if (m > DEAD && running && !winOpen()) { const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; joy.active = true; joy.id = 'pad'; joy.x = ax * k; joy.y = ay * k; usingJoy = true; try { mouse.active = false; } catch (e) { void e; } }
