@@ -99,9 +99,30 @@ for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'pla
   for (const [k, t] of Object.entries({bouge: 'le monstre créé ne bouge pas', attaque: 'le monstre créé n’attaque pas', parle: 'sa fonction ne marche pas quand il touche', revient: 'il ne revient pas après sa mort', monstreEnleve: 'le monstre créé ne s’enlève pas', calmeParle: 'le monstre calme ne réagit pas', calmeSuit: 'le monstre calme ne suit pas', pnjParle: 'le personnage ne parle pas', pnjEnleve: 'le personnage ne s’enlève pas', spawnAttaque: 'le monstre de /spawn n’attaque pas', spawnEnleve: '/despawn ne l’enlève pas'})) verifie(r[k], dit + t);
   verifie(bless ? r.degats > 0 && r.spawnDegats > 0 : r.degats === 0 && r.spawnDegats === 0, `${dit}dégâts ${r.degats} et ${r.spawnDegats}`);
 }
+/* tout choisir : l'argent offert, l'objet, quand, les couleurs, la taille… et tout retrouver avec « Modifier » */
+const regl = await page.evaluate(async () => {
+  const pause = ms => new Promise(ok => setTimeout(ok, ms)), jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
+  const choisir = (nom, i, v) => { const s = [...document.querySelectorAll(`#panelBody select[aria-label="${nom}"]`)][i]; s.value = v; s.dispatchEvent(new Event('change')); };
+  const ecrire = (nom, v) => { const q = [...document.querySelectorAll(`#panelBody input[aria-label="${nom}"]`)].pop(); q.value = v; q.dispatchEvent(new Event('input')); };
+  const o = {}; player.pos.set(9, 0, 9);
+  AX.open('ax_npcs', {name: 'Riche', l0: 'Tiens', l5: 'Sixième phrase', f: {cadeau: ''}});
+  choisir('Combien ?', 0, 'libre'); ecrire('Combien ?', '12345'); choisir('Quand ?', 0, 'toujours'); choisir('Taille', 0, 'libre'); ecrire('Taille', '1.7'); choisir('Haut', 0, 'libre'); ecrire('Haut', '#123456');
+  o.v = AX.v.f.cadeau; o.phrases = !!document.querySelector('#ax_l5');
+  await ACTS.ax_mkpnj(document.createElement('button')); closePanel(); await jusqua(() => AX.near('pnj').length); const t = AX.near('pnj')[0][0]; o.data = [t.data.size, t.data.look.shirt, t.data.lines.length, t.data.fns[0].v];
+  const it = interactables.find(q => q.label === 'Parler à Riche'); let g = S.gold; it.action(); o.argent = S.gold - g; g = S.gold; it.action(); o.encore = S.gold - g;
+  ACTS.ax_edit({dataset: {k: String(t.id)}}); o.relu = [document.querySelector('#panelBody input[aria-label="Combien ?"]')?.value, document.querySelector('#panelBody input[aria-label="Taille"]')?.value, document.querySelector('#panelBody input[aria-label="Haut"]')?.value]; closePanel();
+  const donne = (id, v) => AX.runFns({id, name: 'X', pos: player.pos, say() {}}, {fns: [{k: 'cadeau', v}]});
+  const ore = Object.keys(ORES)[0]; let n = S.ores[ore] || 0; donne('t1', `ore.${ore}:7:une`); donne('t1', `ore.${ore}:7:une`); o.minerai = S.ores[ore] - n; n = S.ores[ore]; donne('t2', `ore.${ore}:3:heure`); donne('t2', `ore.${ore}:3:heure`); o.heure = S.ores[ore] - n;
+  g = S.gold; donne('t3', 'or:500'); donne('t3', 'or:500'); o.ancien = S.gold - g; /* les anciens cadeaux restent « une fois par jour » */
+  AX.open('ax_mons', {name: 'Rapide', base: 'loup', f: {}, level: '33', delay: '9', speed: '3.3', loot: 'res:bois', pct: '37'}); await ACTS.ax_mkmon(document.createElement('button')); closePanel(); await jusqua(() => enemies.some(q => q.ax && q.ax.data.name === 'Rapide')); const e = enemies.find(q => q.ax && q.ax.data.name === 'Rapide'); o.monstre = [e.level, e.ax.data.delay, e.ax.data.speed, e.ax.data.item.pct];
+  ACTS.ax_edit({dataset: {k: String(e.ax.id)}}); o.mrelu = [AX.v.level, AX.v.delay, AX.v.speed, AX.v.pct]; closePanel();
+  return o;
+});
+const attendu = {v: 'or:12345:toujours', phrases: true, data: [1.7, 0x123456, 2, 'or:12345:toujours'], argent: 12345, encore: 12345, relu: ['12345', '1.7', '#123456'], minerai: 7, heure: 3, ancien: 500, monstre: [33, 9, 3.3, 37], mrelu: ['33', '9', '3.3', '37']};
+for (const [k, v] of Object.entries(attendu)) verifie(JSON.stringify(regl[k]) === JSON.stringify(v), `réglages, ${k} : ${JSON.stringify(regl[k])} au lieu de ${JSON.stringify(v)}`);
 verifie(!erreurs.length, 'erreurs : ' + [...new Set(erreurs)].join(' | '));
 await browser.close();
 server.close();
 if (out.length) { console.error(`Monstres des admins : ${out.length} problème(s)\n- ` + out.join('\n- ')); process.exit(1); }
-console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles.');
+console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles, et leurs réglages sont gardés.');
 process.exit(0);

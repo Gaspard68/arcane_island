@@ -18,6 +18,17 @@
   AX.lab = (l, h) => `<label style="display:flex;flex-direction:column;gap:3px;flex:1;min-width:150px"><small>${l}</small>${h}</label>`;
   AX.in = (key, l, more, def) => { if (AX.v[key] === undefined) AX.v[key] = def === undefined ? '' : def; return AX.lab(l, `<input id="ax_${key}" ${more || ''} value="${esc(String(AX.v[key]))}" oninput="AX.v.${key} = this.value" autocomplete="off" style="${ip}">`); };
   AX.sel = (key, l, list, def, redraw) => { if (AX.v[key] === undefined) AX.v[key] = def === undefined ? String(list[0][0]) : def; return AX.lab(l, `<select id="ax_${key}" onchange="AX.v.${key} = this.value;${redraw ? 'renderPanel()' : ''}" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${String(k) === String(AX.v[key]) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`); };
+  /* un choix tout prêt, ou « Autre… » pour écrire ce qu'on veut. o : {min, max, unit} pour un nombre, {color: true} pour une couleur, {get, set} si la valeur n'est pas dans AX.v */
+  const FREE = {};
+  AX.free = (key, l, list, def, o) => {
+    const get = o.get || (() => AX.v[key]), set = o.set || (v => { AX.v[key] = v; }); if (get() === undefined) set(def === undefined ? String(list[0][0]) : String(def));
+    const v = String(get()), X = AX.v.libre || (AX.v.libre = {}), on = X[key] || !list.some(([k]) => String(k) === v); FREE[key] = {set, o};
+    const s = `<select aria-label="${esc(l)}" onchange="AX.freeSel('${key}', this.value)" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${!on && String(k) === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="libre"${on ? ' selected' : ''}>✏️ Autre…</option></select>`;
+    const q = !on ? '' : o.color ? `<input type="color" aria-label="${esc(l)}" value="#${(+v || 0).toString(16).padStart(6, '0')}" oninput="AX.freeIn('${key}', parseInt(this.value.slice(1), 16))" style="${ip}">` : `<input aria-label="${esc(l)}" inputmode="decimal" maxlength="9" value="${esc(v)}" oninput="AX.freeIn('${key}', this.value)" autocomplete="off" style="${ip}"><small>${`De ${o.min} à ${o.max}${o.unit ? ' ' + o.unit : ''}`}</small>`;
+    return AX.lab(l, s + q);
+  };
+  AX.freeSel = (key, v) => { const X = AX.v.libre || (AX.v.libre = {}), f = FREE[key]; X[key] = v === 'libre'; if (v !== 'libre') f.set(v); else if (f.o.color) f.set('16777215'); renderPanel(); };
+  AX.freeIn = (key, v) => { const o = FREE[key].o; if (o.color) { FREE[key].set(String(v)); return; } const n = +String(v).replace(/\s/g, '').replace(',', '.'); if (String(v).trim() !== '' && isFinite(n)) FREE[key].set(String(clamp(n, o.min, o.max))); };
   AX.box = (key, l) => `<button class="btn ${AX.v[key] ? 'green' : 'alt'}" data-act="ax_box" data-k="${key}" aria-pressed="${!!AX.v[key]}">${AX.v[key] ? '☑' : '☐'} ${l}</button>`;
   ACTS.ax_box = b => { AX.v[b.dataset.k] = !AX.v[b.dataset.k]; renderPanel(); };
   AX.open = (name, v) => { AX.v = v || {}; openPanel(name); };
