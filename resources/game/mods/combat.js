@@ -159,7 +159,7 @@
       const pairs = [], map = new Map();
       e.g.traverse(o => {
         if (!o.isMesh || !o.material) return;
-        const one = m => { if (!map.has(m)) { const c2 = m.clone(); c2.transparent = true; map.set(m, c2); } return map.get(m); };
+        const one = m => { if (!map.has(m)) { const c2 = m.clone(); c2.transparent = true; if (m.userData.baseE) c2.userData.baseE = m.userData.baseE.clone(); map.set(m, c2); } return map.get(m); };
         pairs.push([o, o.material]);
         o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
       });

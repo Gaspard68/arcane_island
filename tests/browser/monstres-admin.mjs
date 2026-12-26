@@ -3,7 +3,7 @@
  * Ouvre le vrai jeu dans Chrome et vérifie, sur l'Île de départ, deux îles principales (sans niveau), le commerce et une île de monstres :
  * le monstre a son nom et sa vie, il bouge, il attaque (sans enlever de vie sur l'Île de départ), il revient après sa mort,
  * le personnage parle, et « Enlever » les supprime vraiment (pas de statue qui reste).
- * Vérifie aussi les 9 types (doré, nocturne, ombre, malin, élites) sur une île brouillon.
+ * Vérifie aussi les 10 types (doré, nocturne, ombre, paisible, malin, élites) et leurs mélanges sur une île brouillon.
  * Lancer : node tests/browser/monstres-admin.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -123,46 +123,53 @@ const regl = await page.evaluate(async () => {
 const attendu = {v: 'or:12345:toujours', phrases: true, data: [1.7, 0x123456, 2, 'or:12345:toujours'], argent: 12345, encore: 12345, relu: ['12345', '1.7', '#123456'], minerai: 7, heure: 3, ancien: 500, monstre: [33, 9, 3.3, 37], mrelu: ['33', '9', '3.3', '37']};
 for (const [k, v] of Object.entries(attendu)) verifie(JSON.stringify(regl[k]) === JSON.stringify(v), `réglages, ${k} : ${JSON.stringify(regl[k])} au lieu de ${JSON.stringify(v)}`);
 /* les types (doré, nocturne, ombre, malin, élites) posés sur une île brouillon avec « Tout poser » */
-const TYPES = ['dore', 'nocturne', 'ombre', 'malin', 'rapide', 'explosif', 'regen', 'invisible', 'blinde'];
+const TYPES = ['dore', 'nocturne', 'ombre', 'malin', 'rapide', 'explosif', 'regen', 'invisible', 'blinde', 'paisible', 'dore+paisible', 'dore+invisible', 'dore+rapide', 'ombre+nocturne+dore+blinde', 'ombre+invisible', 'malin+nocturne+paisible'];
 const types = await page.evaluate(async liste => {
   const pause = ms => new Promise(ok => setTimeout(ok, ms)), jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
   const joue = s => { for (let i = 0; i < s * 30; i++) { update(1 / 30); S.hp = maxHp(); player.dying = false; } };
   AX.isles.set([{id: 1, world: 'ile_a1', name: 'Essai', universe: 'Test', public: false, by: 'Testeur', data: {kind: 'normal', ground: 8179546, sand: 15916180, sea: 3844326, sky: 10476799, size: 48, lmin: 10, lmax: 10, deco: null, relief: false, music: null, welcome: null}}]);
   buildWorld('ile_a1'); player.pos.set(0, 0, 20); joue(1); await AX.poll(); await pause(300);
-  const miens = v => enemies.filter(e => e.ax && e.ax.data.variant === v), choisir = (id, v) => { const s = document.querySelector(id); s.value = v; s.dispatchEvent(new Event('change')); };
-  const etat = e => ({nom: e.nmEl.textContent, vie: e.maxHp, niveau: e.level, dore: e.gold != null, nuit: !!e.nuit, ombre: !!e.b084 && e.mats.every(m => m.userData.b084), malin: !!e.b005, elite: e.elite || '', auras: e.g.children.filter(o => o.isSprite).length});
-  const pose = async (v, plus) => { AX.open('ax_lib', {k: 'spawner', base: 'loup', count: '2', radius: '4', delay: '3', level: '10', ...plus}); choisir('#ax_variant', v); await ACTS.ax_libp(document.createElement('button')); closePanel(); await jusqua(() => miens(v).length === 2); };
+  const miens = v => enemies.filter(e => e.ax && (e.ax.data.variants || []).join('+') === v), choisir = v => v.split('+').filter(Boolean).forEach(k => ACTS.ax_type({dataset: {k}})), choisis = () => [...document.querySelectorAll('#panelBody [data-act="ax_type"][aria-pressed="true"]')].map(q => q.dataset.k).sort().join('+');
+  const couleurs = (e, f) => { let n = 0, k = 0; e.g.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.isMeshBasicMaterial) return; n++; if (f(o.material)) k++; }); return n > 0 && k === n; };
+  const etat = e => ({nom: e.nmEl.textContent, vie: e.maxHp, niveau: e.level, dore: e.gold != null, nuit: !!e.nuit, ombre: !!e.b084 && e.mats.every(m => m.userData.b084), malin: !!e.b005, elite: e.elite || '', paisible: !!e.tame, or: couleurs(e, m => m.emissive && m.emissive.getHex() === 0x7a5600), voile: couleurs(e, m => m.transparent && m.opacity < 0.9), auras: e.g.children.filter(o => o.isSprite).length});
+  const pose = async (v, plus) => { AX.open('ax_lib', {k: 'spawner', base: 'loup', count: '2', radius: '4', delay: '3', level: '10', ...plus}); choisir(v); await ACTS.ax_libp(document.createElement('button')); closePanel(); await jusqua(() => miens(v).length === 2); };
   const o = {};
   await pose('', {}); const normal = enemies.find(e => e.ax && e.ax.data.base === 'loup').maxHp; o.normal = normal;
   for (const v of liste) {
     await pose(v, {}); const l = miens(v), r = o[v] = {combien: l.length}; if (!l.length) continue;
-    joue(0.3); r.avant = etat(l[0]); r.info = AX.near('spawner').some(([t]) => t.data.variant === v);
+    joue(0.3); await pause(v === 'dore' ? 1500 : 100); joue(0.2); r.avant = etat(l[0]); r.info = AX.near('spawner').some(([t]) => (t.data.variants || []).join('+') === v);
     const or = S.gold; l[0].hp = 0; killEnemy(l[0]); r.gagne = S.gold - or; joue(6); r.revient = !l[0].dead; r.apres = etat(l[0]);
-    const t = AX.near('spawner').find(([q]) => q.data.variant === v)[0]; ACTS.ax_edit({dataset: {k: String(t.id)}}); r.relu = document.querySelector('#ax_variant').value; closePanel();
+    const t = AX.near('spawner').find(([q]) => (q.data.variants || []).join('+') === v)[0]; ACTS.ax_edit({dataset: {k: String(t.id)}}); r.relu = choisis(); closePanel();
     await ACTS.ax_del({dataset: {k: String(t.id)}}); await jusqua(() => !miens(v).length); r.enleve = !miens(v).length && !l[0].g.parent;
   }
   /* la vie écrite par l'admin passe avant celle du type, aussi avec « Monstre sur mesure » */
-  AX.open('ax_mons', {name: 'Roi', base: 'loup', f: {}, hp: '777'}); choisir('#ax_variant', 'dore'); await ACTS.ax_mkmon(document.createElement('button')); closePanel(); await jusqua(() => miens('dore').length); const e = miens('dore')[0]; o.mesure = [e.maxHp, e.gold != null, e.nmEl.textContent];
-  ACTS.ax_edit({dataset: {k: String(e.ax.id)}}); o.mesureRelu = AX.v.variant; closePanel();
+  AX.open('ax_mons', {name: 'Roi', base: 'loup', f: {}, hp: '777'}); choisir('rapide+dore+invisible'); await ACTS.ax_mkmon(document.createElement('button')); closePanel(); await jusqua(() => miens('dore+invisible').length); const e = miens('dore+invisible')[0]; o.mesure = [e.maxHp, e.gold != null, e.nmEl.textContent];
+  ACTS.ax_edit({dataset: {k: String(e.ax.id)}}); o.mesureRelu = choisis(); closePanel();
+  /* un monstre posé en 2.277, avec un seul type */
+  await api('POST', '/admin/choses', {world: 'ile_a1', kind: 'monstre', x: 5, z: 5, rot: 0, data: {name: 'Ancien', base: 'loup', variant: 'dore'}}); await AX.poll(); const vieux = () => enemies.find(q => q.ax && q.ax.data.name === 'Ancien'); await jusqua(vieux); o.ancien = !!vieux() && vieux().gold != null;
   return o;
 }, TYPES);
-const FORCE = {dore: 2, nocturne: 2, ombre: 1.3, malin: 1, rapide: 2.5, explosif: 2.5, regen: 2.5, invisible: 2.5, blinde: 2.5};
-const NOM = {dore: /doré/, nocturne: /🌙.*nocturne/, ombre: /🌑 Ombre/, malin: /🦊.*malin/};
+const FORCE = {ombre: 1.3, nocturne: 2, dore: 2, rapide: 2.5, explosif: 2.5, regen: 2.5, invisible: 2.5, blinde: 2.5}, ELITES = ['rapide', 'explosif', 'regen', 'invisible', 'blinde'];
+const NOM = {dore: /doré/, nocturne: /🌙.*nocturne/, ombre: /🌑 Ombre/, malin: /🦊.*malin/, paisible: /paisible/};
 for (const v of TYPES) {
-  const r = types[v], dit = `type ${v} : `; verifie(r.combien === 2, `${dit}${r.combien} monstres au lieu de 2`); if (!r.combien) continue;
+  const r = types[v], l = v.split('+'), elite = l.find(k => ELITES.includes(k)) || '', dit = `type ${v} : `; verifie(r.combien === 2, `${dit}${r.combien} monstres au lieu de 2`); if (!r.combien) continue;
+  const vie = Object.keys(FORCE).filter(k => l.includes(k)).reduce((n, k) => Math.round(n * FORCE[k]), types.normal);
   for (const [quand, e] of [['', r.avant], ['après son retour, ', r.apres]]) {
-    verifie((NOM[v] || /⭐ Élite/).test(e.nom), `${dit}${quand}son nom est « ${e.nom} »`);
-    verifie(e.vie === Math.round(types.normal * FORCE[v]) && e.niveau === 10, `${dit}${quand}vie ${e.vie} (normal : ${types.normal}), niveau ${e.niveau}`);
-    verifie(e.dore === (v === 'dore') && e.nuit === (v === 'nocturne') && e.ombre === (v === 'ombre') && e.malin === (v === 'malin') && e.elite === (NOM[v] ? '' : v), `${dit}${quand}mauvais type ${JSON.stringify(e)}`);
+    for (const k of l) verifie((NOM[k] || /⭐ Élite/).test(e.nom), `${dit}${quand}son nom est « ${e.nom} »`);
+    verifie(e.vie === vie && e.niveau === 10, `${dit}${quand}vie ${e.vie} au lieu de ${vie}, niveau ${e.niveau}`);
+    verifie(e.dore === l.includes('dore') && e.nuit === l.includes('nocturne') && e.ombre === l.includes('ombre') && e.malin === l.includes('malin') && e.paisible === l.includes('paisible') && e.elite === elite, `${dit}${quand}mauvais type ${JSON.stringify(e)}`);
+    verifie(e.or === l.includes('dore') && e.voile === l.includes('invisible'), `${dit}${quand}mauvais aspect ${JSON.stringify(e)}`);
   }
   verifie(r.avant.auras === r.apres.auras, `${dit}l’aura change au retour (${r.avant.auras}, ${r.apres.auras})`);
-  verifie(r.revient, dit + 'il ne revient pas après sa mort'); verifie(r.relu === v, `${dit}« Modifier » montre « ${r.relu} »`); verifie(r.enleve, dit + 'il ne s’enlève pas');
+  verifie(r.revient, dit + 'il ne revient pas après sa mort'); verifie(r.relu === [...l].sort().join('+'), `${dit}« Modifier » montre « ${r.relu} »`); verifie(r.enleve, dit + 'il ne s’enlève pas');
 }
 verifie(types.dore.gagne >= 8000, `type dore : seulement ${types.dore.gagne} $`);
-verifie(types.mesure[0] === 777 && types.mesure[1] && /Roi doré/.test(types.mesure[2]) && types.mesureRelu === 'dore', `monstre sur mesure doré : ${JSON.stringify(types.mesure)} ${types.mesureRelu}`);
+verifie(types.ancien, 'un monstre doré posé en 2.277 n’est plus doré');
+/* « rapide » puis « invisible » : un seul pouvoir d'élite, le dernier choisi */
+verifie(types.mesure[0] === 777 && types.mesure[1] && /Roi invisible doré/.test(types.mesure[2]) && types.mesureRelu === 'dore+invisible', `monstre sur mesure : ${JSON.stringify(types.mesure)} ${types.mesureRelu}`);
 verifie(!erreurs.length, 'erreurs : ' + [...new Set(erreurs)].join(' | '));
 await browser.close();
 server.close();
 if (out.length) { console.error(`Monstres des admins : ${out.length} problème(s)\n- ` + out.join('\n- ')); process.exit(1); }
-console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles, leurs réglages sont gardés, et les 9 types marchent sur une île brouillon.');
+console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles, leurs réglages sont gardés, et les 10 types et leurs mélanges marchent sur une île brouillon.');
 process.exit(0);

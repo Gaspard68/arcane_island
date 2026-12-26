@@ -267,14 +267,15 @@ class Idees34Test extends TestCase
         $this->as('Chef')->postJson('/api/admin/iles', array_replace_recursive($isle, ['data' => ['lmax' => 2]]))->assertStatus(422);
         $id = $this->as('Chef')->postJson('/api/admin/iles', $isle)->assertOk()->assertJsonPath('list.0.name', 'Bora')->assertJsonPath('list.0.public', false)->json('id');
         $w = "ile_a$id";
-        $spawner = ['world' => $w, 'kind' => 'spawner', 'x' => 1, 'z' => 2, 'data' => ['base' => 'loup', 'count' => 4, 'radius' => 6, 'delay' => 20, 'level' => 30, 'variant' => 'nocturne']];
+        $spawner = ['world' => $w, 'kind' => 'spawner', 'x' => 1, 'z' => 2, 'data' => ['base' => 'loup', 'count' => 4, 'radius' => 6, 'delay' => 20, 'level' => 30, 'variants' => ['dore', 'paisible']]];
         $this->as('Chef')->postJson('/api/admin/choses', $spawner)->assertCreated();
         $this->as('Chef')->postJson('/api/admin/choses', ['kind' => 'minerai'] + $spawner)->assertStatus(422); // quel minerai ?
-        $this->as('Chef')->postJson('/api/admin/choses', array_replace_recursive($spawner, ['data' => ['variant' => 'inconnu']]))->assertStatus(422);
+        $this->as('Chef')->postJson('/api/admin/choses', array_replace_recursive($spawner, ['data' => ['variants' => ['dore', 'inconnu']]]))->assertStatus(422);
+        $this->as('Chef')->postJson('/api/admin/choses', array_replace_recursive($spawner, ['data' => ['variants' => ['dore', 'dore']]]))->assertStatus(422);
         // en secret : seul un admin voit l'île et ce qu'il y a dessus
         $this->as('Alice')->getJson('/api/iles')->assertOk()->assertJsonCount(0, 'list');
         $this->as('Alice')->getJson("/api/monde/$w/choses")->assertOk()->assertJsonCount(0, 'things');
-        $this->as('Chef')->getJson("/api/monde/$w/choses")->assertJsonCount(1, 'things')->assertJsonPath('things.0.data.level', 30)->assertJsonPath('things.0.data.variant', 'nocturne');
+        $this->as('Chef')->getJson("/api/monde/$w/choses")->assertJsonCount(1, 'things')->assertJsonPath('things.0.data.level', 30)->assertJsonPath('things.0.data.variants', ['dore', 'paisible']);
         $sig = $this->as('Alice')->getJson('/api/serveur')->json('islands');
         $this->as('Alice')->postJson("/api/admin/iles/$id/publier", ['public' => true])->assertForbidden();
         $this->as('Chef')->postJson("/api/admin/iles/$id/publier", ['public' => true])->assertOk()->assertJsonPath('list.0.public', true);
