@@ -5048,6 +5048,7 @@ function applySpawn(ev, by) {
   if (/^kill_/.test(ev.what)) return applySpawn0(ev, by);
   const L = a => a ? a.length : 0, b0 = {wg: worldGroup.children.length, en: L(enemies), hv: L(harvest), ore: L(oreNodes), col: L(colliders), it: L(interactables), lb: L(labels), vo: L(VOLCANOS)};
   const s0 = SPAWN.seaMade.length, ok = applySpawn0(ev, by);
+  if (ok) for (const e of enemies.slice(b0.en)) if (!e.tame) e.parAdmin = true;
   if (ok) SPAWN.made.push({world: worldId, sea: SPAWN.seaMade.slice(s0), wg: worldGroup.children.slice(b0.wg), en: enemies.slice(b0.en), hv: harvest.slice(b0.hv), ore: oreNodes.slice(b0.ore), col: colliders.slice(b0.col), it: interactables.slice(b0.it), lb: labels.slice(b0.lb), vo: VOLCANOS.slice(b0.vo), tor: ev.what === 'tornade'});
   return ok;
 }
@@ -12409,7 +12410,7 @@ function hurtPlayer(dmg, src) {
   if (S.hp <= 0) return;
   if (mgOpen) return; // invincible pendant un mini-jeu
   if (SPEC.on) return; // spectateur : rien ne le touche
-  if (W && W.depart) return; // 2.51 : rien ne blesse sur l'Île de départ
+  if (W && W.depart) { if (src && (src.parAdmin || src.ax)) { dmgNum(player.pos, '💥', '#ff9a8b', 3); if (window.AX && AX.touche) AX.touche(src); } return; } // 2.51 : rien ne blesse sur l'Île de départ
   if (godOn()) { S.hp = maxHp(); dmgNum(player.pos, 'INVINCIBLE', '#ffe27a', 2.4); return; }
   dmg *= hookMul('hurt', dmg, src); if (!(dmg > 0)) return; /* 2.166 : modules (esquive, parade…) */
   sfx('hurt', 0.12);
@@ -15516,12 +15517,12 @@ function update(dt) {
     let tx = player.pos.x, tz = player.pos.z, tid = MP.me || 0;
     e.tgt = e.aggro ? (tid || 1) : 0;
     const dx = tx - e.pos.x, dz = tz - e.pos.z, d = nc ? 99 : Math.hypot(dx, dz);
-    if (d < (e.def.boss ? 18 : 9) && !e.tame && !invisOn() && !elxOn('invisibilite') && !SPEC.on) e.aggro = true;
+    if (d < (e.def.boss ? 18 : 9) && !e.tame && !(e.ax && e.ax.data.calm) && !invisOn() && !elxOn('invisibilite') && !SPEC.on) e.aggro = true;
     if (d > (e.def.boss ? 40 : 22) || invisOn() || SPEC.on) e.aggro = false;
     if (e.def.boss && updateBoss(e, dt, d)) { e.anim(e.t, false); continue; }
     let vx = 0, vz = 0, mv = mvN;
     const reach = 1.3 + 0.6 * e.def.size;
-    if (W.depart) e.aggro = false; // 2.51 : sur l'Île de départ, les animaux n'attaquent jamais
+    if (W.depart && !(e.parAdmin || e.ax)) e.aggro = false; // 2.51 : sur l'Île de départ, les animaux n'attaquent jamais (sauf ce qu'un admin fait apparaître, mais ses coups n'enlèvent pas de vie)
     if (nc) { /* position et attaques venues du meneur */ }
     else if (e.aggro && (tid === (MP.me || 0) ? S.hp > 0 : true)) {
       if (d > reach) { vx = dx / d; vz = dz / d; mv = true; }
@@ -53331,18 +53332,29 @@ setInterval(() => {
     animated.push(an);
     return {remove() { worldGroup.remove(g); off(colliders, col); off(interactables, it); off(labels, lb); lb.el.remove(); off(animated, an); }};
   };
+  /* une île sans niveau (île principale, village, commerce…) : le monstre prend le niveau de son monde à lui, sinon il n'était créé qu'à moitié (ni nom, ni vie, ni mouvement) */
+  const nivOf = (d, kind) => (d.level ? [d.level, d.level] : W.lvl || homeLvl(kind));
+  const auNiv = (l, f) => { const k = W.lvl; W.lvl = l; try { return f(); } finally { if (k === undefined) delete W.lvl; else W.lvl = k; } };
   const makeMon = t => {
     const d = t.data, b = ENEMIES[d.base]; if (!b || !W) return null; const key = 'ax_monstre', s = clamp(d.size || 1, 0.3, 6), def = Object.assign({}, b, {baseDef: b.baseDef || b, name: d.name || b.name, size: b.size * s, h: (b.h || 2) * s, speed: b.speed * (d.speed || 1), boss: false, miniboss: false, ax: 1}, d.color !== undefined && d.color !== null ? {color: d.color} : {}, d.color2 !== undefined && d.color2 !== null ? {accent: d.color2} : {});
-    let e; ENEMIES[key] = def; try { spawnEnemy(key, false, Math.random); e = enemies[enemies.length - 1]; } finally { delete ENEMIES[key]; }
-    e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow: null}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); if (d.level) resetEnemy(e); else power(e); updateEnemyLabel(e);
+    let e; ENEMIES[key] = def; try { auNiv(nivOf(d, d.base), () => spawnEnemy(key, false, Math.random)); e = enemies[enemies.length - 1]; } finally { delete ENEMIES[key]; }
+    e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow(n) { e.axSuit = performance.now() + n * 1000; }}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); if (d.level) resetEnemy(e); else power(e); updateEnemyLabel(e);
     return {e, remove() { const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); worldGroup.remove(e.g); if (e.label) { off(labels, e.label); e.label.el.remove(); } }};
   };
   function power(e) { const d = e.ax.data; if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
-  const re0 = resetEnemy; resetEnemy = function (e) { const L = e.ax && e.ax.data.level, k = L && W.lvl; if (L) W.lvl = [L, L]; try { re0(e); } finally { if (L) { if (k === undefined) delete W.lvl; else W.lvl = k; } } if (e.ax) power(e); };
+  const re0 = resetEnemy; resetEnemy = function (e) { if (!e.ax) { re0(e); return; } auNiv(nivOf(e.ax.data, e.kind), () => re0(e)); power(e); };
 
   /* les monstres créés : calmes, fonctions, butin, retour au même endroit */
-  HOOK.enemyTick.push(e => { if (!e.ax) return; if (e.ax.data.calm) e.aggro = false; const d = e.ax.data; if (d.when !== 'approche' || !d.fns || !d.fns.length) return; const q = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z), n = q < 5; if (n && !e.axNear && (e.axCd || 0) < performance.now() && !mgOpen && !panelOpen) { e.axCd = performance.now() + 20000; AX.runFns(e.axFn, d); } e.axNear = n; });
-  HOOK.hurt.push((dmg, src) => { if (src && src.ax && (src.ax.data.when || 'toucher') === 'toucher' && (src.axCd || 0) < performance.now()) { src.axCd = performance.now() + 8000; setTimeout(() => { if (S.hp > 0) AX.runFns(src.axFn, src.ax.data); }, 50); } return 1; });
+  const touche = src => { if (src && src.ax && (src.ax.data.when || 'toucher') === 'toucher' && (src.axCd || 0) < performance.now()) { src.axCd = performance.now() + 8000; setTimeout(() => { if (S.hp > 0) AX.runFns(src.axFn, src.ax.data); }, 50); } };
+  AX.touche = touche;
+  HOOK.enemyTick.push(e => {
+    if (!e.ax) return; const d = e.ax.data, q = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z), libre = !mgOpen && !panelOpen; if (d.calm) e.aggro = false;
+    if (e.axSuit > performance.now() && !e.aggro) { const loin = q > 2.2 + 0.6 * e.def.size; e.wander.copy(loin ? player.pos : e.pos); e.wanderT = 1; } /* fonction « Suivre le joueur » */
+    if (!d.fns || !d.fns.length) return;
+    if (d.calm && libre && q < 1.8 + 0.6 * e.def.size) touche(e); /* un monstre calme n'attaque pas : le toucher suffit */
+    if (d.when !== 'approche') return; const n = q < 5; if (n && !e.axNear && (e.axCd || 0) < performance.now() && libre) { e.axCd = performance.now() + 20000; AX.runFns(e.axFn, d); } e.axNear = n;
+  });
+  HOOK.hurt.push((dmg, src) => { touche(src); return 1; });
   HOOK.kill.push(e => {
     if (!e.ax) return; const d = e.ax.data; if (d.gold) { S.gold += d.gold; dmgNum(e.pos, `+${fmt(d.gold)} $`, '#ffd84a', 3.4); }
     if (d.item && Math.random() * 100 < d.item.pct) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); toast(__tt`🎁 ${e.def.name} a laissé : ${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`, '#ffd84a'); sfx('item', 0.2); }
@@ -53353,14 +53365,14 @@ setInterval(() => {
   AX.make = {decor: makeDecor, pnj: makePnj, monstre: makeMon}; AX.DEC = DEC; AX.COLS = COLS; /* z188 en ajoute d'autres */
 
   /* lire et dessiner ce qui est posé sur cette île */
-  let sig = null, list = [], loading = false;
+  let sig = null, list = [], loading = false, encore = false;
   const load = async () => {
-    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') || W.interior || loading) return; loading = true;
-    const w = worldId, g = worldGroup; let r; try { r = await api('GET', `/monde/${encodeURIComponent(w)}/choses`); } catch (e) { r = null; } loading = false;
+    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') || W.interior) return; if (loading) { encore = true; return; } loading = true; encore = false;
+    const w = worldId, g = worldGroup; let r; try { r = await api('GET', `/monde/${encodeURIComponent(w)}/choses`); } catch (e) { r = null; } loading = false; if (encore) { load(); return; } /* quelque chose a été posé ou enlevé pendant la lecture */
     if (worldGroup !== g || w !== worldId) { sig = null; return; } if (!r || !r.ok) { sig = null; return; }
     if (ON.world !== g) { ON.world = g; ON.ids.clear(); } list = r.data.things; const keep = new Set(list.map(t => t.id));
     ON.ids.forEach((o, id) => { if (!keep.has(id)) { if (o) o.remove(); ON.ids.delete(id); } });
-    for (const t of list) if (!ON.ids.has(t.id)) { let o = null; try { o = AX.make[t.kind] ? AX.make[t.kind](t) : null; } catch (e) { console.warn('ax chose', e); } ON.ids.set(t.id, o); }
+    for (const t of list) if (!ON.ids.has(t.id)) { let o = null; const avant = new Set(worldGroup.children); try { o = AX.make[t.kind] ? AX.make[t.kind](t) : null; } catch (e) { console.warn('ax chose', e); worldGroup.children.filter(m => !avant.has(m)).forEach(m => worldGroup.remove(m)); /* jamais de statue impossible à enlever */ } ON.ids.set(t.id, o); }
     K.refresh('ax_build'); K.refresh('ax_npcs'); K.refresh('ax_mons');
   };
   AX.things = () => list; AX.reload = load;

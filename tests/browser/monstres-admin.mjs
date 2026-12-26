@@ -1,0 +1,107 @@
+/*
+ * Les monstres et les personnages qu'un admin crée (/creermonstre, /creerpnj) ou fait apparaître (/spawn).
+ * Ouvre le vrai jeu dans Chrome et vérifie, sur l'Île de départ, deux îles principales (sans niveau), le commerce et une île de monstres :
+ * le monstre a son nom et sa vie, il bouge, il attaque (sans enlever de vie sur l'Île de départ), il revient après sa mort,
+ * le personnage parle, et « Enlever » les supprime vraiment (pas de statue qui reste).
+ * Lancer : node tests/browser/monstres-admin.mjs   (CHROME=/chemin/vers/chrome si besoin)
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+const CDN = (process.env.GAME_CDN_MAP && JSON.parse(fs.readFileSync(process.env.GAME_CDN_MAP, 'utf8'))) || {}; /* pour tester sans internet : adresse du CDN → fichier local */
+
+/* le serveur garde ce qui est posé, comme le vrai */
+let choses = [], numero = 0;
+const server = http.createServer((q, r) => {
+  const u = new URL(q.url, 'http://x');
+  let corps = '';
+  q.on('data', d => { corps += d; });
+  q.on('end', () => {
+    if (u.pathname === '/') {
+      let h = fs.readFileSync(path.join(ROOT, 'resources/game/index.html'), 'utf8');
+      for (const [a, b] of Object.entries(CDN)) h = h.split(a).join('/_cdn/' + encodeURIComponent(b));
+      r.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+      return r.end(h);
+    }
+    if (u.pathname.startsWith('/_cdn/')) { r.writeHead(200, {'Content-Type': 'application/javascript'}); return r.end(fs.readFileSync(decodeURIComponent(u.pathname.slice(6)))); }
+    if (u.pathname.startsWith('/api/')) {
+      const p = u.pathname.slice(4);
+      const enleve = p.match(/^\/admin\/choses\/(\d+)\/enlever$/);
+      if (p === '/admin/choses' && q.method === 'POST') choses.push({...JSON.parse(corps), id: ++numero, by: 'Testeur'});
+      if (enleve) choses = choses.filter(t => t.id !== +enleve[1]);
+      const monde = p.match(/^\/monde\/([a-z0-9_]+)\/choses$/);
+      const j = p === '/admin/choses' ? {id: numero} : enleve ? {ok: true} : monde ? {things: choses.filter(t => t.world === monde[1])} : p === '/serveur' ? {now: Date.now(), closed: {}, bonus: {}, rules: {}, gone: [], shows: [], things: `${choses.length}-${numero}`, mod: true} : p === '/me' ? {pseudo: 'Testeur', admin: true, owner: true, root: false, save: null, saved_at: 1, view_only: false} : p === '/save/stamp' ? {saved_at: 1} : {ok: true, things: [], list: [], items: [], players: [], data: [], rows: [], users: [], messages: [], saves: []};
+      r.writeHead(200, {'Content-Type': 'application/json', Date: new Date().toUTCString()});
+      return r.end(JSON.stringify(j));
+    }
+    const f = path.join(ROOT, 'public', decodeURIComponent(u.pathname));
+    if (f.startsWith(path.join(ROOT, 'public')) && fs.existsSync(f) && fs.statSync(f).isFile()) { r.writeHead(200); return r.end(fs.readFileSync(f)); }
+    r.writeHead(404); r.end();
+  });
+});
+await new Promise(ok => server.listen(0, ok));
+const browser = await chromium.launch({executablePath: CHROME, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio']});
+const out = [];
+const verifie = (ok, texte) => { if (!ok) out.push(texte); };
+
+/* eslint-disable no-undef */
+async function ouvrir(options) {
+  const page = await (await browser.newContext(options)).newPage();
+  await page.addInitScript(() => { localStorage.setItem('arcaneIsles.session.v1', JSON.stringify({token: 't', pseudo: 'Testeur'})); localStorage.setItem('arcaneIsles.lang', 'fr'); });
+  await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load', timeout: 120000});
+  await page.waitForFunction(() => { try { return running === true && !!W; } catch { return false; } }, null, {timeout: 60000});
+  /* le temps n'avance que quand le test le demande */
+  await page.evaluate(() => { try { tutoStop(true); } catch (e) { void e; } renderer.render = () => {}; requestAnimationFrame = () => 0; closePanel(); mgOpen = false; enemies.forEach(e => { e.dead = true; e.respawn = 1e9; }); const st = document.createElement('style'); st.textContent = '#tuto{display:none!important}'; document.head.append(st); S.cheats = true;  });
+  return page;
+}
+const page = await ouvrir({viewport: {width: 640, height: 360}});
+const erreurs = [];
+page.on('pageerror', e => erreurs.push(e.message));
+page.on('console', m => { if (m.type() === 'warning' && /ax chose|module/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
+for (const monde of ['ile_depart', 'hub_origine', 'commerce', 'hub_desert', 'plaines']) {
+  const r = await page.evaluate(async w => {
+    const pause = ms => new Promise(ok => setTimeout(ok, ms)), joue = (s, f) => { for (let i = 0; i < s * 30; i++) { update(1 / 30); if (f) f(); } };
+    const jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
+    const o = {}, vie = () => { S.hp = maxHp(); player.dying = false; };
+    if (worldId !== w) buildWorld(w); player.pos.set(9, 0, 9); joue(1); await AX.poll(); await pause(300);
+    const poser = async (fen, act, v) => { AX.open(fen, v); const b = document.createElement('button'); await ACTS[act](b); closePanel(); };
+    /* un char « Très grand », comme sur la capture de PE */
+    await poser('ax_mons', 'ax_mkmon', {name: 'Char', base: 'tank', size: '2.5', hp: '500', dmg: '10', speed: '1', gold: '0', l0: 'Pan !', f: {parler: ''}, when: 'toucher', color: '', color2: '', loot: ''});
+    const trouve = () => enemies.find(q => q.ax && q.ax.data.name === 'Char'); await jusqua(trouve); const e = trouve(); o.cree = !!e; if (!e) return o;
+    let dit = 0; const bulle = AX.sayBubble; AX.sayBubble = (...a) => { dit++; return bulle(...a); };
+    o.nom = e.nmEl.textContent; o.vie = e.maxHp; let degats = 0; const p0 = e.pos.clone(); player.pos.set(e.pos.x + 8, 0, e.pos.z); vie();
+    joue(8, () => { degats += Math.max(0, maxHp() - S.hp); vie(); }); await pause(150);
+    o.bouge = p0.distanceTo(e.pos) > 1; o.attaque = e.aggro; o.degats = degats; o.parle = dit > 0;
+    enemySilentDeath(e, 12); joue(50, vie); o.revient = !e.dead && e.g.visible;
+    AX.v = {}; await ACTS.ax_del({dataset: {k: String(e.ax.id)}}); await jusqua(() => !trouve()); o.monstreEnleve = !trouve() && !e.g.parent;
+    /* un monstre calme parle quand on le touche */
+    await poser('ax_mons', 'ax_mkmon', {name: 'Doux', base: 'loup', size: '1', hp: '50', dmg: '0', speed: '1', gold: '0', calm: true, l0: 'Bonjour', f: {parler: '', suivre: ''}, when: 'toucher', color: '', color2: '', loot: ''});
+    const doux = () => enemies.find(q => q.ax && q.ax.data.name === 'Doux'); await jusqua(doux); const c = doux(); dit = 0; player.pos.copy(c.pos).setY(0); joue(0.2); await pause(150); o.calmeParle = dit > 0 && !c.aggro;
+    player.pos.x += 9; joue(5); o.calmeSuit = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 5; await ACTS.ax_del({dataset: {k: String(c.ax.id)}}); await jusqua(() => !doux());
+    /* un personnage */
+    player.pos.set(9, 0, 9); await poser('ax_npcs', 'ax_mkpnj', {name: 'Bob', size: '1', skin: '16111003', shirt: '3837439', pants: '2235956', hair: '', hat: '', l0: 'Salut', f: {parler: ''}, when: 'parler'});
+    const bob = () => interactables.find(q => q.label === 'Parler à Bob'); await jusqua(bob); dit = 0; if (bob()) bob().action(); o.pnjParle = dit > 0;
+    await ACTS.ax_del({dataset: {k: String(AX.near('pnj')[0][0].id)}}); await jusqua(() => !bob()); o.pnjEnleve = !bob(); AX.sayBubble = bulle;
+    /* /spawn */
+    adminSpawn('m:loup', 1); const m = enemies[enemies.length - 1]; vie(); player.pos.set(m.pos.x + 5, 0, m.pos.z); let d2 = 0; joue(5, () => { d2 += Math.max(0, maxHp() - S.hp); vie(); }); o.spawnAttaque = m.aggro; o.spawnDegats = d2;
+    adminDespawn(); o.spawnEnleve = !enemies.includes(m) && !m.g.parent;
+    return o;
+  }, monde);
+  const dit = `${monde} : `, bless = monde !== 'ile_depart';
+  verifie(r.cree, dit + 'le monstre créé n’apparaît pas');
+  if (!r.cree) continue;
+  verifie(/Char/.test(r.nom) && r.vie === 500, `${dit}pas de nom ou de vie (${r.nom}, ${r.vie})`);
+  for (const [k, t] of Object.entries({bouge: 'le monstre créé ne bouge pas', attaque: 'le monstre créé n’attaque pas', parle: 'sa fonction ne marche pas quand il touche', revient: 'il ne revient pas après sa mort', monstreEnleve: 'le monstre créé ne s’enlève pas', calmeParle: 'le monstre calme ne réagit pas', calmeSuit: 'le monstre calme ne suit pas', pnjParle: 'le personnage ne parle pas', pnjEnleve: 'le personnage ne s’enlève pas', spawnAttaque: 'le monstre de /spawn n’attaque pas', spawnEnleve: '/despawn ne l’enlève pas'})) verifie(r[k], dit + t);
+  verifie(bless ? r.degats > 0 && r.spawnDegats > 0 : r.degats === 0 && r.spawnDegats === 0, `${dit}dégâts ${r.degats} et ${r.spawnDegats}`);
+}
+verifie(!erreurs.length, 'erreurs : ' + [...new Set(erreurs)].join(' | '));
+await browser.close();
+server.close();
+if (out.length) { console.error(`Monstres des admins : ${out.length} problème(s)\n- ` + out.join('\n- ')); process.exit(1); }
+console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles.');
+process.exit(0);
