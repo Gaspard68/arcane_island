@@ -61604,6 +61604,18 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     for (let i = 0; i < 9; i++) { const a = 30 + i * 41 + r() * 14, d = Math.abs(a - 192) / 190; quoi(a, 154 + r() * 14 - d * d * 4, 1 + r() * 0.6); }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4; IMG.set(id, t); return t;
   }
+  /* la couleur du contour, choisie pour chaque monde : deux portails d'une même île n'ont jamais la même */
+  const CONTOUR = {
+    plaines: 0x9ad84a, foret: 0x2f8a3a, desert: 0xf2c14a, volcan: 0xe0401c, abysses: 0x2f7fe0, recif: 0xff7a8a, fosse: 0x3a3f9a, canyon: 0xe0702c, pyramides: 0xf5cf4a, tempete: 0xa87848, nuages: 0xe8f2ff, aurore: 0xff9ac8, tonnerre: 0x5a62b8,
+    lune: 0xc4c8d6, nebuleuse: 0xa04af0, asteroides: 0x9a6a4a, guimauve: 0xff9cc8, sucettes: 0x5ad88a, chocolat: 0x7a4424, jungle: 0x2f9a3a, marais: 0x8a8a34, temple: 0xd8b04a, toundra: 0xe8f4ff, grottes: 0x4a78d8, blizzard: 0x8ad8f5,
+    hantee: 0x4a8a5a, cimetiere: 0x8a8a9c, chateau: 0x7a2a8a, crique: 0x3ac8d8, epave: 0x7a5a40, tresor: 0xffc933, prairie_fee: 0x7ada5a, bois_fee: 0x2f8a6a, palais: 0xd09aff, vallee: 0x6ab83a, volcan_prim: 0xe0401c, marecage: 0x7a7a34,
+    usine: 0x8a8478, horlogerie: 0xe0a83a, forteresse: 0x4a5a80, fournaise: 0xff7a1c, riviere: 0xd8241c, citadelle: 0x6a1a3a, circuits: 0x2fc86a, reseau: 0x2f6ae0, pixel: 0xa8e03a, cloud: 0xd8ecff, firewall: 0xf04a1c, codesource: 0x0f7a3a,
+    bibliotheque: 0x9a5a34, runes: 0x4ab86a, tour: 0x5a5aa8, mana: 0x2fc8d8, astrale: 0x3a3ad0, sablier: 0xf0c860, cristallerie: 0xb48cff, illusions: 0xf07ac8, nexus: 0x5a1a90, sanctum: 0xe8e0ff,
+    oliviers: 0x8ab84a, labyrinthe_mino: 0xb8784a, temple_dieux: 0xffd45a, sommet_olympe: 0xd8e8ff, bambous: 0x4aa84a, sakura: 0xffa0c8, chateau_shogun: 0xc8342c, mont_sacre: 0xd8ecf8, potager: 0x5aa83a, fourmiliere: 0x9a5a2c, mare: 0x3aa8d0, grenier: 0xc8a06a,
+    ville_west: 0xe0a860, prairie_bisons: 0xa8b84a, mine_or: 0xffc420, canyon_serpent: 0xd05a2c, chambre_jouets: 0x4a90f0, coffre_jouets: 0xd89040, chateau_cubes: 0xf04a4a, circuit: 0x5ac84a
+  };
+  /* un monde qui n'est pas dans la liste prend la couleur de son sol ; un portail fermé est plus sombre */
+  const couleurMonde = (id, c, ferme) => { const o = new THREE.Color(CONTOUR[id] || c); return ferme ? o.multiplyScalar(0.55) : o; };
   /* un cadenas doré devant et derrière les portails fermés */
   function cadenas(g) {
     const m = c => new THREE.MeshLambertMaterial({color: new THREE.Color(c).multiplyScalar(0.55)}), M1 = (geo, mat) => { const e = new THREE.Mesh(geo, mat); e.castShadow = true; return e; };
@@ -61615,12 +61627,14 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     const n = worldGroup.children.length, r = mp0.apply(this, arguments);
     try {
       const g = worldGroup.children[n]; if (!g || !WORLDS[target]) return r;
-      const [, , disc, tourb] = g.children; /* l'anneau d'origine (g.children[1]) reste : c'est le contour */ tourb.visible = false; disc.visible = false;
+      const [, anneau, disc, tourb] = g.children; tourb.visible = false; disc.visible = false;
       const t = peinture(target).clone(); t.needsUpdate = true; t.repeat.set(0.5, 1); t.wrapS = THREE.MirroredRepeatWrapping;
       /* l'image ondule un peu, comme vue à travers de l'eau, et glisse doucement : on dirait une fenêtre */
       const u = {t: {value: 0}}, m = new THREE.MeshBasicMaterial({map: t, side: THREE.DoubleSide, color: locked ? 0x6a6f80 : 0xffffff}); m.onBeforeCompile = s => { s.uniforms.ond230 = u.t; s.fragmentShader = 'uniform float ond230;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec2 q230 = vUv + vec2(sin(vUv.y * 26.0 + ond230 * 2.2), cos(vUv.x * 40.0 + ond230 * 1.7)) * 0.0045; vec4 texelColor = mapTexelToLinear(texture2D(map, q230)); diffuseColor *= texelColor;'); }; m.customProgramCacheKey = () => 'portail230';
       const vue = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40), m); vue.position.y = 2; vue.userData.portail230 = target; g.add(vue);
       const halo = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.52, 40), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false})); halo.position.set(0, 2, 0.02); g.add(halo); const h2 = halo.clone(); h2.position.z = -0.02; g.add(h2);
+      /* l'anneau d'origine reste : c'est le contour, à la couleur du monde d'arrivée (plus sombre si le portail est fermé) */
+      anneau.material = new THREE.MeshLambertMaterial({color: couleurMonde(target, color, locked)});
       if (locked) cadenas(g); const ph = x * 0.7 + z;
       animated.push(q => { u.t.value = q; t.offset.x = 0.25 + Math.sin(q * 0.12 + ph) * 0.24; halo.material.opacity = (locked ? 0.15 : 0.4) + Math.sin(q * 3 + ph) * 0.1; });
     } catch (e) { console.warn('portail', target, e); }
