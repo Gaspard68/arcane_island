@@ -72,7 +72,7 @@
     animated.push(t => { sw.rotation.z = t * 1.5; gl.scale.setScalar(3.6 + Math.sin(t * 2.5) * 0.5); });
     addLabel(g, 4.6, ico + ' ' + label, 'portal');
     colliders.push({x: x - 1.3, z, r: 0.5}, {x: x + 1.3, z, r: 0.5});
-    interactables.push({pos: V3(x, 0, z + 1), r: 2.6, label: label + ' (E)', action: () => goBack(msg)});
+    interactables.push({carte: 'Sortie', pos: V3(x, 0, z + 1), r: 2.6, label: label + ' (E)', action: () => goBack(msg)});
   }
 
   /* un coffre simple (comme exploration2) */
@@ -653,7 +653,7 @@
   /* =========================================================
      4. GROTTES OBSCURES
      ========================================================= */
-  WORLDS.explo3_grotte = {name: 'Grottes obscures', uni: 'origine', builder: 'explo3_grotte', theme: 'explo3_grotte', R: 44, req: 1, sub: 'Sous les îles : torche, minerais lumineux, chauves-souris'};
+  WORLDS.explo3_grotte = {name: 'Grottes obscures', uni: 'origine', builder: 'explo3_grotte', theme: 'explo3_grotte', R: 44, req: 1, souterrain: true, sub: 'Sous les îles : torche, minerais lumineux, chauves-souris'};
   THEMES.explo3_grotte = {ground: 0x3b3640, sand: 0x2b2730, sea: 0x07070c, sky: 0x040406, fog: [6, 36], dim: true};
   const CV = {light: null, flame: null, uni: 'origine', t: 0};
   function caveOres(uni) {

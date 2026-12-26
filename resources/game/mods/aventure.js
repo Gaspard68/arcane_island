@@ -54,7 +54,7 @@
      1. DONJON DES OMBRES
      ========================================================= */
   const DJ_ID = 'donjon_ombres', DJ_TIME = 360, DJ_CD = 30 * 60 * 1000;
-  WORLDS[DJ_ID] = {name: 'Donjon des Ombres', uni: 'origine', builder: 'aventure_donjon', theme: DJ_ID, R: 34, req: 1, sub: '5 salles de monstres, puis un boss géant'};
+  WORLDS[DJ_ID] = {name: 'Donjon des Ombres', uni: 'origine', builder: 'aventure_donjon', theme: DJ_ID, R: 34, req: 1, souterrain: true, sub: '5 salles de monstres, puis un boss géant'};
   THEMES[DJ_ID] = {ground: 0x2b2733, sand: 0x1c1922, sea: 0x07060c, sky: 0x120f1a, dim: true, fog: [35, 120]};
   const DJ = {on: false, room: 0, t: 0, pause: 0, mobs: [], torches: [], chest: null, arch: {}};
   const djSave = () => { const D = box('donjon'); D.last = D.last || 0; D.clears = D.clears || 0; return D; };
@@ -83,7 +83,7 @@
     /* 5 murs qui séparent les 5 salles */
     for (let k = 0; k < 5; k++) {
       const a = roomAng(k) + Math.PI / 5, r0 = 11, r1 = edgeR(a) - 1.5, L = r1 - r0, m = (r0 + r1) / 2;
-      const w = add(B(L, 4.5, 1, 0x2c2833), Math.cos(a) * m, 2.25, Math.sin(a) * m); w.rotation.y = -a;
+      const w = add(B(L, 4.5, 1, 0x2c2833), Math.cos(a) * m, 2.25, Math.sin(a) * m); w.rotation.y = -a; markStruct(Math.cos(a) * m, Math.sin(a) * m, L, 1, -a);
       for (let d = r0; d <= r1; d += 1.3) colliders.push({x: Math.cos(a) * d, z: Math.sin(a) * d, r: 0.8});
       /* pilier + torche au bout du mur */
       const px = Math.cos(a) * r0, pz = Math.sin(a) * r0;
@@ -108,7 +108,7 @@
     const pf = add(B(3.3, 3.8, 0.1, 0x8a5cff, {basic: true, opacity: 0.45}), 0, 1.95, dz);
     colliders.push({x: -2, z: dz, r: 0.6}, {x: 2, z: dz, r: 0.6});
     addLabel(add(new THREE.Group(), 0, 0, dz), 5.2, 'Sortie', 'portal');
-    interactables.push({pos: new THREE.Vector3(0, 0, dz + 1), r: 2.4, label: 'Sortir du donjon', action: djExit});
+    interactables.push({pos: new THREE.Vector3(0, 0, dz + 1), r: 2.4, carte: 'Sortie', label: 'Sortir du donjon', action: djExit});
     void pf;
   };
 
@@ -281,7 +281,7 @@
      9. GROTTES SECRÈTES
      ========================================================= */
   const GR_ID = 'grotte_secrete';
-  WORLDS[GR_ID] = {name: 'Grotte secrète', uni: 'origine', builder: 'aventure_grotte', theme: GR_ID, R: 26, req: 1, sub: 'Des monstres plus forts… et un trésor caché'};
+  WORLDS[GR_ID] = {name: 'Grotte secrète', uni: 'origine', builder: 'aventure_grotte', theme: GR_ID, R: 26, req: 1, souterrain: true, sub: 'Des monstres plus forts… et un trésor caché'};
   THEMES[GR_ID] = {ground: 0x2a2a35, sand: 0x1a1a22, sea: 0x05050a, sky: 0x0a0912, dim: true, fog: [25, 90]};
   const GR = {pos: {}, mobs: [], from: null};
   const grOk = () => W && W.enemies && W.enemies.length && !W.boss && !W.arena && !W.tower && !W.interior && worldId !== GR_ID && worldId !== DJ_ID;
@@ -326,13 +326,13 @@
     add(B(1.8, 1, 1.1, 0x6b3a1a), 0, 0.5, -10); add(B(1.9, 0.4, 1.2, 0xc9a23a), 0, 1.15, -10); colliders.push({x: 0, z: -10, r: 1.2});
     const cg = glowSprite(0xffc933, 2.6); cg.position.set(0, 1.4, -10); worldGroup.add(cg);
     addLabel(add(new THREE.Group(), 0, 0, -10), 2.4, '💰 Trésor', 'portal');
-    interactables.push({pos: new THREE.Vector3(0, 0, -8.5), r: 2.4, get label() { const o = grFrom(); return o && box('grottes')[o] === DAY() ? 'Coffre vide (reviens demain)' : 'Ouvrir le trésor de la grotte'; }, action: grChest});
+    interactables.push({pos: new THREE.Vector3(0, 0, -8.5), r: 2.4, carte: 'Trésor', get label() { const o = grFrom(); return o && box('grottes')[o] === DAY() ? 'Coffre vide (reviens demain)' : 'Ouvrir le trésor de la grotte'; }, action: grChest});
     /* sortie (tunnel lumineux) */
     const ex = add(new THREE.Mesh(new THREE.CircleGeometry(1.8, 16), new THREE.MeshBasicMaterial({color: 0xfff2c9, transparent: true, opacity: 0.7})), 0, 1.6, 10);
     for (let i = 0; i < 7; i++) { const a = Math.PI * i / 6, rk = add(mesh(new THREE.DodecahedronGeometry(1.1, 0), 0x3a3744), Math.cos(a) * 2.3, Math.sin(a) * 2.5, 10.2); rk.rotation.set(i, i, 0); }
     colliders.push({x: -2.3, z: 10, r: 1}, {x: 2.3, z: 10, r: 1});
     addLabel(add(new THREE.Group(), 0, 0, 10), 4.6, 'Sortie', 'portal');
-    interactables.push({pos: new THREE.Vector3(0, 0, 8.6), r: 2.4, label: 'Sortir de la grotte', action: grExit});
+    interactables.push({pos: new THREE.Vector3(0, 0, 8.6), r: 2.4, carte: 'Sortie', label: 'Sortir de la grotte', action: grExit});
     void ex;
   };
   function grSpawn() {
