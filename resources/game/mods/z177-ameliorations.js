@@ -95,7 +95,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const nt0 = nightTick; let wasK = 0;
   nightTick = function (dt) {
     const k = dusk(); if (wasK > 0 && k === 0) NIGHT.lastN = -1; wasK = k; const r = nt0.apply(this, arguments); skyU.uT.value = time;
-    const T = W && THEMES[W.theme]; skyU.uCl.value = T && !T.space && !T.water ? (1 - (HQ() ? nightAmount() : 0) * 0.75) * (T.dim ? 0.4 : 1) : 0; skyU.uSet.value = k;
+    const T = W && THEMES[W.theme]; skyU.uCl.value = T && !T.space && !T.water && !sansCiel(worldId) ? (1 - (HQ() ? nightAmount() : 0) * 0.75) * (T.dim ? 0.4 : 1) : 0; skyU.uSet.value = k;
     if (k > 0) { const c = 1 - (WX.c ? WX.c.cov * 0.7 : 0), u = k * c; skyMat.uniforms.bottom.value.lerp(ORANGE, u * 0.8); skyMat.uniforms.top.value.lerp(PINK, u * 0.4); if (scene.background && scene.background.isColor) scene.background.lerp(ORANGE, u * 0.5); if (scene.fog) scene.fog.color.lerp(ORANGE, u * 0.45); sun.color.lerp(GOLD, u * 0.75); hemi.color.lerp(PINK, u * 0.22); }
     return r;
   };

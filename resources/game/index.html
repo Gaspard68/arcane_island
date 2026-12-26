@@ -4321,6 +4321,17 @@ function rock(x, z, s, color) { const r = mesh(new THREE.DodecahedronGeometry(s,
    Graine fixe par monde (même forme à chaque visite). Restent rondes : Base, Île de départ, Commerce, îles de boss, Sanctuaire. */
 const SHAPE_N = 360; let SHAPE = null;
 const shapeRound = w => w.flat || !w || (w.interior ? w.interior !== 'mine' : !!(w.baseIsle || w.depart || w.market || w.boss || w.sanct));
+/* les lieux fermés ou sous terre n'ont pas de mer autour : le sol continue, sans vagues ni écume, et on ne peut ni y nager ni y pêcher.
+   Tous les mondes « souterrain: true » en font partie ; pour un autre lieu fermé, ajouter son nom ici (ou « sansMer: true » dans WORLDS). */
+const SANS_MER = new Set(['grottes', 'fourmiliere', 'grenier', 'mine_or', 'bibliotheque', 'chambre_jouets', 'coffre_jouets', 'combat2_arene', 'raid_guilde', 'social2_boss',
+  'k2_souterrains', 'k2_parcours', 'k2_taverne', 'k2_livre', 'k2_banque', 'k2_minuit', 'k2_pyjama', 'k2_cirque', 'k2_souris', 'k2_lune', 'k2_hockey', 'k2_dominos', 'k2_ecole', 'k2_geant', 'k2_reve',
+  'k2_repaire', 'k2_hotel', 'k2_hopital', 'k2_diner', 'k2_boss233', 'k2_duel233', 'k2_escape']);
+const sansMer = id => { const w = WORLDS[id]; return !!w && !!(w.souterrain || w.sansMer || SANS_MER.has(id) || String(id).startsWith('k2_coloc_')); };
+/* parmi eux, ceux qui sont à l'intérieur n'ont pas de ciel : ni pluie, ni neige, ni orage, ni nuages. Ceux de la liste PLEIN_AIR gardent leur météo. */
+const PLEIN_AIR = new Set(['combat2_arene', 'raid_guilde', 'social2_boss', 'k2_parcours', 'k2_minuit', 'k2_pyjama', 'k2_hockey', 'k2_dominos', 'k2_reve', 'k2_repaire', 'k2_boss233', 'k2_duel233']);
+const sansCiel = id => sansMer(id) && !PLEIN_AIR.has(id);
+/* la couleur autour de l'île sur les cartes */
+const mapSea = () => W.interior === 'mine' ? MINE_MAP.sea : THEMES[W.theme][sansMer(worldId) ? 'sand' : 'sea'];
 function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function makeShape(id, w) {
   if (shapeRound(w)) return null;
@@ -4569,7 +4580,7 @@ const WX_ZERO = () => Object.fromEntries(WX_F.map(k => [k, 0]));
 const WX = {c: WX_ZERO(), world: null, rain: null, fields: {}, rips: [], flash: 0, boltT: 5, bolt: null, boltL: 0, sndT: {}, windA: 0.6, cloudMat: null, cloudBase: null,
   acc: {snow: 0, wet: 0, silt: 0, dust: 0, leaves: 0, sandL: 0}, layer: null, puddles: null, craters: [], mets: [], metT: 2, shootT: 3, step: null, inPud: false, layT: 0};
 const WX_GREY = new THREE.Color(0x8a929c), WX_DARK = new THREE.Color(0x5e646c), WX_MURK = new THREE.Color(0x3d6a52), WX_DUST = new THREE.Color(0x6a5a86), WX_SOL = new THREE.Color(), WX_AUR = new THREE.Color(0x6affb0), WX_MOONBOW = new THREE.Color(0xe8eeff), WX_SAND = new THREE.Color(0xc9a46a), WX_ERUPT = new THREE.Color(0x6a2a18);
-function wxEnv() { if (!W || W.interior) return null; const T = THEMES[W.theme] || {}; return T.water ? 'eau' : T.space ? 'espace' : 'air'; }
+function wxEnv() { if (!W || W.interior || sansCiel(worldId)) return null; const T = THEMES[W.theme] || {}; return T.water ? 'eau' : T.space ? 'espace' : 'air'; }
 const wxOk = () => !!wxEnv();
 // météo automatique de saison, comme les vraies saisons (sauf déserts, volcans, glaces éternelles et jungles tropicales) :
 // printemps = averses et soleil (arcs-en-ciel), été = grand soleil et orages, automne = pluie, brouillard et feuilles mortes, hiver = neige
@@ -7335,6 +7346,7 @@ function buildWorld0(id) {
 /* 2.17 : nuages qui dérivent dans le ciel ; leur ombre glisse sur le sol (visible aussi en vue de dessus) */
 function addSkyClouds(T, rand) {
   if (T.water || T.space) return;
+  const clos = sansCiel(worldId); // à l'intérieur : pas de nuages, mais les mêmes tirages au sort (sinon tout le décor changerait de place)
   const dark = T.fam === 'enfer' || /volcan|lave|ombre/.test(String(T.v || '') + String(W.theme || '')), col = dark ? 0x8a8090 : T.fam === 'sucre' ? 0xffe6f2 : 0xffffff;
   const mat = new THREE.MeshLambertMaterial({color: col, emissive: dark ? 0x221a22 : 0x6a7080}); WX.cloudMat = mat; WX.cloudBase = mat.color.clone();
   const shMat = new THREE.MeshBasicMaterial({color: 0x000000, map: blobTex, transparent: true, opacity: 0.28, depthWrite: false});
@@ -7343,12 +7355,12 @@ function addSkyClouds(T, rand) {
     const g = new THREE.Group(), puffs = 4 + Math.floor(rand() * 4), sc = 2.2 + rand() * 2.6;
     for (let k = 0; k < puffs; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat); m.position.set((k - puffs / 2) * 1.5 + rand() * 0.6, rand() * 0.8, (rand() - 0.5) * 1.6); m.scale.set(1.3 + rand() * 0.9, 0.8 + rand() * 0.5, 1.1 + rand() * 0.7); g.add(m); }
     g.scale.setScalar(sc); g.position.set((rand() - 0.5) * span * 2, 30 + rand() * 18, (rand() - 0.5) * span * 2); g.rotation.y = rand() * Math.PI;
-    worldGroup.add(g);
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20), shMat); sh.rotation.x = -Math.PI / 2; sh.scale.set(sc * puffs * 0.9, sc * 2.2, 1); sh.position.y = 0.06; sh.renderOrder = 1; worldGroup.add(sh);
+    if (!clos) worldGroup.add(g);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20), shMat); sh.rotation.x = -Math.PI / 2; sh.scale.set(sc * puffs * 0.9, sc * 2.2, 1); sh.position.y = 0.06; sh.renderOrder = 1; if (!clos) worldGroup.add(sh);
     list.push({g, sh, v: 0.6 + rand() * 0.8});
   }
   const wind = rand() * Math.PI * 2, wx = Math.cos(wind), wz = Math.sin(wind);
-  animated.push(() => { for (const c of list) {
+  if (!clos) animated.push(() => { for (const c of list) {
     c.g.position.x += wx * c.v * 0.016; c.g.position.z += wz * c.v * 0.016;
     if (c.g.position.x > span) c.g.position.x -= span * 2; else if (c.g.position.x < -span) c.g.position.x += span * 2;
     if (c.g.position.z > span) c.g.position.z -= span * 2; else if (c.g.position.z < -span) c.g.position.z += span * 2;
@@ -7380,9 +7392,10 @@ function buildWorldInner(id) {
     skyMat.uniforms.glow.value.set(T.lava ? 0xff8a3d : T.dim ? 0xb8c4ff : 0xfff2c9); skyMat.uniforms.glowAmt.value = T.space || T.water ? 0 : T.dim ? 0.25 : 0.6;
     skyDome.visible = !T.space; }
   // mer / lave / vide
-  const waves = !T.space && !T.water && !T.sky2;
+  const sec = sansMer(id), waves = !sec && !T.space && !T.water && !T.sky2;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), T.lava || T.space || T.water ? new THREE.MeshBasicMaterial({color: T.sea}) : new THREE.MeshPhongMaterial({color: new THREE.Color(T.sea).multiplyScalar(0.85), shininess: 60, specular: 0x99ccff}));
   sea.rotation.x = -Math.PI / 2; sea.position.y = waves ? -1.65 : -0.9; /* 2.252 : plus bas que le creux des vagues (avant, le fond perçait par taches sombres) */ sea.receiveShadow = !T.space; sea.userData.noRelief = true; sea.userData.isSea = true; worldGroup.add(sea);
+  if (sec) { sea.geometry = new THREE.CylinderGeometry(350, 350, 0.1, 48); sea.material = M(T.sand); sea.rotation.x = 0; sea.position.y = -0.3; } // pas de mer ici : le même sol que la bordure continue, juste en dessous
   if (waves) {
     // vagues low-poly animées autour de l'île
     const seg = HQ() ? 70 : 40, size = shapeMax() * 2 + 90;
@@ -7401,7 +7414,7 @@ function buildWorldInner(id) {
       uWT.value = t;
       foam.material.opacity = 0.35 + Math.sin(t * 1.6) * 0.2; const k = 1 + Math.sin(t * 1.6) * 0.012; foam.scale.set(k, 1, k);
     });
-  } else animated.push(t => { sea.position.y = -0.9 + Math.sin(t * 0.8) * 0.08; });
+  } else if (!sec) animated.push(t => { sea.position.y = -0.9 + Math.sin(t * 0.8) * 0.08; });
   // île
   const beach = mesh(shapeGeo(new THREE.CylinderGeometry(R + 4, R + 7, 3, SHAPE ? 240 : 44)), T.sand); beach.position.y = -1.65; beach.userData.noRelief = true; worldGroup.add(beach);
   const ground = mesh(shapeGeo(new THREE.CylinderGeometry(R, R + 3, 3, SHAPE ? 240 : 44, 1, !!SHAPE)), T.ground); ground.position.y = -1.5; ground.userData.noRelief = true; worldGroup.add(ground);
@@ -13851,7 +13864,7 @@ const FISH_DB = {}; Object.entries(FISH_UNI).forEach(([u, [cn, rn]]) => { FISH_D
 const FISH = {st: null, t: 0, wait: 0, bob: null, line: null, x: 0, z: 0, y: -0.9, px: 0, pz: 0, game: null, el: null};
 const cookOn = k => !!(S && S.cook && S.cook.k === k && S.cook.until > srvNow());
 const COOK = {c: ['soin', __t('❤️ +30 % de vie tout de suite')], r: ['vite', __t('👟 +20 % de vitesse pendant 5 min')], e: ['force', __t('⚔️ +25 % de dégâts pendant 5 min')], l: ['minerai', __t('⛏️ minerais en double pendant 5 min')]};
-function fishWaterAt(x, z) { if (!W) return false; if (W.interior) return W.interior === 'mine' && typeof inMineLake === 'function' && inMineLake(x, z); return Math.hypot(x, z) > edgeAt(x, z) + 0.6; }
+function fishWaterAt(x, z) { if (!W) return false; if (W.interior) return W.interior === 'mine' && typeof inMineLake === 'function' && inMineLake(x, z); return !sansMer(worldId) && Math.hypot(x, z) > edgeAt(x, z) + 0.6; }
 function fishCast() {
   if (player.swim) return false; const dir = player.rot; let px = 0, pz = 0, ok = false;
   for (const d of [2.5, 3.5, 4.5, 5.5, 6.5, 7.5]) { px = player.pos.x + Math.sin(dir) * d; pz = player.pos.z + Math.cos(dir) * d; if (fishWaterAt(px, pz)) { ok = true; break; } }
@@ -15032,7 +15045,7 @@ const MINE_MAP = {sea: 0x15121a, ground: 0x5a524c}; /* la Grande mine : de la ro
 function drawMap(c, s, big) {
   const k = (s / 2 - 6) / Math.max(shapeMax() + 6, W.interior ? 0 : Math.hypot(player.pos.x, player.pos.z) + 4), mine = W.interior === 'mine', T = mine ? MINE_MAP : THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : MINI_Z.u; // u : taille des marques
   c.clearRect(0, 0, s, s);
-  c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
+  c.fillStyle = '#' + new THREE.Color(mapSea()).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
   c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
   const P2 = (x, z) => [s / 2 + x * k, s / 2 + z * k];
   const box = (x, z, w, d, rot, fill, round) => { const [cx, cy] = P2(x, z); c.save(); c.translate(cx, cy); c.rotate(-(rot || 0)); c.fillStyle = fill; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2 * u; c.beginPath(); if (round) c.arc(0, 0, Math.max(2 * u, w * k / 2), 0, 7); else c.rect(-Math.max(3 * u, w * k) / 2, -Math.max(3 * u, d * k) / 2, Math.max(3 * u, w * k), Math.max(3 * u, d * k)); c.fill(); c.stroke(); c.restore(); };
@@ -15096,7 +15109,7 @@ const MINI_Z = {i: 1, u: 1, k: [1, 2, 4]};
 function drawMini() {
   const z = W.interior && W.interior !== 'mine' ? 1 : MINI_Z.k[MINI_Z.i] || 1; if (z === 1) { drawMap(mini, 150, false); return; }
   const k = 69 / Math.max(shapeMax() + 6, Math.hypot(player.pos.x, player.pos.z) + 4);
-  mini.save(); mini.fillStyle = '#' + new THREE.Color((W.interior === 'mine' ? MINE_MAP : THEMES[W.theme]).sea).getHexString(); mini.fillRect(0, 0, 150, 150);
+  mini.save(); mini.fillStyle = '#' + new THREE.Color(mapSea()).getHexString(); mini.fillRect(0, 0, 150, 150);
   mini.setTransform(z, 0, 0, z, 75 - z * (75 + player.pos.x * k), 75 - z * (75 + player.pos.z * k)); MINI_Z.u = 1 / Math.pow(z, 0.75);
   try { drawMap(mini, 150, false); } finally { MINI_Z.u = 1; mini.restore(); }
 }
@@ -15313,7 +15326,7 @@ function uwTick(dt, under) {
 }
 const swimPhase = () => (time / ((player.jy || 0) < -2.2 ? 1.3 : 1.1)) % 1;
 const swimThrust = () => { const u = swimPhase(); return u > 0.78 || u < 0.2 ? 1.35 : u > 0.25 && u < 0.55 ? 1.0 : 0.6; }; // poussée des jambes et des bras, puis glisse
-function canSwim() { if (!W || W.interior) return false; const T = THEMES[W.theme] || {}; return !T.space && !T.water && !T.sky2 && !T.lava; }
+function canSwim() { if (!W || W.interior || sansMer(worldId)) return false; const T = THEMES[W.theme] || {}; return !T.space && !T.water && !T.sky2 && !T.lava; }
 const inSea = (x, z) => canSwim() && Math.hypot(x, z) > edgeAt(x, z) + 4.6;
 function groundAt(x, z) { let h = W && !W.interior && inSea(x, z) ? bedY(x, z) : W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null || (window.AX && AX.ghost && c.top > (player.jy || 0) + 0.6)) continue; /* /traverser : on passe dans l'obstacle au lieu de monter dessus */ if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
@@ -55218,7 +55231,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const nt0 = nightTick; let wasK = 0;
   nightTick = function (dt) {
     const k = dusk(); if (wasK > 0 && k === 0) NIGHT.lastN = -1; wasK = k; const r = nt0.apply(this, arguments); skyU.uT.value = time;
-    const T = W && THEMES[W.theme]; skyU.uCl.value = T && !T.space && !T.water ? (1 - (HQ() ? nightAmount() : 0) * 0.75) * (T.dim ? 0.4 : 1) : 0; skyU.uSet.value = k;
+    const T = W && THEMES[W.theme]; skyU.uCl.value = T && !T.space && !T.water && !sansCiel(worldId) ? (1 - (HQ() ? nightAmount() : 0) * 0.75) * (T.dim ? 0.4 : 1) : 0; skyU.uSet.value = k;
     if (k > 0) { const c = 1 - (WX.c ? WX.c.cov * 0.7 : 0), u = k * c; skyMat.uniforms.bottom.value.lerp(ORANGE, u * 0.8); skyMat.uniforms.top.value.lerp(PINK, u * 0.4); if (scene.background && scene.background.isColor) scene.background.lerp(ORANGE, u * 0.5); if (scene.fog) scene.fog.color.lerp(ORANGE, u * 0.45); sun.color.lerp(GOLD, u * 0.75); hemi.color.lerp(PINK, u * 0.22); }
     return r;
   };
