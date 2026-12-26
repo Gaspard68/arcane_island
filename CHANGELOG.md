@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.277.1](https://github.com/Gaspard68/arcane_island/compare/v2.277.0...v2.277.1) (2026-12-26)
+
+### Corrections
+
+* jeu à plusieurs mieux protégé contre les tricheurs, et plus de partie lancée avec des morceaux manquants ([#34](https://github.com/Gaspard68/arcane_island/issues/34)) ([74bdf3c](https://github.com/Gaspard68/arcane_island/commit/74bdf3c151d6b8b7932ed6a505fa440c3fdb2c80))
+
 ## [2.277.0](https://github.com/Gaspard68/arcane_island/compare/v2.276.0...v2.277.0) (2026-12-26)
 
 ### Nouveautés
