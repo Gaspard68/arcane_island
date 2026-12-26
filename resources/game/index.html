@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=eeef6979c3"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=56d660e022"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -7620,7 +7620,7 @@ function buildWorldInner(id) {
   spawnTreasure();
   applyRelief(id);
 }
-/* trésors cachés : un par monde et par île. Récompense : une arme niveau 1, ou de l'argent (10 à 150 $), ou les deux (25 % de chance),
+/* trésors cachés : seulement sur les îles, et 1 fois sur 3 (nouveau tirage toutes les 15 min pour chaque île). Récompense : une arme niveau 1, ou de l'argent (10 à 150 $), ou les deux (25 % de chance),
    et 2,5 % de chance d'y trouver en plus le Disque (on ne l'obtient que là, ou avec /give). Il réapparaît 15 min après, ailleurs.
    En multijoueur, le trésor est le même pour toute la session : même endroit (graine de la session), et quand un joueur le déterre,
    il disparaît chez les autres (le serveur dit qui l'a eu en premier). Sans session : à un endroit différent à chaque visite, pour soi seul. */
@@ -7629,6 +7629,13 @@ const TR = {map: {}, sid: null, live: []}; // map : trésors trouvés de la sess
 const trShared = () => !!(MP.on && MP.session && TR.sid === MP.session.id);
 const trInfo = key => TR.map[key] || {n: 0, until: 0};
 const trKey = () => isBasePlace(worldId) ? worldId + '_' + (MP.visit ? MP.visit.host : MP.me) : worldId; // chaque Base a son trésor
+/* les endroits qui ne sont pas des îles n'ont jamais de trésor caché : donjon, grottes, arènes, maisons, mini-jeux, temple, labyrinthe…
+   Un monde fait par un module (« builder ») n'est pas une île, sauf ceux-ci (ou « ile: true » dans WORLDS). */
+const ILES_MODULES = new Set(['ileguilde', 'ile_mystere', 'explo3_passe', 'bac_a_sable']);
+const tresorIle = id => { const w = WORLDS[id]; return !!w && !(w.arena || w.market || w.tower || w.race || w.jeu || w.interior || w.depart || sansMer(id)) && (!w.builder || w.builder === 'ax_isle' || !!w.ile || ILES_MODULES.has(id)); };
+/* 1 fois sur 3 : le tirage dépend de l'île et du quart d'heure. En session, tout le monde a le même ; sortir et revenir ne le change pas. */
+const TREASURE_CHANCE = 1 / 3;
+const tresorTire = key => rng(strHash((trShared() ? MP.session.id : 'solo' + (MP.me || '')) + ':tirage:' + Math.floor(srvNow() / TREASURE_RESPAWN_MS) + ':' + key))() < TREASURE_CHANCE;
 const treasureReady = id => trShared() ? !(trInfo(id).until > srvNow()) : !(S.treasures && S.treasures[id] > Date.now());
 // la session a changé, ou un joueur a trouvé un trésor : on met à jour celui du monde où l'on est
 function trSync(map) {
@@ -7647,7 +7654,7 @@ function trRemove(L, fx) {
 }
 function spawnTreasure(opt) {
   const key = (opt && opt.key) || trKey();
-  if (!S || !W || W.arena || W.market || W.tower || W.race || W.jeu || (!opt && (W.interior || W.depart || voyage)) || !treasureReady(key)) return null;
+  if (!S || !W || W.arena || W.market || W.tower || W.race || W.jeu || (!opt && (voyage || !tresorIle(worldId) || !tresorTire(key))) || !treasureReady(key)) return null;
   const shared = trShared(), n = shared ? trInfo(key).n : 0, rnd = shared ? rng(strHash(MP.session.id + ':tresor:' + key + ':' + n) % 2147483000 + 7) : Math.random;
   const T = THEMES[W.theme] || {}, p = opt && opt.x != null ? {x: opt.x, z: opt.z} : freeSpot(rnd, 9, R - 4, [{x: 0, z: R - 4, r: 7}, {x: 0, z: 0, r: 7}]);
   const g = new THREE.Group(); g.position.set(p.x, hAt(p.x, p.z), p.z); // 0 pendant la construction du monde (le relief est ajouté après)
@@ -13679,7 +13686,7 @@ function renderPanel() {
     <div class="item"><b>Nouveau quartier de la Base</b><small>Un chemin extérieur fait le tour de la Base, avec 8 maisons visitables et leurs propriétaires : l’Agent Martin (prime du village), Zoro (trois sabres + attaque spéciale « Oni Giri » avec G), la Capitaine Flamme (potions de secours), le Docteur Soin (trousse de soins), Sanji (repas), Nami (Clima-Tact), Usopp (Kabuto) et le Fermier Paul (panier de la récolte). Moins de la moitié des maisons de la Base donnent une arme.</small></div>
     <div class="item"><b>Armes des tenues</b><small>Chaque tenue personnalisée vient avec son arme (offerte à l’achat, ou bouton « Prendre l’arme »). Les armes marquées ★ ont une attaque spéciale : prends-les en main et appuie sur G. L’attaque spéciale ne marche que si tu portes la tenue qui va avec l’arme (par exemple les Trois sabres avec la Tenue de Zoro).</small></div>
     <div class="item"><b>Maisons du village</b><small>À la Base, entre dans les maisons du hameau (E devant la porte). Chacune a un objet du métier de son propriétaire à récupérer : lingots de fer chez le forgeron, perles chez le pêcheur, parchemin d’enchantement chez l’enchanteresse, potions chez la druidesse, tenue offerte chez le tailleur, sanglier apprivoisé chez le palefrenier. Il revient 20 minutes après.</small></div>
-    <div class="item"><b>Trésors cachés</b><small>Chaque monde et chaque île cache un petit coffre à moitié enterré (un éclat doré brille de temps en temps). Approche-toi avec une pelle en main (60 $ dans toutes les forges) et appuie sur E pour le creuser : une arme niveau 1 au hasard, ou de l’argent (jusqu’à 150 $), ou les deux (25 % de chance). Et 5 % de chance d’y trouver en plus le Disque, une arme qu’on n’obtient nulle part ailleurs. Il réapparaît ailleurs 15 minutes après.</small></div>
+    <div class="item"><b>Trésors cachés</b><small>Sur les îles, un petit coffre à moitié enterré apparaît 1 fois sur 3 (un éclat doré brille de temps en temps). Il n’y en a jamais dans les endroits qui ne sont pas des îles (donjon, grottes, arènes, maisons…). Approche-toi avec une pelle en main (60 $ dans toutes les forges) et appuie sur E pour le creuser : une arme niveau 1 au hasard, ou de l’argent (jusqu’à 150 $), ou les deux (25 % de chance). Et 5 % de chance d’y trouver en plus le Disque, une arme qu’on n’obtient nulle part ailleurs. Toutes les 15 minutes, chaque île a une nouvelle chance d’en cacher un.</small></div>
     <div class="item"><b>Jour et nuit</b><small>Une journée dure 24 heures de jeu (1 heure = 5 minutes réelles) : 12 heures de jour (6 h → 18 h), puis 12 heures de nuit avec un ciel étoilé et la lune. L’heure s’affiche sous la carte. La nuit n’apparaît qu’en graphismes Élevés et Ultra. Dans le panneau Commandes (ou /jour, /nuit, /heure), tu peux forcer le jour ou la nuit, puis resynchroniser avec le monde réel.</small></div>
     <div class="item"><b>Sur mobile</b><small>Bouton « / » à gauche : ouvre la barre de commandes avec des boutons de commandes rapides (/aide, /activate, /argent1000, /give…). Boutons ronds à droite : « Spécial » (attaque spéciale de la monture ou de l’arme) et « T » / ⚡ (transformation de Goku et Vegeta).</small></div>
     <div class="item"><b>Son</b><small>Chaque lieu a sa musique (village, îles, mondes sous-marins, espace, volcans, boss…), qui s’accélère pendant les combats. Les bruitages suivent tes actions. Bouton « Son » ou /son pour régler les volumes, touche M pour couper le son.</small></div>
