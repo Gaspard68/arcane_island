@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.271.2](https://github.com/Gaspard68/arcane_island/compare/v2.271.1...v2.271.2) (2026-12-26)
+
+### Corrections
+
+* les montures du traîneau ne se chevauchent plus, chacune a sa place de chaque côté de l’attelage ([#21](https://github.com/Gaspard68/arcane_island/issues/21)) ([5e9f43b](https://github.com/Gaspard68/arcane_island/commit/5e9f43be8cc5118db754fa08ce9c0e2553da0f7f))
+
 ## [2.271.1](https://github.com/Gaspard68/arcane_island/compare/v2.271.0...v2.271.1) (2026-12-26)
 
 ### Corrections
