@@ -68,7 +68,7 @@
     const box = document.createElement('div'); box.id = 'm118leg'; box.className = 'card'; box.style.cssText = 'display:none;font-size:13px;line-height:1.6;padding:8px 10px;margin-top:6px;max-height:60vh;overflow:auto;min-width:230px';
     box.innerHTML = [
       ['▲', '#fff', __t('Toi (la pointe montre où tu regardes)')], ['●', '#ff3b4e', __t('Monstre (gros point avec son nom : boss)')], ['●', '#3ccf78', __t('Personnage (PNJ)')], ['●', '#3a8dff', __t('Autre joueur')],
-      ['■', '#a99bff', __t('Portail (avec le nom du monde)')], ['■', '#ff9a3d', __t('Maison')], ['■', '#a9aec2', __t('Bâtiment, construction')], ['●', '#2f8a3a', __t('Arbre (bois)')], ['●', '#8a8a96', __t('Rocher (pierre)')],
+      ['■', '#a99bff', __t('Portail (avec le nom du monde)')], ['■', '#ff9a3d', __t('Maison')], ['■', '#a9aec2', __t('Bâtiment, construction')], ['●', '#2f8a3a', __t('Arbre (bois)')], ['●', '#8a8a96', __t('Rocher (pierre)')], ['●', '#ffd84a', __t('Sous la terre : sortie, trésor, objet à utiliser')],
       ['◆', '#ffd84a', __t('Filon de minerai (de sa couleur)')], ['★', '#ffe27a', __t('Mini-jeu caché (vert : déjà fait)')], ['◌', '#ff4d5e', __t('Tornade : zone dangereuse')],
       ['🔭', '', __t('Point de vue : enlève le brouillard')], ['🌋', '', __t('Volcan sous-marin')], ['🌀', '', __t('Trou de ver')], ['📍', '', __t('Ton repère')]
     ].map(([ic, col, t]) => `<div><b style="display:inline-block;width:24px;text-align:center;${col ? `color:${col};-webkit-text-stroke:1px #1d2340` : ''}">${ic}</b> ${esc(t)}</div>`).join('');

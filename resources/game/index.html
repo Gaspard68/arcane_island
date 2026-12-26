@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=5780159df3"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=68182b08eb"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -9733,7 +9733,7 @@ function buildMineInterior() {
   const ez = R - 0.6; [-1.6, 1.6].forEach(x => add(B(0.4, 4, 0.4, 0x6b4a2e), x, 2, ez)); add(B(3.8, 0.45, 0.5, 0x6b4a2e), 0, 4, ez);
   const day = add(B(2.8, 3.8, 0.1, 0xfff2c9, {basic: true}), 0, 1.9, ez + 0.4); void day; const dg = glowSprite(0xfff2c9, 6); dg.position.set(0, 2, ez - 0.5); worldGroup.add(dg);
   addLabel(add(new THREE.Group(), 0, 0, ez - 1), 4.8, __t('Sortie de la mine'), 'portal');
-  interactables.push({pos: new THREE.Vector3(0, 0, R - 2.6), r: 2.4, label: __t('Sortir de la mine'), action: leaveMine});
+  interactables.push({pos: new THREE.Vector3(0, 0, R - 2.6), r: 2.4, carte: __t('Sortie'), label: __t('Sortir de la mine'), action: leaveMine});
   const clear = [{x: 0, z: R - 8, r: 9}, {x: 0, z: 0, r: 5}];
   // voie ferrée : de l'entrée vers le centre, puis une grande boucle
   const tie = (x, z, rot) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; [-0.55, 0.55].forEach(xx => { const r2 = B(0.08, 0.08, 1.05, 0x8d93a8); r2.position.set(xx, 0.08, 0); g.add(r2); }); const sl = B(1.5, 0.08, 0.22, 0x6b4a2e); sl.position.y = 0.04; g.add(sl); worldGroup.add(g); };
@@ -9789,7 +9789,7 @@ function buildMineInterior() {
   MINE_TP.forEach(d => { const x = d.x + 2.6, z = d.z(); const base = add(CYL(1.1, 1.3, 0.3, 0x3a3448, 12), x, 0.15, z); void base; const st = add(mesh(new THREE.OctahedronGeometry(0.55, 0), 0xb48cff, {basic: true, transparent: true, opacity: 0.9}), x, 1.6, z); st.scale.y = 1.6;
     const g = glowSprite(0xb48cff, 3); g.position.set(x, 1.6, z); worldGroup.add(g); animated.push(t => { st.rotation.y = t * 1.2; st.position.y = 1.6 + Math.sin(t * 2) * 0.15; g.material.opacity = 0.55 + Math.sin(t * 3) * 0.2; });
     colliders.push({x, z, r: 1.2}); addLabel(add(new THREE.Group(), x, 0, z), 3.2, __t('Téléporteur'), 'portal'); clear.push({x, z, r: 4});
-    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 3, label: __t('Téléporteur : aller à un coin de la grotte'), action: () => openPanel('minetp')}); });
+    interactables.push({pos: new THREE.Vector3(x, 0, z), r: 3, carte: d.k === 'entree' ? null : d.name, label: __t('Téléporteur : aller à un coin de la grotte'), action: () => openPanel('minetp')}); });
   // vieux mineur
   makeNPC(-3.5, R - 10, {skin: 0xe8b48a, shirt: 0x6b4a2e, pants: 0x3a3a52, hair: 0xd8d8d8}, __t('Barnabé le vieux mineur'), (() => { let n = 0; const L = [__t('Bienvenue dans la grande mine ! Elle est bien plus grande qu’elle n’en a l’air de dehors.'), __t('Les filons brillent de toutes les couleurs : il y a des minerais de tous les univers ici.'), __t('Une pioche casse les rochers gris pour la pierre. Les filons, eux, se cassent avec n’importe quelle arme.'), __t('Va voir la grotte de cristal au nord-est, et le lac souterrain à l’ouest. Et ne tombe pas dans le puits !'), __t('Tout repousse vite ici : reviens quand tu veux.')]; return () => { toast(__tt`Barnabé : « ${L[n++ % L.length]} »`, '#fff7d6'); }; })(), __t('Parler à Barnabé le vieux mineur'));
   // stalagmites
@@ -15022,8 +15022,9 @@ function refreshHud(force) {
 }
 const mini = $('#mini').getContext('2d');
 /* carte : la mini-carte en haut à droite, et la grande carte (clic sur la mini-carte) qui montre tout ce qu'il y a sur l'île */
+const MINE_MAP = {sea: 0x15121a, ground: 0x5a524c}; /* la Grande mine : de la roche, pas l'herbe et la mer de la Base */
 function drawMap(c, s, big) {
-  const k = (s / 2 - 6) / Math.max(shapeMax() + 6, W.interior ? 0 : Math.hypot(player.pos.x, player.pos.z) + 4), T = THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : MINI_Z.u; // u : taille des marques
+  const k = (s / 2 - 6) / Math.max(shapeMax() + 6, W.interior ? 0 : Math.hypot(player.pos.x, player.pos.z) + 4), mine = W.interior === 'mine', T = mine ? MINE_MAP : THEMES[W.theme], u = big ? Math.max(1.4, s / 260) : MINI_Z.u; // u : taille des marques
   c.clearRect(0, 0, s, s);
   c.fillStyle = '#' + new THREE.Color(T.sea).getHexString(); c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, 7); c.fill();
   c.fillStyle = '#' + new THREE.Color(T.ground).getHexString(); c.beginPath(); if (SHAPE) { for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, e = edgeR(a) * k; c.lineTo(s / 2 + Math.cos(a) * e, s / 2 + Math.sin(a) * e); } c.closePath(); } else c.arc(s / 2, s / 2, R * k, 0, 7); c.fill(); // contour réel de l'île
@@ -15045,6 +15046,10 @@ function drawMap(c, s, big) {
     harvest.forEach(h => { if (h.respawn > 0) return; if (h.kind === 'bois') dot(h.pos.x, h.pos.z, Math.max(2, h.r0 * k / u * 1.3), '#2f8a3a', 0.6); else dot(h.pos.x, h.pos.z, Math.max(1.6, h.r0 * k / u), '#8a8a96', 0.6); });
     oreNodes.forEach(o => { if (o.respawn > 0) return; const [ox, oy] = P2(o.pos.x, o.pos.z), r = 4 * u; c.fillStyle = '#' + new THREE.Color(ORES[o.ore] ? ORES[o.ore].color : 0xffffff).getHexString(); c.strokeStyle = '#1d2340'; c.lineWidth = 1 * u; c.beginPath(); c.moveTo(ox, oy - r); c.lineTo(ox + r, oy); c.lineTo(ox, oy + r); c.lineTo(ox - r, oy); c.closePath(); c.fill(); c.stroke(); });
   }
+  if (mine && MINE_LAKE) { // Grande mine : le lac et la voie ferrée
+    const [lx, ly] = P2(MINE_LAKE.x, MINE_LAKE.z); c.fillStyle = '#2f8fc4'; c.beginPath(); c.ellipse(lx, ly, MINE_LAKE.rx * k, MINE_LAKE.rz * k, 0, 0, 7); c.fill();
+    const [ox, oy] = P2(0, 0), rr = 24 * MK * k; c.strokeStyle = '#a07a50'; c.lineWidth = 1.5 * u; c.beginPath(); c.arc(ox, oy, rr, 0, 7); c.moveTo(ox, oy + rr); c.lineTo(ox, oy + (R - 3) * k); c.stroke();
+  }
   // structures (gris) et maisons (orange)
   mapStructs.forEach(st => box(st.x, st.z, st.w, st.d, st.rot, '#a9aec2', st.round));
   const npcs = [];
@@ -15052,6 +15057,9 @@ function drawMap(c, s, big) {
   portals.forEach(p => { const [x, y] = P2(p.pos.x, p.pos.z), r = 4 * u; c.fillStyle = '#a99bff'; c.strokeStyle = '#1d2340'; c.lineWidth = 1.2 * u; c.fillRect(x - r, y - r, 2 * r, 2 * r); c.strokeRect(x - r, y - r, 2 * r, 2 * r); });
   if (WX.tor) { const [x, y] = P2(WX.tor.x, WX.tor.z); c.save(); c.strokeStyle = 'rgba(255,77,94,.85)'; c.lineWidth = 1.5 * u; c.setLineDash([4 * u, 3 * u]); c.beginPath(); c.arc(x, y, 11 * k * WX.tor.g.scale.x, 0, 7); c.stroke(); c.setLineDash([]); c.font = __tt`${Math.round((big ? 22 : 15) * u)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🌪️', x, y); c.restore(); } // tornade : position et zone dangereuse
   if (mgSpot) { const [x, y] = P2(mgSpot.x, mgSpot.z), r1 = (8 + Math.sin(time * 4) * 1.5) * u, r2 = r1 * 0.45; c.fillStyle = mgSpot.done ? '#7ee0a1' : '#ffe27a'; c.strokeStyle = '#1d2340'; c.lineWidth = 2 * u; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r2 : r1; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
+  // sous la terre (mine, grottes, donjon) : la sortie, le trésor et les objets à utiliser, en jaune comme dans les maisons
+  const uses = mine || W.souterrain ? interactables.filter(it => it.pos && !it.secret && !it.tr) : [];
+  uses.forEach(it => dot(it.pos.x, it.pos.z, it.carte ? 3.4 : 2.4, '#ffd84a'));
   // PNJ (vert), monstres (rouge), autres joueurs (bleu)
   npcs.forEach(o => dot(o.position.x, o.position.z, 3, '#3ccf78'));
   enemies.forEach(e => { if (e.dead) return; dot(e.pos.x, e.pos.z, e.def.boss ? 6 : 2.6, '#ff3b4e'); });
@@ -15067,6 +15075,7 @@ function drawMap(c, s, big) {
       [3 / u, h + 11 / u, -h - 3 / u].some(dy => text(m.x, m.z, (lock ? '🔒 ' : '') + short, dy, lock ? '#dfe4f5' : '#ffffff', small ? 9 : 12));
     }); }
     { const seen = new Set(); enemies.forEach(e => { if (!e.dead && qT.has(e.kind) && !seen.has(e.kind)) { seen.add(e.kind); text(e.pos.x, e.pos.z, __tt`⭐ quête : ${e.def.name}`, -10, '#ffe27a'); } }); }
+    uses.forEach(it => { if (it.carte) text(it.pos.x, it.pos.z, it.carte, -7, '#ffe9a0'); });
     portals.forEach(p => { const w = WORLDS[p.target]; if (w) text(p.pos.x, p.pos.z, w.name, -7, '#e6deff'); });
     remotes.forEach(R2 => text(R2.x, R2.z, R2.p.pseudo, -6, '#cfe2ff'));
     enemies.forEach(e => { if (!e.dead && e.def.boss) text(e.pos.x, e.pos.z, e.def.name, -8, '#ffc2c8'); });
@@ -15079,9 +15088,9 @@ function drawMap(c, s, big) {
 /* liste 8, n° 4 : la mini-carte a trois tailles (toute l'île, normale, tout près) et reste centrée sur toi quand elle zoome */
 const MINI_Z = {i: 1, u: 1, k: [1, 2, 4]};
 function drawMini() {
-  const z = W.interior ? 1 : MINI_Z.k[MINI_Z.i] || 1; if (z === 1) { drawMap(mini, 150, false); return; }
+  const z = W.interior && W.interior !== 'mine' ? 1 : MINI_Z.k[MINI_Z.i] || 1; if (z === 1) { drawMap(mini, 150, false); return; }
   const k = 69 / Math.max(shapeMax() + 6, Math.hypot(player.pos.x, player.pos.z) + 4);
-  mini.save(); mini.fillStyle = '#' + new THREE.Color(THEMES[W.theme].sea).getHexString(); mini.fillRect(0, 0, 150, 150);
+  mini.save(); mini.fillStyle = '#' + new THREE.Color((W.interior === 'mine' ? MINE_MAP : THEMES[W.theme]).sea).getHexString(); mini.fillRect(0, 0, 150, 150);
   mini.setTransform(z, 0, 0, z, 75 - z * (75 + player.pos.x * k), 75 - z * (75 + player.pos.z * k)); MINI_Z.u = 1 / Math.pow(z, 0.75);
   try { drawMap(mini, 150, false); } finally { MINI_Z.u = 1; mini.restore(); }
 }
@@ -18057,7 +18066,7 @@ function startGame(user, save) {
      1. DONJON DES OMBRES
      ========================================================= */
   const DJ_ID = 'donjon_ombres', DJ_TIME = 360, DJ_CD = 30 * 60 * 1000;
-  WORLDS[DJ_ID] = {name: __t('Donjon des Ombres'), uni: 'origine', builder: 'aventure_donjon', theme: DJ_ID, R: 34, req: 1, sub: __t('5 salles de monstres, puis un boss géant')};
+  WORLDS[DJ_ID] = {name: __t('Donjon des Ombres'), uni: 'origine', builder: 'aventure_donjon', theme: DJ_ID, R: 34, req: 1, souterrain: true, sub: __t('5 salles de monstres, puis un boss géant')};
   THEMES[DJ_ID] = {ground: 0x2b2733, sand: 0x1c1922, sea: 0x07060c, sky: 0x120f1a, dim: true, fog: [35, 120]};
   const DJ = {on: false, room: 0, t: 0, pause: 0, mobs: [], torches: [], chest: null, arch: {}};
   const djSave = () => { const D = box('donjon'); D.last = D.last || 0; D.clears = D.clears || 0; return D; };
@@ -18086,7 +18095,7 @@ function startGame(user, save) {
     /* 5 murs qui séparent les 5 salles */
     for (let k = 0; k < 5; k++) {
       const a = roomAng(k) + Math.PI / 5, r0 = 11, r1 = edgeR(a) - 1.5, L = r1 - r0, m = (r0 + r1) / 2;
-      const w = add(B(L, 4.5, 1, 0x2c2833), Math.cos(a) * m, 2.25, Math.sin(a) * m); w.rotation.y = -a;
+      const w = add(B(L, 4.5, 1, 0x2c2833), Math.cos(a) * m, 2.25, Math.sin(a) * m); w.rotation.y = -a; markStruct(Math.cos(a) * m, Math.sin(a) * m, L, 1, -a);
       for (let d = r0; d <= r1; d += 1.3) colliders.push({x: Math.cos(a) * d, z: Math.sin(a) * d, r: 0.8});
       /* pilier + torche au bout du mur */
       const px = Math.cos(a) * r0, pz = Math.sin(a) * r0;
@@ -18111,7 +18120,7 @@ function startGame(user, save) {
     const pf = add(B(3.3, 3.8, 0.1, 0x8a5cff, {basic: true, opacity: 0.45}), 0, 1.95, dz);
     colliders.push({x: -2, z: dz, r: 0.6}, {x: 2, z: dz, r: 0.6});
     addLabel(add(new THREE.Group(), 0, 0, dz), 5.2, __t('Sortie'), 'portal');
-    interactables.push({pos: new THREE.Vector3(0, 0, dz + 1), r: 2.4, label: __t('Sortir du donjon'), action: djExit});
+    interactables.push({pos: new THREE.Vector3(0, 0, dz + 1), r: 2.4, carte: __t('Sortie'), label: __t('Sortir du donjon'), action: djExit});
     void pf;
   };
 
@@ -18284,7 +18293,7 @@ function startGame(user, save) {
      9. GROTTES SECRÈTES
      ========================================================= */
   const GR_ID = 'grotte_secrete';
-  WORLDS[GR_ID] = {name: __t('Grotte secrète'), uni: 'origine', builder: 'aventure_grotte', theme: GR_ID, R: 26, req: 1, sub: __t('Des monstres plus forts… et un trésor caché')};
+  WORLDS[GR_ID] = {name: __t('Grotte secrète'), uni: 'origine', builder: 'aventure_grotte', theme: GR_ID, R: 26, req: 1, souterrain: true, sub: __t('Des monstres plus forts… et un trésor caché')};
   THEMES[GR_ID] = {ground: 0x2a2a35, sand: 0x1a1a22, sea: 0x05050a, sky: 0x0a0912, dim: true, fog: [25, 90]};
   const GR = {pos: {}, mobs: [], from: null};
   const grOk = () => W && W.enemies && W.enemies.length && !W.boss && !W.arena && !W.tower && !W.interior && worldId !== GR_ID && worldId !== DJ_ID;
@@ -18329,13 +18338,13 @@ function startGame(user, save) {
     add(B(1.8, 1, 1.1, 0x6b3a1a), 0, 0.5, -10); add(B(1.9, 0.4, 1.2, 0xc9a23a), 0, 1.15, -10); colliders.push({x: 0, z: -10, r: 1.2});
     const cg = glowSprite(0xffc933, 2.6); cg.position.set(0, 1.4, -10); worldGroup.add(cg);
     addLabel(add(new THREE.Group(), 0, 0, -10), 2.4, __t('💰 Trésor'), 'portal');
-    interactables.push({pos: new THREE.Vector3(0, 0, -8.5), r: 2.4, get label() { const o = grFrom(); return o && box('grottes')[o] === DAY() ? __t('Coffre vide (reviens demain)') : __t('Ouvrir le trésor de la grotte'); }, action: grChest});
+    interactables.push({pos: new THREE.Vector3(0, 0, -8.5), r: 2.4, carte: __t('Trésor'), get label() { const o = grFrom(); return o && box('grottes')[o] === DAY() ? __t('Coffre vide (reviens demain)') : __t('Ouvrir le trésor de la grotte'); }, action: grChest});
     /* sortie (tunnel lumineux) */
     const ex = add(new THREE.Mesh(new THREE.CircleGeometry(1.8, 16), new THREE.MeshBasicMaterial({color: 0xfff2c9, transparent: true, opacity: 0.7})), 0, 1.6, 10);
     for (let i = 0; i < 7; i++) { const a = Math.PI * i / 6, rk = add(mesh(new THREE.DodecahedronGeometry(1.1, 0), 0x3a3744), Math.cos(a) * 2.3, Math.sin(a) * 2.5, 10.2); rk.rotation.set(i, i, 0); }
     colliders.push({x: -2.3, z: 10, r: 1}, {x: 2.3, z: 10, r: 1});
     addLabel(add(new THREE.Group(), 0, 0, 10), 4.6, __t('Sortie'), 'portal');
-    interactables.push({pos: new THREE.Vector3(0, 0, 8.6), r: 2.4, label: __t('Sortir de la grotte'), action: grExit});
+    interactables.push({pos: new THREE.Vector3(0, 0, 8.6), r: 2.4, carte: __t('Sortie'), label: __t('Sortir de la grotte'), action: grExit});
     void ex;
   };
   function grSpawn() {
@@ -24493,7 +24502,7 @@ function startGame(user, save) {
     animated.push(t => { sw.rotation.z = t * 1.5; gl.scale.setScalar(3.6 + Math.sin(t * 2.5) * 0.5); });
     addLabel(g, 4.6, ico + ' ' + label, 'portal');
     colliders.push({x: x - 1.3, z, r: 0.5}, {x: x + 1.3, z, r: 0.5});
-    interactables.push({pos: V3(x, 0, z + 1), r: 2.6, label: label + ' (E)', action: () => goBack(msg)});
+    interactables.push({carte: __t('Sortie'), pos: V3(x, 0, z + 1), r: 2.6, label: label + ' (E)', action: () => goBack(msg)});
   }
 
   /* un coffre simple (comme exploration2) */
@@ -25074,7 +25083,7 @@ function startGame(user, save) {
   /* =========================================================
      4. GROTTES OBSCURES
      ========================================================= */
-  WORLDS.explo3_grotte = {name: __t('Grottes obscures'), uni: 'origine', builder: 'explo3_grotte', theme: 'explo3_grotte', R: 44, req: 1, sub: __t('Sous les îles : torche, minerais lumineux, chauves-souris')};
+  WORLDS.explo3_grotte = {name: __t('Grottes obscures'), uni: 'origine', builder: 'explo3_grotte', theme: 'explo3_grotte', R: 44, req: 1, souterrain: true, sub: __t('Sous les îles : torche, minerais lumineux, chauves-souris')};
   THEMES.explo3_grotte = {ground: 0x3b3640, sand: 0x2b2730, sea: 0x07070c, sky: 0x040406, fog: [6, 36], dim: true};
   const CV = {light: null, flame: null, uni: 'origine', t: 0};
   function caveOres(uni) {
@@ -45635,7 +45644,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const box = document.createElement('div'); box.id = 'm118leg'; box.className = 'card'; box.style.cssText = 'display:none;font-size:13px;line-height:1.6;padding:8px 10px;margin-top:6px;max-height:60vh;overflow:auto;min-width:230px';
     box.innerHTML = [
       ['▲', '#fff', __t('Toi (la pointe montre où tu regardes)')], ['●', '#ff3b4e', __t('Monstre (gros point avec son nom : boss)')], ['●', '#3ccf78', __t('Personnage (PNJ)')], ['●', '#3a8dff', __t('Autre joueur')],
-      ['■', '#a99bff', __t('Portail (avec le nom du monde)')], ['■', '#ff9a3d', __t('Maison')], ['■', '#a9aec2', __t('Bâtiment, construction')], ['●', '#2f8a3a', __t('Arbre (bois)')], ['●', '#8a8a96', __t('Rocher (pierre)')],
+      ['■', '#a99bff', __t('Portail (avec le nom du monde)')], ['■', '#ff9a3d', __t('Maison')], ['■', '#a9aec2', __t('Bâtiment, construction')], ['●', '#2f8a3a', __t('Arbre (bois)')], ['●', '#8a8a96', __t('Rocher (pierre)')], ['●', '#ffd84a', __t('Sous la terre : sortie, trésor, objet à utiliser')],
       ['◆', '#ffd84a', __t('Filon de minerai (de sa couleur)')], ['★', '#ffe27a', __t('Mini-jeu caché (vert : déjà fait)')], ['◌', '#ff4d5e', __t('Tornade : zone dangereuse')],
       ['🔭', '', __t('Point de vue : enlève le brouillard')], ['🌋', '', __t('Volcan sous-marin')], ['🌀', '', __t('Trou de ver')], ['📍', '', __t('Ton repère')]
     ].map(([ic, col, t]) => `<div><b style="display:inline-block;width:24px;text-align:center;${col ? `color:${col};-webkit-text-stroke:1px #1d2340` : ''}">${ic}</b> ${esc(t)}</div>`).join('');
@@ -49227,7 +49236,7 @@ setInterval(() => {
   if (typeof drawMap === 'function') {
     const dm0 = drawMap;
     drawMap = function (c, s, big) {
-      if (!(W && W.interior) || !worldGroup) return dm0.apply(this, arguments);
+      if (!(W && W.interior) || W.interior === 'mine' || !worldGroup) /* la Grande mine est une vraie grotte, pas une pièce : carte normale */ return dm0.apply(this, arguments);
       try { drawInterior(c, s, big); } catch (e) { return dm0.apply(this, arguments); }
     };
   }
@@ -61175,7 +61184,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const FOUND = {pos: null}, dm0 = drawMap;
   drawMap = function (c, s, big) {
     dm0.apply(this, arguments);
-    if (!G.near && !(FOUND.pos && big)) return; if (W && W.interior) return;
+    if (!G.near && !(FOUND.pos && big)) return; if (W && W.interior && W.interior !== 'mine') return;
     const pos = big && FOUND.pos ? FOUND.pos : G.near, k = (s / 2 - 6) / Math.max(shapeMax() + 6, Math.hypot(player.pos.x, player.pos.z) + 4), u = big ? Math.max(1.4, s / 260) : MINI_Z.u, x = s / 2 + pos.x * k, y = s / 2 + pos.z * k, t = performance.now() / 260;
     c.save(); c.globalAlpha = 0.55 + 0.45 * Math.sin(t); c.strokeStyle = '#ff2f6d'; c.lineWidth = 3 * u; c.beginPath(); c.arc(x, y, (9 + 3 * Math.sin(t)) * u, 0, 7); c.stroke(); c.fillStyle = '#ff2f6d'; c.beginPath(); c.arc(x, y, 3 * u, 0, 7); c.fill(); c.restore();
   };

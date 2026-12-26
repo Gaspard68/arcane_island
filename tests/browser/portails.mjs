@@ -2,6 +2,7 @@
  * Les portails : on doit toujours pouvoir revenir sur l'île principale.
  * Ouvre le vrai jeu dans Chrome et, dans un monde de chaque univers, pose le joueur dans le portail « Retour » sans le faire bouger :
  * il doit arriver sur l'île principale, en un seul voyage, même s'il n'a pas (ou plus) le niveau demandé par cette île.
+ * Vérifie aussi que la carte de la Grande mine montre la caverne.
  * Lancer : node tests/browser/portails.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -69,6 +70,12 @@ const res = await page.evaluate(async () => {
   const q = portals.find(o => WORLDS[o.target].req > 1);
   player.pos.set(q.pos.x, 0, q.pos.z); player.jy = 0; player.portalLock = 0; await wait(1500);
   if (worldId !== 'hub_enfer') out.push('un portail trop fort laisse passer un joueur de niveau 1');
+  /* la carte de la Grande mine montre la caverne (roche, lac), pas un plan de maison */
+  buildWorld('mine_base'); S.world = 'mine_base'; player.pos.set(0, 0, W.R - 9);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 150; const cx = cv.getContext('2d'); drawMap(cx, 150, false);
+  const k = 69 / (shapeMax() + 6), couleur = (x, z) => '#' + [...cx.getImageData(Math.round(75 + x * k), Math.round(75 + z * k), 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
+  if (couleur(20, 20) !== '#5a524c') out.push(`carte de la Grande mine : pas de roche au milieu (${couleur(20, 20)})`);
+  if (couleur(MINE_LAKE.x, MINE_LAKE.z) !== '#2f8fc4') out.push('carte de la Grande mine : pas de lac');
   return {n, out};
 });
 await browser.close();
