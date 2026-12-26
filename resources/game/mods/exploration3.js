@@ -515,6 +515,11 @@
     g.scale.setScalar(scale || 1);
     return {g, fl};
   }
+  /* la place de chaque île dans l'archipel : la même vue du ciel et dans la Grande Mer du sous-marin */
+  const places = window.ILES_ARCHIPEL = () => {
+    const l = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i), inner = Math.min(9, l.length);
+    return l.map((id, i) => { const ring = i < inner ? 0 : 1, n = ring ? l.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40; return {id, i, x: Math.cos(a) * d, z: Math.sin(a) * d, r: 6 + (i % 2) * 2.5}; });
+  };
   WORLD_BUILDERS.explo3_ciel = rand => {
     BAL.chests = []; BAL.isles = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
     /* plateforme de départ au centre */
@@ -522,12 +527,11 @@
     colliders.push({x: 0, z: 0, r: 4.2, top: PAD_TOP});
     addLabel(add(new THREE.Group(), 0, 0, 0), 2.2, '🎈 Plateforme : descends ici pour atterrir', 'portal');
     /* les îles de l'archipel, vues d'en haut */
-    const hubIds = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i);
+    const PL = places();
     const trunk = lambert(0x7a5232);
     W.mapIsles = [{x: 0, z: 0, r: 5, ground: 0xa0773f, sand: 0x7cc45a, name: '🎈 Plateforme'}]; /* dessinées sur la carte (drawMap) */
-    hubIds.forEach((id, i) => {
+    PL.forEach(({id, i, x, z, r}) => {
       const w = WORLDS[id], T = THEMES[w.theme] || THEMES.prairie || {ground: 0x7ccf5a, sand: 0xf2dc94};
-      const inner = Math.min(9, hubIds.length), ring = i < inner ? 0 : 1, n = ring ? hubIds.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 6 + (i % 2) * 2.5;
       add(CYL(r + 2.4, r + 3.2, 0.6, T.sand || 0xf2dc94, 18), x, 0.2, z); add(CYL(r, r + 1.5, 1.5, T.ground || 0x7ccf5a, 18), x, 0.6, z);
       const leaf = lambert(new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, 0, -0.12).getHex());
       for (let k = 0; k < 4; k++) { const tx = x + Math.cos(k * 1.7 + i) * r * 0.55, tz = z + Math.sin(k * 1.7 + i) * r * 0.55; add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 5), trunk), tx, 2, tz); add(new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), leaf), tx, 3.6, tz); }
