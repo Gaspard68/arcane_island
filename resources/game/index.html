@@ -10443,7 +10443,7 @@ function updateFlyBtn() {
   const can = canFlyNow();
   $('#pcFly').style.display = can && !IS_TOUCH ? '' : 'none';
   $('#bFly').style.display = can ? 'block' : 'none';
-  { const sh = player.soar || player.inSeaB ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; }
+  { const sh = player.soar || player.inSeaB || (window.AX && AX.ghost) ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; }
   const sp = curSpecial();
   $('#pcSp').style.display = sp && !IS_TOUCH ? '' : 'none';
   $('#bSp').style.display = sp ? 'block' : 'none';
@@ -10829,7 +10829,7 @@ window.addEventListener('keydown', e => {
 });
 const KEY_BY_CODE = {};
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (e.code && KEY_BY_CODE[e.code]) { keys[KEY_BY_CODE[e.code]] = false; } if (e.key === 'Alt') Object.keys(keys).forEach(k2 => { if (k2.length === 1 && !/[a-z0-9 ]/.test(k2)) keys[k2] = false; }); if (k === 'x') atkHeld = false; if (k === ' ' || k === 'shift') jumpHeld = false; });
-window.addEventListener('blur', () => { jumpHeld = false; });
+window.addEventListener('blur', () => { jumpHeld = atkHeld = FLY_UP = FLY_DOWN = false; Object.keys(keys).forEach(k => { keys[k] = false; }); }); // on quitte la fenêtre touche enfoncée : le jeu ne reçoit jamais le relâchement (Maj restait bloquée, et Alt ne faisait plus descendre)
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
 canvas.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.active = true; } });
 window.addEventListener('mouseup', () => mouse.down = false);
@@ -10873,7 +10873,7 @@ const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lo
 window.addEventListener('touchend', endLook); window.addEventListener('touchcancel', endLook);
 const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { joy.active = false; joy.x = joy.y = 0; joyRest(); } };
 window.addEventListener('touchend', endJoy); window.addEventListener('touchcancel', endJoy);
-const holdBtn = (el, down, up) => { el.addEventListener('touchstart', e => { e.preventDefault(); down(); }, {passive: false}); el.addEventListener('touchend', e => { e.preventDefault(); up && up(); }, {passive: false}); el.addEventListener('mousedown', down); el.addEventListener('mouseup', () => up && up()); };
+const holdBtn = (el, down, up) => { el.addEventListener('touchstart', e => { e.preventDefault(); down(); }, {passive: false}); el.addEventListener('touchend', e => { e.preventDefault(); up && up(); }, {passive: false}); el.addEventListener('touchcancel', () => up && up()); el.addEventListener('mousedown', down); el.addEventListener('mouseup', () => up && up()); };
 holdBtn($('#bAtk'), () => atkHeld = true, () => atkHeld = false);
 holdBtn($('#bAct'), () => interact());
 holdBtn($('#bMount'), () => mountInput());
@@ -13028,6 +13028,7 @@ const SOAR_Y = 9, SOAR_MAX = 64; let FLY_UP = false, FLY_DOWN = false; // en vol
 function soarSet(on) {
   on = !!on && canFlyNow() && W && (!W.interior || W.interior === 'mine' || (window.AX && AX.ghost)); // 2.19 : la Grande mine se survole aussi
   if (on === !!player.soar) return;
+  if (window.AX) AX.auSol = !on; /* /traverser : on ne redécolle pas tout seul */
   player.soar = on; if (on) player.soarY = Math.max(SOAR_Y, (player.jy || 0) + 2);
   if (on) { player.glide = false; sfx('swish'); toast(player.riding && mountObj && mountObj.def.fly ? __tt`${mountObj.def.name} s’élève — attaque pour cracher des boules de feu sur les monstres en bas (G : souffle depuis le ciel)` : __t('Tu t’envoles ! (F ou /vol pour redescendre)'), '#c9bfff'); }
   else { player.glide = true; toast(__t('Descente…'), '#c9bfff'); }
@@ -13037,6 +13038,7 @@ function soarSet(on) {
 function tryFly() {
   if (SPEC.on) { remoteKey('fly'); return; }
   if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught && canFlyNow()) { soarSet(true); return; } // s'échapper de la tornade en volant
+  if (window.AX && AX.ghost && !player.riding) { soarSet(!player.soar); return; }
   if (flyOn() && !(player.riding && mountObj && mountObj.def.fly)) { if (W && W.interior && W.interior !== 'mine') { toast(__t('On ne peut pas voler à l’intérieur d’une maison')); return; } soarSet(!player.soar); return; }
   if (!player.riding || !mountObj || !mountObj.def.fly) { toast(__t('Monte sur un dragon, une méduse ou une raie pour voler')); return; }
   openPanel('fly');
@@ -15313,7 +15315,7 @@ const swimPhase = () => (time / ((player.jy || 0) < -2.2 ? 1.3 : 1.1)) % 1;
 const swimThrust = () => { const u = swimPhase(); return u > 0.78 || u < 0.2 ? 1.35 : u > 0.25 && u < 0.55 ? 1.0 : 0.6; }; // poussée des jambes et des bras, puis glisse
 function canSwim() { if (!W || W.interior) return false; const T = THEMES[W.theme] || {}; return !T.space && !T.water && !T.sky2 && !T.lava; }
 const inSea = (x, z) => canSwim() && Math.hypot(x, z) > edgeAt(x, z) + 4.6;
-function groundAt(x, z) { let h = W && !W.interior && inSea(x, z) ? bedY(x, z) : W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
+function groundAt(x, z) { let h = W && !W.interior && inSea(x, z) ? bedY(x, z) : W && !W.interior && Math.hypot(x, z) > edgeAt(x, z) ? -0.15 : inMineLake(x, z) ? -0.55 : hAt(x, z); /* dans le lac de la mine : de l'eau jusqu'aux genoux */ /* la plage est un peu plus basse que l'herbe */ for (const c of colliders) { if (!c.r || c.top == null || (window.AX && AX.ghost && c.top > (player.jy || 0) + 0.6)) continue; /* /traverser : on passe dans l'obstacle au lieu de monter dessus */ if (Math.hypot(x - c.x, z - c.z) < c.r + 0.25 && c.top > h) h = c.top; } return h; }
 function tryJump() { if (SPEC.on) { if (performance.now() - (SPEC.jumpAt || 0) > 400) { SPEC.jumpAt = performance.now(); remoteKey('jump'); } return; } if (busy() || player.dying || player.soar) return; if ((player.vy || 0) === 0 && Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.05) { player.vy = JUMP_V * (player.riding ? 1.15 : 1); sfx(player.riding ? 'heavy' : 'swing', 0.05); } } // la monture saute avec nous
 const busy = () => chatOpen || panelOpen || mgOpen || mapOpen;
 function update(dt) {
@@ -15387,7 +15389,8 @@ function update(dt) {
   // saut : gravité, atterrissage sur le sol ou sur un rocher
   if (player.soar) { player.vy = 0; const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, gmin = groundAt(player.pos.x, player.pos.z) + 1.2;
     if (player.soarY == null) player.soarY = SOAR_Y; if (up) player.soarY = Math.min(SOAR_MAX, player.soarY + 16 * dt); if (dn) player.soarY = Math.max(gmin, player.soarY - 16 * dt);
-    player.jy = jy0 + (Math.max(gmin, player.soarY) - jy0) * Math.min(1, dt * (up || dn ? 6 : 1.8)); }
+    player.jy = jy0 + (Math.max(gmin, player.soarY) - jy0) * Math.min(1, dt * (up || dn ? 6 : 1.8));
+    if (dn && !up && window.AX && AX.ghost && player.jy <= gmin + 0.1) soarSet(false); } /* /traverser : Alt jusqu'en bas = on se pose */
   else if (!player.vy && !player.glide && jy0 > groundAt(player.pos.x, player.pos.z) && jy0 - groundAt(player.pos.x, player.pos.z) < 0.45) player.jy = groundAt(player.pos.x, player.pos.z); /* on descend une pente sans décoller */
   else { const gH = groundAt(player.pos.x, player.pos.z); player.vy = (player.vy || 0) - GRAVITY * ((W && W.grav) || 1) * dt; /* la Lune : on saute bien plus haut */ if (player.glide) player.vy = Math.max(player.vy, -6); player.jy = jy0 + player.vy * dt;
     if (player.riding && gH > jy0 + 0.02 && gH - jy0 <= MOUNT_STEP + 0.1 && player.vy <= 0) { player.jy = Math.min(gH, jy0 + 9 * dt); player.vy = 0; } /* la monture grimpe */
@@ -15403,7 +15406,7 @@ function update(dt) {
       if ((player.jy || 0) <= SWIM_Y + 0.6 || !surf) { player.vy = 0; player.jy = (player.jy || 0) + (target - (player.jy || 0)) * Math.min(1, dt * 5); } }
     else player.diveY = null;
     uwTick(dt, inS && (player.jy || 0) < -2.2);
-    if (inS !== !!player.inSeaB) { player.inSeaB = inS; const sh = inS || player.soar ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; if (inS && !UW.tip) { UW.tip = true; toast(IS_TOUCH ? __t('Dans l’eau : ▼ pour plonger, ▲ pour remonter') : __t('Dans l’eau : Option (Alt) pour plonger, Maj pour remonter'), '#9fdcff'); } } }
+    if (inS !== !!player.inSeaB) { player.inSeaB = inS; const sh = inS || player.soar || (window.AX && AX.ghost) ? 'block' : 'none'; $('#bUp').style.display = sh; $('#bDown').style.display = sh; if (inS && !UW.tip) { UW.tip = true; toast(IS_TOUCH ? __t('Dans l’eau : ▼ pour plonger, ▲ pour remonter') : __t('Dans l’eau : Option (Alt) pour plonger, Maj pour remonter'), '#9fdcff'); } } }
   const onDock = (W.hub || W.boss || W.sanct || W.baseIsle || W.arena || W.market || W.depart || W.race) && Math.abs(player.pos.x) < 2 && player.pos.z > R - 3 && player.pos.z < R + 7;
   const pd = Math.hypot(player.pos.x, player.pos.z), lim = (window.AX && AX.ghost ? 60 : 0) + edgeAt(player.pos.x, player.pos.z) + (W.interior ? -0.8 : canSwim() ? SWIM_FAR : 3.2); // on peut nager loin dans la mer /* 1.84 : on peut marcher sur la plage */
   lavaTick(dt); // la lave brûle
@@ -53411,9 +53414,9 @@ setInterval(() => {
   /* =========================== 35 : traverser les murs =========================== */
   AX.ghost = false;
   const ghostHud = () => K.hud('axGh', AX.ghost ? __tt`👻 Tu traverses tout · ${IS_TOUCH ? '▲ monter, ▼ descendre' : __t('Maj pour monter, Alt pour descendre')} · /traverser pour arrêter` : '', '#b48cff');
-  const setGhost = on => { if (on && player.riding) setRiding(false); AX.ghost = !!on; soarSet(!!on); ghostHud(); if (on) K.ok(__t('👻 Tu voles à travers les murs')); else K.ok(__t('Tu ne traverses plus les murs')); };
+  const setGhost = on => { if (on && player.riding) setRiding(false); AX.ghost = !!on; AX.auSol = false; soarSet(!!on); updateFlyBtn(); ghostHud(); if (on) K.ok(__t('👻 Tu voles à travers les murs')); else K.ok(__t('Tu ne traverses plus les murs')); };
   AX.cmd('/traverser', __t('👻 Traverser les murs'), __t('Tu voles librement et tu passes à travers les murs, les arbres et les maisons. Retape la commande pour arrêter.'), () => { closePanel(); setGhost(!AX.ghost); }, __t('Outils'));
-  HOOK.tick.push(() => { if (!AX.ghost) return; if (!IS_ADMIN || !S.cheats) { setGhost(false); return; } if (!player.soar && !voyage) soarSet(true); });
+  HOOK.tick.push(() => { if (!AX.ghost) return; if (!IS_ADMIN || !S.cheats) { setGhost(false); return; } if (!player.soar && !voyage && (!AX.auSol || ((keys['shift'] || FLY_UP) && !(player.inSeaB && (player.jy || 0) < SWIM_Y - 0.1)))) soarSet(true); }); /* posé par terre exprès : on y reste, Maj / ▲ pour redécoller */
 
   /* =========================== 36 : lieux enregistrés =========================== */
   const LI = () => K.data('axLieux', {l: []}).l;

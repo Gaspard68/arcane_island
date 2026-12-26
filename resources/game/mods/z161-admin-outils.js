@@ -7,9 +7,9 @@
   /* =========================== 35 : traverser les murs =========================== */
   AX.ghost = false;
   const ghostHud = () => K.hud('axGh', AX.ghost ? `👻 Tu traverses tout · ${IS_TOUCH ? '▲ monter, ▼ descendre' : 'Maj pour monter, Alt pour descendre'} · /traverser pour arrêter` : '', '#b48cff');
-  const setGhost = on => { if (on && player.riding) setRiding(false); AX.ghost = !!on; soarSet(!!on); ghostHud(); if (on) K.ok('👻 Tu voles à travers les murs'); else K.ok('Tu ne traverses plus les murs'); };
+  const setGhost = on => { if (on && player.riding) setRiding(false); AX.ghost = !!on; AX.auSol = false; soarSet(!!on); updateFlyBtn(); ghostHud(); if (on) K.ok('👻 Tu voles à travers les murs'); else K.ok('Tu ne traverses plus les murs'); };
   AX.cmd('/traverser', '👻 Traverser les murs', 'Tu voles librement et tu passes à travers les murs, les arbres et les maisons. Retape la commande pour arrêter.', () => { closePanel(); setGhost(!AX.ghost); }, 'Outils');
-  HOOK.tick.push(() => { if (!AX.ghost) return; if (!IS_ADMIN || !S.cheats) { setGhost(false); return; } if (!player.soar && !voyage) soarSet(true); });
+  HOOK.tick.push(() => { if (!AX.ghost) return; if (!IS_ADMIN || !S.cheats) { setGhost(false); return; } if (!player.soar && !voyage && (!AX.auSol || ((keys['shift'] || FLY_UP) && !(player.inSeaB && (player.jy || 0) < SWIM_Y - 0.1)))) soarSet(true); }); /* posé par terre exprès : on y reste, Maj / ▲ pour redécoller */
 
   /* =========================== 36 : lieux enregistrés =========================== */
   const LI = () => K.data('axLieux', {l: []}).l;
