@@ -41,7 +41,7 @@ class AccountClosing
     private static function auctions(User $u): void
     {
         foreach (DB::table('auctions')->where('seller_id', $u->id)->whereNull('settled_at')->whereNotNull('bidder_id')->lockForUpdate()->get() as $a) {
-            MailController::deliver((int) $a->bidder_id, null, AuctionController::SENDER, "Le vendeur de {$a->label} est parti : on te rend ton argent.", (int) $a->bid);
+            MailController::deliver((int) $a->bidder_id, null, AuctionController::SENDER, 'Le vendeur de ton enchère est parti : on te rend ton argent.', (int) $a->bid);
         }
     }
 

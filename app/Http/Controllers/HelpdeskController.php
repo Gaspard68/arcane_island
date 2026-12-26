@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AdminLog;
+use App\Support\Exchanges;
 use App\Support\FindPlayer;
 use App\Support\Realtime;
+use App\Support\SaveGuard;
 use App\Support\ServerSettings;
 use App\Support\Wallet;
 use App\Support\WebPush;
@@ -98,20 +100,8 @@ class HelpdeskController extends Controller
         $u = self::find($pseudo);
         $id = (int) $u->id;
         $names = User::pluck('pseudo', 'id');
-        $dec = fn ($v) => $v ? json_decode($v, true) : [];
-        $out = collect();
-        foreach (DB::table('mp_trades')->whereIn('status', ['done', 'undone'])->where(fn ($q) => $q->where('a_id', $id)->orWhere('b_id', $id))->orderByDesc('id')->limit(60)->get() as $t) {
-            [$me, $other] = (int) $t->a_id === $id ? ['a', 'b'] : ['b', 'a'];
-            $out->push(['k' => 'echange', 'id' => (int) $t->id, 'who' => $names[$t->{$other.'_id'}] ?? '?', 'gave' => $dec($t->{$me.'_offer'}), 'got' => $dec($t->{$other.'_offer'}), 'undone' => $t->status === 'undone', 'at' => $t->updated_at]);
-        }
-        foreach (DB::table('market_listings')->where('status', 'sold')->where(fn ($q) => $q->where('seller_id', $id)->orWhere('buyer_id', $id))->orderByDesc('sold_at')->limit(60)->get() as $m) {
-            $sold = (int) $m->seller_id === $id;
-            $out->push(['k' => $sold ? 'vente' : 'achat', 'who' => $names[$sold ? $m->buyer_id : $m->seller_id] ?? '?', 'item' => ['kind' => $m->kind, 'key' => $m->item_key, 'level' => (int) $m->level, 'qty' => (int) $m->qty], 'gold' => (float) $m->price_gold, 'power' => (int) $m->price_power, 'at' => $m->sold_at]);
-        }
-        foreach (DB::table('auctions')->whereNotNull('settled_at')->where('bid', '>', 0)->where(fn ($q) => $q->where('seller_id', $id)->orWhere('bidder_id', $id))->orderByDesc('settled_at')->limit(40)->get() as $a) {
-            $sold = (int) $a->seller_id === $id;
-            $out->push(['k' => $sold ? 'vente' : 'achat', 'who' => $sold ? $a->bidder_pseudo : $a->seller_pseudo, 'item' => ['kind' => $a->kind, 'key' => $a->key, 'qty' => (int) $a->qty, 'label' => $a->label], 'gold' => (float) $a->bid, 'power' => 0, 'at' => $a->settled_at]);
-        }
+        $dec = fn ($v) => Exchanges::json($v);
+        $out = Exchanges::deals($id, $names);
         foreach (DB::table('admin_gifts')->where('user_id', $id)->orderByDesc('id')->limit(60)->get() as $g) {
             $out->push(['k' => $g->take ? 'retrait' : 'cadeau', 'who' => $g->from_pseudo, 'gold' => (float) $g->gold, 'power' => (int) $g->power, 'items' => $dec($g->items), 'note' => $g->note, 'waiting' => $g->claimed_at === null, 'at' => $g->created_at]);
         }
@@ -290,7 +280,18 @@ class HelpdeskController extends Controller
     {
         $me = ServerController::admin($request);
 
-        return response()->json(['players' => DB::table('player_watches as w')->join('users as u', 'u.id', '=', 'w.user_id')->where('w.admin_id', $me->id)->orderBy('u.pseudo')->get(['u.pseudo', 'u.last_seen_at'])]);
+        return response()->json(['players' => DB::table('player_watches as w')->join('users as u', 'u.id', '=', 'w.user_id')->where('w.admin_id', $me->id)->orderBy('u.pseudo')->get(['u.pseudo', 'u.last_seen_at']), 'suspects' => SaveGuard::suspects()]);
+    }
+
+    /** Un joueur noté par le serveur (gain impossible) joue en fait normalement. */
+    public function clearSuspect(Request $request, string $pseudo): JsonResponse
+    {
+        $me = ServerController::admin($request);
+        $u = self::find($pseudo);
+        DB::table('save_flags')->where('user_id', $u->id)->whereNull('ok_at')->update(['ok_at' => now()]);
+        AdminLog::add($me, 'suspect_normal', $u->pseudo);
+
+        return $this->watched($request);
     }
 
     public function watch(Request $request, string $pseudo): JsonResponse
@@ -349,7 +350,7 @@ class HelpdeskController extends Controller
         return response()->json([
             'online' => ServerSettings::online()->map(fn ($p) => ['pseudo' => $p->pseudo, 'world' => $p->world])->values(),
             'guests' => DB::table('guests')->where('last_seen_at', '>', now()->subSeconds(150))->count(),
-            'reports' => $wait('player_reports', 'open'), 'questions' => $wait('admin_questions', 'new'), 'appeals' => $wait('ban_appeals', 'new'), 'creations' => $wait('creations', 'wait'),
+            'reports' => $wait('player_reports', 'open'), 'questions' => $wait('admin_questions', 'new'), 'appeals' => $wait('ban_appeals', 'new'), 'creations' => $wait('creations', 'wait'), 'cheats' => SaveGuard::count(),
             'new_today' => User::where('created_at', '>', now()->subDay())->count(), 'accounts' => User::count(),
         ]);
     }
@@ -357,7 +358,7 @@ class HelpdeskController extends Controller
     /* ------------------------------------------------------------ outils */
 
     /** Une notification dans le jeu, et sur son téléphone s'il l'a permis. */
-    private static function notify(User $u, ?User $by, string $emoji, string $title, string $text): void
+    public static function notify(User $u, ?User $by, string $emoji, string $title, string $text): void
     {
         $row = ['emoji' => $emoji, 'title' => $title, 'text' => $text, 'color' => null, 'by' => $by->pseudo ?? 'Arcane Island'];
         $id = DB::table('player_notifications')->insertGetId($row + ['user_id' => $u->id, 'created_at' => now(), 'updated_at' => now()]);

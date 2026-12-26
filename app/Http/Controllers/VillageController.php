@@ -148,10 +148,12 @@ class VillageController extends Controller
         try {
             return response()->json($this->view((int) $request->user()->id));
         } catch (\Throwable $e) {
-            // 2.231.2 : le jeu affiche la cause (base de données pas à jour…) au lieu d'un simple « Server Error »
+            // 2.231.2 : le jeu affiche la cause aux admins (base de données pas à jour…) au lieu d'un simple « Server Error »
             report($e);
 
-            return response()->json(['message' => mb_substr(class_basename($e).' : '.$e->getMessage(), 0, 200)], 500);
+            $why = $request->user()->isAdmin() ? mb_substr(class_basename($e).' : '.$e->getMessage(), 0, 200) : 'Le village ne répond pas : réessaie plus tard.'; // la cause exacte parle de la base de données : pour les admins seulement
+
+            return response()->json(['message' => $why], 500);
         }
     }
 

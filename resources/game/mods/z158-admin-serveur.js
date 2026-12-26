@@ -223,7 +223,7 @@
   /* une liste lue sur le serveur, montrée dans une fenêtre */
   const lists = {};
   AX.listPanel = (name, title, url, key, draw, empty, top) => {
-    lists[name] = async () => { const d = await K.call('GET', url); if (d) { lists[name].data = d[key]; K.refresh(name); } };
+    lists[name] = async () => { const d = await K.call('GET', url); if (d) { lists[name].all = d; lists[name].data = d[key]; K.refresh(name); } };
     PANELS[name] = {title: () => title, html: () => (top ? top() : '') + (!lists[name].data ? item('Chargement…', '') : lists[name].data.length ? lists[name].data.map(draw).join('') : item(empty, ''))};
     return () => { lists[name].data = null; AX.open(name); lists[name](); };
   };
@@ -245,11 +245,20 @@
   AX.cmd('/pardons', '🙏 Demandes de pardon', 'Un joueur banni peut écrire une seule demande par ban. Tu la lis, puis tu acceptes ou tu refuses.', AX.listPanel('ax_pard', '🙏 Demandes de pardon', '/admin/pardons', 'appeals', a => `<div class="item"><b>${PS[a.status]} · ${esc(a.pseudo)}</b><small>${AX.when(a.at)}<br>« ${esc(a.text)} »<br>${a.banned ? `Banni par ${esc(a.banned_by || '?')}${a.reason ? ' : ' + esc(a.reason) : ''}` : 'Il n’est plus banni'}${a.by ? `<br>Réponse de ${esc(a.by)}` : ''}</small>${a.status === 'new' ? row(btn('ax_judge', '✅ Pardonner', ` data-k="${a.id}" data-ok="1"`, 'green') + btn('ax_judge', '⛔ Refuser', ` data-k="${a.id}"`, 'red')) : ''}</div>`, 'Aucune demande'), 'Joueurs');
   ACTS.ax_judge = async b => { const d = await post('/pardons/' + +b.dataset.k, {ok: !!b.dataset.ok}); if (d) { lists.ax_pard.data = d.appeals; renderPanel(); } };
 
-  /* joueurs à surveiller */
-  const watch = async (p, on) => { const d = await post(`/user/${enc(p)}/surveiller`, {on}); if (d) { lists.ax_watch.data = d.players; K.ok(on ? `👀 Tu seras prévenu quand ${p} arrive` : `Tu ne surveilles plus ${p}`); K.refresh('ax_watch'); } };
-  const openWatch = AX.listPanel('ax_watch', '👀 Joueurs à surveiller', '/admin/surveiller', 'players', p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Vu : ${p.last_seen_at ? AX.when(p.last_seen_at) : 'jamais'}</small>${btn('ax_unwatch', 'Ne plus surveiller', ` data-p="${esc(p.pseudo)}"`, 'alt')}</div>`, 'Tu ne surveilles personne', () => `<div class="item"><small>Tu reçois une notification quand ce joueur se connecte.</small>${row(AX.name('p') + btn('ax_watch', '👀 Surveiller', '', 'green'))}</div>`);
+  /* joueurs à surveiller ; liste 8 : le serveur y met tout seul ceux qui gagnent trop, trop vite */
+  const SF = {gold: ['💰 Argent', n => fmt(n) + ' $'], power: ['💪 Force', n => fmt(n)], level: ['⭐ Niveau', n => fmt(n)]};
+  const sfWhen = m => (m < 1 ? 'en moins d’une minute' : m >= 600 ? 'en plusieurs heures' : `en ${m} minute${m > 1 ? 's' : ''}`);
+  const suspects = () => {
+    const L = (lists.ax_watch.all || {}).suspects || [];
+    return `<div class="item"><b>🚨 Triche possible (${L.length})</b><small>Le serveur met ici les joueurs dont l’argent, la force ou le niveau a trop monté d’un coup. Rien n’est bloqué : regarde leur partie avant de décider.</small></div>`
+      + L.map(p => `<div class="item" style="background:#fff1e6"><b>🚨 ${esc(p.pseudo)}</b><small>${p.flags.map(f => { const k = SF[f.field] || [f.field, fmt]; return `${k[0]} : ${k[1](f.before)} → <b>${k[1](f.sent)}</b> ${sfWhen(f.minutes)} · ${AX.when(f.at)}`; }).join('<br>')}</small>${row(btn('ax_run', '🔎 Voir le joueur', ` data-c="/user_${esc(p.pseudo)}"`) + btn('ax_watchp', '👀 Me prévenir', ` data-p="${esc(p.pseudo)}"`, 'alt') + btn('ax_normal', '✅ C’est normal', ` data-p="${esc(p.pseudo)}"`, 'green'))}</div>`).join('');
+  };
+  ACTS.ax_watchp = b => watch(b.dataset.p, true);
+  ACTS.ax_normal = async b => { const d = await post(`/user/${enc(b.dataset.p)}/normal`, {}); if (d) { lists.ax_watch.all = d; lists.ax_watch.data = d.players; K.ok(`✅ ${b.dataset.p} n’est plus dans la liste`); K.refresh('ax_watch'); } };
+  const watch = async (p, on) => { const d = await post(`/user/${enc(p)}/surveiller`, {on}); if (d) { lists.ax_watch.all = d; lists.ax_watch.data = d.players; K.ok(on ? `👀 Tu seras prévenu quand ${p} arrive` : `Tu ne surveilles plus ${p}`); K.refresh('ax_watch'); } };
+  const openWatch = AX.listPanel('ax_watch', '👀 Joueurs à surveiller', '/admin/surveiller', 'players', p => `<div class="item"><b>${esc(p.pseudo)}</b><small>Vu : ${p.last_seen_at ? AX.when(p.last_seen_at) : 'jamais'}</small>${btn('ax_unwatch', 'Ne plus surveiller', ` data-p="${esc(p.pseudo)}"`, 'alt')}</div>`, 'Tu ne surveilles personne', () => suspects() + `<div class="item"><b>👀 Ceux que tu surveilles</b><small>Tu reçois une notification quand ce joueur se connecte.</small>${row(AX.name('p') + btn('ax_watch', '👀 Surveiller', '', 'green'))}</div>`);
   ACTS.ax_watch = () => { if (AX.v.p.trim()) watch(AX.v.p.trim(), true); }; ACTS.ax_unwatch = b => watch(b.dataset.p, false);
-  AX.cmd('/surveiller', '👀 Joueurs à surveiller', 'Tu reçois une notification quand ce joueur se connecte. Exemple : /surveiller_Bob', r => { openWatch(); if (r) watch(r, true); }, 'Joueurs');
+  AX.cmd('/surveiller', '👀 Joueurs à surveiller', 'Les joueurs qui trichent peut-être (gains impossibles), et ceux dont tu veux être prévenu quand ils se connectent. Exemple : /surveiller_Bob', r => { openWatch(); if (r) watch(r, true); }, 'Joueurs');
 
   /* aide-admins : nommés par les admins et les rois */
   const MO = {list: null}; const loadMo = async () => { const d = await K.call('GET', '/admin/moderateurs'); if (d) { MO.list = d.players; K.refresh('ax_mod'); } };

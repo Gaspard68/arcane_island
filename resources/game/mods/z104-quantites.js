@@ -58,7 +58,7 @@
     if (parts.length !== 2 || !IS_ADMIN || !S) return false;
     const a = amount(parts[1]); if (!a) return false;
     const q = find(parts[0].slice(1)); if (!q) return false;
-    if (!S.cheats) { log('Commandes admins désactivées. Tapez /activate.', '#ff9a8b'); return true; }
+    if (!S.cheats) { log('Commandes admins désactivées. Tape /activate.', '#ff9a8b'); return true; }
     apply(q, a.op, a.n); return true;
   });
 

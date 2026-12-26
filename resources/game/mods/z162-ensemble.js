@@ -59,7 +59,7 @@
     r.go2 = (msg, after) => { closePanel(); if (worldId === c.id) { if (after) after(); return; } K.go(c.id, msg, () => { if (after) after(); else if (NX.humans()) openPanel(c.panel); }); };
     HOOK.tick.push(dt => {
       if (worldId !== c.id) { if (r.phase) { r.phase = null; c.stop(r); } return; }
-      if (r.phase === 'pret') { const left = (r.at - srvNow()) / 1000, n = Math.ceil(left); if (n < r.beep && n <= 3) { r.beep = n; tone(n > 0 ? 440 : 880, n > 0 ? 0.15 : 0.5, {type: 'square', vol: 0.06}); if (n > 0) dmgNum(player.pos, String(n), '#ffc933', 3); } if (left <= 0) { r.phase = 'on'; toast('🟢 Partez !', '#7ee0a1'); c.go(r); } }
+      if (r.phase === 'pret') { const left = (r.at - srvNow()) / 1000, n = Math.ceil(left); if (n < r.beep && n <= 3) { r.beep = n; tone(n > 0 ? 440 : 880, n > 0 ? 0.15 : 0.5, {type: 'square', vol: 0.06}); if (n > 0) dmgNum(player.pos, String(n), '#ffc933', 3); } if (left <= 0) { r.phase = 'on'; toast('🟢 C’est parti !', '#7ee0a1'); c.go(r); } }
       c.tick(r, dt);
     });
     HOOK.travel.push(() => { if (r.phase) { r.phase = null; c.stop(r); } });

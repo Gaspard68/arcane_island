@@ -51,7 +51,7 @@
     if (panelOpen !== 'b044') { R.on = false; R.run = null; R.msg = 'Course abandonnée.'; return; }
     const dt = 0.05; r.t += dt;
     if (r.t < 0) { const el = $id('b044cd'); if (el) el.textContent = String(Math.ceil(-r.t)); return; }
-    const el = $id('b044cd'); if (el && el.textContent !== 'Partez !') el.textContent = 'Partez !';
+    const el = $id('b044cd'); if (el && el.textContent !== 'C’est parti !') el.textContent = 'C’est parti !';
     const pt = petBy(r.pt), m = r.me, base = 4.6 + Math.min(50, (pt && pt.lvl) || 1) * 0.03;
     m.boost = Math.max(0, m.boost - dt * 2.2); m.nrg = Math.min(100, m.nrg + dt * 14); m.tired = Math.max(0, m.tired - dt);
     if (!m.end) { m.x += (base + m.boost) * (m.tired > 0 ? 0.5 : 1) * dt; if (m.x >= LEN) { m.x = LEN; m.end = r.t; } }
@@ -76,7 +76,7 @@
       const c = C(), pt = selPet(), r = R.run;
       if (R.on && r) {
         const lane = (id, ico, name, x, me) => `<div style="position:relative;height:34px;border-bottom:2px dashed #c9bfff;background:${me ? '#fff7d6' : '#f4f1ff'}"><small style="position:absolute;left:4px;top:1px;font-size:10px;opacity:.7">${esc(name)}</small><span id="${id}" style="position:absolute;left:${(x / LEN * 88).toFixed(1)}%;top:6px;font-size:22px;transition:left .05s linear">${ico}</span><span style="position:absolute;right:4px;top:6px;font-size:20px">🏁</span></div>`;
-        let h = `<div class="item"><b>⏱️ <span id="b044cd">${r.t < 0 ? Math.ceil(-r.t) : 'Partez !'}</span></b><small>Tape vite sur « Allez ! » pour qu’il accélère… mais pas trop, sinon il s’essouffle !</small></div>`;
+        let h = `<div class="item"><b>⏱️ <span id="b044cd">${r.t < 0 ? Math.ceil(-r.t) : 'C’est parti !'}</span></b><small>Tape vite sur « Allez ! » pour qu’il accélère… mais pas trop, sinon il s’essouffle !</small></div>`;
         h += '<div style="border:2px solid var(--ink);border-radius:10px;overflow:hidden">' + lane('b044me', icoOf(petBy(r.pt) || {u: 'origine'}), (petBy(r.pt) || {}).name || 'Toi', r.me.x, true) + r.rv.map((x, i) => lane('b044r' + i, x.ico, x.name, x.x, false)).join('') + '</div>';
         h += '<div class="item"><small>Énergie</small><div style="height:10px;border-radius:5px;background:#e3e0f5;overflow:hidden"><i id="b044nrg" style="display:block;height:100%;width:100%;background:#3fbf7a"></i></div></div>';
         h += '<button class="btn green" style="width:100%;font-size:22px;min-height:64px" data-act="b044_cheer">📣 Allez !</button>';

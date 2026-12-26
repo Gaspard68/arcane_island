@@ -32,7 +32,7 @@
     if (srvNow() < s.next) { toast(`${NAME} se repose. Reviens dans ${mmss((s.next - srvNow()) / 1000)}.`, '#ffb347'); return; }
     R0.on = true; R0.t = DUR; R0.me = 0; R0.him = 0; R0.goal = s.pace; R0.nextHim = DUR / R0.goal * (0.6 + Math.random() * 0.8);
     closePanel(); hud(); sfx('special', 0.3);
-    toast(`🏹 ${NAME} : « Prêt ? Le premier à battre le plus de monstres en 2 minutes ! Partez ! »`, '#ffb347');
+    toast(`🏹 ${NAME} : « Prêt ? Le premier à battre le plus de monstres en 2 minutes ! C’est parti ! »`, '#ffb347');
   }
   function end(why) {
     if (!R0.on) return;

@@ -86,15 +86,30 @@
   const D = {d: null}, FAV = () => K.data('axFav', {l: ['/bonus', '/quizdirect', '/poser', '/annuler']}).l;
   const load = async () => { const d = await K.call('GET', '/admin/tableau'); if (d) { D.d = d; K.refresh('ax_home'); } };
   const run1 = (cmd, txt, cls) => btn('ax_run', txt, ` data-c="${esc(cmd)}"`, cls || 'alt');
+  /* liste 8 : chercher un bouton, les préférés tout en haut, et les autres rangés dans des tiroirs fermés */
+  const HQ = {q: ''}, hn = t => norm(String(t || ''));
+  const line = (x, f) => { const on = f.includes(x.cmd); return `<div class="axl"><div class="row" style="flex-wrap:nowrap;gap:6px">${btn('ax_star', on ? '★' : '☆', ` data-c="${x.cmd}" aria-label="Préféré : ${esc(x.title)}" aria-pressed="${on}"`, on ? 'green' : 'alt')}<button class="btn alt" data-act="ax_run" data-c="${esc(x.cmd)}" style="flex:1;min-width:0;text-align:left">${x.title}</button></div><small>${x.desc}</small></div>`; };
+  const all = () => AX.list.filter(x => x.cmd !== '/admin');
+  const found = () => {
+    const q = hn(HQ.q.trim()), f = FAV(); if (!q) return '';
+    const L = all().filter(x => hn(x.title + ' ' + x.cmd + ' ' + x.desc).includes(q)).sort((a, b) => hn(b.title).includes(q) - hn(a.title).includes(q));
+    return `<div class="item"><b>🔎 ${L.length} résultat${L.length > 1 ? 's' : ''}</b>${L.map(x => line(x, f)).join('') || '<small>Aucun bouton de ce nom.</small>'}</div>`;
+  };
+  const drawers = () => { const f = FAV(); return [...new Set(all().map(x => x.cat))].map(c => { const L = all().filter(x => x.cat === c); return K.fold('ax_' + c, `${c} (${L.length})`, L.map(x => line(x, f)).join('')); }).join(''); };
+  const st = document.createElement('style'); st.textContent = '.axl{padding:6px 0;border-top:1px solid rgba(29,35,64,.14)}.axl small{display:block;margin-top:4px}@media(min-width:700px){#axRest details[open] .axl,#axRest .item>.axl{display:grid;grid-template-columns:minmax(260px,2fr) 3fr;gap:12px;align-items:center}.axl small{margin:0}}'; document.head.appendChild(st);
   PANELS.ax_home = {title: () => '🧭 Tableau de bord', html: () => {
-    const d = D.d, wait = (n, txt, cmd) => run1(cmd, `${n ? '🔴' : '🟢'} ${txt} : ${n}`, n ? 'red' : 'alt'), f = FAV(), cats = [...new Set(AX.list.map(x => x.cat))];
-    return (d ? `<div class="item"><b>🟢 ${d.online.length} joueur${d.online.length > 1 ? 's' : ''} connecté${d.online.length > 1 ? 's' : ''} · ${d.guests} invité${d.guests > 1 ? 's' : ''}</b><small>${d.accounts} comptes, ${d.new_today} nouveau${d.new_today > 1 ? 'x' : ''} aujourd’hui</small>${row(d.online.slice(0, 30).map(p => run1('/user_' + p.pseudo, `${esc(p.pseudo)} · ${esc(WORLDS[p.world] ? WORLDS[p.world].name : 'maison')}`)).join('') || '<small>Personne d’autre pour l’instant.</small>')}</div>
-      <div class="item"><b>À traiter</b>${row(wait(d.reports, 'Signalements', '/signalements') + wait(d.questions, 'Questions', '/questions') + wait(d.appeals, 'Demandes de pardon', '/pardons') + wait(d.creations, 'Créations à valider', '/creationsavalider') + run1('/suspects', '🕵️ Comptes suspects') + run1('/surveiller', '👀 Joueurs surveillés'))}</div>` : item('Chargement…', ''))
+    const d = D.d, wait = (n, txt, cmd) => run1(cmd, `${n ? '🔴' : '🟢'} ${txt} : ${n}`, n ? 'red' : 'alt'), f = FAV();
+    return `<input id="axq" type="search" autocomplete="off" value="${esc(HQ.q)}" placeholder="🔎 Chercher un bouton : ban, cadeau, météo…" aria-label="Chercher un bouton d’admin" style="flex:none;width:100%;box-sizing:border-box;height:44px;border:3px solid var(--ink);border-radius:12px;padding:0 12px;font:inherit;font-size:16px">`
+      + `<div id="axFound">${found()}</div>`
       + `<div class="item"><b>⭐ Mes boutons préférés</b>${row(f.map(c => { const x = AX.list.find(q => q.cmd === c); return x ? run1(c, x.title, 'violet') : ''; }).join('') + RA().map((r, i) => btn('ax_rgo', `⚡ ${esc(r.n)}`, ` data-k="${i}"`, 'violet')).join('') || '<small>Touche une étoile en dessous.</small>')}</div>`
-      + cats.map(c => `<div class="item"><b>${c}</b>${AX.list.filter(x => x.cat === c && x.cmd !== '/admin').map(x => row(btn('ax_star', f.includes(x.cmd) ? '★' : '☆', ` data-c="${x.cmd}" aria-label="Préféré : ${esc(x.title)}" aria-pressed="${f.includes(x.cmd)}"`, f.includes(x.cmd) ? 'green' : 'alt') + run1(x.cmd, x.title, 'alt') + `<small style="flex:1;min-width:180px">${x.desc}</small>`)).join('')}</div>`).join('');
+      + (d ? `<div class="item"><b>À traiter</b>${row(wait(d.reports, 'Signalements', '/signalements') + wait(d.questions, 'Questions', '/questions') + wait(d.appeals, 'Demandes de pardon', '/pardons') + wait(d.creations, 'Créations à valider', '/creationsavalider') + wait(d.cheats || 0, 'Triche possible', '/surveiller') + run1('/suspects', '🕵️ Comptes suspects'))}</div>
+      <div class="item"><b>🟢 ${d.online.length} joueur${d.online.length > 1 ? 's' : ''} connecté${d.online.length > 1 ? 's' : ''} · ${d.guests} invité${d.guests > 1 ? 's' : ''}</b><small>${d.accounts} comptes, ${d.new_today} nouveau${d.new_today > 1 ? 'x' : ''} aujourd’hui</small>${row(d.online.slice(0, 30).map(p => run1('/user_' + p.pseudo, `${esc(p.pseudo)} · ${esc(WORLDS[p.world] ? WORLDS[p.world].name : 'maison')}`)).join('') || '<small>Personne d’autre pour l’instant.</small>')}</div>` : item('Chargement…', ''))
+      + `<div id="axRest" style="display:flex;flex-direction:column;gap:8px">${drawers()}</div>`;
   }};
+  document.addEventListener('input', e => { if (!e.target || e.target.id !== 'axq') return; HQ.q = e.target.value; const r = document.getElementById('axFound'); if (r) r.innerHTML = found(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target || e.target.id !== 'axq') return; const b = document.querySelector('#axFound [data-act="ax_run"]'); if (b) b.click(); });
   ACTS.ax_run = b => { const c = b.dataset.c; closePanel(); runCommand(c); };
   ACTS.ax_star = b => { const f = FAV(), c = b.dataset.c, i = f.indexOf(c); if (i >= 0) f.splice(i, 1); else if (f.length >= 12) { K.bad('12 boutons préférés au plus'); return; } else f.push(c); K.save(); renderPanel(); };
   ACTS.ax_home = () => runCommand('/admin');
-  AX.cmd('/admin', '🧭 Tableau de bord', 'Une seule page avec les joueurs connectés, ce qu’il y a à traiter, et tous tes boutons d’admin.', r => { if (r) { runCommand('/admin_' + r); return; } D.d = null; AX.open('ax_home'); load(); }, 'Gérer');
+  AX.cmd('/admin', '🧭 Tableau de bord', 'Une seule page pour chercher un bouton d’admin, retrouver tes préférés, voir ce qu’il y a à traiter et qui est connecté.', r => { if (r) { runCommand('/admin_' + r); return; } D.d = null; HQ.q = ''; AX.open('ax_home'); load(); }, 'Gérer');
 })();

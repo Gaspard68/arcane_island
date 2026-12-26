@@ -86,7 +86,7 @@
   }
   function cardHtml(cd, n, small) {
     const r = RAR[cd.rar], own = n > 0, img = own ? (typeof BESTI !== 'undefined' && BESTI.img && BESTI.img[cd.k] ? `<img src="${BESTI.img[cd.k]}" style="width:64px;height:64px">` : `<img data-collk="${cd.k}" style="width:64px;height:64px;display:none"><span data-collico="${cd.k}" style="font-size:38px;line-height:64px">${cd.ico}</span>`) : `<span style="font-size:38px;line-height:64px;filter:grayscale(1);opacity:.35">❔</span>`;
-    return `<div style="width:${small ? 86 : 98}px;border:3px solid ${r.col};border-radius:10px;padding:4px;text-align:center;background:${own ? '#fff' : '#e9e7f2'};display:flex;flex-direction:column;align-items:center;gap:2px">${img}<b style="font-size:11px;line-height:1.1">${own ? esc(cd.name) : '???'}</b><small style="color:${r.col};font-size:10px">${r.name}</small>${own ? `<small style="font-size:11px">× ${n}</small>` : ''}${!small && n > 1 ? `<button class="btn alt" style="padding:2px 6px;font-size:10px" data-act="collection_sell" data-k="${cd.k}">Vendre 1 double</button>` : ''}</div>`;
+    return `<div style="width:${small ? 86 : 98}px;border:3px solid ${r.col};border-radius:10px;padding:4px;text-align:center;background:${own ? '#fff' : '#e9e7f2'};display:flex;flex-direction:column;align-items:center;gap:2px">${img}<b style="font-size:12px;line-height:1.1">${own ? esc(cd.name) : '???'}</b><small style="color:${r.col};font-size:12px">${r.name}</small>${own ? `<small style="font-size:12px">× ${n}</small>` : ''}${!small && n > 1 ? `<button class="btn alt" style="padding:2px 6px;font-size:12px" data-act="collection_sell" data-k="${cd.k}">Vendre 1 double</button>` : ''}</div>`;
   }
   function albumThumbs() {
     if (panelOpen !== 'collection_album' || typeof bestiShot !== 'function') return;
@@ -105,7 +105,7 @@
       h += `<div class="item"><b>⭐ Raretés</b><small>${RAR.map((r, i) => { const row = L.filter(x => x.rar === i), n = row.filter(x => c.cards[x.k] > 0).length; return `<span style="color:${r.col}">${r.name} ${n}/${row.length}</span>${c.rw['rar_' + r.k] ? ' ✓' : ` (+${fmt(r.rw)} $)`}`; }).join(' · ')} · Album entier : ${c.rw.all ? '✓' : `+${fmt(ALBUM_RW)} $ et un titre`}</small></div>`;
       Object.keys(UNIVERSES).forEach(u => {
         const row = L.filter(x => x.u === u); if (!row.length) return; const n = row.filter(x => c.cards[x.k] > 0).length;
-        h += `<div class="item"><b>${esc(UNIVERSES[u].name)} · ${n}/${row.length}${c.rw['uni_' + u] ? ' ✓' : ` (complet : +${fmt(UNI_RW)} $)`}</b><div class="row" style="gap:6px;flex-wrap:wrap">${row.map(cd => cardHtml(cd, c.cards[cd.k] || 0)).join('')}</div></div>`;
+        h += K2.fold('album:' + u, `<span>${esc(UNIVERSES[u].name)} · ${n}/${row.length}${c.rw['uni_' + u] ? ' ✓' : ` (complet : +${fmt(UNI_RW)} $)`}</span>`, `<div class="row" style="gap:6px;flex-wrap:wrap">${row.map(cd => cardHtml(cd, c.cards[cd.k] || 0)).join('')}</div>`, u === ((W && W.uni) || 'origine'));
       });
       h += titlesHtml();
       setTimeout(albumThumbs, 80);
@@ -230,7 +230,7 @@
       WINGS.forEach(w => {
         const it = w.items(), n = it.filter(x => c.mus[w.id + ':' + x.k]).length; tot += it.length; done += n;
         h += `<div class="item"><b>${w.name} · ${n} / ${it.length}${c.musRw[w.id] ? ' ✓' : ''}</b>${bar(n / it.length * 100, c.musRw[w.id] ? '#ffc933' : '#7ee081')}<div class="row" style="gap:6px;flex-wrap:wrap">`;
-        it.forEach(x => { const d = c.mus[w.id + ':' + x.k]; h += `<div style="width:128px;border:2px solid ${d ? '#e0a800' : 'var(--ink)'};border-radius:10px;padding:5px;background:${d ? '#fff1c4' : '#fff'};display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center"><span style="font-size:26px">${d ? x.ico : '🔲'}</span><b style="font-size:11px">${esc(x.name)}</b>${d ? '<small>✓ Exposé</small>' : x.has ? `<button class="btn green" style="padding:2px 8px;font-size:11px" data-act="collection_don" data-w="${w.id}" data-k="${x.k}">Donner</button>` : `<small style="font-size:10px">${esc(x.need)}</small>`}</div>`; });
+        it.forEach(x => { const d = c.mus[w.id + ':' + x.k]; h += `<div style="width:128px;border:2px solid ${d ? '#e0a800' : 'var(--ink)'};border-radius:10px;padding:5px;background:${d ? '#fff1c4' : '#fff'};display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center"><span style="font-size:26px">${d ? x.ico : '🔲'}</span><b style="font-size:12px">${esc(x.name)}</b>${d ? '<small>✓ Exposé</small>' : x.has ? `<button class="btn green" style="padding:2px 8px;font-size:12px" data-act="collection_don" data-w="${w.id}" data-k="${x.k}">Donner</button>` : `<small style="font-size:12px">${esc(x.need)}</small>`}</div>`; });
         h += `</div><small>Récompense : ${fmt(MUS_RW)} $ · titre « ${esc(w.title)} »</small></div>`;
       });
       h = `<div class="item"><b>Collection du musée : ${done} / ${tot}</b>${bar(done / tot * 100, '#7b6cff')}</div>` + h + titlesHtml();

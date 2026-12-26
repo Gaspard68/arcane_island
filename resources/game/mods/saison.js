@@ -131,13 +131,18 @@
       h += tr >= TIERS ? bar(100, '#ffd84a') + '<small>Passe terminé, bravo !</small>' : bar(inT, '#7b6cff') + `<small>${inT} / ${PER} PS pour le palier ${tr + 1}</small>`;
       if (mt) h += `<small>🏆 Palier 50 : <b>${esc(mountName(mt))} doré</b>, la monture exclusive de ce mois !</small>`;
       h += `<div class="row" style="gap:6px;margin-top:6px"><button class="btn green" data-act="saison_all" ${C.length ? '' : 'disabled'}>Tout récupérer (${C.length})</button></div></div>`;
-      h += '<div class="bgrid" style="grid-template-columns:1fr">';
-      for (let t = 1; t <= TIERS; t++) {
+      const row = t => {
         const r = reward(t), got = !!s.got[t], can = !got && t <= tr;
         const st = got ? '<b style="color:#2e9e5b">✓</b>' : can ? `<button class="btn green" style="padding:3px 10px" data-act="saison_claim" data-k="${t}">Récupérer</button>` : '<span>🔒</span>';
-        h += `<div class="item" style="display:flex;gap:8px;align-items:center;opacity:${got ? 0.6 : can ? 1 : 0.75};${t === 25 || t === TIERS ? 'border-color:#d98a00' : ''}"><span style="font-size:22px">${r.ico}</span><div style="flex:1"><b>${__t('Palier')} ${t}</b> <small>${esc(r.txt)}</small></div>${st}</div>`;
+        return `<div class="item" style="display:flex;flex-direction:row;gap:8px;align-items:center;padding:6px 10px;opacity:${got ? 0.6 : can ? 1 : 0.75};${t === 25 || t === TIERS ? 'border-color:#d98a00' : ''}"><span style="font-size:22px">${r.ico}</span><div style="flex:1"><b>${__t('Palier')} ${t}</b> <small>${esc(r.txt)}</small></div>${st}</div>`;
+      };
+      /* liste 8 : par groupes de 10 paliers ; seul celui où tu es est ouvert */
+      const now = Math.min(TIERS, C.length ? C[0] : tr + 1);
+      for (let a = 1; a <= TIERS; a += 10) {
+        const L = []; for (let t = a; t <= Math.min(TIERS, a + 9); t++) L.push(t);
+        const got = L.filter(t => s.got[t]).length, can = L.filter(t => !s.got[t] && t <= tr).length;
+        h += K2.fold('saison:' + a, `${__t('Paliers')} ${a} – ${L[L.length - 1]} · ${got === L.length ? '✅' : got + ' / ' + L.length}${can ? ' · 🎁 ' + can : ''}`, `<div class="bgrid" style="grid-template-columns:1fr;gap:6px">${L.map(row).join('')}</div>`, L.includes(now));
       }
-      h += '</div>';
       const T = Object.keys(s.titles);
       if (T.length) h += `<div class="item"><b>🏅 Titres de saison</b><div class="row" style="gap:6px;flex-wrap:wrap">` + T.map(x => `<button class="btn ${S.title === x ? '' : 'alt'}" style="padding:4px 10px" data-act="saison_title" data-t="${esc(x)}">${esc(x)}</button>`).join('') + '</div></div>';
       const H = Object.keys(s.hist).sort().reverse();

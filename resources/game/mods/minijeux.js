@@ -89,7 +89,7 @@
     if (worldId !== 'regate') { regStop(); return; }
     const now = performance.now();
     if (now < REG.go) { regHud(); return; }
-    if (!REG.t0) { REG.t0 = now; toast('🏁 Partez !', '#7ee0a1'); sfx('level', 0.25); }
+    if (!REG.t0) { REG.t0 = now; toast('🏁 C’est parti !', '#7ee0a1'); sfx('level', 0.25); }
     const el = now - REG.t0; if (el > 360000) { regStop('Régate annulée : plus de 6 minutes'); return; }
     if (player.riding && mountObj && MOUNTS[mountObj.type]) REG.mount = MOUNTS[mountObj.type].name;
     const R2 = REG.rings[REG.i]; if (!R2) return; const p = R2.p;

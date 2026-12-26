@@ -325,7 +325,7 @@
     if (player.soar) { player.soar = false; toast('Pas de vol pendant le parcours !', '#ff9a8b'); }
     const now = performance.now();
     if (now < OB.go) { obHud(); return; }
-    if (!OB.t0) { OB.t0 = now; toast('🏇 Partez !', '#7ee0a1'); sfx('level', 0.25); }
+    if (!OB.t0) { OB.t0 = now; toast('🏇 C’est parti !', '#7ee0a1'); sfx('level', 0.25); }
     const el = now - OB.t0; if (el > 180000) { obStop('Parcours annulé : plus de 3 minutes'); return; }
     const s = OB.st[OB.i]; if (s && Math.hypot(px - s.x, pz - s.z) < (s.k === 'eau' ? 4.5 : 3.8)) {
       OB.i++; sfx('coin', 0.2); sparks(V3(s.x, gh + 1.5, s.z), 0x7ee0a1, 8, 1);

@@ -337,7 +337,7 @@ class AdminPlusTest extends TestCase
         // ancien pseudo + bon mot de passe : on lui dit le nouveau
         $this->flushHeaders()->postJson('/api/login', ['pseudo' => 'bob', 'password' => 'secret1'])->assertStatus(403)
             ->assertJsonPath('renamed', true)->assertJsonPath('notice', true)->assertJsonPath('pseudo', 'Robert')
-            ->assertJsonPath('message', 'Nom d’utilisateur modifié, votre nouveau pseudo est : Robert');
+            ->assertJsonPath('message', 'Nom d’utilisateur modifié, ton nouveau pseudo est : Robert');
         $this->postJson('/api/login', ['pseudo' => 'Bob', 'password' => 'mauvais'])->assertStatus(422);
         $this->postJson('/api/login', ['pseudo' => 'Robert', 'password' => 'secret1'])->assertOk();
 

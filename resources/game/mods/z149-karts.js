@@ -53,7 +53,7 @@
   K.pad.push((i, p) => { if (worldId !== ID || KA.phase !== 'on' || ![0, 2, 7].includes(i)) return false; if (p) useItem(); return true; });
   function tick(dt) {
     if (worldId !== ID) return; if (!KA.phase) { if (KA.g && KA.g.parent) KA.g.parent.remove(KA.g); return; } const m = KA.me, now = srvNow(), left = (KA.at - now) / 1000;
-    if (KA.phase === 'pret') { const n = Math.ceil(left); if (n < KA.beep && n <= 3) { KA.beep = n; tone(n > 0 ? 440 : 880, n > 0 ? 0.15 : 0.5, {type: 'square', vol: 0.06}); } if (left <= 0) { KA.phase = 'on'; bar(); toast('🟢 Partez !', '#7ee0a1'); } }
+    if (KA.phase === 'pret') { const n = Math.ceil(left); if (n < KA.beep && n <= 3) { KA.beep = n; tone(n > 0 ? 440 : 880, n > 0 ? 0.15 : 0.5, {type: 'square', vol: 0.06}); } if (left <= 0) { KA.phase = 'on'; bar(); toast('🟢 C’est parti !', '#7ee0a1'); } }
     const busy2 = busy(); let steer = 0, gas = 1; if (!busy2) { steer = (keys['q'] || keys['a'] || keys['arrowleft'] ? 1 : 0) - (keys['d'] || keys['arrowright'] ? 1 : 0); if (joy.active) steer -= clamp(joy.x * 1.2, -1, 1); if (keys['s'] || keys['arrowdown'] || (joy.active && joy.y > 0.75)) gas = -1; } else gas = 0;
     if (KA.phase === 'fini') { steer = 0; const t = LINE[(m.i + 8) % N], a = Math.atan2(t.x - m.x, t.z - m.z) - m.h; steer = clamp(Math.atan2(Math.sin(a), Math.cos(a)) * 2, -1, 1); gas = m.v < 9 ? 1 : 0; }
     if (KA.phase !== 'pret') phys(m, steer, gas, dt, 24); m.st = steer; if (KA.phase === 'on' && m.lap >= LAPS) finish();

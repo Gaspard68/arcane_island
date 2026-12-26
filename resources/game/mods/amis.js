@@ -67,7 +67,7 @@
   const T = {stalls: [], mine: [], max: 6, tab: 'voir', q: '', sel: '', busy: false, loaded: false};
   const tSet = d => { T.stalls = d.stalls || []; T.mine = d.mine || []; T.max = d.max || 6; T.loaded = true; const sold = T.mine.filter(s => s.sold).length; if (sold > am().ventes) am().ventes = sold; };
   function standLoad() { if (!logged()) return; api('GET', '/stalls' + (T.q ? '?q=' + encodeURIComponent(T.q) : '')).then(r => { if (r.ok) { tSet(r.data); refresh('amis_stand'); } }).catch(() => {}); }
-  const sRow = s => `<div class="item"><b>${itIco(s.kind)} ${esc(itReal(s))} ×${fmt(s.qty)}</b><small>${fmt(s.price)} $${s.mine ? (s.sold ? ` · ✅ vendu à ${esc(s.buyer || '?')} (l’argent est dans ton courrier)` : ' · en vente') : ''}</small>`
+  const sRow = (s, who) => `<div class="item"><b>${itIco(s.kind)} ${esc(itReal(s))} ×${fmt(s.qty)}</b><small>${fmt(s.price)} $${s.mine ? (s.sold ? ` · ✅ vendu à ${esc(s.buyer || '?')} (l’argent est dans ton courrier)` : ' · en vente') : who === true ? ` · stand de ${esc(s.seller)}` : ''}</small>`
     + (s.mine ? (s.sold ? '' : row(btn('amis_scancel', '↩️ Retirer', ` data-k="${s.id}"`, 'alt'))) : row(btn('amis_sbuy', `🛒 Acheter ${fmt(s.price)} $`, ` data-k="${s.id}" data-n="${s.price}"`, 'green'))) + '</div>';
   PANELS.amis_stand = {
     title: () => '🏪 Stands de vente',
@@ -87,7 +87,8 @@
         }
         return h;
       }
-      h += row(input('amisSQ', 'Chercher (fer, potion, pseudo…)', '', T.q) + btn('amis_ssearch', '🔎'));
+      h += row(input('amisSQ', 'Chercher (fer, potion, pseudo…)', '', T.q) + btn('amis_ssearch', '🔎')) + (window.sort227 ? window.sort227.bar() : '');
+      if (window.sort227 && window.sort227.on() && T.stalls.length) return h + T.stalls.filter(s => window.sort227.ok(s.price)).sort((a, b) => window.sort227.cmp(a.price / a.qty, b.price / b.qty)).map(s => sRow(s, true)).join('');
       if (!T.stalls.length) return h + item('Aucun stand', 'Personne ne vend ça pour l’instant. Ouvre ton propre stand !');
       const by = {}; T.stalls.forEach(s => { (by[s.seller] = by[s.seller] || []).push(s); });
       return h + Object.keys(by).map(p => `<div class="item" style="background:#f6f7fb"><b>🏪 Stand de ${esc(p)}</b></div>` + by[p].map(sRow).join('')).join('');

@@ -114,6 +114,9 @@ class MarketController extends Controller
             return Wallet::pay($me, items: [['level' => $listing->level] + $data]);
         });
         Realtime::pokeSession((int) $s->id, 'market');
+        if ($data['power'] === 0) { // une alerte ne connaît que le prix en argent
+            MarketAlertController::listed($me, $data['kind'], $data['key'], (int) $data['qty'], (int) $data['gold'], (int) $s->id);
+        }
 
         return response()->json(['listing' => $listing->load('seller')->toGame(), 'led' => $led], 201);
     }

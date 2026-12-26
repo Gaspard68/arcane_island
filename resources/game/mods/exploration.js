@@ -403,6 +403,7 @@
     return null;
   }
   function arrowTarget() {
+    const g = window.guide226 && window.guide226(); if (g || g === false) return g ? {x: g.x, z: g.z} : null; /* « Me guider » passe avant les quêtes */
     const A = S.tmap && S.tmap.active;
     if (A && A.w === worldId) return {x: A.x, z: A.z};
     const kinds = new Set();

@@ -139,7 +139,7 @@ class AdminPlusController extends Controller
             return null;
         }
 
-        return ['message' => 'Nom d’utilisateur modifié, votre nouveau pseudo est : '.$u->pseudo, 'notice' => true, 'renamed' => true, 'pseudo' => $u->pseudo];
+        return ['message' => 'Nom d’utilisateur modifié, ton nouveau pseudo est : '.$u->pseudo, 'notice' => true, 'renamed' => true, 'pseudo' => $u->pseudo];
     }
 
     public function seenNotification(Request $request, int $id): JsonResponse

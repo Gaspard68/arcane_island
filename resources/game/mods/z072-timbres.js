@@ -50,9 +50,9 @@
   function stampHtml(u, i) {
     const t = T(), ok = !!t.got[u], k = task(u), c = Math.min(cur(u), k.need), col = COLS[i % COLS.length];
     const face = ok
-      ? `<div style="background:${col};color:#fff;border-radius:4px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:30px">${ICOS[u] || '✉️'}</span><b style="font-size:11px;line-height:1.1">${esc(UNIVERSES[u].name)}</b><small style="font-size:10px;opacity:.85">Arcane Island · ${i + 1}</small></div>`
-      : `<div style="background:#ece9f5;border-radius:4px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:30px;filter:grayscale(1);opacity:.35">✉️</span><b style="font-size:11px">${esc(UNIVERSES[u].name)}</b></div>`;
-    return `<div style="width:130px;display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center"><div style="padding:5px;background:#fff;border:3px dotted ${ok ? col : '#b8b4cc'};border-radius:6px;transform:rotate(${(i % 3 - 1) * 2}deg);width:112px">${face}</div><small style="font-size:10px">${ok ? '✓ Collé dans ton carnet' : `${esc(k.txt)} · ${c} / ${k.need}`}</small></div>`;
+      ? `<div style="background:${col};color:#fff;border-radius:4px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:30px">${ICOS[u] || '✉️'}</span><b style="font-size:12px;line-height:1.1">${esc(UNIVERSES[u].name)}</b><small style="font-size:12px;opacity:.85">Arcane Island · ${i + 1}</small></div>`
+      : `<div style="background:#ece9f5;border-radius:4px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:30px;filter:grayscale(1);opacity:.35">✉️</span><b style="font-size:12px">${esc(UNIVERSES[u].name)}</b></div>`;
+    return `<div style="width:130px;display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center"><div style="padding:5px;background:#fff;border:3px dotted ${ok ? col : '#b8b4cc'};border-radius:6px;transform:rotate(${(i % 3 - 1) * 2}deg);width:112px">${face}</div><small style="font-size:12px">${ok ? '✓ Collé dans ton carnet' : `${esc(k.txt)} · ${c} / ${k.need}`}</small></div>`;
   }
   PANELS.b072 = {
     title: () => '📮 Carnet de timbres',
