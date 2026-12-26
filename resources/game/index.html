@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=56d660e022"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=51648f9a6b"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -14026,7 +14026,7 @@ function dailyHtml() {
 /* ===== 2.139 : monstres dorés — rares (1 chance sur 300 toutes les 2 min par monstre), le même pour toute la session multijoueur,
    s'enfuient au bout de 2 min, deux fois plus de vie, grosse récompense, collection dorée dans le carnet, monture dorée ===== */
 const GOLD = {ms: 120000, chance: 300}, GOLD_C = new THREE.Color(0xffc933);
-const goldOk = e => !!e && !e.dead && !e.def.boss && !e.def.miniboss && !e.D && !e.released && !e.spawned && W && !W.arena && !W.tower;
+const goldOk = e => !!e && !e.dead && !(e.ax && e.ax.data.variant) && !e.def.boss && !e.def.miniboss && !e.D && !e.released && !e.spawned && W && !W.arena && !W.tower;
 function goldRoll(e, slot) { const sid = typeof MP !== 'undefined' && MP.on && MP.session ? MP.session.id : 'solo', h = strHash(`dore:${sid}:${worldId}:${e.gIdx}:${slot}`); return h % GOLD.chance === 0 || (S && S.goldBoost > srvNow() && h % 100 === 1) || (elxOn('chance') && h % 40 === 3); } // 2.141 : bonus du grand coffre = 3 fois plus de dorés
 // donne un aspect doré à un modèle (matériaux copiés : les autres monstres gardent leurs couleurs)
 function goldMats(root, pairs) {
@@ -19827,6 +19827,7 @@ function startGame(user, save) {
     if (e.nmEl) e.nmEl.style.color = '';
   }
 
+  window.cbElite = {make: makeElite, un: unElite}; /* pour les monstres créés par un admin (z160) */
   HOOK.spawn.push(e => { e.cbRoll = true; });
   HOOK.enemyTick.push((e, dt) => {
     if (e.cbRoll) { e.cbRoll = false; if (eligible(e) && Math.random() < 0.04) makeElite(e); }
@@ -32004,6 +32005,7 @@ function startGame(user, save) {
     e.b005 = null; e.b005f = 0;
     if (e.b005base) { e.def = e.b005base; e.b005base = null; if (e.nmEl) updateEnemyLabel(e); }
   }
+  window.b005Malin = mark; /* pour les monstres créés par un admin (z160) */
   function roll(e) { if (eligible(e) && Math.random() < CHANCE) mark(e); }
   HOOK.spawn.push(e => roll(e));
 
@@ -41734,6 +41736,11 @@ function startGame(user, save) {
     const ks = (W.enemies || []).filter(k => ENEMIES[k] && !ENEMIES[k].boss);
     return ks.length ? ks : null;
   }
+  /* couleur d'ombre (chaque monstre a ses propres matériaux) ; refaite seulement sur les matériaux pas encore sombres : le vrai modèle 3D peut arriver après */
+  function darken(e) { (e.mats || []).forEach(m => { if (m.userData.b084) return; m.userData.b084 = 1; if (m.color) m.color.multiplyScalar(0.22); if (m.emissive) { m.userData.baseE = new THREE.Color(0x2a0a40); m.emissive.copy(m.userData.baseE); } }); }
+  /* yeux violets */
+  function eyes(e) { const eye = glowSprite(0xb04aff, 1.2); eye.position.y = (e.def.h || 1.6) * 0.7 / (e.def.size || 1); e.g.add(eye); }
+  window.b084Ombre = {darken, eyes}; /* pour les monstres créés par un admin (z160) */
   function spawnOne() {
     const ks = kinds(); if (!ks) return;
     const kind = ks[Math.floor(Math.random() * ks.length)], e = spawnMonster(kind); if (!e) return;
@@ -41744,9 +41751,8 @@ function startGame(user, save) {
     const R0 = sbRefDef(), L = Math.max(0, (S.level || 1) - 1); e.level = (S.level || 1) + 1;
     e.maxHp = Math.max(25, Math.round(R0.hp * (1 + L * 0.35) * 1.3)); e.hp = e.maxHp;
     e.dmg = Math.max(2, Math.min(Math.round(R0.dmg * (1 + L * 0.25) * 1.1), Math.round(maxHp() * 0.06)));
-    /* couleur d'ombre et yeux violets (chaque monstre a ses propres matériaux) */
-    (e.mats || []).forEach(m => { if (m.color) m.color.multiplyScalar(0.22); if (m.emissive) { m.userData.baseE = new THREE.Color(0x2a0a40); m.emissive.copy(m.userData.baseE); } });
-    const eye = glowSprite(0xb04aff, 1.2); eye.position.y = (e.def.h || 1.6) * 0.7 / (e.def.size || 1); e.g.add(eye);
+    darken(e);
+    eyes(e);
     e.spawned = true; e.b084 = true; e.aggro = true; updateEnemyLabel(e); puff(x, z, 0x3a1a5a); E.mobs.push(e);
   }
   function clearMobs() {
@@ -53378,7 +53384,39 @@ setInterval(() => {
     e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow(n) { e.axSuit = performance.now() + n * 1000; }}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); if (d.level) resetEnemy(e); else power(e); updateEnemyLabel(e);
     return {e, remove() { const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); worldGroup.remove(e.g); if (e.label) { off(labels, e.label); e.label.el.remove(); } }};
   };
-  function power(e) { const d = e.ax.data; if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
+  /* les types de monstres du jeu : [nom, ce qui change]. La vie, les dégâts et le niveau écrits par l'admin passent toujours avant ceux du type */
+  const TYPES = {
+    dore: [__t('✨ Doré'), __t('Il brille. Il laisse beaucoup d’argent et des potions, et il compte dans le carnet doré.')],
+    nocturne: [__t('🌙 Nocturne'), __t('Aura violette, récompenses ×3. Il reste aussi le jour, et il compte dans le carnet de la nuit.')],
+    ombre: [__t('🌑 Ombre'), __t('Tout sombre avec une lueur violette, comme pendant une éclipse. Récompenses ×2.')],
+    malin: [__t('🦊 Malin'), __t('Quand il a peu de vie, il s’enfuit et appelle 1 ou 2 renforts.')],
+    rapide: [__t('⭐ Élite rapide'), __t('Il court beaucoup plus vite. Récompenses ×3.')],
+    explosif: [__t('⭐ Élite explosif'), __t('Il explose quand il est battu. Récompenses ×3.')],
+    regen: [__t('⭐ Élite qui se soigne'), __t('Il regagne de la vie tout seul. Récompenses ×3.')],
+    invisible: [__t('⭐ Élite invisible'), __t('On le voit à peine. Récompenses ×3.')],
+    blinde: [__t('⭐ Élite blindé'), __t('Les coups lui font moins mal. Récompenses ×3.')]
+  };
+  AX.TYPES = TYPES; AX.typeSel = () => AX.sel('variant', 'Quel type ?', [['', __t('Normal')]].concat(Object.entries(TYPES).map(([k, t]) => [k, t[0]])), '', true);
+  AX.typeInfo = () => (TYPES[AX.v.variant] ? `<small>${TYPES[AX.v.variant][1]}</small>` : '');
+  AX.typeNom = (d, n) => (TYPES[d.variant] ? `${n} (${TYPES[d.variant][0]})` : n);
+  const elite = (e, k) => { const E = window.cbElite; if (e.elite) E.un(e); E.make(e, k); };
+  /* à chaque apparition (et chaque retour) : l'aspect une seule fois, la force à chaque fois */
+  const type = e => {
+    const k = e.ax.data.variant; if (!TYPES[k]) return;
+    if (k === 'dore') { if (e.gold == null) specGold(e); else { e.maxHp *= 2; e.hp = e.maxHp; } }
+    else if (k === 'nocturne') { if (!e.nuit) { window.c2NightMake(e); e.nuitAdm = true; e.spawned = false; /* il revient après sa mort */ } else { e.maxHp *= 2; e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.3); e.level += 3; } }
+    else if (k === 'ombre') { if (!e.b084) { e.b084 = true; e.def = Object.assign({}, e.def, {name: __t('🌑 Ombre ') + e.def.name}); window.b084Ombre.darken(e); window.b084Ombre.eyes(e); } e.maxHp = Math.round(e.maxHp * 1.3); e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.1); }
+    else if (k === 'malin') window.b005Malin(e);
+    else elite(e, k);
+    if (e.ax.data.level) e.level = e.ax.data.level;
+  };
+  /* le vrai modèle 3D peut arriver après le monstre : il prend lui aussi l'aspect de son type (le doré le fait déjà tout seul) */
+  HOOK.enemyTick.push(e => {
+    if (!e.ax || e.dead) return; const k = e.ax.data.variant;
+    if (k === 'ombre') window.b084Ombre.darken(e);
+    else if (k === 'invisible' && e.eliteMats && e.eliteMats.length) { let o = e.eliteMats[0][0]; while (o && o !== e.g) o = o.parent; if (!o) { const h = [e.hp, e.maxHp]; elite(e, k); [e.hp, e.maxHp] = h; updateEnemyLabel(e); } }
+  });
+  function power(e) { const d = e.ax.data; type(e); if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
   const re0 = resetEnemy; resetEnemy = function (e) { if (!e.ax) { re0(e); return; } auNiv(nivOf(e.ax.data, e.kind), () => re0(e)); power(e); };
 
   /* les monstres créés : calmes, fonctions, butin, retour au même endroit */
@@ -53442,21 +53480,21 @@ setInterval(() => {
   AX.cmd('/creerpnj', __t('🧑 Créer un personnage'), __t('Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_npcs'); AX.poll(); } }, __t('Construire'));
 
   const loots = () => [['', __t('Rien de plus')], ['potion:potion', __t('Potion de soin')], ['mpotion:mpotion', __t('Potion de mana')], ['res:bois', __t('Bois')], ['res:pierre', __t('Pierre')]].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, __tt`Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
-  PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', __t('Couleur'), COLS) + AX.color('color2', __t('Deuxième couleur'), COLS))}</div>`
+  PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.typeSel() + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', __t('Couleur'), COLS) + AX.color('color2', __t('Deuxième couleur'), COLS))}${AX.typeInfo()}</div>`
     + __tt`<div class="item"><b>Sa force</b>${row(AX.in('hp', __t('Vie'), 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', __t('Dégâts'), 'inputmode="numeric" maxlength="6"', '10') + AX.free('speed', __t('Vitesse'), [[0.5, __t('Lent')], ['1', __t('Normal')], [1.6, __t('Rapide')], [2.5, __t('Très rapide')]], '1', {min: 0, max: 4, unit: '(1 = normale)'}) + AX.in('level', __t('Niveau (facultatif)'), __t('inputmode="numeric" maxlength="6" placeholder="selon l’île"')) + AX.in('delay', __t('Il revient après (secondes, 3 à 3 600)'), 'inputmode="numeric" maxlength="4"', '45'))}${row(AX.box('calm', __t('😌 Il n’attaque pas')))}</div>`
     + __tt`<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', __t('Argent en plus'), 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', __t('Objet'), loots(), '', true) + (AX.v.loot ? AX.in('qty', __t('Combien ? (1 à 20)'), 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
-    + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => d.name || (ENEMIES[d.base] || {}).name || '?')};
+    + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'))};
   const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
   ACTS.ax_mkmon = async b => {
     const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) fns.splice(fns.findIndex(f => f.k === 'parler'), 1);
-    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
+    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (v.variant) data.variant = v.variant; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
     if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: int(v.pct, 1, 100)}; }
     b.disabled = true; if (await put('monstre', data, '👾 ' + data.name)) closePanel(); else b.disabled = false;
   };
-  AX.cmd('/creermonstre', __t('👾 Créer un monstre'), __t('Choisis son modèle, son nom, sa taille, ses couleurs, sa force, son butin, et ce qu’il fait aux joueurs : geler, pousser, parler, ouvrir un mini-jeu… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_mons'); AX.poll(); } }, __t('Construire'));
+  AX.cmd('/creermonstre', __t('👾 Créer un monstre'), __t('Choisis son modèle, son type (doré, nocturne, ombre, élite…), son nom, sa taille, ses couleurs, sa force, son butin, et ce qu’il fait aux joueurs : geler, pousser, parler, ouvrir un mini-jeu… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_mons'); AX.poll(); } }, __t('Construire'));
   ACTS.ax_new = b => AX.open(b.dataset.k);
   ACTS.ax_edit = b => {
-    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold), level: s(d.level), delay: s(d.delay)};
+    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, variant: s(d.variant), hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold), level: s(d.level), delay: s(d.delay)};
     Object.entries(d.look || {}).forEach(([k, x]) => { v[k] = s(x); }); if (t.kind === 'pnj') ['hair', 'hat'].forEach(k => { if (v[k] === undefined) v[k] = ''; }); (d.lines || []).forEach((l, i) => { v['l' + i] = l; }); (d.fns || []).forEach(f => { v.f[f.k] = f.v || ''; }); if (d.item) { v.loot = `${d.item.kind}:${d.item.key}`; v.qty = s(d.item.qty); v.pct = s(d.item.pct); }
     Object.keys(v).forEach(k => v[k] === undefined && delete v[k]); AX.open(t.kind === 'pnj' ? 'ax_npcs' : 'ax_mons', v);
   };
@@ -56359,7 +56397,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   M.spawner = t => {
     const d = t.data, n = Math.min(12, d.count || 1), R2 = d.radius || 5, r = rnd(t), l = []; if (!ENEMIES[d.base]) return null;
     for (let i = 0; i < n; i++) { const a = (i + r() * 0.6) / n * Math.PI * 2, q = n === 1 ? 0 : R2 * (0.45 + r() * 0.55); let x = t.x + Math.cos(a) * q, z = t.z + Math.sin(a) * q; const e = edgeAt(x, z) - 1.5, h = Math.hypot(x, z); if (h > e) { x *= e / h; z *= e / h; } const m = M.monstre({id: t.id + '_' + i, x, z, rot: 0, by: t.by, data: Object.assign({}, d, {count: undefined})}); if (m) l.push(m); }
-    let mk = null; if (IS_ADMIN && W.ax && !W.ax.public) { mk = new THREE.Group(); put(mk, CYL(0.5, 0.6, 0.12, 0xff5a7a, 12), 0, 0.06, 0); mk.position.set(t.x, hAt(t.x, t.z), t.z); worldGroup.add(mk); mk.lb = addLabel(mk, 1.2, `🌀 ${n} × ${esc(d.name || ENEMIES[d.base].name)}`, 'npc'); }
+    let mk = null; if (IS_ADMIN && W.ax && !W.ax.public) { mk = new THREE.Group(); put(mk, CYL(0.5, 0.6, 0.12, 0xff5a7a, 12), 0, 0.06, 0); mk.position.set(t.x, hAt(t.x, t.z), t.z); worldGroup.add(mk); mk.lb = addLabel(mk, 1.2, `🌀 ${esc(AX.typeNom(d, `${n} × ${d.name || ENEMIES[d.base].name}`))}`, 'npc'); }
     return {remove() { l.forEach(m => m.remove()); if (mk) { worldGroup.remove(mk); off(labels, mk.lb); mk.lb.el.remove(); } }};
   };
 
@@ -56368,13 +56406,13 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const every = [['jour', __t('Une fois par jour')], ['heure', __t('Toutes les heures')], ['une', __t('Une seule fois')]], bosses = () => AX.kinds(false).concat(AX.kinds(true).map(([k, n]) => [k, '👑 ' + n]));
   const size = AX.size, color = () => AX.color('color', __t('Couleur'), AX.COLS), num = (k, l, def, ph) => AX.in(k, l, `inputmode="numeric" maxlength="9"${ph ? ` placeholder="${ph}"` : ''}`, def);
   const FORM = {
-    spawner: () => row(AX.sel('base', __t('Quel monstre ?'), bosses(), 'slime') + num('count', __t('Combien ? (1 à 12)'), '4') + num('level', __t('Niveau'), String(W.lvl ? W.lvl[0] : 10))) + row(num('radius', __t('Autour, à combien de pas ? (1 à 30)'), '6') + num('delay', __t('Ils reviennent après (secondes)'), '30') + size()) + row(AX.in('name', 'Autre nom (facultatif)', 'maxlength="30"') + color() + num('hp', __t('Vie (facultatif)'), '', __t('selon le niveau')) + num('dmg', __t('Dégâts (facultatif)'), '', __t('selon le niveau'))) + row(num('gold', __t('Argent en plus'), '0') + AX.sel('loot', __t('Objet laissé'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') + AX.chance() : '')) + row(AX.box('calm', __t('😌 Ils n’attaquent pas'))),
+    spawner: () => row(AX.sel('base', __t('Quel monstre ?'), bosses(), 'slime') + AX.typeSel() + num('count', __t('Combien ? (1 à 12)'), '4') + num('level', __t('Niveau'), String(W.lvl ? W.lvl[0] : 10))) + AX.typeInfo() + row(num('radius', __t('Autour, à combien de pas ? (1 à 30)'), '6') + num('delay', __t('Ils reviennent après (secondes)'), '30') + size()) + row(AX.in('name', 'Autre nom (facultatif)', 'maxlength="30"') + color() + num('hp', __t('Vie (facultatif)'), '', __t('selon le niveau')) + num('dmg', __t('Dégâts (facultatif)'), '', __t('selon le niveau'))) + row(num('gold', __t('Argent en plus'), '0') + AX.sel('loot', __t('Objet laissé'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') + AX.chance() : '')) + row(AX.box('calm', __t('😌 Ils n’attaquent pas'))),
     arbre: () => row(AX.sel('type', 'Quelle forme ?', [['rond', __t('🌳 Rond')], ['pin', __t('🌲 Sapin')], ['palmier', __t('🌴 Palmier')], ['mort', __t('🪵 Sans feuilles')]]) + AX.sel('wood', __t('Quel bois donne-t-il ?'), woods()) + size() + color()),
     rocher: () => row(AX.sel('type', __t('Lequel ?'), [['pierre', __t('🪨 Pierre')], ['cristal', __t('🔮 Cristal')]]) + size() + color()), minerai: () => row(AX.sel('ore', __t('Quel minerai ?'), ores())),
     coffre: () => row(num('gold', __t('Argent dedans'), '1000') + AX.sel('loot', __t('Objet dedans'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') : '')) + row(AX.sel('every', __t('On peut l’ouvrir'), every) + size() + color()),
     portail: () => row(AX.sel('to', __t('Vers où ?'), AX.worlds(), 'ile_depart') + AX.in('name', __t('Son nom (facultatif)'), 'maxlength="30"')) + row(size() + color())
   };
-  const nameOf = t => { const d = t.data; return t.kind === 'spawner' ? `${d.count} × ${d.name || (ENEMIES[d.base] || {}).name || '?'}` : t.kind === 'arbre' ? __t('Arbre') + (d.wood && WOODS[d.wood] ? ' · ' + WOODS[d.wood].name : '') : t.kind === 'minerai' ? (ORES[d.ore] || {}).name || '?' : t.kind === 'portail' ? __t('Portail vers ') + ((WORLDS[d.to] || {}).name || '?') : t.kind === 'decor' ? (AX.DEC[d.type] || ['?'])[0] : t.kind === 'rocher' ? __t('Rocher') : t.kind === 'coffre' ? __t('Coffre') : d.name || (ENEMIES[d.base] || {}).name || '?'; };
+  const nameOf = t => { const d = t.data; return t.kind === 'spawner' ? AX.typeNom(d, `${d.count} × ${d.name || (ENEMIES[d.base] || {}).name || '?'}`) : t.kind === 'arbre' ? __t('Arbre') + (d.wood && WOODS[d.wood] ? ' · ' + WOODS[d.wood].name : '') : t.kind === 'minerai' ? (ORES[d.ore] || {}).name || '?' : t.kind === 'portail' ? __t('Portail vers ') + ((WORLDS[d.to] || {}).name || '?') : t.kind === 'decor' ? (AX.DEC[d.type] || ['?'])[0] : t.kind === 'rocher' ? __t('Rocher') : t.kind === 'coffre' ? __t('Coffre') : AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'); };
   PANELS.ax_lib = {title: () => (AX.v.id ? __t('✏️ Modifier') : __t('🧰 Tout poser')), html: () => { const v = AX.v, k = v.k || (v.k = 'spawner'), l = AX.near(k);
     return (v.id ? '' : __tt`<div class="item"><b>Que veux-tu poser ?</b>${row(btn('ax_libo', __t('🏠 Décors'), ' data-k="ax_build"', 'violet') + btn('ax_libo', __t('🧑 Personnage'), ' data-k="ax_npcs"', 'violet') + btn('ax_libo', __t('👾 Monstre sur mesure'), ' data-k="ax_mons"', 'violet') + Object.entries(KIN).map(([q, n]) => btn('ax_libk', n, ` data-k="${q}"`, q === k ? 'green' : 'alt')).join(''))}</div>`)
       + __tt`<div class="item"><b>${KIN[k]}</b>${FORM[k]()}${row(btn('ax_libp', v.id ? __t('✅ Enregistrer') : __t('✅ Poser devant moi'), '', 'green'))}</div><div class="item"><b>Déjà sur cette île : ${l.length}</b>${l.slice(0, 20).map(([t, d]) => row(__tt`<small style="flex:1;min-width:120px">${esc(nameOf(t))} · à ${Math.round(d)} pas</small>` + btn('ax_edit', __t('✏️ Modifier'), ` data-k="${t.id}"`, 'alt') + btn('ax_del', __t('🗑️ Enlever'), ` data-k="${t.id}"`, 'red'))).join('') || __t('<small>Rien pour l’instant.</small>')}</div>`; }};
@@ -56382,13 +56420,13 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const int = (v, a, z, d) => { const n = Math.round(+String(v).replace(/\s/g, '').replace(',', '.')); return String(v).trim() === '' || !isFinite(n) ? d : Math.max(a, Math.min(z, n)); };
   ACTS.ax_libp = async b => {
     const v = AX.v, k = v.k, d = {}; if (!AX.wild()) return; if (v.size && k !== 'minerai') d.size = +v.size; if (v.color) d.color = +v.color; if (String(v.name || '').trim()) d.name = v.name.trim();
-    if (k === 'spawner') { Object.assign(d, {base: v.base, count: int(v.count, 1, 12, 4), radius: int(v.radius, 1, 30, 6), delay: int(v.delay, 3, 3600, 30), level: int(v.level, 1, 100000, 10), calm: !!v.calm}); const hp = int(v.hp, 1, 1e9), dm = int(v.dmg, 0, 1e6); if (hp) d.hp = hp; if (dm !== undefined) d.dmg = dm; }
+    if (k === 'spawner') { Object.assign(d, {base: v.base, count: int(v.count, 1, 12, 4), radius: int(v.radius, 1, 30, 6), delay: int(v.delay, 3, 3600, 30), level: int(v.level, 1, 100000, 10), calm: !!v.calm}); const hp = int(v.hp, 1, 1e9), dm = int(v.dmg, 0, 1e6); if (hp) d.hp = hp; if (dm !== undefined) d.dmg = dm; if (v.variant) d.variant = v.variant; }
     if (k === 'arbre' || k === 'rocher') d.type = v.type; if (k === 'arbre' && v.wood) d.wood = v.wood; if (k === 'minerai') d.ore = v.ore; if (k === 'coffre') d.every = v.every; if (k === 'portail') d.to = v.to;
     if (k === 'coffre' || k === 'spawner') { const g = int(v.gold, 0, 1e7, 0); if (g) d.gold = g; if (v.loot) { const [a, q] = v.loot.split(':'); d.item = {kind: a, key: q, qty: int(v.qty, 1, 20, 1), pct: k === 'coffre' ? 100 : int(v.pct, 1, 100, 20)}; } }
     b.disabled = true; if (await AX.put(k, d, KIN[k])) closePanel(); else b.disabled = false;
   };
   const ed0 = ACTS.ax_edit; ACTS.ax_edit = b => { const t = AX.things().find(x => x.id === +b.dataset.k); if (!t || !KIN[t.kind]) return ed0(b); const d = t.data, v = {k: t.kind, id: t.id, px: t.x, pz: t.z, pr: t.rot}; Object.entries(d).forEach(([k, x]) => { if (x !== null && typeof x !== 'object') v[k] = k === 'calm' ? !!x : String(x); }); if (d.item) { v.loot = d.item.kind + ':' + d.item.key; v.qty = String(d.item.qty); v.pct = String(d.item.pct); } AX.open('ax_lib', v); };
-  AX.cmd('/construire', __t('🧰 Tout poser'), __t('Pose des apparitions de monstres, des arbres avec le bois de ton choix, des minerais, des coffres, des portails, des décors et des personnages.'), () => { if (AX.wild()) { bar.on = worldId; AX.open('ax_lib'); AX.poll(); } }, __t('Construire'));
+  AX.cmd('/construire', __t('🧰 Tout poser'), __t('Pose des apparitions de monstres (normaux, dorés, nocturnes, ombres, élites…), des arbres avec le bois de ton choix, des minerais, des coffres, des portails, des décors et des personnages.'), () => { if (AX.wild()) { bar.on = worldId; AX.open('ax_lib'); AX.poll(); } }, __t('Construire'));
 
   /* la barre de construction : reposer la même chose, enlever la plus proche */
   const bar = {on: null}; let bt = 0;

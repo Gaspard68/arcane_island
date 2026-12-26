@@ -131,7 +131,39 @@
     e.kind = d.base; e.ax = t; e.axFn = {id: t.id, name: def.name, pos: e.pos, say: speakTo(e.g, def.h + 1.4, def.name), follow(n) { e.axSuit = performance.now() + n * 1000; }}; e.pos.set(t.x, hAt(t.x, t.z), t.z); e.home.copy(e.pos); e.wander.copy(e.pos); if (d.level) resetEnemy(e); else power(e); updateEnemyLabel(e);
     return {e, remove() { const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); worldGroup.remove(e.g); if (e.label) { off(labels, e.label); e.label.el.remove(); } }};
   };
-  function power(e) { const d = e.ax.data; if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
+  /* les types de monstres du jeu : [nom, ce qui change]. La vie, les dégâts et le niveau écrits par l'admin passent toujours avant ceux du type */
+  const TYPES = {
+    dore: ['✨ Doré', 'Il brille. Il laisse beaucoup d’argent et des potions, et il compte dans le carnet doré.'],
+    nocturne: ['🌙 Nocturne', 'Aura violette, récompenses ×3. Il reste aussi le jour, et il compte dans le carnet de la nuit.'],
+    ombre: ['🌑 Ombre', 'Tout sombre avec une lueur violette, comme pendant une éclipse. Récompenses ×2.'],
+    malin: ['🦊 Malin', 'Quand il a peu de vie, il s’enfuit et appelle 1 ou 2 renforts.'],
+    rapide: ['⭐ Élite rapide', 'Il court beaucoup plus vite. Récompenses ×3.'],
+    explosif: ['⭐ Élite explosif', 'Il explose quand il est battu. Récompenses ×3.'],
+    regen: ['⭐ Élite qui se soigne', 'Il regagne de la vie tout seul. Récompenses ×3.'],
+    invisible: ['⭐ Élite invisible', 'On le voit à peine. Récompenses ×3.'],
+    blinde: ['⭐ Élite blindé', 'Les coups lui font moins mal. Récompenses ×3.']
+  };
+  AX.TYPES = TYPES; AX.typeSel = () => AX.sel('variant', 'Quel type ?', [['', 'Normal']].concat(Object.entries(TYPES).map(([k, t]) => [k, t[0]])), '', true);
+  AX.typeInfo = () => (TYPES[AX.v.variant] ? `<small>${TYPES[AX.v.variant][1]}</small>` : '');
+  AX.typeNom = (d, n) => (TYPES[d.variant] ? `${n} (${TYPES[d.variant][0]})` : n);
+  const elite = (e, k) => { const E = window.cbElite; if (e.elite) E.un(e); E.make(e, k); };
+  /* à chaque apparition (et chaque retour) : l'aspect une seule fois, la force à chaque fois */
+  const type = e => {
+    const k = e.ax.data.variant; if (!TYPES[k]) return;
+    if (k === 'dore') { if (e.gold == null) specGold(e); else { e.maxHp *= 2; e.hp = e.maxHp; } }
+    else if (k === 'nocturne') { if (!e.nuit) { window.c2NightMake(e); e.nuitAdm = true; e.spawned = false; /* il revient après sa mort */ } else { e.maxHp *= 2; e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.3); e.level += 3; } }
+    else if (k === 'ombre') { if (!e.b084) { e.b084 = true; e.def = Object.assign({}, e.def, {name: '🌑 Ombre ' + e.def.name}); window.b084Ombre.darken(e); window.b084Ombre.eyes(e); } e.maxHp = Math.round(e.maxHp * 1.3); e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.1); }
+    else if (k === 'malin') window.b005Malin(e);
+    else elite(e, k);
+    if (e.ax.data.level) e.level = e.ax.data.level;
+  };
+  /* le vrai modèle 3D peut arriver après le monstre : il prend lui aussi l'aspect de son type (le doré le fait déjà tout seul) */
+  HOOK.enemyTick.push(e => {
+    if (!e.ax || e.dead) return; const k = e.ax.data.variant;
+    if (k === 'ombre') window.b084Ombre.darken(e);
+    else if (k === 'invisible' && e.eliteMats && e.eliteMats.length) { let o = e.eliteMats[0][0]; while (o && o !== e.g) o = o.parent; if (!o) { const h = [e.hp, e.maxHp]; elite(e, k); [e.hp, e.maxHp] = h; updateEnemyLabel(e); } }
+  });
+  function power(e) { const d = e.ax.data; type(e); if (d.hp) { e.maxHp = d.hp; e.hp = d.hp; } if (d.dmg !== undefined && d.dmg !== null) e.dmg = d.dmg; }
   const re0 = resetEnemy; resetEnemy = function (e) { if (!e.ax) { re0(e); return; } auNiv(nivOf(e.ax.data, e.kind), () => re0(e)); power(e); };
 
   /* les monstres créés : calmes, fonctions, butin, retour au même endroit */
@@ -195,21 +227,21 @@
   AX.cmd('/creerpnj', '🧑 Créer un personnage', 'Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions.', () => { if (wild()) { AX.open('ax_npcs'); AX.poll(); } }, 'Construire');
 
   const loots = () => [['', 'Rien de plus'], ['potion:potion', 'Potion de soin'], ['mpotion:mpotion', 'Potion de mana'], ['res:bois', 'Bois'], ['res:pierre', 'Pierre']].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, `Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
-  PANELS.ax_mons = {title: () => (AX.v.id ? '✏️ Modifier le monstre' : '👾 Créer un monstre'), html: () => `<div class="item"><b>Son apparence</b>${row(AX.sel('base', 'Quel modèle ?', AX.kinds(false), 'slime') + AX.in('name', 'Son nom', 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', 'Couleur', COLS) + AX.color('color2', 'Deuxième couleur', COLS))}</div>`
+  PANELS.ax_mons = {title: () => (AX.v.id ? '✏️ Modifier le monstre' : '👾 Créer un monstre'), html: () => `<div class="item"><b>Son apparence</b>${row(AX.sel('base', 'Quel modèle ?', AX.kinds(false), 'slime') + AX.typeSel() + AX.in('name', 'Son nom', 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', 'Couleur', COLS) + AX.color('color2', 'Deuxième couleur', COLS))}${AX.typeInfo()}</div>`
     + `<div class="item"><b>Sa force</b>${row(AX.in('hp', 'Vie', 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', 'Dégâts', 'inputmode="numeric" maxlength="6"', '10') + AX.free('speed', 'Vitesse', [[0.5, 'Lent'], ['1', 'Normal'], [1.6, 'Rapide'], [2.5, 'Très rapide']], '1', {min: 0, max: 4, unit: '(1 = normale)'}) + AX.in('level', 'Niveau (facultatif)', 'inputmode="numeric" maxlength="6" placeholder="selon l’île"') + AX.in('delay', 'Il revient après (secondes, 3 à 3 600)', 'inputmode="numeric" maxlength="4"', '45'))}${row(AX.box('calm', '😌 Il n’attaque pas'))}</div>`
     + `<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', 'Argent en plus', 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', 'Objet', loots(), '', true) + (AX.v.loot ? AX.in('qty', 'Combien ? (1 à 20)', 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
-    + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', 'Quand le fait-il ?', WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? '✅ Enregistrer' : '✅ Le créer devant moi', '', 'green') + (AX.v.id ? btn('ax_new', '➕ Nouveau', ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => d.name || (ENEMIES[d.base] || {}).name || '?')};
+    + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', 'Quand le fait-il ?', WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? '✅ Enregistrer' : '✅ Le créer devant moi', '', 'green') + (AX.v.id ? btn('ax_new', '➕ Nouveau', ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'))};
   const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
   ACTS.ax_mkmon = async b => {
     const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad('Donne-lui un nom'); return; } if (fns.some(f => f.k === 'parler') && !lines.length) fns.splice(fns.findIndex(f => f.k === 'parler'), 1);
-    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
+    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (v.variant) data.variant = v.variant; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
     if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: int(v.pct, 1, 100)}; }
     b.disabled = true; if (await put('monstre', data, '👾 ' + data.name)) closePanel(); else b.disabled = false;
   };
-  AX.cmd('/creermonstre', '👾 Créer un monstre', 'Choisis son modèle, son nom, sa taille, ses couleurs, sa force, son butin, et ce qu’il fait aux joueurs : geler, pousser, parler, ouvrir un mini-jeu… Il peut avoir jusqu’à 6 fonctions.', () => { if (wild()) { AX.open('ax_mons'); AX.poll(); } }, 'Construire');
+  AX.cmd('/creermonstre', '👾 Créer un monstre', 'Choisis son modèle, son type (doré, nocturne, ombre, élite…), son nom, sa taille, ses couleurs, sa force, son butin, et ce qu’il fait aux joueurs : geler, pousser, parler, ouvrir un mini-jeu… Il peut avoir jusqu’à 6 fonctions.', () => { if (wild()) { AX.open('ax_mons'); AX.poll(); } }, 'Construire');
   ACTS.ax_new = b => AX.open(b.dataset.k);
   ACTS.ax_edit = b => {
-    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold), level: s(d.level), delay: s(d.delay)};
+    const t = list.find(x => x.id === +b.dataset.k); if (!t) return; const d = t.data, s = x => (x === undefined || x === null ? undefined : String(x)), v = {id: t.id, px: t.x, pz: t.z, pr: t.rot, name: d.name, size: s(d.size), when: d.when || undefined, f: {}, color: s(d.color), color2: s(d.color2), base: d.base, variant: s(d.variant), hp: s(d.hp), dmg: s(d.dmg), speed: s(d.speed), calm: d.calm, gold: s(d.gold), level: s(d.level), delay: s(d.delay)};
     Object.entries(d.look || {}).forEach(([k, x]) => { v[k] = s(x); }); if (t.kind === 'pnj') ['hair', 'hat'].forEach(k => { if (v[k] === undefined) v[k] = ''; }); (d.lines || []).forEach((l, i) => { v['l' + i] = l; }); (d.fns || []).forEach(f => { v.f[f.k] = f.v || ''; }); if (d.item) { v.loot = `${d.item.kind}:${d.item.key}`; v.qty = s(d.item.qty); v.pct = s(d.item.pct); }
     Object.keys(v).forEach(k => v[k] === undefined && delete v[k]); AX.open(t.kind === 'pnj' ? 'ax_npcs' : 'ax_mons', v);
   };

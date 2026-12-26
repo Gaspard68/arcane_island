@@ -178,6 +178,7 @@
     if (e.nmEl) e.nmEl.style.color = '';
   }
 
+  window.cbElite = {make: makeElite, un: unElite}; /* pour les monstres créés par un admin (z160) */
   HOOK.spawn.push(e => { e.cbRoll = true; });
   HOOK.enemyTick.push((e, dt) => {
     if (e.cbRoll) { e.cbRoll = false; if (eligible(e) && Math.random() < 0.04) makeElite(e); }
