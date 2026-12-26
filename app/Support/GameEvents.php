@@ -22,6 +22,7 @@ use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TownController;
 use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WorldBossController;
@@ -131,6 +132,12 @@ class GameEvents
     public static function mayors(): void
     {
         MayorController::settle();
+    }
+
+    /** Liste 10 : le premier du mois, la construction choisie par les joueurs est bâtie dans le village des îles. */
+    public static function town(): void
+    {
+        TownController::settle();
     }
 
     /** Bingo du dimanche : la cagnotte part dès que la première ligne est sortie. */

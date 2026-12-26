@@ -65,6 +65,7 @@ use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\SuggestionController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TownController;
 use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageController;
 use App\Http\Controllers\VillageJournalController;
@@ -250,6 +251,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/meilleurami', [BestFriendController::class, 'show']);
         Route::post('/meilleurami', [BestFriendController::class, 'choose']);
         Route::post('/nouvelles', [NewsController::class, 'store']);
+        Route::get('/place', [TownController::class, 'show']); // liste 10 : le village des îles
+        Route::post('/place/vote', [TownController::class, 'vote']);
         Route::get('/articles', [ArticleController::class, 'index']); // liste 10 : le journal des reporters
         Route::post('/articles', [ArticleController::class, 'store']);
         Route::post('/articles/{id}/delete', [ArticleController::class, 'destroy'])->whereNumber('id');

@@ -70,6 +70,27 @@ class Liste10Test extends TestCase
         $this->assertCount(ArticleController::SUBJECTS, array_unique($vus));
     }
 
+    public function test_village_des_iles(): void
+    {
+        $this->travelTo('2027-01-15 12:00:00');
+        $t = $this->as('Bob')->getJson('/api/place')->assertOk()->assertJsonPath('month', '2027-01')->assertJsonPath('mine', null)->assertJsonCount(0, 'built');
+        $this->assertSame(['pont', 'parc', 'fontaine'], array_column($t->json('options'), 'k'));
+        $this->as('Bob')->postJson('/api/place/vote', ['choice' => 'phare'])->assertStatus(422);
+        $this->as('Bob')->postJson('/api/place/vote', ['choice' => 'parc'])->assertOk()->assertJsonPath('mine', 'parc')->assertJsonPath('options.1.n', 1);
+        $this->as('Bob')->postJson('/api/place/vote', ['choice' => 'pont'])->assertStatus(409);
+        $this->as('Lea')->postJson('/api/place/vote', ['choice' => 'parc'])->assertOk();
+        $this->as('Zoe')->postJson('/api/place/vote', ['choice' => 'pont'])->assertOk();
+        GameEvents::town(); // le mois n'est pas fini
+        $this->assertSame(0, DB::table('town_works')->count());
+        $this->travelTo('2027-02-01 00:30:00');
+        GameEvents::town();
+        GameEvents::town();
+        $this->assertSame([['parc', '2027-01', 2]], DB::table('town_works')->get()->map(fn ($w) => [$w->kind, $w->month, (int) $w->votes])->all());
+        DB::table('town_votes')->insert(['user_id' => 1, 'month' => '2026-12', 'choice' => 'parc', 'created_at' => now(), 'updated_at' => now()]);
+        GameEvents::town(); // un vieux vote pour une construction déjà faite ne bâtit rien
+        $this->assertSame(1, DB::table('town_works')->count());
+    }
+
     public function test_boite_de_chocolats_par_la_poste(): void
     {
         $s = json_decode('{"k2":{"choco":{"b":{"cn3_a55":1}}}}');

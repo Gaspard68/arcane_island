@@ -153,10 +153,12 @@
     let msg = '🏆 Chapitre ' + ch + ' fini ! +' + fmt(g) + ' $ et de l’expérience';
     const sp = SPECIAL[ch];
     if (sp) { H.titles[sp.title] = 1; if (!S.title) S.title = sp.title; eggGive(sp.egg, true); msg += ' · titre « ' + sp.title + ' » · œuf doré'; }
-    H.ch++; H.step = 0; H.cnt = 0; H.fin = false;
+    H.ch++; H.step = 0; H.cnt = 0; H.fin = false; if (window.livre260) window.livre260(ch);
     toast(msg, '#ffc933'); sfx('level', 0.3);
     refreshHud(true); persist(); achCheck(); placeHere(); checkNow(); renderPanel();
   }
+
+  window.histoire260 = {CHAPTERS, hs}; /* liste 10 : le grand livre des héros */
 
   /* ---------- personnages et objets placés dans les mondes ---------- */
   const HERE = {wg: null, npcs: {}, item: null};
