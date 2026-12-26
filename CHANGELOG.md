@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.271.1](https://github.com/Gaspard68/arcane_island/compare/v2.271.0...v2.271.1) (2026-12-26)
+
+### Corrections
+
+* la carte de la Grande mine montre la vraie grotte (parois, lac, rails, minerais, sortie), et les grottes et le donjon affichent la sortie, le trésor et les murs ([#20](https://github.com/Gaspard68/arcane_island/issues/20)) ([4cdebd0](https://github.com/Gaspard68/arcane_island/commit/4cdebd0d90e46dc5b65241c8a423dab28b3741bc))
+
 ## [2.271.0](https://github.com/Gaspard68/arcane_island/compare/v2.270.4...v2.271.0) (2026-12-26)
 
 ### Nouveautés
