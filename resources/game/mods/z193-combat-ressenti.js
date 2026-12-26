@@ -92,8 +92,8 @@
     else for (const e of enemies) { if (!alive(e) || !big(e)) continue; const d = e.pos.distanceTo(player.pos); if (d < bd && (e.aggro || d < 14)) { bd = d; best = e; } }
     if (!best) { if (shown) { el.style.display = 'none'; el.classList.remove('near193'); shown = false; } return; }
     el.style.display = ''; el.classList.add('near193'); shown = true;
-    const tag = best.def.boss ? '' : best.def.miniboss ? __t('Mini-boss · ') : __t('Élite · ');
-    $('#bossName').textContent = `${tag}${best.def.name} · ${__t('Nv')} ${best.level || '?'}`;
+    const tag = best.def.boss ? '' : best.def.miniboss ? __t('Mini-boss · ') : best.elite ? '' /* son nom le dit déjà */ : __t('Élite · ');
+    $('#bossName').textContent = tag + best.nmEl.textContent /* le même nom qu'au-dessus de sa tête : doré, paisible… */;
     $('#bossHp').style.width = (100 * Math.max(0, best.hp) / (best.maxHp || 1)) + '%';
     $('#bossTxt').textContent = `${fmt(Math.max(0, best.hp))} / ${fmt(best.maxHp || 0)}`;
   });

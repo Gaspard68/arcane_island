@@ -48,7 +48,7 @@ async function ouvrir(options) {
   await page.addInitScript(() => { localStorage.setItem('arcaneIsles.session.v1', JSON.stringify({token: 't', pseudo: 'Testeur'})); localStorage.setItem('arcaneIsles.lang', 'fr'); });
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load', timeout: 120000});
   await page.waitForFunction(() => { try { return running === true && !!W; } catch { return false; } }, null, {timeout: 60000});
-  await page.evaluate(() => { try { tutoStop(true); } catch (e) { void e; } renderer.render = () => {}; closePanel(); mgOpen = false; enemies.forEach(e => { e.dead = true; e.respawn = 1e9; }); colliders.length = 0; worldGroup.children.forEach(o => { o.visible = false; }); /* rien sur le chemin, rien devant la caméra */ const st = document.createElement('style'); st.textContent = '#tuto{display:none!important}'; document.head.append(st); /* le tutoriel d'un nouveau joueur cache l'écran du téléphone */ });
+  await page.evaluate(() => { try { tutoStop(true); } catch (e) { void e; } wxKind = () => 'soleil'; WX.world = null; /* beau temps tout de suite. Sinon la météo change toutes les 6 minutes : une tempête de sable pousserait le joueur pendant le test */ renderer.render = () => {}; closePanel(); mgOpen = false; enemies.forEach(e => { e.dead = true; e.respawn = 1e9; }); colliders.length = 0; worldGroup.children.forEach(o => { o.visible = false; }); /* rien sur le chemin, rien devant la caméra */ const st = document.createElement('style'); st.textContent = '#tuto{display:none!important}'; document.head.append(st); /* le tutoriel d'un nouveau joueur cache l'écran du téléphone */ });
   return page;
 }
 /* la caméra vue depuis le joueur : distance, angle autour de lui et hauteur (en radians) */

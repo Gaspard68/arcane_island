@@ -152,7 +152,7 @@ class ServerController extends Controller
         return [
             'kind' => ['required', 'in:'.implode(',', self::THINGS)],
             'x' => ['required', 'numeric', 'between:-2000,2000'], 'z' => ['required', 'numeric', 'between:-2000,2000'], 'rot' => ['nullable', 'numeric', 'between:-10,10'],
-            'data' => ['required', 'array:type,name,size,text,look,lines,fns,when,base,variant,variants,color,color2,hp,dmg,speed,calm,gold,item,count,radius,delay,level,wood,ore,to,every'],
+            'data' => ['required', 'array:type,name,size,text,look,lines,fns,when,base,variant,variants,color,color2,hp,dmg,speed,calm,gold,item,count,radius,delay,level,wood,ore,to,every,give,hits'],
             'data.type' => ['required_if:kind,decor', 'string', 'max:20', 'regex:/^[a-z0-9_]+$/'],
             'data.name' => ['nullable', 'string', 'max:30'], 'data.text' => ['nullable', 'string', 'max:120'],
             'data.size' => ['nullable', 'numeric', 'between:0.3,6'],
@@ -170,9 +170,10 @@ class ServerController extends Controller
             'data.gold' => ['nullable', 'integer', 'between:0,10000000'],
             'data.item' => ['nullable', 'array:kind,key,qty,pct'], 'data.item.kind' => ['required_with:data.item', 'in:ore,res,potion,mpotion,weapon,egg'],
             'data.item.key' => ['required_with:data.item', 'regex:/^[a-z0-9_]{1,40}$/'], 'data.item.qty' => ['required_with:data.item', 'integer', 'between:1,20'], 'data.item.pct' => ['required_with:data.item', 'integer', 'between:1,100'],
-            // un point d'apparition : combien de monstres, à quelle distance, de quel niveau, et leur retour (en secondes)
-            'data.count' => ['required_if:kind,spawner', 'integer', 'between:1,12'], 'data.radius' => ['nullable', 'numeric', 'between:1,30'],
-            'data.delay' => ['nullable', 'integer', 'between:3,3600'], 'data.level' => ['nullable', 'integer', 'between:1,100000'],
+            // un point d'apparition : combien de monstres, à quelle distance, de quel niveau, et leur retour (en secondes, 0 = jamais ; aussi pour les arbres, rochers, minerais et coffres)
+            'data.count' => ['required_if:kind,spawner', 'integer', 'between:1,30'], 'data.radius' => ['nullable', 'numeric', 'between:1,60'],
+            'data.delay' => ['nullable', 'integer', 'between:0,604800'], 'data.level' => ['nullable', 'integer', 'between:1,100000'],
+            'data.give' => ['nullable', 'integer', 'between:1,1000'], 'data.hits' => ['nullable', 'integer', 'between:1,100'], // ce que donne un arbre, un rocher ou un minerai, et en combien de coups
             'data.wood' => ['nullable', 'string', 'max:30', 'regex:/^[a-z0-9_]+$/'],
             'data.ore' => ['required_if:kind,minerai', 'string', 'max:30', 'regex:/^[a-z0-9_]+$/'],
             'data.to' => ['required_if:kind,portail', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
