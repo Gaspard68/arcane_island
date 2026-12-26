@@ -143,6 +143,12 @@ class GroupGiftController extends Controller
     /** Le cadeau arrive dans la boîte aux lettres, emballé. Les mots se lisent dans la fenêtre du cadeau à plusieurs. */
     private static function deliver(object $g): void
     {
+        // son compte est dans la corbeille : l'argent disparaîtrait avec lui, chacun le récupère
+        if (User::whereKey($g->to_id)->whereNotNull('trashed_at')->exists()) {
+            self::refund($g);
+
+            return;
+        }
         $parts = DB::table('group_gift_parts')->where('gift_id', $g->id)->orderBy('id')->get();
         DB::table('group_gifts')->where('id', $g->id)->update(['sent_at' => now(), 'updated_at' => now()]);
         MailController::deliver((int) $g->to_id, null, $g->owner_pseudo, "{$g->occasion} · Un cadeau de {$parts->count()} ami(s) ! Lis leurs mots avec /cagnotte",

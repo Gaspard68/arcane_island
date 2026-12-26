@@ -101,11 +101,17 @@ class TreasureMapController extends Controller
         if ($m->world !== $data['world'] || $far > self::NEAR) {
             return response()->json(['found' => false, 'world' => $m->world === $data['world'], 'heat' => $far < 9 ? 3 : ($far < 20 ? 2 : ($far < 45 ? 1 : 0))]);
         }
-        if (DB::table('treasure_maps')->where('id', $id)->whereNull('found_at')->update(['found_at' => now(), 'updated_at' => now()])) {
-            MailController::deliver($me, null, $m->from_pseudo, 'Le trésor que tu as déterré ! '.$m->note, (int) $m->gold, $m->items ? json_decode($m->items, true) : []);
-            if ($m->from_id) {
-                Realtime::player((int) $m->from_id, 'poke', ['what' => 'tresor']);
+        // « trouvé » et le courrier ensemble : si l'un échoue, le trésor reste à trouver
+        $found = DB::transaction(function () use ($id, $me, $m) {
+            $found = DB::table('treasure_maps')->where('id', $id)->whereNull('found_at')->update(['found_at' => now(), 'updated_at' => now()]);
+            if ($found) {
+                MailController::deliver($me, null, $m->from_pseudo, 'Le trésor que tu as déterré ! '.$m->note, (int) $m->gold, $m->items ? json_decode($m->items, true) : []);
             }
+
+            return $found;
+        });
+        if ($found && $m->from_id) {
+            Realtime::player((int) $m->from_id, 'poke', ['what' => 'tresor']);
         }
 
         return response()->json(['found' => true, 'gold' => (int) $m->gold] + $this->list($me)->getData(true));

@@ -20,8 +20,8 @@ class SpawnController extends Controller
         $me = $request->user();
         abort_unless($me->isAdmin(), 403, 'Seuls les admins peuvent faire apparaître des choses.');
         $data = $request->validate([
-            'world' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
-            'what' => ['required', 'string', 'max:60', 'regex:/^([a-z]+:)?[a-z0-9_]+$/'], // « m:loup », « pnj:forge », « ore:fer », « tornade »…
+            'world' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/D'],
+            'what' => ['required', 'string', 'max:60', 'regex:/^([a-z]+:)?[a-z0-9_]+$/D'], // « m:loup », « pnj:forge », « ore:fer », « tornade »…
             'n' => ['required', 'integer', 'min:1', 'max:20'],
             'x' => ['required', 'numeric', 'between:-2000,2000'],
             'z' => ['required', 'numeric', 'between:-2000,2000'],

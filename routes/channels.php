@@ -20,5 +20,6 @@ Broadcast::channel('mp.{sessionId}.{world}', function (User $user, int $sessionI
         return false;
     }
 
-    return ['id' => (int) $user->id, 'pseudo' => $user->pseudo];
+    // « a » : admin. Le jeu des autres joueurs n'accepte l'invisibilité que d'un admin
+    return ['id' => (int) $user->id, 'pseudo' => $user->pseudo] + ($user->isAdmin() ? ['a' => 1] : []);
 });

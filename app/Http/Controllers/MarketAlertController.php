@@ -29,7 +29,7 @@ class MarketAlertController extends Controller
     {
         $data = $request->validate([
             'kind' => ['required', 'string', 'in:weapon,'.implode(',', array_unique(['res', ...MailController::KINDS]))],
-            'key' => ['required', 'string', 'regex:/^[a-z0-9_]{1,40}$/'],
+            'key' => ['required', 'string', 'regex:/^[a-z0-9_]{1,40}$/D'],
             'label' => ['required', 'string', 'max:60'],
             'max' => ['required', 'integer', 'min:1', 'max:'.MailController::MAX_GOLD],
         ], ['max.*' => 'Prix invalide']);
