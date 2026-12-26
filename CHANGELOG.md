@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.274.0](https://github.com/Gaspard68/arcane_island/compare/v2.273.0...v2.274.0) (2026-12-26)
+
+### Nouveautés
+
+* déplace les fenêtres où tu veux en tirant leur bande de couleur (double-clic pour les remettre à leur place) ([#27](https://github.com/Gaspard68/arcane_island/issues/27)) ([f2d3fdf](https://github.com/Gaspard68/arcane_island/commit/f2d3fdf138735b3dbd608b6cf59e6618139084c9))
+
 ## [2.273.0](https://github.com/Gaspard68/arcane_island/compare/v2.272.0...v2.273.0) (2026-12-26)
 
 ### Nouveautés
