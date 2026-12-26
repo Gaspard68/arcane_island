@@ -192,7 +192,7 @@ class ChatFilterController extends Controller
     /** Un petit mot que les autres joueurs verront (gravé sur une arme) : vérifié et nettoyé. */
     public function word(Request $request): JsonResponse
     {
-        $text = $request->validate(['text' => ['required', 'string', 'max:40']])['text'];
+        $text = $request->validate(['text' => ['required', 'string', 'max:200']])['text'];
 
         return self::check($request->user(), $text, 'lettre') ?? response()->json(['text' => GuestbookController::clean($text)]);
     }

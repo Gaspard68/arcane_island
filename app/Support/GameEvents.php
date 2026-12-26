@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BingoController;
 use App\Http\Controllers\BoardGameController;
@@ -170,6 +171,7 @@ class GameEvents
         DB::table('ground_messages')->where('created_at', '<', now()->subDays(GroundMessageController::DAYS))->delete(); // 2.177 : mots au sol de plus de 7 jours
         DB::table('poll_votes')->where('created_at', '<', now()->subDays(PollController::KEEP_DAYS))->delete(); // votes de plus de 30 jours
         DB::table('classifieds')->where('created_at', '<', now()->subDays(ClassifiedController::DAYS))->delete(); // annonces de plus de 3 jours
+        DB::table('articles')->where('day', '<', now()->subDays(ArticleController::KEEP_DAYS)->toDateString())->delete(); // vieux articles du journal
         DB::table('server_news')->where('id', '<=', (int) DB::table('server_news')->max('id') - NewsController::KEEP)->delete(); // les 500 dernières
     }
 

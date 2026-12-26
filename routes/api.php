@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminIslandController;
 use App\Http\Controllers\AdminPlusController;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
 use App\Http\Controllers\BingoController;
@@ -249,6 +250,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/meilleurami', [BestFriendController::class, 'show']);
         Route::post('/meilleurami', [BestFriendController::class, 'choose']);
         Route::post('/nouvelles', [NewsController::class, 'store']);
+        Route::get('/articles', [ArticleController::class, 'index']); // liste 10 : le journal des reporters
+        Route::post('/articles', [ArticleController::class, 'store']);
+        Route::post('/articles/{id}/delete', [ArticleController::class, 'destroy'])->whereNumber('id');
         Route::get('/galerie', [PhotoController::class, 'index']);
         Route::post('/galerie', [PhotoController::class, 'store']);
         Route::post('/galerie/{id}/vote', [PhotoController::class, 'vote'])->whereNumber('id');

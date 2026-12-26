@@ -1,0 +1,82 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\ArticleController;
+use App\Support\GameEvents;
+use App\Support\SaveItems;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/** Liste 10 : le journal des reporters et les boîtes de chocolats. */
+class Liste10Test extends TestCase
+{
+    use RefreshDatabase;
+
+    private array $t = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['Gaspard', 'Bob', 'Lea', 'Zoe'] as $p) {
+            $this->t[$p] = $this->postJson('/api/register', ['pseudo' => $p, 'password' => 'secret1'])->json('token');
+            $this->app['auth']->forgetGuards();
+        }
+        DB::table('banned_words')->insert(['word' => 'prout', 'seconds' => 60, 'active' => true, 'created_by' => 'Test', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function as(string $pseudo): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->flushHeaders()->withToken($this->t[$pseudo]);
+    }
+
+    private function article(array $plus = []): array
+    {
+        return $plus + ['title' => 'Un dragon  sur la plage', 'text' => 'Il dormait au soleil.', 'photo' => 'data:image/jpeg;base64,'.base64_encode("\xFF\xD8\xFF".str_repeat('a', 60))];
+    }
+
+    public function test_journal_des_reporters(): void
+    {
+        $this->getJson('/api/articles')->assertUnauthorized();
+        $this->as('Bob')->getJson('/api/articles')->assertOk()->assertJsonPath('done', false)->assertJsonPath('subject', ArticleController::subject())->assertJsonCount(0, 'articles');
+        $this->as('Bob')->postJson('/api/articles', $this->article(['title' => '']))->assertStatus(422);
+        $this->as('Bob')->postJson('/api/articles', $this->article(['photo' => 'https://exemple.fr/a.jpg']))->assertStatus(422);
+        $this->as('Bob')->postJson('/api/articles', $this->article(['photo' => 'data:image/jpeg;base64,'.base64_encode('pas une image')]))->assertStatus(422);
+        $this->as('Bob')->postJson('/api/articles', $this->article())->assertCreated()->assertJsonPath('done', true)->assertJsonPath('articles.0.title', 'Un dragon sur la plage')->assertJsonPath('articles.0.can_delete', true);
+        $this->as('Bob')->postJson('/api/articles', $this->article())->assertStatus(409); // un par jour
+        $this->as('Zoe')->postJson('/api/articles', $this->article(['text' => 'Gros prout']))->assertStatus(403);
+        $id = (int) DB::table('articles')->value('id');
+        $this->as('Bob')->postJson('/api/articles/999/delete')->assertNotFound();
+        DB::table('articles')->update(['day' => now('Europe/Paris')->subDay()->toDateString()]); // le lendemain
+        $this->as('Lea')->getJson('/api/articles')->assertOk()->assertJsonPath('articles.0.can_delete', false);
+        $this->as('Lea')->postJson("/api/articles/$id/delete")->assertNotFound();
+        $this->as('Bob')->postJson('/api/articles', $this->article())->assertCreated()->assertJsonCount(2, 'articles');
+        $this->as('Gaspard')->postJson("/api/articles/$id/delete")->assertOk()->assertJsonCount(1, 'articles'); // un roi peut effacer
+        $this->travel(ArticleController::KEEP_DAYS + 1)->days();
+        GameEvents::cleanup();
+        $this->assertSame(0, DB::table('articles')->count());
+    }
+
+    public function test_douze_sujets_differents(): void
+    {
+        $vus = [];
+        for ($i = 0; $i < ArticleController::SUBJECTS; $i++) {
+            $vus[] = ArticleController::subject();
+            $this->travel(1)->days();
+        }
+        $this->assertCount(ArticleController::SUBJECTS, array_unique($vus));
+    }
+
+    public function test_boite_de_chocolats_par_la_poste(): void
+    {
+        $s = json_decode('{"k2":{"choco":{"b":{"cn3_a55":1}}}}');
+        $this->assertFalse(SaveItems::take($s, 'choco', 'cn3_a55', 1, 2));
+        $this->assertTrue(SaveItems::take($s, 'choco', 'cn3_a55', 1, 1));
+        $this->assertFalse(isset($s->k2->choco->b->{'cn3_a55'}));
+        $s = json_decode('{"k2":[]}'); // une vieille partie, sans chocolats
+        $this->assertFalse(SaveItems::take($s, 'choco', 'cn3_a55', 1, 1));
+    }
+}
