@@ -55,6 +55,11 @@
     const ks = (W.enemies || []).filter(k => ENEMIES[k] && !ENEMIES[k].boss);
     return ks.length ? ks : null;
   }
+  /* couleur d'ombre (chaque monstre a ses propres matériaux) ; refaite seulement sur les matériaux pas encore sombres : le vrai modèle 3D peut arriver après */
+  function darken(e) { (e.mats || []).forEach(m => { if (m.userData.b084) return; m.userData.b084 = 1; if (m.color) m.color.multiplyScalar(0.22); if (m.emissive) { m.userData.baseE = new THREE.Color(0x2a0a40); m.emissive.copy(m.userData.baseE); } }); }
+  /* yeux violets */
+  function eyes(e) { const eye = glowSprite(0xb04aff, 1.2); eye.position.y = (e.def.h || 1.6) * 0.7 / (e.def.size || 1); e.g.add(eye); }
+  window.b084Ombre = {darken, eyes}; /* pour les monstres créés par un admin (z160) */
   function spawnOne() {
     const ks = kinds(); if (!ks) return;
     const kind = ks[Math.floor(Math.random() * ks.length)], e = spawnMonster(kind); if (!e) return;
@@ -65,9 +70,8 @@
     const R0 = sbRefDef(), L = Math.max(0, (S.level || 1) - 1); e.level = (S.level || 1) + 1;
     e.maxHp = Math.max(25, Math.round(R0.hp * (1 + L * 0.35) * 1.3)); e.hp = e.maxHp;
     e.dmg = Math.max(2, Math.min(Math.round(R0.dmg * (1 + L * 0.25) * 1.1), Math.round(maxHp() * 0.06)));
-    /* couleur d'ombre et yeux violets (chaque monstre a ses propres matériaux) */
-    (e.mats || []).forEach(m => { if (m.color) m.color.multiplyScalar(0.22); if (m.emissive) { m.userData.baseE = new THREE.Color(0x2a0a40); m.emissive.copy(m.userData.baseE); } });
-    const eye = glowSprite(0xb04aff, 1.2); eye.position.y = (e.def.h || 1.6) * 0.7 / (e.def.size || 1); e.g.add(eye);
+    darken(e);
+    eyes(e);
     e.spawned = true; e.b084 = true; e.aggro = true; updateEnemyLabel(e); puff(x, z, 0x3a1a5a); E.mobs.push(e);
   }
   function clearMobs() {

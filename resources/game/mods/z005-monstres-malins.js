@@ -26,6 +26,7 @@
     e.b005 = null; e.b005f = 0;
     if (e.b005base) { e.def = e.b005base; e.b005base = null; if (e.nmEl) updateEnemyLabel(e); }
   }
+  window.b005Malin = mark; /* pour les monstres créés par un admin (z160) */
   function roll(e) { if (eligible(e) && Math.random() < CHANCE) mark(e); }
   HOOK.spawn.push(e => roll(e));
 

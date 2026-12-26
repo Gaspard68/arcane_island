@@ -26,6 +26,9 @@ class ServerController extends Controller
     /** Ce qu'un personnage ou un monstre créé par un admin peut faire (le jeu les applique). */
     public const FUNCTIONS = ['parler', 'jeu', 'geler', 'soigner', 'blesser', 'cadeau', 'voyage', 'effet', 'vitesse', 'suivre', 'pousser'];
 
+    /** Les types d'un monstre posé (sans type : normal). */
+    public const VARIANTS = ['dore', 'nocturne', 'ombre', 'malin', 'rapide', 'explosif', 'regen', 'invisible', 'blinde'];
+
     /** Lu par tous les joueurs (invités compris) toutes les 15 secondes, et tout de suite quand un admin change quelque chose. */
     public function show(Request $request): JsonResponse
     {
@@ -149,7 +152,7 @@ class ServerController extends Controller
         return [
             'kind' => ['required', 'in:'.implode(',', self::THINGS)],
             'x' => ['required', 'numeric', 'between:-2000,2000'], 'z' => ['required', 'numeric', 'between:-2000,2000'], 'rot' => ['nullable', 'numeric', 'between:-10,10'],
-            'data' => ['required', 'array:type,name,size,text,look,lines,fns,when,base,color,color2,hp,dmg,speed,calm,gold,item,count,radius,delay,level,wood,ore,to,every'],
+            'data' => ['required', 'array:type,name,size,text,look,lines,fns,when,base,variant,color,color2,hp,dmg,speed,calm,gold,item,count,radius,delay,level,wood,ore,to,every'],
             'data.type' => ['required_if:kind,decor', 'string', 'max:20', 'regex:/^[a-z0-9_]+$/'],
             'data.name' => ['nullable', 'string', 'max:30'], 'data.text' => ['nullable', 'string', 'max:120'],
             'data.size' => ['nullable', 'numeric', 'between:0.3,6'],
@@ -159,6 +162,7 @@ class ServerController extends Controller
             'data.fns.*.k' => ['required', 'in:'.implode(',', self::FUNCTIONS)], 'data.fns.*.v' => ['nullable', 'string', 'max:60', 'regex:/^[\pL\pN_\/ :.-]*$/u'],
             'data.when' => ['nullable', 'in:parler,toucher,approche,mort'],
             'data.base' => ['required_if:kind,monstre,spawner', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'data.variant' => ['nullable', 'in:'.implode(',', self::VARIANTS)],
             'data.color' => ['nullable', 'integer', 'between:0,16777215'], 'data.color2' => ['nullable', 'integer', 'between:0,16777215'],
             'data.hp' => ['nullable', 'integer', 'between:1,1000000000'], 'data.dmg' => ['nullable', 'integer', 'between:0,1000000'],
             'data.speed' => ['nullable', 'numeric', 'between:0,4'], 'data.calm' => ['nullable', 'boolean'],
