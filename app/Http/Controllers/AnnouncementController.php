@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Support\AdminLog;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -43,14 +44,22 @@ class AnnouncementController extends Controller
         ]);
         $text = trim(preg_replace('/\s+/u', ' ', $data['text']));
         $start = isset($data['at']) ? Carbon::parse($data['at'])->utc() : null;
-        $id = DB::table('announcements')->insertGetId([
-            'user_id' => $me->id, 'pseudo' => $me->pseudo, 'sender' => $data['sender'], 'text' => $text, 'starts_at' => $start,
-            'expires_at' => ($start ?? now())->copy()->addMinutes($data['minutes'] ?? 5), 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        DB::table('announcements')->where('expires_at', '<', now()->subDay())->delete();
-        AdminLog::add($me, $start ? 'annonce_programmee' : 'annonce', null, array_filter(['texte' => $text, 'de' => $data['sender'] === 'admins' ? 'les admins' : 'le jeu', 'a' => $start?->toIso8601String()]));
+        $id = self::publish($me, $text, $data['sender'], $data['minutes'] ?? 5, $start);
 
         return response()->json(['ok' => true, 'id' => $id, 'starts_at' => $start?->toIso8601String()], 201);
+    }
+
+    /** Met l'annonce en ligne. $writer : le roi qui l'a écrite, quand un autre l'a relue. */
+    public static function publish(User $me, string $text, string $sender, int $minutes, ?Carbon $start = null, ?string $writer = null): int
+    {
+        $id = DB::table('announcements')->insertGetId([
+            'user_id' => $me->id, 'pseudo' => $me->pseudo, 'sender' => $sender, 'text' => $text, 'starts_at' => $start,
+            'expires_at' => ($start ?? now())->copy()->addMinutes($minutes), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('announcements')->where('expires_at', '<', now()->subDay())->delete();
+        AdminLog::add($me, $start ? 'annonce_programmee' : 'annonce', null, array_filter(['texte' => $text, 'de' => $sender === 'admins' ? 'les admins' : 'le jeu', 'a' => $start?->toIso8601String(), 'ecrit_par' => $writer]));
+
+        return $id;
     }
 
     /** Liste 6 : les annonces programmées qui n'ont pas encore commencé (admins). */
