@@ -274,6 +274,7 @@
     if (!ws.length) return bw;
     return ws[(strHash('c2clue' + u) + i) % ws.length];
   }
+  const sbKind = u => { const w = WORLDS[sbBossWorld(u)]; return w.enemies[strHash('c2k' + u) % w.enemies.length]; };
   const sbUnis = () => Object.keys(UNIVERSES).filter(u => sbBossWorld(u));
   const clues = u => { const c = C(); if (!Array.isArray(c.cl[u])) c.cl[u] = []; return c.cl[u]; };
   const sbRec = u => { const c = C(); if (!c.sb[u] || typeof c.sb[u] !== 'object') c.sb[u] = {n: 0, day: -1}; return c.sb[u]; };
@@ -303,7 +304,7 @@
   }
   function sbSpawn(u) {
     if (SB.e && !SB.e.dead && enemies.includes(SB.e)) return;
-    const w = WORLDS[sbBossWorld(u)], kind = w.enemies[strHash('c2k' + u) % w.enemies.length];
+    const kind = sbKind(u);
     const r = rng(strHash('c2b' + u + DAY())), p = freeSpot(r, 12, Math.max(14, R - 8), [{x: 0, z: 0, r: 10}]);
     const e = bigBoss(kind, '🌟 Boss secret · ' + (ENEMIES[kind] ? ENEMIES[kind].name : kind), 15, 1.3, p.x, p.z, 2.1);
     if (!e) return; e.c2secret = u; SB.e = e; camShake = Math.max(camShake, 0.5); sfx('heavy', 0.3);
@@ -326,7 +327,7 @@
       let where = '';
       if (cl.length >= 3) where = 'Le boss t’attend dans : <b>' + esc(bw.name) + '</b>' + (r.day === DAY() ? ' (déjà vaincu aujourd’hui, reviens demain)' : '');
       else { const miss = [0, 1, 2].filter(i => !cl.includes(i)).map(i => WORLDS[sbClueWorld(u, i)].name); where = 'Pierres à trouver dans : ' + esc([...new Set(miss)].join(', ')); }
-      h += '<div class="item"><b>' + (r.n ? '✅ ' : '❓ ') + esc(UNIVERSES[u].name) + ' · pierres ' + Math.min(3, cl.length) + ' / 3</b><small>' + where + ' · Victoires : ' + r.n + (r.n ? ' · titre « ' + esc(sbTitle(u)) + ' »' : '') + '</small></div>';
+      h += '<div class="item boss249' + (r.n ? '' : ' non') + '">' + K2.monPic(sbKind(u)) + '<b>' + (r.n ? '✅ ' : '❓ ') + esc(UNIVERSES[u].name) + '</b><span class="pi249">' + [0, 1, 2].map(i => '<i class="' + (cl.includes(i) ? 'ok' : '') + '"></i>').join('') + '</span><b>' + (r.n ? esc(ENEMIES[sbKind(u)].name) + ' · ' : '') + 'pierres ' + Math.min(3, cl.length) + ' / 3</b><small>' + where + ' · Victoires : ' + r.n + (r.n ? ' · titre « ' + esc(sbTitle(u)) + ' »' : '') + '</small></div>';
     }
     return h + titlesHtml();
   }};

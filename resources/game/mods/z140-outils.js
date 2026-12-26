@@ -28,7 +28,7 @@
   K2.hud = (id, html, col) => {
     let el = document.getElementById(id);
     if (!html) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = id; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;width:min(420px,calc(100vw - 32px));box-sizing:border-box;background:#1d2340e6;color:#fff;border:3px solid;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif;text-align:center'; document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = id; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;width:max-content;max-width:min(420px,calc(100vw - 32px));box-sizing:border-box;background:#1d2340e6;color:#fff;border:3px solid;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif;text-align:center'; document.body.appendChild(el); }
     el.style.borderColor = col || '#b48cff'; if (el._h !== html) { el._h = html; el.innerHTML = html; }
   };
 
@@ -88,7 +88,7 @@
     interactables.push({pos: new THREE.Vector3(x, 0, z), r: 2.4, label: 'Sortir', action: K2.back});
   };
   /* pendant un jeu en plein écran, on cache les boutons du jeu (nojoy : aussi le joystick) */
-  { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#stats,#mountBtns,#topr,#quests,#hotbar,#banner,#wname,#prompt){display:none!important}body.k2clean:not(.k2keep) #mbtns,body.k2keep #mbtns>:not(.k2k){display:none!important}body.k2keep #mbtns>.k2k{display:block!important}body.k2pan :is(#k2bar,#k2cat,#k2kb,#k2gr,#k2ctrl,#k2eb){display:none!important}body.k2clean :is(#k2eh,#k2ka,#k2rv,#k2ch,#groupeJeuHud){top:calc(8px + env(safe-area-inset-top))!important}body.k2nojoy :is(#mobile,#chat){display:none!important}'; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#stats,#mountBtns,#topr,#quests,#hotbar,#banner,#wname,#prompt){display:none!important}body.k2clean:not(.k2keep) #mbtns,body.k2keep #mbtns>:not(.k2k){display:none!important}body.k2keep #mbtns>.k2k{display:block!important}body.k2pan :is(#k2bar,#k2cat,#k2kb,#k2gr,#k2ctrl,#k2eb){display:none!important}body.k2clean :is(#k2eh,#k2ka,#k2rv,#k2ch,#groupeJeuHud){top:calc(8px + env(safe-area-inset-top))!important}body.k2nojoy:not(.k2keep) #mobile,body.k2nojoy :is(#joyzone,#chat){display:none!important}@media (orientation:landscape) and (max-height:500px){body.touch.k2clean #tstack{top:64px}}'; document.head.appendChild(st); }
   /* keep : sur téléphone, les boutons à garder (ex. ['bJump']) */
   K2.clean = (on, nojoy, keep) => { document.body.classList.toggle('k2clean', !!on); const k = on && keep || []; document.body.classList.toggle('k2keep', k.length > 0); document.querySelectorAll('#mbtns>*').forEach(b => b.classList.toggle('k2k', k.includes(b.id))); document.body.classList.toggle('k2nojoy', !!(on && nojoy)); };
   HOOK.travel.push(() => K2.clean(false));

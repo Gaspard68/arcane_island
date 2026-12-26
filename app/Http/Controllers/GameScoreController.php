@@ -28,6 +28,9 @@ class GameScoreController extends Controller
         'mines' => [3_000, 3_600_000, true, false], // millisecondes, champ moyen
         'duelmonstres' => [1, 500, false, false],   // bonnes réponses de suite
         'jetski' => [15_000, 900_000, true, false], // millisecondes
+        'crepes' => [1, 3400, false, true], // les crêpes : centimètres en dix lancers
+        'billes' => [1, 5_000_000, false, false],   // billes en couleur : points en une partie
+        'differences' => [1, 180, false, false],    // sept différences : secondes qui restent
     ];
 
     public const TOP = 10;

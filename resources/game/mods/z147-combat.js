@@ -139,6 +139,7 @@
   /* ================= 50. Revoir son combat ================= */
   const RID = 'k2_cinema', RKEY = 'ai_revoir', RC = {buf: [], t: 0, after: 0, boss: null}, RP = {d: null, t: 0, play: true, sp: 1, view: 0, yaw: 0.6, a: [], cur: null};
   const load = () => { try { return JSON.parse(localStorage.getItem(RKEY + ((typeof account !== 'undefined' && account && account.id) || '')) || '[]'); } catch (e) { return []; } }, r1 = v => Math.round(v * 100) / 100;
+  window.revoir147 = load; /* liste 10 : le cinéma de la maison */
   const isBig = e => e.def.boss || e.def.miniboss || e.graid || e.sboss;
   function snap() { const L2 = enemies.filter(e => !e.dead && !e.tame && e.g.visible && (isBig(e) || (e.aggro && e.pos.distanceTo(player.pos) < 14))).slice(0, 6); return {p: [r1(player.pos.x), r1(player.pos.z), r1((player.jy || 0) - groundAt(player.pos.x, player.pos.z)), r1(player.rot), Math.round(100 * S.hp / maxHp())], a: player.atkT < 1 ? [player.atkStyle || 'slashR', r1(player.atkT), r1(player.atkDur || 0.3)] : 0, e: L2.map(e => [enemies.indexOf(e), e.kind, r1(e.pos.x), r1(e.pos.z), r1(e.g.rotation.y), Math.round(100 * e.hp / e.maxHp), r1(e.def.size), e.def.name])}; }
   function recTick(dt) {

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BingoController;
 use App\Http\Controllers\BoardGameController;
@@ -15,12 +16,14 @@ use App\Http\Controllers\HardSpotController;
 use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MayorController;
+use App\Http\Controllers\MeetupController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TownController;
 use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WorldBossController;
@@ -132,6 +135,18 @@ class GameEvents
         MayorController::settle();
     }
 
+    /** Liste 10 : le premier du mois, la construction choisie par les joueurs est bâtie dans le village des îles. */
+    public static function town(): void
+    {
+        TownController::settle();
+    }
+
+    /** Liste 10 : rappel des rendez-vous entre amis, dix minutes avant. */
+    public static function meetups(): void
+    {
+        MeetupController::remind();
+    }
+
     /** Bingo du dimanche : la cagnotte part dès que la première ligne est sortie. */
     public static function bingo(): void
     {
@@ -170,6 +185,7 @@ class GameEvents
         DB::table('ground_messages')->where('created_at', '<', now()->subDays(GroundMessageController::DAYS))->delete(); // 2.177 : mots au sol de plus de 7 jours
         DB::table('poll_votes')->where('created_at', '<', now()->subDays(PollController::KEEP_DAYS))->delete(); // votes de plus de 30 jours
         DB::table('classifieds')->where('created_at', '<', now()->subDays(ClassifiedController::DAYS))->delete(); // annonces de plus de 3 jours
+        DB::table('articles')->where('day', '<', now()->subDays(ArticleController::KEEP_DAYS)->toDateString())->delete(); // vieux articles du journal
         DB::table('server_news')->where('id', '<=', (int) DB::table('server_news')->max('id') - NewsController::KEEP)->delete(); // les 500 dernières
     }
 

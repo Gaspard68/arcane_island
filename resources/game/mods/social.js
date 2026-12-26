@@ -156,7 +156,7 @@
   };
   const openMail = to => { if (!needAccount()) return; if (to) { M.tab = 'ecrire'; M.draft.to = to; } openPanel('social_courrier'); mailLoad(); };
   CMDS['/courrier'] = rest => openMail((rest || '').trim());
-  window.K2_CADEAU = to => { if (!needAccount()) return; M.draft.wrap = M.draft.wrap || {paper: 3, ribbon: 5}; openMail(to || ' '); };
+  window.K2_CADEAU = (to, it) => { if (!needAccount()) return; if (it) M.draft.items = [it]; M.draft.wrap = M.draft.wrap || {paper: 3, ribbon: 5}; openMail(to || ' '); };
   CMDS['/lettre'] = rest => openMail((rest || '').trim());
   CMDS['/envoyes'] = () => { if (!needAccount()) return; M.tab = 'envoyes'; openPanel('social_courrier'); sentLoad(); mailLoad(); }; /* 2.201 */
 

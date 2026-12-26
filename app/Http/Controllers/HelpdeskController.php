@@ -9,7 +9,7 @@ use App\Support\FindPlayer;
 use App\Support\Realtime;
 use App\Support\SaveGuard;
 use App\Support\ServerSettings;
-use App\Support\Wallet;
+use App\Support\TradeUndo;
 use App\Support\WebPush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -126,26 +126,12 @@ class HelpdeskController extends Controller
         $me = ServerController::admin($request);
         $t = DB::transaction(function () use ($id, $me) {
             $t = DB::table('mp_trades')->where('id', $id)->lockForUpdate()->first();
-            abort_unless($t && $t->status === 'done', 404, 'Cet échange n’existe pas ou a déjà été annulé.');
-            if (! $t->a_applied || ! $t->b_applied) {
-                abort(409, 'Un des deux joueurs n’a pas encore reçu ses objets : réessaie quand il aura joué.');
-            }
-            $offer = fn (string $k) => (json_decode((string) $t->{$k.'_offer'}, true) ?: []) + ['gold' => 0, 'power' => 0, 'items' => []];
-            foreach (['a' => 'b', 'b' => 'a'] as $k => $other) {
-                $got = $offer($other);
-                Wallet::take((int) $t->{$k.'_id'}, $got['gold'], $got['power'], $got['items'], true, 'Impossible : un des deux joueurs n’a plus tout ce qu’il a reçu.');
-                $gave = $offer($k);
-                if ($gave['gold'] || $gave['power'] || $gave['items']) {
-                    DB::table('admin_gifts')->insert(['user_id' => $t->{$k.'_id'}, 'gold' => $gave['gold'], 'power' => $gave['power'], 'items' => $gave['items'] ? json_encode($gave['items']) : null, 'take' => false, 'from_pseudo' => $me->pseudo, 'note' => 'Échange annulé', 'created_at' => now(), 'updated_at' => now()]);
-                }
-            }
-            DB::table('mp_trades')->where('id', $id)->update(['status' => 'undone', 'updated_at' => now()]);
+            abort_unless($t, 404, 'Cet échange n’existe pas ou a déjà été annulé.');
+            TradeUndo::run($t, $me->pseudo);
 
             return $t;
         });
-        foreach ([$t->a_id, $t->b_id] as $uid) {
-            ServerController::order((int) $t->session_id, (int) $uid, $me, ['k' => 'resync', 'text' => 'Un admin a annulé ton échange.']);
-        }
+        TradeUndo::tell($t, $me, 'Un admin a annulé ton échange.');
         AdminLog::add($me, 'echange_annule', User::find($t->a_id)->pseudo, ['avec' => User::find($t->b_id)->pseudo, 'numero' => $id]);
 
         return response()->json(['ok' => true]);

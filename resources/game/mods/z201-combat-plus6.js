@@ -95,7 +95,7 @@
   function danger(id) {
     const w = WORLDS[id]; if (!w || w.depart || w.market || w.baseIsle || w.sanct) return null;
     let a, b;
-    if (w.lvl && ((w.enemies || []).length || w.boss)) [a, b] = w.lvl;
+    if (w.lvl && ((w.enemies || []).length || w.boss || w.rouge)) [a, b] = w.lvl;
     else if (w.uni) { /* île principale : les niveaux de tous les mondes de son univers */
       const ws = Object.values(WORLDS).filter(o => o.uni === w.uni && o.lvl && (o.enemies || []).length && !o.boss);
       if (!ws.length) return null; a = Math.min(...ws.map(o => o.lvl[0])); b = Math.max(...ws.map(o => o.lvl[1]));

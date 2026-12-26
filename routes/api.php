@@ -6,6 +6,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminIslandController;
 use App\Http\Controllers\AdminPlusController;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\AnnouncementDraftController;
+use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuctionController;
 use App\Http\Controllers\BestFriendController;
 use App\Http\Controllers\BingoController;
@@ -21,6 +23,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceLinkController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
+use App\Http\Controllers\FriendbookController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GameScoreController;
 use App\Http\Controllers\GiftCodeController;
@@ -43,6 +46,7 @@ use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketAlertController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MayorController;
+use App\Http\Controllers\MeetupController;
 use App\Http\Controllers\MountRentalController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NemesisController;
@@ -57,18 +61,25 @@ use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\RadioController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SaveCopyController;
+use App\Http\Controllers\SecondPasswordController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SharedHomeController;
+use App\Http\Controllers\ShirtController;
+use App\Http\Controllers\ShowTemplateController;
 use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\SuggestionController;
+use App\Http\Controllers\ThanksController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TownController;
+use App\Http\Controllers\TradeUndoController;
 use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageController;
 use App\Http\Controllers\VillageJournalController;
 use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WallController;
+use App\Http\Controllers\WatchController;
 use App\Http\Controllers\WeatherController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\Route;
@@ -249,6 +260,27 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/meilleurami', [BestFriendController::class, 'show']);
         Route::post('/meilleurami', [BestFriendController::class, 'choose']);
         Route::post('/nouvelles', [NewsController::class, 'store']);
+        Route::get('/place', [TownController::class, 'show']); // liste 10 : le village des îles
+        Route::post('/place/vote', [TownController::class, 'vote']);
+        Route::get('/articles', [ArticleController::class, 'index']); // liste 10 : le journal des reporters
+        Route::post('/articles', [ArticleController::class, 'store']);
+        Route::post('/articles/{id}/delete', [ArticleController::class, 'destroy'])->whereNumber('id');
+        Route::get('/shirts', [ShirtController::class, 'index']); // liste 10 : le dessin du t-shirt (0 : le mien)
+        Route::post('/shirts', [ShirtController::class, 'store']);
+        Route::get('/shirts/{user}', [ShirtController::class, 'show'])->whereNumber('user');
+        Route::post('/shirts/{user}/delete', [ShirtController::class, 'destroy'])->whereNumber('user');
+        Route::post('/friendbook/boss', [FriendbookController::class, 'boss']); // liste 10 : journal d'amitié
+        Route::get('/friendbook/{user}', [FriendbookController::class, 'show'])->whereNumber('user');
+        Route::post('/friendbook/{user}/photo', [FriendbookController::class, 'photo'])->whereNumber('user');
+        Route::post('/friendbook/{user}/photo/{id}/delete', [FriendbookController::class, 'destroy'])->whereNumber(['user', 'id']);
+        Route::get('/meetups', [MeetupController::class, 'index']); // liste 10 : rendez-vous entre amis
+        Route::post('/meetups', [MeetupController::class, 'store']);
+        Route::post('/meetups/{id}/answer', [MeetupController::class, 'answer'])->whereNumber('id');
+        Route::post('/meetups/{id}/delete', [MeetupController::class, 'destroy'])->whereNumber('id');
+        Route::post('/watch/{user}', [WatchController::class, 'ask'])->whereNumber('user'); // liste 10 : regarder un ami jouer
+        Route::post('/watch/{user}/answer', [WatchController::class, 'answer'])->whereNumber('user');
+        Route::get('/thanks', [ThanksController::class, 'index']); // liste 10 : dire merci
+        Route::post('/thanks/{user}', [ThanksController::class, 'store'])->whereNumber('user');
         Route::get('/galerie', [PhotoController::class, 'index']);
         Route::post('/galerie', [PhotoController::class, 'store']);
         Route::post('/galerie/{id}/vote', [PhotoController::class, 'vote'])->whereNumber('id');
@@ -284,6 +316,14 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
 
     Route::get('/admin/users', [AdminController::class, 'index'])->middleware('throttle:admin'); // tableau de tous les comptes
     Route::post('/admin/annonce', [AnnouncementController::class, 'store'])->middleware('throttle:admin'); // 2.191 : annonce à tous les joueurs
+    Route::get('/admin/annonce/brouillons', [AnnouncementDraftController::class, 'index'])->middleware('throttle:admin'); // liste 10 : relue par un autre roi
+    Route::post('/admin/annonce/brouillons/{id?}', [AnnouncementDraftController::class, 'store'])->whereNumber('id')->middleware('throttle:admin');
+    Route::post('/admin/annonce/brouillons/{id}/valider', [AnnouncementDraftController::class, 'approve'])->whereNumber('id')->middleware('throttle:admin');
+    Route::post('/admin/annonce/brouillons/{id}/renvoyer', [AnnouncementDraftController::class, 'refuse'])->whereNumber('id')->middleware('throttle:admin');
+    Route::post('/admin/annonce/brouillons/{id}/effacer', [AnnouncementDraftController::class, 'destroy'])->whereNumber('id')->middleware('throttle:admin');
+    Route::get('/motdepasse2', [SecondPasswordController::class, 'show'])->middleware('throttle:admin'); // liste 10 : deuxième mot de passe des admins
+    Route::post('/motdepasse2', [SecondPasswordController::class, 'store'])->middleware('throttle:auth');
+    Route::post('/motdepasse2/enlever', [SecondPasswordController::class, 'destroy'])->middleware('throttle:auth');
     Route::post('/admin/annonce/stop', [AnnouncementController::class, 'stop'])->middleware('throttle:admin');
     Route::get('/admin/annonce/prevues', [AnnouncementController::class, 'planned'])->middleware('throttle:admin'); // liste 6 : annonces programmées
     Route::post('/admin/annonce/{id}/annuler', [AnnouncementController::class, 'cancel'])->whereNumber('id')->middleware('throttle:admin');
@@ -497,6 +537,10 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/rassembler', [ServerController::class, 'gather']);
         Route::post('/fairedire', [ServerController::class, 'speak']);
         Route::post('/direct', [LiveShowController::class, 'store']);
+        Route::get('/direct/modeles', [ShowTemplateController::class, 'index']); // liste 10 : animations gardées en modèle
+        Route::post('/direct/modeles', [ShowTemplateController::class, 'store']);
+        Route::post('/direct/modeles/{id}/lancer', [ShowTemplateController::class, 'launch'])->whereNumber('id');
+        Route::post('/direct/modeles/{id}/effacer', [ShowTemplateController::class, 'destroy'])->whereNumber('id');
         Route::post('/direct/{id}/stop', [LiveShowController::class, 'stop'])->whereNumber('id');
         Route::post('/cadeautous', [HelpdeskController::class, 'giveAll']);
         Route::post('/cadeautous/{batch}/annuler', [HelpdeskController::class, 'undoAll'])->where('batch', '[A-Za-z0-9]{16}');
@@ -559,6 +603,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
             Route::get('/arena/history', [MultiplayerController::class, 'arenaHistory']); // 2.191 : mes derniers combats d'arène
             Route::post('/trade/{id}', [MultiplayerController::class, 'tradeOffer'])->whereNumber('id');
             Route::post('/trade/{id}/ok', [MultiplayerController::class, 'tradeOk'])->whereNumber('id');
+            Route::post('/trade/{id}/undo', [TradeUndoController::class, 'store'])->whereNumber('id'); // liste 10 : revenir en arrière à deux
             Route::post('/trade/{id}/applied', [MultiplayerController::class, 'tradeApplied'])->whereNumber('id');
             Route::get('/friends', [MultiplayerController::class, 'friends']);
             Route::post('/friends', [MultiplayerController::class, 'friendRequest']);

@@ -115,7 +115,7 @@
     },
     win: () => { clear(); BM.name = ''; const d = K.data('double', {vues: {}, n: 0}), first = !d.n; d.n++; S.gold += 40000; gainXp(32000 * (S.vip ? 2 : 1)); giveWeapon('lame_reflet'); camShake = 0.8; drgSound('roar'); toast(`🎭 Le Double est vaincu ! +40 000 $ · Lame du Reflet${first ? ' (première victoire)' : ''}`, '#ffc933'); K.save(); achCheck(); }};
   WEAPONS.lame_reflet = {name: 'Lame du Reflet', type: 'melee', icon: 'sword', dmg: 1050, range: 4.6, arc: 2.3, cd: 0.4, color: 0x9fe8ff, glow: true, quest: true, special: {name: 'Souffle du Reflet', type: 'breath', r: 15, mult: 5.5, color: 0x9fe8ff, fx: 'slow'}};
-  WORLDS[ID] = {name: 'Île du Double', uni: 'origine', builder: 'nx_double', theme: ID, R: 58, lvl: [LV, LV], req: LV, sub: 'Un boss qui te copie, avec 30 attaques à lui', flat: true, jeu: true, dedans: true}; THEMES[ID] = {ground: 0x2c3354, sand: 0x3c4570, sea: 0x141a38, sky: 0x39427a}; BOAT_DESTS.push(ID);
+  WORLDS[ID] = {name: 'Île du Double', uni: 'origine', builder: 'nx_double', theme: ID, R: 58, lvl: [LV, LV], req: LV, sub: 'Un boss qui te copie, avec 30 attaques à lui', flat: true, jeu: true, dedans: true, rouge: true}; THEMES[ID] = {ground: 0x2c3354, sand: 0x3c4570, sea: 0x141a38, sky: 0x39427a}; BOAT_DESTS.push(ID);
   WORLD_BUILDERS.nx_double = () => {
     clear(); BM.deck = []; BM.form = 0; BM.name = ''; /* il recopie le joueur en arrivant */
     const fl = new THREE.Mesh(new THREE.CylinderGeometry(AR + 2, AR + 3, 0.12, 72), M(0x3b4478, {shininess: 80})); fl.position.y = 0; fl.receiveShadow = true; W0(fl); [[AR + 1.6, AR + 2.2], [14, 14.3], [28, 28.3]].forEach(([a, b]) => { const r = flat(new THREE.RingGeometry(a, b, 72), 0x5ff0ff, 0.6); r.position.y = 0.075; });

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['pseudo', 'name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'password2'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

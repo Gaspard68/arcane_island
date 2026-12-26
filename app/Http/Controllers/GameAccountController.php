@@ -99,6 +99,9 @@ class GameAccountController extends Controller
         if ($user->isBanned()) {
             return response()->json(['message' => self::banMessage($user), 'banned' => true], 403);
         }
+        if ($second = SecondPasswordController::ask($user, $request)) {
+            return $second; // liste 10 : le deuxième mot de passe d'un admin
+        }
         if ($notice = self::takeNotice($user)) {
             return response()->json(['message' => $notice, 'notice' => true], 403);
         }

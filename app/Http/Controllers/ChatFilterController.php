@@ -33,7 +33,7 @@ class ChatFilterController extends Controller
         if ($where === 'tchat' && str_starts_with(ltrim($text), '/')) {
             return null;
         }
-        $t = ' '.self::norm($text).' ';
+        $t = preg_replace('/ pique nique(s?)(?! (?:ta|tes|ton|toi|sa|ses) )/', ' piquenique$1', ' '.self::norm($text).' '); // « un pique-nique » n'est pas un gros mot
         $hit = null;
         foreach (DB::table('banned_words')->where('active', true)->get() as $w) {
             $n = self::norm($w->word);
@@ -192,7 +192,7 @@ class ChatFilterController extends Controller
     /** Un petit mot que les autres joueurs verront (gravé sur une arme) : vérifié et nettoyé. */
     public function word(Request $request): JsonResponse
     {
-        $text = $request->validate(['text' => ['required', 'string', 'max:40']])['text'];
+        $text = $request->validate(['text' => ['required', 'string', 'max:200']])['text'];
 
         return self::check($request->user(), $text, 'lettre') ?? response()->json(['text' => GuestbookController::clean($text)]);
     }

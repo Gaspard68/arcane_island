@@ -19,8 +19,9 @@
   /* même liste et même formule que le brouillon 042 « Nourrir » : le plat préféré est le même partout */
   const FOODS = {croquettes: '🦴 Croquettes', viande: '🍖 Viande', poisson: '🐟 Poisson', gateau: '🧁 Petit gâteau'};
   const FAV = pt => ['croquettes', 'viande', 'poisson', 'gateau'][strHash('fav' + pt.uid) % 4];
-  const TRAITS = ['😜 Joueur', '😋 Gourmand', '🦁 Courageux', '🤗 Câlin', '🔎 Curieux', '😴 Un peu paresseux', '🃏 Farceur'];
+  const TRAITS = ['😜 Joueur', '😋 Gourmand', '🦁 Courageux', '🙈 Timide et câlin', '🔎 Curieux', '😴 Un peu paresseux', '🃏 Farceur'];
   const trait = pt => TRAITS[strHash('trait' + pt.uid) % TRAITS.length];
+  window.trait050 = uid => { const i = strHash('trait' + uid) % TRAITS.length; return [i, __t(TRAITS[i])]; };
   const MILES = [5, 10, 20, 25, 30, 40, 50];
 
   function rec(pt, fresh) {

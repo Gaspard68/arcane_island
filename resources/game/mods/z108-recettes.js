@@ -57,7 +57,7 @@
       h += RECIPES.map(R => {
         const ok = canCook(R), made = (S.b108 && S.b108[R.k]) || 0;
         const ings = Object.entries(R.need).map(([i, n]) => { const hv = have(i); return `<span style="color:${hv >= n ? '#1f8a4c' : '#c22a3a'}">${n} × ${esc(ingName(i))} (${fmt(hv)})</span>`; }).join(' · ');
-        return `<div class="item" style="gap:3px"><b>${R.ico} ${esc(R.name)}${made ? ` <small style="opacity:.6">· cuisiné ${fmt(made)} fois</small>` : ''}</b><small>${esc(R.txt)}</small><small>${ings}</small><div><button class="btn ${ok ? 'green' : 'alt'}" data-act="b108_cook" data-k="${R.k}"${ok ? '' : ' disabled'}>🍳 Cuisiner</button></div></div>`;
+        return `<div class="item plat249" style="gap:3px">${window.dessinPlat ? dessinPlat(R.k) : ''}<b>${window.dessinPlat ? '' : R.ico} ${esc(R.name)}${made ? ` <small style="opacity:.6">· cuisiné ${fmt(made)} fois</small>` : ''}</b><small>${esc(R.txt)}</small><small>${ings}</small><div><button class="btn ${ok ? 'green' : 'alt'}" data-act="b108_cook" data-k="${R.k}"${ok ? '' : ' disabled'}>🍳 Cuisiner</button></div></div>`;
       }).join('');
       return h + '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt" data-act="cmd" data-cmd="/jardin">🥕 Potager</button><button class="btn alt" data-act="cmd" data-cmd="/poissons">🐟 Poissons</button><button class="btn alt" data-act="cmd" data-cmd="/livrecuisine">📖 Livre de cuisine</button></div>';
     }

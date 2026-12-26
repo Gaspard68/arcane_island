@@ -22,6 +22,19 @@ class PhotoController extends Controller
 
     public const GAP_S = 60;
 
+    /** Règles d'une petite photo envoyée par le jeu (data:image/jpeg;base64,…). */
+    public static function rules(): array
+    {
+        return ['required', 'string', 'max:'.(int) ceil(self::MAX_BYTES * 4 / 3 + 40), 'regex:/^data:image\/jpeg;base64,[A-Za-z0-9+\/]++={0,2}$/'];
+    }
+
+    public static function isJpeg(string $data): bool
+    {
+        $raw = base64_decode(substr($data, strlen('data:image/jpeg;base64,')), true);
+
+        return $raw !== false && strlen($raw) <= self::MAX_BYTES && str_starts_with($raw, "\xFF\xD8\xFF");
+    }
+
     private function list(Request $request): array
     {
         $me = (int) $request->user()->id;
@@ -62,11 +75,10 @@ class PhotoController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'data' => ['required', 'string', 'max:'.(int) ceil(self::MAX_BYTES * 4 / 3 + 40), 'regex:/^data:image\/jpeg;base64,[A-Za-z0-9+\/]++={0,2}$/'],
+            'data' => self::rules(),
             'caption' => ['nullable', 'string', 'max:60'],
         ]);
-        $raw = base64_decode(substr($data['data'], strlen('data:image/jpeg;base64,')), true);
-        if ($raw === false || strlen($raw) > self::MAX_BYTES || ! str_starts_with($raw, "\xFF\xD8\xFF")) {
+        if (! self::isJpeg($data['data'])) {
             return response()->json(['message' => 'Cette image n’est pas une petite photo JPEG'], 422);
         }
         $me = $request->user();
