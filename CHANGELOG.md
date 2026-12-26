@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.277.0](https://github.com/Gaspard68/arcane_island/compare/v2.276.0...v2.277.0) (2026-12-26)
+
+### Nouveautés
+
+* choisis le type des monstres que tu poses sur une île : doré, nocturne, ombre, malin ou élite ([#33](https://github.com/Gaspard68/arcane_island/issues/33)) ([810244b](https://github.com/Gaspard68/arcane_island/commit/810244bde901b4f071024b48caf8241ccb5c5e26))
+
 ## [2.276.0](https://github.com/Gaspard68/arcane_island/compare/v2.275.1...v2.276.0) (2026-12-26)
 
 ### Nouveautés
