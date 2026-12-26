@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.271.0](https://github.com/Gaspard68/arcane_island/compare/v2.270.4...v2.271.0) (2026-12-26)
+
+### Nouveautés
+
+* liste 8, 24 améliorations (écran, marché, compte, triche, menu des rois) ([#19](https://github.com/Gaspard68/arcane_island/issues/19)) ([9b80453](https://github.com/Gaspard68/arcane_island/commit/9b80453841bb8dc84eca72892d72f4e4c64131c3))
+
 ## [2.270.4](https://github.com/Gaspard68/arcane_island/compare/v2.270.3...v2.270.4) (2026-12-25)
 
 ### Corrections
