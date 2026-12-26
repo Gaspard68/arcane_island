@@ -100,7 +100,7 @@
     const tc = c => { const k = new THREE.Color(c); k.offsetHSL(tint, 0, 0); return k.getHex(); };
     return {b, uni, r, theme: {ground: tc(b.ground), sand: tc(b.sand), sea: b.sea, sky: tc(b.sky)}};
   }
-  WORLDS.ile_mystere = {name: 'Île mystère du jour', uni: 'origine', builder: 'explo2_myst', theme: 'ile_mystere', R: 36, req: 1, sub: 'Une nouvelle île chaque jour'};
+  WORLDS.ile_mystere = {name: 'Île mystère du jour', uni: 'origine', builder: 'explo2_myst', ponton: true, theme: 'ile_mystere', R: 36, req: 1, sub: 'Une nouvelle île chaque jour'};
   THEMES.ile_mystere = Object.assign({}, BIOMES[0]);
   function mystPrep() {
     try { const d = mystDay(); THEMES.ile_mystere = Object.assign({}, d.theme); WORLDS.ile_mystere.sub = d.b.n + ' · monstres : ' + (UNIVERSES[d.uni] ? UNIVERSES[d.uni].name : d.uni); } catch (e) { void e; }
@@ -245,7 +245,7 @@
   /* =========================================================
      15. MONTAGNE GÉANTE (parcours vertical)
      ========================================================= */
-  WORLDS.montagne = {name: 'Montagne géante', uni: 'origine', builder: 'explo2_mont', theme: 'montagne', R: 40, req: 1, sub: 'Grimpe jusqu’au sommet le plus vite possible'};
+  WORLDS.montagne = {name: 'Montagne géante', uni: 'origine', builder: 'explo2_mont', ponton: true, theme: 'montagne', R: 40, req: 1, sub: 'Grimpe jusqu’au sommet le plus vite possible'};
   THEMES.montagne = {ground: 0x7cae5a, sand: 0xd9c99a, sea: 0x3aa8e6, sky: 0xbfe0ff};
   const HC = 48, RB = 22, RT = 3.4, TIER = 4, rc = y => RB - (RB - RT) * Math.max(0, Math.min(HC, y)) / HC;
   const MT = {plats: [], cps: [], run: false, t0: 0, cp: -1, sumTop: HC, start: null};

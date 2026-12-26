@@ -4,6 +4,7 @@
  * il doit arriver sur l'île principale, en un seul voyage, même s'il n'a pas (ou plus) le niveau demandé par cette île.
  * Vérifie aussi que la carte de la Grande mine montre la caverne.
  * Et que les lieux fermés ou sous terre n'ont pas de mer autour, ni de pluie à l'intérieur, alors que les vraies îles les gardent.
+ * Et que le bateau du quai est sur l'eau, sur toutes les îles.
  * Lancer : node tests/browser/portails.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -90,6 +91,21 @@ const res = await page.evaluate(async () => {
     if (!vagues() || !canSwim() || !fishWaterAt(R + 90, 0)) out.push(`${id} : une vraie île a perdu sa mer`);
     if (id !== 'k2_banquise' && wxEnv() !== 'air') out.push(`${id} : une vraie île a perdu sa météo`);
   }
+  /* le bateau du quai flotte : aucune île n'a de terre sous son bateau (sinon : « ponton: true » dans WORLDS) */
+  let bateaux = []; const poser = makeBoat;
+  makeBoat = function (z) { const i = worldGroup.children.length; poser.apply(this, arguments); bateaux.push(worldGroup.children[i]); return z; };
+  let quais = 0;
+  for (const id of Object.keys(WORLDS)) {
+    bateaux = []; buildWorld(id); S.world = id; closePanel();
+    for (const b of bateaux) {
+      quais++; b.updateMatrixWorld(true);
+      const c = new THREE.Box3().setFromObject(b); let terre = 0;
+      for (let z = c.min.z; z <= c.max.z; z += 0.5) for (let x = -3; x <= 3; x += 0.5) terre = Math.max(terre, edgeAt(x, z) - Math.hypot(x, z));
+      if (terre > 0) out.push(`${id} : le bateau est posé sur l'île (${terre.toFixed(1)} m à l'intérieur de la côte)`);
+    }
+  }
+  makeBoat = poser;
+  if (quais < 30) out.push(`seulement ${quais} bateaux trouvés`);
   return {n, out};
 });
 await browser.close();

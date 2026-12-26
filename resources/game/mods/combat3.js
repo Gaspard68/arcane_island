@@ -175,7 +175,7 @@
      3. BATAILLES EN MER : la Baie des Canons
      ========================================================= */
   const MER_ID = 'combat3_baie', MER_CD = 30 * MINUTE, HULL = 12, RANGE = 30, RELOAD = 1.5, LAP = 45;
-  WORLDS[MER_ID] = {name: 'Baie des Canons', uni: 'origine', builder: 'combat3_baie', theme: MER_ID, R: 34, req: 1, sub: 'Coule le navire pirate au canon, puis aborde-le !'};
+  WORLDS[MER_ID] = {name: 'Baie des Canons', uni: 'origine', builder: 'combat3_baie', ponton: true, theme: MER_ID, R: 34, req: 1, sub: 'Coule le navire pirate au canon, puis aborde-le !'};
   THEMES[MER_ID] = {ground: 0x8fcf5a, sand: 0xf2dc94, sea: 0x2fa8d9, sky: 0xa8e0ff};
   if (BOAT_DESTS.indexOf(MER_ID) < 0) { const i = BOAT_DESTS.indexOf('ile_boss'); if (i >= 0) BOAT_DESTS.splice(i, 0, MER_ID); else BOAT_DESTS.push(MER_ID); }
   const mer = () => C3().mer;

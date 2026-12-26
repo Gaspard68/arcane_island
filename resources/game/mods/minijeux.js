@@ -399,7 +399,7 @@
     const gl = glowSprite(0x9fdcff, 3); gl.position.y = 1.7; gate.add(gl); add(gate, 5, 0, R - 8); addLabel(gate, 3.6, 'Retour à l’Île de départ', 'portal');
     animated.push(t => { ring.rotation.y = t; });
     interactables.push({pos: new THREE.Vector3(5, 0, R - 8), r: 2.4, label: 'Retour à l’Île de départ', action: () => travel('ile_depart', 'center', 'Retour à l’Île de départ')});
-    makeDock('boat');
+    makeDock('boat', undefined, edgeR(Math.PI / 2)); /* au bout de la presqu'île : la côte ne change pas, des cubes de joueurs y sont peut-être posés */
   };
   /* les cubes sont posés après le relief (le monde est construit) */
   HOOK.world.push(id => {
