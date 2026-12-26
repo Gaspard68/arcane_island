@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.280.0](https://github.com/Gaspard68/arcane_island/compare/v2.279.0...v2.280.0) (2026-12-26)
+
+### Nouveautés
+
+* la liste 10, 89 nouveautés : la Grande Mer en sous-marin, des jeux, des lieux, des quêtes, des ailes et des fêtes ([#37](https://github.com/Gaspard68/arcane_island/issues/37)) ([4fe9d11](https://github.com/Gaspard68/arcane_island/commit/4fe9d116ea095965f65e19386d82512a82cd8240))
+
 ## [2.279.0](https://github.com/Gaspard68/arcane_island/compare/v2.278.0...v2.279.0) (2026-12-26)
 
 ### Nouveautés
