@@ -240,27 +240,35 @@
   }
   const price = (k, h) => Math.max(1, Math.round(ORE_PRICE[k] * 3 * factor(k, h == null ? hourNow() : h)));
   const buyPrice = k => Math.ceil(price(k) * 1.1);
-  let bSel = null;
+  let bSel = null, bQ = 0;
+  /* la réglette : à gauche on vend (jusqu'à tout), à droite on achète (jusqu'à 200, selon ton argent) */
+  const bMax = k => Math.min(200, Math.floor((S.gold || 0) / buyPrice(k)));
+  const bTxt = k => (bQ < 0 ? `Vendre ${fmt(-bQ)} : +${fmt(-bQ * price(k))} $` : bQ > 0 ? `Acheter ${fmt(bQ)} : -${fmt(bQ * buyPrice(k))} $` : 'Bouge la réglette');
+  function bourseReglette(k) {
+    const have = S.ores[k] || 0, mx = bMax(k); bQ = Math.max(-have, Math.min(mx, bQ));
+    return `<label class="brg232"><span>Vendre</span><input type="range" id="brg232" min="${-have}" max="${mx}" value="${bQ}" ${have + mx ? '' : 'disabled'} aria-label="Combien vendre ou acheter"><span>Acheter</span></label>` + row(btn('metiers_bourse_ok', bTxt(k), ` id="brk232"${bQ ? '' : ' disabled'}`, bQ < 0 ? 'green' : '') + (have ? btn('metiers_bourse_sell', `Tout vendre (${fmt(have)})`, ` data-k="${k}" data-n="${have}"`, 'alt') : ''));
+  }
+  document.addEventListener('input', e => { if (!e.target || e.target.id !== 'brg232' || !bSel) return; bQ = Math.round(+e.target.value) || 0; const b = document.getElementById('brk232'); if (b) { b.textContent = bTxt(bSel); b.disabled = !bQ; b.className = 'btn' + (bQ < 0 ? ' green' : ''); } });
+  ACTS.metiers_bourse_ok = () => { const n = bQ, k = bSel; bQ = 0; if (n < 0) ACTS.metiers_bourse_sell({dataset: {k, n: -n}}); else if (n > 0) ACTS.metiers_bourse_buy({dataset: {k, n}}); };
   PANELS.metiers_bourse = {
     title: () => '📈 Bourse des minerais',
     html: () => {
       const ks = bourseOres(), hn = hourNow(), left = HOUR - (srvNow() % HOUR); if (!bSel || !ks.includes(bSel)) bSel = ks[0];
       let h = item('Les prix changent toutes les heures !', `Achète quand c’est pas cher, revends quand le prix monte (argent du jeu seulement). Acheter coûte 10 % de plus que vendre. Prochain changement dans ${mins(left)}.`);
-      h += '<div class="bgrid">' + ks.map(k => {
-        const p = price(k), p0 = price(k, hn - 1), d = p - p0, col = d > 0 ? '#7ee0a1' : d < 0 ? '#ff9a8b' : '#c9bfff';
-        return `<div class="item"><b>${esc(ORES[k].name)} : ${fmt(p)} $ <span style="color:${col}">${d > 0 ? '▲' : d < 0 ? '▼' : '='}</span></b><small>Tu en as ${fmt(S.ores[k] || 0)} · acheter : ${fmt(buyPrice(k))} $</small>${row(btn('metiers_bourse_sel', '📊', ` data-k="${k}"`, 'alt') + ((S.ores[k] || 0) > 0 ? btn('metiers_bourse_sell', 'Vendre 1', ` data-k="${k}" data-n="1"`) + btn('metiers_bourse_sell', 'Vendre 10', ` data-k="${k}" data-n="10"`) : '') + btn('metiers_bourse_buy', 'Acheter 1', ` data-k="${k}" data-n="1"`, 'green') + btn('metiers_bourse_buy', 'Acheter 10', ` data-k="${k}" data-n="10"`, 'green'))}</div>`;
-      }).join('') + '</div>';
-      if (bSel) {
-        const vals = []; for (let i = 23; i >= 0; i--) vals.push(price(bSel, hn - i)); const mx = Math.max(...vals), mn = Math.min(...vals);
-        const bars = vals.map((v, i) => `<div title="${fmt(v)} $" style="flex:1;height:${Math.max(6, Math.round(v / mx * 100))}%;background:${i === 23 ? '#ffc933' : v >= vals[Math.max(0, i - 1)] ? '#7ee0a1' : '#ff9a8b'};border-radius:2px 2px 0 0"></div>`).join('');
-        h += `<div class="item"><b>📊 ${esc(ORES[bSel].name)} : les 24 dernières heures</b><small>Plus bas : ${fmt(mn)} $ · plus haut : ${fmt(mx)} $ · maintenant : ${fmt(vals[23])} $</small><div style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-top:6px">${bars}</div></div>`;
-      }
+      /* liste 9 : une ligne par minerai, sa courbe, et une seule réglette pour acheter ou vendre */
+      h += ks.map(k => {
+        const p = price(k), d = p - price(k, hn - 1), have = S.ores[k] || 0, vals = []; for (let i = 23; i >= 0; i--) vals.push(price(k, hn - i));
+        const mx = Math.max(...vals), mn = Math.min(...vals), py = v => (30 - (v - mn) / Math.max(1, mx - mn) * 26).toFixed(1), pts = vals.map((v, i) => `${(i * 5.2 + 2).toFixed(1)},${py(v)}`).join(' '), haut = (p - mn) / Math.max(1, mx - mn), on = k === bSel;
+        const avis = haut > 0.75 ? ['Bon moment pour vendre', '#1f8a4c'] : haut < 0.25 ? ['Bon moment pour acheter', '#2f6fd8'] : ['Prix moyen', '#6b6f80'];
+        return `<div class="item brs232${on ? ' on' : ''}"><button type="button" class="brl232" data-act="metiers_bourse_sel" data-k="${k}" aria-expanded="${on}">${img231('minerai', {k, col: ORES[k].color}, 1)}<span class="bn232"><b>${esc(ORES[k].name)}</b><small>Tu en as ${fmt(have)}</small></span><svg viewBox="0 0 124 34" class="bc232" aria-hidden="true"><polyline points="2,33 ${pts} 121.6,33" fill="#8f7bff33" stroke="none"/><polyline points="${pts}" fill="none" stroke="#6a55e0" stroke-width="2.2" stroke-linejoin="round"/><circle cx="121.6" cy="${py(p)}" r="3" fill="#ff8a3d"/></svg><span class="bp232"><b>${fmt(p)} $ <span style="color:${d > 0 ? '#1f8a4c' : d < 0 ? '#c0392b' : '#6b6f80'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='}</span></b><small style="color:${avis[1]}">${avis[0]}</small></span></button>`
+          + (on ? `<small>Depuis 24 heures : de ${fmt(mn)} $ à ${fmt(mx)} $. Acheter coûte ${fmt(buyPrice(k))} $ pièce.</small>` + bourseReglette(k) : '') + '</div>';
+      }).join('');
       return h;
     }
   };
-  ACTS.metiers_bourse_sel = b => { bSel = b.dataset.k; renderPanel(); };
+  ACTS.metiers_bourse_sel = b => { bQ = 0; bSel = b.dataset.k; renderPanel(); };
   ACTS.metiers_bourse_sell = b => { const k = b.dataset.k; if (!ORES[k] || !ORE_PRICE[k]) return; const n = Math.min(+b.dataset.n || 1, S.ores[k] || 0); if (n <= 0) return; S.ores[k] -= n; const g = n * price(k); S.gold += g; MT().bourse.ventes += n; sfx('coin', 0.3); toast(`📈 Vendu ${n} ${ORES[k].name} : +${fmt(g)} $`, '#ffc933'); persist(); refresh(); achCheck(); };
-  ACTS.metiers_bourse_buy = b => { const k = b.dataset.k; if (!ORES[k] || !ORE_PRICE[k]) return; const n = Math.max(1, Math.min(10, +b.dataset.n || 1)), c = n * buyPrice(k); if (!pay(c)) return; S.ores[k] = (S.ores[k] || 0) + n; sfx('coin', 0.3); toast(`📉 Acheté ${n} ${ORES[k].name} : -${fmt(c)} $`, '#c9bfff'); persist(); refresh(); };
+  ACTS.metiers_bourse_buy = b => { const k = b.dataset.k; if (!ORES[k] || !ORE_PRICE[k]) return; const n = Math.max(1, Math.min(200, Math.floor(+b.dataset.n) || 1)), c = n * buyPrice(k); if (!pay(c)) return; S.ores[k] = (S.ores[k] || 0) + n; sfx('coin', 0.3); toast(`📉 Acheté ${n} ${ORES[k].name} : -${fmt(c)} $`, '#c9bfff'); persist(); refresh(); };
   CMDS['/bourse'] = () => openPanel('metiers_bourse');
 
   /* ================= 31. TA BOUTIQUE ================= */

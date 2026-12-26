@@ -223,6 +223,7 @@
     html: () => {
       let ok = false; try { ok = Array.from(navigator.getGamepads() || []).some(p => p && p.connected); } catch (e) { void e; }
       let h = `<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? __t('🎮 Une manette est branchée') : __t('Aucune manette détectée')}</b><small>${__t('Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.')}</small></div>`;
+      if (window.dessinPad232) h += window.dessinPad232();
       h += `<div class="item" style="gap:4px"><b>${__t('Toujours pareil')}</b><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
         + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`;
       h += `<div class="item" style="gap:4px"><b>${__t('Jouer ensemble')}</b><small>${__t('📨 Une invitation à l’écran (base, ami, duel) : croix pour choisir Accepter ou Refuser, Y pour appuyer.')}</small><small>${__t('📍 Choisis l’action « Marquer un endroit pour ton groupe » sur un bouton, plus bas, pour poser un repère sans clavier.')}</small></div>`;
@@ -249,7 +250,7 @@
   document.addEventListener('input', e => { if (e.target && e.target.id === 'b110sens') { OPT.sens = Math.max(1, Math.min(10, +e.target.value || 5)); lsSet('pad_sens', String(OPT.sens)); const bb = e.target.parentElement && e.target.parentElement.querySelector('b'); if (bb) bb.textContent = OPT.sens; } });
   CMDS['/manette'] = () => openPanel('b110');
   CMDS['/gamepad'] = CMDS['/manette'];
-  window.m110 = {actOf, doAct, moveFocus, pressFocus, look, BIND: () => BIND, setWait: a => { waitAct = a; }, OPT};
+  window.m110 = {noms: ACTS_PAD, BTN, actOf, doAct, moveFocus, pressFocus, look, BIND: () => BIND, setWait: a => { waitAct = a; }, OPT};
 
   HELP_EXTRA.push(`<div class="item"><b>🎮 ${__t('Jouer à la manette (/manette)')}</b><small>${__t('Branche une manette Xbox ou PlayStation à l’ordinateur. Joystick gauche pour bouger, joystick droit pour regarder autour de toi. Dans les fenêtres : joystick pour faire défiler, croix pour choisir un bouton, A pour appuyer, B pour fermer. Chaque bouton se change dans /manette, comme les touches du clavier.')}</small></div>`);
   AIDE_EXTRA.push(__t('🎮 /manette : jouer avec une manette Xbox ou PlayStation (boutons au choix)'));
