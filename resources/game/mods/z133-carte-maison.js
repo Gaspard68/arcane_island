@@ -54,7 +54,7 @@
   if (typeof drawMap === 'function') {
     const dm0 = drawMap;
     drawMap = function (c, s, big) {
-      if (!(W && W.interior) || !worldGroup) return dm0.apply(this, arguments);
+      if (!(W && W.interior) || W.interior === 'mine' || !worldGroup) /* la Grande mine est une vraie grotte, pas une pièce : carte normale */ return dm0.apply(this, arguments);
       try { drawInterior(c, s, big); } catch (e) { return dm0.apply(this, arguments); }
     };
   }

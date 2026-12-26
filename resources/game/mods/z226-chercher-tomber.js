@@ -110,7 +110,7 @@
   const FOUND = {pos: null}, dm0 = drawMap;
   drawMap = function (c, s, big) {
     dm0.apply(this, arguments);
-    if (!G.near && !(FOUND.pos && big)) return; if (W && W.interior) return;
+    if (!G.near && !(FOUND.pos && big)) return; if (W && W.interior && W.interior !== 'mine') return;
     const pos = big && FOUND.pos ? FOUND.pos : G.near, k = (s / 2 - 6) / Math.max(shapeMax() + 6, Math.hypot(player.pos.x, player.pos.z) + 4), u = big ? Math.max(1.4, s / 260) : MINI_Z.u, x = s / 2 + pos.x * k, y = s / 2 + pos.z * k, t = performance.now() / 260;
     c.save(); c.globalAlpha = 0.55 + 0.45 * Math.sin(t); c.strokeStyle = '#ff2f6d'; c.lineWidth = 3 * u; c.beginPath(); c.arc(x, y, (9 + 3 * Math.sin(t)) * u, 0, 7); c.stroke(); c.fillStyle = '#ff2f6d'; c.beginPath(); c.arc(x, y, 3 * u, 0, 7); c.fill(); c.restore();
   };
