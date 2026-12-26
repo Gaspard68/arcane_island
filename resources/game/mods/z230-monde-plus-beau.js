@@ -67,7 +67,7 @@
       const vue = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40), m); vue.position.y = 2; vue.userData.portail230 = target; g.add(vue);
       const halo = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.52, 40), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false})); halo.position.set(0, 2, 0.02); g.add(halo); const h2 = halo.clone(); h2.position.z = -0.02; g.add(h2);
       /* l'anneau d'origine reste : c'est le contour, à la couleur du monde d'arrivée (plus sombre si le portail est fermé) */
-      anneau.material = new THREE.MeshLambertMaterial({color: couleurMonde(target, color, locked)});
+      anneau.material = anneau.material.clone(); anneau.material.color.copy(couleurMonde(target, color, locked)); /* copie du matériau d'origine : l'anneau garde ses facettes */
       if (locked) cadenas(g); const ph = x * 0.7 + z;
       animated.push(q => { u.t.value = q; t.offset.x = 0.25 + Math.sin(q * 0.12 + ph) * 0.24; halo.material.opacity = (locked ? 0.15 : 0.4) + Math.sin(q * 3 + ph) * 0.1; });
     } catch (e) { console.warn('portail', target, e); }
