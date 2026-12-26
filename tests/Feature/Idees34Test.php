@@ -272,6 +272,15 @@ class Idees34Test extends TestCase
         $this->as('Chef')->postJson('/api/admin/choses', ['kind' => 'minerai'] + $spawner)->assertStatus(422); // quel minerai ?
         $this->as('Chef')->postJson('/api/admin/choses', array_replace_recursive($spawner, ['data' => ['variants' => ['dore', 'inconnu']]]))->assertStatus(422);
         $this->as('Chef')->postJson('/api/admin/choses', array_replace_recursive($spawner, ['data' => ['variants' => ['dore', 'dore']]]))->assertStatus(422);
+        // tout se règle : le retour de 1 seconde à 7 jours (0 = jamais), ce que donne un arbre et en combien de coups
+        $arbre = ['world' => $w, 'kind' => 'arbre', 'x' => 3, 'z' => 2];
+        foreach ([['delay' => 604801], ['delay' => -1], ['give' => 0], ['give' => 1001], ['hits' => 0], ['hits' => 101]] as $trop) {
+            $this->as('Chef')->postJson('/api/admin/choses', $arbre + ['data' => $trop])->assertStatus(422);
+        }
+        foreach ([['delay' => 0], ['delay' => 1, 'give' => 50, 'hits' => 2], ['delay' => 604800]] as $bon) {
+            $n = $this->as('Chef')->postJson('/api/admin/choses', $arbre + ['data' => $bon])->assertCreated()->json('id');
+            $this->as('Chef')->postJson("/api/admin/choses/$n/enlever")->assertOk();
+        }
         // en secret : seul un admin voit l'île et ce qu'il y a dessus
         $this->as('Alice')->getJson('/api/iles')->assertOk()->assertJsonCount(0, 'list');
         $this->as('Alice')->getJson("/api/monde/$w/choses")->assertOk()->assertJsonCount(0, 'things');

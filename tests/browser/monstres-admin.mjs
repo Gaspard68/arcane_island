@@ -4,6 +4,7 @@
  * le monstre a son nom et sa vie, il bouge, il attaque (sans enlever de vie sur l'Île de départ), il revient après sa mort,
  * le personnage parle, et « Enlever » les supprime vraiment (pas de statue qui reste).
  * Vérifie aussi les 10 types (doré, nocturne, ombre, paisible, malin, élites) et leurs mélanges sur une île brouillon.
+ * Vérifie enfin que tout se règle (temps de retour, quantités, coups, coffres, cadeaux) et que la barre de construction ne cache pas la vie du monstre.
  * Lancer : node tests/browser/monstres-admin.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -167,9 +168,46 @@ verifie(types.dore.gagne >= 8000, `type dore : seulement ${types.dore.gagne} $`)
 verifie(types.ancien, 'un monstre doré posé en 2.277 n’est plus doré');
 /* « rapide » puis « invisible » : un seul pouvoir d'élite, le dernier choisi */
 verifie(types.mesure[0] === 777 && types.mesure[1] && /Roi invisible doré/.test(types.mesure[2]) && types.mesureRelu === 'dore+invisible', `monstre sur mesure : ${JSON.stringify(types.mesure)} ${types.mesureRelu}`);
+/* tout régler : le retour (1 seconde, jamais), ce que donnent les arbres, rochers, minerais et coffres, et les cadeaux des personnages */
+const tout = await page.evaluate(async () => {
+  const pause = ms => new Promise(ok => setTimeout(ok, ms)), jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
+  const joue = s => { for (let i = 0; i < Math.round(s * 30); i++) { update(1 / 30); S.hp = maxHp(); player.dying = false; } };
+  const pose = async v => { const n = AX.things().length; AX.open('ax_lib', v); await ACTS.ax_libp(document.createElement('button')); closePanel(); await jusqua(() => AX.things().length > n); return AX.things().reduce((a, b) => (a.id > b.id ? a : b)); };
+  const relu = t => { ACTS.ax_edit({dataset: {k: String(t.id)}}); const v = {...AX.v}; closePanel(); return v; }, o = {};
+  player.pos.set(0, 0, 14); player.kbv = null;
+  const meute = async delay => { const t = await pose({k: 'spawner', base: 'loup', count: '1', delay, speed: '2.5'}); await jusqua(() => enemies.some(e => e.ax && String(e.ax.id).startsWith(t.id + '_'))); return enemies.find(e => e.ax && String(e.ax.id).startsWith(t.id + '_')); };
+  const vite = await meute('1'); vite.hp = 0; killEnemy(vite); joue(0.5); o.tombe = vite.dead; joue(1); o.uneSeconde = !vite.dead; o.vitesse = vite.def.speed / ENEMIES.loup.speed;
+  const jamais = await meute('0'); jamais.hp = 0; killEnemy(jamais); joue(60); o.jamais = jamais.dead;
+  const casse = (h, f) => { let n = 0; while (!(h.respawn > 0) && n < 200) { f(h); n++; } return n; };
+  const a = await pose({k: 'arbre', delay: '2', give: '50', hits: '2'}), h = harvest[harvest.length - 1]; let b = S.res.bois || 0; o.coups = casse(h, hitHarvest); o.bois = (S.res.bois || 0) - b >= 50; joue(1.5); o.pasEncore = !h.obj.visible; joue(1); o.repousse = h.obj.visible && h.hp === 2; o.arbreRelu = (v => [v.delay, v.give, v.hits])(relu(a));
+  await pose({k: 'rocher', delay: '0'}); const r = harvest[harvest.length - 1]; o.coupsNormal = casse(r, hitHarvest); joue(60); o.rocherJamais = !r.obj.visible;
+  const N = await pose({k: 'arbre'}), hn = harvest[harvest.length - 1]; o.normal = [N.data.delay, N.data.give, N.data.hits].every(x => x === undefined); casse(hn, hitHarvest); o.normalRetour = Math.round(hn.respawn);
+  const ore = Object.keys(ORES)[0]; await pose({k: 'minerai', ore, delay: '1', give: '10', hits: '1'}); const m = oreNodes[oreNodes.length - 1]; b = S.ores[ore] || 0; o.coupsMinerai = casse(m, mineOre); o.minerai = S.ores[ore] - b >= 10; joue(1.2); o.mineraiRevient = m.g.visible;
+  const vrai = Date.now; let plus = 0; Date.now = () => vrai() + plus; const ouvre = () => { const g = S.gold; interactables.filter(q => q.label === 'Ouvrir le coffre').pop().action(); return S.gold - g; };
+  const c = await pose({k: 'coffre', gold: '100', delay: '60'}); o.coffre = [ouvre(), ouvre()]; plus = 61000; o.coffre.push(ouvre()); o.coffreRelu = relu(c).delay;
+  await pose({k: 'coffre', gold: '100', delay: '0'}); o.coffreUne = [ouvre()]; plus += 1e10; o.coffreUne.push(ouvre());
+  await api('POST', '/admin/choses', {world: 'ile_a1', kind: 'coffre', x: 5, z: -5, rot: 0, data: {gold: 100, every: 'heure'}}); await AX.poll(); const vieux = await jusqua(() => AX.things().find(t => t.data.every === 'heure')); o.coffreAncien = [ouvre()]; plus += 3500e3; o.coffreAncien.push(ouvre()); plus += 200e3; o.coffreAncien.push(ouvre()); o.ancienRelu = relu(vieux).delay;
+  const don = () => { const g = S.gold; AX.runFns({id: 't60', name: 'X', pos: player.pos, say() {}}, {fns: [{k: 'cadeau', v: 'or:500:60'}]}); return S.gold - g; }; o.cadeau = [don(), don()]; plus += 61000; o.cadeau.push(don()); Date.now = vrai;
+  o.duree = [1, 45, 61, 3600, 86400, 200000].map(AX.duree);
+  /* « Autre… » après « Jamais » ou « Normal » donne un nombre */
+  AX.open('ax_lib', {k: 'arbre'}); AX.freeSel('delay', '0'); AX.freeSel('delay', 'libre'); AX.freeSel('give', 'libre'); o.autre = [AX.v.delay, AX.v.give]; closePanel();
+  return o;
+});
+for (const [k, v] of Object.entries({tombe: true, uneSeconde: true, vitesse: 2.5, jamais: true, coups: 2, bois: true, pasEncore: true, repousse: true, arbreRelu: ['2', '50', '2'], coupsNormal: 3, rocherJamais: true, normal: true, normalRetour: 15, coupsMinerai: 1, minerai: true, mineraiRevient: true, coffre: [100, 0, 100], coffreRelu: '60', coffreUne: [100, 0], coffreAncien: [100, 0, 100], ancienRelu: '3600', cadeau: [500, 0, 500], duree: ['1 seconde', '45 secondes', '2 minutes', '1 heure', '1 jour', '3 jours'], autre: ['1', '1']})) verifie(JSON.stringify(tout[k]) === JSON.stringify(v), `tout régler, ${k} : ${JSON.stringify(tout[k])} au lieu de ${JSON.stringify(v)}`);
+/* la barre de construction ne cache ni la vie d'un monstre d'élite ni le bouton d'auto-clic (sur ordinateur et sur téléphone) */
+const barre = p => p.evaluate(async () => {
+  const pause = ms => new Promise(ok => setTimeout(ok, ms)), jusqua = async f => { for (let i = 0; i < 100 && !f(); i++) await pause(50); return f(); };
+  if (worldId !== 'ile_a1') { AX.isles.set([{id: 1, world: 'ile_a1', name: 'Essai', universe: 'Test', public: false, by: 'Testeur', data: {kind: 'normal', ground: 8179546, sand: 15916180, sea: 3844326, sky: 10476799, size: 48, lmin: 10, lmax: 10, deco: null, relief: false, music: null, welcome: null}}]); buildWorld('ile_a1'); }
+  S.vip = true; player.pos.set(-8, 0, 8); await api('POST', '/admin/choses', {world: 'ile_a1', kind: 'monstre', x: -8, z: 4, rot: 0, data: {name: 'Onde', base: 'loup', speed: 0, variants: ['dore', 'nocturne', 'ombre', 'rapide']}}); await AX.poll();
+  const e = await jusqua(() => enemies.find(q => q.ax && q.ax.data.name === 'Onde')); if (!e) return {nom: ''}; for (let i = 0; i < 60; i++) { update(1 / 30); S.hp = maxHp(); if (i % 15 === 0) await pause(150); }
+  const R = id => { const q = document.getElementById(id), r = q && q.getBoundingClientRect(); return r && r.height ? r : null; }, a = R('axbar'), croise = r => !!r && a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom;
+  return {barre: !!a, dedans: !!a && a.top > 0 && a.bottom < innerHeight, vie: !!R('bossBar'), cacheVie: !!a && croise(R('bossBar')), cacheClic: !!a && croise(R('b105chip')), nom: document.getElementById('bossName').textContent};
+});
+const mobile = await ouvrir({viewport: {width: 390, height: 780}, isMobile: true, hasTouch: true}); await page.setViewportSize({width: 1280, height: 720});
+for (const [nom, p] of [['ordinateur', page], ['téléphone', mobile]]) { const b = await barre(p); verifie(b.barre && b.dedans && b.vie && !b.cacheVie && !b.cacheClic, `barre de construction, ${nom} : ${JSON.stringify(b)}`); verifie(/doré/.test(b.nom) && (b.nom.match(/Élite/g) || []).length === 1, `nom sur la barre de vie, ${nom} : ${b.nom}`); }
 verifie(!erreurs.length, 'erreurs : ' + [...new Set(erreurs)].join(' | '));
 await browser.close();
 server.close();
 if (out.length) { console.error(`Monstres des admins : ${out.length} problème(s)\n- ` + out.join('\n- ')); process.exit(1); }
-console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles, leurs réglages sont gardés, et les 10 types et leurs mélanges marchent sur une île brouillon.');
+console.log('Monstres des admins : ils bougent, attaquent, parlent et s’enlèvent, sur 5 îles, leurs réglages sont gardés, et les 10 types, leurs mélanges et tous les temps de retour marchent sur une île brouillon.');
 process.exit(0);
