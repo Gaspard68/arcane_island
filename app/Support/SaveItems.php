@@ -24,6 +24,7 @@ class SaveItems
             'ore' => self::count($s, 'ores', $key, $n),
             'res' => self::count($s, 'res', $key, $n),
             'potion', 'mpotion' => self::count($s, 'inv', $kind, $n),
+            'verre', 'maquette' => self::crafted($s, $kind === 'verre' ? 'v' : 'm', $key, $n),
             'fish' => self::count($s, 'fish', preg_replace('/_dore$/', '*', $key), $n, true),
             'egg' => self::eggs($s, $key, $n),
             'mount' => self::mounts($s, $key, $level, $n),
@@ -59,6 +60,12 @@ class SaveItems
         }
 
         return true;
+    }
+
+    /** Liste 9 : verres soufflés et maquettes de maison (S.k2.art241.v et .m). */
+    private static function crafted(stdClass $s, string $where, string $key, int $n): bool
+    {
+        return self::count(self::map(self::map($s, 'k2'), 'art241'), $where, $key, $n, true);
     }
 
     private static function weapon(stdClass $s, string $key, int $level, int $n): bool

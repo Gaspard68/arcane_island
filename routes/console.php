@@ -34,6 +34,9 @@ Schedule::call(fn () => GameEvents::bingo())->name('bingo')->everyTenSeconds()->
 Schedule::call(fn () => GameEvents::villageWars())->name('village-contre-village')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => GameEvents::emptySessions())->name('sessions-vides')->everyMinute()->withoutOverlapping(2);
 
+// liste 9 : cagnottes de plus de 7 jours (elles partent toutes seules) et trésors enterrés de plus de 14 jours (ils reviennent)
+Schedule::call(fn () => GameEvents::friendGifts())->name('cagnottes-et-tresors')->hourly()->withoutOverlapping(10);
+
 // le ménage des vieilles données
 Schedule::call(fn () => GameEvents::cleanup())->name('menage')->everyFiveMinutes()->withoutOverlapping(10);
 

@@ -3,10 +3,12 @@
 namespace App\Support;
 
 use App\Http\Controllers\AuctionController;
+use App\Http\Controllers\GroupGiftController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\SharedHomeController;
+use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageController;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,8 @@ class AccountClosing
             VillageController::removeUser($id);
             MarketController::closeStandOf($id);
             SharedHomeController::removeUser($id);
+            GroupGiftController::removeUser($id);
+            TreasureMapController::removeUser($id);
             self::auctions($u);
             self::loans($u);
             self::chests($u);

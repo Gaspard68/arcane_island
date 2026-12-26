@@ -8,6 +8,7 @@ use App\Http\Controllers\BoardGameController;
 use App\Http\Controllers\ClassifiedController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\GroundMessageController;
+use App\Http\Controllers\GroupGiftController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\InvasionController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\PartyGameController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\DB;
@@ -167,5 +169,12 @@ class GameEvents
         DB::table('poll_votes')->where('created_at', '<', now()->subDays(PollController::KEEP_DAYS))->delete(); // votes de plus de 30 jours
         DB::table('classifieds')->where('created_at', '<', now()->subDays(ClassifiedController::DAYS))->delete(); // annonces de plus de 3 jours
         DB::table('server_news')->where('id', '<=', (int) DB::table('server_news')->max('id') - NewsController::KEEP)->delete(); // les 500 dernières
+    }
+
+    /** Liste 9 : les cagnottes et les trésors qui attendent depuis trop longtemps. */
+    public static function friendGifts(): void
+    {
+        GroupGiftController::tidy();
+        TreasureMapController::tidy();
     }
 }
