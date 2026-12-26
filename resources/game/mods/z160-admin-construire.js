@@ -20,7 +20,7 @@
     geler: ['🧊 Geler le joueur', [dur([3, 5, 10, 20, 30], '5', 120)]],
     soigner: ['❤️ Soigner le joueur', [{l: 'Combien ?', list: () => [['100', 'Toute sa vie'], ['50', 'La moitié'], ['25', 'Un peu']], free: {min: 1, max: 100, unit: '% de sa vie'}}]],
     blesser: ['💥 Blesser le joueur', [{l: 'Combien ?', list: () => [['10', 'Un peu'], ['25', 'Moyen'], ['50', 'Beaucoup']], free: {min: 1, max: 100, unit: '% de sa vie'}}]],
-    cadeau: ['🎁 Donner un cadeau', [{l: 'Quoi ?', list: gifts}, {l: 'Combien ?', list: () => [['1', '1'], ['5', '5'], ['20', '20'], ['500', '500'], ['5000', '5 000'], ['50000', '50 000']], def: '500', free: {min: 1, max: 10000000, unit: ''}}, {l: 'Quand ?', list: () => [['jour', 'Une fois par jour'], ['heure', 'Toutes les heures'], ['une', 'Une seule fois'], ['toujours', 'À chaque fois']]}]],
+    cadeau: ['🎁 Donner un cadeau', [{l: 'Quoi ?', list: gifts}, {l: 'Combien ?', list: () => [['1', '1'], ['5', '5'], ['20', '20'], ['500', '500'], ['5000', '5 000'], ['50000', '50 000']], def: '500', free: {min: 1, max: 10000000, unit: ''}}, {l: 'Quand ?', list: () => [['jour', 'Une fois par jour'], ['heure', 'Toutes les heures'], ['60', 'Toutes les minutes'], ['une', 'Une seule fois'], ['toujours', 'À chaque fois']], free: {min: 1, max: 604800, unit: 'secondes entre deux cadeaux'}}]],
     voyage: ['🌀 Envoyer sur une île', [{l: 'Laquelle ?', list: () => AX.worlds()}]],
     effet: ['✨ Changer le joueur', [{l: 'Comment ?', list: () => [['geant', '🦒 Il devient géant'], ['mini', '🐜 Il devient minuscule'], ['saut', '🦘 Il saute très haut'], ['danse', '💃 Il se met à danser']]}, dur([10, 30, 60, 300], '60', 600)]],
     vitesse: ['💨 Changer sa vitesse', [{l: 'Vitesse', list: () => [[1.6, 'Plus rapide'], [2.2, 'Très rapide'], [0.5, 'Plus lent']], free: {min: 0.2, max: 4, unit: '(1 = normale)'}}, dur([10, 30, 60], '30', 600)]],
@@ -30,7 +30,7 @@
   const GIFT_MAX = {egg: 9, niveau: 100, weapon: 20};
   const EVERY = {heure: () => Math.floor(srvNow() / 3600000), une: () => 1};
   /* un cadeau : vrai si le joueur peut l'avoir maintenant (et c'est noté) */
-  const droit = (id, k) => { if (k === 'toujours') return true; if (!EVERY[k]) return K.daily('ax' + id, 1); const d = K.data('cadeauxAX', {}), n = EVERY[k](); if (d[id] === n) return false; d[id] = n; return true; };
+  const droit = (id, k) => { if (k === 'toujours') return true; if (+k > 0) { const q = K.data('cadeauxAX', {}), t = srvNow(); if (t - (q[id] || 0) < k * 1000) return false; q[id] = t; return true; } if (!EVERY[k]) return K.daily('ax' + id, 1); const d = K.data('cadeauxAX', {}), n = EVERY[k](); if (d[id] === n) return false; d[id] = n; return true; };
   AX.FN = FN;
   const fx = {speed: 1, speedT: 0, jumpT: 0, size: 1, sizeT: 0};
   AX.fx = fx;
@@ -56,7 +56,7 @@
       else if (f.k === 'effet') { const n = clamp(+R[1] || 60, 1, 600); if (R[0] === 'danse') { if (!player.riding) startEmote('dance'); } else if (R[0] === 'saut') { fx.jumpT = n; toast('🦘 Pendant un moment, tu sautes très haut', '#7ee0a1'); } else { fx.size = R[0] === 'mini' ? 0.4 : 2; fx.sizeT = n; sfx('level', 0.3); } }
       else if (f.k === 'suivre') { if (o.follow) o.follow(clamp(+v || 60, 1, 600)); }
       else if (f.k === 'cadeau') {
-        if (!droit(o.id, R[2])) { toast(R[2] === 'heure' ? `${o.name} t’a déjà donné son cadeau : reviens dans une heure` : R[2] === 'une' ? `${o.name} t’a déjà donné son cadeau` : `${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
+        if (!droit(o.id, R[2])) { toast(+R[2] > 0 ? `${o.name} t’a déjà donné son cadeau : reviens dans ${AX.duree(+R[2] - (srvNow() - K.data('cadeauxAX', {})[o.id]) / 1000)}` : R[2] === 'heure' ? `${o.name} t’a déjà donné son cadeau : reviens dans une heure` : R[2] === 'une' ? `${o.name} t’a déjà donné son cadeau` : `${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
         const [k0, key] = (R[0] || 'or').split('.'), kind = k0 === 'bois' || k0 === 'pierre' ? 'res' : k0 === 'niveau' ? 'level' : k0, what = key || (kind === 'res' ? k0 : kind === 'egg' ? 'origine' : kind), n = clamp(Math.round(+R[1] || 1), 1, k0 === 'or' ? 1e7 : GIFT_MAX[k0] || 1000);
         if (k0 === 'or') S.gold += n; else mkGive(kind, what, 1, n);
         toast(`🎁 ${o.name} te donne : ${k0 === 'or' ? fmt(n) + ' $' : k0 === 'niveau' ? `${n} niveau${n > 1 ? 'x' : ''}` : `${n} × ${mkName(kind, what, 1)}`}`, '#ffd84a'); sfx('chest', 0.3); K.save();
@@ -189,7 +189,7 @@
     if (d.item && Math.random() * 100 < d.item.pct) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); toast(`🎁 ${e.def.name} a laissé : ${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`, '#ffd84a'); sfx('item', 0.2); }
     if (d.when === 'mort') setTimeout(() => AX.runFns(e.axFn, d), 700);
   });
-  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { e.axBack = e.ax.data.delay || 45; e.respawn = 1e9; } if (e.axBack > 0 && !(e.deathT > 0)) { e.axBack -= dt; if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
+  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { const q = e.ax.data.delay; e.axBack = q === 0 ? null : q || 45; /* 0 : jamais */ e.respawn = 1e9; } if (e.axBack > 0) { e.axBack -= dt; if (e.axBack <= 0 && e.deathT > 0) e.axBack = 1e-6; /* il finit d'abord de tomber */ if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
 
   AX.make = {decor: makeDecor, pnj: makePnj, monstre: makeMon}; AX.DEC = DEC; AX.COLS = COLS; /* z188 en ajoute d'autres */
 
@@ -220,6 +220,7 @@
   const mineHtml = (kind, nameOf) => { const L = near(kind); return `<div class="item"><b>Déjà sur cette île : ${L.length}</b>${L.slice(0, 20).map(([t, d]) => row(`<small style="flex:1;min-width:120px">${esc(nameOf(t.data))} · à ${Math.round(d)} pas · ${esc(t.by)}</small>` + (kind === 'decor' ? '' : btn('ax_edit', '✏️ Modifier', ` data-k="${t.id}"`, 'alt')) + btn('ax_del', '🗑️ Enlever', ` data-k="${t.id}"`, 'red'))).join('') || '<small>Rien pour l’instant.</small>'}</div>`; };
   ACTS.ax_del = async b => { const t = list.find(x => x.id === +b.dataset.k); if (!t) return; if (await post(`/choses/${t.id}/enlever`, {})) { AX.did('Enlevé : ' + (t.data.name || (DEC[t.data.type] || [''])[0] || 'chose'), async () => { const r = await post('/choses', {world: worldId, kind: t.kind, x: t.x, z: t.z, rot: t.rot, data: t.data}); AX.poll(); return r; }); await AX.poll(); if (panelOpen) renderPanel(); } };
   AX.size = () => AX.free('size', 'Taille', SIZE, '1', {min: 0.3, max: 6, unit: '(1 = normale)'}); AX.color = (key, l, list, def) => AX.free(key, l, list, def, {color: true});
+  AX.vitesse = () => AX.free('speed', 'Vitesse', [[0.5, 'Lent'], ['1', 'Normal'], [1.6, 'Rapide'], [2.5, 'Très rapide']], '1', {min: 0, max: 4, unit: '(1 = normale)'});
   AX.chance = () => AX.free('pct', 'Chance', [['5', '5 %'], ['20', '20 %'], ['50', '50 %'], ['100', 'À chaque fois']], '20', {min: 1, max: 100, unit: '%'});
   AX.near = near; AX.mineHtml = mineHtml; AX.loots = () => loots();
   const SIZE = [[0.5, 'Petit'], ['1', 'Normal'], [1.5, 'Grand'], [2.5, 'Très grand'], ['4', 'Géant']];
@@ -235,13 +236,13 @@
 
   const loots = () => [['', 'Rien de plus'], ['potion:potion', 'Potion de soin'], ['mpotion:mpotion', 'Potion de mana'], ['res:bois', 'Bois'], ['res:pierre', 'Pierre']].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, `Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
   PANELS.ax_mons = {title: () => (AX.v.id ? '✏️ Modifier le monstre' : '👾 Créer un monstre'), html: () => `<div class="item"><b>Son apparence</b>${row(AX.sel('base', 'Quel modèle ?', AX.kinds(false), 'slime') + AX.in('name', 'Son nom', 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', 'Couleur', COLS) + AX.color('color2', 'Deuxième couleur', COLS))}${AX.typesHtml()}</div>`
-    + `<div class="item"><b>Sa force</b>${row(AX.in('hp', 'Vie', 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', 'Dégâts', 'inputmode="numeric" maxlength="6"', '10') + AX.free('speed', 'Vitesse', [[0.5, 'Lent'], ['1', 'Normal'], [1.6, 'Rapide'], [2.5, 'Très rapide']], '1', {min: 0, max: 4, unit: '(1 = normale)'}) + AX.in('level', 'Niveau (facultatif)', 'inputmode="numeric" maxlength="6" placeholder="selon l’île"') + AX.in('delay', 'Il revient après (secondes, 3 à 3 600)', 'inputmode="numeric" maxlength="4"', '45'))}${row(AX.box('calm', '😌 Il n’attaque pas'))}</div>`
+    + `<div class="item"><b>Sa force</b>${row(AX.in('hp', 'Vie', 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', 'Dégâts', 'inputmode="numeric" maxlength="6"', '10') + AX.vitesse() + AX.in('level', 'Niveau (facultatif)', 'inputmode="numeric" maxlength="6" placeholder="selon l’île"') + AX.delai('Il revient après', '30'))}${row(AX.box('calm', '😌 Il n’attaque pas'))}</div>`
     + `<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', 'Argent en plus', 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', 'Objet', loots(), '', true) + (AX.v.loot ? AX.in('qty', 'Combien ? (1 à 20)', 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
     + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', 'Quand le fait-il ?', WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? '✅ Enregistrer' : '✅ Le créer devant moi', '', 'green') + (AX.v.id ? btn('ax_new', '➕ Nouveau', ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'))};
   const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
   ACTS.ax_mkmon = async b => {
     const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad('Donne-lui un nom'); return; } if (fns.some(f => f.k === 'parler') && !lines.length) fns.splice(fns.findIndex(f => f.k === 'parler'), 1);
-    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (v.types && v.types.length) data.variants = v.types; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
+    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 0, 0, AX.TEMPS_MAX), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (v.types && v.types.length) data.variants = v.types; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
     if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: int(v.pct, 1, 100)}; }
     b.disabled = true; if (await put('monstre', data, '👾 ' + data.name)) closePanel(); else b.disabled = false;
   };

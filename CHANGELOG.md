@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.279.0](https://github.com/Gaspard68/arcane_island/compare/v2.278.0...v2.279.0) (2026-12-26)
+
+### Nouveautés
+
+* tout régler sur ce qu’on fait apparaître, avec un retour dès 1 seconde ([#36](https://github.com/Gaspard68/arcane_island/issues/36)) ([e5d9e87](https://github.com/Gaspard68/arcane_island/commit/e5d9e87df569029cb95e5d984fd490d10b2f758c))
+
 ## [2.278.0](https://github.com/Gaspard68/arcane_island/compare/v2.277.1...v2.278.0) (2026-12-26)
 
 ### Nouveautés

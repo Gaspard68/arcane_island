@@ -22,13 +22,17 @@
   const FREE = {};
   AX.free = (key, l, list, def, o) => {
     const get = o.get || (() => AX.v[key]), set = o.set || (v => { AX.v[key] = v; }); if (get() === undefined) set(def === undefined ? String(list[0][0]) : String(def));
-    const v = String(get()), X = AX.v.libre || (AX.v.libre = {}), on = X[key] || !list.some(([k]) => String(k) === v); FREE[key] = {set, o};
+    const v = String(get()), X = AX.v.libre || (AX.v.libre = {}), on = X[key] || !list.some(([k]) => String(k) === v); FREE[key] = {get, set, o};
     const s = `<select aria-label="${esc(l)}" onchange="AX.freeSel('${key}', this.value)" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${!on && String(k) === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="libre"${on ? ' selected' : ''}>✏️ Autre…</option></select>`;
     const q = !on ? '' : o.color ? `<input type="color" aria-label="${esc(l)}" value="#${(+v || 0).toString(16).padStart(6, '0')}" oninput="AX.freeIn('${key}', parseInt(this.value.slice(1), 16))" style="${ip}">` : `<input aria-label="${esc(l)}" inputmode="decimal" maxlength="9" value="${esc(v)}" oninput="AX.freeIn('${key}', this.value)" autocomplete="off" style="${ip}"><small>${`De ${o.min} à ${o.max}${o.unit ? ' ' + o.unit : ''}`}</small>`;
     return AX.lab(l, s + q);
   };
-  AX.freeSel = (key, v) => { const X = AX.v.libre || (AX.v.libre = {}), f = FREE[key]; X[key] = v === 'libre'; if (v !== 'libre') f.set(v); else if (f.o.color) f.set('16777215'); renderPanel(); };
+  AX.freeSel = (key, v) => { const X = AX.v.libre || (AX.v.libre = {}), f = FREE[key]; X[key] = v === 'libre'; if (v !== 'libre') f.set(v); else if (f.o.color) f.set('16777215'); else if (!(+f.get() >= f.o.min)) f.set(String(f.o.min)); /* « Jamais », « Normal »… ne sont pas des nombres à écrire */ renderPanel(); };
   AX.freeIn = (key, v) => { const o = FREE[key].o; if (o.color) { FREE[key].set(String(v)); return; } const n = +String(v).replace(/\s/g, '').replace(',', '.'); if (String(v).trim() !== '' && isFinite(n)) FREE[key].set(String(clamp(n, o.min, o.max))); };
+  /* une durée en secondes : la choisir (0 = jamais) et l'écrire en mots */
+  AX.TEMPS_MAX = 604800;
+  AX.delai = (l, def, more) => AX.free('delay', l, (more || []).concat([['1', '1 seconde'], ['5', '5 secondes'], ['30', '30 secondes'], ['60', '1 minute'], ['300', '5 minutes'], ['3600', '1 heure'], ['86400', '1 jour'], ['0', '🚫 Jamais']]), def, {min: 1, max: AX.TEMPS_MAX, unit: 'secondes'});
+  AX.duree = s => { const n = Math.max(1, Math.ceil(s)), m = Math.ceil(n / 60), h = Math.ceil(n / 3600), j = Math.ceil(n / 86400); return n < 60 ? (n > 1 ? `${n} secondes` : '1 seconde') : n < 3600 ? (m > 1 ? `${m} minutes` : '1 minute') : n < 86400 ? (h > 1 ? `${h} heures` : '1 heure') : j > 1 ? `${j} jours` : '1 jour'; };
   AX.box = (key, l) => `<button class="btn ${AX.v[key] ? 'green' : 'alt'}" data-act="ax_box" data-k="${key}" aria-pressed="${!!AX.v[key]}">${AX.v[key] ? '☑' : '☐'} ${l}</button>`;
   ACTS.ax_box = b => { AX.v[b.dataset.k] = !AX.v[b.dataset.k]; renderPanel(); };
   AX.open = (name, v) => { AX.v = v || {}; openPanel(name); };

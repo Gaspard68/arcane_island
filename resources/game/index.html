@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=24c63158f5"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=74fbaddd45"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -4299,10 +4299,10 @@ function hitHarvest(h) {
   const p = h.pos.clone(); p.y = 0.8;
   if (h.kind === 'bois') { sparks(p, 0xb07a3e, 6, 1.2); puff(h.pos.x, h.pos.z, 0xc9a26a); } else if (h.kind === 'cristalmine') { p.y = 1.6; sparks(p, h.color || 0xb48cff, 10, 1.2); } else { sparks(p, 0xb7b7c2, 8, 0.8); puff(h.pos.x, h.pos.z, 0xbfbfbf); }
   if (h.hp > 0) return;
-  const n = h.kind === 'cristalmine' ? 1 + Math.floor(Math.random() * 2) + Math.floor(h.big / 1.5) : Math.round((2 + Math.floor(Math.random() * 3)) * h.big);
+  const n = h.give ? h.give : h.kind === 'cristalmine' ? 1 + Math.floor(Math.random() * 2) + Math.floor(h.big / 1.5) : Math.round((2 + Math.floor(Math.random() * 3)) * h.big);
   S.res[h.kind] = (S.res[h.kind] || 0) + n; if (h.kind === 'bois') dailyEv('wood', 1); dmgNum(h.pos, `+${n} ${resName(h.kind)}`, h.kind === 'bois' ? '#e0b070' : h.kind === 'cristalmine' ? '#d9b8ff' : '#dfe3ee', 2.4);
-  if (h.special) { const n2 = 1 + Math.floor(Math.random() * 2); S.res[h.special] = (S.res[h.special] || 0) + n2; dmgNum(h.pos, `+${n2} ${WOODS[h.special].name}`, WOODS[h.special].color, 3.0); }
-  h.obj.visible = false; h.col.r = 0; h.respawn = h.kind === 'cristalmine' ? 40 : 15; if (h.extra) h.extra.visible = false; refreshHud(true); mpBreak('h', harvest.indexOf(h), h.kind); // cassé aussi chez les autres joueurs // repousse en 15 s (avant 45 s) ; un cristal en 40 s
+  if (h.special) { const n2 = h.give || 1 + Math.floor(Math.random() * 2); S.res[h.special] = (S.res[h.special] || 0) + n2; dmgNum(h.pos, `+${n2} ${WOODS[h.special].name}`, WOODS[h.special].color, 3.0); }
+  h.obj.visible = false; h.col.r = 0; h.respawn = h.back || (h.kind === 'cristalmine' ? 40 : 15); if (h.extra) h.extra.visible = false; refreshHud(true); mpBreak('h', harvest.indexOf(h), h.kind); // cassé aussi chez les autres joueurs // repousse en 15 s (avant 45 s) ; un cristal en 40 s
 }
 function tree(x, z, s, kind, rand) {
   const g = new THREE.Group();
@@ -6555,8 +6555,8 @@ function mpMonSnapshot(force) { // envoyé seulement pendant qu'un roi me regard
 /* ce qu'un joueur casse (arbre, rocher, cristal, filon) disparaît aussi chez les autres joueurs du même monde, et repousse en même temps */
 function mpBreak(t, i, kind) { if (MP.on && i >= 0) mpFx({k: 'brk', t, n: i, kk: kind}); }
 function mpBreakIn(d) {
-  if (d.t === 'h') { const h = harvest[d.n]; if (!h || h.kind !== d.kk || h.respawn > 0 || !h.obj.visible) return; h.obj.visible = false; h.col.r = 0; h.respawn = h.kind === 'cristalmine' ? 40 : 15; if (h.extra) h.extra.visible = false; sfx('crack', 0.2); puff(h.pos.x, h.pos.z, h.kind === 'bois' ? 0xc9a26a : 0xbfbfbf); }
-  else if (d.t === 'o') { const o = oreNodes[d.n]; if (!o || o.ore !== d.kk || o.respawn > 0) return; o.hits = 0; o.respawn = 5; o.g.visible = false; puff(o.pos.x, o.pos.z, 0xbfbfbf); }
+  if (d.t === 'h') { const h = harvest[d.n]; if (!h || h.kind !== d.kk || h.respawn > 0 || !h.obj.visible) return; h.obj.visible = false; h.col.r = 0; h.respawn = h.back || (h.kind === 'cristalmine' ? 40 : 15); if (h.extra) h.extra.visible = false; sfx('crack', 0.2); puff(h.pos.x, h.pos.z, h.kind === 'bois' ? 0xc9a26a : 0xbfbfbf); }
+  else if (d.t === 'o') { const o = oreNodes[d.n]; if (!o || o.ore !== d.kk || o.respawn > 0) return; o.hits = 0; o.respawn = o.back || 5; o.g.visible = false; puff(o.pos.x, o.pos.z, 0xbfbfbf); }
 }
 /* la lave brûle : 5 dégâts par seconde quand on marche dessus (flaques et rivières de lave des volcans, flaques laissées par les bombes de lave).
    Les surfaces de lave sont reconnues toutes seules : plates, orange vif. On ne brûle pas en volant ou en sautant au-dessus. */
@@ -12501,14 +12501,14 @@ function gainXp(x) {
 function mineOre(o) {
   sfx('mine', 0.05);
   o.hits++; const y0 = o.y0 != null ? o.y0 : (o.y0 = o.g.position.y); o.g.position.y = y0 + 0.15; setTimeout(() => { o.g.position.y = y0; }, 90) /* 2.144 : il revient à la hauteur du sol (avant : 0, donc sous le sol avec le relief) */;
-  const need = oreHits(o.ore);
+  const need = o.need || oreHits(o.ore);
   if (o.hits < need) dmgNum(o.pos, `${o.hits} / ${need}`, '#cfd6e6', 1.6);
   if (o.hits >= need) {
-    let n = mfx().ore || 1; const cw = WEAPONS[curWeaponId()];
+    let n = (o.give || 1) * (mfx().ore || 1); const cw = WEAPONS[curWeaponId()];
     if (cw && cw.lucky && Math.random() < FORGE_LUCK) { n *= 2; dmgNum(o.pos, __t('★ Chance !'), '#ffc933', 2.8); } // arme forgée parfaite : 25 % de chance de minerais en double
     if (cookOn('minerai')) n *= 2;
     n = Math.max(1, Math.round(n * hookMul('ore', o))); /* 2.166 : modules (métier de mineur…) */
-    S.ores[o.ore] = (S.ores[o.ore] || 0) + n; dailyEv('ore', n); o.hits = 0; o.respawn = 5; o.g.visible = false; mpBreak('o', oreNodes.indexOf(o), o.ore); // réapparaît en 5 s (avant 15 s)
+    S.ores[o.ore] = (S.ores[o.ore] || 0) + n; dailyEv('ore', n); o.hits = 0; o.respawn = o.back || 5; o.g.visible = false; mpBreak('o', oreNodes.indexOf(o), o.ore); // réapparaît en 5 s (avant 15 s)
     dmgNum(o.pos, `+${n} ${ORES[o.ore].name}`, '#8fe3ff', 2);
   }
 }
@@ -13307,7 +13307,7 @@ function renderPanel() {
     if (!IS_ADMIN) { h += __t('<small>Réservé aux admins.</small>'); } else {
       const nb = PANEL_SPAWN_N || 1, q = norm(PANEL_SPAWN_Q || ''), here = [...new Set([...(W.enemies || []), ...Object.keys(W.extra || {})])].filter(k => ENEMIES[k]);
       h += __tt`<div class="item" style="border-width:3px;background:#efeaff"><label for="spawnQ"><b>🔎 Chercher dans tout le menu</b></label><input id="spawnQ" placeholder="Nom d’un monstre, d’un PNJ, d’un minerai, d’un phénomène…" value="${esc(PANEL_SPAWN_Q || '')}" autocomplete="off" style="width:100%;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px;margin-top:6px"><small id="spawnQn">${q ? '' : __t('Tape un nom : seuls les boutons qui correspondent restent affichés.')}</small></div>`;
-      h += __tt`<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi, pour tous les joueurs du monde. Les monstres créés ici ne reviennent pas après leur mort. Commandes : /spawn loup 5 · /despawn</small><div class="row" style="margin-top:6px"><button class="btn red" data-act="despawn">🧹 Tout faire disparaître</button></div></div>`;
+      h += __tt`<div class="item"><b>Combien ?</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[1, 3, 5, 10].map(k => `<button class="btn ${nb === k ? 'green' : 'alt'}" data-act="spawnn" data-k="${k}" aria-pressed="${nb === k}">× ${k}</button>`).join('')}</div><small>Ça apparaît juste devant toi, pour tous les joueurs du monde. Les monstres créés ici ne reviennent pas après leur mort. Pour qu’ils reviennent (après 1 seconde, 1 minute…) et pour tout régler, touche « Tout régler ». Commandes : /spawn loup 5 · /despawn</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn violet" data-act="cmd" data-cmd="/construire">🧰 Tout régler</button><button class="btn red" data-act="despawn">🧹 Tout faire disparaître</button></div></div>`;
       h += __tt`<div class="item"><b>Phénomènes</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${SPAWN_FX.map(([k, nm]) => `<button class="btn alt" data-act="spawn" data-k="${k}">${nm}</button>`).join('')}</div></div>`;
       h += `<div class="item"><b>${__t('🧭 Nouveautés (seulement chez toi)')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${[['☄️ ' + __t('Météorite'), '/meteorite'], ['⭐ ' + __t('Monstre élite (le plus proche)'), '/elite'], ['🗺️ ' + __t('Carte au trésor complète'), '/cartecomplete'], ['🏰 ' + __t('Donjon : vider la salle'), '/donjonok'], ['🎯 ' + __t('Primes réussies'), '/primeok'], ['🏛️ ' + __t('Résoudre le temple'), '/templeok']].map(([l, c2]) => `<button class="btn alt" data-act="cmd" data-cmd="${c2}">${l}</button>`).join('')}</div><small>${__t('Ces boutons agissent seulement dans ta partie (ils ne sont pas envoyés aux autres joueurs).')}</small></div>`;
       h += `<div class="item"><b>${__t('🎉 Invasion et boss géant ici (seulement chez toi)')}</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn alt" data-act="cmd" data-cmd="/invasionici">👹 ${__t('Invasion sur cette île')}</button><button class="btn alt" data-act="cmd" data-cmd="/bossgeantici">💀 ${__t('Boss géant sur cette île')}</button></div><small>${__t('Comme dans les événements programmés (/evenementsprogrammes), où tu peux les mettre sur l’île de ton choix pour tous les joueurs.')}</small></div>`; /* 2.216 */
@@ -16315,9 +16315,10 @@ const VERSIONS = [
   ['2.276.0', 'Les trésors cachés n’apparaissent plus que 1 fois sur 3, et seulement sur les îles (#32)'],
   ['2.277.0', 'Choisis le type des monstres que tu poses sur une île : doré, nocturne, ombre, malin ou élite (#33)'],
   ['2.277.1', 'Jeu à plusieurs mieux protégé contre les tricheurs, et plus de partie lancée avec des morceaux manquants (#34)'],
-  ['2.278.0', 'Mélange les types des monstres que tu poses (doré et paisible, élite et doré…), avec le nouveau type paisible (#35)']
+  ['2.278.0', 'Mélange les types des monstres que tu poses (doré et paisible, élite et doré…), avec le nouveau type paisible (#35)'],
+  ['2.279.0', 'Tout régler sur ce qu’on fait apparaître, avec un retour dès 1 seconde (#36)']
 ];
-const GAME_VERSION = '2.278.0'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.279.0'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -52862,13 +52863,17 @@ setInterval(() => {
   const FREE = {};
   AX.free = (key, l, list, def, o) => {
     const get = o.get || (() => AX.v[key]), set = o.set || (v => { AX.v[key] = v; }); if (get() === undefined) set(def === undefined ? String(list[0][0]) : String(def));
-    const v = String(get()), X = AX.v.libre || (AX.v.libre = {}), on = X[key] || !list.some(([k]) => String(k) === v); FREE[key] = {set, o};
+    const v = String(get()), X = AX.v.libre || (AX.v.libre = {}), on = X[key] || !list.some(([k]) => String(k) === v); FREE[key] = {get, set, o};
     const s = `<select aria-label="${esc(l)}" onchange="AX.freeSel('${key}', this.value)" style="${ip}">${list.map(([k, n]) => `<option value="${esc(String(k))}"${!on && String(k) === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="libre"${on ? ' selected' : ''}>✏️ Autre…</option></select>`;
     const q = !on ? '' : o.color ? `<input type="color" aria-label="${esc(l)}" value="#${(+v || 0).toString(16).padStart(6, '0')}" oninput="AX.freeIn('${key}', parseInt(this.value.slice(1), 16))" style="${ip}">` : `<input aria-label="${esc(l)}" inputmode="decimal" maxlength="9" value="${esc(v)}" oninput="AX.freeIn('${key}', this.value)" autocomplete="off" style="${ip}"><small>${__tt`De ${o.min} à ${o.max}${o.unit ? ' ' + o.unit : ''}`}</small>`;
     return AX.lab(l, s + q);
   };
-  AX.freeSel = (key, v) => { const X = AX.v.libre || (AX.v.libre = {}), f = FREE[key]; X[key] = v === 'libre'; if (v !== 'libre') f.set(v); else if (f.o.color) f.set('16777215'); renderPanel(); };
+  AX.freeSel = (key, v) => { const X = AX.v.libre || (AX.v.libre = {}), f = FREE[key]; X[key] = v === 'libre'; if (v !== 'libre') f.set(v); else if (f.o.color) f.set('16777215'); else if (!(+f.get() >= f.o.min)) f.set(String(f.o.min)); /* « Jamais », « Normal »… ne sont pas des nombres à écrire */ renderPanel(); };
   AX.freeIn = (key, v) => { const o = FREE[key].o; if (o.color) { FREE[key].set(String(v)); return; } const n = +String(v).replace(/\s/g, '').replace(',', '.'); if (String(v).trim() !== '' && isFinite(n)) FREE[key].set(String(clamp(n, o.min, o.max))); };
+  /* une durée en secondes : la choisir (0 = jamais) et l'écrire en mots */
+  AX.TEMPS_MAX = 604800;
+  AX.delai = (l, def, more) => AX.free('delay', l, (more || []).concat([['1', '1 seconde'], ['5', '5 secondes'], ['30', '30 secondes'], ['60', '1 minute'], ['300', '5 minutes'], ['3600', '1 heure'], ['86400', __t('1 jour')], ['0', __t('🚫 Jamais')]]), def, {min: 1, max: AX.TEMPS_MAX, unit: 'secondes'});
+  AX.duree = s => { const n = Math.max(1, Math.ceil(s)), m = Math.ceil(n / 60), h = Math.ceil(n / 3600), j = Math.ceil(n / 86400); return n < 60 ? (n > 1 ? `${n} secondes` : '1 seconde') : n < 3600 ? (m > 1 ? `${m} minutes` : '1 minute') : n < 86400 ? (h > 1 ? `${h} heures` : '1 heure') : j > 1 ? `${j} jours` : __t('1 jour'); };
   AX.box = (key, l) => `<button class="btn ${AX.v[key] ? 'green' : 'alt'}" data-act="ax_box" data-k="${key}" aria-pressed="${!!AX.v[key]}">${AX.v[key] ? '☑' : '☐'} ${l}</button>`;
   ACTS.ax_box = b => { AX.v[b.dataset.k] = !AX.v[b.dataset.k]; renderPanel(); };
   AX.open = (name, v) => { AX.v = v || {}; openPanel(name); };
@@ -53417,7 +53422,7 @@ setInterval(() => {
     geler: [__t('🧊 Geler le joueur'), [dur([3, 5, 10, 20, 30], '5', 120)]],
     soigner: [__t('❤️ Soigner le joueur'), [{l: __t('Combien ?'), list: () => [['100', __t('Toute sa vie')], ['50', __t('La moitié')], ['25', __t('Un peu')]], free: {min: 1, max: 100, unit: __t('% de sa vie')}}]],
     blesser: [__t('💥 Blesser le joueur'), [{l: __t('Combien ?'), list: () => [['10', __t('Un peu')], ['25', __t('Moyen')], ['50', __t('Beaucoup')]], free: {min: 1, max: 100, unit: __t('% de sa vie')}}]],
-    cadeau: [__t('🎁 Donner un cadeau'), [{l: __t('Quoi ?'), list: gifts}, {l: __t('Combien ?'), list: () => [['1', '1'], ['5', '5'], ['20', '20'], ['500', '500'], ['5000', '5 000'], ['50000', '50 000']], def: '500', free: {min: 1, max: 10000000, unit: ''}}, {l: __t('Quand ?'), list: () => [['jour', __t('Une fois par jour')], ['heure', __t('Toutes les heures')], ['une', __t('Une seule fois')], ['toujours', __t('À chaque fois')]]}]],
+    cadeau: [__t('🎁 Donner un cadeau'), [{l: __t('Quoi ?'), list: gifts}, {l: __t('Combien ?'), list: () => [['1', '1'], ['5', '5'], ['20', '20'], ['500', '500'], ['5000', '5 000'], ['50000', '50 000']], def: '500', free: {min: 1, max: 10000000, unit: ''}}, {l: __t('Quand ?'), list: () => [['jour', __t('Une fois par jour')], ['heure', __t('Toutes les heures')], ['60', __t('Toutes les minutes')], ['une', __t('Une seule fois')], ['toujours', __t('À chaque fois')]], free: {min: 1, max: 604800, unit: 'secondes entre deux cadeaux'}}]],
     voyage: [__t('🌀 Envoyer sur une île'), [{l: __t('Laquelle ?'), list: () => AX.worlds()}]],
     effet: [__t('✨ Changer le joueur'), [{l: __t('Comment ?'), list: () => [['geant', __t('🦒 Il devient géant')], ['mini', __t('🐜 Il devient minuscule')], ['saut', __t('🦘 Il saute très haut')], ['danse', __t('💃 Il se met à danser')]]}, dur([10, 30, 60, 300], '60', 600)]],
     vitesse: [__t('💨 Changer sa vitesse'), [{l: __t('Vitesse'), list: () => [[1.6, __t('Plus rapide')], [2.2, __t('Très rapide')], [0.5, __t('Plus lent')]], free: {min: 0.2, max: 4, unit: '(1 = normale)'}}, dur([10, 30, 60], '30', 600)]],
@@ -53427,7 +53432,7 @@ setInterval(() => {
   const GIFT_MAX = {egg: 9, niveau: 100, weapon: 20};
   const EVERY = {heure: () => Math.floor(srvNow() / 3600000), une: () => 1};
   /* un cadeau : vrai si le joueur peut l'avoir maintenant (et c'est noté) */
-  const droit = (id, k) => { if (k === 'toujours') return true; if (!EVERY[k]) return K.daily('ax' + id, 1); const d = K.data('cadeauxAX', {}), n = EVERY[k](); if (d[id] === n) return false; d[id] = n; return true; };
+  const droit = (id, k) => { if (k === 'toujours') return true; if (+k > 0) { const q = K.data('cadeauxAX', {}), t = srvNow(); if (t - (q[id] || 0) < k * 1000) return false; q[id] = t; return true; } if (!EVERY[k]) return K.daily('ax' + id, 1); const d = K.data('cadeauxAX', {}), n = EVERY[k](); if (d[id] === n) return false; d[id] = n; return true; };
   AX.FN = FN;
   const fx = {speed: 1, speedT: 0, jumpT: 0, size: 1, sizeT: 0};
   AX.fx = fx;
@@ -53453,7 +53458,7 @@ setInterval(() => {
       else if (f.k === 'effet') { const n = clamp(+R[1] || 60, 1, 600); if (R[0] === 'danse') { if (!player.riding) startEmote('dance'); } else if (R[0] === 'saut') { fx.jumpT = n; toast(__t('🦘 Pendant un moment, tu sautes très haut'), '#7ee0a1'); } else { fx.size = R[0] === 'mini' ? 0.4 : 2; fx.sizeT = n; sfx('level', 0.3); } }
       else if (f.k === 'suivre') { if (o.follow) o.follow(clamp(+v || 60, 1, 600)); }
       else if (f.k === 'cadeau') {
-        if (!droit(o.id, R[2])) { toast(R[2] === 'heure' ? __tt`${o.name} t’a déjà donné son cadeau : reviens dans une heure` : R[2] === 'une' ? __tt`${o.name} t’a déjà donné son cadeau` : __tt`${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
+        if (!droit(o.id, R[2])) { toast(+R[2] > 0 ? __tt`${o.name} t’a déjà donné son cadeau : reviens dans ${AX.duree(+R[2] - (srvNow() - K.data('cadeauxAX', {})[o.id]) / 1000)}` : R[2] === 'heure' ? __tt`${o.name} t’a déjà donné son cadeau : reviens dans une heure` : R[2] === 'une' ? __tt`${o.name} t’a déjà donné son cadeau` : __tt`${o.name} t’a déjà donné son cadeau aujourd’hui`, '#c9bfff'); return; }
         const [k0, key] = (R[0] || 'or').split('.'), kind = k0 === 'bois' || k0 === 'pierre' ? 'res' : k0 === 'niveau' ? 'level' : k0, what = key || (kind === 'res' ? k0 : kind === 'egg' ? 'origine' : kind), n = clamp(Math.round(+R[1] || 1), 1, k0 === 'or' ? 1e7 : GIFT_MAX[k0] || 1000);
         if (k0 === 'or') S.gold += n; else mkGive(kind, what, 1, n);
         toast(__tt`🎁 ${o.name} te donne : ${k0 === 'or' ? fmt(n) + ' $' : k0 === 'niveau' ? `${n} niveau${n > 1 ? 'x' : ''}` : `${n} × ${mkName(kind, what, 1)}`}`, '#ffd84a'); sfx('chest', 0.3); K.save();
@@ -53586,7 +53591,7 @@ setInterval(() => {
     if (d.item && Math.random() * 100 < d.item.pct) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); toast(__tt`🎁 ${e.def.name} a laissé : ${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`, '#ffd84a'); sfx('item', 0.2); }
     if (d.when === 'mort') setTimeout(() => AX.runFns(e.axFn, d), 700);
   });
-  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { e.axBack = e.ax.data.delay || 45; e.respawn = 1e9; } if (e.axBack > 0 && !(e.deathT > 0)) { e.axBack -= dt; if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
+  HOOK.tick.push(dt => { for (const e of enemies) { if (!e.ax || !e.dead) continue; if (e.respawn < 1e8) { const q = e.ax.data.delay; e.axBack = q === 0 ? null : q || 45; /* 0 : jamais */ e.respawn = 1e9; } if (e.axBack > 0) { e.axBack -= dt; if (e.axBack <= 0 && e.deathT > 0) e.axBack = 1e-6; /* il finit d'abord de tomber */ if (e.axBack <= 0) { e.pos.set(e.ax.x, hAt(e.ax.x, e.ax.z), e.ax.z); e.home.copy(e.pos); e.wander.copy(e.pos); resetEnemy(e); e.label.el.style.display = ''; updateEnemyLabel(e); puff(e.pos.x, e.pos.z, 0xc9bfff); } } } });
 
   AX.make = {decor: makeDecor, pnj: makePnj, monstre: makeMon}; AX.DEC = DEC; AX.COLS = COLS; /* z188 en ajoute d'autres */
 
@@ -53617,6 +53622,7 @@ setInterval(() => {
   const mineHtml = (kind, nameOf) => { const L = near(kind); return __tt`<div class="item"><b>Déjà sur cette île : ${L.length}</b>${L.slice(0, 20).map(([t, d]) => row(__tt`<small style="flex:1;min-width:120px">${esc(nameOf(t.data))} · à ${Math.round(d)} pas · ${esc(t.by)}</small>` + (kind === 'decor' ? '' : btn('ax_edit', __t('✏️ Modifier'), ` data-k="${t.id}"`, 'alt')) + btn('ax_del', __t('🗑️ Enlever'), ` data-k="${t.id}"`, 'red'))).join('') || __t('<small>Rien pour l’instant.</small>')}</div>`; };
   ACTS.ax_del = async b => { const t = list.find(x => x.id === +b.dataset.k); if (!t) return; if (await post(`/choses/${t.id}/enlever`, {})) { AX.did(__t('Enlevé : ') + (t.data.name || (DEC[t.data.type] || [''])[0] || 'chose'), async () => { const r = await post('/choses', {world: worldId, kind: t.kind, x: t.x, z: t.z, rot: t.rot, data: t.data}); AX.poll(); return r; }); await AX.poll(); if (panelOpen) renderPanel(); } };
   AX.size = () => AX.free('size', __t('Taille'), SIZE, '1', {min: 0.3, max: 6, unit: '(1 = normale)'}); AX.color = (key, l, list, def) => AX.free(key, l, list, def, {color: true});
+  AX.vitesse = () => AX.free('speed', __t('Vitesse'), [[0.5, __t('Lent')], ['1', __t('Normal')], [1.6, __t('Rapide')], [2.5, __t('Très rapide')]], '1', {min: 0, max: 4, unit: '(1 = normale)'});
   AX.chance = () => AX.free('pct', __t('Chance'), [['5', '5 %'], ['20', '20 %'], ['50', '50 %'], ['100', __t('À chaque fois')]], '20', {min: 1, max: 100, unit: '%'});
   AX.near = near; AX.mineHtml = mineHtml; AX.loots = () => loots();
   const SIZE = [[0.5, __t('Petit')], ['1', __t('Normal')], [1.5, __t('Grand')], [2.5, __t('Très grand')], ['4', __t('Géant')]];
@@ -53632,13 +53638,13 @@ setInterval(() => {
 
   const loots = () => [['', __t('Rien de plus')], ['potion:potion', __t('Potion de soin')], ['mpotion:mpotion', __t('Potion de mana')], ['res:bois', __t('Bois')], ['res:pierre', __t('Pierre')]].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, __tt`Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
   PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', __t('Couleur'), COLS) + AX.color('color2', __t('Deuxième couleur'), COLS))}${AX.typesHtml()}</div>`
-    + __tt`<div class="item"><b>Sa force</b>${row(AX.in('hp', __t('Vie'), 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', __t('Dégâts'), 'inputmode="numeric" maxlength="6"', '10') + AX.free('speed', __t('Vitesse'), [[0.5, __t('Lent')], ['1', __t('Normal')], [1.6, __t('Rapide')], [2.5, __t('Très rapide')]], '1', {min: 0, max: 4, unit: '(1 = normale)'}) + AX.in('level', __t('Niveau (facultatif)'), __t('inputmode="numeric" maxlength="6" placeholder="selon l’île"')) + AX.in('delay', __t('Il revient après (secondes, 3 à 3 600)'), 'inputmode="numeric" maxlength="4"', '45'))}${row(AX.box('calm', __t('😌 Il n’attaque pas')))}</div>`
+    + __tt`<div class="item"><b>Sa force</b>${row(AX.in('hp', __t('Vie'), 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', __t('Dégâts'), 'inputmode="numeric" maxlength="6"', '10') + AX.vitesse() + AX.in('level', __t('Niveau (facultatif)'), __t('inputmode="numeric" maxlength="6" placeholder="selon l’île"')) + AX.delai(__t('Il revient après'), '30'))}${row(AX.box('calm', __t('😌 Il n’attaque pas')))}</div>`
     + __tt`<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', __t('Argent en plus'), 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', __t('Objet'), loots(), '', true) + (AX.v.loot ? AX.in('qty', __t('Combien ? (1 à 20)'), 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
     + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'))};
   const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
   ACTS.ax_mkmon = async b => {
     const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) fns.splice(fns.findIndex(f => f.k === 'parler'), 1);
-    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 45, 3, 3600), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (v.types && v.types.length) data.variants = v.types; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
+    const data = {name: v.name.trim(), base: v.base, size: +v.size, hp: int(v.hp, 1, 1e9), dmg: int(v.dmg, 0, 1e6), speed: +v.speed, calm: !!v.calm, gold: int(v.gold, 0, 1e7), delay: int(v.delay || 0, 0, AX.TEMPS_MAX), lines, fns, when: v.when}; if (String(v.level || '').trim()) data.level = int(v.level, 1, 100000); if (v.types && v.types.length) data.variants = v.types; if (num(v.color) !== undefined) data.color = +v.color; if (num(v.color2) !== undefined) data.color2 = +v.color2;
     if (v.loot) { const [kind, key] = v.loot.split(':'); data.item = {kind, key, qty: int(v.qty, 1, 20), pct: int(v.pct, 1, 100)}; }
     b.disabled = true; if (await put('monstre', data, '👾 ' + data.name)) closePanel(); else b.disabled = false;
   };
@@ -56521,21 +56527,22 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   /* ================= 39. tout ce qu'on peut poser en plus ================= */
   const M = AX.make, rnd = t => rng(strHash('chose:' + t.x + ':' + t.z) % 2147483000 + 3);
   const woods = () => [['', __t('Bois normal')]].concat(Object.entries(WOODS).map(([k, w]) => [k, w.name])), ores = () => Object.entries(ORES).map(([k, o]) => [k, o.name]);
-  const keepHarv = (g, n) => { const h = harvest[harvest.length - 1]; return {h, remove() { worldGroup.remove(g); off(harvest, h); off(colliders, h.col); if (n) n(); }}; };
+  const JAMAIS = 1e9, keepHarv = (g, t, n) => { const h = harvest[harvest.length - 1], d = t.data; if (d.delay !== undefined && d.delay !== null) h.back = d.delay || JAMAIS; if (d.give) h.give = d.give; if (d.hits) h.hp = h.max = d.hits; return {h, remove() { worldGroup.remove(g); off(harvest, h); off(colliders, h.col); if (n) n(); }}; };
   M.arbre = t => {
     const d = t.data, s = d.size || 1, g = new THREE.Group(), r = rnd(t), col = paint(d.color, d.wood && WOODS[d.wood] ? new THREE.Color(WOODS[d.wood].color).lerp(new THREE.Color(0x4c9a47), 0.35).getHex() : 0x4caf50), k = d.type || 'rond', trunk = d.wood && WOODS[d.wood] ? new THREE.Color(WOODS[d.wood].color).multiplyScalar(0.62).getHex() : 0x8b5a2b;
     if (k === 'palmier') { for (let i = 0; i < 5; i++) { const q = put(g, CYL(0.2, 0.26, 0.85, trunk, 7), i * i * 0.05, 0.4 + i * 0.78, 0); q.rotation.z = -i * 0.05; } for (let i = 0; i < 7; i++) { const f = put(g, new THREE.Group(), 1, 4, 0); f.rotation.y = i * 0.9; const l = put(f, B(1.9, 0.07, 0.45, col), 0.9, -0.12, 0); l.rotation.z = -0.35; } } else {
       put(g, CYL(0.28, 0.38, k === 'mort' ? 2.6 : 1.7, trunk, 7), 0, k === 'mort' ? 1.3 : 0.85, 0);
       if (k === 'pin') for (let i = 0; i < 3; i++) put(g, cone(1.5 - i * 0.35, 1.4, col, 8), 0, 1.8 + i * 0.85, 0); else if (k === 'mort') [[0.5, 2.1, 0.7], [-0.45, 1.7, -0.8]].forEach(([x, y, a]) => { const b = put(g, CYL(0.08, 0.14, 1.3, trunk, 6), x, y, 0); b.rotation.z = -a; }); else [[0, 2.6, 0, 1.35], [0.75, 2.1, 0.3, 0.8], [-0.7, 2.2, -0.3, 0.85]].forEach(([x, y, z, q]) => put(g, mesh(new THREE.IcosahedronGeometry(q, 1), col), x, y, z)); }
-    g.scale.setScalar(s); g.position.set(t.x, hAt(t.x, t.z), t.z); g.rotation.y = r() * 6; worldGroup.add(g); harv(g, t.x, t.z, 'bois', 0.6 * s); const o = keepHarv(g); o.h.special = d.wood && WOODS[d.wood] ? d.wood : null; return o;
+    g.scale.setScalar(s); g.position.set(t.x, hAt(t.x, t.z), t.z); g.rotation.y = r() * 6; worldGroup.add(g); harv(g, t.x, t.z, 'bois', 0.6 * s); const o = keepHarv(g, t); o.h.special = d.wood && WOODS[d.wood] ? d.wood : null; return o;
   };
-  M.rocher = t => { const d = t.data, s = d.size || 1, cr = d.type === 'cristal', c = paint(d.color, cr ? 0xb48cff : 0x9aa0ad), g = cr ? new THREE.Group() : mesh(new THREE.DodecahedronGeometry(s, 0), c); if (cr) { [[0, 1.1, 0, 1], [0.6, 0.6, 0.2, 0.55], [-0.5, 0.65, -0.3, 0.6]].forEach(([x, y, z, q]) => { const m = put(g, mesh(new THREE.OctahedronGeometry(0.6 * q, 0), c), x, y, z); m.scale.y = 1.9; }); g.scale.setScalar(s); } else g.rotation.y = rnd(t)() * 6; g.position.set(t.x, hAt(t.x, t.z) + (cr ? 0 : s * 0.4), t.z); worldGroup.add(g); harv(g, t.x, t.z, cr ? 'cristalmine' : 'pierre', s * 0.9); const o = keepHarv(g); if (cr) o.h.color = c; return o; };
-  M.minerai = t => { if (!ORES[t.data.ore]) return null; makeOreNode(t.x, t.z, t.data.ore); const o = oreNodes[oreNodes.length - 1], c = colliders[colliders.length - 1]; o.g.position.y = hAt(t.x, t.z); return {remove() { worldGroup.remove(o.g); off(oreNodes, o); off(colliders, c); }}; };
+  M.rocher = t => { const d = t.data, s = d.size || 1, cr = d.type === 'cristal', c = paint(d.color, cr ? 0xb48cff : 0x9aa0ad), g = cr ? new THREE.Group() : mesh(new THREE.DodecahedronGeometry(s, 0), c); if (cr) { [[0, 1.1, 0, 1], [0.6, 0.6, 0.2, 0.55], [-0.5, 0.65, -0.3, 0.6]].forEach(([x, y, z, q]) => { const m = put(g, mesh(new THREE.OctahedronGeometry(0.6 * q, 0), c), x, y, z); m.scale.y = 1.9; }); g.scale.setScalar(s); } else g.rotation.y = rnd(t)() * 6; g.position.set(t.x, hAt(t.x, t.z) + (cr ? 0 : s * 0.4), t.z); worldGroup.add(g); harv(g, t.x, t.z, cr ? 'cristalmine' : 'pierre', s * 0.9); const o = keepHarv(g, t); if (cr) o.h.color = c; return o; };
+  M.minerai = t => { const d = t.data; if (!ORES[d.ore]) return null; makeOreNode(t.x, t.z, d.ore); const o = oreNodes[oreNodes.length - 1], c = colliders[colliders.length - 1]; if (d.delay !== undefined && d.delay !== null) o.back = d.delay || JAMAIS; if (d.give) o.give = d.give; if (d.hits) o.need = d.hits; o.g.position.y = hAt(t.x, t.z); return {remove() { worldGroup.remove(o.g); off(oreNodes, o); off(colliders, c); }}; };
+  const delaiCoffre = d => (d.delay === undefined || d.delay === null ? {heure: 3600, une: 0}[d.every] ?? 86400 : d.delay); /* 0 : une seule fois ; « every » : les coffres posés avant */
   M.coffre = t => {
-    const d = t.data, g = new THREE.Group(), s = d.size || 1, ce = K.data('axCoffres', {}), every = d.every || 'jour', left = () => { const a = ce[t.id]; if (!a) return true; return every === 'une' ? false : srvNow() - a > (every === 'heure' ? 36e5 : 864e5); };
+    const d = t.data, g = new THREE.Group(), s = d.size || 1, ce = K.data('axCoffres', {}), wait = delaiCoffre(d), reste = () => (ce[t.id] ? (wait ? wait - (srvNow() - ce[t.id]) / 1000 : Infinity) : 0), left = () => reste() <= 0;
     put(g, B(1.5, 0.8, 1, paint(d.color, 0x9a5a2a)), 0, 0.4, 0); const lid = put(g, new THREE.Group(), 0, 0.8, -0.5); put(lid, B(1.56, 0.4, 1.06, paint(d.color, 0x8a4e22)), 0, 0.2, 0.53); [-0.5, 0.5].forEach(x => put(g, B(0.12, 0.84, 1.06, 0xffc933), x, 0.42, 0)); put(lid, B(0.26, 0.3, 0.1, 0xffe27a), 0, 0.05, 1.08); const gl = put(g, glowSprite(0xffe27a, 2.6), 0, 1.1, 0);
     g.scale.setScalar(s); g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; worldGroup.add(g); const col = {x: t.x, z: t.z, r: 0.9 * s}; colliders.push(col); const an = tm => { const o = !left(); lid.rotation.x += ((o ? -1.7 : 0) - lid.rotation.x) * 0.1; gl.material.opacity = o ? 0 : 0.35 + Math.sin(tm * 3) * 0.15; }; animated.push(an);
-    const it = {pos: new THREE.Vector3(t.x, 0, t.z), r: 2.4 + s * 0.4, label: __t('Ouvrir le coffre'), action: () => { if (!left()) { toast(every === 'une' ? __t('Tu as déjà ouvert ce coffre') : every === 'heure' ? __t('Ce coffre se remplit toutes les heures : reviens plus tard') : __t('Ce coffre se remplit une fois par jour : reviens demain'), '#c9bfff'); return; } ce[t.id] = srvNow(); const got = []; if (d.gold) { S.gold += d.gold; got.push(fmt(d.gold) + ' $'); } if (d.item) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); got.push(`${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`); } toast(got.length ? __tt`🎁 Dans le coffre : ${got.join(__t(' et '))}` : __t('Le coffre est vide…'), '#ffd84a'); sfx('chest', 0.3); K.save(); }}; interactables.push(it);
+    const it = {pos: new THREE.Vector3(t.x, 0, t.z), r: 2.4 + s * 0.4, label: __t('Ouvrir le coffre'), action: () => { if (!left()) { toast(wait ? __tt`Ce coffre est vide : reviens dans ${AX.duree(reste())}` : __t('Tu as déjà ouvert ce coffre'), '#c9bfff'); return; } ce[t.id] = srvNow(); const got = []; if (d.gold) { S.gold += d.gold; got.push(fmt(d.gold) + ' $'); } if (d.item) { mkGive(d.item.kind, d.item.key, 1, d.item.qty); got.push(`${d.item.qty} × ${mkName(d.item.kind, d.item.key, 1)}`); } toast(got.length ? __tt`🎁 Dans le coffre : ${got.join(__t(' et '))}` : __t('Le coffre est vide…'), '#ffd84a'); sfx('chest', 0.3); K.save(); }}; interactables.push(it);
     return {remove() { worldGroup.remove(g); off(colliders, col); off(interactables, it); off(animated, an); }};
   };
   M.portail = t => {
@@ -56546,7 +56553,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   };
   /* un point d'apparition : plusieurs monstres du même genre, qui reviennent toujours là */
   M.spawner = t => {
-    const d = t.data, n = Math.min(12, d.count || 1), R2 = d.radius || 5, r = rnd(t), l = []; if (!ENEMIES[d.base]) return null;
+    const d = t.data, n = Math.min(30, d.count || 1), R2 = d.radius || 5, r = rnd(t), l = []; if (!ENEMIES[d.base]) return null;
     for (let i = 0; i < n; i++) { const a = (i + r() * 0.6) / n * Math.PI * 2, q = n === 1 ? 0 : R2 * (0.45 + r() * 0.55); let x = t.x + Math.cos(a) * q, z = t.z + Math.sin(a) * q; const e = edgeAt(x, z) - 1.5, h = Math.hypot(x, z); if (h > e) { x *= e / h; z *= e / h; } const m = M.monstre({id: t.id + '_' + i, x, z, rot: 0, by: t.by, data: Object.assign({}, d, {count: undefined})}); if (m) l.push(m); }
     let mk = null; if (IS_ADMIN && W.ax && !W.ax.public) { mk = new THREE.Group(); put(mk, CYL(0.5, 0.6, 0.12, 0xff5a7a, 12), 0, 0.06, 0); mk.position.set(t.x, hAt(t.x, t.z), t.z); worldGroup.add(mk); mk.lb = addLabel(mk, 1.2, `🌀 ${esc(AX.typeNom(d, `${n} × ${d.name || ENEMIES[d.base].name}`))}`, 'npc'); }
     return {remove() { l.forEach(m => m.remove()); if (mk) { worldGroup.remove(mk); off(labels, mk.lb); mk.lb.el.remove(); } }};
@@ -56554,13 +56561,15 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
 
   /* ---------- la fenêtre « tout poser » ---------- */
   const KIN = {spawner: __t('🌀 Apparition de monstres'), arbre: __t('🌳 Arbre à couper'), rocher: __t('🪨 Rocher à casser'), minerai: __t('⛏️ Minerai'), coffre: __t('🎁 Coffre'), portail: __t('🌀 Portail')};
-  const every = [['jour', __t('Une fois par jour')], ['heure', __t('Toutes les heures')], ['une', __t('Une seule fois')]], bosses = () => AX.kinds(false).concat(AX.kinds(true).map(([k, n]) => [k, '👑 ' + n]));
+  const bosses = () => AX.kinds(false).concat(AX.kinds(true).map(([k, n]) => [k, '👑 ' + n]));
   const size = AX.size, color = () => AX.color('color', __t('Couleur'), AX.COLS), num = (k, l, def, ph) => AX.in(k, l, `inputmode="numeric" maxlength="9"${ph ? ` placeholder="${ph}"` : ''}`, def);
+  /* ce qu'on casse : son retour, ce qu'il donne et le nombre de coups */
+  const recolte = (l, t) => row(AX.delai(l, '', [['', `Normal (${t})`]]) + AX.free('give', __t('Combien en donne-t-il ?'), [['', __t('Normal')], ['1', '1'], ['10', '10'], ['50', '50'], ['100', '100']], '', {min: 1, max: 1000}) + AX.free('hits', __t('En combien de coups ?'), [['', __t('Normal')], ['1', '1'], ['3', '3'], ['10', '10'], ['30', '30']], '', {min: 1, max: 100}));
   const FORM = {
-    spawner: () => row(AX.sel('base', __t('Quel monstre ?'), bosses(), 'slime') + num('count', __t('Combien ? (1 à 12)'), '4') + num('level', __t('Niveau'), String(W.lvl ? W.lvl[0] : 10))) + AX.typesHtml() + row(num('radius', __t('Autour, à combien de pas ? (1 à 30)'), '6') + num('delay', __t('Ils reviennent après (secondes)'), '30') + size()) + row(AX.in('name', 'Autre nom (facultatif)', 'maxlength="30"') + color() + num('hp', __t('Vie (facultatif)'), '', __t('selon le niveau')) + num('dmg', __t('Dégâts (facultatif)'), '', __t('selon le niveau'))) + row(num('gold', __t('Argent en plus'), '0') + AX.sel('loot', __t('Objet laissé'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') + AX.chance() : '')) + row(AX.box('calm', __t('😌 Ils n’attaquent pas'))),
-    arbre: () => row(AX.sel('type', 'Quelle forme ?', [['rond', __t('🌳 Rond')], ['pin', __t('🌲 Sapin')], ['palmier', __t('🌴 Palmier')], ['mort', __t('🪵 Sans feuilles')]]) + AX.sel('wood', __t('Quel bois donne-t-il ?'), woods()) + size() + color()),
-    rocher: () => row(AX.sel('type', __t('Lequel ?'), [['pierre', __t('🪨 Pierre')], ['cristal', __t('🔮 Cristal')]]) + size() + color()), minerai: () => row(AX.sel('ore', __t('Quel minerai ?'), ores())),
-    coffre: () => row(num('gold', __t('Argent dedans'), '1000') + AX.sel('loot', __t('Objet dedans'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') : '')) + row(AX.sel('every', __t('On peut l’ouvrir'), every) + size() + color()),
+    spawner: () => row(AX.sel('base', __t('Quel monstre ?'), bosses(), 'slime') + AX.free('count', __t('Combien ?'), [['1', '1'], ['2', '2'], ['4', '4'], ['8', '8'], ['12', '12'], ['20', '20']], '4', {min: 1, max: 30}) + num('level', __t('Niveau'), String(W.lvl ? W.lvl[0] : 10))) + AX.typesHtml() + row(AX.free('radius', __t('Autour, à combien de pas ?'), [['3', __t('Serrés (3)')], ['6', 'Normal (6)'], ['12', 'Loin (12)'], ['25', 'Partout (25)']], '6', {min: 1, max: 60, unit: 'pas'}) + AX.delai(__t('Ils reviennent après'), '30') + size() + AX.vitesse()) + row(AX.in('name', 'Autre nom (facultatif)', 'maxlength="30"') + color() + num('hp', __t('Vie (facultatif)'), '', __t('selon le niveau')) + num('dmg', __t('Dégâts (facultatif)'), '', __t('selon le niveau'))) + row(num('gold', __t('Argent en plus'), '0') + AX.sel('loot', __t('Objet laissé'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') + AX.chance() : '')) + row(AX.box('calm', __t('😌 Ils n’attaquent pas'))),
+    arbre: () => row(AX.sel('type', 'Quelle forme ?', [['rond', __t('🌳 Rond')], ['pin', __t('🌲 Sapin')], ['palmier', __t('🌴 Palmier')], ['mort', __t('🪵 Sans feuilles')]]) + AX.sel('wood', __t('Quel bois donne-t-il ?'), woods()) + size() + color()) + recolte(__t('Il repousse après'), '15 secondes'),
+    rocher: () => row(AX.sel('type', __t('Lequel ?'), [['pierre', __t('🪨 Pierre')], ['cristal', __t('🔮 Cristal')]], undefined, true) + size() + color()) + recolte(__t('Il revient après'), AX.v.type === 'cristal' ? '40 secondes' : '15 secondes'), minerai: () => row(AX.sel('ore', __t('Quel minerai ?'), ores())) + recolte(__t('Il revient après'), '5 secondes'),
+    coffre: () => row(num('gold', __t('Argent dedans'), '1000') + AX.sel('loot', __t('Objet dedans'), AX.loots(), '', true) + (AX.v.loot ? num('qty', __t('Combien ? (1 à 20)'), '1') : '')) + row(AX.delai(__t('Il se remplit après'), '86400') + size() + color()),
     portail: () => row(AX.sel('to', __t('Vers où ?'), AX.worlds(), 'ile_depart') + AX.in('name', __t('Son nom (facultatif)'), 'maxlength="30"')) + row(size() + color())
   };
   const nameOf = t => { const d = t.data; return t.kind === 'spawner' ? AX.typeNom(d, `${d.count} × ${d.name || (ENEMIES[d.base] || {}).name || '?'}`) : t.kind === 'arbre' ? __t('Arbre') + (d.wood && WOODS[d.wood] ? ' · ' + WOODS[d.wood].name : '') : t.kind === 'minerai' ? (ORES[d.ore] || {}).name || '?' : t.kind === 'portail' ? __t('Portail vers ') + ((WORLDS[d.to] || {}).name || '?') : t.kind === 'decor' ? (AX.DEC[d.type] || ['?'])[0] : t.kind === 'rocher' ? __t('Rocher') : t.kind === 'coffre' ? __t('Coffre') : AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'); };
@@ -56571,12 +56580,12 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const int = (v, a, z, d) => { const n = Math.round(+String(v).replace(/\s/g, '').replace(',', '.')); return String(v).trim() === '' || !isFinite(n) ? d : Math.max(a, Math.min(z, n)); };
   ACTS.ax_libp = async b => {
     const v = AX.v, k = v.k, d = {}; if (!AX.wild()) return; if (v.size && k !== 'minerai') d.size = +v.size; if (v.color) d.color = +v.color; if (String(v.name || '').trim()) d.name = v.name.trim();
-    if (k === 'spawner') { Object.assign(d, {base: v.base, count: int(v.count, 1, 12, 4), radius: int(v.radius, 1, 30, 6), delay: int(v.delay, 3, 3600, 30), level: int(v.level, 1, 100000, 10), calm: !!v.calm}); const hp = int(v.hp, 1, 1e9), dm = int(v.dmg, 0, 1e6); if (hp) d.hp = hp; if (dm !== undefined) d.dmg = dm; if (v.types && v.types.length) d.variants = v.types; }
-    if (k === 'arbre' || k === 'rocher') d.type = v.type; if (k === 'arbre' && v.wood) d.wood = v.wood; if (k === 'minerai') d.ore = v.ore; if (k === 'coffre') d.every = v.every; if (k === 'portail') d.to = v.to;
+    if (k === 'spawner') { Object.assign(d, {base: v.base, count: int(v.count, 1, 30, 4), radius: int(v.radius, 1, 60, 6), delay: int(v.delay, 0, AX.TEMPS_MAX, 30), speed: +v.speed, level: int(v.level, 1, 100000, 10), calm: !!v.calm}); const hp = int(v.hp, 1, 1e9), dm = int(v.dmg, 0, 1e6); if (hp) d.hp = hp; if (dm !== undefined) d.dmg = dm; if (v.types && v.types.length) d.variants = v.types; }
+    if (k === 'arbre' || k === 'rocher') d.type = v.type; if (k === 'arbre' && v.wood) d.wood = v.wood; if (k === 'minerai') d.ore = v.ore; if (k === 'coffre') d.delay = int(v.delay, 0, AX.TEMPS_MAX, 86400); if (k === 'arbre' || k === 'rocher' || k === 'minerai') [['delay', 0, AX.TEMPS_MAX], ['give', 1, 1000], ['hits', 1, 100]].forEach(([q, a, z]) => { const n = int(v[q], a, z); if (n !== undefined) d[q] = n; }); if (k === 'portail') d.to = v.to;
     if (k === 'coffre' || k === 'spawner') { const g = int(v.gold, 0, 1e7, 0); if (g) d.gold = g; if (v.loot) { const [a, q] = v.loot.split(':'); d.item = {kind: a, key: q, qty: int(v.qty, 1, 20, 1), pct: k === 'coffre' ? 100 : int(v.pct, 1, 100, 20)}; } }
     b.disabled = true; if (await AX.put(k, d, KIN[k])) closePanel(); else b.disabled = false;
   };
-  const ed0 = ACTS.ax_edit; ACTS.ax_edit = b => { const t = AX.things().find(x => x.id === +b.dataset.k); if (!t || !KIN[t.kind]) return ed0(b); const d = t.data, v = {k: t.kind, types: AX.typesDe(d), id: t.id, px: t.x, pz: t.z, pr: t.rot}; Object.entries(d).forEach(([k, x]) => { if (x !== null && typeof x !== 'object') v[k] = k === 'calm' ? !!x : String(x); }); if (d.item) { v.loot = d.item.kind + ':' + d.item.key; v.qty = String(d.item.qty); v.pct = String(d.item.pct); } AX.open('ax_lib', v); };
+  const ed0 = ACTS.ax_edit; ACTS.ax_edit = b => { const t = AX.things().find(x => x.id === +b.dataset.k); if (!t || !KIN[t.kind]) return ed0(b); const d = t.data, v = {k: t.kind, types: AX.typesDe(d), id: t.id, px: t.x, pz: t.z, pr: t.rot}; Object.entries(d).forEach(([k, x]) => { if (x !== null && typeof x !== 'object') v[k] = k === 'calm' ? !!x : String(x); }); if (t.kind === 'coffre') v.delay = String(delaiCoffre(d)); if (d.item) { v.loot = d.item.kind + ':' + d.item.key; v.qty = String(d.item.qty); v.pct = String(d.item.pct); } AX.open('ax_lib', v); };
   AX.cmd('/construire', __t('🧰 Tout poser'), __t('Pose des apparitions de monstres (normaux, dorés, nocturnes, ombres, élites…), des arbres avec le bois de ton choix, des minerais, des coffres, des portails, des décors et des personnages.'), () => { if (AX.wild()) { bar.on = worldId; AX.open('ax_lib'); AX.poll(); } }, __t('Construire'));
 
   /* la barre de construction : reposer la même chose, enlever la plus proche */
@@ -56584,7 +56593,9 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const again = async () => { const l = AX.last; if (!l) { AX.open('ax_lib'); return; } AX.v = {}; await AX.put(l.kind, l.data, __t('Encore un')); };
   const nearest = () => { const a = AX.things().map(t => [t, Math.hypot(t.x - player.pos.x, t.z - player.pos.z)]).sort((p, q) => p[1] - q[1])[0]; return a && a[1] < 7 ? a[0] : null; };
   const onBar = k => { if (k === 'plus') { AX.open('ax_lib'); } else if (k === 'encore') again(); else if (k === 'moins') { const t = nearest(); if (t) ACTS.ax_del({dataset: {k: String(t.id)}}); else K.bad(__t('Rien à enlever près de toi')); } else if (k === 'copie') AX.open('ax_copy'); else if (k === 'ile') AX.open('ax_isles'); else if (k === 'fin') { bar.on = null; bar.hide = worldId; } };
-  HOOK.tick.push(dt => { bt -= dt; if (bt > 0) return; bt = 0.4; const on = IS_ADMIN && S && S.cheats && !voyage && !mgOpen && W && (bar.on === worldId || (W.ax && !W.ax.public && bar.hide !== worldId)); const b = (k, t, c) => { const [e, ...w] = t.split(' '), n = w.join(' ') || __t('Fermer la barre'); return `<button class="btn ${c || 'alt'}" data-b="${k}" aria-label="${n}" style="min-height:44px;min-width:44px;padding:4px 10px">${IS_TOUCH ? e : t}</button>`; }; const el = NX.bar('axbar', on ? b('plus', __t('🧰 Poser'), 'green') + (AX.last ? b('encore', __t('🔁 Encore')) : '') + b('moins', __t('🗑️ Enlever')) + b('copie', __t('📋 Copier')) + (W.ax ? b('ile', __t('🏝️ L’île'), 'violet') : '') + b('fin', '✖') : '', onBar); if (el) el.style.bottom = 'calc(218px + env(safe-area-inset-bottom))'; });
+  /* la barre se pose au-dessus de la vie du monstre (élite, mini-boss) et du bouton d'auto-clic, pour ne pas les cacher */
+  const dessus = () => ['bossBar', 'b105chip'].reduce((h, id) => { const el = document.getElementById(id), r = el && el.getBoundingClientRect(); return r && r.height && r.top > innerHeight * 0.4 ? Math.max(h, Math.round(innerHeight - r.top + 10)) : h; }, 218);
+  HOOK.tick.push(dt => { bt -= dt; if (bt > 0) return; bt = 0.4; const on = IS_ADMIN && S && S.cheats && !voyage && !mgOpen && W && (bar.on === worldId || (W.ax && !W.ax.public && bar.hide !== worldId)); const b = (k, t, c) => { const [e, ...w] = t.split(' '), n = w.join(' ') || __t('Fermer la barre'); return `<button class="btn ${c || 'alt'}" data-b="${k}" aria-label="${n}" style="min-height:44px;min-width:44px;padding:4px 10px">${IS_TOUCH ? e : t}</button>`; }; const el = NX.bar('axbar', on ? b('plus', __t('🧰 Poser'), 'green') + (AX.last ? b('encore', __t('🔁 Encore')) : '') + b('moins', __t('🗑️ Enlever')) + b('copie', __t('📋 Copier')) + (W.ax ? b('ile', __t('🏝️ L’île'), 'violet') : '') + b('fin', '✖') : '', onBar); if (el) el.style.bottom = `calc(${dessus()}px + env(safe-area-inset-bottom))`; });
 
   /* ================= les îles créées par les admins ================= */
   const IS = AX.isles = {l: [], sig: null, first: true}, KIND = {normal: [__t('🌊 Dans la mer'), {}], nuit: [__t('🌙 Il fait toujours sombre'), {dim: true}], lave: [__t('🌋 Dans la lave'), {lava: true}], espace: [__t('🚀 Dans l’espace'), {space: true}], eau: [__t('🐠 Sous l’eau'), {water: true}], ciel: [__t('☁️ Dans le ciel'), {sky2: true}]};
@@ -57256,8 +57267,8 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     else for (const e of enemies) { if (!alive(e) || !big(e)) continue; const d = e.pos.distanceTo(player.pos); if (d < bd && (e.aggro || d < 14)) { bd = d; best = e; } }
     if (!best) { if (shown) { el.style.display = 'none'; el.classList.remove('near193'); shown = false; } return; }
     el.style.display = ''; el.classList.add('near193'); shown = true;
-    const tag = best.def.boss ? '' : best.def.miniboss ? __t('Mini-boss · ') : __t('Élite · ');
-    $('#bossName').textContent = `${tag}${best.def.name} · ${__t('Nv')} ${best.level || '?'}`;
+    const tag = best.def.boss ? '' : best.def.miniboss ? __t('Mini-boss · ') : best.elite ? '' /* son nom le dit déjà */ : __t('Élite · ');
+    $('#bossName').textContent = tag + best.nmEl.textContent /* le même nom qu'au-dessus de sa tête : doré, paisible… */;
     $('#bossHp').style.width = (100 * Math.max(0, best.hp) / (best.maxHp || 1)) + '%';
     $('#bossTxt').textContent = `${fmt(Math.max(0, best.hp))} / ${fmt(best.maxHp || 0)}`;
   });
