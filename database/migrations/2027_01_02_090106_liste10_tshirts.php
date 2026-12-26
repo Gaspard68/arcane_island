@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('shirts', function (Blueprint $t) {
             $t->id();
             $t->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
-            $t->char('px', 256)->nullable(); // vide : dessin retiré
+            $t->string('px', 256)->nullable(); // vide : dessin retiré (pas « char » : MySQL s'arrête à 255)
             $t->unsignedInteger('version')->default(0);
             $t->timestamp('blocked_until')->nullable(); // retiré par un admin
             $t->timestamp('updated_at')->nullable()->index();

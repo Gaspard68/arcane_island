@@ -211,7 +211,7 @@ class Liste10Test extends TestCase
         GameEvents::town();
         GameEvents::town();
         $this->assertSame([['parc', '2027-01', 2]], DB::table('town_works')->get()->map(fn ($w) => [$w->kind, $w->month, (int) $w->votes])->all());
-        DB::table('town_votes')->insert(['user_id' => 1, 'month' => '2026-12', 'choice' => 'parc', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('town_votes')->insert(['user_id' => User::min('id'), 'month' => '2026-12', 'choice' => 'parc', 'created_at' => now(), 'updated_at' => now()]);
         GameEvents::town(); // un vieux vote pour une construction déjà faite ne bâtit rien
         $this->assertSame(1, DB::table('town_works')->count());
     }

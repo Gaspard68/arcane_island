@@ -28,8 +28,8 @@ class FindPlayer
             return $u;
         }
         abort_if(mb_strlen($q) < 2, 404, 'Aucun joueur avec le pseudo « '.$q.' ».');
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($q)).'%';
-        $all = User::whereRaw("LOWER(pseudo) LIKE ? ESCAPE '\\'", [$like])->orderBy('pseudo')->limit(30)->get();
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($q)).'%';
+        $all = User::whereRaw("LOWER(pseudo) LIKE ? ESCAPE '!'", [$like])->orderBy('pseudo')->limit(30)->get();
         $starts = $all->filter(fn (User $x) => str_starts_with(mb_strtolower($x->pseudo), mb_strtolower($q)))->values();
         if ($starts->count() === 1) {
             return $starts->first();
