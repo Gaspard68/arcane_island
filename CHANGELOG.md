@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.275.1](https://github.com/Gaspard68/arcane_island/compare/v2.275.0...v2.275.1) (2026-12-26)
+
+### Corrections
+
+* les portails retrouvent leur contour d’avant, à la couleur du monde où ils mènent, avec l’image de l’île à l’intérieur ([#31](https://github.com/Gaspard68/arcane_island/issues/31)) ([f7c9982](https://github.com/Gaspard68/arcane_island/commit/f7c9982455b6d0ee9a0dc0451899307b6c75a808))
+
 ## [2.275.0](https://github.com/Gaspard68/arcane_island/compare/v2.274.1...v2.275.0) (2026-12-26)
 
 ### Nouveautés
