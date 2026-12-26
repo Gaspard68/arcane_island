@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** Liste 10 : annuler un échange à deux, deux codes secrets, animations gardées en modèle et brouillons d'annonce. */
+/** Liste 10 : annuler un échange à deux, deuxième mot de passe des admins, animations gardées en modèle et brouillons d'annonce. */
 return new class extends Migration
 {
     public function up(): void
@@ -14,8 +14,7 @@ return new class extends Migration
             $t->boolean('b_undo')->default(false);
         });
         Schema::table('users', function (Blueprint $t) {
-            $t->string('code1')->nullable(); // deux codes secrets demandés après le mot de passe (comptes des admins)
-            $t->string('code2')->nullable();
+            $t->string('password2')->nullable(); // deuxième mot de passe, demandé après le premier (comptes des admins)
         });
         Schema::create('show_templates', function (Blueprint $t) {
             $t->id();
@@ -42,7 +41,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('announcement_drafts');
         Schema::dropIfExists('show_templates');
-        Schema::table('users', fn (Blueprint $t) => $t->dropColumn(['code1', 'code2']));
+        Schema::table('users', fn (Blueprint $t) => $t->dropColumn('password2'));
         Schema::table('mp_trades', fn (Blueprint $t) => $t->dropColumn(['a_undo', 'b_undo']));
     }
 };

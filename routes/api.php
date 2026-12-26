@@ -61,7 +61,7 @@ use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\RadioController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SaveCopyController;
-use App\Http\Controllers\SecretCodeController;
+use App\Http\Controllers\SecondPasswordController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SharedHomeController;
 use App\Http\Controllers\ShirtController;
@@ -321,9 +321,9 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::post('/admin/annonce/brouillons/{id}/valider', [AnnouncementDraftController::class, 'approve'])->whereNumber('id')->middleware('throttle:admin');
     Route::post('/admin/annonce/brouillons/{id}/renvoyer', [AnnouncementDraftController::class, 'refuse'])->whereNumber('id')->middleware('throttle:admin');
     Route::post('/admin/annonce/brouillons/{id}/effacer', [AnnouncementDraftController::class, 'destroy'])->whereNumber('id')->middleware('throttle:admin');
-    Route::get('/codes-secrets', [SecretCodeController::class, 'show'])->middleware('throttle:admin'); // liste 10 : deux codes secrets pour les admins
-    Route::post('/codes-secrets', [SecretCodeController::class, 'store'])->middleware('throttle:auth');
-    Route::post('/codes-secrets/enlever', [SecretCodeController::class, 'destroy'])->middleware('throttle:auth');
+    Route::get('/motdepasse2', [SecondPasswordController::class, 'show'])->middleware('throttle:admin'); // liste 10 : deuxième mot de passe des admins
+    Route::post('/motdepasse2', [SecondPasswordController::class, 'store'])->middleware('throttle:auth');
+    Route::post('/motdepasse2/enlever', [SecondPasswordController::class, 'destroy'])->middleware('throttle:auth');
     Route::post('/admin/annonce/stop', [AnnouncementController::class, 'stop'])->middleware('throttle:admin');
     Route::get('/admin/annonce/prevues', [AnnouncementController::class, 'planned'])->middleware('throttle:admin'); // liste 6 : annonces programmées
     Route::post('/admin/annonce/{id}/annuler', [AnnouncementController::class, 'cancel'])->whereNumber('id')->middleware('throttle:admin');

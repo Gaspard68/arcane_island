@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Liste 10, étape 12 : annuler un échange à deux, deux codes secrets, modèles d'animation et brouillons d'annonce. */
+/** Liste 10, étape 12 : annuler un échange à deux, deuxième mot de passe, modèles d'animation et brouillons d'annonce. */
 class Liste10ReglagesTest extends TestCase
 {
     use RefreshDatabase;
@@ -79,42 +79,46 @@ class Liste10ReglagesTest extends TestCase
         $this->assertSame(0, DB::table('admin_gifts')->count());
     }
 
-    public function test_deux_codes_l_un_apres_l_autre(): void
+    public function test_deuxieme_mot_de_passe(): void
     {
         $in = fn (array $more = [], string $p = 'Zoe') => $this->flushHeaders()->postJson('/api/login', $more + ['pseudo' => $p, 'password' => 'secret1']);
-        $this->as('Bob')->postJson('/api/codes-secrets', ['password' => 'secret1', 'code1' => '1234', 'code2' => '5678'])->assertStatus(403);
-        $this->as('Zoe')->postJson('/api/codes-secrets', ['password' => 'faux123', 'code1' => '1234', 'code2' => '5678'])->assertStatus(422);
-        $this->as('Zoe')->postJson('/api/codes-secrets', ['password' => 'secret1', 'code1' => '1234', 'code2' => '1234'])->assertStatus(422);
-        $this->as('Zoe')->getJson('/api/codes-secrets')->assertJson(['on' => false]);
-        $this->as('Zoe')->postJson('/api/codes-secrets', ['password' => 'secret1', 'code1' => '1234', 'code2' => '5678'])->assertJson(['on' => true]);
-        $this->assertArrayNotHasKey('code1', User::where('pseudo', 'Zoe')->first()->toArray());
-        $in(['password' => 'mauvais'])->assertStatus(422)->assertJsonMissingPath('codes');
-        $in()->assertStatus(403)->assertJsonPath('codes', 1)->assertJsonMissingPath('token');
-        $in(['code1' => '1234'])->assertStatus(403)->assertJsonPath('codes', 2)->assertJsonMissingPath('token');
-        $in(['code1' => '1234', 'code2' => '0000'])->assertStatus(403)->assertJsonPath('faux', true);
-        $in(['code2' => '5678'])->assertJsonPath('codes', 1);
-        $this->assertNotEmpty($in(['code1' => '1234', 'code2' => '5678'])->assertOk()->json('token'));
+        $set = fn (string $p, string $two, string $one = 'secret1') => $this->as($p)->postJson('/api/motdepasse2', ['password' => $one, 'password2' => $two]);
+        $set('Bob', 'dragon9')->assertStatus(403);
+        $set('Zoe', 'dragon9', 'faux123')->assertStatus(422);
+        $set('Zoe', 'secret1')->assertStatus(422); // le même que le premier
+        $set('Zoe', 'court')->assertStatus(422);
+        User::where('pseudo', 'Zoe')->update(['pseudo' => 'Zoelia']);
+        $set('Zoe', 'zoelia')->assertStatus(422); // son pseudo
+        User::where('pseudo', 'Zoelia')->update(['pseudo' => 'Zoe']);
+        $this->as('Zoe')->getJson('/api/motdepasse2')->assertJson(['on' => false]);
+        $set('Zoe', 'dragon9')->assertJson(['on' => true]);
+        $this->assertArrayNotHasKey('password2', User::where('pseudo', 'Zoe')->first()->toArray());
+        $in(['password' => 'mauvais'])->assertStatus(422)->assertJsonMissingPath('deux');
+        $in()->assertStatus(403)->assertJsonPath('deux', true)->assertJsonMissingPath('token');
+        $in(['password2' => 'secret1'])->assertStatus(403)->assertJsonPath('faux', true)->assertJsonMissingPath('token');
+        $this->assertNotEmpty($in(['password2' => 'dragon9'])->assertOk()->json('token'));
         $this->travel(2)->minutes();
         for ($i = 0; $i < 5; $i++) {
-            $in(['code1' => '9999'])->assertJsonPath('faux', true);
+            $in(['password2' => 'rate99'])->assertJsonPath('faux', true);
         }
-        $in(['code1' => '1234', 'code2' => '5678'])->assertStatus(429); // cinq codes faux : une pause
+        $in(['password2' => 'dragon9'])->assertStatus(429); // cinq essais faux : une pause
     }
 
-    public function test_enlever_les_codes(): void
+    public function test_enlever_le_deuxieme_mot_de_passe(): void
     {
-        $set = fn (string $p) => $this->as($p)->postJson('/api/codes-secrets', ['password' => 'secret1', 'code1' => '1234', 'code2' => '5678'])->assertOk();
+        $set = fn (string $p) => $this->as($p)->postJson('/api/motdepasse2', ['password' => 'secret1', 'password2' => 'dragon9'])->assertOk();
+        $off = fn (string $p, array $more = []) => $this->as($p)->postJson('/api/motdepasse2/enlever', $more + ['password' => 'secret1']);
         $set('Zoe');
-        $this->as('Zoe')->postJson('/api/codes-secrets/enlever', ['password' => 'secret1'])->assertJson(['on' => false]);
+        $off('Zoe')->assertJson(['on' => false]);
         $set('Zoe');
         $set('Lea');
-        $this->as('Zoe')->postJson('/api/codes-secrets/enlever', ['password' => 'secret1', 'pseudo' => 'Lea'])->assertStatus(403);
-        $this->as('Lea')->postJson('/api/codes-secrets/enlever', ['password' => 'secret1', 'pseudo' => 'Zoe'])->assertJson(['on' => true]);
-        $this->assertNull(User::where('pseudo', 'Zoe')->value('code1'));
-        $this->as('Lea')->postJson('/api/codes-secrets/enlever', ['password' => 'secret1', 'pseudo' => 'Gaspard'])->assertStatus(403);
-        $this->artisan('codes:enlever', ['pseudo' => 'Lea'])->assertSuccessful();
-        $this->artisan('codes:enlever', ['pseudo' => 'Personne'])->assertFailed();
-        $this->assertNull(User::where('pseudo', 'Lea')->value('code2'));
+        $off('Zoe', ['pseudo' => 'Lea'])->assertStatus(403);
+        $off('Lea', ['pseudo' => 'Zoe'])->assertJson(['on' => true]);
+        $this->assertNull(User::where('pseudo', 'Zoe')->value('password2'));
+        $off('Lea', ['pseudo' => 'Gaspard'])->assertStatus(403);
+        $this->artisan('motdepasse2:enlever', ['pseudo' => 'Lea'])->assertSuccessful();
+        $this->artisan('motdepasse2:enlever', ['pseudo' => 'Personne'])->assertFailed();
+        $this->assertNull(User::where('pseudo', 'Lea')->value('password2'));
     }
 
     public function test_modeles_d_animation(): void
