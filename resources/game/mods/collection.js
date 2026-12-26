@@ -79,13 +79,13 @@
   function buyPack() {
     if (S.gold < PACK_PRICE) { toast(`Il te faut ${fmt(PACK_PRICE)} $ pour un paquet de cartes`, '#ff9a8b'); sfx('error'); return; }
     S.gold -= PACK_PRICE; const got = []; for (let i = 0; i < 5; i++) got.push(drawCard());
-    const c = C(), fresh = got.filter((k, i) => !(c.cards[k] > 0) && got.indexOf(k) === i).length;
+    const c = C(), neuves = got.map((k, i) => !(c.cards[k] > 0) && got.indexOf(k) === i), fresh = neuves.filter(Boolean).length;
     c.lastPack = got; addCards(got); sfx('chest'); hud(); save();
     toast(`🃏 Paquet ouvert : ${fresh} nouvelle${fresh > 1 ? 's' : ''} carte${fresh > 1 ? 's' : ''} !`, '#c9bfff');
-    if (panelOpen === 'collection_album') renderPanel(); else openPanel('collection_album');
+    cartes231(got.map((k, i) => { const cd = cardOf(k); return {cd, r: RAR[cd.rar], neuf: neuves[i]}; })); /* liste 9 : on ouvre le paquet et on retourne les cartes */
   }
   function cardHtml(cd, n, small) {
-    const r = RAR[cd.rar], own = n > 0, img = own ? (typeof BESTI !== 'undefined' && BESTI.img && BESTI.img[cd.k] ? `<img src="${BESTI.img[cd.k]}" style="width:64px;height:64px">` : `<img data-collk="${cd.k}" style="width:64px;height:64px;display:none"><span data-collico="${cd.k}" style="font-size:38px;line-height:64px">${cd.ico}</span>`) : `<span style="font-size:38px;line-height:64px;filter:grayscale(1);opacity:.35">❔</span>`;
+    const r = RAR[cd.rar], own = n > 0, img = own ? (typeof BESTI !== 'undefined' && BESTI.img && BESTI.img[cd.k] ? `<img src="${BESTI.img[cd.k]}" style="width:64px;height:64px">` : `<img data-collk="${cd.k}" style="width:64px;height:64px;display:none"><span data-collico="${cd.k}" style="font-size:38px;line-height:64px">${cd.ico}</span>`) : boss231(cd.k, false).replace('width:84px;height:84px', 'width:64px;height:64px');
     return `<div style="width:${small ? 86 : 98}px;border:3px solid ${r.col};border-radius:10px;padding:4px;text-align:center;background:${own ? '#fff' : '#e9e7f2'};display:flex;flex-direction:column;align-items:center;gap:2px">${img}<b style="font-size:12px;line-height:1.1">${own ? esc(cd.name) : '???'}</b><small style="color:${r.col};font-size:12px">${r.name}</small>${own ? `<small style="font-size:12px">× ${n}</small>` : ''}${!small && n > 1 ? `<button class="btn alt" style="padding:2px 6px;font-size:12px" data-act="collection_sell" data-k="${cd.k}">Vendre 1 double</button>` : ''}</div>`;
   }
   function albumThumbs() {
@@ -230,7 +230,7 @@
       WINGS.forEach(w => {
         const it = w.items(), n = it.filter(x => c.mus[w.id + ':' + x.k]).length; tot += it.length; done += n;
         h += `<div class="item"><b>${w.name} · ${n} / ${it.length}${c.musRw[w.id] ? ' ✓' : ''}</b>${bar(n / it.length * 100, c.musRw[w.id] ? '#ffc933' : '#7ee081')}<div class="row" style="gap:6px;flex-wrap:wrap">`;
-        it.forEach(x => { const d = c.mus[w.id + ':' + x.k]; h += `<div style="width:128px;border:2px solid ${d ? '#e0a800' : 'var(--ink)'};border-radius:10px;padding:5px;background:${d ? '#fff1c4' : '#fff'};display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center"><span style="font-size:26px">${d ? x.ico : '🔲'}</span><b style="font-size:12px">${esc(x.name)}</b>${d ? '<small>✓ Exposé</small>' : x.has ? `<button class="btn green" style="padding:2px 8px;font-size:12px" data-act="collection_don" data-w="${w.id}" data-k="${x.k}">Donner</button>` : `<small style="font-size:12px">${esc(x.need)}</small>`}</div>`; });
+        it.forEach(x => { const d = c.mus[w.id + ':' + x.k]; h += `<div style="width:128px;border:2px solid ${d ? '#e0a800' : 'var(--ink)'};border-radius:10px;padding:5px;background:${d ? '#fff1c4' : '#fff'};display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center">${w.id === 'tresors' ? `<span style="font-size:38px;line-height:62px${d ? '' : ';filter:brightness(0);opacity:.24'}">${x.ico}</span>` : img231({poissons: 'poisson', minerais: 'minerai', oeufs: 'oeuf'}[w.id], {k: x.k, col: w.id === 'minerais' ? ORES[x.k].color : 0}, d)}<b style="font-size:12px">${esc(x.name)}</b>${d ? '<small>✓ Exposé</small>' : x.has ? `<button class="btn green" style="padding:2px 8px;font-size:12px" data-act="collection_don" data-w="${w.id}" data-k="${x.k}">Donner</button>` : `<small style="font-size:12px">${esc(x.need)}</small>`}</div>`; });
         h += `</div><small>Récompense : ${fmt(MUS_RW)} $ · titre « ${esc(w.title)} »</small></div>`;
       });
       h = `<div class="item"><b>Collection du musée : ${done} / ${tot}</b>${bar(done / tot * 100, '#7b6cff')}</div>` + h + titlesHtml();

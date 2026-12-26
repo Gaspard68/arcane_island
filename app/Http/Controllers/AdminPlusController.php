@@ -243,12 +243,21 @@ class AdminPlusController extends Controller
         if (! $snap) {
             return response()->json(['message' => 'Sauvegarde introuvable'], 404);
         }
+        $t = $this->putBack($me, $u, (string) $snap->data);
+        AdminLog::add($me, 'sauvegarde_avant', $u->pseudo, ['du' => (string) $snap->created_at, 'niveau' => (int) $snap->level]);
+
+        return response()->json(['ok' => true, 'restore' => $t]);
+    }
+
+    /** Remet une partie d'avant (une sauvegarde gardée, ou la copie d'un joueur) à la place de celle d'aujourd'hui. */
+    public function putBack(User $me, User $u, string $data): int
+    {
         $cur = $u->gameSave()->first();
         if ($cur) {
             Snapshots::store($u, (string) $cur->data, (int) $cur->saved_at, 'avant retour'); // on peut revenir en arrière
         }
         $t = (int) floor(microtime(true) * 1000);
-        $save = json_decode((string) $snap->data);
+        $save = json_decode($data);
         if (! is_object($save)) {
             $save = new \stdClass;
         }
@@ -256,9 +265,8 @@ class AdminPlusController extends Controller
         $save->_restore = $t;
         $u->gameSave()->updateOrCreate([], ['data' => json_encode($save, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION), 'saved_at' => $t]);
         $this->remote($me, $u, ['k' => 'restore', 'id' => $t]);
-        AdminLog::add($me, 'sauvegarde_avant', $u->pseudo, ['du' => (string) $snap->created_at, 'niveau' => (int) $snap->level]);
 
-        return response()->json(['ok' => true, 'restore' => $t]);
+        return $t;
     }
 
     /* ------------------------------------------------------------ suspects et objets */
@@ -502,7 +510,7 @@ class AdminPlusController extends Controller
     /** Au démarrage, quand la connexion enregistrée ne marche plus : ce compte a-t-il été supprimé ? */
     public function deletedCheck(string $pseudo): JsonResponse
     {
-        $msg = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->exists() ? null : self::deletedMessage($pseudo);
+        $msg = User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($pseudo)])->whereNull('trashed_at')->exists() ? null : self::deletedMessage($pseudo);
 
         return response()->json(['deleted' => (bool) $msg, 'message' => $msg]);
     }

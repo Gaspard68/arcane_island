@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\AccountClosing;
+use App\Support\AccountTrash;
 use App\Support\AdminLog;
 use App\Support\FindPlayer;
 use App\Support\Perms;
@@ -70,6 +70,7 @@ class AdminController extends Controller
                 'mod' => (bool) $u->is_mod,
                 'king' => (bool) $u->is_king,
                 'root' => $u->isRoot(),
+                'trashed' => (bool) $u->trashed_at, // liste 9 : compte supprimé, encore dans la corbeille
                 'banned' => $u->isBanned(),
                 'banned_until' => $u->isBanned() ? ($u->banned_until->year >= 9000 ? 'definitif' : $u->banned_until->toIso8601String()) : null,
                 'level' => (int) ($s['level'] ?? 0),
@@ -118,6 +119,7 @@ class AdminController extends Controller
             'last_seen' => self::lastSeen($u->tokens()->where('name', 'not like', 'admin:%')->max('last_used_at'), $u),
             'devices' => $u->tokens()->count(),
             'admin' => $u->isAdmin(),
+            'trashed' => $u->trashed_at ? ['at' => $u->trashed_at->toIso8601String(), 'by' => $u->trashed_by, 'reason' => $u->trashed_by ? $u->delete_reason : null, 'ends' => AccountTrash::ends($u)->toIso8601String()] : null, // liste 9
             'admin_config' => $u->isAdmin() && ! $u->is_admin,
             'banned' => $u->isBanned(),
             'banned_until' => $u->isBanned() ? ($u->banned_until->year >= 9000 ? 'definitif' : $u->banned_until->toIso8601String()) : null,
@@ -508,7 +510,7 @@ class AdminController extends Controller
         ];
     }
 
-    /** /clear_compte : supprimer définitivement le compte d'un tricheur, sans son mot de passe — seulement Gaspard. Le pseudo redevient libre. */
+    /** /clear_compte : supprimer le compte d'un tricheur, sans son mot de passe — Gaspard et les rois. Il attend 7 jours dans la corbeille, puis le pseudo redevient libre. */
     public function destroyAccount(Request $request, string $pseudo): JsonResponse
     {
         $me = $this->mustBeAdmin($request);
@@ -522,12 +524,15 @@ class AdminController extends Controller
         if ($u->isRoot() || ($u->isOwner() && ! $me->isRoot())) { // 2.75 : un roi ne supprime pas un autre roi (seul Gaspard le peut)
             return response()->json(['message' => 'On ne peut pas supprimer le compte de '.$u->pseudo.'.'], 403);
         }
+        if ($u->trashed_at) {
+            return response()->json(['message' => 'Ce compte est déjà dans la corbeille.'], 422);
+        }
         $name = $u->pseudo;
         AdminPlusController::rememberDeleted($u, $me); // 2.216 : « Compte supprimé » (et la raison) s'il essaie de se reconnecter
         $this->disconnect($u, (string) AdminPlusController::deletedMessage($name));
-        AccountClosing::close($u); // partie, amis, objets en vente, etc. sont effacés avec lui (sa guilde et son village restent aux autres)
+        AccountTrash::put($u, $me); // dans 7 jours : partie, amis, objets en vente, etc. sont effacés avec lui (sa guilde et son village restent aux autres)
 
-        return response()->json(['ok' => true, 'pseudo' => $name]);
+        return response()->json(['ok' => true, 'pseudo' => $name, 'days' => AccountTrash::DAYS]);
     }
 
     /** 2.41 : tableau des joueurs invités (sans compte), du plus récent au plus ancien */
@@ -605,6 +610,9 @@ class AdminController extends Controller
         }
         if ($u->isRoot() || ($u->isOwner() && ! $me->isRoot())) {
             return response()->json(['message' => 'On ne peut pas se connecter au compte de '.$u->pseudo.'.'], 403);
+        }
+        if ($u->trashed_at) {
+            return response()->json(['message' => 'Ce compte est supprimé : remets-le d’abord depuis sa fiche.'], 422);
         }
         $online = DB::table('mp_presence')->where('user_id', $u->id)->where('seen_at', '>', (int) floor(microtime(true) * 1000) - 30_000)->exists();
         $view = $request->boolean('view'); // 2.255 : « regarder seulement » : le roi ne peut rien changer sur ce compte

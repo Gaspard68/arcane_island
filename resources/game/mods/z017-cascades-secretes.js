@@ -32,6 +32,61 @@
   const X = () => { if (!S.b017 || typeof S.b017 !== 'object') S.b017 = {d: {}, n: 0, seen: {}}; if (!S.b017.d) S.b017.d = {}; if (!S.b017.seen) S.b017.seen = {}; return S.b017; };
   const got = id => X().d[id] === today();
 
+  /* un gros rocher : une boule bosselée, plus claire en haut, avec de la mousse sur le dessus */
+  function rochers(L, liste, r) {
+    const P = [], N = [], C = [], I = [], c = new THREE.Color(), base = new THREE.Color(L.rock), herbe = new THREE.Color(L.grass), v = V3(0, 0, 0), n = V3(0, 0, 0);
+    for (const [x, y, z, sx, sy, sz] of liste) {
+      const g = new THREE.SphereGeometry(1, 14, 10), p = g.attributes.position, a = r() * 9, b = r() * 9, ton = 0.82 + r() * 0.3, o = P.length / 3;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i); const k = 1 + 0.13 * Math.sin(v.x * 3.3 + a) * Math.cos(v.z * 3.1 + b) + 0.09 * Math.sin(v.y * 5.2 + a + v.x * 2) + 0.04 * Math.sin(v.z * 9 + b + v.y * 6);
+        p.setXYZ(i, Math.sign(v.x) * Math.pow(Math.abs(v.x), 0.8) * k * sx, Math.sign(v.y) * Math.pow(Math.abs(v.y), 0.8) * k * sy, Math.sign(v.z) * Math.pow(Math.abs(v.z), 0.8) * k * sz);
+      }
+      g.computeVertexNormals(); const q = g.attributes.normal;
+      for (let i = 0; i < p.count; i++) {
+        n.fromBufferAttribute(q, i); const h = (p.getY(i) / sy + 1) / 2, py = p.getY(i) + y;
+        c.copy(base).multiplyScalar(ton * (0.62 + 0.5 * h) * (0.94 + 0.1 * Math.sin(py * 4 + a))); if (n.y > 0.55 && py > 1.2) c.lerp(herbe, Math.min(1, (n.y - 0.55) * 3.2));
+        P.push(p.getX(i) + x, py, p.getZ(i) + z); N.push(n.x, n.y, n.z); C.push(c.r, c.g, c.b);
+      }
+      for (let i = 0; i < g.index.count; i++) I.push(g.index.getX(i) + o); g.dispose();
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+  }
+  /* image d'eau qui se répète : des filets clairs, épais et fins */
+  let eauTex = null;
+  const eau = () => { if (eauTex) return eauTex; const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'), r = rng(417); x.fillStyle = '#000'; x.fillRect(0, 0, 128, 256); /* blanc sur noir : sert de transparence, sans bord gris */ for (let i = 0; i < 90; i++) { const u = r() * 128, y = r() * 256, h = 50 + r() * 130, w = 1 + r() * 5; for (const d of [0, -256]) { const q = x.createLinearGradient(0, y + d, 0, y + d + h); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, `rgba(255,255,255,${0.25 + r() * 0.5})`); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(u, y + d, w, h); } } eauTex = new THREE.CanvasTexture(c); eauTex.wrapS = eauTex.wrapT = THREE.RepeatWrapping; return eauTex; };
+  /* nappe d'eau courbe : elle passe par-dessus le bord, puis tombe en s'élargissant */
+  function nappe(w0, w1, H, z, av) {
+    const n = 16, P = [], U = [], I = [], cols = 6;
+    for (let j = 0; j <= n; j++) { const u = j / n, y = u < 0.2 ? H - (u / 0.2) ** 2 * 0.5 : (H - 0.5) * (1 - (u - 0.2) / 0.8), zz = z + (u < 0.2 ? -1.6 * (1 - u / 0.2) : av * Math.sin((u - 0.2) / 0.8 * Math.PI / 2)), w = w0 + (w1 - w0) * u; for (let i = 0; i <= cols; i++) { const k = i / cols * 2 - 1; P.push(k * w / 2, y, zz - k * k * 0.35); U.push(i / cols, 1 - u); } }
+    for (let j = 0; j < n; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + cols + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+  }
+  function chute(g, L, H, r) {
+    const mur = [], toitL = [], j = k => (r() - 0.5) * k;
+    for (const s of [-1, 1]) { for (let z = -2.6; z <= 2.4; z += 1.7) for (let y = 0.9; y < H - 0.6; y += 2.1) mur.push([s * (3.6 + j(0.3)), y + j(0.3), z + j(0.3), 1.45 + r() * 0.3, 1.5, 1.35]); mur.push([s * 5.3, 0.6, 2.2 + j(1), 1.1, 0.9, 1], [s * 4.6, 0.5, 4.2 + j(1), 0.9, 0.7, 0.8], [s * 5, 1.4, -2, 1.4, 1.8, 1.6], [s * 3.9, 0.3, 6 + j(1), 0.7, 0.5, 0.7]); }
+    for (let x = -3; x <= 3; x += 1.9) for (let y = 0.9; y < H; y += 2.1) mur.push([x + j(0.3), y, -3.7 + j(0.3), 1.35, 1.5, 1.05]);
+    for (let x = -2.4; x <= 2.4; x += 1.6) for (let z = -2.4; z <= 1.6; z += 1.8) toitL.push([x + j(0.3), H - 1.4 + j(0.4), z, 1.35, 1.35 + r() * 0.35, 1.3]);
+    toitL.push([-2.9, H - 0.6, 1.9, 1.2, 1.3, 1.2], [2.9, H - 0.6, 1.9, 1.2, 1.3, 1.2], [0, H - 1.7, 1.6, 2.2, 1, 1]);
+    const mM = new THREE.MeshLambertMaterial({vertexColors: true}), toit = new THREE.MeshLambertMaterial({vertexColors: true, transparent: true, opacity: 1});
+    const m1 = add(new THREE.Mesh(rochers(L, mur, r), mM), 0, 0, 0, g), m2 = add(new THREE.Mesh(rochers(L, toitL, r), toit), 0, 0, 0, g); m1.castShadow = m2.castShadow = true; m1.receiveShadow = m2.receiveShadow = true;
+    /* l'eau : un fond coloré et deux couches de filets qui ne tombent pas à la même vitesse */
+    const c0 = new THREE.Color(L.water[0]), c1 = new THREE.Color(L.water[1]), F = {transparent: true, side: THREE.DoubleSide, depthWrite: false};
+    add(new THREE.Mesh(nappe(2.6, 3.5, H + 0.25, 3, 0.7), new THREE.MeshLambertMaterial(Object.assign({color: c0, emissive: c1, emissiveIntensity: 0.25, opacity: 0.72}, F))), 0, 0, 0, g);
+    const T = [[1.4, 0.75, 1], [2.3, 1.15, 0.8]].map(([rep, v, o], i) => { const t = eau().clone(); t.needsUpdate = true; t.repeat.set(rep, 0.9 + i * 0.4); add(new THREE.Mesh(nappe(2.5, 3.4, H + 0.27, 3.05 + i * 0.07, 0.72), new THREE.MeshBasicMaterial(Object.assign({alphaMap: t, opacity: o, color: c0.clone().lerp(new THREE.Color(0xffffff), 0.75)}, F))), 0, 0, 0, g); return {t, v}; });
+    /* le bassin : bord irrégulier, anneaux d'écume qui s'élargissent */
+    const bs = new THREE.CircleGeometry(3.5, 32), bp = bs.attributes.position; for (let i = 1; i < bp.count; i++) { const a = Math.atan2(bp.getY(i), bp.getX(i)), k = 1 + 0.09 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5); bp.setXY(i, bp.getX(i) * k * 1.1, bp.getY(i) * k); } bs.rotateX(-Math.PI / 2);
+    const bord = add(new THREE.Mesh(bs, new THREE.MeshBasicMaterial({color: c1.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: 0.55})), 0, 0.045, 5.1, g); bord.scale.setScalar(1.07);
+    wxEau(add(new THREE.Mesh(bs, new THREE.MeshLambertMaterial({color: L.water[1], emissive: L.water[1], emissiveIntensity: 0.18})), 0, 0.06, 5.1, g));
+    const ec = [0, 1, 2].map(() => add(new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false})), 0, 0.08, 4.1, g));
+    const bul = []; for (let i = 0; i < 9; i++) { const s = 0.28 + r() * 0.3, x = -1.6 + i * 0.4, m = add(new THREE.Mesh(new THREE.SphereGeometry(s, 9, 7), new THREE.MeshLambertMaterial({color: 0xffffff, emissive: 0x9fb8c8, emissiveIntensity: 0.4, transparent: true, opacity: 0.85})), x, 0.1, 3.75 + r() * 0.5, g); bul.push({m, p: r() * 6}); }
+    const br = []; for (let i = 0; i < (IS_TOUCH ? 3 : 6); i++) { const m = add(glowSprite(0xffffff, 3), 0, 0.8, 4, g); m.material.blending = THREE.NormalBlending; m.material.depthWrite = false; br.push({m, p: i / (IS_TOUCH ? 3 : 6), x: j(3)}); }
+    return {toit, tick: t => {
+      T.forEach(q => { q.t.offset.y = (t * q.v) % 1; }); bul.forEach(b => { b.m.position.y = 0.08 + Math.abs(Math.sin(t * 5 + b.p)) * 0.28; b.m.scale.setScalar(0.8 + Math.sin(t * 7 + b.p) * 0.25); });
+      ec.forEach((m, i) => { const u = (t * 0.45 + i / 3) % 1; m.scale.set(1 + u * 2.3, 1, 0.6 + u * 1.7); m.material.opacity = 0.6 * (1 - u); });
+      br.forEach(b => { const u = (t * 0.22 + b.p) % 1; b.m.position.set(b.x * (0.6 + u), 0.4 + u * 2.4, 3.9 + u * 1.3); b.m.scale.setScalar(1.6 + u * 3.4); b.m.material.opacity = 0.32 * Math.sin(u * Math.PI); });
+    }};
+  }
+
   const CS = {c: null};
   HOOK.travel.push(() => { CS.c = null; });
 
@@ -42,20 +97,8 @@
     const y0 = p.y0 != null ? p.y0 : hAt(p.x, p.z), g = new THREE.Group(); g.position.set(p.x, y0, p.z);
     /* la grotte regarde vers le centre de l'île (+z local = vers le centre) */
     g.rotation.y = Math.atan2(-p.x, -p.z); worldGroup.add(g);
-    const rock = L.rock, H = 8;
-    add(B(10, H, 2, rock), 0, H / 2, -3.5, g);
-    add(B(3.6, H, 6, rock), -3.3, H / 2, 0, g);
-    add(B(3.6, H, 6, rock), 3.3, H / 2, 0, g);
-    const roofM = new THREE.MeshLambertMaterial({color: rock, transparent: true, opacity: 1});
-    const roof = add(new THREE.Mesh(new THREE.BoxGeometry(10, H - 4.4, 6.4), roofM), 0, 4.4 + (H - 4.4) / 2, -0.2, g);
-    add(B(10.4, 0.5, 6.4, L.grass), 0, H + 0.25, -0.2, g);
-    /* la cascade (devant l'entrée) et le bassin */
-    const fallM = new THREE.MeshBasicMaterial({color: L.water[0], transparent: true, opacity: 0.85, side: THREE.DoubleSide});
-    add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, H + 0.2), fallM), 0, H / 2, 3.05, g);
-    const streaks = [];
-    for (let k = 0; k < 10; k++) streaks.push(add(B(0.12, 1.2, 0.05, 0xffffff), -1.4 + k * 0.31, (k * 1.7) % H, 3.12, g));
-    wxEau(add(new THREE.Mesh(new THREE.CircleGeometry(3.4, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: L.water[1]})), 0, 0.05, 5, g));
-    const mist = add(glowSprite(0xffffff, 4), 0, 0.8, 3.6, g);
+    /* liste 9 : de vrais rochers arrondis, de l'eau qui coule, de l'écume et de la brume (même place et mêmes chocs qu'avant) */
+    const H = 8, C = chute(g, L, H, rng(strHash('cascade:' + id) % 2147483000 + 3)), roofM = C.toit;
     /* le trésor au fond de la grotte */
     const ch = new THREE.Group(); ch.position.set(0, 0, -1.6); g.add(ch);
     add(B(1.4, 0.9, 1, 0x8b5a2b), 0, 0.45, 0, ch);
@@ -73,9 +116,8 @@
     CS.c = {id, inC, chW, fall, lid, y0};
     const inside = () => Math.hypot(player.pos.x - inC.x, player.pos.z - inC.z) < 2.8;
     animated.push(t => {
-      streaks.forEach((s, k) => { s.position.y = H - ((t * 7 + k * 1.7) % H); });
-      mist.scale.setScalar(3.6 + Math.sin(t * 4) * 0.4); cr1.rotation.y = t; cr2.rotation.y = -t * 1.3; lit.intensity = 0.7 + Math.sin(t * 2) * 0.15;
-      const want = inside() ? 0.25 : 1; roofM.opacity += (want - roofM.opacity) * 0.1;
+      C.tick(t); cr1.rotation.y = t; cr2.rotation.y = -t * 1.3; lit.intensity = 0.7 + Math.sin(t * 2) * 0.15;
+      const want = inside() ? 0.18 : 1; roofM.opacity += (want - roofM.opacity) * 0.1; roofM.depthWrite = roofM.opacity > 0.9;
     });
     interactables.push({pos: V3(chW.x, 0, chW.z), r: 1.9, secret: true, done: () => got(id), get label() { return got(id) ? 'Coffre vide (reviens demain)' : 'Ouvrir le trésor caché (E)'; }, action: () => openChest()});
   });

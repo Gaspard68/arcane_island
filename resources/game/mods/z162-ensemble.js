@@ -32,7 +32,7 @@
 
   /* ---------- records en ligne ---------- */
   NX.load = async g => { if (!K.online()) return; let r; try { r = await api('GET', '/scores/' + g); } catch (e) { return; } if (r.ok) { NX.boards[g] = r.data; if (panelOpen) renderPanel(); } };
-  NX.score = async (g, v) => { const d = K.data('records', {}), low = ['sac', 'bouee', 'ninja'].includes(g); v = Math.max(1, Math.round(v)); if (g !== 'ninja' && (!d[g] || (low ? v < d[g] : v > d[g]))) { d[g] = v; K.save(); } if (!K.online()) return; let r; try { r = await api('POST', '/scores/' + g, {score: v}); } catch (e) { return; } if (r.ok) { NX.boards[g] = r.data; if (r.data.best && r.data.rank) toast(`🏆 Ton record ! Tu es ${r.data.rank === 1 ? 'premier' : r.data.rank + 'e'} du classement`, '#ffc933'); if (panelOpen) renderPanel(); } };
+  NX.score = async (g, v) => { const d = K.data('records', {}), low = ['sac', 'bouee', 'ninja', 'mines', 'jetski'].includes(g); v = Math.max(1, Math.round(v)); if (g !== 'ninja' && (!d[g] || (low ? v < d[g] : v > d[g]))) { d[g] = v; K.save(); } if (!K.online()) return; let r; try { r = await api('POST', '/scores/' + g, {score: v}); } catch (e) { return; } if (r.ok) { NX.boards[g] = r.data; if (r.data.best && r.data.rank) toast(`🏆 Ton record ! Tu es ${r.data.rank === 1 ? 'premier' : r.data.rank + 'e'} du classement`, '#ffc933'); if (panelOpen) renderPanel(); } };
   NX.mine = g => K.data('records', {})[g] || 0;
   NX.board = (g, show) => { const b = NX.boards[g]; if (b && !Array.isArray(b.top)) b.top = []; /* réponse incomplète du serveur : classement vide plutôt qu’une fenêtre cassée */ if (!K.online()) return NX.mine(g) ? item('🏆 Ton record', show(NX.mine(g))) : ''; if (!b) { NX.boards[g] = {top: []}; NX.load(g); return item('🏆 Classement', 'Chargement…'); } return item(b.weekly ? '🏆 Classement de la semaine' : '🏆 Classement', (b.top.length ? b.top.map((t, i) => `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${t.mine ? `<b>${esc(t.pseudo)}</b>` : esc(t.pseudo)} · ${show(t.score)}`).join('<br>') : 'Personne encore : sois le premier !') + (b.mine && b.rank > 10 ? `<br>Toi : ${b.rank}e · ${show(b.mine)}` : '')); };
   /* une récompense, au plus max fois par jour */
@@ -51,7 +51,7 @@
   NX.race = c => {
     const r = Object.assign({phase: null, at: 0, res: new Map()}, c); NX.races[c.id] = r;
     r.solo = () => !NX.humans();
-    r.launch = () => { if (worldId !== c.id) return; const at = srvNow() + (r.solo() ? 3500 : 6000), seed = Math.floor(Math.random() * 1e6); r.begin(at, seed); if (!r.solo()) NX.tx('go', {w: c.id, at, sd: seed}); };
+    r.launch = () => { if (worldId !== c.id) return; const at = srvNow() + (r.solo() ? 3500 : 6000), sd0 = Math.floor(Math.random() * 1e6), seed = r.graine ? r.graine(sd0) : sd0; r.begin(at, seed); if (!r.solo()) NX.tx('go', {w: c.id, at, sd: seed}); };
     r.begin = (at, seed) => { closePanel(); r.phase = 'pret'; r.at = at; r.seed = seed; r.beep = 9; r.res.clear(); if (player.riding) setRiding(false); if (player.soar) soarSet(false); c.ready(r, r.solo()); };
     r.end = v => { if (r.phase !== 'on') return; r.phase = 'fini'; r.mine = v; NX.tx('res', {w: c.id, v}); };
     r.time = () => (srvNow() - r.at) / 1000;

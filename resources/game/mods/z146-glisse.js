@@ -151,7 +151,7 @@
   /* ================= Louer sa monture ================= */
   const LO = {list: [], loaded: false, prev: null, was: false}, LU = 'k2loc';
   const mineRent = () => LO.list.find(r => r.renting && r.ends_at > srvNow());
-  const setList = d => { LO.list = d.rentals; LO.loaded = true; K.refresh('k2_louer'); };
+  const setList = d => { LO.list = d.rentals || []; LO.loaded = true; K.refresh('k2_louer'); };
   const loadR = async () => { if (!K.online()) return; let r; try { r = await api('GET', '/rentals'); } catch (e) { return; } if (r.ok) setList(r.data); };
   const origFind = findMount, origBox = mountBoxIndex, origRide = setRiding;
   findMount = uid => { if (uid !== LU) return origFind(uid); const r = mineRent(); return r ? Object.assign({}, r.mount, {uid: LU}) : null; };

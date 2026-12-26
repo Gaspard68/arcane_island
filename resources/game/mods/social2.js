@@ -425,7 +425,7 @@
       if (!GL.pending) return item('Pas de photo', 'Ouvre le mode photo (touche Y), puis appuie sur « 🖼️ Partager dans la galerie ».');
       return `<div class="item"><img src="${esc(GL.pending)}" alt="" style="width:100%;max-width:480px;border-radius:10px;display:block;margin:0 auto 6px"><small>Tu peux partager 3 photos : si tu en as déjà 3, la plus vieille est remplacée.</small>`
         + row(`<input id="social2Cap" maxlength="60" placeholder="Un petit titre (pas obligatoire)" style="flex:1;min-width:140px;height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;padding:0 8px">`)
-        + row(btn('social2_gshare', GL.busy ? '⏳ Envoi…' : '🖼️ Partager', '', 'green') + btn('social2_gcancel', '🗑️ Oublier cette photo', '', 'alt')) + '</div>';
+        + row(btn('social2_gdeco', '🎨 Décorer', '', 'alt') + btn('social2_gshare', GL.busy ? '⏳ Envoi…' : '🖼️ Partager', '', 'green') + btn('social2_gcancel', '🗑️ Oublier cette photo', '', 'alt')) + '</div>';
     }
   };
   PANELS.social2_galerie = {
@@ -449,6 +449,7 @@
     }
   };
   ACTS.social2_gshare = () => glShare();
+  ACTS.social2_gdeco = () => { if (GL.pending && !GL.busy) window.decore244(GL.pending, u => { GL.pending = u; openPanel('social2_share'); }); }; /* liste 9 : cadres et autocollants */
   ACTS.social2_gcancel = () => { GL.pending = null; closePanel(); };
   ACTS.social2_gtri = b => { GL.tri = b.dataset.k; GL.page = 1; GL.data = null; renderPanel(); glLoad(); };
   ACTS.social2_gpage = b => { GL.page = Math.max(1, +b.dataset.k || 1); glLoad(); };

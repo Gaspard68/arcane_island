@@ -98,7 +98,7 @@
       unis.forEach(u => {
         const row = L.filter(p => p.u === u), n = row.filter(p => c.herb[p.k] > 0).length;
         h += `<div class="item"><b>${esc(UNIVERSES[u] ? UNIVERSES[u].name : u)} · ${n} / ${row.length}${c.herbRw[u] ? ' ✓' : ''}</b><div class="row" style="gap:6px;flex-wrap:wrap">`;
-        row.forEach(p => { const k = c.herb[p.k] || 0; h += `<div style="width:118px;border:2px solid ${k ? '#3f8a3a' : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#e8ffe4' : '#fff'};text-align:center"><span style="font-size:22px">${k ? '🌸' : '❔'}</span><br><b style="font-size:12px">${k ? esc(p.name) : '???'}</b>${k ? `<br><small>× ${k}</small>` : ''}</div>`; });
+        row.forEach(p => { const k = c.herb[p.k] || 0; h += `<div style="width:118px;border:2px solid ${k ? '#3f8a3a' : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#e8ffe4' : '#fff'};text-align:center">${img231('plante', p, k)}<b style="font-size:12px">${k ? esc(p.name) : '???'}</b>${k ? `<br><small>× ${k}</small>` : ''}</div>`; });
         h += '</div></div>';
       });
       return h;
@@ -175,7 +175,7 @@
       h += c.filet ? '<div class="item"><b>🥅 Tu as un filet à papillons</b></div>' : `<div class="item"><b>🥅 Filet à papillons</b><small>Indispensable pour attraper les insectes.</small><button class="btn green" data-act="c2_filet">Acheter (${fmt(NET_PRICE)} $)</button></div>`;
       ['jour', 'nuit'].forEach(when => {
         h += `<div class="item"><b>${when === 'jour' ? '☀️ Insectes du jour' : '🌙 Insectes de la nuit'}</b><div class="row" style="gap:6px;flex-wrap:wrap">`;
-        INSECTS.filter(x => x.when === when).forEach(x => { const k = c.ins[x.k] || 0; h += `<div style="width:110px;border:2px solid ${k ? '#d86cb0' : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#ffeefa' : '#fff'};text-align:center"><span style="font-size:22px">${k ? x.ico : '❔'}</span><br><b style="font-size:12px">${k ? esc(x.name) : '???'}</b><br><small>${k ? '× ' + k : x.w <= 2 ? 'très rare' : x.w <= 5 ? 'rare' : ''}</small></div>`; });
+        INSECTS.filter(x => x.when === when).forEach(x => { const k = c.ins[x.k] || 0; h += `<div style="width:110px;border:2px solid ${k ? '#d86cb0' : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#ffeefa' : '#fff'};text-align:center">${img231('insecte', x, k)}<b style="font-size:12px">${k ? esc(x.name) : '???'}</b><br><small>${k ? '× ' + k : x.w <= 2 ? 'très rare' : x.w <= 5 ? 'rare' : ''}</small></div>`; });
         h += '</div></div>';
       });
       return h;
@@ -277,7 +277,7 @@
       [['🐚 Coquillages', SHELLS, 'coquillage'], ['🦴 Fossiles', FOSSILS, 'fossile']].forEach(([t, L, kk]) => {
         const n = L.filter(x => c.fos[x.k] > 0).length;
         h += `<div class="item"><b>${t} · ${n} / ${L.length}${c.fosRw[kk] ? ' ✓' : ''}</b><div class="row" style="gap:6px;flex-wrap:wrap">`;
-        L.forEach(x => { const k = c.fos[x.k] || 0; h += `<div style="width:110px;border:2px solid ${k ? '#c08a30' : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#fff4dc' : '#fff'};text-align:center"><span style="font-size:22px">${k ? x.ico : '❔'}</span><br><b style="font-size:12px">${k ? esc(x.name) : '???'}</b>${k ? `<br><small>× ${k}</small>` : ''}</div>`; });
+        L.forEach(x => { const k = c.fos[x.k] || 0; h += `<div style="width:110px;border:2px solid ${k ? '#c08a30' : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#fff4dc' : '#fff'};text-align:center">${img231('fossile', x, k)}<b style="font-size:12px">${k ? esc(x.name) : '???'}</b>${k ? `<br><small>× ${k}</small>` : ''}</div>`; });
         h += '</div></div>';
       });
       return h;

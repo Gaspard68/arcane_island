@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountTrashController;
 use App\Http\Controllers\AdminAssistantController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminIslandController;
@@ -17,17 +18,20 @@ use App\Http\Controllers\ContestController;
 use App\Http\Controllers\CreationController;
 use App\Http\Controllers\DailyRunController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\DeviceLinkController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GameScoreController;
 use App\Http\Controllers\GiftCodeController;
 use App\Http\Controllers\GroundMessageController;
+use App\Http\Controllers\GroupGiftController;
 use App\Http\Controllers\GuestbookController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildIslandController;
 use App\Http\Controllers\GuildRaidController;
+use App\Http\Controllers\HardSpotController;
 use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\KeepsakeController;
@@ -52,6 +56,7 @@ use App\Http\Controllers\PushController;
 use App\Http\Controllers\RaceGhostController;
 use App\Http\Controllers\RadioController;
 use App\Http\Controllers\ReferralController;
+use App\Http\Controllers\SaveCopyController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SharedHomeController;
 use App\Http\Controllers\SocialPlusController;
@@ -59,6 +64,7 @@ use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\SuggestionController;
 use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageController;
 use App\Http\Controllers\VillageJournalController;
 use App\Http\Controllers\VillageWarController;
@@ -93,9 +99,12 @@ Route::get('/weather', [WeatherController::class, 'show'])->middleware('throttle
 Route::get('/spawns', [SpawnController::class, 'index'])->middleware('throttle:spawns'); // ce que les admins font apparaître
 
 // Comptes joueurs : créer un compte, se connecter, retrouver et enregistrer sa partie.
+Route::post('/lien/{code}/etat', [DeviceLinkController::class, 'poll'])->middleware('throttle:lien');
 Route::middleware('throttle:auth')->group(function () {
     Route::post('/register', [GameAccountController::class, 'register']);
     Route::post('/login', [GameAccountController::class, 'login']);
+    Route::post('/compte/reprendre', [AccountTrashController::class, 'resume']); // liste 9 : je change d'avis
+    Route::post('/lien', [DeviceLinkController::class, 'store']); // liste 9 : carré à scanner
     Route::post('/password/forgot', [EmailController::class, 'forgot'])->middleware('throttle:mail'); // mot de passe oublié : code par email
     Route::post('/password/reset', [EmailController::class, 'reset']);
 });
@@ -393,6 +402,25 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/rentals', [MountRentalController::class, 'store']);
         Route::post('/rentals/{id}/rent', [MountRentalController::class, 'rent'])->whereNumber('id');
         Route::post('/rentals/{id}/cancel', [MountRentalController::class, 'destroy'])->whereNumber('id');
+        // Liste 9 : ouvrir l'ordinateur avec le téléphone, copie de ma partie, endroits difficiles, corbeille des comptes
+        Route::get('/lien/{code}', [DeviceLinkController::class, 'show']);
+        Route::post('/lien/{code}', [DeviceLinkController::class, 'approve']);
+        Route::get('/account/copie', [SaveCopyController::class, 'show']);
+        Route::post('/admin/copie/verifier', [SaveCopyController::class, 'check']);
+        Route::post('/admin/copie/remettre', [SaveCopyController::class, 'restore']);
+        Route::post('/endroits', [HardSpotController::class, 'store']);
+        Route::get('/admin/endroits', [HardSpotController::class, 'index']);
+        Route::get('/admin/corbeille', [AccountTrashController::class, 'index']);
+        Route::post('/admin/corbeille/{pseudo}/remettre', [AccountTrashController::class, 'restore']);
+        // Liste 9 : cadeaux à plusieurs et cartes au trésor pour un ami
+        Route::get('/cagnottes', [GroupGiftController::class, 'index']);
+        Route::post('/cagnottes', [GroupGiftController::class, 'store']);
+        Route::post('/cagnottes/{id}/part', [GroupGiftController::class, 'part'])->whereNumber('id');
+        Route::post('/cagnottes/{id}/envoyer', [GroupGiftController::class, 'send'])->whereNumber('id');
+        Route::post('/cagnottes/{id}/annuler', [GroupGiftController::class, 'cancel'])->whereNumber('id');
+        Route::get('/tresors-amis', [TreasureMapController::class, 'index']);
+        Route::post('/tresors-amis', [TreasureMapController::class, 'store']);
+        Route::post('/tresors-amis/{id}/creuser', [TreasureMapController::class, 'dig'])->whereNumber('id');
         Route::get('/postcards', [PostcardController::class, 'index']);
         Route::post('/postcards', [PostcardController::class, 'store']);
         Route::post('/postcards/{id}/delete', [PostcardController::class, 'destroy'])->whereNumber('id');

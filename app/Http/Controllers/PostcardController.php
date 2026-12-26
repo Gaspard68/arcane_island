@@ -36,7 +36,7 @@ class PostcardController extends Controller
             'image' => ['required', 'string', 'max:'.(int) ceil(PhotoController::MAX_BYTES * 4 / 3 + 40), 'regex:/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+\/]++={0,2}$/D'],
         ]);
         $me = $request->user();
-        $to = User::where('pseudo', trim($data['to']))->first();
+        $to = User::where('pseudo', trim($data['to']))->whereNull('trashed_at')->first();
         if (! $to) {
             return response()->json(['message' => 'Aucun joueur ne s’appelle comme ça'], 404);
         }

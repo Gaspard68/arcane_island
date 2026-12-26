@@ -140,9 +140,9 @@ class EmailController extends Controller
     {
         $login = trim($login);
         if (str_contains($login, '@')) {
-            return User::where('email', EmailCodes::normalize($login))->whereNotNull('email_verified_at')->first();
+            return User::where('email', EmailCodes::normalize($login))->whereNotNull('email_verified_at')->whereNull('trashed_at')->first();
         }
 
-        return User::where('pseudo', $login)->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($login)])->first();
+        return User::where('pseudo', $login)->whereNull('trashed_at')->first() ?? User::whereRaw('LOWER(pseudo) = ?', [mb_strtolower($login)])->whereNull('trashed_at')->first();
     }
 }

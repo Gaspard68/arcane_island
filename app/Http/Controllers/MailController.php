@@ -18,12 +18,12 @@ use Illuminate\Support\Facades\DB;
 class MailController extends Controller
 {
     /** Types d'objets qu'on peut envoyer ou mettre aux enchères (le jeu sait les retirer et les donner). */
-    public const KINDS = ['potion', 'mpotion', 'ore', 'fish', 'egg', 'card', 'mount', 'pet']; // 2.203 : montures et compagnons (clé « espèce*niveau »)
+    public const KINDS = ['potion', 'mpotion', 'ore', 'fish', 'egg', 'card', 'mount', 'pet', 'verre', 'maquette']; // 2.203 : montures et compagnons (clé « espèce*niveau »)
 
     public const MAX_GOLD = 1_000_000_000_000;
 
     /** Le bruit d'un cadeau emballé quand on le secoue : un indice, jamais la réponse exacte. */
-    public const SOUNDS = ['gold' => 'tinte', 'ore' => 'tinte', 'potion' => 'glouglou', 'mpotion' => 'glouglou', 'fish' => 'glouglou', 'egg' => 'vivant', 'pet' => 'vivant', 'mount' => 'vivant', 'card' => 'leger'];
+    public const SOUNDS = ['gold' => 'tinte', 'ore' => 'tinte', 'potion' => 'glouglou', 'mpotion' => 'glouglou', 'fish' => 'glouglou', 'egg' => 'vivant', 'pet' => 'vivant', 'mount' => 'vivant', 'card' => 'leger', 'verre' => 'tinte', 'maquette' => 'leger'];
 
     public const PER_HOUR = 30; // lettres envoyées par heure au plus, par joueur
 
@@ -122,7 +122,7 @@ class MailController extends Controller
         if ($stop = Perms::denyItems($me, 'donner', $data['items'] ?? [])) {
             return $stop;
         }
-        $to = User::where('pseudo', trim($data['to']))->first();
+        $to = User::where('pseudo', trim($data['to']))->whereNull('trashed_at')->first();
         if (! $to) {
             return response()->json(['message' => 'Aucun joueur ne s’appelle comme ça'], 404);
         }

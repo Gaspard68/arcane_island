@@ -99,7 +99,7 @@
       [...new Set(L.map(f => f.u))].forEach(u => {
         const row = L.filter(f => f.u === u), n = row.filter(f => p.got[f.k] > 0).length;
         h += `<div class="item"><b>${esc(UNIVERSES[u] ? UNIVERSES[u].name : u)} · ${n} / ${row.length}${p.rw[u] ? ' ✓' : ''}</b><div class="row" style="gap:6px;flex-wrap:wrap">`;
-        row.forEach(f => { const k = p.got[f.k] || 0, c = '#' + f.col.toString(16).padStart(6, '0'); h += `<div style="width:118px;border:2px solid ${k ? c : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#f4fbff' : '#fff'};text-align:center"><span style="font-size:22px;${k ? '' : 'filter:grayscale(1);opacity:.35'}">🪶</span><br><b style="font-size:12px">${k ? esc(f.name) : '???'}</b>${k ? `<br><small>× ${k}</small>` : ''}</div>`; });
+        row.forEach(f => { const k = p.got[f.k] || 0, c = '#' + f.col.toString(16).padStart(6, '0'); h += `<div style="width:118px;border:2px solid ${k ? c : 'var(--ink)'};border-radius:10px;padding:4px;background:${k ? '#f4fbff' : '#fff'};text-align:center">${img231('plume', f, k)}<b style="font-size:12px">${k ? esc(f.name) : '???'}</b>${k ? `<br><small>× ${k}</small>` : ''}</div>`; });
         h += '</div></div>';
       });
       return h;

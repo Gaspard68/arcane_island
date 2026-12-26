@@ -22,6 +22,12 @@ class GameScoreController extends Controller
         'dominos' => [1, 500, false, false],        // dominos tombés en une fois
         'ski' => [1, 200, false, false],            // mètres
         'des' => [1, 300, false, false],            // points en une partie
+        'casse' => [1, 2_000_000, false, false],    // casse-briques
+        'serpent' => [1, 324, false, false],        // pommes
+        'blocs' => [1, 5_000_000, false, false],    // blocs qui tombent
+        'mines' => [3_000, 3_600_000, true, false], // millisecondes, champ moyen
+        'duelmonstres' => [1, 500, false, false],   // bonnes réponses de suite
+        'jetski' => [15_000, 900_000, true, false], // millisecondes
     ];
 
     public const TOP = 10;

@@ -100,7 +100,7 @@
     let bb = document.getElementById('back200');
     const show = STACK.length > 0 && STACK[STACK.length - 1] !== panelOpen;
     if (!show) { if (bb) bb.remove(); return; }
-    if (!bb) { head.insertAdjacentHTML('afterbegin', `<button class="btn alt" id="back200" data-act="back200" style="margin-right:8px;flex:none" aria-label="${__t('Retour')}">◀ ${__t('Retour')}</button>`); document.getElementById('back200').onclick = () => ACTS.back200(); /* le jeu n'écoute que les boutons du corps de la fenêtre, pas ceux du titre */ }
+    if (!bb) { head.insertAdjacentHTML('afterbegin', `<button class="btn alt" id="back200" data-act="back200" style="margin-right:8px;flex:none" aria-label="${__t('Retour')}">◀<span class="mot200"> ${__t('Retour')}</span></button>`); document.getElementById('back200').onclick = () => ACTS.back200(); /* le jeu n'écoute que les boutons du corps de la fenêtre, pas ceux du titre */ }
   }
 
   const rp0 = window.renderPanel;

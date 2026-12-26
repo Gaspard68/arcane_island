@@ -95,7 +95,7 @@
     html: () => {
       const L = bosses(), n = L.filter(has).length;
       let h = `<div class="item"><b>Figurines : ${n} / ${L.length}</b>${bar(n / Math.max(1, L.length) * 100, '#ffc933')}<small>Chaque boss que tu bats pour la première fois devient une petite figurine sur l’étagère du salon de ta maison. Nouvelle figurine : ${fmt(NEW_RW())} $. Toutes : ${fmt(ALL_RW)} $ et le titre « Chasseur de boss ».</small></div><div class="bgrid">`;
-      L.forEach(b => { const ok = has(b); h += `<div class="item" style="gap:4px;padding:8px${ok ? ';background:#fff1c4;border-color:#e0a800' : ';opacity:.75'}"><b>${ok ? '🗿' : '🔒'} ${ok ? esc(nameOf(b)) : '???'}</b><small>${esc(b.how)}</small><small>${ok ? '✓ Sur ton étagère' : 'Pas encore battu'}</small></div>`; });
+      L.forEach(b => { const ok = has(b); h += `<div class="item" style="gap:4px;padding:8px${ok ? ';background:#fff1c4;border-color:#e0a800' : ';opacity:.75'}">${boss231(b.k, ok)}<b>${ok ? '🗿' : '🔒'} ${ok ? esc(nameOf(b)) : '???'}</b><small>${esc(b.how)}</small><small>${ok ? '✓ Sur ton étagère' : 'Pas encore battu'}</small></div>`; });
       return h + '</div>';
     }
   };

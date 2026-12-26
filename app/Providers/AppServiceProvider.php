@@ -60,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         $by('erreurs', 20);     // 2.261 : erreurs du jeu envoyées par les appareils
         // emails (codes) : 3 par minute et 10 par heure au plus, par joueur (ou par adresse IP sans compte)
         RateLimiter::for('mail', fn (Request $r) => [Limit::perMinute(3)->by('mail-m|'.($r->user()?->id ?: $r->ip())), Limit::perHour(10)->by('mail-h|'.($r->user()?->id ?: $r->ip()))]);
+        $by('lien', 60);  // ordinateur qui attend le téléphone (une question toutes les 2 à 3 secondes)
         $by('guestlive', 240);  // 2.66 : position d'un invité regardé par un admin (~1 par seconde)       // signal des joueurs invités (toutes les 20 s)
     }
 }

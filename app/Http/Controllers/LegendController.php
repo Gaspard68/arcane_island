@@ -22,7 +22,7 @@ class LegendController extends Controller
     {
         $data = Cache::remember('legends.v1', 60, function () {
             $hidden = User::query()->where('is_king', true)->orWhere('pseudo', config('services.game.owner'))
-                ->orWhere(fn ($q) => $q->whereNotNull('banned_until')->where('banned_until', '>', now()))->orWhereNotNull('board_hidden_at')->pluck('id')->all();
+                ->orWhere(fn ($q) => $q->whereNotNull('banned_until')->where('banned_until', '>', now()))->orWhereNotNull('board_hidden_at')->orWhereNotNull('trashed_at')->pluck('id')->all();
             $part = LeaderboardController::partlyHidden(); // 2.179 : comptes qu'un admin a cachés des statues
             $rows = [];
             DB::table('game_saves')->join('users', 'users.id', '=', 'game_saves.user_id')
