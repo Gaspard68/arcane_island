@@ -3,6 +3,7 @@
  * Ouvre le vrai jeu dans Chrome et, dans un monde de chaque univers, pose le joueur dans le portail « Retour » sans le faire bouger :
  * il doit arriver sur l'île principale, en un seul voyage, même s'il n'a pas (ou plus) le niveau demandé par cette île.
  * Vérifie aussi que la carte de la Grande mine montre la caverne.
+ * Et que les lieux fermés ou sous terre n'ont pas de mer autour, alors que les vraies îles la gardent.
  * Lancer : node tests/browser/portails.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -76,6 +77,17 @@ const res = await page.evaluate(async () => {
   const k = 69 / (shapeMax() + 6), couleur = (x, z) => '#' + [...cx.getImageData(Math.round(75 + x * k), Math.round(75 + z * k), 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
   if (couleur(20, 20) !== '#5a524c') out.push(`carte de la Grande mine : pas de roche au milieu (${couleur(20, 20)})`);
   if (couleur(MINE_LAKE.x, MINE_LAKE.z) !== '#2f8fc4') out.push('carte de la Grande mine : pas de lac');
+  /* pas de mer dans les lieux fermés ou sous terre : ni vagues, ni nage, ni pêche ; les vraies îles la gardent */
+  SANS_MER.forEach(id => { if (!WORLDS[id]) out.push(`${id} : dans la liste des lieux sans mer, mais ce monde n'existe pas`); });
+  const vagues = () => worldGroup.children.some(o => o.userData.isWaves);
+  for (const id of Object.keys(WORLDS).filter(i => sansMer(i) && !WORLDS[i].interior)) {
+    buildWorld(id); S.world = id; closePanel();
+    if (vagues() || canSwim() || fishWaterAt(R + 90, 0)) out.push(`${id} : il y a la mer dans un lieu fermé`);
+  }
+  for (const id of ['plaines', 'ile_depart', 'base', 'commerce', 'k2_banquise']) {
+    buildWorld(id); S.world = id; closePanel();
+    if (!vagues() || !canSwim() || !fishWaterAt(R + 90, 0)) out.push(`${id} : une vraie île a perdu sa mer`);
+  }
   return {n, out};
 });
 await browser.close();
