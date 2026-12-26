@@ -22,6 +22,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceLinkController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\EmailController;
+use App\Http\Controllers\FriendbookController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GameScoreController;
 use App\Http\Controllers\GiftCodeController;
@@ -44,6 +45,7 @@ use App\Http\Controllers\MailController;
 use App\Http\Controllers\MarketAlertController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MayorController;
+use App\Http\Controllers\MeetupController;
 use App\Http\Controllers\MountRentalController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NemesisController;
@@ -65,6 +67,7 @@ use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
 use App\Http\Controllers\SuggestionController;
+use App\Http\Controllers\ThanksController;
 use App\Http\Controllers\TournamentController;
 use App\Http\Controllers\TownController;
 use App\Http\Controllers\TreasureMapController;
@@ -72,6 +75,7 @@ use App\Http\Controllers\VillageController;
 use App\Http\Controllers\VillageJournalController;
 use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WallController;
+use App\Http\Controllers\WatchController;
 use App\Http\Controllers\WeatherController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\Route;
@@ -261,6 +265,18 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/shirts', [ShirtController::class, 'store']);
         Route::get('/shirts/{user}', [ShirtController::class, 'show'])->whereNumber('user');
         Route::post('/shirts/{user}/delete', [ShirtController::class, 'destroy'])->whereNumber('user');
+        Route::post('/friendbook/boss', [FriendbookController::class, 'boss']); // liste 10 : journal d'amitié
+        Route::get('/friendbook/{user}', [FriendbookController::class, 'show'])->whereNumber('user');
+        Route::post('/friendbook/{user}/photo', [FriendbookController::class, 'photo'])->whereNumber('user');
+        Route::post('/friendbook/{user}/photo/{id}/delete', [FriendbookController::class, 'destroy'])->whereNumber(['user', 'id']);
+        Route::get('/meetups', [MeetupController::class, 'index']); // liste 10 : rendez-vous entre amis
+        Route::post('/meetups', [MeetupController::class, 'store']);
+        Route::post('/meetups/{id}/answer', [MeetupController::class, 'answer'])->whereNumber('id');
+        Route::post('/meetups/{id}/delete', [MeetupController::class, 'destroy'])->whereNumber('id');
+        Route::post('/watch/{user}', [WatchController::class, 'ask'])->whereNumber('user'); // liste 10 : regarder un ami jouer
+        Route::post('/watch/{user}/answer', [WatchController::class, 'answer'])->whereNumber('user');
+        Route::get('/thanks', [ThanksController::class, 'index']); // liste 10 : dire merci
+        Route::post('/thanks/{user}', [ThanksController::class, 'store'])->whereNumber('user');
         Route::get('/galerie', [PhotoController::class, 'index']);
         Route::post('/galerie', [PhotoController::class, 'store']);
         Route::post('/galerie/{id}/vote', [PhotoController::class, 'vote'])->whereNumber('id');

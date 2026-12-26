@@ -16,6 +16,7 @@ use App\Http\Controllers\HardSpotController;
 use App\Http\Controllers\InvasionController;
 use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MayorController;
+use App\Http\Controllers\MeetupController;
 use App\Http\Controllers\MultiplayerController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PartyGameController;
@@ -138,6 +139,12 @@ class GameEvents
     public static function town(): void
     {
         TownController::settle();
+    }
+
+    /** Liste 10 : rappel des rendez-vous entre amis, dix minutes avant. */
+    public static function meetups(): void
+    {
+        MeetupController::remind();
     }
 
     /** Bingo du dimanche : la cagnotte part dès que la première ligne est sortie. */

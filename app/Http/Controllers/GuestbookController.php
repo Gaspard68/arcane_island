@@ -26,7 +26,8 @@ class GuestbookController extends Controller
     {
         $t = trim(preg_replace('/\s+/u', ' ', $t));
         foreach (self::BAD as $w) {
-            $t = preg_replace('/(?<![\p{L}])'.preg_quote($w, '/').'(?![\p{L}])/iu', str_repeat('*', mb_strlen($w)), $t);
+            $free = $w === 'nique' ? '(?<!pique[- ])' : ''; // « un pique-nique » n'est pas un gros mot
+            $t = preg_replace('/(?<![\p{L}])'.$free.preg_quote($w, '/').'(?![\p{L}])/iu', str_repeat('*', mb_strlen($w)), $t);
         }
 
         return $t;

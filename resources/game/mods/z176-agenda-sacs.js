@@ -15,6 +15,7 @@
     if (X) { const f = X.feteUni(d); if (f) o.push({k: 'fete', i: '🎉', t: `Fête de ${WORLDS[UNIVERSES[f].hub].name}`, s: '+50 % d’expérience et d’argent dans tout son univers'}); const mg = Math.round(X.mardiGras(y) / DAY); if (d >= mg - 6 && d <= mg) o.push({k: 'carnaval', i: '🎭', t: 'Carnaval', s: 'Monstres déguisés et +25 % d’argent'}); }
     if (m === 11 && n <= 24) o.push({k: 'avent', i: n === 24 ? '🌟' : '🎄', t: `Calendrier de l’Avent : porte ${n}`, s: n === 24 ? 'La grande surprise !' : 'Un cadeau à ouvrir (/avent)'});
     if (m === 11 && n === 31) o.push({k: 'nouvelan', i: '🎆', t: 'Nouvel An', s: 'Compte à rebours à 23 h, feu d’artifice à minuit', h: 23}); if (m === 3 && n === 1) o.push({k: 'avril', i: '🐟', t: 'Poisson d’avril', s: 'Colle des poissons dans le dos des joueurs'}); if (m === 6 && n === 14) o.push({k: 'juillet', i: '🎇', t: '14 juillet', s: 'Bal, puis feu d’artifice à 22 h', h: 22});
+    if (window.fetes263) o.push(...window.fetes263(d)); /* liste 10 : Chandeleur, Nouvel an lunaire, journée à l'envers */
     if (utc(d + 1).getUTCDate() === 1) o.push({k: 'classe', i: '📸', t: 'Dernier jour pour la photo de classe', s: 'Mets ta plus belle tenue (/photodeclasse)'}); if (u.getUTCDay() === 1) o.push({k: 'lundi', i: '🎁', t: 'Les coffres de la semaine se remplissent', s: 'Vallée des tailles et banque des gobelins'});
     return o;
   };
