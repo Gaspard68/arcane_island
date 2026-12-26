@@ -28,7 +28,7 @@
   K2.hud = (id, html, col) => {
     let el = document.getElementById(id);
     if (!html) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = id; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;width:min(420px,calc(100vw - 32px));box-sizing:border-box;background:#1d2340e6;color:#fff;border:3px solid;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif;text-align:center'; document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = id; el.style.cssText = 'position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;pointer-events:none;width:max-content;max-width:min(420px,calc(100vw - 32px));box-sizing:border-box;background:#1d2340e6;color:#fff;border:3px solid;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif;text-align:center'; document.body.appendChild(el); }
     el.style.borderColor = col || '#b48cff'; if (el._h !== html) { el._h = html; el.innerHTML = html; }
   };
 
