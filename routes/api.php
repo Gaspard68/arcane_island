@@ -60,6 +60,7 @@ use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SaveCopyController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SharedHomeController;
+use App\Http\Controllers\ShirtController;
 use App\Http\Controllers\SocialPlusController;
 use App\Http\Controllers\SpawnController;
 use App\Http\Controllers\StallController;
@@ -256,6 +257,10 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/articles', [ArticleController::class, 'index']); // liste 10 : le journal des reporters
         Route::post('/articles', [ArticleController::class, 'store']);
         Route::post('/articles/{id}/delete', [ArticleController::class, 'destroy'])->whereNumber('id');
+        Route::get('/shirts', [ShirtController::class, 'index']); // liste 10 : le dessin du t-shirt (0 : le mien)
+        Route::post('/shirts', [ShirtController::class, 'store']);
+        Route::get('/shirts/{user}', [ShirtController::class, 'show'])->whereNumber('user');
+        Route::post('/shirts/{user}/delete', [ShirtController::class, 'destroy'])->whereNumber('user');
         Route::get('/galerie', [PhotoController::class, 'index']);
         Route::post('/galerie', [PhotoController::class, 'store']);
         Route::post('/galerie/{id}/vote', [PhotoController::class, 'vote'])->whereNumber('id');

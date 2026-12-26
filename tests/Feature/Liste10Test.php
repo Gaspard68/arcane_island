@@ -70,6 +70,28 @@ class Liste10Test extends TestCase
         $this->assertCount(ArticleController::SUBJECTS, array_unique($vus));
     }
 
+    public function test_dessin_du_tshirt(): void
+    {
+        $px = str_repeat('0123456789abcdef', 16);
+        $id = fn (string $p) => (int) DB::table('users')->where('pseudo', $p)->value('id');
+        $this->as('Bob')->postJson('/api/shirts', ['px' => $px.'0'])->assertStatus(422);
+        $this->as('Bob')->getJson('/api/shirts/0')->assertOk()->assertJsonPath('px', null)->assertJsonPath('version', 0);
+        $this->as('Bob')->postJson('/api/shirts', ['px' => $px])->assertOk()->assertJsonPath('px', $px)->assertJsonPath('version', 1);
+        $this->as('Bob')->postJson('/api/shirts', ['px' => $px])->assertStatus(429);
+        $this->as('Lea')->getJson('/api/shirts/'.$id('Bob'))->assertOk()->assertJsonPath('px', $px);
+        $this->as('Lea')->getJson('/api/shirts')->assertForbidden();
+        $this->as('Lea')->postJson('/api/shirts/'.$id('Bob').'/delete')->assertNotFound();
+        $this->as('Bob')->postJson('/api/shirts/0/delete')->assertOk(); // le sien : pas de punition
+        $this->as('Bob')->postJson('/api/shirts', ['px' => $px])->assertOk()->assertJsonPath('version', 2);
+        $this->as('Gaspard')->getJson('/api/shirts')->assertOk()->assertJsonPath('shirts.0.pseudo', 'Bob');
+        $this->as('Gaspard')->postJson('/api/shirts/999/delete')->assertNotFound();
+        $this->as('Gaspard')->postJson('/api/shirts/'.$id('Bob').'/delete')->assertOk(); // un roi peut retirer un dessin
+        $this->as('Lea')->getJson('/api/shirts/'.$id('Bob'))->assertJsonPath('px', null);
+        $this->as('Bob')->postJson('/api/shirts', ['px' => $px])->assertForbidden();
+        $this->travel(25)->hours();
+        $this->as('Bob')->postJson('/api/shirts', ['px' => $px])->assertOk()->assertJsonPath('blocked_until', null);
+    }
+
     public function test_village_des_iles(): void
     {
         $this->travelTo('2027-01-15 12:00:00');
