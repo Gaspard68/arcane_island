@@ -4341,7 +4341,7 @@ function makeShape(id, w) {
   for (let k = 8; k <= 17; k += 1 + Math.floor(r() * 3)) harm.push([k, 0.03 + r() * 0.06, r() * TAU]); // côte irrégulière
   const raw = new Array(SHAPE_N); let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < SHAPE_N; i++) { const a = i / SHAPE_N * TAU; let v = 0; for (const [k, amp, ph] of harm) v += amp * Math.cos(k * a + ph); raw[i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  const A = w.interior ? 0.45 * w.R : Math.min(34, (0.5 + r() * 0.45) * w.R), pw = 1.2 + r() * 0.7, dock = !!(w.hub || w.arena || w.interior), /* la sortie de la mine est au sud comme un ponton */ ext = new Float32Array(SHAPE_N); let max = 0;
+  const A = w.interior ? 0.45 * w.R : Math.min(34, (0.5 + r() * 0.45) * w.R), pw = 1.2 + r() * 0.7, dock = !!(w.hub || w.arena || w.interior || w.ponton), /* la sortie de la mine est au sud comme un ponton ; « ponton: true » dans WORLDS pour toute autre île où makeDock pose un bateau */ ext = new Float32Array(SHAPE_N); let max = 0;
   for (let i = 0; i < SHAPE_N; i++) {
     let e = A * Math.pow(Math.min(1, Math.max(0, (raw[i] - lo) / (hi - lo || 1))), pw);
     if (dock) { const a = i / SHAPE_N * TAU, da = Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))), u = Math.min(1, Math.max(0, (da - 0.3) / 0.6)); e *= u * u * (3 - 2 * u); } // crique plate devant le ponton (au sud, +z)
@@ -4375,7 +4375,7 @@ function applyRelief(id, extraPads) {
   const hi = mine ? 2.4 + r() * 1.2 : 2.2 + r() * 1.8, base = mine ? 0 : 1.1, low = mine ? 1.5 : base;
   // zones laissées plates : centre (portail ou village), ponton, bâtiments et gros obstacles, grands objets plats (places, mares, rails)
   const pads = mine ? [] : [{x: 0, z: W.hub ? 0 : -3, r: W.hub ? 17 : 9}];
-  if (W.hub || W.arena) pads.push({x: 0, z: R - 2, r: 9});
+  if (W.hub || W.arena || W.ponton) pads.push({x: 0, z: R - 2, r: 9});
   if (W.arena) pads.push({x: 0, z: 0, r: 30});
   if (extraPads) pads.push(...extraPads);
   colliders.forEach(c => { if (c.r >= 1.6) pads.push({x: c.x, z: c.z, r: c.r + 1.5}); });
@@ -5720,7 +5720,7 @@ function depTrees() {
 }
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'arene', 'arene_marbre', 'arene_cristal');
 /* 2.157 : l'Hippodrome des Vents, pour les courses de montures */
-WORLDS.hippodrome = {name: __t('Hippodrome des Vents'), uni: 'origine', race: true, theme: 'hippodrome', R: 64, req: 1, sub: __t('Courses de montures : circuit au sol et circuit du ciel')};
+WORLDS.hippodrome = {name: __t('Hippodrome des Vents'), uni: 'origine', race: true, ponton: true, theme: 'hippodrome', R: 64, req: 1, sub: __t('Courses de montures : circuit au sol et circuit du ciel')};
 THEMES.hippodrome = {ground: 0x7ccf5a, sand: 0xe8d6a0, sea: 0x3aa8e6, sky: 0xbfe6ff};
 BOAT_DESTS.splice(BOAT_DESTS.indexOf('ile_boss'), 0, 'hippodrome');
 WEAPONS.masse_colosse = {name: __t('Masse du Colosse'), type: 'melee', icon: 'sword', dmg: 820, range: 4.3, arc: 2.2, cd: 0.5, color: 0x8fd0ff, glow: true, quest: true};
@@ -8313,14 +8313,14 @@ function buildHub(rand, T) {
   makeNPC(5, 10, {skin: npcC[0], shirt: 0xffb347, pants: 0x5b4636, hair: 0x8b5a3c}, HS.names[3], () => openPanel('stable'), __t('Ouvrir l’écurie'));
   makeDock(HS.dock, npcC[0]);
 }
-function makeDock(kind, skin) {
-  markStruct(0, R + 2.3, 4, 9);
-  for (let i = 0; i < 6; i++) { const pl = B(4, 0.25, 1.6, kind === 'space' ? 0x8d93a8 : 0xa0773f); pl.position.set(0, 0.1, R - 2 + i * 1.7); worldGroup.add(pl); }
-  [-1, 1].forEach(k => { for (let i = 0; i < 4; i++) { const po = CYL(0.15, 0.15, 2, 0x6b4a2e, 6); po.position.set(k * 2, -0.2, R - 1 + i * 3); worldGroup.add(po); } });
-  makeBoat(R + 11, kind);
+function makeDock(kind, skin, E = R) { // E : le bord de l'île au sud, là où commence le ponton
+  markStruct(0, E + 2.3, 4, 9);
+  for (let i = 0; i < 6; i++) { const pl = B(4, 0.25, 1.6, kind === 'space' ? 0x8d93a8 : 0xa0773f); pl.position.set(0, 0.1, E - 2 + i * 1.7); worldGroup.add(pl); }
+  [-1, 1].forEach(k => { for (let i = 0; i < 4; i++) { const po = CYL(0.15, 0.15, 2, 0x6b4a2e, 6); po.position.set(k * 2, -0.2, E - 1 + i * 3); worldGroup.add(po); } });
+  makeBoat(E + 11, kind);
   const veh = {sub: 'sous-marin', air: 'dirigeable', space: 'vaisseau spatial'}[kind] || 'bateau', lbl = __tt`Prendre le ${veh}`;
-  makeNPC(2.6, R - 3, {skin: skin || 0xf5c99b, shirt: 0x1d2340, pants: 0x1d2340, hat: 0x1d2340}, `Capitaine — ${veh}`, () => openPanel('boat'), lbl);
-  interactables.push({pos: new THREE.Vector3(0, 0, R + 2), r: 4, label: lbl, action: () => openPanel('boat')});
+  makeNPC(2.6, E - 3, {skin: skin || 0xf5c99b, shirt: 0x1d2340, pants: 0x1d2340, hat: 0x1d2340}, `Capitaine — ${veh}`, () => openPanel('boat'), lbl);
+  interactables.push({pos: new THREE.Vector3(0, 0, E + 2), r: 4, label: lbl, action: () => openPanel('boat')});
 }
 /* =========================================================
    ÎLE DU DRAGON (1.72) : île géante volcanique et Dragon Ancien réaliste
@@ -20774,7 +20774,7 @@ function startGame(user, save) {
      3. BATAILLES EN MER : la Baie des Canons
      ========================================================= */
   const MER_ID = 'combat3_baie', MER_CD = 30 * MINUTE, HULL = 12, RANGE = 30, RELOAD = 1.5, LAP = 45;
-  WORLDS[MER_ID] = {name: __t('Baie des Canons'), uni: 'origine', builder: 'combat3_baie', theme: MER_ID, R: 34, req: 1, sub: __t('Coule le navire pirate au canon, puis aborde-le !')};
+  WORLDS[MER_ID] = {name: __t('Baie des Canons'), uni: 'origine', builder: 'combat3_baie', ponton: true, theme: MER_ID, R: 34, req: 1, sub: __t('Coule le navire pirate au canon, puis aborde-le !')};
   THEMES[MER_ID] = {ground: 0x8fcf5a, sand: 0xf2dc94, sea: 0x2fa8d9, sky: 0xa8e0ff};
   if (BOAT_DESTS.indexOf(MER_ID) < 0) { const i = BOAT_DESTS.indexOf('ile_boss'); if (i >= 0) BOAT_DESTS.splice(i, 0, MER_ID); else BOAT_DESTS.push(MER_ID); }
   const mer = () => C3().mer;
@@ -23971,7 +23971,7 @@ function startGame(user, save) {
     const tc = c => { const k = new THREE.Color(c); k.offsetHSL(tint, 0, 0); return k.getHex(); };
     return {b, uni, r, theme: {ground: tc(b.ground), sand: tc(b.sand), sea: b.sea, sky: tc(b.sky)}};
   }
-  WORLDS.ile_mystere = {name: __t('Île mystère du jour'), uni: 'origine', builder: 'explo2_myst', theme: 'ile_mystere', R: 36, req: 1, sub: __t('Une nouvelle île chaque jour')};
+  WORLDS.ile_mystere = {name: __t('Île mystère du jour'), uni: 'origine', builder: 'explo2_myst', ponton: true, theme: 'ile_mystere', R: 36, req: 1, sub: __t('Une nouvelle île chaque jour')};
   THEMES.ile_mystere = Object.assign({}, BIOMES[0]);
   function mystPrep() {
     try { const d = mystDay(); THEMES.ile_mystere = Object.assign({}, d.theme); WORLDS.ile_mystere.sub = d.b.n + __t(' · monstres : ') + (UNIVERSES[d.uni] ? UNIVERSES[d.uni].name : d.uni); } catch (e) { void e; }
@@ -24116,7 +24116,7 @@ function startGame(user, save) {
   /* =========================================================
      15. MONTAGNE GÉANTE (parcours vertical)
      ========================================================= */
-  WORLDS.montagne = {name: __t('Montagne géante'), uni: 'origine', builder: 'explo2_mont', theme: 'montagne', R: 40, req: 1, sub: __t('Grimpe jusqu’au sommet le plus vite possible')};
+  WORLDS.montagne = {name: __t('Montagne géante'), uni: 'origine', builder: 'explo2_mont', ponton: true, theme: 'montagne', R: 40, req: 1, sub: __t('Grimpe jusqu’au sommet le plus vite possible')};
   THEMES.montagne = {ground: 0x7cae5a, sand: 0xd9c99a, sea: 0x3aa8e6, sky: 0xbfe0ff};
   const HC = 48, RB = 22, RT = 3.4, TIER = 4, rc = y => RB - (RB - RT) * Math.max(0, Math.min(HC, y)) / HC;
   const MT = {plats: [], cps: [], run: false, t0: 0, cp: -1, sumTop: HC, start: null};
@@ -28655,7 +28655,7 @@ function startGame(user, save) {
     const gl = glowSprite(0x9fdcff, 3); gl.position.y = 1.7; gate.add(gl); add(gate, 5, 0, R - 8); addLabel(gate, 3.6, __t('Retour à l’Île de départ'), 'portal');
     animated.push(t => { ring.rotation.y = t; });
     interactables.push({pos: new THREE.Vector3(5, 0, R - 8), r: 2.4, label: __t('Retour à l’Île de départ'), action: () => travel('ile_depart', 'center', __t('Retour à l’Île de départ'))});
-    makeDock('boat');
+    makeDock('boat', undefined, edgeR(Math.PI / 2)); /* au bout de la presqu'île : la côte ne change pas, des cubes de joueurs y sont peut-être posés */
   };
   /* les cubes sont posés après le relief (le monde est construit) */
   HOOK.world.push(id => {
