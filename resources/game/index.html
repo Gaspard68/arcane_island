@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=3aa3720869"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=8be424f0d5"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -23299,7 +23299,7 @@ function startGame(user, save) {
   /* d'après l'horloge : invasion en cours (heure impaire, minutes 0 à 14) ou bientôt (heure paire, minutes 55 à 59) */
   function invClock() { const [h, m] = parisHM(srvNow()); return {on: h % 2 === 1 && m < 15, soon: h % 2 === 0 && m >= 55, h, m}; }
   const invActive = () => { const d = INV.data; if (d && d.id && d.active && srvNow() < d.ends_ms) return d.status === 'on'; return invClock().on; };
-  const invPct = () => INV.data ? Math.min(100, INV.data.pct) : 0;
+  const invPct = () => Math.min(100, (INV.data && INV.data.pct) || 0); /* au tout début, le serveur n’a pas encore créé l’invasion : 0 % */
   function invSet(d) {
     const was = INV.data, inv = d ? d.invasion : null; INV.data = inv ? Object.assign({next_ms: d.next_ms}, inv) : (d ? {next_ms: d.next_ms, none: true} : null);
     if (inv && inv.status === 'won' && was && was.status === 'on' && was.id === inv.id) { toast(__t('🛡️ L’invasion est repoussée ! Bravo à tous les défenseurs !'), '#ffc933'); sfx('level', 0.3); }
