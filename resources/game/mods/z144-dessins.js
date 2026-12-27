@@ -42,9 +42,9 @@
   const COLS = 12, ROWS = 6, WL = {d: null, at: 0, cv: null, admin: false};
   const drawWall = (g, d, s) => { g.fillStyle = '#d8d2c4'; g.fillRect(0, 0, COLS * 12 * s, ROWS * 12 * s); ((d && d.tiles) || []).forEach(t => K.draw(g, t.pixels, 12, (t.slot % COLS) * 12 * s, Math.floor(t.slot / COLS) * 12 * s, s)); g.strokeStyle = 'rgba(60,50,40,.35)'; for (let x = 0; x <= COLS; x++) g.strokeRect(x * 12 * s, 0, 0, ROWS * 12 * s); for (let y = 0; y <= ROWS; y++) g.strokeRect(0, y * 12 * s, COLS * 12 * s, 0); };
   const paintWall = () => { if (WL.cv && WL.d && WL.d.month === WL.d.now) { drawWall(WL.cv.g, WL.d, 6); WL.cv.tex.needsUpdate = true; } };
-  const loadWall = async m => { let r; try { r = await api('GET', '/wall' + (m ? '?month=' + m : '')); } catch (e) { return; } if (r.ok) { WL.d = r.data; WL.at = performance.now(); paintWall(); K.refresh('k2_mur'); } };
+  const loadWall = async m => { let r; try { r = await api('GET', '/wall' + (m ? '?month=' + m : '')); } catch (e) { return; } if (r.ok) { WL.d = r.data; WL.at = performance.now(); paintWall(); K.refresh('k2_graffitis'); } };
   const monthTxt = m => new Date(Date.UTC(Math.floor(m / 100), m % 100 - 1, 1)).toLocaleDateString(window.__LANG ? 'en-GB' : 'fr-FR', {month: 'long', year: 'numeric', timeZone: 'UTC'});
-  PANELS.k2_mur = {
+  PANELS.k2_graffitis = {
     title: () => '🎨 Mur de graffitis',
     html: () => {
       if (!K.online()) return item('Il faut un compte', 'Le mur est le même pour tous les joueurs : connecte-toi avec un compte en ligne.');
@@ -60,10 +60,10 @@
   document.addEventListener('click', async ev => {
     if (!ev.target || ev.target.id !== 'k2wall' || !WL.d || WL.d.month !== WL.d.now) return;
     const r = ev.target.getBoundingClientRect(), slot = Math.min(COLS - 1, Math.floor((ev.clientX - r.left) / r.width * COLS)) + COLS * Math.min(ROWS - 1, Math.floor((ev.clientY - r.top) / r.height * ROWS)), t = WL.d.tiles.find(x => x.slot === slot);
-    if (WL.admin) { if (!t) return; const d = await K.call('POST', `/admin/wall/${slot}/clear`); if (d) { WL.d = d; WL.admin = false; paintWall(); K.refresh('k2_mur'); } return; }
+    if (WL.admin) { if (!t) return; const d = await K.call('POST', `/admin/wall/${slot}/clear`); if (d) { WL.d = d; WL.admin = false; paintWall(); K.refresh('k2_graffitis'); } return; }
     if (t && !t.mine) { const el = document.getElementById('k2wallt'); if (el) el.textContent = `Dessin de ${t.pseudo}`; return; }
     const mine = WL.d.tiles.find(x => x.mine);
-    K.pixelEditor('🎨 Mon graffiti', 12, 12, mine ? mine.pixels : '', 'Un seul carré par mois : tu peux le changer quand tu veux.', async px => { const d = await K.call('POST', '/wall', {slot, pixels: px}); if (d) { WL.d = d; paintWall(); K.ok('🎨 Ton dessin est sur le mur de l’Île de départ !'); openPanel('k2_mur'); } });
+    K.pixelEditor('🎨 Mon graffiti', 12, 12, mine ? mine.pixels : '', 'Un seul carré par mois : tu peux le changer quand tu veux.', async px => { const d = await K.call('POST', '/wall', {slot, pixels: px}); if (d) { WL.d = d; paintWall(); K.ok('🎨 Ton dessin est sur le mur de l’Île de départ !'); openPanel('k2_graffitis'); } });
   });
   HOOK.world.push(() => {
     WL.cv = null; if (!W || !W.depart) return;
@@ -75,7 +75,7 @@
     interactables.push({pos: new THREE.Vector3(x + Math.sin(a) * 2.5, 0, z + Math.cos(a) * 2.5), r: 5, label: 'Dessiner sur le mur (E)', action: () => CMDS['/graffitis']()});
     if (K.online() && performance.now() - WL.at > 60000) setTimeout(() => loadWall(), 1500);
   });
-  K.add({cmd: '/graffitis', cat: 'joueurs', title: '🎨 Mur de graffitis', desc: 'Un grand mur sur l’Île de départ : chacun y dessine un petit carré. Il est effacé chaque mois, avec une photo souvenir.', run: () => { WL.admin = false; openPanel('k2_mur'); if (K.online()) loadWall(); }});
+  K.add({cmd: '/graffitis', cat: 'joueurs', title: '🎨 Mur de graffitis', desc: 'Un grand mur sur l’Île de départ : chacun y dessine un petit carré. Il est effacé chaque mois, avec une photo souvenir.', run: () => { WL.admin = false; openPanel('k2_graffitis'); if (K.online()) loadWall(); }});
 
   /* ================= Mélodie : 16 temps, 8 notes ================= */
   const NOTES = [60, 62, 64, 65, 67, 69, 71, 72], NAMES = ['do', 'ré', 'mi', 'fa', 'sol', 'la', 'si', 'do'], ML = () => K.data('melodie', {n: '................', bell: 0});

@@ -190,14 +190,14 @@
   ACTS.ax_chatdel = b => wipe('/tchat/effacer/' + +b.dataset.k); ACTS.ax_chatall = () => wipe('/tchat/effacer');
   AX.cmd('/effacer', '🧽 Effacer des messages du tchat', 'Choisis un message pour le faire disparaître chez tout le monde, ou vide tout le tchat.', () => { CH.list = null; AX.open('ax_chat'); loadChat(); });
 
-  PANELS.ax_isle = {title: () => '🚧 Fermer ou ouvrir une île', html: () => {
+  PANELS.ax_fermer = {title: () => '🚧 Fermer ou ouvrir une île', html: () => {
     const c = Object.entries((AX.st && AX.st.closed) || {});
     return `<div class="item">${row(AX.sel('w', 'Quelle île ?', AX.worlds().filter(x => x[0] !== 'ile_depart'), worldId === 'ile_depart' ? undefined : worldId) + AX.sel('min', 'Combien de temps ?', AX.durations))}${row(AX.in('why', 'La raison (les joueurs la voient)', 'maxlength="200"'))}${row(btn('ax_close', '🚧 Fermer cette île', '', 'red'))}</div>`
       + (c.length ? c.map(([w, x]) => `<div class="item"><b>🚧 ${esc(WORLDS[w] ? WORLDS[w].name : w)}</b><small>${esc(x.reason || 'Sans raison')} · ${x.until ? 'jusqu’à ' + new Date(x.until).toLocaleString() : 'jusqu’à ce qu’un admin l’ouvre'} · par ${esc(x.by)}</small>${btn('ax_reopen', '✅ Rouvrir', ` data-w="${esc(w)}"`, 'green')}</div>`).join('') : item('Toutes les îles sont ouvertes', 'Les joueurs présents sur une île que tu fermes reviennent à l’Île de départ.'));
   }};
   ACTS.ax_close = () => setting('/serveur/ile', {world: AX.v.w, closed: true, reason: AX.v.why, minutes: +AX.v.min}, {world: AX.v.w, closed: false}, 'Île fermée');
   ACTS.ax_reopen = b => setting('/serveur/ile', {world: b.dataset.w, closed: false});
-  AX.cmd('/fermerile', '🚧 Fermer ou ouvrir une île', 'Ferme un monde pendant un moment, avec la raison. Les joueurs qui y sont rentrent à l’Île de départ.', () => AX.open('ax_isle'));
+  AX.cmd('/fermerile', '🚧 Fermer ou ouvrir une île', 'Ferme un monde pendant un moment, avec la raison. Les joueurs qui y sont rentrent à l’Île de départ.', () => AX.open('ax_fermer'));
 
   PANELS.ax_bonus = {title: () => '🎉 Bonus du serveur', html: () => {
     const on = Object.keys(BONUS).filter(k => mult(k) > 1);

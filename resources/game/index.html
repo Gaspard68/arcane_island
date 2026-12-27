@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=9ddf9aebfd"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=21ee7dcc79"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -50825,9 +50825,9 @@ setInterval(() => {
   const COLS = 12, ROWS = 6, WL = {d: null, at: 0, cv: null, admin: false};
   const drawWall = (g, d, s) => { g.fillStyle = '#d8d2c4'; g.fillRect(0, 0, COLS * 12 * s, ROWS * 12 * s); ((d && d.tiles) || []).forEach(t => K.draw(g, t.pixels, 12, (t.slot % COLS) * 12 * s, Math.floor(t.slot / COLS) * 12 * s, s)); g.strokeStyle = 'rgba(60,50,40,.35)'; for (let x = 0; x <= COLS; x++) g.strokeRect(x * 12 * s, 0, 0, ROWS * 12 * s); for (let y = 0; y <= ROWS; y++) g.strokeRect(0, y * 12 * s, COLS * 12 * s, 0); };
   const paintWall = () => { if (WL.cv && WL.d && WL.d.month === WL.d.now) { drawWall(WL.cv.g, WL.d, 6); WL.cv.tex.needsUpdate = true; } };
-  const loadWall = async m => { let r; try { r = await api('GET', '/wall' + (m ? '?month=' + m : '')); } catch (e) { return; } if (r.ok) { WL.d = r.data; WL.at = performance.now(); paintWall(); K.refresh('k2_mur'); } };
+  const loadWall = async m => { let r; try { r = await api('GET', '/wall' + (m ? '?month=' + m : '')); } catch (e) { return; } if (r.ok) { WL.d = r.data; WL.at = performance.now(); paintWall(); K.refresh('k2_graffitis'); } };
   const monthTxt = m => new Date(Date.UTC(Math.floor(m / 100), m % 100 - 1, 1)).toLocaleDateString(window.__LANG ? 'en-GB' : 'fr-FR', {month: 'long', year: 'numeric', timeZone: 'UTC'});
-  PANELS.k2_mur = {
+  PANELS.k2_graffitis = {
     title: () => __t('🎨 Mur de graffitis'),
     html: () => {
       if (!K.online()) return item(__t('Il faut un compte'), __t('Le mur est le même pour tous les joueurs : connecte-toi avec un compte en ligne.'));
@@ -50843,10 +50843,10 @@ setInterval(() => {
   document.addEventListener('click', async ev => {
     if (!ev.target || ev.target.id !== 'k2wall' || !WL.d || WL.d.month !== WL.d.now) return;
     const r = ev.target.getBoundingClientRect(), slot = Math.min(COLS - 1, Math.floor((ev.clientX - r.left) / r.width * COLS)) + COLS * Math.min(ROWS - 1, Math.floor((ev.clientY - r.top) / r.height * ROWS)), t = WL.d.tiles.find(x => x.slot === slot);
-    if (WL.admin) { if (!t) return; const d = await K.call('POST', `/admin/wall/${slot}/clear`); if (d) { WL.d = d; WL.admin = false; paintWall(); K.refresh('k2_mur'); } return; }
+    if (WL.admin) { if (!t) return; const d = await K.call('POST', `/admin/wall/${slot}/clear`); if (d) { WL.d = d; WL.admin = false; paintWall(); K.refresh('k2_graffitis'); } return; }
     if (t && !t.mine) { const el = document.getElementById('k2wallt'); if (el) el.textContent = __tt`Dessin de ${t.pseudo}`; return; }
     const mine = WL.d.tiles.find(x => x.mine);
-    K.pixelEditor(__t('🎨 Mon graffiti'), 12, 12, mine ? mine.pixels : '', __t('Un seul carré par mois : tu peux le changer quand tu veux.'), async px => { const d = await K.call('POST', '/wall', {slot, pixels: px}); if (d) { WL.d = d; paintWall(); K.ok(__t('🎨 Ton dessin est sur le mur de l’Île de départ !')); openPanel('k2_mur'); } });
+    K.pixelEditor(__t('🎨 Mon graffiti'), 12, 12, mine ? mine.pixels : '', __t('Un seul carré par mois : tu peux le changer quand tu veux.'), async px => { const d = await K.call('POST', '/wall', {slot, pixels: px}); if (d) { WL.d = d; paintWall(); K.ok(__t('🎨 Ton dessin est sur le mur de l’Île de départ !')); openPanel('k2_graffitis'); } });
   });
   HOOK.world.push(() => {
     WL.cv = null; if (!W || !W.depart) return;
@@ -50858,7 +50858,7 @@ setInterval(() => {
     interactables.push({pos: new THREE.Vector3(x + Math.sin(a) * 2.5, 0, z + Math.cos(a) * 2.5), r: 5, label: __t('Dessiner sur le mur (E)'), action: () => CMDS['/graffitis']()});
     if (K.online() && performance.now() - WL.at > 60000) setTimeout(() => loadWall(), 1500);
   });
-  K.add({cmd: '/graffitis', cat: 'joueurs', title: __t('🎨 Mur de graffitis'), desc: __t('Un grand mur sur l’Île de départ : chacun y dessine un petit carré. Il est effacé chaque mois, avec une photo souvenir.'), run: () => { WL.admin = false; openPanel('k2_mur'); if (K.online()) loadWall(); }});
+  K.add({cmd: '/graffitis', cat: 'joueurs', title: __t('🎨 Mur de graffitis'), desc: __t('Un grand mur sur l’Île de départ : chacun y dessine un petit carré. Il est effacé chaque mois, avec une photo souvenir.'), run: () => { WL.admin = false; openPanel('k2_graffitis'); if (K.online()) loadWall(); }});
 
   /* ================= Mélodie : 16 temps, 8 notes ================= */
   const NOTES = [60, 62, 64, 65, 67, 69, 71, 72], NAMES = ['do', __t('ré'), 'mi', 'fa', 'sol', 'la', 'si', 'do'], ML = () => K.data('melodie', {n: '................', bell: 0});
@@ -53030,14 +53030,14 @@ setInterval(() => {
   ACTS.ax_chatdel = b => wipe('/tchat/effacer/' + +b.dataset.k); ACTS.ax_chatall = () => wipe('/tchat/effacer');
   AX.cmd('/effacer', __t('🧽 Effacer des messages du tchat'), __t('Choisis un message pour le faire disparaître chez tout le monde, ou vide tout le tchat.'), () => { CH.list = null; AX.open('ax_chat'); loadChat(); });
 
-  PANELS.ax_isle = {title: () => __t('🚧 Fermer ou ouvrir une île'), html: () => {
+  PANELS.ax_fermer = {title: () => __t('🚧 Fermer ou ouvrir une île'), html: () => {
     const c = Object.entries((AX.st && AX.st.closed) || {});
     return `<div class="item">${row(AX.sel('w', __t('Quelle île ?'), AX.worlds().filter(x => x[0] !== 'ile_depart'), worldId === 'ile_depart' ? undefined : worldId) + AX.sel('min', __t('Combien de temps ?'), AX.durations))}${row(AX.in('why', __t('La raison (les joueurs la voient)'), 'maxlength="200"'))}${row(btn('ax_close', __t('🚧 Fermer cette île'), '', 'red'))}</div>`
       + (c.length ? c.map(([w, x]) => __tt`<div class="item"><b>🚧 ${esc(WORLDS[w] ? WORLDS[w].name : w)}</b><small>${esc(x.reason || __t('Sans raison'))} · ${x.until ? __t('jusqu’à ') + new Date(x.until).toLocaleString() : __t('jusqu’à ce qu’un admin l’ouvre')} · par ${esc(x.by)}</small>${btn('ax_reopen', __t('✅ Rouvrir'), ` data-w="${esc(w)}"`, 'green')}</div>`).join('') : item(__t('Toutes les îles sont ouvertes'), __t('Les joueurs présents sur une île que tu fermes reviennent à l’Île de départ.')));
   }};
   ACTS.ax_close = () => setting('/serveur/ile', {world: AX.v.w, closed: true, reason: AX.v.why, minutes: +AX.v.min}, {world: AX.v.w, closed: false}, __t('Île fermée'));
   ACTS.ax_reopen = b => setting('/serveur/ile', {world: b.dataset.w, closed: false});
-  AX.cmd('/fermerile', __t('🚧 Fermer ou ouvrir une île'), __t('Ferme un monde pendant un moment, avec la raison. Les joueurs qui y sont rentrent à l’Île de départ.'), () => AX.open('ax_isle'));
+  AX.cmd('/fermerile', __t('🚧 Fermer ou ouvrir une île'), __t('Ferme un monde pendant un moment, avec la raison. Les joueurs qui y sont rentrent à l’Île de départ.'), () => AX.open('ax_fermer'));
 
   PANELS.ax_bonus = {title: () => __t('🎉 Bonus du serveur'), html: () => {
     const on = Object.keys(BONUS).filter(k => mult(k) > 1);
