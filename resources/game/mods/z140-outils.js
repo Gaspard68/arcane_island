@@ -41,6 +41,8 @@
     if (!r.ok) { K2.bad(apiError(r.data)); return null; }
     return r.data;
   };
+  /* liste 12, n° 3 : le serveur ne répond pas (ou mal) : un message clair et un bouton pour réessayer */
+  K2.panne = act => K2.item('📡 Le serveur ne répond pas bien', 'Ce n’est pas ta faute, et ta partie est bien gardée. Réessaie dans un petit moment.') + K2.row(K2.btn(act, '🔄 Réessayer', '', 'green'));
   /* le serveur prévient tout de suite (carte reçue, coup joué…) */
   const origPoke = rtPoke;
   rtPoke = function (d) { origPoke(d); const f = d && K2.poke[d.what]; if (f && S) try { f(d); } catch (e) { console.warn('k2 poke', e); } };
@@ -93,6 +95,8 @@
   K2.clean = (on, nojoy, keep) => { document.body.classList.toggle('k2clean', !!on); const k = on && keep || []; document.body.classList.toggle('k2keep', k.length > 0); document.querySelectorAll('#mbtns>*').forEach(b => b.classList.toggle('k2k', k.includes(b.id))); document.body.classList.toggle('k2nojoy', !!(on && nojoy)); };
   HOOK.travel.push(() => K2.clean(false));
   HOOK.tick.push(() => { const o = !!(panelOpen || mapOpen); if (o !== K2.pan) { K2.pan = o; document.body.classList.toggle('k2pan', o); } });
+  /* le jeu peut être en pause dès que la fenêtre s'ouvre : les boutons du jeu se cachent tout de suite, sans attendre l'image suivante */
+  const ouvre0 = openPanel; openPanel = function () { const r = ouvre0.apply(this, arguments); if (panelOpen && !K2.pan) { K2.pan = true; document.body.classList.add('k2pan'); } return r; };
   /* la page a été rechargée pendant un de ces jeux : on revient sur une vraie île */
   HOOK.start.push(() => { K2.clean(false); if (String(worldId).startsWith('k2_')) { const b = K2.data('retour', {}).w; buildWorld(b && WORLDS[b] && !b.startsWith('k2') ? b : 'ile_depart'); player.pos.set(0, 0, 6); player.jy = groundAt(0, 6); player.vy = 0; persist(); } });
   /* une place libre près de ces endroits */

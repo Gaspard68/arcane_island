@@ -29,7 +29,7 @@
   }
   function load() {
     if (!logged()) { setData(localView()); return; }
-    api('GET', '/anniversaire').then(r => { if (r.ok) setData(r.data); }).catch(() => setData(localView()));
+    api('GET', '/anniversaire').then(r => { setData(r.ok && r.data && isFinite(+new Date(r.data.created_at || NaN)) ? r.data : {err: true}); }).catch(() => setData(localView()));
   }
   function setData(d) {
     A.d = d;
@@ -88,7 +88,7 @@
   PANELS.b062 = {
     title: () => '🎂 Anniversaire du compte',
     html: () => {
-      const d = A.d; if (!d) return item('Chargement…', 'Un instant.');
+      const d = A.d; if (!d) return item('Chargement…', 'Un instant.'); if (d.err) return window.K2.panne('b062_re');
       let h = item(logged() ? '📅 Ton compte est né le' : '📅 Ta première partie avec cette nouveauté', dstr(d.created_at));
       if (d.birthday && !d.claimed) h += `<div class="item" style="background:#fff7d6"><b>🎉 C’est ton anniversaire ! (${d.years} an${d.years > 1 ? 's' : ''})</b><small>Un gâteau t’attend : souffle les bougies pour gagner ${fmt(d.gold)} $ et 10 potions.</small><div class="row">${btn('b062_cake', '🎂 Faire venir le gâteau ici', '', 'green')}</div></div>`;
       else if (d.birthday) h += item('🎂 Bougies soufflées', 'Tu as déjà ouvert ton cadeau cette année. Rendez-vous l’an prochain !');
@@ -97,6 +97,7 @@
       return h;
     }
   };
+  ACTS.b062_re = () => { A.d = null; renderPanel(); load(); };
   ACTS.b062_cake = () => { if (A.cake) removeCake(); placeCake(); closePanel(); };
   CMDS['/anniversaire'] = () => { openPanel('b062'); load(); };
   CMDS['/anniversairetest'] = () => {

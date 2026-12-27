@@ -217,6 +217,7 @@
       travel(IG_ID, 'center', `🏝️ L’île de ta guilde [${IG.data.guild.tag}]`, null, 'portal');
     });
   }
+  window.guilde290 = () => ({c: gColor(), sortir: igExit});
   function igExit() { const back = ev().from, to = back && WORLDS[back] && back !== IG_ID ? back : 'hub_origine'; travel(to, 'center', 'Retour à ' + WORLDS[to].name, null, 'portal'); }
   PANELS.evenements_ile = {
     title: () => '🏝️ Île de guilde',

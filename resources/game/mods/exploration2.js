@@ -462,9 +462,9 @@
       L.forEach(p => { const u = p.spec ? 'Mondes spéciaux' : UNIVERSES[p.uni] ? UNIVERSES[p.uni].name : p.uni; (groups[u] = groups[u] || []).push(p); });
       Object.keys(groups).forEach(u => {
         const list = groups[u], f = list.filter(p => o.j[p.k]).length;
-        h += `<b style="display:block;margin-top:10px">${esc(u)} (${f}/${list.length})</b><div class="bgrid">`;
-        list.forEach(p => { const w = WORLDS[p.w], ok = o.j[p.k]; h += `<div class="item">${window.imgLieu249 ? imgLieu249(p.k, p.w, ok) : ''}<b>${ok ? '✅ ' + esc(p.n) : '❓ ???'}</b><small>${w ? esc(w.name) : ''}</small></div>`; });
-        h += '</div>';
+        let g = '<div class="bgrid">';
+        list.forEach(p => { const w = WORLDS[p.w], ok = o.j[p.k]; g += `<div class="item">${window.imgLieu249 ? imgLieu249(p.k, p.w, ok) : ''}<b>${ok ? '✅ ' + esc(p.n) : '❓ ???'}</b><small>${w ? esc(w.name) : ''}</small></div>`; });
+        h += K2.fold('jex:' + u, `${f === list.length ? '✅ ' : ''}${esc(u)} (${f}/${list.length})`, g + '</div>', !!(W && list.some(p => p.w === worldId)));
       });
       return h;
     }

@@ -413,7 +413,7 @@
       let h = item('Change la couleur de ton équipement', `Achète une teinture (${fmt(DYE_PRICE)} $ chacune, à garder pour toujours), puis colore l’arme que tu tiens ou ton armure.`);
       h += item(`Arme en main : ${w ? esc(w.name) : 'aucune'}`, ca ? `Teinture : ${DYES[ca][0]}` : 'Couleur d’origine') + item('Armure', cr && DYES[cr] ? `Teinture : ${DYES[cr][0]}` : 'Couleur d’origine');
       h += `<div class="row" style="gap:6px;flex-wrap:wrap">${ca ? btn('teint_off', 'Enlever (arme)', ' data-k="arme"', 'red') : ''}${cr ? btn('teint_off', 'Enlever (armure)', ' data-k="armure"', 'red') : ''}</div>`;
-      h += '<div class="bgrid">' + Object.keys(DYES).map(k => `<div class="item"><b>${dot(k)} ${DYES[k][0]}</b>${T.owned[k] ? `<div class="row" style="gap:6px;flex-wrap:wrap">${w ? btn('teint_use', 'Arme', ` data-k="${k}" data-s="arme"`, 'green') : ''}${btn('teint_use', 'Armure', ` data-k="${k}" data-s="armure"`, 'green')}</div>` : btn('teint_buy', `Acheter ${fmt(DYE_PRICE)} $`, ` data-k="${k}"`)}</div>`).join('') + '</div>';
+      h += '<div class="bgrid">' + Object.keys(DYES).map(k => `<div class="item"><b>${dot(k)} ${DYES[k][0]}</b>${T.owned[k] ? `<div class="row" style="gap:6px;flex-wrap:wrap">${w ? btn('teint_use', 'Arme', ` data-k="${k}" data-s="arme"`, 'green') : ''}${btn('teint_use', 'Armure', ` data-k="${k}" data-s="armure"`, 'green')}</div>` : btn('teint_buy', `Acheter ${fmt(DYE_PRICE)} $`, ` data-k="${k}"`)}${btn('ess289', '👀 Essayer', ` data-t="te" data-k="${k}"`, 'alt')}</div>`).join('') + '</div>';
       return h;
     }
   };
@@ -464,6 +464,8 @@
       return mk0.apply(this, a);
     };
   }
+  /* liste 12, n° 11 : essayer une teinture sur la copie de ton personnage, sans l'acheter */
+  window.teinte289 = {liste: DYES, prix: DYE_PRICE, a: tn, met: (objs, k) => { const l = objs.flatMap(meshesOf).filter(o => !o.isSprite); if (k) remoteDye(l, k); else remoteUndye(l); return l; }};
   const RDY = new WeakMap(), RBOW = new Set();
   const remoteDye = (list, k) => { list.forEach(o => { if (!ORIG.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); } const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); teindre(o.material, om); } }); };
   const remoteUndye = list => { list.forEach(o => { const om = ORIG.get(o); if (om && o.material !== om) { o.material.color.copy(om.color); if (om.emissive) o.material.emissive.copy(om.emissive); } }); };

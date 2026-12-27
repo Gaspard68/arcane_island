@@ -127,6 +127,7 @@
   HOOK.world.push(() => { try { if (SC.on) scopeSet(false); if (S && W && W.baseIsle) buildHut(); else HUT = null; } catch (e) { console.warn('b034', e); } });
 
   /* ---------- menu et commandes ---------- */
+  (window.APERCU = window.APERCU || {}).b034 = {D, build: buildHut, prix: PRICE};
   PANELS.b034 = {
     title: () => '🌳 Cabane dans l’arbre',
     html: () => {

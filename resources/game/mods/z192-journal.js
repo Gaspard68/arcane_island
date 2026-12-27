@@ -30,13 +30,14 @@
     let h = `<small>${__t('Tout ce que tu as en cours, au même endroit. Ce qui est presque fini est en haut.')}</small>`;
     if (!L.length) return h + `<div class="item"><b>${__t('Rien en cours pour l’instant !')}</b><small>${__t('Les défis du jour reviennent chaque jour à minuit.')}</small></div>`;
     h += `<div class="row" style="gap:6px;flex-wrap:wrap"><small><b>${fmt(open.length)}</b> ${__t('en cours')}${open.length && open[0].pc >= 0.75 ? ' · ' + __t('🔥 presque fini : ') + esc(open[0].name) : ''}</small></div>`;
-    h += L.map(e => {
+    const carte = e => {
       const pc = Math.round(100 * e.pc);
       return `<div class="item" style="gap:5px${e.done ? ';background:#eafbe9;border-color:#2f9a5a' : ''}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1">${e.done ? '✅' : e.ico} ${esc(e.name)} <small style="opacity:.7;font-weight:600">· ${esc(e.kind)}</small></b>${e.done ? '' : btn('j192go', __t('Y aller'), (e.open ? ` data-o="${e.open}"` : ` data-c="${esc(e.cmd)}"`) + ' style="padding:3px 12px;min-height:30px"', 'alt')}</div>`
         + (e.desc ? `<small>${esc(e.desc)}</small>` : '')
         + `<div class="bar"><i style="width:${pc}%;background:${e.done ? '#3fbf7a' : pc >= 75 ? '#ffb020' : 'var(--mana)'}"></i><span>${fmt(e.got)} / ${fmt(e.n)}</span></div>`
         + '</div>';
-    }).join('');
+    }, faits = L.filter(e => e.done);
+    h += open.slice(0, 6).map(carte).join('') + (open.length > 6 ? K2.fold('suivi:suite', __tt`Voir la suite (${open.length - 6})`, open.slice(6).map(carte).join(''), false) : '') + (faits.length ? K2.fold('suivi:faits', __tt`✅ Finis aujourd’hui (${faits.length})`, faits.map(carte).join(''), false) : '');
     h += `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('j192go', __t('🎟️ Passe de saison'), ' data-o="saison"', 'alt')}${btn('j192go', __t('🎯 Défis du jour'), ' data-o="defis"', 'alt')}${btn('j192go', __t('📜 Quêtes spéciales'), ' data-o="quests"', 'alt')}</div>`;
     return h;
   }};
