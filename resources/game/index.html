@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=b9d7e7b761"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=1a58287927"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -16363,9 +16363,10 @@ const VERSIONS = [
   ['2.281.1', 'Améliorations techniques (PR #40 : note de la version 2.281.0 en anglais)'],
   ['2.282.0', 'La Grande Mer relie toutes les îles, avec ton propre bateau (#43)'],
   ['2.282.1', 'Améliorations techniques (PR #44 : note de la version 2.282.0 en anglais)'],
-  ['2.282.2', 'On peut de nouveau dessiner sur le mur de graffitis, et /fermerile rouvre la bonne fenêtre (#41)']
+  ['2.282.2', 'On peut de nouveau dessiner sur le mur de graffitis, et /fermerile rouvre la bonne fenêtre (#41)'],
+  ['2.283.0', 'Les cris des montures sont de vrais enregistrements (#42)']
 ];
-const GAME_VERSION = '2.282.2'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.283.0'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -63029,14 +63030,19 @@ body.deux232 #panel{position:fixed;width:min(720px,calc(50vw - 24px))!important;
     hulule: ['🦉', __t('Hululement'), (f, v) => [[0, 0.18], [0.3, 0.12], [0.45, 0.5]].forEach(([at, d]) => tone(400 * f, d, {at, slide: 350 * f, vol: 0.22 * v, attack: 0.04}))],
     couine: ['🐭', __t('Couinement'), (f, v) => [0, 0.13, 0.26].forEach(at => tone(1500 * f, 0.09, {at, slide: 2200 * f, vol: 0.12 * v}))],
     coin: ['🦆', __t('Coin-coin'), (f, v) => [0, 0.2, 0.4].forEach(at => tone(330 * f, 0.13, {type: 'sawtooth', at, slide: 250 * f, vol: 0.17 * v, filter: 1500}))],
-    siffle: ['🐍', __t('Sifflement'), (f, v) => noise(0.9, {freq: 5200 * f, q: 2, slide: 3600 * f, vol: 0.2 * v})],
+    siffle: ['🐍', __t('Serpent à sonnette'), (f, v) => noise(0.9, {freq: 5200 * f, q: 2, slide: 3600 * f, vol: 0.2 * v})],
     klaxon: ['🚗', __t('Klaxon'), (f, v) => [[0, 0.16], [0.24, 0.45]].forEach(([at, d]) => [392, 494].forEach(q => tone(q * f, d, {type: 'square', at, vol: 0.09 * v, filter: 1700})))],
     robot: ['🤖', __t('Robot'), (f, v) => [440, 660, 330, 880, 550].forEach((q, i) => tone(q * f, 0.08, {type: 'square', at: i * 0.09, vol: 0.1 * v}))]
   };
   const TONS = [[__t('Très grave'), 0.55], [__t('Grave'), 0.77], [__t('Normal'), 1], [__t('Aigu'), 1.35], [__t('Très aigu'), 1.85]], CK = Object.keys(CRIS), PREF = [[/cheval|licorne|pegase|poney|zebre|cerf|renne/, 'hennit'], [/loup|chien|renard|cerbere/, 'aboie'], [/chat|panthere|lynx|sphinx/, 'miaule'], [/ours|dragon|lion|tigre|rex|dino|griffon/, 'rugit'], [/mammouth|elephant|triceratops/, 'barrit'], [/vache|taureau|minotaure|bison|yeti/, 'meugle'], [/hibou|fantome|spectre|chauve/, 'hulule'], [/rat|lapin|slime|araignee/, 'couine'], [/canard|oiseau|pingouin|poule/, 'coin'], [/serpent|naga|hydre|lezard/, 'siffle'], [/robot|drone|golem|virus/, 'robot']];
   const DC = () => { const d = K.data('cri239', {m: {}, n: 0}); if (!d.m || typeof d.m !== 'object' || Array.isArray(d.m)) d.m = {}; return d; };
   function cri(m) { const q = S.k2 && S.k2.cri239 && S.k2.cri239.m ? S.k2.cri239.m[m.uid] : null; if (q && CRIS[q.c] && TONS[q.p]) return q; const D = ENEMIES[m.type] || {}, s = /*fr*/`${m.type} ${D.shape || ''}`.toLowerCase(), h = PREF.find(p => p[0].test(s)); return {c: h ? h[1] : CK[strHash(m.type) % CK.length], p: (D.size || 1) > 1.6 ? 1 : (D.size || 1) < 0.8 ? 3 : 2}; }
-  function crier(q, x, z) { if (!q || !CRIS[q.c] || !TONS[q.p] || AU.mute) return; const v = x == null ? 1 : clamp(1 - Math.hypot(x - player.pos.x, z - player.pos.z) / 32, 0, 1); if (v > 0.03) CRIS[q.c][2](TONS[q.p][1], v * clamp(AU.sfx == null ? 1 : AU.sfx, 0, 1)); }
+  /* de vrais enregistrements libres de droits (public/sfx/cri_*.m4a, sources dans LICENSE-cris.txt), chargés quand on monte ou qu'on ouvre la fenêtre ;
+     pas encore chargé ou introuvable : le son fabriqué ci-dessus prend le relais */
+  const VRAIS = ['rugit', 'hennit', 'miaule', 'aboie', 'barrit', 'meugle', 'hulule', 'couine', 'coin', 'siffle', 'klaxon'], SONS = {}; let charge = false;
+  function chargeCris() { if (charge || !actx) return; charge = true; VRAIS.forEach(k => fetch(`/sfx/cri_${k}.m4a`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => new Promise((ok, ko) => actx.decodeAudioData(b, ok, ko))).then(b => { SONS[k] = b; }).catch(() => {})); }
+  function vraiCri(k, f, v) { if (!SONS[k] || !actx) return false; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = SONS[k]; s.playbackRate.value = f * (0.97 + Math.random() * 0.06); g.gain.value = 0.9 * v; s.connect(g); g.connect(sfxBus); s.start(); return true; }
+  function crier(q, x, z) { if (!q || !CRIS[q.c] || !TONS[q.p] || AU.mute) return; const v = x == null ? 1 : clamp(1 - Math.hypot(x - player.pos.x, z - player.pos.z) / 32, 0, 1), f = TONS[q.p][1]; chargeCris(); if (v > 0.03 && !vraiCri(q.c, f, v)) CRIS[q.c][2](f, v); }
   let dern = -1e9, pousse = 0;
   function criMonture() { const m = findMount(S.selMount); if (!m || !player.riding || panelOpen || voyage) return; const n = performance.now(); if (n - dern < 2500) return; dern = n; const q = cri(m); crier(q); pousse = 0.5; dmgNum(player.pos.clone(), CRIS[q.c][0], '#ffffff', 3.4); NX.tx('cri239', {c: q.c, p: q.p}); DC().n++; if (DC().n % 5 === 1) K.save(); achCheck(); }
   window.crier239 = criMonture;
@@ -63044,18 +63050,18 @@ body.deux232 #panel{position:fixed;width:min(720px,calc(50vw - 24px))!important;
   HOOK.key.push(k => { if (k === '7' && player.riding && !panelOpen) { criMonture(); return true; } return false; });
   let bou = null; HOOK.tick.push(dt => {
     if (pousse > 0 && mountObj) { const a = pousse; pousse = Math.max(0, pousse - dt); const f = q => 1 + Math.sin(q / 0.5 * Math.PI) * 0.12; mountObj.g.scale.multiplyScalar(f(pousse) / f(a)); }
-    const v = player.riding && !panelOpen && !voyage && !player.dying && !document.body.classList.contains('k2clean'); if (!v) { if (bou) { bou.remove(); bou = null; } return; }
+    const v = player.riding && !panelOpen && !voyage && !player.dying && !document.body.classList.contains('k2clean'); if (!v) { if (bou) { bou.remove(); bou = null; } return; } chargeCris();
     if (!bou) { bou = document.createElement('button'); bou.id = 'cri239b'; bou.type = 'button'; bou.className = 'pe'; bou.style.cssText = `position:fixed;${IS_TOUCH ? 'left:calc(78px + env(safe-area-inset-left));top:41%' : 'left:calc(50% - 300px);bottom:64px'};z-index:22;width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:#b5533c;color:#fff;font:800 24px system-ui;box-shadow:0 3px 10px #0006;padding:0`; bou.addEventListener('click', () => { bou.blur(); criMonture(); }); document.body.appendChild(bou); }
     const m = findMount(S.selMount), q = m ? cri(m) : null, s = q ? CRIS[q.c][0] : '📢'; if (bou.dataset.s !== s) { bou.dataset.s = s; bou.textContent = s; bou.setAttribute('aria-label', __t('Faire crier ta monture')); bou.title = __t('Cri de ta monture (touche 7)'); } bou.style.opacity = performance.now() - dern < 2500 ? 0.45 : 1;
   });
-  PANELS.cri239 = {title: () => __t('📢 Le cri de ta monture'), html: () => { const m = findMount(S.selMount); if (!m) return item(__t('Choisis d’abord une monture'), __t('Va dans ton écurie et choisis celle que tu veux faire crier.')) + row(btn('cmd', __t('🐴 Mon écurie'), ' data-cmd="/ecurie"', 'green')); const q = cri(m); return item(`${nomM(m)} : ${CRIS[q.c][0]} ${CRIS[q.c][1]}`, __tt`Quand tu es sur son dos, touche le bouton rond ${CRIS[q.c][0]} (ou la touche 7). Les joueurs autour de toi l’entendent aussi.`) + row(btn('cri239e', __t('🔊 Écouter'), '', 'green')) + item(__t('Le cri'), __t('Touche un cri pour l’entendre et le choisir.')) + row(CK.map(k => btn('cri239c', `${CRIS[k][0]} ${CRIS[k][1]}`, ` data-k="${k}"`, q.c === k ? 'green' : 'alt')).join('')) + item(__t('Grave ou aigu'), __t('Chaque monture garde son propre réglage.')) + row(TONS.map((t, i) => btn('cri239p', t[0], ` data-k="${i}"`, q.p === i ? 'green' : 'alt')).join('')); }};
+  PANELS.cri239 = {title: () => __t('📢 Le cri de ta monture'), html: () => { chargeCris(); const m = findMount(S.selMount); if (!m) return item(__t('Choisis d’abord une monture'), __t('Va dans ton écurie et choisis celle que tu veux faire crier.')) + row(btn('cmd', __t('🐴 Mon écurie'), ' data-cmd="/ecurie"', 'green')); const q = cri(m); return item(`${nomM(m)} : ${CRIS[q.c][0]} ${CRIS[q.c][1]}`, __tt`Quand tu es sur son dos, touche le bouton rond ${CRIS[q.c][0]} (ou la touche 7). Les joueurs autour de toi l’entendent aussi.`) + row(btn('cri239e', __t('🔊 Écouter'), '', 'green')) + item(__t('Le cri'), __t('Touche un cri pour l’entendre et le choisir.')) + row(CK.map(k => btn('cri239c', `${CRIS[k][0]} ${CRIS[k][1]}`, ` data-k="${k}"`, q.c === k ? 'green' : 'alt')).join('')) + item(__t('Grave ou aigu'), __t('Chaque monture garde son propre réglage.')) + row(TONS.map((t, i) => btn('cri239p', t[0], ` data-k="${i}"`, q.p === i ? 'green' : 'alt')).join('')) + __t('<small>De vrais enregistrements. Canard : Jonathon Jongsma, CC BY-SA 3.0. Tous les auteurs : <a href="/sfx/LICENSE-cris.txt" target="_blank" rel="noopener">voir la liste</a>.</small>'); }};
   const regle = (k, v) => { const m = findMount(S.selMount); if (!m) return; const q = Object.assign({}, cri(m)); q[k] = v; const d = DC(); Object.keys(d.m).forEach(u => { if (!findMount(+u) && !(S.sanct || []).some(o => String(o.uid) === u) && !(S.chestMounts || []).some(o => String(o.uid) === u)) delete d.m[u]; }); d.m[m.uid] = {c: q.c, p: q.p}; K.save(); crier(q); renderPanel(); };
   ACTS.cri239e = () => { const m = findMount(S.selMount); if (m) crier(cri(m)); }; ACTS.cri239c = b => { if (CRIS[b.dataset.k]) regle('c', b.dataset.k); }; ACTS.cri239p = b => { if (TONS[+b.dataset.k]) regle('p', +b.dataset.k); };
   K.add({cmd: '/cri', alias: ['/crimonture'], cat: 'collection', title: __t('📢 Le cri de ta monture'), desc: __t('choisis un cri grave ou aigu pour chaque monture'), help: __t('sur ta monture, touche le bouton rond ou la touche 7. Les autres joueurs l’entendent.'), panel: 'cri239'});
   { const h0 = window.stableExtraHtml; window.stableExtraHtml = sm => (h0 ? h0(sm) : '') + `<div class="row" style="gap:8px;flex-wrap:wrap">${sm ? btn('cmd', __t('📢 Son cri'), ' data-cmd="/cri"', 'alt') : ''}${btn('cmd', __t('🐎 Le pré des montures'), ' data-cmd="/pre"', 'green')}</div>`; }
 
   ACH.push({id: 'mouton239', name: __t('Coiffeur de moutons'), what: 'moutons tondus', t: [1, 10, 50], title: __t('le Coiffeur'), get: () => K.data('mouton239', {n: 0}).n || 0}, {id: 'coupes239', name: __t('Toutes les coupes'), what: __t('coupes de mouton différentes'), t: [3, 8], title: __t('des Ciseaux d’or'), get: () => Object.keys(DM().vu).length}, {id: 'pre239', name: __t('Ami des montures'), what: __t('caresses au pré'), t: [5, 50, 200], title: __t('du Grand Pré'), get: () => DP().n || 0}, {id: 'cri239', name: 'Quel vacarme !', what: __t('cris de monture'), t: [10, 100], title: __t('le Bruyant'), get: () => DC().n || 0});
-  K.tests.animaux239 = () => ({DM, laine, tondre, COUPES, COUL, garde, P, DP, amis, reglerDodo, caresser, cri, crier, CRIS, criMonture, etat, amie, coeurs});
+  K.tests.animaux239 = () => ({DM, laine, tondre, COUPES, COUL, garde, P, DP, amis, reglerDodo, caresser, cri, crier, CRIS, VRAIS, SONS, criMonture, etat, amie, coeurs});
 })();
 
 </script>

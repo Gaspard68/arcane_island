@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.283.0](https://github.com/Gaspard68/arcane_island/compare/v2.282.2...v2.283.0) (2026-12-27)
+
+### Nouveautés
+
+* les cris des montures sont de vrais enregistrements ([#42](https://github.com/Gaspard68/arcane_island/issues/42)) ([d6104a1](https://github.com/Gaspard68/arcane_island/commit/d6104a1c804808d543d5ededc189f78368d33772))
+
 ## [2.282.2](https://github.com/Gaspard68/arcane_island/compare/v2.282.1...v2.282.2) (2026-12-27)
 
 ### Corrections
