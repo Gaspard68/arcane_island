@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.282.2](https://github.com/Gaspard68/arcane_island/compare/v2.282.1...v2.282.2) (2026-12-27)
+
+### Corrections
+
+* on peut de nouveau dessiner sur le mur de graffitis, et /fermerile rouvre la bonne fenêtre ([#41](https://github.com/Gaspard68/arcane_island/issues/41)) ([d1b3dbe](https://github.com/Gaspard68/arcane_island/commit/d1b3dbe3c7aec7591230640bda9d08b84c177bf3))
+
 ## [2.282.1](https://github.com/Gaspard68/arcane_island/compare/v2.282.0...v2.282.1) (2026-12-27)
 
 ### Technique
