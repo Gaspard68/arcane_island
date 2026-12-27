@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.284.1](https://github.com/Gaspard68/arcane_island/compare/v2.284.0...v2.284.1) (2026-12-27)
+
+### Corrections
+
+* l’invasion affiche 0 % à son tout début, au lieu de « NaN % » ([#48](https://github.com/Gaspard68/arcane_island/issues/48)) ([685ba43](https://github.com/Gaspard68/arcane_island/commit/685ba4386b98122cfae6743a7241a7e619f3207e))
+
 ## [2.284.0](https://github.com/Gaspard68/arcane_island/compare/v2.283.0...v2.284.0) (2026-12-27)
 
 ### Nouveautés
