@@ -100,7 +100,7 @@
   function montre() {
     if (!H) return; const cr = H.mode === 'creer', monTour = cr ? (H.i % 2 === 0) === H.premier : H.a < 0, attend = H.att > 0;
     K.hud('poi280h', `🤝 <b>${esc(H.nom)}</b> · ${cr ? __t('On invente') : __t('De mémoire')}<br>${Array.from({length: LONG}, (x, n) => (n < H.i ? GE[+H.seq[n]][0] : n === H.i ? '❔' : '·')).join(' ')}<br><small>${attend ? __t('Prêt…') : monTour ? (cr ? __t('Choisis un geste !') : __t('Quel est le geste ?')) : __tt`${esc(H.nom)} choisit…`}</small>`, '#ffd84a');
-    NX.bar('poi280', GE.map(([ic, n], i) => `<button class="btn ${monTour && !attend ? '' : 'alt'}" data-b="${i}" aria-label="${__t(n)}" title="${__t(n)}"${monTour && !attend ? '' : ' disabled'} style="font-size:26px;min-width:54px;min-height:54px;padding:2px">${ic}</button>`).join('') + '<button class="btn red" data-b="x" aria-label="Arrêter" style="min-height:54px">✕</button>', w => { if (w === 'x') { envoie({o: 'stop'}); stop(); } else choisit(+w); }).style.bottom = 'calc(128px + env(safe-area-inset-bottom))';
+    NX.bar('poi280', GE.map(([ic, n], i) => `<button class="btn ${monTour && !attend ? '' : 'alt'}" data-b="${i}" aria-label="${__t(n)}" title="${__t(n)}"${monTour && !attend ? '' : ' disabled'} style="font-size:26px;min-width:54px;min-height:54px;padding:2px">${ic}</button>`).join('') + '<button class="btn red" data-b="x" aria-label="Arrêter" style="min-height:54px">✕</button>', w => { if (w === 'x') { envoie({o: 'stop'}); stop(); } else choisit(+w); }).style.bottom = 'calc(176px + env(safe-area-inset-bottom))';
   }
   function choisit(g) {
     if (!H || H.att > 0 || !(g >= 0 && g < 8)) return; const cr = H.mode === 'creer';
