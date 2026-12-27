@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=6b7e23d5be"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=0f74c4789e"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -3729,6 +3729,12 @@ function buyOutfit(k) {
   if (OUTFITS[k].custom) { S.custom = k; applyOutfit(wornFor(W)); const wid = outfitWeaponOf(k); if (wid && !ownsWeapon(wid)) { giveWeapon(wid, 1, 1); toast(__tt`Arme offerte avec la tenue : ${WEAPONS[wid].name}${WEAPONS[wid].special ? __t(' (attaque spéciale : G)') : ''}`, '#7ee0a1'); } }
   refreshHud(true); persist(); if (panelOpen) { const sc = $('#panelBody').scrollTop; renderPanel(); $('#panelBody').scrollTop = sc; }
 }
+/* liste 12, n° 2 : « la combinaison », « le manteau », « l’armure » : le bon petit mot devant chaque tenue */
+function tenueLe(k) {
+  const n = OUTFITS[k].name; if (__t('le {0}') !== 'le {0}') return __t('le {0}').replace('{0}', n);
+  const m = n.charAt(0).toLowerCase() + n.slice(1); if (/^[aeiouyhéèêà]/i.test(m)) return 'l’' + m;
+  return (/^(?:tenue|combinaison|robe|tunique|cape|veste|princesse|kunoichi|momie)/.test(m) ? /*fr*/'la ' : /*fr*/'le ') + m;
+}
 /* sans la tenue de l'île : 5 dégâts/s, 10/s après 5 s, 20/s après 15 s */
 let envT = 0, envAcc = 0, envWarnClosed = false; // la popup peut être fermée (les dégâts continuent)
 function envTick(dt) {
@@ -4484,7 +4490,7 @@ const ECLIPSE_RED = new THREE.Color(0xa8442a), NIGHT_SKY = new THREE.Color(0x0b1
 function eclipseAmount() {
   if (typeof WX === 'undefined' || !W || W.interior) return null;
   if (WX.c && WX.c.ecl > 0.5) return {p: (srvNow() % 180000) / 180000, n: 'meteo'}; /* « éclipse » choisie : la Lune passe dans l'ombre toutes les 3 min (la nuit) */
-  const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null;
+  const h = clockHour(), e = h >= 23 ? h - 23 : h < 2 ? h + 1 : -1; if (e < 0) return null; if (window.PHENO && PHENO.pendant(5, srvNow())) return null; /* un seul grand phénomène à la fois */
   const sea = WX.sea != null ? WX.sea : seasonTarget(); if (seasonW(sea, 3) < 0.5) return null;
   const n = Math.floor(srvNow() / DAY_MS); if (rng(strHash('eclipse:' + n) % 2147483000 + 6)() >= 0.5) return null;
   return {p: e / 3, n};
@@ -10648,7 +10654,7 @@ function mountSpecial() {
   const sp = curSpecial();
   if (!sp) {
     const w = WEAPONS[curWeaponId()], k = w && w.special ? weaponOutfit(curWeaponId()) : null;
-    if (k) toast(__tt`${w.special.name} : porte la ${OUTFITS[k].name} pour utiliser cette attaque spéciale`, '#ff9a8b');
+    if (k) toast(__tt`${w.special.name} : porte ${tenueLe(k)} pour utiliser cette attaque spéciale`, '#ff9a8b');
     else toast(__t('Attaque spéciale : monte une monture (R) ou prends une arme spéciale avec sa tenue (ex. les Trois sabres avec la Tenue de Zoro)'));
     return;
   }
@@ -13160,7 +13166,7 @@ function travel(target, spawn, msg, after, mode) {
     player.portalLock = 1.2;
     if (after) after();
     updateBanner(); setRiding(keepRide); if (!SAIYAN_FORMS[powerKey()] && !SAIYAN_FORMS[customOutfit()]) S.ssj = 0; applyOutfit(wornFor(WORLDS[target])); updateSsjBtn(); envT = 0; envAcc = 0; envWarnClosed = false; persist();
-    if (!outfitOk(WORLDS[target])) toast(__tt`Attention : il te faut la ${OUTFITS[outfitFor(WORLDS[target])].name} ici !`, '#ff9a8b');
+    if (!outfitOk(WORLDS[target])) toast(__tt`Attention : il te faut ${tenueLe(outfitFor(WORLDS[target]))} ici !`, '#ff9a8b');
   };
   // portail Base ↔ Sanctuaire : cinématique du passage magique
   if (mode === 'portal' && !voyage && W && WORLDS[target] && ((W.baseIsle && WORLDS[target].sanct) || (W.sanct && WORLDS[target].baseIsle))) { closePanel(); startPortalTrip(worldId, target, arrive); return; }
@@ -13555,7 +13561,7 @@ function renderPanel() {
     h += `<button class="btn green" data-act="cmd" data-cmd="/tutocomplet" style="align-self:flex-start;font-size:16px">📖 ${__t('Tutoriel complet : tout le jeu expliqué')}</button>`; /* 2.181 */
     h += __tt`<small>Le panneau <b>Commandes</b> (touche C) permet aussi de les lancer d’un clic.</small>` + HELP_LINES.map(([t, col]) => col ? `<b style="display:block;margin-top:10px;color:#b8860b">${esc(t)}</b>` : `<div class="item"><small>${esc(t)}</small></div>`).join('') + HELP_EXTRA.join(''); /* 2.166 : aide des modules */
   } else if (PANELS[panelOpen]) { /* 2.166 : fenêtres des modules */
-    try { title.textContent = PANELS[panelOpen].title(); h += PANELS[panelOpen].html(); } catch (e) { console.warn(e); h += `<small>${__t('Erreur dans cette fenêtre')}</small>`; }
+    try { title.textContent = PANELS[panelOpen].title(); h += PANELS[panelOpen].html(); } catch (e) { console.warn(e); h += window.K2 && K2.panne ? K2.panne('reessaie288') : `<small>${__t('Erreur dans cette fenêtre')}</small>`; }
   } else if (panelOpen === 'activites') {
     title.textContent = __t('🧭 Activités');
     h += activitesHtml();
@@ -15030,7 +15036,7 @@ function toast(text, color) {
   const gk = say ? '' : String(text).replace(/[\d\s.,+−-]+/g, '#'), T0 = $('#toast');
   const same = gk && T0 && [...T0.children].find(o => o.dataset.gk === gk && !o.dataset.out);
   if (same) {
-    const n = (+same.dataset.n || 1) + 1; same.dataset.n = n; same.textContent = text + ' ×' + n; if (color) same.style.background = color;
+    const n = (+same.dataset.n || 1) + 1; same.dataset.n = n; same.textContent = toastTexte(text) + ' ×' + n; if (color) same.style.background = color;
     clearTimeout(same._t); same.dataset.until = Date.now() + 4500; same._t = setTimeout(() => toastEnd(same), 4500); if (TOASTQ.length) toastHurry();
     same.animate([{transform: 'scale(1.06)'}, {transform: 'scale(1)'}], {duration: 180});
     return;
@@ -15060,14 +15066,15 @@ function toastHurry() {
 }
 /* liste 8, n° 5 : la commande écrite dans un message (« tape /calendrier ») s'ouvre quand on touche le message ; seulement les commandes de la fenêtre
    Activités et celles-ci, pour qu'un texte écrit par un joueur ne puisse jamais lancer autre chose */
-const TOAST_CMDS = new Set(/*fr*/'ambulant armure avent badges bilan boss bossmonde adebloquer calendrier carte cartepostale courrier echange ferme fete feux forger gemmes guilde hotel iles invasion jeux livredor mairie manette monalbum murphotos perdu prets primes quetedujour quetesjoueurs radio raid reputation saison signalements tableau tournoi venger village vip'.split(' ').map(c => '/' + c));
+const TOAST_CMDS = new Set(/*fr*/'aide ambulant armure avent badges bilan boss bossmonde adebloquer calendrier carte cartepostale courrier echange ferme fete feux forger gemmes guilde hotel iles invasion jeux livredor mairie manette monalbum murphotos perdu prets primes quetedujour quetesjoueurs radio raid reputation saison signalements tableau tournoi venger village vip'.split(' ').map(c => '/' + c));
+const toastTexte = t => (IS_TOUCH && window.K2 && K2.tactile ? K2.tactile(t) : t); /* liste 12, n° 8 : « touche ici » sur téléphone */
 function toastCmd(text) {
   for (const m of String(text).matchAll(/(?:^|[\s(«:])(\/[a-zà-ÿ][a-zà-ÿ0-9_]+)/gi)) { const c = norm(m[1]); if (CMDS[c] && (TOAST_CMDS.has(c) || ACTIVITIES.some(a => a[1] === c))) return c; }
   return '';
 }
 function toastShow(it, say) {
   const text = it.text, el = document.createElement('div'), T = $('#toast'), cmd = say ? '' : toastCmd(text);
-  el.dataset.gk = it.gk; el.dataset.n = it.n; el.dataset.t0 = Date.now(); el.className = 'card toast' + (say ? ' say' : '') + (cmd ? ' tap' : ''); el.textContent = text + (it.n > 1 ? ' ×' + it.n : ''); if (it.color) el.style.background = it.color;
+  el.dataset.gk = it.gk; el.dataset.n = it.n; el.dataset.t0 = Date.now(); el.className = 'card toast' + (say ? ' say' : '') + (cmd ? ' tap' : ''); el.textContent = (cmd ? toastTexte(text) : text) + (it.n > 1 ? ' ×' + it.n : ''); if (it.color) el.style.background = it.color;
   if (say) [...T.querySelectorAll('.say')].forEach(o => o.remove());
   T.appendChild(el);
   if (say) { el.style.pointerEvents = 'auto'; el.title = __t('Touche pour fermer'); el.addEventListener('pointerdown', () => el.remove()); }
@@ -37773,13 +37780,13 @@ function startGame(user, save) {
     const d = SD();
     let h = __tt`<div class="item"><b>🪂 Saut en parachute</b><small>Dans la montgolfière, monte à au moins ${MIN_ALT} m puis saute (/parachute). En chute libre, ouvre ton parachute (${IS_TOUCH ? 'bouton Saut' : __t('Espace')}), dirige-toi vers la cible et attention au vent ! Centre = 100 points, et +10 si tu ouvres ton parachute tard (sous 20 m).</small>`
       + __tt`<small>🏆 Record : <b>${d.best ? d.best + ' points' : '—'}</b> · sauts : ${d.plays} · dans le mille : ${d.wins} · 💰 récompense du jour : ${d.paid ? __t('déjà prise') : 'disponible'}</small>`;
-    if (worldId === BALLOON) h += '<div class="row" style="gap:6px"><button class="btn green" data-act="b052_go">Sauter !</button></div>';
+    if (enBallon()) h += '<div class="row" style="gap:6px"><button class="btn green" data-act="b052_go">Sauter !</button></div>';
     else h += __t('<div class="row" style="gap:6px"><button class="btn" data-act="b052_bal">🎈 Aller à la montgolfière</button></div>');
     return h + '</div>';
   }};
   ACTS.b052_go = () => jump();
   ACTS.b052_bal = () => { closePanel(); if (CMDS['/montgolfiere']) CMDS['/montgolfiere']('', []); };
-  CMDS['/parachute'] = () => { if (worldId === BALLOON) jump(); else openPanel(P); };
+  CMDS['/parachute'] = () => { if (enBallon()) jump(); else openPanel(P); };
   CMDS['/parachuteok'] = () => { if (!isAdm()) return; SD().paid = 0; persist(); jump(); };
 
   HELP_EXTRA.push(__t('<div class="item"><b>🪂 Parachute</b><small>Dans la montgolfière, monte haut puis tape /parachute : tu sautes ! Ouvre ton parachute avec Espace (ou Saut), vise la cible au sol et attention au vent. Record et petite récompense une fois par jour.</small></div>'));
@@ -39486,7 +39493,7 @@ function startGame(user, save) {
   }
   function load() {
     if (!logged()) { setData(localView()); return; }
-    api('GET', '/anniversaire').then(r => { if (r.ok) setData(r.data); }).catch(() => setData(localView()));
+    api('GET', '/anniversaire').then(r => { setData(r.ok && r.data && isFinite(+new Date(r.data.created_at || NaN)) ? r.data : {err: true}); }).catch(() => setData(localView()));
   }
   function setData(d) {
     A.d = d;
@@ -39545,7 +39552,7 @@ function startGame(user, save) {
   PANELS.b062 = {
     title: () => __t('🎂 Anniversaire du compte'),
     html: () => {
-      const d = A.d; if (!d) return item(__t('Chargement…'), __t('Un instant.'));
+      const d = A.d; if (!d) return item(__t('Chargement…'), __t('Un instant.')); if (d.err) return window.K2.panne('b062_re');
       let h = item(logged() ? __t('📅 Ton compte est né le') : __t('📅 Ta première partie avec cette nouveauté'), dstr(d.created_at));
       if (d.birthday && !d.claimed) h += __tt`<div class="item" style="background:#fff7d6"><b>🎉 C’est ton anniversaire ! (${d.years} an${d.years > 1 ? 's' : ''})</b><small>Un gâteau t’attend : souffle les bougies pour gagner ${fmt(d.gold)} $ et 10 potions.</small><div class="row">${btn('b062_cake', __t('🎂 Faire venir le gâteau ici'), '', 'green')}</div></div>`;
       else if (d.birthday) h += item(__t('🎂 Bougies soufflées'), __t('Tu as déjà ouvert ton cadeau cette année. Rendez-vous l’an prochain !'));
@@ -39554,6 +39561,7 @@ function startGame(user, save) {
       return h;
     }
   };
+  ACTS.b062_re = () => { A.d = null; renderPanel(); load(); };
   ACTS.b062_cake = () => { if (A.cake) removeCake(); placeCake(); closePanel(); };
   CMDS['/anniversaire'] = () => { openPanel('b062'); load(); };
   CMDS['/anniversairetest'] = () => {
@@ -39590,7 +39598,7 @@ function startGame(user, save) {
 
   function load() {
     if (!logged()) { P.err = true; if (panelOpen === 'b063') renderPanel(); return; }
-    api('GET', '/sondage').then(r => { if (r.ok) { P.d = r.data; P.err = false; } else P.err = true; }).catch(() => { P.err = true; })
+    api('GET', '/sondage').then(r => { const d = r.ok && r.data; if (d && d.question && Array.isArray(d.answers) && Array.isArray(d.pct)) { P.d = d; P.err = false; } else P.err = r.ok && d && d.question === null ? 'rien' : true; }).catch(() => { P.err = true; })
       .finally(() => { if (panelOpen === 'b063') renderPanel(); remind(); });
   }
   /* une seule fois par jour : « nouvelle question du jour » dans le journal */
@@ -39605,7 +39613,7 @@ function startGame(user, save) {
     html: () => {
       if (!logged()) return item(__t('Il faut un compte'), __t('Le sondage du jour réunit les votes de tous les joueurs : connecte-toi avec un compte en ligne.'));
       const d = P.d;
-      if (!d) return item(P.err ? __t('Pas de connexion au serveur') : __t('Chargement…'), P.err ? __t('Réessaie dans un moment.') : __t('Un instant.'));
+      if (!d) return P.err === 'rien' ? item(__t('Pas encore de question'), __t('La question du jour arrive bientôt : reviens un peu plus tard.')) : P.err ? window.K2.panne('b063_reload') : item(__t('Chargement…'), __t('Un instant.'));
       let h = __tt`<div class="item" style="background:#fff7d6"><b style="font-size:16px">❓ ${esc(d.question)}</b><small>Une nouvelle question chaque jour à minuit. ${d.mine == null ? __tt`Vote pour voir ce que pensent les autres (et gagne ${fmt(reward())} $ !)` : __tt`${fmt(d.total)} joueur${d.total > 1 ? 's ont' : ' a'} voté.`}</small></div>`;
       if (d.mine == null) {
         h += `<div class="bgrid">${d.answers.map((a, i) => btn('b063_vote', esc(a), ` data-k="${i}"`)).join('')}</div>`;
@@ -41375,6 +41383,22 @@ function startGame(user, save) {
 })();
 
 </script>
+<script id="mod-z079-un-phenomene-a-la-fois">
+/* ===== Liste 12, n° 6 : un seul grand phénomène à la fois =====
+   Éclipse de soleil, faible gravité, marée basse, baleines du ciel et aurores passent chacun leur tour, du plus rare au plus courant.
+   La météo (neige, pluie, vent, brouillard…) continue toujours : elle se mélange avec le phénomène du moment. */
+(() => {
+  'use strict';
+  const L = [];
+  window.PHENO = {
+    /* rang : 1 passe avant 2 ; sur(a, b) : ce phénomène a-t-il lieu entre ces deux moments ? */
+    add: (rang, sur) => L.push({rang, sur}),
+    pris: (rang, a, b) => L.some(p => { try { return p.rang < rang && p.sur(a, b); } catch (e) { return false; } }),
+    pendant: (rang, a) => window.PHENO.pris(rang, a, a + 1)
+  };
+})();
+
+</script>
 <script id="mod-z080-autographes">
 /* ===== Brouillon 080 « Autographes » : quand tu parles à un PNJ qui a un nom (touche E), il signe ton carnet (/autographes) ===== */
 (() => {
@@ -41572,8 +41596,10 @@ function startGame(user, save) {
   /* passage du créneau n : {start, n, a} ou null */
   function plan(n) {
     const h = strHash('b082:' + n); if (h % 100 >= 45) return null;
-    return {start: n * SLOT + 60000 + (Math.floor(h / 100) % 9) * 60000, n: 1 + Math.floor(h / 900) % 3, a: (Math.floor(h / 2700) % 628) / 100, id: n};
+    const start = n * SLOT + 60000 + (Math.floor(h / 100) % 9) * 60000; if (PHENO.pris(4, start, start + DUR)) return null;
+    return {start, n: 1 + Math.floor(h / 900) % 3, a: (Math.floor(h / 2700) % 628) / 100, id: n};
   }
+  PHENO.add(4, (a, b) => { if (BW.force && BW.force.start < b && BW.force.start + DUR > a) return true; const p = plan(Math.floor(a / SLOT)); return !!p && p.start < b && p.start + DUR > a; });
   function current() {
     const now = srvNow();
     if (BW.force && now < BW.force.start + DUR) return BW.force;
@@ -41806,6 +41832,7 @@ function startGame(user, save) {
     if (E.force > now) return {start: E.force - DUR, end: E.force, id: 'test'};
     const s = Math.floor(now / SLOT) * SLOT + OFF; return now >= s && now < s + DUR ? {start: s, end: s + DUR, id: 's' + s} : null;
   }
+  PHENO.add(1, (a, b) => { if (E.force > srvNow() && E.force - DUR < b && E.force > a) return true; const s = Math.floor(a / SLOT) * SLOT + OFF; return s < b && s + DUR > a; });
   const nextStart = () => { const now = srvNow(), s = Math.floor(now / SLOT) * SLOT + OFF; return s + DUR > now ? s : s + SLOT; };
   const outside = () => W && !W.interior && !voyage && typeof wxEnv === 'function' && wxEnv() === 'air';
   /* 0 → 1 → 0 : l'ombre arrive en 40 s, reste, puis repart en 40 s */
@@ -42030,7 +42057,8 @@ function startGame(user, save) {
   const NO_WORLDS = ['montagne'];
   const G = {force: 0, t: 0, hud: null, fx: null, jump0: null, best: 0};
 
-  function win(n) { return strHash('b086:' + n) % 100 < 35 ? {start: n * HOUR + OFF, end: n * HOUR + OFF + DUR, id: 'h' + n} : null; }
+  function win(n) { return strHash('b086:' + n) % 100 < 35 && !PHENO.pris(2, n * HOUR + OFF, n * HOUR + OFF + DUR) ? {start: n * HOUR + OFF, end: n * HOUR + OFF + DUR, id: 'h' + n} : null; }
+  PHENO.add(2, (a, b) => { if (G.force > srvNow() && G.force - DUR < b && G.force > a) return true; const w = win(Math.floor(a / HOUR)); return !!w && w.start < b && w.end > a; });
   function current() {
     const now = srvNow(); if (G.force > now) return {start: G.force - DUR, end: G.force, id: 'test'};
     const w = win(Math.floor(now / HOUR)); return w && now >= w.start && now < w.end ? w : null;
@@ -42317,11 +42345,13 @@ function startGame(user, save) {
   const SLOT = 40 * 60000, OFF = 25 * 60000, DUR = 6 * 60000, GAP = 24, ISR = 5;
   const T = {force: 0, on: false, a0: 0, base: 0, half: 0, g: null, it: null, key: null, t: 0, warned: null, orig: null};
 
+  const libre = s => !PHENO.pris(3, s, s + DUR); /* une éclipse ou la faible gravité au même moment : la mer attend la fois d'après */
+  PHENO.add(3, (a, b) => { if (T.force > srvNow() && T.force - DUR < b && T.force > a) return true; const s = Math.floor(a / SLOT) * SLOT + OFF; return s < b && s + DUR > a && libre(s); });
   function win() {
     const now = srvNow(); if (T.force > now) return {start: T.force - DUR, end: T.force, id: 'test'};
-    const s = Math.floor(now / SLOT) * SLOT + OFF; return now >= s && now < s + DUR ? {start: s, end: s + DUR, id: 'm' + s} : null;
+    const s = Math.floor(now / SLOT) * SLOT + OFF; return now >= s && now < s + DUR && libre(s) ? {start: s, end: s + DUR, id: 'm' + s} : null;
   }
-  const nextStart = () => { const now = srvNow(), s = Math.floor(now / SLOT) * SLOT + OFF; return s + DUR > now ? s : s + SLOT; };
+  const nextStart = () => { const now = srvNow(); let s = Math.floor(now / SLOT) * SLOT + OFF; if (s + DUR <= now) s += SLOT; while (!libre(s)) s += SLOT; return s; };
   const okWorld = () => W && !W.interior && !W.arena && !W.tower && !voyage && typeof canSwim === 'function' && canSwim();
 
   const SHAPE_OK = () => !!(W && !W.interior);
@@ -42447,9 +42477,11 @@ function startGame(user, save) {
   /* numéro de la nuit du jeu : la nuit va de 18 h à 6 h, on la compte avec le jour où elle commence */
   const nightId = () => Math.floor((srvNow() - DAY_MS / 2) / DAY_MS);
   const auroraNight = () => strHash('b090:' + nightId()) % 3 !== 0;
+  /* un autre grand phénomène passe : les aurores attendent leur tour (la neige et la pluie, elles, restent) */
+  const attend = () => PHENO.pendant(5, srvNow()) || !!eclipseAmount();
   function active() {
     if (A.force > srvNow()) return cold() || !!(W && !W.interior);
-    return cold() && auroraNight() && nightAmount() > 0.6;
+    return cold() && auroraNight() && nightAmount() > 0.6 && !attend();
   }
   try {
     if (typeof wxKind === 'function') {
@@ -42472,7 +42504,7 @@ function startGame(user, save) {
       const o = st(), id = W.uni + ':' + nightId(); if (o.last !== id) { o.last = id; o.nights++; persist(); achCheck(); }
       toast(__t('🌌 Des aurores boréales dansent dans le ciel ! XP des monstres +30 % tant qu’elles brillent'), '#6affb0'); sfx('magic', 0.35);
     }
-    if (!on && A.was) toast(__t('🌌 Les aurores boréales s’effacent…'), '#9fdcff');
+    if (!on && A.was && nightAmount() < 0.6) toast(__t('🌌 Les aurores boréales s’effacent…'), '#9fdcff');
     A.was = on;
   });
   HOOK.world.push(() => { A.was = false; A.t = 0.5; });
@@ -42488,7 +42520,7 @@ function startGame(user, save) {
     html: () => {
       const o = st(), nx = nextNight();
       return item(__t('Comment ça marche ?'), __t('Sur les îles froides (l’univers de glace, et toutes les îles en hiver), des aurores boréales brillent 2 nuits sur 3. Tant qu’elles dansent dans le ciel, les monstres donnent 30 % d’XP en plus !'))
-        + item(__t('En ce moment'), active() ? __t('🌌 Aurores boréales ! XP +30 %') : !cold() ? __t('Cette île n’est pas assez froide. Va sur l’Île Gelée, la Toundra ou le Pic du Blizzard !') : auroraNight() && nightAmount() <= 0.6 ? __tt`Ce soir, il y aura des aurores ! Attends la nuit (il est ${clockLabel()}).` : nx != null ? __tt`Prochaine nuit à aurores dans ${mmss(nx / 1000)}` : __t('Pas cette nuit.'))
+        + item(__t('En ce moment'), active() ? __t('🌌 Aurores boréales ! XP +30 %') : cold() && auroraNight() && nightAmount() > 0.6 ? __t('Un autre grand phénomène passe dans le ciel : les aurores reviennent juste après.') : !cold() ? __t('Cette île n’est pas assez froide. Va sur l’Île Gelée, la Toundra ou le Pic du Blizzard !') : auroraNight() && nightAmount() <= 0.6 ? __tt`Ce soir, il y aura des aurores ! Attends la nuit (il est ${clockLabel()}).` : nx != null ? __tt`Prochaine nuit à aurores dans ${mmss(nx / 1000)}` : __t('Pas cette nuit.'))
         + item(__t('Tes nuits'), __tt`${o.nights} nuit${o.nights > 1 ? 's' : ''} sous les aurores · ${o.kills} monstre${o.kills > 1 ? 's' : ''} battu${o.kills > 1 ? 's' : ''} dessous`);
     }
   };
@@ -47211,17 +47243,17 @@ setInterval(() => {
   let shotT = 25;
   function takeShot() {
     try {
-      renderer.render(scene, camera);
       const src = renderer.domElement, w = 480, h = Math.max(1, Math.round(w * src.height / Math.max(1, src.width)));
-      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h);
-      const url = c.toDataURL('image/jpeg', 0.6); if (url.length < 2000) return;
-      const L = JSON.parse(lsGet(SHOT_KEY, '[]')); L.push(url); while (L.length > 5) L.shift();
-      lsSet(SHOT_KEY, JSON.stringify(L));
+      if (typeof createImageBitmap !== 'function') return;
+      createImageBitmap(src, {resizeWidth: w, resizeHeight: h}).then(im => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); im.close();
+        c.toBlob(b => { if (!b || b.size < 1500) return; const f = new FileReader(); f.onload = () => { try { const L = JSON.parse(lsGet(SHOT_KEY, '[]')); L.push(f.result); while (L.length > 5) L.shift(); lsSet(SHOT_KEY, JSON.stringify(L)); } catch (e) { void e; } }; f.readAsDataURL(b); }, 'image/jpeg', 0.6);
+      }).catch(e => { void e; });
     } catch (e) { void e; }
   }
   HOOK.tick.push(dt => {
     if (!running || voyage || panelOpen || (typeof UW !== 'undefined' && UW.on)) return;
-    shotT -= dt; if (shotT <= 0) { shotT = 240; takeShot(); }
+    shotT -= dt; if (shotT <= 0) { shotT = 240; Promise.resolve().then(takeShot); } /* liste 12, n° 4 : juste après l'image du jeu, sans la redessiner ni attendre */
   });
 
   /* ---- l’écran d’attente quand il n’y a pas de connexion ---- */
@@ -50313,6 +50345,8 @@ setInterval(() => {
     if (!r.ok) { K2.bad(apiError(r.data)); return null; }
     return r.data;
   };
+  /* liste 12, n° 3 : le serveur ne répond pas (ou mal) : un message clair et un bouton pour réessayer */
+  K2.panne = act => K2.item(__t('📡 Le serveur ne répond pas bien'), __t('Ce n’est pas ta faute, et ta partie est bien gardée. Réessaie dans un petit moment.')) + K2.row(K2.btn(act, __t('🔄 Réessayer'), '', 'green'));
   /* le serveur prévient tout de suite (carte reçue, coup joué…) */
   const origPoke = rtPoke;
   rtPoke = function (d) { origPoke(d); const f = d && K2.poke[d.what]; if (f && S) try { f(d); } catch (e) { console.warn('k2 poke', e); } };
@@ -56299,13 +56333,14 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   /* ================= 34. la gazette du village ================= */
   const GZ = window.nxGazette = {d: null, no: 0}, GD = () => K.data('gazette', {seen: ''});
   GZ.load = async quiet => {
-    if (!K.online()) return; let r; try { r = await api('GET', '/village/journal'); } catch (e) { return; } GZ.no = r.status === 404 ? 1 : 0; GZ.d = r.ok ? r.data : null;
+    if (!K.online()) return; let r; try { r = await api('GET', '/village/journal'); } catch (e) { GZ.err = true; K.refresh('k2_gazette'); return; } GZ.no = r.status === 404 ? 1 : 0; const bon = r.ok && r.data && Array.isArray(r.data.records); GZ.d = bon ? r.data : null; GZ.err = !bon && !GZ.no;
     if (GZ.d && quiet && GD().seen !== String(GZ.d.week)) toast(__t('🗞️ La gazette du village est sortie : tape /gazette'), '#ffc933'); K.refresh('k2_gazette');
   };
   const GAMES = {duels: __t('aux duels')}, gname = g => GAMES[g] || (NX.gname && NX.gname[g]) || g;
   const col = (t, h) => `<div style="break-inside:avoid;margin:0 0 12px"><div style="font:800 17px Georgia,serif;border-bottom:2px solid #3a2a18;margin-bottom:4px">${t}</div><div style="font:15px/1.4 Georgia,serif">${h}</div></div>`;
+  ACTS.gaz288 = () => { GZ.err = false; renderPanel(); GZ.load(); };
   PANELS.k2_gazette = {title: () => __t('🗞️ La gazette du village'), html: () => {
-    if (!K.online()) return item(__t('Il faut un compte en ligne'), __t('La gazette raconte la semaine de ton village.')); if (GZ.no) return item(__t('Tu n’as pas encore de village'), __t('Rejoins un village avec /village : sa gazette sort chaque dimanche matin.')); const d = GZ.d; if (!d) return item(__t('Chargement…'), '');
+    if (!K.online()) return item(__t('Il faut un compte en ligne'), __t('La gazette raconte la semaine de ton village.')); if (GZ.no) return item(__t('Tu n’as pas encore de village'), __t('Rejoins un village avec /village : sa gazette sort chaque dimanche matin.')); const d = GZ.d; if (!d) return GZ.err ? K.panne('gaz288') : item(__t('Chargement…'), '');
     const names = l => l.map(esc).join(', '), s = n => (n > 1 ? 's' : ''), w = d.war;
     let h = d.photo ? col(__t('📷 La photo de la semaine'), `<img src="${esc(d.photo.data)}" alt="Photo de ${esc(d.photo.pseudo)}" style="width:100%;border:3px solid #3a2a18;box-sizing:border-box"><i>${esc(d.photo.caption || '')} (${esc(d.photo.pseudo)})</i>`) : '';
     if (w) h += col(__t('⚔️ Village contre village'), w === d.village ? __t('Notre village a gagné les épreuves ! La statue est sur la place.') : __tt`Le village ${esc(w)} a gagné cette fois. La revanche est pour le mois prochain !`);
@@ -57522,7 +57557,8 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const MINE = {list: null};
   const REASON = {insultes: __t('Insultes ou méchanceté'), triche: __t('Triche'), arnaque: __t('Arnaque (vente, échange, prêt)'), spam: __t('Spam ou pub'), autre: __t('Autre chose')};
   PANELS.rp196mine = {title: () => __t('📋 Mes signalements'), html: () => {
-    if (MINE.list === null) { api('GET', '/report/mine').then(r => { MINE.list = r && r.ok ? r.data.reports : []; if (panelOpen === 'rp196mine') renderPanel(); }).catch(() => { MINE.list = []; }); return `<small>${__t('Chargement…')}</small>`; }
+    if (MINE.list === null) { api('GET', '/report/mine').then(r => { MINE.list = r && r.ok && Array.isArray(r.data.reports) ? r.data.reports : 'panne'; if (panelOpen === 'rp196mine') renderPanel(); }).catch(() => { MINE.list = 'panne'; window.K2.refresh('rp196mine'); }); return `<small>${__t('Chargement…')}</small>`; }
+    if (MINE.list === 'panne') return window.K2.panne('rp196mine');
     if (!MINE.list.length) return `<div class="item"><b>${__t('Aucun signalement')}</b><small>${__t('Tu n’as signalé personne. Si un joueur est méchant ou triche, utilise 🚩 dans la liste des joueurs.')}</small></div>`;
     return `<small>${__t('Les admins lisent chaque signalement. « Traité » veut dire qu’un admin s’en est occupé.')}</small>` + MINE.list.map(x => `<div class="item"><b>${x.status === 'open' ? '⏳' : '✅'} ${esc(x.target)} <small style="font-weight:600;opacity:.7">· ${esc(REASON[x.reason] || x.reason)}</small></b><small>${x.status === 'open' ? __t('En attente : un admin va le regarder.') : __t('Traité par un admin.')} ${new Date(x.at).toLocaleDateString()}</small></div>`).join('');
   }};
@@ -57838,7 +57874,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     const s = Math.max(0, Math.ceil((R.end - Date.now()) / 1000));
     el.textContent = `⏱️ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ⚔️ ${R.n} ${__t('monstres')}`;
   };
-  const load = () => api('GET', '/course-du-jour').then(r => { R.data = r && r.ok ? r.data : {err: true}; if (panelOpen === 'run199') renderPanel(); }).catch(() => { R.data = {err: true}; });
+  const load = () => api('GET', '/course-du-jour').then(r => { R.data = r && r.ok && r.data && r.data.me && Array.isArray(r.data.top) ? r.data : {err: true}; if (panelOpen === 'run199') renderPanel(); }).catch(() => { R.data = {err: true}; });
   /* compte seulement les monstres de ton niveau (10 niveaux de moins au plus) : la course est juste pour tout le monde */
   HOOK.kill.push(e => { if (!R.on || !e || e.tame) return; const lv = e.level || 1; if (lv >= (S.level || 1) - 10) { R.n++; hud(); } });
   setInterval(() => { if (!R.on) return; hud(); if (Date.now() >= R.end) finish(); }, 250);
@@ -57856,7 +57892,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   PANELS.run199 = {title: () => __t('⏱️ Course du jour'), html: () => {
     if (!(online && account)) return `<div class="item"><b>${__t('Il faut un compte')}</b><small>${__t('Crée un compte pour être dans le classement.')}</small></div>`;
     if (!R.data) { load(); return `<small>${__t('Chargement…')}</small>`; }
-    if (R.data.err) return `<div class="item"><b>${__t('Le classement ne répond pas')}</b>${btn('run199reload', __t('🔄 Réessayer'), '', 'alt')}</div>`;
+    if (R.data.err) return window.K2.panne('run199reload');
     const d = R.data;
     let h = `<div class="item" style="gap:4px"><b>${__t('Bats le plus de monstres possible en 3 minutes !')}</b><small>${__t('Seuls les monstres de ton niveau comptent (10 niveaux de moins au plus) : va sur une île de ton niveau. Chaque jour, un nouveau classement.')}</small>`
       + (R.last ? `<small><b>${R.last.record ? '🎉 ' + __t('Nouveau record !') : __t('Dernière course :')} ${fmt(R.last.score)}</b></small>` : '')
@@ -66098,9 +66134,14 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   { const u0 = update; update = function (dt) {
     remet(); const r = u0.apply(this, arguments); if (S && W && running && P && P.torso) try { image1(dt); } catch (e) { if (!ME.err) { ME.err = 1; console.warn('style 261', e); } } return r; }; }
   function image1(dt) {
-    const v = lire(code()); if (player.riding) v.m = ''; habille(ME, P, v, monPx()); vivre(ME, P, time, dt, player.soar || !player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.6 ? 2 : P._ga > 0.3 ? 1 : 0, player.atkT < 1 || player.emote || player.hug ? 'coup' : true);
+    const v = lire(code()); if (player.riding) v.m = ''; habille(ME, P, v, monPx()); vivre(ME, P, time, dt, player.soar || !player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.6 ? 2 : P._ga > 0.3 ? 1 : 0, player.atkT < 1 || player.emote || player.hug ? 'coup' : true); if (ME.h261 && ME.h261.p && ME.h261.p.g) transparent(ME.h261.p.g, dt);
     if (MP.on) MP.remotes.forEach((R, id) => { if (!R.h || !R.p) return; const q = R.v261; if (!q) { if (R.h261) { habille(R, R.h, {}, ''); R.h261 = null; } return; } if (q.t) demande(id, q.t); const o = q.t && TS.l.get(id); habille(R, R.h, q, o && o.px || ''); vivre(R, R.h, time, dt, (R.jy || 0) > 0.6 ? 2 : R.h._ga > 0.3 ? 1 : 0, R.atkT < 1 || R.p.em || R.mount ? 'coup' : true); });
     if (PR.recu && Date.now() > PR.recu.fin) rendu(true); if (PR.donne && Date.now() > PR.donne.fin) { PR.donne = null; toast(__t('☂️ Ton parapluie est revenu.'), '#9fdcff'); }
+  }
+  /* liste 12, n° 5 : vu de haut, ton parapluie devient transparent pour toi (les autres le voient normal) */
+  let voile = 1; function transparent(g, dt) {
+    const d = camera.position.distanceTo(player.pos), haut = !fpv && (camera.position.y - (player.jy || 0) - 1.5) / Math.max(1, d) > 0.42; voile += ((haut ? 0.34 : 1) - voile) * Math.min(1, dt * 5);
+    g.traverse(o => { if (!o.isMesh || o.parent === g.userData.go) return; if (!o.userData.v288) { o.userData.v288 = 1; o.material = o.material.clone(); o.material.transparent = true; } o.material.opacity = voile; o.material.depthWrite = voile > 0.9; });
   }
   HOOK.state.push(st => { if (!S) return; const c = code(); if (c !== '||||') st.h261 = c; });
   HOOK.remote.push((R, p) => { if (!R || R.c261 === (p.h261 || '')) return; R.c261 = p.h261 || ''; R.v261 = R.c261 ? lire(R.c261) : null; });
@@ -66214,7 +66255,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
 
   /* ================= n° 92 : merci ================= */
   const ME = {d: null, bar: 0}, MED = [[5, '🥉', __t('Gentil')], [25, '🥈', __t('Très gentil')], [100, '🥇', __t('Le cœur sur la main')]], medaille = n => MED.filter(m => n >= m[0]).pop() || null, dM = () => K.data('merci262', {n: 0, r: 0});
-  const lisM = async () => { if (!K.online()) return; let r; try { r = await api('GET', '/thanks'); } catch (e) { return; } if (r.ok && r.data && S) { ME.d = r.data; dM().r = +r.data.count || 0; K.refresh('mer262'); } };
+  const lisM = async () => { if (!K.online()) return; let r; try { r = await api('GET', '/thanks'); } catch (e) { return; } if (r.ok && r.data && isFinite(r.data.left) && S) { ME.d = r.data; dM().r = +r.data.count || 0; K.refresh('mer262'); } };
   function proposeMerci(l) { if (ME.d && ME.d.left < 1 || !K.online()) return; const q = l.filter(id => !(ME.d && (ME.d.today || []).includes(id))).slice(0, 4); if (!q.length) return; ME.bar = time + 20; NX.bar('mer262b', `<span style="background:#1d2340e6;color:#fff;border-radius:12px;padding:8px 12px;font-weight:700">${__t('Dis merci à')}</span>` + q.map(id => `<button class="btn green" data-b="${id}">💛 ${esc(NX.name(id))}</button>`).join('') + '<button class="btn alt" data-b="x" aria-label="Fermer">✕</button>', v => { if (v === 'x') { ME.bar = 0; NX.bar('mer262b', null); } else remercie(+v); }); }
   async function remercie(id) { NX.bar('mer262b', null); ME.bar = 0; const n = NX.name(id), r = await K.call('POST', '/thanks/' + id, {}); if (!r) return; ME.d = r; dM().n++; K.save(); K.ok(`💛 ${__tt`Tu as remercié ${n} !`}`); if (MP.remotes.has(id)) { bulle(MP.remotes.get(id).root, '💛'); player.emote = {k: EMOTES.clap ? 'clap' : 'wave', t: 0}; } achCheck(); K.refresh('mer262'); }
   K.poke.merci = d => { dM().r = +d.count || dM().r; K.save(); sfx('level', 0.15); toast(`💛 ${__tt`${esc(d.pseudo)} te remercie !`}`, '#ffd84a'); bulle(playerGroup, '💛'); const m = medaille(dM().r); if (m && m[0] === dM().r) toast(`${m[1]} ${__t('Nouvelle médaille :')} ${__t(m[2])}`, '#ffd84a'); achCheck(); };
@@ -66606,9 +66647,12 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   };
   const dit = t => { try { return __t(t); } catch (e) { return t; } };
   PANELS.confort_news = {title: () => __t('📰 Journal des nouveautés'), html: () => {
-    const L = VERSIONS.slice(-14).reverse(), P = t => K.phrases(dit(String(t))), ic = t => (THEMES265.find(q => q[0].test(t)) || [0, '✨'])[1], d = L[0];
+    /* liste 12, n° 1 : les vraies nouveautés d'abord ; les versions techniques (sans rien de neuf pour toi) sont repliées tout en bas */
+    const technique = t => /^\s*(?:améliorations techniques|sécurité et entretien|note de la version)/i.test(String(t)), tout = VERSIONS.slice(-40).reverse(), neuves = tout.filter(q => !technique(q[1])), L = (neuves.length ? neuves : tout).slice(0, 14), tech = tout.filter(q => technique(q[1]));
+    const P = t => K.phrases(dit(String(t))), ic = t => (THEMES265.find(q => q[0].test(t)) || [0, '✨'])[1], d = L[0];
     let h = `<div class="une265"><small>${__t('La dernière mise à jour')}</small>${P(d[1]).map(p => `<p><i>${ic(p)}</i><span>${esc(p)}</span></p>`).join('')}<small>${__tt`Version ${esc(d[0])}`}</small></div><h3>${__t('Avant')}</h3>`;
     h += L.slice(1).map(([v, t]) => `<div class="item" style="flex-direction:row;gap:10px;align-items:flex-start"><span style="font-size:26px;line-height:1.2">${ic(String(t))}</span><div style="flex:1">${P(t).map(p => `<div style="font-size:15px;line-height:1.45">${esc(p)}</div>`).join('')}<small style="opacity:.65">${__tt`Version ${esc(v)}`}</small></div></div>`).join('');
+    if (tech.length) h += `<details class="plie288"><summary>🔧 ${__tt`Petites versions techniques (${tech.length})`}</summary><small>${__t('Elles rendent le jeu plus solide et plus rapide, sans rien changer pour toi.')}<br>${tech.map(q => __tt`Version ${esc(q[0])}`).join(' · ')}</small></details>`;
     return h + row(btn('versions', __t('📚 Toutes les versions'), '', 'alt'));
   }};
 
@@ -68816,7 +68860,7 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   }
   M2.entre = entre;
   /* on vient de toucher la terre : c'est là seulement que l'île se présente */
-  function terre() { M2.large = false; updateBanner(); if (!W) return; K.data('retour', {}).w = worldId; toast('🏝️ ' + esc(W.name), '#7ee0a1'); sfx('step', 0.1); if (!outfitOk(W)) toast(__tt`Attention : il te faut la ${OUTFITS[outfitFor(W)].name} ici !`, '#ff9a8b'); if (W.arena) setTimeout(() => { if (W && W.arena && !panelOpen && !M2.large) openPanel('arena'); }, 700); }
+  function terre() { M2.large = false; updateBanner(); if (!W) return; K.data('retour', {}).w = worldId; toast('🏝️ ' + esc(W.name), '#7ee0a1'); sfx('step', 0.1); if (!outfitOk(W)) toast(__tt`Attention : il te faut ${tenueLe(outfitFor(W))} ici !`, '#ff9a8b'); if (W.arena) setTimeout(() => { if (W && W.arena && !panelOpen && !M2.large) openPanel('arena'); }, 700); }
   const ub0 = updateBanner; updateBanner = function () { const r = ub0.apply(this, arguments); if (M2.large && W && worldId !== MER) { $('#wTitle').textContent = WORLDS[MER].name; $('#wSub').textContent = __tt`🏝️ ${W.name} : touche le rivage pour y aller`; } return r; };
   const nonV = o => { if (time - (M2.av || -9) > 4) { M2.av = time; toast(refus(o.id), '#ff9a8b'); } };
   function bords(dt) {
@@ -69119,6 +69163,37 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   const nx0 = vNext; vNext = function () { if (voyage && voyage.i < 0 && !voyage.from287) { voyage.from287 = TR.a; voyage.to287 = TR.b; } return nx0.apply(this, arguments); };
   const TR = {a: null, b: null}, sv0 = startVoyage; startVoyage = function (a, b) { TR.a = WORLDS[a]; TR.b = WORLDS[b]; return sv0.apply(this, arguments); };
   window.K2.tests.voy287 = () => ({route, ileDe});
+})();
+
+</script>
+<script id="mod-z288-reparations-liste12">
+/* ===== Liste 12, étape 1 : « touche ici » au lieu d'une commande sur téléphone, les boutons de la mer à leur place, le bouton Réessayer ===== */
+(() => {
+  'use strict';
+  const K = window.K2;
+  ACTS.reessaie288 = () => renderPanel();
+
+  /* ================= n° 8 : sur téléphone, on ne tape pas de commande, on touche ================= */
+  const ORDRE = /\b(tape|type)( d’abord| first)? (\/[a-z0-9_]+)(?![a-z0-9_]|\s*(?:,|ou|or|\/|suivi|followed|[«<]|pseudo)\b|, \/)/gi;
+  const ici = m => (/^t/.test(m) ? '' : '^') + (__t('touche ici') || __t('touche ici'));
+  const mot = (tout, v) => { const t = ici(v); return t[0] === '^' ? t.charAt(1).toUpperCase() + t.slice(2) : t; };
+  K.tactile = t => String(t).replace(ORDRE, (tout, v, d, c) => toastCmd(c) ? mot(tout, v) : tout);
+  if (IS_TOUCH) {
+    /* dans une fenêtre ou dans le tchat : les mots deviennent un petit bouton (seulement pour une commande sans danger, comme dans les messages) */
+    const boutons = racine => {
+      const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) if (/\b(?:tape|type)\b.{0,12}\//i.test(w.currentNode.data) && !w.currentNode.parentElement.closest('button,input,textarea,code,a')) l.push(w.currentNode);
+      l.forEach(n => { const s = n.data; let q = 0, f = null, m; ORDRE.lastIndex = 0; while ((m = ORDRE.exec(s))) { const c = toastCmd(m[3]); if (!c) continue; if (!f) f = document.createDocumentFragment(); f.append(s.slice(q, m.index)); const b = document.createElement('button'); b.type = 'button'; b.className = 'ici288'; b.dataset.act = 'cmd'; b.dataset.cmd = c; b.textContent = mot(m[0], m[1]); f.append(b); q = m.index + m[0].length; } if (f) { f.append(s.slice(q)); n.replaceWith(f); } });
+    };
+    const rp0 = renderPanel; renderPanel = function () { const r = rp0.apply(this, arguments); try { if (panelOpen) boutons($('#panelBody')); } catch (e) { console.warn('ici288', e); } return r; };
+    const lg0 = log; log = function (t) { lg0.apply(this, arguments); if (/\b(?:tape|type)\b/i.test(t)) { const d = $('#log').lastElementChild; if (d) { boutons(d); d.querySelectorAll('.ici288').forEach(b => b.addEventListener('click', () => runCommand(b.dataset.cmd))); } } };
+  }
+
+  /* ================= n° 7 : sur téléphone, rien ne cache le tchat ni la sortie du phare ================= */
+  const st = document.createElement('style');
+  st.textContent = '.ici288{display:inline;border:0;background:none;padding:2px 0;margin:0;font:inherit;font-weight:800;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;pointer-events:auto}.plie288{margin:8px 0;border:2px solid #d8d2f0;border-radius:12px;padding:8px 10px}.plie288>summary{cursor:pointer;font-weight:700;min-height:28px}'
+    + '@media (orientation:landscape){body.touch #vue285{top:auto!important;left:150px!important;bottom:calc(14px + env(safe-area-inset-bottom))!important}body.touch #mer253{top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(300px,calc(100vw - 460px))!important}}'
+    + '@media (orientation:portrait){body.touch #vue285{top:auto!important;left:12px!important;bottom:calc(250px + env(safe-area-inset-bottom))!important}body.touch #mer253{top:auto!important;left:auto!important;right:8px;transform:none!important;bottom:calc(266px + env(safe-area-inset-bottom));font-size:12px!important}}';
+  document.head.appendChild(st);
 })();
 
 </script>

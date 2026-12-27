@@ -41,6 +41,8 @@
     if (!r.ok) { K2.bad(apiError(r.data)); return null; }
     return r.data;
   };
+  /* liste 12, n° 3 : le serveur ne répond pas (ou mal) : un message clair et un bouton pour réessayer */
+  K2.panne = act => K2.item('📡 Le serveur ne répond pas bien', 'Ce n’est pas ta faute, et ta partie est bien gardée. Réessaie dans un petit moment.') + K2.row(K2.btn(act, '🔄 Réessayer', '', 'green'));
   /* le serveur prévient tout de suite (carte reçue, coup joué…) */
   const origPoke = rtPoke;
   rtPoke = function (d) { origPoke(d); const f = d && K2.poke[d.what]; if (f && S) try { f(d); } catch (e) { console.warn('k2 poke', e); } };

@@ -87,7 +87,7 @@
     const s = Math.max(0, Math.ceil((R.end - Date.now()) / 1000));
     el.textContent = `⏱️ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ⚔️ ${R.n} ${__t('monstres')}`;
   };
-  const load = () => api('GET', '/course-du-jour').then(r => { R.data = r && r.ok ? r.data : {err: true}; if (panelOpen === 'run199') renderPanel(); }).catch(() => { R.data = {err: true}; });
+  const load = () => api('GET', '/course-du-jour').then(r => { R.data = r && r.ok && r.data && r.data.me && Array.isArray(r.data.top) ? r.data : {err: true}; if (panelOpen === 'run199') renderPanel(); }).catch(() => { R.data = {err: true}; });
   /* compte seulement les monstres de ton niveau (10 niveaux de moins au plus) : la course est juste pour tout le monde */
   HOOK.kill.push(e => { if (!R.on || !e || e.tame) return; const lv = e.level || 1; if (lv >= (S.level || 1) - 10) { R.n++; hud(); } });
   setInterval(() => { if (!R.on) return; hud(); if (Date.now() >= R.end) finish(); }, 250);
@@ -105,7 +105,7 @@
   PANELS.run199 = {title: () => __t('⏱️ Course du jour'), html: () => {
     if (!(online && account)) return `<div class="item"><b>${__t('Il faut un compte')}</b><small>${__t('Crée un compte pour être dans le classement.')}</small></div>`;
     if (!R.data) { load(); return `<small>${__t('Chargement…')}</small>`; }
-    if (R.data.err) return `<div class="item"><b>${__t('Le classement ne répond pas')}</b>${btn('run199reload', __t('🔄 Réessayer'), '', 'alt')}</div>`;
+    if (R.data.err) return window.K2.panne('run199reload');
     const d = R.data;
     let h = `<div class="item" style="gap:4px"><b>${__t('Bats le plus de monstres possible en 3 minutes !')}</b><small>${__t('Seuls les monstres de ton niveau comptent (10 niveaux de moins au plus) : va sur une île de ton niveau. Chaque jour, un nouveau classement.')}</small>`
       + (R.last ? `<small><b>${R.last.record ? '🎉 ' + __t('Nouveau record !') : __t('Dernière course :')} ${fmt(R.last.score)}</b></small>` : '')

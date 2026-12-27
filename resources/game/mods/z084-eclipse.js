@@ -18,6 +18,7 @@
     if (E.force > now) return {start: E.force - DUR, end: E.force, id: 'test'};
     const s = Math.floor(now / SLOT) * SLOT + OFF; return now >= s && now < s + DUR ? {start: s, end: s + DUR, id: 's' + s} : null;
   }
+  PHENO.add(1, (a, b) => { if (E.force > srvNow() && E.force - DUR < b && E.force > a) return true; const s = Math.floor(a / SLOT) * SLOT + OFF; return s < b && s + DUR > a; });
   const nextStart = () => { const now = srvNow(), s = Math.floor(now / SLOT) * SLOT + OFF; return s + DUR > now ? s : s + SLOT; };
   const outside = () => W && !W.interior && !voyage && typeof wxEnv === 'function' && wxEnv() === 'air';
   /* 0 → 1 → 0 : l'ombre arrive en 40 s, reste, puis repart en 40 s */

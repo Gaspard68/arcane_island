@@ -59,9 +59,12 @@
   };
   const dit = t => { try { return __t(t); } catch (e) { return t; } };
   PANELS.confort_news = {title: () => '📰 Journal des nouveautés', html: () => {
-    const L = VERSIONS.slice(-14).reverse(), P = t => K.phrases(dit(String(t))), ic = t => (THEMES265.find(q => q[0].test(t)) || [0, '✨'])[1], d = L[0];
+    /* liste 12, n° 1 : les vraies nouveautés d'abord ; les versions techniques (sans rien de neuf pour toi) sont repliées tout en bas */
+    const technique = t => /^\s*(?:améliorations techniques|sécurité et entretien|note de la version)/i.test(String(t)), tout = VERSIONS.slice(-40).reverse(), neuves = tout.filter(q => !technique(q[1])), L = (neuves.length ? neuves : tout).slice(0, 14), tech = tout.filter(q => technique(q[1]));
+    const P = t => K.phrases(dit(String(t))), ic = t => (THEMES265.find(q => q[0].test(t)) || [0, '✨'])[1], d = L[0];
     let h = `<div class="une265"><small>${__t('La dernière mise à jour')}</small>${P(d[1]).map(p => `<p><i>${ic(p)}</i><span>${esc(p)}</span></p>`).join('')}<small>${__tt`Version ${esc(d[0])}`}</small></div><h3>${__t('Avant')}</h3>`;
     h += L.slice(1).map(([v, t]) => `<div class="item" style="flex-direction:row;gap:10px;align-items:flex-start"><span style="font-size:26px;line-height:1.2">${ic(String(t))}</span><div style="flex:1">${P(t).map(p => `<div style="font-size:15px;line-height:1.45">${esc(p)}</div>`).join('')}<small style="opacity:.65">${__tt`Version ${esc(v)}`}</small></div></div>`).join('');
+    if (tech.length) h += `<details class="plie288"><summary>🔧 ${__tt`Petites versions techniques (${tech.length})`}</summary><small>${__t('Elles rendent le jeu plus solide et plus rapide, sans rien changer pour toi.')}<br>${tech.map(q => __tt`Version ${esc(q[0])}`).join(' · ')}</small></details>`;
     return h + row(btn('versions', '📚 Toutes les versions', '', 'alt'));
   }};
 

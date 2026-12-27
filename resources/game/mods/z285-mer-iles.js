@@ -196,7 +196,7 @@
   }
   M2.entre = entre;
   /* on vient de toucher la terre : c'est là seulement que l'île se présente */
-  function terre() { M2.large = false; updateBanner(); if (!W) return; K.data('retour', {}).w = worldId; toast('🏝️ ' + esc(W.name), '#7ee0a1'); sfx('step', 0.1); if (!outfitOk(W)) toast(__tt`Attention : il te faut la ${OUTFITS[outfitFor(W)].name} ici !`, '#ff9a8b'); if (W.arena) setTimeout(() => { if (W && W.arena && !panelOpen && !M2.large) openPanel('arena'); }, 700); }
+  function terre() { M2.large = false; updateBanner(); if (!W) return; K.data('retour', {}).w = worldId; toast('🏝️ ' + esc(W.name), '#7ee0a1'); sfx('step', 0.1); if (!outfitOk(W)) toast(__tt`Attention : il te faut ${tenueLe(outfitFor(W))} ici !`, '#ff9a8b'); if (W.arena) setTimeout(() => { if (W && W.arena && !panelOpen && !M2.large) openPanel('arena'); }, 700); }
   const ub0 = updateBanner; updateBanner = function () { const r = ub0.apply(this, arguments); if (M2.large && W && worldId !== MER) { $('#wTitle').textContent = WORLDS[MER].name; $('#wSub').textContent = __tt`🏝️ ${W.name} : touche le rivage pour y aller`; } return r; };
   const nonV = o => { if (time - (M2.av || -9) > 4) { M2.av = time; toast(refus(o.id), '#ff9a8b'); } };
   function bords(dt) {

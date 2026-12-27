@@ -15,7 +15,7 @@
 
   function load() {
     if (!logged()) { P.err = true; if (panelOpen === 'b063') renderPanel(); return; }
-    api('GET', '/sondage').then(r => { if (r.ok) { P.d = r.data; P.err = false; } else P.err = true; }).catch(() => { P.err = true; })
+    api('GET', '/sondage').then(r => { const d = r.ok && r.data; if (d && d.question && Array.isArray(d.answers) && Array.isArray(d.pct)) { P.d = d; P.err = false; } else P.err = r.ok && d && d.question === null ? 'rien' : true; }).catch(() => { P.err = true; })
       .finally(() => { if (panelOpen === 'b063') renderPanel(); remind(); });
   }
   /* une seule fois par jour : « nouvelle question du jour » dans le journal */
@@ -30,7 +30,7 @@
     html: () => {
       if (!logged()) return item('Il faut un compte', 'Le sondage du jour réunit les votes de tous les joueurs : connecte-toi avec un compte en ligne.');
       const d = P.d;
-      if (!d) return item(P.err ? 'Pas de connexion au serveur' : 'Chargement…', P.err ? 'Réessaie dans un moment.' : 'Un instant.');
+      if (!d) return P.err === 'rien' ? item('Pas encore de question', 'La question du jour arrive bientôt : reviens un peu plus tard.') : P.err ? window.K2.panne('b063_reload') : item('Chargement…', 'Un instant.');
       let h = `<div class="item" style="background:#fff7d6"><b style="font-size:16px">❓ ${esc(d.question)}</b><small>Une nouvelle question chaque jour à minuit. ${d.mine == null ? `Vote pour voir ce que pensent les autres (et gagne ${fmt(reward())} $ !)` : `${fmt(d.total)} joueur${d.total > 1 ? 's ont' : ' a'} voté.`}</small></div>`;
       if (d.mine == null) {
         h += `<div class="bgrid">${d.answers.map((a, i) => btn('b063_vote', esc(a), ` data-k="${i}"`)).join('')}</div>`;

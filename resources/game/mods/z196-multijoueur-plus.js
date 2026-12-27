@@ -120,7 +120,8 @@
   const MINE = {list: null};
   const REASON = {insultes: __t('Insultes ou méchanceté'), triche: __t('Triche'), arnaque: __t('Arnaque (vente, échange, prêt)'), spam: __t('Spam ou pub'), autre: __t('Autre chose')};
   PANELS.rp196mine = {title: () => __t('📋 Mes signalements'), html: () => {
-    if (MINE.list === null) { api('GET', '/report/mine').then(r => { MINE.list = r && r.ok ? r.data.reports : []; if (panelOpen === 'rp196mine') renderPanel(); }).catch(() => { MINE.list = []; }); return `<small>${__t('Chargement…')}</small>`; }
+    if (MINE.list === null) { api('GET', '/report/mine').then(r => { MINE.list = r && r.ok && Array.isArray(r.data.reports) ? r.data.reports : 'panne'; if (panelOpen === 'rp196mine') renderPanel(); }).catch(() => { MINE.list = 'panne'; window.K2.refresh('rp196mine'); }); return `<small>${__t('Chargement…')}</small>`; }
+    if (MINE.list === 'panne') return window.K2.panne('rp196mine');
     if (!MINE.list.length) return `<div class="item"><b>${__t('Aucun signalement')}</b><small>${__t('Tu n’as signalé personne. Si un joueur est méchant ou triche, utilise 🚩 dans la liste des joueurs.')}</small></div>`;
     return `<small>${__t('Les admins lisent chaque signalement. « Traité » veut dire qu’un admin s’en est occupé.')}</small>` + MINE.list.map(x => `<div class="item"><b>${x.status === 'open' ? '⏳' : '✅'} ${esc(x.target)} <small style="font-weight:600;opacity:.7">· ${esc(REASON[x.reason] || x.reason)}</small></b><small>${x.status === 'open' ? __t('En attente : un admin va le regarder.') : __t('Traité par un admin.')} ${new Date(x.at).toLocaleDateString()}</small></div>`).join('');
   }};
