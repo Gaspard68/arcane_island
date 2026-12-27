@@ -1,5 +1,17 @@
 # Historique des versions d'Arcane Island
 
+## [2.282.1](https://github.com/Gaspard68/arcane_island/compare/v2.282.0...v2.282.1) (2026-12-27)
+
+### Technique
+
+* note de la version 2.282.0 en anglais ([#44](https://github.com/Gaspard68/arcane_island/issues/44)) ([e2dced9](https://github.com/Gaspard68/arcane_island/commit/e2dced9418b889b0a37f4293da1bec8fb9226dc4))
+
+## [2.282.0](https://github.com/Gaspard68/arcane_island/compare/v2.281.1...v2.282.0) (2026-12-27)
+
+### Nouveautés
+
+* la Grande Mer relie toutes les îles, avec ton propre bateau ([#43](https://github.com/Gaspard68/arcane_island/issues/43)) ([18aa2dd](https://github.com/Gaspard68/arcane_island/commit/18aa2ddb09a6c7b3d6c9139566be762ce8fe6204))
+
 ## [2.281.1](https://github.com/Gaspard68/arcane_island/compare/v2.281.0...v2.281.1) (2026-12-27)
 
 ### Technique

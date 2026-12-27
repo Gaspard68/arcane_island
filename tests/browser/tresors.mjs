@@ -67,7 +67,7 @@ const {out, bilan} = await page.evaluate(() => {
   }
   /* jamais ailleurs, même quand le tirage est gagné */
   const PAS = ['donjon_ombres', 'grotte_secrete', 'explo3_grotte', 'arene', 'arene_marbre', 'arene_cristal', 'combat2_arene', 'raid_guilde', 'social2_boss', 'k2_boss233', 'temple_enigmes', 'labyrinthe', 'compa2_obstacles', 'combat3_baie',
-    'ville_engloutie', 'explo3_ciel', 'hippodrome', 'tour_epreuves', 'maison_forge', 'chez_moi', 'mine_base', 'mine_or', 'grottes', 'fourmiliere', 'bibliotheque'];
+    'ville_engloutie', 'hippodrome', 'tour_epreuves', 'maison_forge', 'chez_moi', 'mine_base', 'mine_or', 'grottes', 'fourmiliere', 'bibliotheque'];
   for (const id of PAS) { verifie(WORLDS[id] && !tresorIle(id), `${id} ne devrait pas compter comme une île`); verifie(jusqua(id, true) && !va(id), `${id} : un trésor caché alors que ce n'est pas une île`); }
 
   /* en session : le même tirage pour tout le monde, et un trésor trouvé ne revient pas avant 15 min */
