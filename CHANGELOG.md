@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.281.0](https://github.com/Gaspard68/arcane_island/compare/v2.280.1...v2.281.0) (2026-12-27)
+
+### Nouveautés
+
+* la liste 11, 58 nouveautés : dragons, train, jeux à plusieurs, métiers, quêtes, fêtes, et un phare à côté de chaque port ([#39](https://github.com/Gaspard68/arcane_island/issues/39)) ([e5041dc](https://github.com/Gaspard68/arcane_island/commit/e5041dcbd7bdff8b262670c85f0efaff09e3b928))
+
 ## [2.280.1](https://github.com/Gaspard68/arcane_island/compare/v2.280.0...v2.280.1) (2026-12-26)
 
 ### Corrections
