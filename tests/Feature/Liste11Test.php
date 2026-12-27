@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\IslandWorkController;
+use App\Http\Controllers\MailController;
 use App\Models\User;
 use App\Support\GameEvents;
+use App\Support\SaveItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -116,5 +118,15 @@ class Liste11Test extends TestCase
         $this->as($c)->postJson("/api/concours/bonhomme/$ia/vote")->assertStatus(409);
         $this->as($c)->postJson('/api/concours/bonhomme', ['look' => $look])->assertStatus(409);
         $this->as($c)->getJson('/api/concours/bonhomme')->assertJsonPath('winner.pseudo', 'Bob');
+    }
+
+    public function test_un_bouquet_par_la_poste(): void
+    {
+        $s = json_decode('{"k2":{"fleuriste":{"b":{"cgjlm_0":2}}}}');
+        $this->assertTrue(SaveItems::take($s, 'bouquet', 'cgjlm_0', 1, 1));
+        $this->assertFalse(SaveItems::take($s, 'bouquet', 'cgjlm_0', 1, 2));
+        $this->assertSame(1, $s->k2->fleuriste->b->cgjlm_0);
+        $this->assertContains('bouquet', MailController::KINDS);
+        $this->assertArrayHasKey('bouquet', MailController::SOUNDS);
     }
 }

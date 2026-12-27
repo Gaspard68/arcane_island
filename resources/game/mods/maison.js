@@ -418,6 +418,7 @@
     etoile: {name: 'Fleur étoile', r: 'l', col: 0xfff2a0, mid: 0xffc933, ms: 360 * MIN, glow: 0xffe27a},
     dragon: {name: 'Cœur de dragon', r: 'l', col: 0xc0102a, mid: 0xffc933, ms: 480 * MIN, glow: 0xff4d4d}
   };
+  window.FLEURS276 = {FLOWERS, MS: () => MS()}; /* le fleuriste (z276) compose des bouquets avec ces fleurs */
   const FL_RAR = {c: {name: 'Commune', col: '#7a8aa8', price: 200, pick: 60}, r: {name: 'Rare', col: '#2f6fd8', price: 1500, pick: 400}, e: {name: 'Épique', col: '#8a3ad8', price: 6000, pick: 1800}, l: {name: 'Légendaire', col: '#d98a00', price: 0, pick: 6000}};
   const FL_REWARD = 50000;
   const PLOTS = []; [-1, 1].forEach(s => [4.8, 5.7, 6.6, 7.5].forEach(x => PLOTS.push({x: s * x, z: -6.8})));

@@ -8,6 +8,7 @@
   const own = () => { if (!S.maison || typeof S.maison !== 'object' || Array.isArray(S.maison)) S.maison = {}; const l = objet(S.maison, 'l10', {}); objet(l, 'mus', []); objet(l, 'frigo', {}); objet(l, 'mach', {}); return l; };
   let L = null; const D = () => invite() && L ? L : own(), sauve = () => { persist(); refreshHud(true); }, paie = (n, quoi) => { if (S.gold < n) { K.bad(`Il te faut ${fmt(n)} $ pour ${quoi}.`); return false; } S.gold = Math.round((S.gold - n) * 100) / 100; sfx('coin', 0.1); return true; };
   const aMoi = () => { if (!invite()) return true; K.bad('Tu es chez quelqu’un : retourne chez toi.'); return false; }, garde = f => { f(); if (panelOpen) { const p = document.getElementById('panelBody'), y = p ? p.scrollTop : 0; renderPanel(); const q = document.getElementById('panelBody'); if (q) q.scrollTop = y; } };
+  K.l10 = () => D();
   const refaire = () => { if (!chezMoi()) return; const p = player.pos.clone(), r = player.rot; buildWorld(worldId); player.pos.copy(p); player.rot = r; };
   const ferme = m => { m.userData.k130 = {dx: 0, dz: 0}; m.userData.garde230 = true; m.userData.noRelief = true; return m; }, pose = (m, x, y, z) => ferme(put(worldGroup, m, x, y, z));
   const dire = (x, z, r, label, action) => { const it = {pos: V3(x, 0, z), r, label, action, k130: 1}; interactables.push(it); return it; };
