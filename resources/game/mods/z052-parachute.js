@@ -35,7 +35,7 @@
   /* =========================================================
      52. PARACHUTE : saute de la montgolfière et atterris sur la cible
      ========================================================= */
-  const WID = 'b052_saut', BALLOON = 'explo3_ciel', START_Y = 70, MIN_ALT = 15;
+  const WID = 'b052_saut', enBallon = () => !!(window.enMontgolfiere && enMontgolfiere()), START_Y = 70, MIN_ALT = 15;
   WORLDS[WID] = {name: 'Saut en parachute', uni: 'origine', builder: WID, theme: WID, R: 46, req: 1, sub: 'Atterris au milieu de la cible !'};
   THEMES[WID] = {ground: 0x7cc95a, sand: 0xf2dc94, sea: 0x3aa8e6, sky: 0x9fd4ff};
   const J = {on: false, open: false, landed: false, t: 0, tx: 0, tz: 0, openAlt: 0, wx: 0, wz: 0, chute: null, hint: false};
@@ -78,8 +78,8 @@
     const wa = Math.random() * Math.PI * 2, ws = 0.6 + Math.random() * 1.6; J.wx = Math.cos(wa) * ws; J.wz = Math.sin(wa) * ws;
   });
   function jump() {
-    if (worldId !== BALLOON && !(IS_ADMIN && S.cheats)) { toast('🪂 Il faut d’abord monter dans la montgolfière (/montgolfiere) !', '#ff9a8b'); return; }
-    if (worldId === BALLOON && (player.jy || 0) < MIN_ALT) { toast(`🪂 Monte plus haut pour sauter : au moins ${MIN_ALT} m !`, '#ff9a8b'); return; }
+    if (!enBallon() && !(IS_ADMIN && S.cheats)) { toast('🪂 Il faut d’abord monter dans la montgolfière (/montgolfiere) !', '#ff9a8b'); return; }
+    if (enBallon() && (player.jy || 0) < MIN_ALT) { toast(`🪂 Monte plus haut pour sauter : au moins ${MIN_ALT} m !`, '#ff9a8b'); return; }
     closePanel(); SD().plays++; persist();
     travel(WID, 'center', '🪂 Tu sautes de la montgolfière !', () => {
       const a = Math.random() * Math.PI * 2; player.pos.set(J.tx + Math.cos(a) * 26, 0, J.tz + Math.sin(a) * 26); player.jy = START_Y; player.vy = 0;
@@ -108,7 +108,7 @@
   }
   function back(balloon) {
     J.on = false; hudSet(null);
-    if (balloon) travel(BALLOON, 'center', 'Tu remontes dans la montgolfière…', () => { player.pos.set(0, 0, 0); player.jy = 4; }, 'air');
+    if (balloon) window.balRepart(20);
     else travel('ile_depart', 'dock', 'Retour à l’Île de départ');
   }
   HOOK.key.push(k => (k === ' ' && worldId === WID ? openChute() : false));
@@ -116,7 +116,7 @@
   HOOK.hurt.push(() => (worldId === WID ? 0 : 1));
   HOOK.tick.push(dt => {
     /* rappel dans la montgolfière */
-    if (worldId === BALLOON) { if (!J.hint && (player.jy || 0) > MIN_ALT + 5) { J.hint = true; toast('🪂 Envie de sauter ? Tape /parachute !', '#9fdcff'); } return; }
+    if (enBallon()) { if (!J.hint && (player.jy || 0) > MIN_ALT + 5) { J.hint = true; toast('🪂 Envie de sauter ? Tape /parachute !', '#9fdcff'); } return; }
     J.hint = false;
     if (worldId !== WID || !J.on) return;
     J.t += dt;

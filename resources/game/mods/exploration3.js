@@ -36,7 +36,7 @@
   };
 
   /* mes 4 mondes : îles rondes et plates (pas de relief), comme la Base */
-  const OWN = new Set(['explo3_miroir', 'explo3_passe', 'explo3_ciel', 'explo3_grotte']);
+  const OWN = new Set(['explo3_miroir', 'explo3_passe', 'explo3_grotte']);
   try {
     if (typeof makeShape === 'function') {
       const baseShape = makeShape;
@@ -494,13 +494,10 @@
   /* =========================================================
      3. MONTGOLFIÈRE (vol lent au-dessus de l'archipel)
      ========================================================= */
-  WORLDS.explo3_ciel = {name: 'Ciel de l’archipel', uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, surEau: true, sub: 'En montgolfière au-dessus des îles'};
-  THEMES.explo3_ciel = {ground: 0x2f8fd0, sand: 0x3aa0dc, sea: 0x3aa8e6, sky: 0xbfe6ff};
-  const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 58, PAD_TOP = 1.1;
+  /* la montgolfière vole au-dessus de la vraie Grande Mer (module 285) : elle décolle d'une île, passe au-dessus de l'eau et se pose sur une autre */
+  const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 66, MER = 'k2_mer';
   const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false, isles: [], warnT: 0};
   /* 2.176 : la montgolfière emmène sur les autres îles : on atterrit sur l'île de son choix */
-  const ISLE_TOP = 1.4;
-  const isleOk = id => { const w = WORLDS[id]; return !!w && (S.level >= (w.req || 1) || (S.unlockedCosmos && id === 'hub_cosmos')); };
   const balGot = i => { const b = X().bal; return b.day === today() && (b.got || []).includes(i); };
   function balloonModel(scale) {
     const g = new THREE.Group();
@@ -508,57 +505,22 @@
     add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.15, 1.7), bk), 0, -0.25, 0, g);
     [[0, 0.82], [0, -0.82], [0.82, 0], [-0.82, 0]].forEach(([x, z]) => add(new THREE.Mesh(new THREE.BoxGeometry(x ? 0.12 : 1.7, 1.0, z ? 0.12 : 1.7), bk), x, 0.25, z, g));
     [[0.75, 0.75], [-0.75, 0.75], [0.75, -0.75], [-0.75, -0.75]].forEach(([x, z]) => add(CYL(0.03, 0.03, 3.6, 0x5a3a22, 4), x * 1.4, 2.4, z * 1.4, g).rotation.set(z * 0.35, 0, -x * 0.35));
-    const cols = [0xd9475b, 0xffc933, 0x3f8fd9, 0x7ee081];
+    const cols = [0xd9475b, 0xffc933, 0x3f8fd9, 0x35c9c0];
     for (let k = 0; k < 4; k++) { const s = add(new THREE.Mesh(new THREE.SphereGeometry(2.7, 12, 10, k * Math.PI / 2, Math.PI / 2), lambert(cols[k])), 0, 6, 0, g); s.scale.y = 1.2; }
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.8, 12, 1, true), lambert(0xd9475b)), 0, 3.0, 0, g); nd(g, 'montgolfiere');
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.8, 12, 1, true), lambert(0xd9475b)), 0, 3.0, 0, g); nd(g, 'montgolfiere'); g.traverse(o => { o.userData.garde230 = true; }); /* pas de feuillage sur la toile */
     const fl = add(glowSprite(0xff9a3d, 1.4), 0, 3.0, 0, g);
     g.scale.setScalar(scale || 1);
     return {g, fl};
   }
-  /* la place de chaque île dans l'archipel : la même vue du ciel et dans la Grande Mer du sous-marin */
-  const places = window.ILES_ARCHIPEL = () => {
-    const l = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i), inner = Math.min(9, l.length);
-    return l.map((id, i) => { const ring = i < inner ? 0 : 1, n = ring ? l.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40; return {id, i, x: Math.cos(a) * d, z: Math.sin(a) * d, r: 6 + (i % 2) * 2.5}; });
-  };
-  WORLD_BUILDERS.explo3_ciel = rand => {
-    BAL.chests = []; BAL.isles = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
-    /* plateforme de départ au centre */
-    add(CYL(7, 8, 1.2, 0x7cc45a, 20), 0, 0.5, 0); add(CYL(4.2, 4.2, 0.25, 0xa0773f, 16), 0, PAD_TOP, 0);
-    colliders.push({x: 0, z: 0, r: 4.2, top: PAD_TOP});
-    addLabel(add(new THREE.Group(), 0, 0, 0), 2.2, '🎈 Plateforme : descends ici pour atterrir', 'portal');
-    /* les îles de l'archipel, vues d'en haut */
-    const PL = places();
-    const trunk = lambert(0x7a5232);
-    W.mapIsles = [{x: 0, z: 0, r: 5, ground: 0xa0773f, sand: 0x7cc45a, name: '🎈 Plateforme'}]; /* dessinées sur la carte (drawMap) */
-    PL.forEach(({id, i, x, z, r}) => {
-      const w = WORLDS[id], T = THEMES[w.theme] || THEMES.prairie || {ground: 0x7ccf5a, sand: 0xf2dc94};
-      add(CYL(r + 2.4, r + 3.2, 0.6, T.sand || 0xf2dc94, 18), x, 0.2, z); add(CYL(r, r + 1.5, 1.5, T.ground || 0x7ccf5a, 18), x, 0.6, z);
-      const leaf = lambert(new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, 0, -0.12).getHex());
-      for (let k = 0; k < 4; k++) { const tx = x + Math.cos(k * 1.7 + i) * r * 0.55, tz = z + Math.sin(k * 1.7 + i) * r * 0.55; add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 5), trunk), tx, 2, tz); add(new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), leaf), tx, 3.6, tz); }
-      colliders.push({x, z, r: r + 1, top: ISLE_TOP});
-      BAL.isles.push({id, x, z, r: r + 1});
-      W.mapIsles.push({id, x, z, r, ground: T.ground || 0x7ccf5a, sand: T.sand || 0xf2dc94, name: w.name, lock: () => !isleOk(id)});
-      addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name) + '<br><span style="font-size:11px">' + (isleOk(id) ? 'Descends dessus pour y aller' : '🔒 niveau ' + (w.req || 1)) + '</span>', 'portal');
-    });
-    /* nuages qui dérivent */
-    const cm = lambert(0xffffff, 0x8890a0);
-    const cloud = (x, y, z, s) => { const g = new THREE.Group(); g.position.set(x, y, z); worldGroup.add(g); for (let k = 0; k < 5; k++) { const m = add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cm), (k - 2) * 1.5 * s, (k % 2) * 0.6 * s, ((k * 7) % 3 - 1) * 0.9 * s, g); m.scale.set(1.5 * s, 0.9 * s, 1.2 * s); m.castShadow = false; } return g; };
-    for (let i = 0; i < 16; i++) {
-      const a = rand() * Math.PI * 2, d = 12 + rand() * 62, c = cloud(Math.cos(a) * d, 14 + rand() * 34, Math.sin(a) * d, 1.2 + rand() * 1.4), sp = (0.15 + rand() * 0.25) * (i % 2 ? 1 : -1), x0 = c.position.x;
-      animated.push(t => { c.position.x = x0 + Math.sin(t * 0.05 * sp + i) * 6; });
-    }
-    /* les coffres flottants du jour, chacun posé sur un petit nuage */
-    const r2 = rng(strHash('montgolfiere:' + today()) % 2147483000 + 3);
+  /* les coffres flottants du jour, chacun posé sur un petit nuage au-dessus de la mer */
+  HOOK.world.push(id => {
+    BAL.chests = []; if (id !== MER || !S) return; const r2 = rng(strHash('montgolfiere:' + today()) % 2147483000 + 3), cm = lambert(0xffffff, 0x8890a0);
     for (let i = 0; i < BAL_N; i++) {
-      const a = i / BAL_N * Math.PI * 2 + r2() * 0.8, d = 18 + r2() * 52, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 12 + r2() * 36;
-      cloud(x, y - 1.3, z, 1);
-      const g = chestAt(x, z, y, balGot(i)); const y0 = y;
-      animated.push(t => { g.position.y = y0 + Math.sin(t * 1.2 + i) * 0.35; g.rotation.y = t * 0.3 + i; });
-      BAL.chests.push({g, x, y, z, i});
+      const a = i / BAL_N * Math.PI * 2 + r2() * 0.8, d = 70 + r2() * 420, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 18 + r2() * 38, c = new THREE.Group(); c.position.set(x, y - 1.3, z); worldGroup.add(c);
+      for (let k = 0; k < 5; k++) { const m = add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cm), (k - 2) * 1.5, (k % 2) * 0.6, ((k * 7) % 3 - 1) * 0.9, c); m.scale.set(1.5, 0.9, 1.2); m.castShadow = false; }
+      const g = chestAt(x, z, y, balGot(i)); animated.push(t => { g.position.y = y + Math.sin(t * 1.2 + i) * 0.35; g.rotation.y = t * 0.3 + i; }); BAL.chests.push({g, x, y, z, i});
     }
-    /* la montgolfière du joueur */
-    const m = balloonModel(1); BAL.g = m.g; BAL.flame = m.fl; worldGroup.add(m.g);
-  };
+  });
   function balChest(c) {
     const o = X(); if (o.bal.day !== today()) o.bal = {day: today(), got: [], n: o.bal.n || 0};
     if (o.bal.got.includes(c.i)) return;
@@ -569,62 +531,45 @@
     persist(); achCheck();
   }
   function balLand() {
-    if (worldId !== 'explo3_ciel' || BAL.landing) return;
-    BAL.landing = true; BAL.on = false; bottomHud('explo3_balHud', null); closePanel();
-    toast('🎈 La montgolfière atterrit en douceur', '#9fdcff');
-    goBack('La montgolfière atterrit…');
+    if (!BAL.on) return; const y = gAt(player.pos.x, player.pos.z); if (inSea(player.pos.x, player.pos.z) || y < -1) { toast('🎈 Tu es au-dessus de l’eau : va au-dessus d’une île pour te poser', '#9fdcff'); return; }
+    balFin(); player.jy = y; player.vy = 0; closePanel(); toast('🎈 La montgolfière atterrit en douceur', '#9fdcff'); updateBanner();
   }
-  function balLandOn(id) {
-    if (BAL.landing) return;
-    BAL.landing = true; BAL.on = false; bottomHud('explo3_balHud', null); closePanel();
-    const w = WORLDS[id]; toast(`🎈 La montgolfière se pose sur ${w.name}`, '#9fdcff'); sfx('portal');
-    travel(id, 'center', `🎈 ${w.name}`, null, 'air');
-  }
+  function balFin() { BAL.on = false; if (BAL.g && BAL.g.parent) BAL.g.parent.remove(BAL.g); BAL.g = null; bottomHud('explo3_balHud', null); }
+  function balDebut(alt) { if (window.MER2.laisse) window.MER2.laisse(); BAL.on = true; BAL.t = 0; BAL.alt = alt; const m = balloonModel(1); BAL.g = m.g; BAL.flame = m.fl; m.g.userData.isHuman = m.g.userData.remote = true; worldGroup.add(m.g); if (player.riding) setRiding(false); player.soar = false; player.glide = false; player.jy = alt; player.vy = 0; }
+  window.enMontgolfiere = () => BAL.on; window.balFin = () => { if (BAL.on) balFin(); }; window.modeleMontgolfiere = balloonModel;
+  /* passer de l'île à la mer sans chargement (module 285) */
+  (window.MER2_VEH = window.MER2_VEH || []).push({on: () => BAL.on, garde: () => ({alt: BAL.alt, t: BAL.t, r: BAL.g ? BAL.g.rotation.y : 0}), remet: d => { balDebut(d.alt); BAL.t = Math.max(3, d.t); if (BAL.g) { BAL.g.position.set(player.pos.x, d.alt - 0.05, player.pos.z); BAL.g.rotation.y = d.r; } }});
   function balTick(dt) {
-    if (worldId !== 'explo3_ciel') { if (BAL.on) { BAL.on = false; bottomHud('explo3_balHud', null); } return; }
-    if (BAL.landing) { player.jy = BAL.alt; player.vy = 0; return; }
-    if (!BAL.on) { BAL.on = true; BAL.t = 0; BAL.alt = Math.max(BAL.alt || 0, PAD_TOP + 3); }
-    BAL.t += dt;
-    if (player.riding) { try { setRiding(false); } catch (e) { void e; } }
-    if (player.soar) player.soar = false;
-    const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, gmin = gAt(player.pos.x, player.pos.z) + BAL_MIN;
-    if (BAL.t < 2.5) BAL.alt += 4 * dt;
-    else if (up) BAL.alt += 6 * dt;
-    else if (dn) BAL.alt -= 6 * dt;
-    BAL.alt = Math.max(gmin, Math.min(BAL_MAX, BAL.alt));
-    player.jy = BAL.alt; player.vy = 0; player.glide = false;
-    if (BAL.g) { BAL.g.position.set(player.pos.x, BAL.alt - 0.05, player.pos.z); BAL.g.rotation.y = Math.sin(BAL.t * 0.4) * 0.15; }
-    if (BAL.flame) BAL.flame.scale.setScalar(up || BAL.t < 2.5 ? 2.2 + Math.random() * 0.6 : 1.1 + Math.sin(BAL.t * 6) * 0.15);
-    for (const c of BAL.chests) { if (c.g.userData.open) continue; if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 3.4 && Math.abs(BAL.alt - c.g.position.y) < 3.2) balChest(c); }
+    if (!BAL.on) return; if (!BAL.g || BAL.g.parent !== worldGroup || W.interior) { balFin(); return; }
+    BAL.t += dt; if (player.riding) { try { setRiding(false); } catch (e) { void e; } } if (player.soar) player.soar = false;
+    const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, mer = inSea(player.pos.x, player.pos.z), sol = mer ? -0.9 : gAt(player.pos.x, player.pos.z), gmin = sol + BAL_MIN;
+    if (BAL.t < 2.5) BAL.alt += 5 * dt; else if (up) BAL.alt += 8 * dt; else if (dn) BAL.alt -= 8 * dt;
+    BAL.alt = Math.max(gmin, Math.min(BAL_MAX, BAL.alt)); player.jy = BAL.alt; player.vy = 0; player.glide = false;
+    BAL.g.position.set(player.pos.x, BAL.alt - 0.05, player.pos.z); BAL.g.rotation.y = Math.sin(BAL.t * 0.4) * 0.15; if (BAL.flame) BAL.flame.scale.setScalar(up || BAL.t < 2.5 ? 2.2 + Math.random() * 0.6 : 1.1 + Math.sin(BAL.t * 6) * 0.15);
+    if (worldId === MER) for (const c of BAL.chests) { if (c.g.userData.open) continue; if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 4.4 && Math.abs(BAL.alt - c.g.position.y) < 4) balChest(c); }
     { const bu = document.getElementById('bUp'), bd = document.getElementById('bDown'); if (bu && bu.style.display !== 'block') bu.style.display = 'block'; if (bd && bd.style.display !== 'block') bd.style.display = 'block'; }
-    if (BAL.t > 3 && Math.hypot(player.pos.x, player.pos.z) < 4 && BAL.alt <= PAD_TOP + BAL_MIN + 0.3) { balLand(); return; }
-    BAL.warnT -= dt;
-    if (BAL.t > 3) for (const is of BAL.isles) {
-      if (Math.hypot(player.pos.x - is.x, player.pos.z - is.z) > is.r || BAL.alt > ISLE_TOP + BAL_MIN + 0.4) continue;
-      if (!isleOk(is.id)) { if (BAL.warnT <= 0) { BAL.warnT = 3; toast(`🔒 ${WORLDS[is.id].name} : niveau ${WORLDS[is.id].req} requis`, '#ff9a8b'); } BAL.alt += 3; break; }
-      balLandOn(is.id); return;
-    }
-    BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0;
-    if (mapOpen) { bottomHud('explo3_balHud', null); return; } /* ne cache pas les îles de la grande carte */
+    if (BAL.t > 3 && dn && !mer && BAL.alt <= gmin + 0.1 && !(worldId === MER)) { balLand(); return; }
+    BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0; if (mapOpen) { bottomHud('explo3_balHud', null); return; } /* ne cache pas les îles de la grande carte */
     const left = BAL_N - BAL.chests.filter(c => c.g.userData.open).length, keysTxt = IS_TOUCH ? '▲ ▼' : 'Maj / Alt';
-    bottomHud('explo3_balHud', `🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · descends sur une île pour y aller`);
+    bottomHud('explo3_balHud', `🎈 ${Math.round(BAL.alt)} m${worldId === MER ? ` · ☁️ coffres : ${left}` : ''} · ${keysTxt} monter/descendre · ${mer || worldId === MER ? 'descends sur une île pour y aller' : 'descends jusqu’en bas pour te poser'}`);
   }
-  HOOK.speed.push(() => (worldId === 'explo3_ciel' ? 0.55 : 1));
+  HOOK.speed.push(() => (BAL.on ? (worldId === MER ? 3.2 : 1.4) : 1)); HOOK.hurt.push(() => BAL.on ? 0 : 1); { const at0 = attack; attack = function () { if (BAL.on) return; return at0.apply(this, arguments); }; }
   function balBoard() {
-    if (worldId === 'explo3_ciel') { openPanel('explo3_bal'); return; }
+    if (BAL.on) { openPanel('explo3_bal'); return; }
     if (!W || !(attrHere() || W.baseIsle)) { toast('🎈 La montgolfière t’attend sur l’Île de départ et ta Base, près du port.', '#9fdcff'); return; }
     if (player.dying || (typeof voyage !== 'undefined' && voyage)) { toast('Pas maintenant !', '#ff9a8b'); return; }
     if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { toast('🌪️ Impossible de décoller dans la tornade !', '#ff9a8b'); return; }
-    saveRet(); BAL.alt = PAD_TOP + 3; BAL.t = 0;
-    toast(IS_TOUCH ? '🎈 Décollage ! ▲ pour monter, ▼ pour descendre. Attrape les coffres dans les nuages !' : '🎈 Décollage ! Maj pour monter, Alt (Option) pour descendre. Attrape les coffres dans les nuages !', '#9fdcff');
-    travel('explo3_ciel', 'center', 'Tu montes dans la montgolfière…', () => { player.pos.set(0, 0, 0); player.jy = PAD_TOP + 3; }, 'air');
+    closePanel(); balDebut((player.jy || 0) + 2); sfx('swish');
+    toast(IS_TOUCH ? '🎈 Décollage ! ▲ pour monter, ▼ pour descendre. Va vers le large : toutes les îles sont là, même l’Île Céleste dans les nuages !' : '🎈 Décollage ! Maj pour monter, Alt (Option) pour descendre. Va vers le large : toutes les îles sont là, même l’Île Céleste dans les nuages !', '#9fdcff');
   }
+  /* remonter à bord, au-dessus de la mer (après un saut en parachute, par exemple) */
+  window.balRepart = alt => travel(MER, 'center', 'Tu remontes dans la montgolfière…', () => { const o = window.MER2.ile('ile_depart'); player.pos.set(o.X - 120, 0, o.Z); balDebut(alt || 20); }, 'air');
   PANELS.explo3_bal = {
     title: () => '🎈 Montgolfière',
     html: () => {
       const b = X().bal, n = b.day === today() ? (b.got || []).length : 0;
-      let h = `<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de l’archipel. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : 'Maj'} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
-      if (worldId === 'explo3_ciel') h += '<div class="item"><b>Atterrir</b><small>Descends sur une île pour y aller (il faut le bon niveau), descends sur la plateforme du centre pour revenir d’où tu viens, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>';
+      let h = `<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de la Grande Mer. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : 'Maj'} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
+      if (BAL.on) h += '<div class="item"><b>Atterrir</b><small>Va au-dessus d’une île (il faut le bon niveau), puis descends jusqu’en bas. Pour l’Île Céleste, vole jusqu’à elle, dans les nuages.</small><button class="btn green" data-act="explo3_balland">Atterrir ici</button></div>';
       else if (W && (attrHere() || W.baseIsle)) h += '<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>';
       else h += '<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ et ta Base, près du port.</small></div>';
       return h;
@@ -644,14 +589,13 @@
     colliders.push({x, z, r: 1.3, air: BAL_AIR}); /* air : la toile est bien plus large que la nacelle, aucun arbre ne doit y pousser */
     interactables.push({pos: V3(x, 0, z), r: 2.8, label: 'Monter dans la montgolfière (E)', action: balBoard});
   });
-  CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
+  CMDS['/montgolfiere'] = () => { if (BAL.on || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
   CMDS['/montgolfiereok'] = () => {
     if (!admin()) return;
     const o = X(); o.bal = {day: today(), got: [], n: o.bal.n || 0}; persist();
     toast('🎈 Test : coffres des nuages remplis', '#9fdcff');
-    if (worldId === 'explo3_ciel') { BAL.chests.forEach(c => { c.g.userData.open = false; c.g.userData.lid.rotation.x = 0; }); const c = BAL.chests[0]; if (c) { player.pos.set(c.x + 4, 0, c.z); BAL.alt = c.y; } return; }
-    saveRet(); BAL.t = 0; BAL.alt = PAD_TOP + 3;
-    travel('explo3_ciel', 'center', 'Montgolfière (test)', () => { player.pos.set(0, 0, 0); }, 'air');
+    if (worldId === MER) { BAL.chests.forEach(c => { c.g.userData.open = false; c.g.userData.lid.rotation.x = 0; }); const c = BAL.chests[0]; if (c) { player.pos.set(c.x + 4, 0, c.z); if (BAL.on) BAL.alt = c.y; else balDebut(c.y); } return; }
+    window.balRepart(20);
   };
 
   /* =========================================================
