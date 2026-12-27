@@ -246,7 +246,7 @@
     [[-10, -36], [10, -36]].forEach(([x, z]) => { const p = W0(B(3.4, 1.4, 5, 0x8a9480)); p.position.set(x, 0.7, z); [-1, 0, 1].forEach(k => { const o = W0(B(0.9, 1, 1.2, 0x9aa592)); o.position.set(x + k * 1.05, 0.5, z + 3); }); }); makeDock('boat'); spawnEnemy('goliath', false, Math.random); const e = enemies[enemies.length - 1]; e.pos.set(0, 0, -8); e.home.set(0, 0, -8); e.def = Object.assign({}, e.def, {size: 3.76}); e.g.scale.setScalar(3.76); GL.e = e;
   };
   /* il est immense au début : la caméra recule pour le voir en entier */
-  NX.cam(() => { const e = GL.e; if (worldId !== GO || !e || e.dead || GL.fuite || fpv || tpv || e.def.size < 1.6 || !e.aggro) return null; const k = e.def.size; return [player.pos.x, 9 + k * 3.2, player.pos.z + 10 + k * 3.4, (player.pos.x + e.pos.x) / 2, k * 0.9, (player.pos.z + e.pos.z) / 2]; });
+  NX.cam(() => { const e = GL.e; if (worldId !== GO || !e || e.dead || GL.fuite || fpv || tpv || e.def.size < 1.6 || !e.aggro) return null; const k = e.def.size; return [player.pos.x, 9 + k * 3.2, player.pos.z + 10 + k * 3.4, (player.pos.x + e.pos.x) / 2, k * 0.9, (player.pos.z + e.pos.z) / 2]; }, true);
   /* ================= n° 22 : les deux frères ================= */
   const FR = 'ile_freres', DU = {e: [], t: [0, 0]}, FN = ['Brasier', 'Givre'], FC = [0xff6a2a, 0x5fc8ff];
   ['a', 'b'].forEach((q, i) => { ENEMIES['frere_' + q] = {name: FN[i], shape: 'humanoid', color: FC[i], accent: i ? 0xdff4ff : 0xffe27a, size: 2.1, hp: 520, dmg: 10, speed: 3.9, h: 2.6, boss: true, brain: (e, dt, d) => frere(e, i, dt, d)}; });

@@ -115,7 +115,7 @@
   const pickP = to => { if (!ST[BK.st] || !ST[BK.st].p[to] || performance.now() - BK.at < 400) return; BK.pg = to; page(); };
   HOOK.travel.push(() => { NX.bar('nxbk', null); }); HOOK.speed.push(() => worldId === LI ? 0.8 : 1); HOOK.hurt.push(() => worldId === LI || worldId === LU ? 0 : 1);
   HOOK.tick.push(() => { if (worldId !== LI || !BK.sc) return; const u = Math.min(1, (time - BK.born) / 0.5); BK.sc.scale.y = 0.05 + 0.95 * u * (2 - u); }); /* le décor se déplie comme dans un livre animé */
-  NX.cam(() => worldId === LI ? [player.pos.x * 0.35, 9.5, 21, player.pos.x * 0.2, 1.4, -2] : null);
+  NX.cam(() => worldId === LI ? [player.pos.x * 0.35, 9.5, 21, player.pos.x * 0.2, 1.4, -2] : null, true);
   PANELS.nx_livre = {title: () => '📖 Le livre magique', html: () => { const d = K.data('livre', {fins: {}, n: 0}); return item('Entre dans l’histoire', 'Tu entres dans le livre et tu choisis la suite. Chaque histoire a quatre fins : trouve-les toutes !') + Object.entries(ST).map(([k, s]) => { const e = Object.entries(s.p).filter(([, p]) => !p[2]), n = e.filter(([q]) => d.fins[k + q]).length; return item(s.n, `Fins trouvées : ${n} sur ${e.length}${n ? ' · ' + e.filter(([q]) => d.fins[k + q]).map(([, p]) => p[3]).join(', ') : ''}`) + row(btn('nx_lire', '📖 Lire', ` data-k="${k}"`, 'green')); }).join(''); }};
   ACTS.nx_lire = b => { BK.st = b.dataset.k; BK.pg = 'a'; if (worldId === LI) { closePanel(); page(); } else K.go(LI, '📖 Tu entres dans le livre…'); };
   ACH.push({id: 'nx_livre', name: 'Mille et une fins', what: 'fins découvertes dans le livre magique', t: [1, 6, 12], title: 'Conteur', get: () => S.k2 && S.k2.livre ? Object.keys(S.k2.livre.fins).length : 0});

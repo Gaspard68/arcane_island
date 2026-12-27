@@ -76,9 +76,17 @@
   K.pad.push((i, p) => { if (![0, 2, 7].includes(i) || !TAP.some(([w]) => w())) return false; if (p) tapGo(); return true; });
   /* les commandes de déplacement, pour les jeux qui bougent le joueur eux-mêmes : gauche/droite et avant/arrière, de -1 à 1 */
   NX.stick = () => { if (busy()) return {x: 0, y: 0}; let x = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['q'] || keys['a'] || keys['arrowleft'] ? 1 : 0), y = (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0); if (joy.active) { x += joy.x * 1.2; y -= joy.y * 1.2; } return {x: clamp(x, -1, 1), y: clamp(y, -1, 1)}; };
-  /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null */
-  const CAMS = []; NX.cam = f => CAMS.push(f); const up0 = update;
-  NX.camGo = dt => { NX.camOn = false; if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); NX.camOn = true; break; } } };
+  /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null.
+     NX.cam(f, true) : un lieu où on se promène. La vue libre et la vue tournante y marchent aussi : elles partent de la caméra du lieu et tournent autour du joueur. */
+  const CAMS = []; NX.cam = (f, libre) => CAMS.push([f, !!libre]); const up0 = update, lk = new THREE.Vector3();
+  function tourne(c, dt) {
+    P.g.getWorldPosition(lk); lk.y += 1.2; const x = c[0] - lk.x, y = c[1] - lk.y, z = c[2] - lk.z, d = Math.hypot(x, y, z) || 1;
+    const k = Math.min(1, (Math.abs(Math.atan2(Math.sin(orbYaw), Math.cos(orbYaw))) + Math.abs(orbPitch - ORB_PITCH)) / 0.5); /* 0 : exactement la caméra du lieu ; 1 : autour du joueur */
+    const o = orbPose(lk, d * camZoom, clamp(Math.asin(y / d) + orbPitch - ORB_PITCH, ORB_MIN, ORB_MAX), dt), m = (a, b) => a + (b - a) * k;
+    return [m(c[0], lk.x + o.x), m(c[1], lk.y + o.y), m(c[2], lk.z + o.z), m(c[3], lk.x), m(c[4], lk.y), m(c[5], lk.z)];
+  }
+  NX.camGo = dt => { const avant = NX.libre; NX.camOn = NX.libre = false; if (!voyage) for (const [f, libre] of CAMS) { let c = f(dt); if (c) { if (libre && orb) { c = tourne(c, dt); NX.libre = true; } camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); NX.camOn = !NX.libre; break; } }
+    if (avant && orb && !NX.libre && !NX.camOn && !voyage) { P.g.getWorldPosition(lk); lk.y += 1.2; camera.position.copy(lk).add(orbPose(lk, ORB_DIST * camZoom, orbPitch, 0)); camera.lookAt(lk); camPos.copy(camera.position); } }; /* on quitte le lieu : pas une image de travers */
   update = function (dt) { const r = up0(dt); NX.camGo(dt); return r; };
   /* direction « en avant » quand la caméra du jeu tourne : f() renvoie un angle ou null */
   const TURN = []; NX.turns = TURN; NX.turn = () => { for (const f of TURN) { const a = f(); if (a != null) return a; } return null; };
