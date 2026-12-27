@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.281.1](https://github.com/Gaspard68/arcane_island/compare/v2.281.0...v2.281.1) (2026-12-27)
+
+### Technique
+
+* note de la version 2.281.0 en anglais ([#40](https://github.com/Gaspard68/arcane_island/issues/40)) ([39ca783](https://github.com/Gaspard68/arcane_island/commit/39ca7836fe137ea3c7769e035c23bd0d6ba855ee))
+
 ## [2.281.0](https://github.com/Gaspard68/arcane_island/compare/v2.280.1...v2.281.0) (2026-12-27)
 
 ### Nouveautés
