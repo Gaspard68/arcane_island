@@ -312,7 +312,7 @@
   CMDS['/rivaux'] = CMDS['/rivalites'] = open('riv');
   CMDS['/mystere'] = CMDS['/mystère'] = open('mys');
   CMDS['/bossdusoir'] = CMDS['/jackpot'] = open('soir');
-  CMDS['/tours'] = CMDS['/amitie'] = open('pets');
+  CMDS['/tours'] = open('pets');
   CMDS['/compagnonassis'] = () => trick('assis'); CMDS['/compagnondanse'] = () => trick('danse'); CMDS['/compagnonsaut'] = () => trick('saut'); /* 2.248 : /danse ouvre de nouveau la piste de danse et /assis fait asseoir le joueur */
 
   /* ---------- tests (admins) ---------- */

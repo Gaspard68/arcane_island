@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c1d6b0cf8a"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=927ab28f5d"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -205,7 +205,7 @@ body.touch.chatting #chat{width:calc(100vw - 76px)!important;z-index:30}
 body:not(.touch):not(.duo137) #toast{left:12px;top:var(--toast-top,372px);transform:none;align-items:flex-start;width:min(340px,30vw)}body:not(.touch):not(.duo137) .toast{font-size:14px;line-height:1.3}
 .toast{padding:6px 14px;font-weight:700;animation:tin .25s ease-out}
 @keyframes tin{from{transform:translateY(-10px);opacity:0}}
-#lvlFx{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;text-align:center;animation:lvlBox 3s ease-out forwards}
+#lvlFx{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:19;pointer-events:none;text-align:center;animation:lvlBox 3s ease-out forwards}
 #lvlFx .lv1{font:900 clamp(30px,7vw,58px)/1 system-ui,sans-serif;color:#ffe27a;-webkit-text-stroke:3px #1d2340;paint-order:stroke;text-shadow:0 0 24px rgba(255,210,80,.9);animation:lvlPop .6s cubic-bezier(.2,1.6,.4,1)}
 #lvlFx .lv2{font:800 clamp(14px,3vw,20px)/1.2 system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px #1d2340;paint-order:stroke;margin-top:6px;opacity:0;animation:lvlSub .5s .35s ease-out forwards}
 #lvlFx .rays{position:absolute;left:50%;top:50%;width:min(70vw,420px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:-1;border-radius:50%;background:repeating-conic-gradient(rgba(255,226,122,.55) 0 7deg,transparent 7deg 22deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:lvlRays 3s linear forwards}
@@ -4779,7 +4779,7 @@ function wxBolt(r) {
   for (let y = 70; y > y0 + 2; y -= 5 + rnd() * 4) { pts.push(new THREE.Vector3(x, y, z)); x += (x0 - x) * 0.25 + (rnd() - 0.5) * 5; z += (z0 - z) * 0.25 + (rnd() - 0.5) * 5; }
   pts.push(new THREE.Vector3(x0, y0, z0));
   WX.bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xf4f6ff, fog: false})); scene.add(WX.bolt); WX.boltL = 0.22;
-  WX.flash = 1; setTimeout(() => sfx('thunder', 0.5), 120 + dist * 18);
+  WX.flash = window.DOUX && DOUX() ? 0.12 : 1; /* sans flashs (module 265) */ setTimeout(() => sfx('thunder', 0.5), 120 + dist * 18);
   if (tree) { tree.fire = 7; tree.burn = 1; tree.last = -1; sfx('impact', 0.2); sparks(new THREE.Vector3(x0, y0, z0), 0xfff2a0, 16, 0);
     const fl = glowSprite(0xff8a2a, 3.2); fl.position.set(x0, y0 - 0.6, z0); worldGroup.add(fl); tree.flame = fl; }
 }
@@ -7468,7 +7468,7 @@ function buildWorldInner(id) {
       const dm = new THREE.Object3D(), tint = new THREE.Color();
       const gr = rng(strHash('herbe:' + id) % 2147483000 + 5); // tirage à part : le nombre de brins dépend des graphismes, pas le reste du monde
       for (let i = 0; i < n; i++) { const a = gr() * Math.PI * 2, d = W.hub ? 14.8 + gr() * (R - 16.3) : W.baseIsle ? 10.6 + gr() * (R - 12.1) : Math.sqrt(gr()) * (R - 1.5); dm.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); dm.rotation.set((gr() - 0.5) * 0.4, gr() * 6, (gr() - 0.5) * 0.4); const sc = 0.6 + gr() * 0.9; dm.scale.set(sc, sc * (0.8 + gr() * 0.6), sc); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); tint.copy(gc).offsetHSL((gr() - 0.5) * 0.03, 0, (gr() - 0.3) * 0.12); im.setColorAt(i, tint); }
-      im.instanceColor.needsUpdate = true; im.receiveShadow = true; worldGroup.add(im);
+      im.instanceColor.needsUpdate = true; im.receiveShadow = true; im.userData.herbe = true; worldGroup.add(im); /* module 265 : pas d'herbe sur les dalles et les chemins */
       if (HQ()) addParticles(null, 70, 0xfff6c9, 0.16, 'rise');
     } }
   const avoid = [{x: 0, z: 0, r: W.hub ? 15 : 9}];
@@ -8429,11 +8429,31 @@ function buildHub(rand, T) {
   HUB_DECOR[P.d](g, (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; }).forEach(([x, z, r]) => colliders.push({x: dx + x * Math.cos(tourne) + z * Math.sin(tourne), z: dz - x * Math.sin(tourne) + z * Math.cos(tourne), r}));
   makeDock(HS.dock, npcC[0]);
 }
+/* le phare des voyages, à côté de chaque port : le même que pendant le trajet (balise de corail sous l'eau, balise de métal dans l'espace,
+   phare sur un rocher volant dans le ciel). Le faisceau tourne la nuit. */
+function makeLighthouse(x, z, kind) {
+  const g = new THREE.Group(), sub = kind === 'sub', space = kind === 'space', lum = sub || space ? 0x5ff0ff : 0xffe27a, put = (o, px, py, pz) => { o.position.set(px, py, pz); g.add(o); return o; };
+  const roc = space ? 0x6a7088 : sub ? 0x6f8a86 : 0x8d8f99;
+  put(CYL(2.1, 2.9, 1.6, roc, 9), 0, -0.45, 0); [[1.9, 0.9, 0.8], [-1.7, 1.4, 0.65], [-0.6, -2, 0.75], [1.6, -1.4, 0.55]].forEach(([a, b, s]) => put(mesh(new THREE.DodecahedronGeometry(s, 0), roc), a, 0.05, b));
+  if (kind === 'air') { const b = put(mesh(new THREE.ConeGeometry(2.8, 4.2, 9), 0x7a6652), 0, -3.3, 0); b.rotation.x = Math.PI; }
+  let h = 7.7;
+  if (sub) { put(CYL(0.4, 0.75, 6, 0xff7a8a, 9), 0, 3.2, 0); [[0.9, 2.4, -0.7], [-0.85, 3.4, 0.75], [0.7, 4.4, -0.6]].forEach(([a, b, r]) => { put(CYL(0.16, 0.24, 1.7, 0xff9aa8, 7), a * 0.75, b, 0).rotation.z = r; }); h = 7; } else {
+    put(CYL(1.0, 1.45, 6, space ? 0xdfe6ff : 0xffffff, 16), 0, 3.3, 0); [1.7, 3.7].forEach(y => { const r = 1.45 - (y - 0.3) / 6 * 0.45; put(CYL(r - 0.03, r + 0.06, 0.95, space ? 0x3f9ad8 : 0xd1405a, 16), 0, y, 0); });
+    put(CYL(1.45, 1.3, 0.25, 0x2a3040, 16), 0, 6.4, 0); const ra = put(mesh(new THREE.TorusGeometry(1.36, 0.05, 6, 20), 0x2a3040), 0, 6.95, 0); ra.rotation.x = Math.PI / 2; for (let i = 0; i < 8; i++) put(CYL(0.04, 0.04, 0.5, 0x2a3040, 5), Math.sin(i * 0.785) * 1.36, 6.72, Math.cos(i * 0.785) * 1.36);
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.4, 12, 1, true), new THREE.MeshPhongMaterial({color: 0xd8f0ff, transparent: true, opacity: 0.35, shininess: 100, depthWrite: false})), 0, 7.2, 0); put(mesh(new THREE.ConeGeometry(1.15, 1, 12), space ? 0x3f9ad8 : 0xd1405a), 0, 8.4, 0); put(SPH(0.14, 0xffe27a), 0, 9, 0);
+    put(B(0.75, 1.4, 0.12, 0x6b4a2e), 0, 1.05, -1.4); put(B(0.4, 0.5, 0.1, 0xffe9a0, {basic: true}), 0, 4.75, -1.12); }
+  put(SPH(sub ? 0.75 : 0.45, lum, {basic: true}), 0, h - 0.4, 0); const halo = put(glowSprite(lum, 5), 0, h - 0.4, 0);
+  const fm = new THREE.MeshBasicMaterial({color: lum, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide}), tour = put(new THREE.Group(), 0, h - 0.4, 0);
+  [-1, 1].forEach(s => { const c = new THREE.ConeGeometry(1.4, 15, 14, 1, true); c.translate(0, -7.5, 0); const f = new THREE.Mesh(c, fm); f.rotation.z = s * Math.PI / 2; f.castShadow = false; tour.add(f); });
+  g.position.set(x, 0, z); g.scale.setScalar(1.25); g.userData.phare = true; worldGroup.add(g); colliders.push({x, z, r: 3.2});
+  animated.push(t => { const n = sub || space ? 0.8 : nightAmount(); tour.rotation.y = t * 0.55; fm.opacity = 0.03 + 0.08 * n; tour.visible = n > 0.08; halo.scale.setScalar(3.4 + n * 2.6); });
+}
 function makeDock(kind, skin) {
   markStruct(0, R + 2.3, 4, 9);
   for (let i = 0; i < 6; i++) { const pl = B(4, 0.25, 1.6, kind === 'space' ? 0x8d93a8 : 0xa0773f); pl.position.set(0, 0.1, R - 2 + i * 1.7); worldGroup.add(pl); }
   [-1, 1].forEach(k => { for (let i = 0; i < 4; i++) { const po = CYL(0.15, 0.15, 2, 0x6b4a2e, 6); po.position.set(k * 2, -0.2, R - 1 + i * 3); worldGroup.add(po); } });
   makeBoat(R + 11, kind);
+  makeLighthouse(-11.5, R + 2.5, kind);
   const veh = {sub: 'sous-marin', air: 'dirigeable', space: 'vaisseau spatial'}[kind] || 'bateau', lbl = __tt`Prendre le ${veh}`;
   makeNPC(2.6, R - 3, {skin: skin || 0xf5c99b, shirt: 0x1d2340, pants: 0x1d2340, hat: 0x1d2340}, `Capitaine — ${veh}`, () => openPanel('boat'), lbl);
   interactables.push({pos: new THREE.Vector3(0, 0, R + 2), r: 4, label: lbl, action: () => openPanel('boat')});
@@ -15737,6 +15757,7 @@ function update(dt) {
   } else { off = camOff.set(0, 21 * camZoom, 17 * camZoom); }
   camPos.copy(look).add(off); camLook.copy(look);
   camera.position.copy(camPos);
+  if (window.DOUX && DOUX()) camShake = 0; /* sans flashs (module 265) : pas de tremblement non plus */
   if (camShake > 0.002) { camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake * 0.6; camShake *= Math.pow(0.0008, dt); } else camShake = 0;
   camera.lookAt(look);
   }
@@ -17720,8 +17741,9 @@ const LVFX = {S: null, lvl: 0, t: -1, g: null, ring: null, beam: null, sp: []};
 function lvlFxTick(dt) {
   if (!S) return;
   if (LVFX.S !== S) { LVFX.S = S; LVFX.lvl = S.level; } /* autre partie (connexion, spectateur) : pas d'animation */
-  else if (S.level > LVFX.lvl) { const from = LVFX.lvl; LVFX.lvl = S.level; if (running && !SPEC_ON) lvlFxStart(from, S.level); }
+  else if (S.level > LVFX.lvl && !panelOpen && !mgOpen) { /* une fenêtre est ouverte : l'animation attend qu'elle se ferme (elle passait devant) */ const from = LVFX.lvl; LVFX.lvl = S.level; if (running && !SPEC_ON) lvlFxStart(from, S.level); }
   else if (S.level < LVFX.lvl) LVFX.lvl = S.level;
+  { const el = document.getElementById('lvlFx'); if (el) el.style.visibility = panelOpen || mgOpen ? 'hidden' : ''; }
   if (LVFX.t < 0 || !LVFX.g) return;
   LVFX.t += dt; const t = LVFX.t, g = LVFX.g;
   g.position.copy(playerGroup.position);
@@ -21170,7 +21192,6 @@ function startGame(user, save) {
   ACTS.combat3_merstart = () => merStart();
   ACTS.combat3_merstop = () => { merReset(); toast(__t('Bataille abandonnée'), '#c9bfff'); rerender(); };
   CMDS['/batailles'] = () => openPanel('combat3_mer');
-  CMDS['/bataille'] = CMDS['/batailles'];
   CMDS['/bataillesok'] = () => {
     if (!adm()) return;
     const go = () => {
@@ -43387,7 +43408,6 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   function open(q) { Q = String(q || '').trim(); openPanel('b098'); setTimeout(() => { const i = document.getElementById('b098_q'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { void e; } } }, 40); }
 
   CMDS['/cherche'] = rest => open(rest);
-  CMDS['/recherche'] = CMDS['/cherche'];
   CMDS['/cherchetest'] = () => {
     if (!adminOk()) return;
     IDX = null; const n = build().length, r = find('epee');
@@ -44480,21 +44500,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     apply(q, a.op, a.n); return true;
   });
 
-  PANELS.b104 = {
-    title: () => __t('🔢 Quantités (admins)'),
-    html: () => {
-      if (!IS_ADMIN) return __t('<small>Réservé aux admins du jeu.</small>');
-      let h = __tt`<div class="item" style="background:#efeaff;border-width:3px"><b>Se donner ou s’enlever ce qu’on veut</b><small>Dans le chat : <b>/karma +58</b> ajoute 58 points de karma, <b>/karma -58</b> en enlève 58, <b>/karma =58</b> met exactement 58. Ça marche avec tout ce qui se compte : /argent +5000, /force +2k, /niveau +10, /banque +1m, /potions +20, /fer +100, /bois +500… Les boutons ci-dessous font pareil.${S.cheats ? '' : __t(' <b style="color:#c22a3a">Tape d’abord /activate.</b>')}</small></div>`;
-      const btns = c => ['-100', '-10', '-1', '+1', '+10', '+100'].map(x => `<button class="btn ${x[0] === '+' ? 'green' : 'alt'}" style="padding:2px 8px;font-size:12px;min-height:30px" data-act="b104_go" data-c="${esc(c)}" data-x="${x}">${x}</button>`).join('');
-      const row = (q, c) => `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px"><div style="flex:1;min-width:160px;display:flex;flex-direction:column"><b>${esc(q.label)} : ${fmt(+q.get() || 0)}</b><code style="font-size:11px;opacity:.7">/${esc(c)} +N</code></div>${btns(c)}</div>`;
-      const seen = new Set(), list = Object.values(known()).filter(q => !seen.has(q) && seen.add(q));
-      h += __t('<b>Les principales</b>') + list.map(q => row(q, q.cmd)).join('');
-      const more = leaves();
-      if (more.length) h += __tt`<b style="display:block;margin-top:8px">Tous les autres nombres de ta partie (${more.length})</b>` + more.map(p => { const q = byPath(p); return q ? row(q, p) : ''; }).join('');
-      return h;
-    }
-  };
-  ACTS.b104_go = b => { if (!S.cheats) { toast(__t('Tape d’abord /activate'), '#ff9a8b'); return; } const q = find(b.dataset.c), a = amount(b.dataset.x); if (q && a) apply(q, a.op, a.n); };
+  window.QTE104 = {known, byPath, find, leaves, apply}; /* la fenêtre est dans le module 265 (liste 11, n° 10) */
   CMDS['/quantites'] = () => { if (!IS_ADMIN) { log(__t('Commande réservée aux admins du jeu.'), '#ff9a8b'); return; } openPanel('b104'); };
   CMDS['/quantite'] = CMDS['/quantites'];
 
@@ -46899,7 +46905,6 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     bzApply(v); save('bz', v);
   });
   window.bzSet96 = v => { v = Math.max(70, Math.min(150, Math.round(+v / 5) * 5 || 100)); save('bz', v); bzApply(v); return v; }; /* 2.258 : utilisé par /tailleboutons (module 194) */
-  CMDS['/boutons'] = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { save('bz', n); bzApply(n); toast(__tt`Taille des boutons : ${n} %`, '#c9bfff'); } else openPanel('account'); };
 
   /* ---------------- 98 : économie de batterie ----------------
      3 choix : non (0), oui (1), automatique (2, le choix de départ) : le jeu s’économise tout seul
@@ -50169,7 +50174,7 @@ setInterval(() => {
   CMDS['/rivaux'] = CMDS['/rivalites'] = open('riv');
   CMDS['/mystere'] = CMDS['/mystère'] = open('mys');
   CMDS['/bossdusoir'] = CMDS['/jackpot'] = open('soir');
-  CMDS['/tours'] = CMDS['/amitie'] = open('pets');
+  CMDS['/tours'] = open('pets');
   CMDS['/compagnonassis'] = () => trick('assis'); CMDS['/compagnondanse'] = () => trick('danse'); CMDS['/compagnonsaut'] = () => trick('saut'); /* 2.248 : /danse ouvre de nouveau la piste de danse et /assis fait asseoir le joueur */
 
   /* ---------- tests (admins) ---------- */
@@ -50295,7 +50300,7 @@ setInterval(() => {
   ACTS.coop137go = () => { persist(); try { window.top.location.href = '/duo'; } catch (e) { location.href = '/duo'; } };
   ACTS.coop137quit = () => { persist(); try { window.parent.postMessage({duo: 'quit'}, location.origin); } catch (e) { void e; } };
   ACTS.coop137join = joinOther;
-  CMDS['/deuxjoueurs'] = CMDS['/2joueurs'] = CMDS['/duo'] = CMDS['/coop'] = CMDS['/ecranpartage'] = () => openPanel('coop137');
+  CMDS['/deuxjoueurs'] = CMDS['/2joueurs'] = CMDS['/coop'] = CMDS['/ecranpartage'] = () => openPanel('coop137');
   CMDS['/rejoindre2'] = joinOther;
   window.coop137t = {SLOT, joinOther, MOVE, ACT};
 
@@ -54691,7 +54696,7 @@ setInterval(() => {
   HOOK.speed.push(() => worldId === BQ && G.bag ? 0.82 : 1); NX.cam(() => worldId === BQ ? [player.pos.x, 17, player.pos.z + 9.5, player.pos.x, 0.5, player.pos.z - 1] : null); NX.tap(() => worldId === BQ && !!G.crack, spin);
   PANELS.nx_banque = NX.racePanel(bq, BQ, __t('🏦 Braquage de la banque des gobelins'), __t('Coupe les 3 alarmes, ouvre le coffre (arrête l’aiguille 3 fois dans le vert), prends l’or et ressors. Évite la lumière des gardes : cache-toi dans les cercles verts. À plusieurs, partagez-vous les alarmes : c’est bien plus rapide !'), v => v ? __tt`évadé, ${K.mmss(v)} restantes` : __t('attrapé'), false, () => { const d = K.data('banque', {n: 0, best: 0}); return d.n ? item(__t('Tes casses réussis'), __tt`${d.n} · le plus rapide : il restait ${K.mmss(d.best)}`) : ''; });
   ACH.push({id: 'nx_banque', name: __t('Gentleman cambrioleur'), what: __t('braquages réussis'), t: [1, 5, 25], title: __t('Roi du casse'), get: () => S.k2 && S.k2.banque ? S.k2.banque.n : 0});
-  K.add({cmd: '/braquage', alias: ['/casse'], panel: 'nx_banque', cat: 'jeux', title: __t('🏦 Banque des gobelins'), desc: __t('Évite les gardes, ouvre le coffre et ressors avec l’or, seul ou à plusieurs')});
+  K.add({cmd: '/braquage', panel: 'nx_banque', cat: 'jeux', title: __t('🏦 Banque des gobelins'), desc: __t('Évite les gardes, ouvre le coffre et ressors avec l’or, seul ou à plusieurs')});
 
   /* ================= 11. l'ombre qui te suit en secret ================= */
   const OM = {next: 90}; window.nxOmbre = OM; const OD = () => K.data('ombre', {n: 0, day: '', ami: 0, suit: 1, vu: 0});
@@ -55449,7 +55454,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   }};
   ACTS.nx_pin = b => { const p = pins(), k = b.dataset.k, i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else if (p.length >= 6) { K.bad(__t('6 boutons au plus : enlèves-en un d’abord')); return; } else p.push(k); place(); K.save(); renderPanel(); };
   ACTS.nx_pin0 = () => { K.data('menu', {}).pins = null; pins(); place(); K.save(); renderPanel(); };
-  K.add ? K.add({cmd: '/boutons', alias: ['/menus'], run: () => openPanel('nx_menu'), cat: 'reglages', title: __t('📌 Choisir mes boutons'), desc: __t('Garde tes boutons préférés en haut de l’écran, les autres sont rangés dans les menus')}) : (CMDS['/boutons'] = () => openPanel('nx_menu'));
+  K.add ? K.add({cmd: '/menus', run: () => openPanel('nx_menu'), cat: 'reglages', title: __t('📌 Choisir mes boutons'), desc: __t('Garde tes boutons préférés en haut de l’écran, les autres sont rangés dans les menus')}) : (CMDS['/menus'] = () => openPanel('nx_menu'));
   HOOK.start.push(() => setTimeout(setup, 60)); let wasWide = null; HOOK.tick.push(() => { if (!pinBox || frame % 30) return; const w = wide(); if (w !== wasWide) { wasWide = w; shut(); place(); } });
 
   /* ================= 4. beauté réglée toute seule ================= */
@@ -57350,9 +57355,6 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     toast(__tt`Taille des boutons : ${v} %`, '#c9bfff');
     if (panelOpen === 'account') renderPanel();
   };
-  /* « /boutons 120 » marchait avant que /boutons ouvre « Choisir mes boutons » : avec un nombre, il change de nouveau la taille */
-  const bt0 = CMDS['/boutons'];
-  CMDS['/boutons'] = (rest, parts) => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) return CMDS['/tailleboutons'](rest); return bt0 ? bt0(rest, parts) : openPanel('account'); };
 
   /* ---------- dans Compte (seulement sur écran tactile) ---------- */
   ACTS.joy194 = () => CMDS['/joystick']();
@@ -62465,7 +62467,7 @@ body.deux232 #panel{position:fixed;width:min(720px,calc(50vw - 24px))!important;
   PANELS.mines234 = {title: () => __t('💣 Champ de mines des gobelins'), html: () => { const q = K.data('mines234', {n: 0, g: 0, best: {}}); return item(__t('Les gobelins ont caché des bombes'), __t('Creuse toutes les cases sans bombe. Un chiffre dit combien de bombes touchent la case.')) + Object.entries(TAIL).map(([k, v]) => item(`${v[0]} : ${v[1]} × ${v[2]}, ${v[3]} bombes`, q.best[k] ? __tt`Ton meilleur temps : ${K.mmss(q.best[k])}` : __t('Pas encore réussi')) + row(btn('min234', __t('▶ Jouer'), ` data-k="${k}"`, 'green'))).join('') + row(btn('min234c', __t('🏆 Classement du champ moyen'), '', 'alt')) + (vuM ? NX.board('mines', v => NX.sec(v)) : ''); }}; let vuM = false; ACTS.min234 = b => mines(b.dataset.k); ACTS.min234c = () => { vuM = !vuM; if (vuM) NX.load('mines'); renderPanel(); };
 
   K.add({cmd: '/arcade', alias: ['/borne'], cat: 'jeux', title: __t('🕹️ Bornes d’arcade'), desc: __t('casse-briques, serpent et blocs qui tombent, avec un classement'), help: __t('trois jeux avec un record et un classement. Tu peux aussi y jouer sur la borne de ta maison et à la taverne.'), panel: 'arcade234'});
-  K.add({cmd: '/casse', cat: 'jeux', title: JEUX.casse[0], desc: __t('casse toutes les briques avec ta balle'), run: casse}); K.add({cmd: '/serpent', cat: 'jeux', title: JEUX.serpent[0], desc: __t('mange les pommes sans te mordre la queue'), run: serpent}); K.add({cmd: '/blocs', cat: 'jeux', title: JEUX.blocs[0], desc: __t('remplis des lignes avec les blocs'), run: blocs});
+  K.add({cmd: '/cassebriques', cat: 'jeux', title: JEUX.casse[0], desc: __t('casse toutes les briques avec ta balle'), run: casse}); K.add({cmd: '/serpent', cat: 'jeux', title: JEUX.serpent[0], desc: __t('mange les pommes sans te mordre la queue'), run: serpent}); K.add({cmd: '/blocs', cat: 'jeux', title: JEUX.blocs[0], desc: __t('remplis des lignes avec les blocs'), run: blocs});
   K.add({cmd: '/motscaches', alias: ['/motsmeles'], cat: 'jeux', title: __t('🔤 Mots mêlés du jour'), desc: __t('trouve dix noms de monstres et d’îles'), help: __t('une nouvelle grille chaque jour, la même pour tout le monde. Trouve les dix noms.'), run: meles}); K.add({cmd: '/mines', alias: ['/demineur'], cat: 'jeux', title: __t('💣 Champ de mines des gobelins'), desc: __t('creuse sans toucher les bombes'), panel: 'mines234'});
   ACH.push({id: 'arcade234', name: __t('Roi des bornes'), what: __t('Joue 10 parties d’arcade'), t: [10], title: __t('des Bornes'), get: () => K.data('arcade234', {n: 0}).n || 0}, {id: 'mots234', name: __t('Œil de hibou'), what: __t('Finis 3 grilles de mots mêlés'), t: [3], title: __t('le Hibou'), get: () => K.data('mots234', {d: '', f: [], t: 0, n: 0, best: 0}).n || 0}, {id: 'mines234', name: __t('Démineur'), what: __t('Nettoie 3 champs de mines'), t: [3], title: __t('le Démineur'), get: () => K.data('mines234', {n: 0, g: 0, best: {}}).g || 0});
   K.tests.arcade234 = () => ({casse, serpent, blocs, meles, mines, grille, mots, chercher, EC});
@@ -64353,7 +64355,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   K.add({cmd: '/pose', alias: ['/posevictoire'], panel: 'pose250', cat: 'joueur', title: __t('🏆 Ta pose de victoire'), desc: __t('Choisis ce que fait ton personnage quand il bat un boss.'), test: fini('/posetest', __t('Pose de victoire tout de suite'), () => { attend = 0.1; })});
   K.add({cmd: '/joute', panel: 'k2_joute', cat: 'jeux', title: __t('🐴 Joute à monture'), desc: __t('Deux lances en bois, une ligne droite : vise le bouclier au bon moment. Seul contre un robot ou entre amis.'), test: fini('/joutefin', __t('Joute : dernière course'), () => { if (joute.G) joute.G.s.n = 2; })});
   K.add({cmd: '/escrime', panel: 'k2_escrime', cat: 'jeux', title: __t('🤺 Escrime'), desc: __t('Un duel à pointe douce : avance, recule, pare et touche. Le premier à cinq touches gagne.'), test: fini('/escrimefin', __t('Escrime : plus qu’une touche'), () => { if (esc2.G) esc2.G.s.p[Math.max(0, esc2.mine())] = 4; })});
-  K.add({cmd: '/bataille', alias: ['/grandebataille'], panel: 'bataille250', cat: 'combat', title: __t('⚔️ La grande bataille'), desc: __t('Trente soldats contre trente : donne tes ordres et bats-toi au milieu.'), test: fini('/bataillefin', __t('Bataille : il reste 3 ennemis'), () => { GB.s.filter(s => s.t && s.hp > 0).slice(3).forEach(s => { s.hp = 0; s.d = 0.01; }); })});
+  K.add({cmd: '/grandebataille', panel: 'bataille250', cat: 'combat', title: __t('⚔️ La grande bataille'), desc: __t('Trente soldats contre trente : donne tes ordres et bats-toi au milieu.'), test: fini('/bataillefin', __t('Bataille : il reste 3 ennemis'), () => { GB.s.filter(s => s.t && s.hp > 0).slice(3).forEach(s => { s.hp = 0; s.d = 0.01; }); })});
   K.add({cmd: '/goliath', panel: 'goliath250', cat: 'combat', title: __t('🗿 Goliath, le boss qui rétrécit'), desc: __t('Plus tu le touches, plus il devient petit et rapide. À la fin, il tient dans ta main. Niveau 40.'), test: fini('/goliathtest', 'Aller voir Goliath (essai)', () => travel(GO, 'dock', __t('Essai de Goliath')))});
   K.add({cmd: '/freres', alias: ['/deuxfreres'], panel: 'freres250', cat: 'combat', title: __t('🔥❄️ Les deux frères'), desc: __t('Deux boss qui se protègent : bats-les à moins de 10 secondes d’écart. Niveau 80.'), test: fini('/frerestest', __t('Aller voir les deux frères (essai)'), () => travel(FR, 'dock', __t('Essai des deux frères')))});
   TUTO_EXTRA.push({t: __t('🐾 La bête légendaire'), d: __t('Chaque semaine, une bête unique laisse des empreintes sur 5 îles. Tape /bete pour savoir où commencer, puis suis les traces.')}, {t: __t('⚔️ Nouveaux combats'), d: __t('Lance un filet avec N (/filet), essaie la joute (/joute), l’escrime (/escrime) et la grande bataille (/bataille). Deux nouveaux boss ont chacun leur île : /goliath et /freres.')});
@@ -64555,9 +64557,9 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   F('k2_patate', JX.patate.r, __t('🥔 Patate chaude'), __t('Une bombe à peinture passe de main en main. Touche quelqu’un pour la lui donner. Celui qui l’a à la fin change de couleur pendant une minute, et tout le monde le voit !'), v => v ? __t('évitée') : __t('touché'), false, '/patate', ['/patatechaude'], __t('Mains froides'), __t('Passe la bombe à peinture avant qu’elle explose, sinon tu changes de couleur pendant une minute.'), 'patate', 0, __t('Mains froides'), ['/patateboum', __t('Patate chaude : elle explose'), () => { if (JX.patate.G) JX.patate.G.s.d.t = 0; }]);
   F('k2_objet', JX.objet.r, __t('🔎 La chasse à l’objet'), __tt`Le jeu demande quelque chose de rouge, de rond, de pointu… Trouve-le, prends-le (${IS_TOUCH ? 'bouton Attaque' : __t('clic ou Espace')}) et rapporte-le au milieu. Le premier à 5 points gagne.`, place, true, '/objet', ['/chasseobjet'], __t('Œil de lynx'), __t('Rapporte vite ce que le jeu demande : quelque chose de rouge, de rond, de pointu…'), 'objet', 0, __t('Œil de lynx'), ['/objetfin', __t('Chasse à l’objet : finir'), fin1(JX.objet)]);
   F(PI, pisto.r, __t('💦 Pistolets à eau'), __tt`Deux équipes. ${IS_TOUCH ? __t('Touche Attaque') : __t('Clique')} pour arroser, et va à une fontaine quand ton pistolet est vide. Après 4 jets reçus, tu es trempé et tu passes ton tour 6 secondes. La première équipe à 12 gagne.`, v => v + ' points', false, '/pistolets', ['/pistoletseau'], __t('Arroseur'), __t('Deux équipes, des fontaines pour remplir ton pistolet : trempe les autres !'), 'pistolets', 0, __t('l’Arroseur'), ['/pistoletsfin', __t('Pistolets à eau : dernière touche'), () => { if (pisto.G) pisto.G.s.sc[0] = 11; }]);
-  F(MA, maq.r, __t('🧱 Construis en équipe'), __tt`Un modèle est montré 10 secondes, puis il disparaît. Reconstruis-le de mémoire avec ton équipe : choisis une couleur, puis ${NX.tir} pour poser un cube devant toi. Trois manches, de plus en plus grandes.`, v => v + ' points', false, '/maquette', ['/cubesequipe'], __t('Architecte'), __t('Un modèle est montré dix secondes : reconstruis-le de mémoire avec ton équipe.'), 'maquette', 0, __t('l’Architecte'), ['/maquettefin', __t('Construis en équipe : fin de la manche'), () => { if (maq.G) maq.G.s.t = 0; }]);
+  F(MA, maq.r, __t('🧱 Construis en équipe'), __tt`Un modèle est montré 10 secondes, puis il disparaît. Reconstruis-le de mémoire avec ton équipe : choisis une couleur, puis ${NX.tir} pour poser un cube devant toi. Trois manches, de plus en plus grandes.`, v => v + ' points', false, '/cubesequipe', [], __t('Architecte'), __t('Un modèle est montré dix secondes : reconstruis-le de mémoire avec ton équipe.'), 'maquette', 0, __t('l’Architecte'), ['/maquettefin', __t('Construis en équipe : fin de la manche'), () => { if (maq.G) maq.G.s.t = 0; }]);
   F('k2_soiree', JX.soiree.r, __t('🎉 La soirée des mini-jeux'), __t('Cinq petits jeux au hasard parmi sept : 1, 2, 3, soleil, la lave, la patate chaude, la chasse à l’objet, la bonne couleur, la pluie de pièces et le bon résultat. Les points s’ajoutent, et la soirée finit par un podium.'), v => v + ' points', false, '/soiree', ['/soireejeux'], __t('Roi de la soirée'), __t('Cinq petits jeux au hasard à la suite, les points s’ajoutent, et un podium à la fin.'), 'soiree', 0, __t('Star de la soirée'), ['/soireesuite', __t('Soirée : jeu suivant'), () => { const G = JX.soiree.G; if (G) { G.s.g = G.e.map(() => 1); G.s.ph = 'apres'; G.s.t = 0; } }]);
-  TUTO_EXTRA.push({t: __t('🎉 Jeux à plusieurs'), d: __t('La soirée des mini-jeux (/soiree) enchaîne cinq petits jeux et finit par un podium. Tu peux aussi jouer à un seul : /soleil, /lave, /patate, /objet, /pistolets ou /maquette. Des robots complètent les équipes.')});
+  TUTO_EXTRA.push({t: __t('🎉 Jeux à plusieurs'), d: __t('La soirée des mini-jeux (/soiree) enchaîne cinq petits jeux et finit par un podium. Tu peux aussi jouer à un seul : /soleil, /lave, /patate, /objet, /pistolets ou /cubesequipe. Des robots complètent les équipes.')});
   { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#k2_soleilH,#k2_laveH,#k2_patateH,#k2_objetH,#k2_soireeH,#k2_pistoletsH,#k2_maquetteH){top:calc(8px + env(safe-area-inset-top))!important}'; document.head.append(st); }
   K.tests.groupe251 = () => ({JX, MO, pisto, maq, PEINT, peins, note, get PF() { return PF; }});
 })();
@@ -65547,11 +65549,11 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   { const u0 = update; update = function (dt) { remet(); const r = u0.apply(this, arguments); if (!S || !W || !running) return r; bullesTick(dt); if (!voyage) { caractereTick(dt); selleTick(); dressageTick(dt); dauphinsTick(dt); bougeMonture(); if (DA.moi && !garde && !player.riding) { const h = P.g, m = DA.moi, s = sin(clamp(m.t, 0, 1) * Math.PI); garde = [[h, h.position.clone(), h.rotation.clone()]]; if (m.k === 'saut') { h.position.y += s * 1.8; h.rotation.x -= m.t * TAU; } else if (m.k === 'vrille') h.rotation.y += m.t * TAU * 2; else if (m.k === 'plonge') { h.position.y -= s * 1.1; h.rotation.x += s; } else { h.position.y += s * 0.4; h.rotation.z += sin(m.t * 22) * 0.35; } } } oiesTick(dt); if (OI.on) { player.pos.set(OI.x, 0, OI.z); player.jy = OI.y; player.vy = 0; playerGroup.position.set(OI.x, OI.y, OI.z); playerGroup.visible = false; } return r; }; }
   HOOK.travel.push(() => { finD(); finDa(); DA.vu = null; DA.att = 0; if (OI.on) { OI.on = false; OI.root = null; playerGroup.visible = true; document.body.classList.remove('oies256'); NX.bar('oie256', null); K.hud('oie256h', null); } });
   K.add({cmd: '/caractere', alias: ['/caracteres'], panel: 'car256', cat: 'collection', title: __t('💭 Le caractère des animaux'), desc: __t('Joueur, timide, gourmand ou courageux : le caractère de tes compagnons et de tes montures se voit dans leurs gestes.')});
-  K.add({cmd: '/dressage', alias: ['/apprendretour'], panel: 'dre256', cat: 'collection', title: __t('🎓 Le dressage'), desc: __t('Apprends quatre tours à tes compagnons : assis, saute, fais le mort et tourne. Cinq minutes de leçon par jour.'), test: ['/dressageok', __t('Dressage : tous les tours appris'), () => { petsCur().forEach(p => TO.forEach(t => { pts(p.uid)[t[0]] = t[3]; })); dD().s = JOUR; K.save(); }]});
+  K.add({cmd: '/apprendretour', panel: 'dre256', cat: 'collection', title: __t('🎓 Le dressage'), desc: __t('Apprends quatre tours à tes compagnons : assis, saute, fais le mort et tourne. Cinq minutes de leçon par jour.'), test: ['/apprendretourok', __t('Dressage : tous les tours appris'), () => { petsCur().forEach(p => TO.forEach(t => { pts(p.uid)[t[0]] = t[3]; })); dD().s = JOUR; K.save(); }]});
   K.add({cmd: '/dauphins', alias: ['/dauphin'], panel: 'dau256', cat: 'aventure', title: __t('🐬 Les dauphins libres'), desc: __t('Nage avec eux et refais leurs gestes : ils t’emmènent vers une épave et son trésor.'), test: ['/dauphinsok', __t('Dauphins : gestes réussis'), () => { if (DA.ph && DA.ph !== 'mene' && DA.ph !== 'epave') { NX.bar('dau256', null); mene(); } }]});
   K.add({cmd: '/oies', alias: ['/voyagedesoies'], panel: 'oie256', cat: 'aventure', title: __t('🪿 Le voyage des oies'), desc: __t('Guide douze oies d’île en île au-dessus de la Grande Mer. Un grand prix à gagner à chaque saison.'), test: ['/oiesok', __t('Oies : refaire le voyage de la saison'), () => { dOi().s = -1; K.save(); }]});
   K.add({cmd: '/selle', alias: ['/selles'], panel: 'sel256', cat: 'collection', title: __t('🐴 L’atelier des selles'), desc: __t('Crée tes selles : la forme, le tissu, les couleurs et le blason. Les autres joueurs les voient.')});
-  TUTO_EXTRA.push({t: __t('🐾 Tes animaux'), d: __t('Observe leur caractère (/caractere), apprends-leur des tours (/dressage) et couds une selle pour ta monture (/selle). Au large, cherche les dauphins (/dauphins). À chaque saison, guide le voyage des oies (/oies).')});
+  TUTO_EXTRA.push({t: __t('🐾 Tes animaux'), d: __t('Observe leur caractère (/caractere), apprends-leur des tours (/apprendretour) et couds une selle pour ta monture (/selle). Au large, cherche les dauphins (/dauphins). À chaque saison, guide le voyage des oies (/oies).')});
   ACH.push({id: 'dre256', name: __t('Dresseur'), what: __t('tours appris à tes compagnons'), t: [1, 4, 12], title: __t('Dresseur'), get: () => { const t = (S && S.k2 && S.k2.dressage && S.k2.dressage.t) || {}; return Object.values(t).reduce((n, p) => n + TO.filter(q => (p[q[0]] || 0) >= q[3]).length, 0); }}, {id: 'dau256', name: __t('Ami des dauphins'), what: __t('épaves trouvées avec les dauphins'), t: [1, 10, 40], title: __t('Ami des dauphins'), get: () => (S && S.k2 && S.k2.dauphins && S.k2.dauphins.n) || 0}, {id: 'oie256', name: __t('Guide des oies'), what: __t('oies arrivées en un voyage'), t: [6, 10, 12], title: __t('Guide des oies'), get: () => (S && S.k2 && S.k2.oies && S.k2.oies.b) || 0}, {id: 'sel256', name: __t('Maître sellier'), what: 'selles cousues', t: [1, 4, 10], title: __t('Maître sellier'), get: () => (S && S.k2 && S.k2.selles && S.k2.selles.n) || 0});
   K.tests.animaux256 = () => ({CA, geste, joue, GES, DR, dresse, appuie, pts, montre, TO, DA, voirDauphins, repete, coffreD, OI, partir, route, SE, dS, dOi, dD, vue, selle, lire, CAR});
 })();
@@ -65734,7 +65736,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   HOOK.world.push(id => { PS.g = null; PS.t = 0; MA.l = []; MA.fils = null; CI.cv = null; if (!S || !W || W.interior !== 'chez_moi') { L = null; return; } try { const d = own(); L = null; if (invite()) { const v = JSON.parse(JSON.stringify(d)); v.pics = images(); L = v; } if (W.l10) { const ok = W.l10 === 'secret' ? d.sec : W.l10 === 'cine' ? d.cine : d.muse; if (!ok) { setTimeout(() => vers(null), 60); return; } if (W.l10 === 'secret') pieceSecrete(DERR[d.sec.p] ? d.sec.p : 0); else if (W.l10 === 'cine') { construitCine(); } else construitMusee(d); } else if (id === 'chez_moi') { if (d.sec) entree(ENTR[d.sec.e] ? d.sec.e : 0); trappe(L || d); } else if (id === 'chez_moi_cuisine') construitFrigo(d); construitMach(); } catch (e) { console.warn(__t('maison 257'), e); } });
   HOOK.tick.push(dt => { if (!S || !W || voyage) return; secretTick(dt); machTick(dt); cineTick(dt); if (frame % 90 === 0 && !invite()) { const n = mesA().length, d = K.data('aimants', {}); if (d.n == null) { d.n = n; K.save(); } else if (n > d.n) { d.n = n; K.save(); toast(__t('🧲 Nouvel aimant pour ton frigo (/aimants)'), '#5ff0ff'); } } }); HOOK.travel.push(() => K.hud('cine257', null));
   K.add({cmd: '/passagesecret', alias: ['/piecesecrete'], panel: 'sec257', cat: 'argent', title: __t('🗝️ Le passage secret'), desc: __t('Une bibliothèque qui tourne ou un tableau qui s’ouvre : choisis l’entrée cachée de ton salon et ce qu’il y a derrière.')});
-  K.add({cmd: '/machines', alias: ['/boutons'], panel: 'mac257', cat: 'argent', title: __t('⚙️ Les machines de ta maison'), desc: __t('Relie des boutons à des lampes, des portes ou une musique, et invente tes propres machines.')});
+  K.add({cmd: '/machines', panel: 'mac257', cat: 'argent', title: __t('⚙️ Les machines de ta maison'), desc: __t('Relie des boutons à des lampes, des portes ou une musique, et invente tes propres machines.')});
   K.add({cmd: '/cinemamaison', alias: ['/moncinema'], panel: 'cine257', cat: 'argent', title: __t('🎬 Ta salle de cinéma'), desc: __t('Repasse tes victoires et tes photos sur un grand écran, avec des fauteuils pour tes invités.')});
   K.add({cmd: '/monmusee', alias: ['/museemaison'], panel: 'musee257', cat: 'collection', title: __t('🏛️ Ton propre musée'), desc: __t('Expose 12 objets sur des socles, écris leur histoire et lis les mots de tes visiteurs.')});
   K.add({cmd: '/aimants', alias: ['/frigo'], panel: 'fri257', cat: 'collection', title: __t('🧲 Les aimants du frigo'), desc: __t('Chaque île visitée te donne un aimant à poser où tu veux sur le frigo de ta cuisine.'), test: ['/maisonsecretsok', __t('Maison : passage secret, cinéma et musée construits'), () => { const d = own(); d.sec = d.sec || {e: 0, p: 0}; d.cine = 1; d.muse = 1; sauve(); refaire(); }]});
@@ -66381,7 +66383,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
 
   /* ================= commandes, aide, succès ================= */
   { const st = document.createElement('style'); st.textContent = '#mer262b,#cri262{bottom:calc(200px + env(safe-area-inset-bottom))!important}.jou262m img{width:76px;height:76px;object-fit:contain;margin:0 auto;display:block}#reg262m{top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))}body.k2clean #reg262h{top:calc(8px + env(safe-area-inset-top))!important}'; document.head.appendChild(st); }
-  K.add({cmd: '/journalami', alias: ['/amitie', '/journalamitie'], panel: 'jou262', cat: 'amis', title: __t('📔 Journal d’amitié'), desc: __t('Pour chaque ami : le jour où l’amitié a commencé, vos boss battus ensemble et vos photos.'), run: () => { JO.u = 0; JO.d = null; openPanel('jou262'); if (K.online()) mpLoadFriends().then(() => K.refresh('jou262')); }});
+  K.add({cmd: '/journalami', alias: ['/journalamitie'], panel: 'jou262', cat: 'amis', title: __t('📔 Journal d’amitié'), desc: __t('Pour chaque ami : le jour où l’amitié a commencé, vos boss battus ensemble et vos photos.'), run: () => { JO.u = 0; JO.d = null; openPanel('jou262'); if (K.online()) mpLoadFriends().then(() => K.refresh('jou262')); }});
   K.add({cmd: '/piquenique', alias: ['/pique-nique'], panel: 'piq262', cat: 'amis', title: __t('🧺 Pique-nique'), desc: __t('Étale une nappe : chacun pose un plat et tout le monde récupère de la vie.')});
   K.add({cmd: '/rendezvous', alias: ['/rdv', '/rendez-vous'], panel: 'rdv262', cat: 'amis', title: __t('📅 Rendez-vous'), desc: __t('Propose un jour et une heure à tes amis. Chacun répond, et le jeu vous prévient dix minutes avant.'), run: () => { openPanel('rdv262'); lisR(); if (K.online()) mpLoadFriends().then(() => { if (panelOpen === 'rdv262') { lisF(); renderPanel(); } }); }});
   K.add({cmd: '/regarder', alias: ['/regarderami'], panel: 'reg262', cat: 'amis', title: __t('👀 Regarder un ami jouer'), desc: __t('S’il est d’accord, tu vois sa partie en direct et tu lui envoies des cœurs et des bravos.'), run: () => { openPanel('reg262'); if (K.online()) mpLoadFriends().then(() => K.refresh('reg262')); }});
@@ -66515,7 +66517,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   { const st = document.createElement('style'); st.textContent = `body.k2clean #${DR}H{top:calc(8px + env(safe-area-inset-top))!important}#env263b{bottom:calc(200px + env(safe-area-inset-bottom))!important}`; document.head.appendChild(st); }
   K.add({cmd: '/chandeleur', alias: ['/crepesauteuse'], panel: 'crepes263', cat: 'jeux', title: __t('🥞 Les crêpes'), desc: __t('Fais sauter tes crêpes le plus haut possible sans toucher le plafond. À la Chandeleur, la récompense est triplée.')});
   K.add({cmd: '/nouvelanlunaire', alias: ['/dragondanse', '/dansedudragon'], panel: DR, cat: 'jeux', title: __t('🐉 La danse du dragon'), desc: __t('De 1 à 10 joueurs portent un grand dragon et dansent en rythme. Au Nouvel an lunaire, il y a aussi des enveloppes rouges.'), test: ['/dragonfin', __t('Danse du dragon : finir'), () => { if (danse.G) { danse.G.s.p = danse.G.e.map(() => 40); danse.G.s.fin = 1; } }]});
-  K.add({cmd: '/journeealenvers', alias: ['/alenvers'], panel: 'envers263', cat: 'aventure', title: __t('🙃 La journée à l’envers'), desc: __t('Une fois tous les deux mois : les monstres font des cadeaux et les moutons font la loi.'), test: ['/enversok', __t('Journée à l’envers : l’allumer ou l’éteindre pour toi'), () => { EN.force = !EN.force; toast(EN.force ? __t('🙃 La journée à l’envers commence !') : __t('🙃 Tout est remis à l’endroit.'), '#ffc933'); }]});
+  K.add({cmd: '/journeealenvers', alias: ['/alenvers'], panel: 'envers263', cat: 'aventure', title: __t('🙃 La journée à l’envers'), desc: __t('Une fois tous les deux mois : les monstres font des cadeaux et les moutons font la loi.'), test: ['/journeeenversok', __t('Journée à l’envers : l’allumer ou l’éteindre pour toi'), () => { EN.force = !EN.force; toast(EN.force ? __t('🙃 La journée à l’envers commence !') : __t('🙃 Tout est remis à l’endroit.'), '#ffc933'); }]});
   TUTO_EXTRA.push({t: __t('🎉 Trois nouvelles fêtes'), d: __t('La Chandeleur et ses crêpes (/chandeleur), le Nouvel an lunaire et sa danse du dragon (/nouvelanlunaire), et tous les deux mois la journée à l’envers (/journeealenvers).')});
   const nb = (k, f) => () => (S && S.k2 && S.k2[k] ? f(S.k2[k]) : 0) || 0; ACH.push({id: 'cre263', name: __t('Maître crêpier'), what: __t('crêpes rattrapées'), t: [10, 100, 500], title: __t('le Crêpier'), get: nb('crepes263', d => +d.n)}, {id: 'dra263', name: __t('Cœur de dragon'), what: __t('danses du dragon réussies'), t: [1, 10, 40], title: __t('Cœur de dragon'), get: nb('dragon263', d => +d.wins)}, {id: 'env263', name: __t('À l’envers'), what: __t('règles des moutons respectées'), t: [5, 25, 100], title: __t('à l’Envers'), get: nb('envers263', d => +d.n)});
   K.tests.fetes263 = () => ({EN, regle, CR, crepes, danse, DA, TB, geste, estLune, estEnvers, estCrepe, auj, suivant, ici, juge});
@@ -66612,6 +66614,113 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   AIDE_EXTRA.push(__t('↩️ Un échange fait trop vite ? Un bouton permet de l’annuler pendant 30 secondes, si les deux joueurs sont d’accord.')); HELP_EXTRA.push(__t('<div class="item"><b>↩️ Annuler un échange</b><small>Pendant 30 secondes après un échange, un bouton permet de demander à l’annuler. Si l’autre joueur dit oui, chacun retrouve ses affaires.</small></div>'));
   ACH.push({id: 'but264', name: __t('Parole tenue'), what: __t('objectifs à toi réussis'), t: [1, 10, 30], title: __t('Parole Tenue'), get: () => (S && S.k2 && S.k2.buts264 && S.k2.buts264.n) || 0});
   K.tests.confort264 = () => ({EC, TU, BL, montre, comprends, nombre, demMdp, garde, derniers, MO, BR, CO, OB, dO, peint, COUL});
+})();
+
+</script>
+<script id="mod-z265-reparations">
+/* ===== Liste 11 (étape 1) : réparations — une fenêtre de choix quand deux activités ont le même nom, l'herbe ne pousse plus sur les dalles, nouveautés faciles à lire, fenêtre Quantités rangée et mode sans flashs (/sansflashs) ===== */
+(() => {
+  'use strict';
+  const K = window.K2, {item, btn, row} = K;
+
+  /* ================= n° 1 et 6 : deux activités du même nom = une seule entrée, avec le choix dedans ================= */
+  /* K.choix(commande, catégorie, titre, description, [[emoji, nom, description, commande directe ou fonction], …], [entrées à retirer des Activités]) */
+  K.choix = (cmd, cat, title, desc, L, retire) => {
+    const id = 'choix265_' + cmd.slice(1);
+    PANELS[id] = {title: () => __t(title), html: () => item(__t('Que veux-tu ouvrir ?'), desc) + '<div class="choix265">' + L.map(([e, n, d], i) => `<button data-act="choix265" data-c="${id}" data-k="${i}"><i>${e}</i><b>${__t(n)}</b><small>${__t(d)}</small></button>`).join('') + '</div>'};
+    PANELS[id].liste = L;
+    (retire || []).forEach(c => { for (let i = ACTIVITIES.length - 1; i >= 0; i--) if (ACTIVITIES[i][1] === c) ACTIVITIES.splice(i, 1); delete ACT_INFO[c]; });
+    for (let i = ACTIVITIES.length - 1; i >= 0; i--) if (ACTIVITIES[i][1] === cmd) ACTIVITIES.splice(i, 1);
+    ACT_INFO[cmd] = [cat, title, desc]; ACTIVITIES.push([title, cmd]); CMDS[cmd] = (rest, parts) => (L.garde && L.garde(rest, parts)) || openPanel(id); K.infos[id] = {cmd, title, desc, cat};
+  };
+  ACTS.choix265 = b => { const L = (PANELS[b.dataset.c] || {}).liste, o = L && L[+b.dataset.k]; if (!o) return; closePanel(); if (typeof o[3] === 'function') o[3](); else if (CMDS[o[3]]) CMDS[o[3]]('', [o[3]]); };
+  { const memo = CMDS['/memory'], golf = CMDS['/golf'], luge = CMDS['/luge'], tailles = CMDS['/tailleboutons'];
+    K.choix('/memory', 'jeux', __t('🃏 Memory'), __t('Deux jeux de paires, chacun avec son record.'), [['🐲', __t('Memory des monstres'), __t('Dix paires à retrouver en peu d’essais.'), () => memo()], ['💀', __t('Memory des boss'), __t('Trois niveaux en 150 secondes. Les boss valent double.'), '/memoire']], ['/memoire']);
+    K.choix('/golf', 'jeux', __t('⛳ Golf'), __t('Deux parcours de neuf trous, chacun avec son record.'), [['🏌️', __t('Golf d’Arcane'), __t('Vu de dessus : tire en arrière et lâche pour frapper.'), () => golf()], ['🌀', __t('Mini-golf rigolo'), __t('Avec un moulin, des téléporteurs et de la glace.'), '/minigolf']], ['/minigolf']);
+    K.choix('/luge', 'jeux', __t('🛷 Luge'), __t('Deux descentes, chacune avec son record.'), [['🧊', __t('Glissade sur la glace'), __t('Saute les rochers et va le plus loin possible.'), () => luge()], ['🏔️', __t('Descente en luge'), __t('Une piste en 3D : passe entre les drapeaux, le plus vite possible.'), '/descente']], ['/descente']);
+    K.choix('/statistiques', 'joueurs', __t('📊 Mes statistiques'), __t('Tous tes chiffres, rangés en deux pages.'), [['⏱️', __t('Mes chiffres'), __t('Temps de jeu, boss vaincus, argent gagné, distance parcourue.'), '/stats'], ['🗺️', __t('Mon aventure'), __t('Monstres battus, poissons, compagnons et bien plus.'), () => openPanel('compa2_stats')]], ['/stats']);
+    K.choix('/dressage', 'collection', __t('🎓 Le dressage'), __t('Apprends des tours à tes compagnons.'), [['🎯', __t('Clique au bon moment'), __t('S’asseoir, faire le beau, rapporter des pièces, porter un chapeau.'), () => openPanel('compa2_dr')], ['🦴', __t('La leçon du jour'), __t('Assis, saute, fais le mort et tourne : cinq minutes par jour.'), '/apprendretour']], ['/apprendretour']);
+    K.choix('/bataille', 'combat', __t('⚔️ Les batailles'), __t('Sur terre ou sur mer ?'), [['🛡️', __t('La grande bataille'), __t('Trente soldats contre trente : donne tes ordres.'), '/grandebataille'], ['🏴‍☠️', __t('Les batailles en mer'), __t('Au canon contre un navire pirate, puis à l’abordage.'), '/batailles']], ['/grandebataille', '/batailles']);
+    K.choix('/casse', 'jeux', __t('🧱 Casse'), __t('Des briques ou un coffre ?'), [['🧱', __t('Le casse-briques'), __t('Casse toutes les briques avec ta balle.'), '/cassebriques'], ['🏦', __t('Le casse de la banque'), __t('Évite les gardes des gobelins et ressors avec l’or.'), '/braquage']]);
+    K.choix('/amitie', 'amis', __t('💞 Amitié'), __t('Avec tes amis ou avec tes compagnons ?'), [['📔', __t('Le journal d’amitié'), __t('Vos boss battus ensemble et vos photos.'), '/journalami'], ['🐾', __t('L’amitié de tes compagnons'), __t('Leur niveau d’amitié et leurs tours.'), () => openPanel('pets')]]);
+    const L = [['📌', __t('Choisir mes boutons'), __t('Garde tes boutons préférés en haut de l’écran.'), '/menus'], ['🔠', __t('La taille des boutons'), __t('Petits, normaux, grands ou très grands.'), () => openPanel('account')], ['⚙️', __t('Les boutons des machines'), __t('Dans ta maison : relie un bouton à une lampe ou à une porte.'), '/machines']]; L.garde = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { tailles(rest); return true; } return false; };
+    K.choix('/boutons', 'reglages', __t('🔘 Les boutons'), __t('Trois réglages différents parlent de boutons.'), L);
+  }
+
+  /* ================= n° 3 : pas d'herbe sur les dalles, les chemins et l'eau ================= */
+  /* on cherche les formes plates posées au sol (disques, rectangles, anneaux) et on enlève les brins qui tombent dessus */
+  K.tondre = () => {
+    const he = []; worldGroup.traverse(o => { if (o.userData.herbe) he.push(o); }); if (!he.length) return 0;
+    worldGroup.updateMatrixWorld(true); const Z = [], bb = new THREE.Box3(), sz = new THREE.Vector3();
+    worldGroup.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.visible || !o.material || Array.isArray(o.material) || (o.material.transparent && o.material.opacity < 0.75)) return;
+      const g = o.geometry, t = g.type, q = g.parameters; if (!q || !/^(Circle|Plane|Box|Cylinder|Ring|Shape)(Buffer)?Geometry$/.test(t)) return;
+      if (!g.boundingBox) g.computeBoundingBox(); bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld); bb.getSize(sz); if (sz.y > 0.35 || bb.max.y < 0.015 || bb.max.y > 0.45 || bb.min.y > 0.25 || Math.min(sz.x, sz.z) < 0.7 || Math.max(sz.x, sz.z) > R * 2.6) return;
+      if (/Circle|Cylinder/.test(t) && Math.min(sz.x, sz.z) / 2 > R - 1.5) return; /* le sol de l'île lui-même */
+      let test = null; const inv = o.matrixWorld.clone().invert(), h = Math.PI * 2;
+      if (/Circle/.test(t)) { if (q.thetaLength != null && q.thetaLength < h - 0.01) return; test = p => p.x * p.x + p.y * p.y < q.radius * q.radius; }
+      else if (/Ring/.test(t)) test = p => { const d = Math.hypot(p.x, p.y); return d < q.outerRadius && d > q.innerRadius; };
+      else if (/Cylinder/.test(t)) test = p => Math.hypot(p.x, p.z) < q.radiusTop;
+      else if (/Shape/.test(t)) { const s = q.shapes; if (!s || Array.isArray(s) || !s.getPoints) return; const P = s.getPoints(12); test = p => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > p.y) !== (P[j].y > p.y) && p.x < (P[j].x - P[i].x) * (p.y - P[i].y) / (P[j].y - P[i].y) + P[i].x) c = !c; return c; }; }
+      else { const b = g.boundingBox; test = p => p.x > b.min.x && p.x < b.max.x && (b.max.y - b.min.y < 0.01 || p.y > b.min.y - 2 && p.y < b.max.y + 2) && (b.max.z - b.min.z < 0.01 || p.z > b.min.z - 2 && p.z < b.max.z + 2) && (b.max.y - b.min.y < 1e-6 || Math.abs(inv.elements[5]) > 0.5 || p.y > b.min.y && p.y < b.max.y) && (b.max.z - b.min.z < 1e-6 || Math.abs(inv.elements[9]) > 0.5 || p.z > b.min.z && p.z < b.max.z); }
+      Z.push({x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, y: bb.max.y, inv, test});
+    });
+    if (!Z.length) return 0; const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Vector3(), nul = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0;
+    he.forEach(im => { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); for (const z of Z) { if (p.x < z.x0 || p.x > z.x1 || p.z < z.z0 || p.z > z.z1) continue; q.set(p.x, z.y, p.z).applyMatrix4(z.inv); if (z.test(q)) { im.setMatrixAt(i, nul); n++; break; } } } im.instanceMatrix.needsUpdate = true; });
+    return n;
+  };
+  HOOK.world.push(() => { try { K.tondre(); } catch (e) { console.warn('herbe 265', e); } });
+
+  /* ================= n° 4 : les nouveautés, en vraies phrases ================= */
+  const THEMES265 = [[/boss|monstre|combat|bataille/i, '⚔️'], [/monture|animal|animaux|dragon|compagnon/i, '🐴'], [/maison|meuble/i, '🏡'], [/lune|espace|planète/i, '🌙'], [/mer\b|sous-marin|bateau|pêch/i, '🌊'], [/portail|île|monde|lieu/i, '🏝️'], [/fête|noël|saison/i, '🎉'], [/protég|sécur|trich/i, '🛡️'], [/admin|apparaître|régler/i, '🎛️'], [/corrig|répar|bug|plante|retrouve/i, '🔧'], [/jeu/i, '🎮']];
+  K.phrases = t => { /* « a : b, c et d (#37) » devient une vraie phrase, sans numéro de travail */
+    t = String(t).replace(/\s*\(#\d+\)/g, '').replace(/\s*\([0-9a-f]{7,40}\)/g, '').replace(/\s+/g, ' ').trim(); if (!t) return [];
+    return t.split(/(?<=[.!?…])\s+(?=[A-ZÀÂÇÉÈÊÎÔÙ«])|\s*;\s+/).map(p => p.trim()).filter(Boolean).map(p => p.charAt(0).toUpperCase() + p.slice(1) + (/[.!?…»]$/.test(p) ? '' : '.'));
+  };
+  const dit = t => { try { return __t(t); } catch (e) { return t; } };
+  PANELS.confort_news = {title: () => __t('📰 Journal des nouveautés'), html: () => {
+    const L = VERSIONS.slice(-14).reverse(), P = t => K.phrases(dit(String(t))), ic = t => (THEMES265.find(q => q[0].test(t)) || [0, '✨'])[1], d = L[0];
+    let h = `<div class="une265"><small>${__t('La dernière mise à jour')}</small>${P(d[1]).map(p => `<p><i>${ic(p)}</i><span>${esc(p)}</span></p>`).join('')}<small>${__tt`Version ${esc(d[0])}`}</small></div><h3>${__t('Avant')}</h3>`;
+    h += L.slice(1).map(([v, t]) => `<div class="item" style="flex-direction:row;gap:10px;align-items:flex-start"><span style="font-size:26px;line-height:1.2">${ic(String(t))}</span><div style="flex:1">${P(t).map(p => `<div style="font-size:15px;line-height:1.45">${esc(p)}</div>`).join('')}<small style="opacity:.65">${__tt`Version ${esc(v)}`}</small></div></div>`).join('');
+    return h + row(btn('versions', __t('📚 Toutes les versions'), '', 'alt'));
+  }};
+
+  /* ================= n° 10 : la fenêtre Quantités rangée ================= */
+  const Q = {f: '', q: '', n: '10'}, FAM = [['argent', '💰', __t('Argent et niveau')], ['sac', '🧪', __t('Potions et élixirs')], ['minerai', '⛏️', __t('Minerais')], ['res', '🪵', __t('Ressources')]];
+  const lis = t => { /* « 50 » ajoute, « -50 » enlève, « =50 » met exactement 50 ; k et m marchent aussi */ const m = String(t).toLowerCase().replace(/\s/g, '').replace(',', '.').replace(/[−–]/g, '-').match(/^([+\-=]?)(\d+(?:\.\d+)?)([km]?)$/); if (!m) return null; const n = +m[2] * (m[3] === 'k' ? 1e3 : m[3] === 'm' ? 1e6 : 1); return isFinite(n) && n <= 1e15 ? {op: m[1] || '+', n} : null; };
+  const quoi = () => { const a = lis(Q.n); return !a ? '…' : a.op === '=' ? `= ${fmt(a.n)}` : a.op === '-' ? `➖ ${fmt(a.n)}` : `➕ ${fmt(a.n)}`; }, coul = () => { const a = lis(Q.n); return !a ? 'alt' : a.op === '-' ? 'red' : a.op === '=' ? 'violet' : 'green'; };
+  function familles() { const A = window.QTE104, vu = new Set(), F = new Map(), met = (k, e, n, q, c) => { if (!F.has(k)) F.set(k, {e, n, l: []}); F.get(k).l.push([q, c]); };
+    Object.values(A.known()).forEach(q => { if (vu.has(q)) return; vu.add(q); const k = ORES[q.cmd] ? 'minerai' : RES_NAMES[q.cmd] ? 'res' : /^(potions|potionscoffre)$/.test(q.cmd) || (typeof ELIXIRS !== 'undefined' && ELIXIRS[q.cmd]) ? 'sac' : 'argent', f = FAM.find(x => x[0] === k); met(k, f[1], __t(f[2]), q, q.cmd); });
+    A.leaves().forEach(p => { const q = A.byPath(p); if (!q) return; const s = p.split('.'), nom = typeof SAVE_LABELS !== 'undefined' && SAVE_LABELS[s[0]]; if (s.length === 1) met('divers', '🔢', __t('Compteurs du jeu'), q, p); else if (nom && s[0] !== 'k2') met(s[0], '📁', __t(nom), q, p); else met('jeux', '🎮', __t('Jeux et activités'), Object.assign(q, {label: q.label.replace(/^.*?k2 → /, '').replace(/(\D)\d{3}(?= →)/, '$1')}), p); });
+    return F; }
+  const ligne = ([q, c]) => `<div class="qte265"><div><b>${esc(q.label)}</b><code>/${esc(c)}</code></div><strong>${fmt(+q.get() || 0)}</strong><button class="btn ${coul()}" data-act="qte265" data-c="${esc(c)}">${quoi()}</button></div>`;
+  const liste = () => { const F = familles(), t = norm(Q.q).trim(); if (t) { const L = [...F.values()].flatMap(f => f.l).filter(([q, c]) => norm(q.label + ' ' + c).includes(t)); return L.length ? L.slice(0, 60).map(ligne).join('') + (L.length > 60 ? `<small>${__tt`Et ${L.length - 60} autres : écris un mot plus précis.`}</small>` : '') : item(__t('Rien trouvé'), __t('Essaie un autre mot, par exemple « fer » ou « karma ».')); }
+    return [...F].map(([k, f]) => `<button class="fam265" data-act="qte265f" data-k="${esc(k)}" aria-expanded="${Q.f === k}"><span>${f.e}</span><b>${esc(f.n)}</b><small>${f.l.length}</small><i>${Q.f === k ? '▾' : '▸'}</i></button>${Q.f === k ? f.l.map(ligne).join('') : ''}`).join(''); };
+  const refait = () => { const e = document.getElementById('qte265l'); if (e) e.innerHTML = liste(); };
+  PANELS.b104 = {title: () => __t('🔢 Quantités (admins)'), html: () => { if (!IS_ADMIN) return __t('<small>Réservé aux admins du jeu.</small>');
+    return `<div class="haut265"><input id="qte265q" type="search" maxlength="40" value="${esc(Q.q)}" placeholder="${__t('🔎 Chercher : fer, karma…')}" aria-label="${__t('Chercher une quantité')}"><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn alt" data-act="qte265s" aria-label="${__t('Ajouter ou enlever')}" style="min-width:48px">±</button><input id="qte265n" maxlength="16" autocomplete="off" value="${esc(Q.n)}" aria-label="${__t('Le nombre')}"></div><small>${__t('Écris un nombre, puis touche le bouton d’une ligne. Un « - » devant enlève, un « = » met exactement ce nombre. 5k veut dire 5 000.')}${S.cheats ? '' : ` <b style="color:#c22a3a">${__t('Tape d’abord /activate.')}</b>`}</small></div><div id="qte265l">${liste()}</div>`; }};
+  document.addEventListener('input', e => { const i = e.target && e.target.id; if (i === 'qte265q') { Q.q = e.target.value; refait(); } else if (i === 'qte265n') { Q.n = e.target.value; const t = quoi(), c = coul(); document.querySelectorAll('#qte265l .qte265 .btn').forEach(b => { b.textContent = t; b.className = 'btn ' + c; }); e.target.style.borderColor = lis(Q.n) ? '' : '#e0403a'; } });
+  ACTS.qte265f = b => { Q.f = Q.f === b.dataset.k ? '' : b.dataset.k; refait(); };
+  ACTS.qte265s = () => { const v = String(Q.n).trim(); Q.n = v[0] === '-' ? v.slice(1) : '-' + v.replace(/^[+=]/, ''); const e = document.getElementById('qte265n'); if (e) { e.value = Q.n; e.dispatchEvent(new Event('input', {bubbles: true})); } };
+  ACTS.qte265 = b => { if (!IS_ADMIN) return; if (!S.cheats) { toast(__t('Tape d’abord /activate'), '#ff9a8b'); return; } const a = lis(Q.n), q = window.QTE104.find(b.dataset.c); if (!a) { K.bad(__t('Écris d’abord un nombre, par exemple 50 ou -50')); return; } if (!q) return; window.QTE104.apply(q, a.op, a.n); refait(); };
+
+  /* ================= n° 58 : sans flashs ================= */
+  const CLE = 'arcane_sansflashs'; let doux = false; try { const v = localStorage.getItem(CLE); doux = v == null ? matchMedia('(prefers-reduced-motion: reduce)').matches : v === '1'; } catch (e) { void e; }
+  window.DOUX = () => doux; const pose = () => document.body.classList.toggle('doux265', doux); pose();
+  const change = v => { doux = v; try { localStorage.setItem(CLE, v ? '1' : '0'); } catch (e) { void e; } pose(); toast(v ? __t('🌤️ Mode sans flashs allumé : les éclairs, les explosions et les clignotements sont adoucis') : __t('⚡ Mode sans flashs éteint'), '#c9bfff'); if (panelOpen) renderPanel(); };
+  { const g0 = glowSprite, r0 = spRing; void g0; spRing = function (x, z, r, c, l, s) { if (!doux) return r0.apply(this, arguments); return r0.call(this, x, z, r, new THREE.Color(c).lerp(new THREE.Color(0x8a90a8), 0.45).getHex(), Math.max(0.7, l || 0.5), s); }; }
+  HOOK.tick.push(() => { if (!doux) return; for (const e of enemies) if (e.flash > 0.03) e.flash = 0.03; if (WX.bolt) WX.bolt.material.color.setHex(0x9aa4c4); });
+  K.add({cmd: '/sansflashs', alias: ['/doux', '/sansflash'], run: () => change(!doux), cat: 'reglages', title: __t('🌤️ Mode sans flashs'), desc: __t('Adoucit les éclairs, les explosions, les tremblements et tout ce qui clignote.'), help: __t('Pour les yeux sensibles. Tape la commande ou touche le bouton dans Compte. Il s’allume tout seul si ton appareil demande moins d’animations.')});
+  { const p0 = window.renderPanel; window.renderPanel = function () { const r = p0.apply(this, arguments); try { const a = panelOpen === 'account' && document.getElementById('c122_acc'); if (a && !document.getElementById('doux265b')) a.insertAdjacentHTML('beforeend', `<div class="row"><button id="doux265b" class="btn ${doux ? 'green' : 'alt'}" data-act="cmd" data-cmd="/sansflashs" aria-pressed="${doux}">🌤️ ${__t('Sans flashs')} : ${doux ? __t('oui') : __t('non')}</button></div><small>${__t('Les éclairs, les explosions et les lumières qui clignotent deviennent doux.')}</small>`); } catch (e) { void e; } return r; }; }
+
+  const st = document.createElement('style'); st.textContent = `
+.choix265{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.choix265 button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:16px 12px;border:3px solid #1d2340;border-radius:16px;background:#fff;color:#1d2340;box-shadow:0 4px 0 #1d2340}.choix265 button:hover,.choix265 button:focus-visible{background:#fff3c4}.choix265 i{font:normal 46px/1.1 system-ui}.choix265 b{font-size:18px}.choix265 small{font-size:14px;opacity:.8}
+.une265{border:3px solid #1d2340;border-radius:16px;padding:14px 16px;background:linear-gradient(135deg,#fff3c4,#ffd98a);color:#1d2340}.une265 p{display:flex;gap:12px;align-items:center;margin:8px 0;font-size:18px;line-height:1.4;font-weight:700}.une265 p i{font:normal 38px/1 system-ui}
+.haut265{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;background:#efeaff;color:#1d2340;border:3px solid #1d2340;border-radius:14px;padding:10px}.haut265 input{box-sizing:border-box;width:100%;min-height:44px;border:3px solid #1d2340;border-radius:10px;padding:4px 10px;font:700 17px system-ui,sans-serif;background:#fff;color:#1d2340}
+#qte265l{display:flex;flex-direction:column;gap:6px;margin-top:8px}.fam265{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border:3px solid #1d2340;border-radius:12px;background:#fff;color:#1d2340}.fam265:focus-visible,.fam265:hover{background:#f3efff}.fam265 span{font-size:22px}.fam265 b{flex:1;font-size:16px}.fam265 b::first-letter{text-transform:uppercase}.fam265 i{font-style:normal;font-size:18px}
+.qte265{display:flex;align-items:center;gap:10px;padding:6px 10px 6px 14px;border-radius:10px;background:rgba(143,123,255,.13)}.qte265>div{flex:1;min-width:0;display:flex;flex-direction:column}.qte265 b{overflow-wrap:anywhere;font-size:15px}.qte265 code{font-size:12px;opacity:.65;overflow-wrap:anywhere}.qte265 .btn{min-height:44px;min-width:78px;white-space:nowrap}
+body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animation:none!important}body.doux265 :is(.btn,#panel,#hud,#topr) *{animation-iteration-count:1!important}`; document.head.append(st);
+  K.tests = K.tests || {}; K.tests.reparations265 = () => ({lis, Q, familles, doux: () => doux, change});
 })();
 
 </script>

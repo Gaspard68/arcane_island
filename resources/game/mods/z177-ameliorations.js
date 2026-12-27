@@ -48,7 +48,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   }};
   ACTS.nx_pin = b => { const p = pins(), k = b.dataset.k, i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else if (p.length >= 6) { K.bad('6 boutons au plus : enlèves-en un d’abord'); return; } else p.push(k); place(); K.save(); renderPanel(); };
   ACTS.nx_pin0 = () => { K.data('menu', {}).pins = null; pins(); place(); K.save(); renderPanel(); };
-  K.add ? K.add({cmd: '/boutons', alias: ['/menus'], run: () => openPanel('nx_menu'), cat: 'reglages', title: '📌 Choisir mes boutons', desc: 'Garde tes boutons préférés en haut de l’écran, les autres sont rangés dans les menus'}) : (CMDS['/boutons'] = () => openPanel('nx_menu'));
+  K.add ? K.add({cmd: '/menus', run: () => openPanel('nx_menu'), cat: 'reglages', title: '📌 Choisir mes boutons', desc: 'Garde tes boutons préférés en haut de l’écran, les autres sont rangés dans les menus'}) : (CMDS['/menus'] = () => openPanel('nx_menu'));
   HOOK.start.push(() => setTimeout(setup, 60)); let wasWide = null; HOOK.tick.push(() => { if (!pinBox || frame % 30) return; const w = wide(); if (w !== wasWide) { wasWide = w; shut(); place(); } });
 
   /* ================= 4. beauté réglée toute seule ================= */

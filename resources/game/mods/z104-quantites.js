@@ -62,21 +62,7 @@
     apply(q, a.op, a.n); return true;
   });
 
-  PANELS.b104 = {
-    title: () => '🔢 Quantités (admins)',
-    html: () => {
-      if (!IS_ADMIN) return '<small>Réservé aux admins du jeu.</small>';
-      let h = `<div class="item" style="background:#efeaff;border-width:3px"><b>Se donner ou s’enlever ce qu’on veut</b><small>Dans le chat : <b>/karma +58</b> ajoute 58 points de karma, <b>/karma -58</b> en enlève 58, <b>/karma =58</b> met exactement 58. Ça marche avec tout ce qui se compte : /argent +5000, /force +2k, /niveau +10, /banque +1m, /potions +20, /fer +100, /bois +500… Les boutons ci-dessous font pareil.${S.cheats ? '' : ' <b style="color:#c22a3a">Tape d’abord /activate.</b>'}</small></div>`;
-      const btns = c => ['-100', '-10', '-1', '+1', '+10', '+100'].map(x => `<button class="btn ${x[0] === '+' ? 'green' : 'alt'}" style="padding:2px 8px;font-size:12px;min-height:30px" data-act="b104_go" data-c="${esc(c)}" data-x="${x}">${x}</button>`).join('');
-      const row = (q, c) => `<div class="item" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px"><div style="flex:1;min-width:160px;display:flex;flex-direction:column"><b>${esc(q.label)} : ${fmt(+q.get() || 0)}</b><code style="font-size:11px;opacity:.7">/${esc(c)} +N</code></div>${btns(c)}</div>`;
-      const seen = new Set(), list = Object.values(known()).filter(q => !seen.has(q) && seen.add(q));
-      h += '<b>Les principales</b>' + list.map(q => row(q, q.cmd)).join('');
-      const more = leaves();
-      if (more.length) h += `<b style="display:block;margin-top:8px">Tous les autres nombres de ta partie (${more.length})</b>` + more.map(p => { const q = byPath(p); return q ? row(q, p) : ''; }).join('');
-      return h;
-    }
-  };
-  ACTS.b104_go = b => { if (!S.cheats) { toast('Tape d’abord /activate', '#ff9a8b'); return; } const q = find(b.dataset.c), a = amount(b.dataset.x); if (q && a) apply(q, a.op, a.n); };
+  window.QTE104 = {known, byPath, find, leaves, apply}; /* la fenêtre est dans le module 265 (liste 11, n° 10) */
   CMDS['/quantites'] = () => { if (!IS_ADMIN) { log('Commande réservée aux admins du jeu.', '#ff9a8b'); return; } openPanel('b104'); };
   CMDS['/quantite'] = CMDS['/quantites'];
 

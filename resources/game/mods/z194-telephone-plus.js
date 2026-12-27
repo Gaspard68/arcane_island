@@ -51,9 +51,6 @@
     toast(__tt`Taille des boutons : ${v} %`, '#c9bfff');
     if (panelOpen === 'account') renderPanel();
   };
-  /* « /boutons 120 » marchait avant que /boutons ouvre « Choisir mes boutons » : avec un nombre, il change de nouveau la taille */
-  const bt0 = CMDS['/boutons'];
-  CMDS['/boutons'] = (rest, parts) => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) return CMDS['/tailleboutons'](rest); return bt0 ? bt0(rest, parts) : openPanel('account'); };
 
   /* ---------- dans Compte (seulement sur écran tactile) ---------- */
   ACTS.joy194 = () => CMDS['/joystick']();

@@ -171,7 +171,6 @@
     bzApply(v); save('bz', v);
   });
   window.bzSet96 = v => { v = Math.max(70, Math.min(150, Math.round(+v / 5) * 5 || 100)); save('bz', v); bzApply(v); return v; }; /* 2.258 : utilisé par /tailleboutons (module 194) */
-  CMDS['/boutons'] = rest => { const n = parseInt(rest, 10); if (n >= 70 && n <= 150) { save('bz', n); bzApply(n); toast(__tt`Taille des boutons : ${n} %`, '#c9bfff'); } else openPanel('account'); };
 
   /* ---------------- 98 : économie de batterie ----------------
      3 choix : non (0), oui (1), automatique (2, le choix de départ) : le jeu s’économise tout seul
