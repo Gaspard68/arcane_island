@@ -14,6 +14,7 @@ use App\Http\Controllers\GuildController;
 use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\HardSpotController;
 use App\Http\Controllers\InvasionController;
+use App\Http\Controllers\IslandWorkController;
 use App\Http\Controllers\LiveShowController;
 use App\Http\Controllers\MayorController;
 use App\Http\Controllers\MeetupController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\TournamentController;
 use App\Http\Controllers\TownController;
 use App\Http\Controllers\TreasureMapController;
 use App\Http\Controllers\VillageWarController;
+use App\Http\Controllers\WeekContestController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\DB;
 
@@ -194,5 +196,17 @@ class GameEvents
     {
         GroupGiftController::tidy();
         TreasureMapController::tidy();
+    }
+
+    /** Liste 11 : l'île qui grandit. */
+    public static function islandWorks(): void
+    {
+        IslandWorkController::hourly();
+    }
+
+    /** Liste 11 : les gagnants de la citrouille géante et du bonhomme de neige. */
+    public static function weekContests(): void
+    {
+        WeekContestController::settle();
     }
 }

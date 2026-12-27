@@ -26,8 +26,8 @@ use App\Http\Controllers\EmailController;
 use App\Http\Controllers\FriendbookController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GameScoreController;
-use App\Http\Controllers\GiftCodeController;
 use App\Http\Controllers\GameTextController;
+use App\Http\Controllers\GiftCodeController;
 use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GroupGiftController;
 use App\Http\Controllers\GuestbookController;
@@ -38,6 +38,7 @@ use App\Http\Controllers\GuildRaidController;
 use App\Http\Controllers\HardSpotController;
 use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\InvasionController;
+use App\Http\Controllers\IslandWorkController;
 use App\Http\Controllers\KeepsakeController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\LeagueController;
@@ -82,6 +83,7 @@ use App\Http\Controllers\VillageWarController;
 use App\Http\Controllers\WallController;
 use App\Http\Controllers\WatchController;
 use App\Http\Controllers\WeatherController;
+use App\Http\Controllers\WeekContestController;
 use App\Http\Controllers\WorldBossController;
 use Illuminate\Support\Facades\Route;
 
@@ -567,6 +569,13 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::get('/questions', [HelpdeskController::class, 'myQuestions']);
         Route::post('/questions', [HelpdeskController::class, 'ask']);
         Route::post('/direct/{id}/jouer', [LiveShowController::class, 'play'])->whereNumber('id');
+        // liste 11 : l'île que tout le serveur construit, et les concours de la semaine
+        Route::get('/ile', [IslandWorkController::class, 'show']);
+        Route::post('/ile', [IslandWorkController::class, 'give']);
+        Route::get('/concours/{kind}', [WeekContestController::class, 'show'])->whereIn('kind', WeekContestController::KINDS);
+        Route::post('/concours/citrouille', [WeekContestController::class, 'pumpkin']);
+        Route::post('/concours/bonhomme', [WeekContestController::class, 'snowman']);
+        Route::post('/concours/bonhomme/{id}/vote', [WeekContestController::class, 'vote'])->whereNumber('id');
     });
 
     // Marché de l'île du Commerce : vendre et acheter des objets entre joueurs.
