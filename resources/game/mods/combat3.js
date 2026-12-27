@@ -406,7 +406,6 @@
   ACTS.combat3_merstart = () => merStart();
   ACTS.combat3_merstop = () => { merReset(); toast('Bataille abandonnée', '#c9bfff'); rerender(); };
   CMDS['/batailles'] = () => openPanel('combat3_mer');
-  CMDS['/bataille'] = CMDS['/batailles'];
   CMDS['/bataillesok'] = () => {
     if (!adm()) return;
     const go = () => {

@@ -11,6 +11,8 @@ class GameScoreController extends Controller
 {
     /** jeu => [plus petit score possible, plus grand score possible, le plus petit gagne (un temps), change chaque semaine] */
     public const GAMES = [
+        'wagonnet' => [20_000, 600_000, true, false], // millisecondes, la course dans la mine
+        'slalom' => [8_000, 600_000, true, false],    // millisecondes, le slalom à monture
         'flipper' => [1, 5_000_000, false, false],
         'flechettes' => [1, 180, false, false],     // points en trois fléchettes
         'slime' => [1, 2_000, false, false],        // décimètres

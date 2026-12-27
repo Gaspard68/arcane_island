@@ -96,7 +96,7 @@
   ACTS.coop137go = () => { persist(); try { window.top.location.href = '/duo'; } catch (e) { location.href = '/duo'; } };
   ACTS.coop137quit = () => { persist(); try { window.parent.postMessage({duo: 'quit'}, location.origin); } catch (e) { void e; } };
   ACTS.coop137join = joinOther;
-  CMDS['/deuxjoueurs'] = CMDS['/2joueurs'] = CMDS['/duo'] = CMDS['/coop'] = CMDS['/ecranpartage'] = () => openPanel('coop137');
+  CMDS['/deuxjoueurs'] = CMDS['/2joueurs'] = CMDS['/coop'] = CMDS['/ecranpartage'] = () => openPanel('coop137');
   CMDS['/rejoindre2'] = joinOther;
   window.coop137t = {SLOT, joinOther, MOVE, ACT};
 

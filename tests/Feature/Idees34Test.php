@@ -187,8 +187,8 @@ class Idees34Test extends TestCase
         $this->as('Alice')->getJson('/api/village/journal')->assertOk()->assertJsonPath('week', 202651)->assertJsonPath('photo', null)->assertJsonPath('duels', null)->assertJsonPath('falls', null);
         Carbon::setTestNow('2026-12-27 09:00:00');
         foreach (range(1, 2) as $i) {
-            $this->as('Alice')->getJson('/api/village/journal')->assertOk()->assertJsonPath('week', 202652)->assertJsonPath('village', 'Bois')->assertJsonPath('duels', ['pseudo' => 'Alice', 'n' => 1])
-                ->assertJsonPath('falls', ['pseudo' => 'Bob', 'n' => 3])->assertJsonPath('photo.caption', 'La plage')->assertJsonPath('arrivals', ['Alice', 'Bob'])->assertJsonPath('bingo', ['Bob']);
+            $this->as('Alice')->getJson('/api/village/journal')->assertOk()->assertJsonPath('week', 202652)->assertJsonPath('village', 'Bois')->assertJsonPath('duels.pseudo', 'Alice')->assertJsonPath('duels.n', 1)
+                ->assertJsonPath('falls.pseudo', 'Bob')->assertJsonPath('falls.n', 3)->assertJsonPath('photo.caption', 'La plage')->assertJsonPath('arrivals', ['Alice', 'Bob'])->assertJsonPath('bingo', ['Bob']);
         }
     }
 

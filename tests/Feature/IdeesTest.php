@@ -218,7 +218,7 @@ class IdeesTest extends TestCase
         $b = $this->player('Bob', ['gold' => 500]);
         $offer = ['uid' => 'm1', 'name' => 'Loup doré', 'price' => 200];
         $this->as($a)->postJson('/api/rentals', ['uid' => 'zz'] + $offer)->assertStatus(409);
-        $id = $this->as($a)->postJson('/api/rentals', $offer)->assertCreated()->assertJsonPath('rentals.0.mount', ['uid' => 'm1', 'type' => 'loup', 'gold' => true])->json('rentals.0.id');
+        $id = $this->as($a)->postJson('/api/rentals', $offer)->assertCreated()->assertJsonPath('rentals.0.mount', fn ($m) => $m == ['uid' => 'm1', 'type' => 'loup', 'gold' => true]) /* MySQL range les clés à sa façon */ ->json('rentals.0.id');
         $this->as($a)->postJson('/api/rentals', $offer)->assertStatus(409);
         $two = $this->as($a)->postJson('/api/rentals', ['uid' => 'm2'] + $offer)->assertCreated()->json('rentals.0.id');
         $three = $this->as($a)->postJson('/api/rentals', ['uid' => 'm3'] + $offer)->assertCreated()->json('rentals.0.id');

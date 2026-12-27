@@ -96,8 +96,8 @@
   });
 
   HOOK.key.push(k => {
-    if (k === 'k' && worldId !== 'bac_a_sable') { dodge(); return true; } /* dans le bac à sable, K sert à casser les cubes */
-    if (k === 'o') { parry(); return true; }
+    if (k === 'k' && worldId !== 'bac_a_sable' && !document.body.classList.contains('k2clean')) { dodge(); return true; } /* dans le bac à sable, K sert à casser les cubes */
+    if (k === 'o' && !document.body.classList.contains('k2clean')) { parry(); return true; } /* dans un jeu, O sert au jeu */
     return false;
   });
 

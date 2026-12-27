@@ -78,7 +78,7 @@ class DuplicationTest extends TestCase
         // le paiement passe entre la lecture et l'écriture de la sauvegarde
         $done = false;
         DB::listen(function ($q) use (&$done) {
-            if (! $done && str_starts_with($q->sql, 'select * from "game_saves"')) {
+            if (! $done && str_starts_with(str_replace('`', '"', $q->sql), 'select * from "game_saves"')) {
                 $done = true;
                 DB::table('game_saves')->update(['led' => 1]);
             }
@@ -172,7 +172,7 @@ class DuplicationTest extends TestCase
         // une deuxième demande passe pendant que la première lit le village
         $done = false;
         DB::listen(function ($q) use (&$done) {
-            if (! $done && str_starts_with($q->sql, 'select "earned" from "village_members"')) {
+            if (! $done && str_starts_with(str_replace('`', '"', $q->sql), 'select "earned" from "village_members"')) {
                 $done = true;
                 DB::table('village_members')->delete();
             }

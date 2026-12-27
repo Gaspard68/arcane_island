@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Support\GameEvents;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,9 @@ class AdminTest extends TestCase
         $g = $this->player('Gaspard');
         $this->as($g)->getJson('/api/me')->assertJsonPath('admin', true);
         $this->postJson('/api/register', ['pseudo' => 'gaspard', 'password' => 'secret1'])->assertStatus(422); // plus personne ne peut prendre ce pseudo
+        if (DB::getDriverName() === 'mysql') { // comme sur le vrai site : la base refuse d'elle-même un deuxième « gaspard »
+            $this->expectException(UniqueConstraintViolationException::class);
+        }
         $faux = User::create(['pseudo' => 'gaspard', 'name' => 'gaspard', 'password' => 'secret1'])->createToken('jeu')->plainTextToken; // un compte d'avant
         $this->as($faux)->getJson('/api/me')->assertJsonPath('admin', false);
         $this->as($faux)->getJson('/api/admin/user/Gaspard')->assertStatus(403);

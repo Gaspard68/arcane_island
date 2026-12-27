@@ -76,7 +76,6 @@
   function open(q) { Q = String(q || '').trim(); openPanel('b098'); setTimeout(() => { const i = document.getElementById('b098_q'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { void e; } } }, 40); }
 
   CMDS['/cherche'] = rest => open(rest);
-  CMDS['/recherche'] = CMDS['/cherche'];
   CMDS['/cherchetest'] = () => {
     if (!adminOk()) return;
     IDX = null; const n = build().length, r = find('epee');

@@ -52,3 +52,7 @@ Schedule::call(fn () => PlayerStats::sample())->name('joueurs-connectes')->every
 // liste 7 : le temps passé sur chaque île, et le bilan de la semaine pour les rois (dimanche à 20 h)
 Schedule::call(fn () => WeekReport::sampleIslands())->name('temps-par-ile')->everyMinute()->withoutOverlapping(2);
 Schedule::call(fn () => WeekReport::write())->name('bilan-de-la-semaine')->weeklyOn(0, '20:00')->timezone('Europe/Paris')->withoutOverlapping(10);
+
+// liste 11 : l'île qui grandit (les habitants aident chaque heure, nouveau chantier le lundi) et les gagnants des concours (dimanche à 18 h)
+Schedule::call(fn () => GameEvents::islandWorks())->name('ile-qui-grandit')->hourly()->withoutOverlapping(10);
+Schedule::call(fn () => GameEvents::weekContests())->name('concours-de-la-semaine')->weeklyOn(0, '18:00')->timezone('Europe/Paris')->withoutOverlapping(10);

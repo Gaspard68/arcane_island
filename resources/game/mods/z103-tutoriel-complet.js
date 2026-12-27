@@ -51,7 +51,7 @@
       ], [['Boutons de la manette', '/manette']]),
       C('⌨️', 'Toutes les touches du clavier', [
         '<b>Se déplacer</b> : Z Q S D (ou W A S D, ou les flèches) · <b>Espace</b> ou <b>Maj</b> = sauter (en vol : monter) · <b>Alt</b> = descendre en vol · <b>molette</b> = rapprocher ou éloigner la caméra · <b>V</b> = changer de vue.',
-        '<b>Combattre</b> : <b>X</b> ou <b>clic gauche</b> = attaquer · <b>clic droit maintenu</b> = coup chargé · <b>1 à 5</b> = changer d’arme · <b>K</b> = roulade · <b>O</b> = parade · <b>G</b> = attaque spéciale · <b>L</b> = sort combiné · <b>T</b> = transformation · <b>N</b> = auto-clic (VIP).',
+        '<b>Combattre</b> : <b>X</b> ou <b>clic gauche</b> = attaquer · <b>clic droit maintenu</b> = coup chargé · <b>1 à 5</b> = changer d’arme · <b>K</b> = roulade · <b>O</b> = parade · <b>G</b> = attaque spéciale · <b>L</b> = sort combiné · <b>T</b> = transformation · <b>N</b> = auto-clic (VIP) · <b>,</b> (virgule) = bulle de temps.',
         '<b>Soins et montures</b> : <b>H</b> = potion de vie · <b>U</b> = potion de mana · <b>R</b> = monter ou descendre de ta monture · <b>F</b> = voler · <b>E</b> = parler, ouvrir, s’asseoir, dormir, apprivoiser.',
         '<b>Fenêtres</b> : <b>I</b> = sac · <b>J</b> = quêtes · <b>B</b> = écurie · <b>C</b> = commandes · <b>P</b> = multijoueur · <b>0</b> = roue des emotes · <b>Y</b> = mode photo · <b>M</b> = couper le son · <b>Entrée</b> = tchat · <b>/</b> = taper une commande · <b>Échap</b> (ou R) = fermer la fenêtre ou la grande carte.',
         '<b>Changer tes touches</b> : tape /touches, touche « Changer » à côté d’une action puis appuie sur la nouvelle touche. À la manette, c’est /manette (voir le chapitre « Jouer à la manette »).'

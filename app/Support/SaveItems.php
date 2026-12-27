@@ -26,6 +26,7 @@ class SaveItems
             'potion', 'mpotion' => self::count($s, 'inv', $kind, $n),
             'verre', 'maquette' => self::crafted($s, $kind === 'verre' ? 'v' : 'm', $key, $n),
             'choco' => self::count(self::map(self::map($s, 'k2'), 'choco'), 'b', $key, $n, true), // liste 10 : boîtes de chocolats
+            'bouquet' => self::count(self::map(self::map($s, 'k2'), 'fleuriste'), 'b', $key, $n, true), // liste 11 : bouquets
             'fish' => self::count($s, 'fish', preg_replace('/_dore$/', '*', $key), $n, true),
             'egg' => self::eggs($s, $key, $n),
             'mount' => self::mounts($s, $key, $level, $n),

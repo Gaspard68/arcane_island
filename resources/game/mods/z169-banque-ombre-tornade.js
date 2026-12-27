@@ -47,7 +47,7 @@
   HOOK.speed.push(() => worldId === BQ && G.bag ? 0.82 : 1); NX.cam(() => worldId === BQ ? [player.pos.x, 17, player.pos.z + 9.5, player.pos.x, 0.5, player.pos.z - 1] : null); NX.tap(() => worldId === BQ && !!G.crack, spin);
   PANELS.nx_banque = NX.racePanel(bq, BQ, '🏦 Braquage de la banque des gobelins', 'Coupe les 3 alarmes, ouvre le coffre (arrête l’aiguille 3 fois dans le vert), prends l’or et ressors. Évite la lumière des gardes : cache-toi dans les cercles verts. À plusieurs, partagez-vous les alarmes : c’est bien plus rapide !', v => v ? `évadé, ${K.mmss(v)} restantes` : 'attrapé', false, () => { const d = K.data('banque', {n: 0, best: 0}); return d.n ? item('Tes casses réussis', `${d.n} · le plus rapide : il restait ${K.mmss(d.best)}`) : ''; });
   ACH.push({id: 'nx_banque', name: 'Gentleman cambrioleur', what: 'braquages réussis', t: [1, 5, 25], title: 'Roi du casse', get: () => S.k2 && S.k2.banque ? S.k2.banque.n : 0});
-  K.add({cmd: '/braquage', alias: ['/casse'], panel: 'nx_banque', cat: 'jeux', title: '🏦 Banque des gobelins', desc: 'Évite les gardes, ouvre le coffre et ressors avec l’or, seul ou à plusieurs'});
+  K.add({cmd: '/braquage', panel: 'nx_banque', cat: 'jeux', title: '🏦 Banque des gobelins', desc: 'Évite les gardes, ouvre le coffre et ressors avec l’or, seul ou à plusieurs'});
 
   /* ================= 11. l'ombre qui te suit en secret ================= */
   const OM = {next: 90}; window.nxOmbre = OM; const OD = () => K.data('ombre', {n: 0, day: '', ami: 0, suit: 1, vu: 0});
