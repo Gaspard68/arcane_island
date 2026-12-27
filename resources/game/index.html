@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=fefedfcc6a"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=643bd27471"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -3702,7 +3702,7 @@ const OUTFIT_PRICE = 250, SPECIAL_OUTFIT_PRICE = 1000;
 const OUTFIT_PRICES = {goku: 1500, vegeta: 1500}; // prix à part pour certaines tenues
 const outfitPrice = k => { if (OUTFIT_PRICES[k]) return OUTFIT_PRICES[k]; const w = typeof OUTFIT_WEAPONS !== 'undefined' && OUTFIT_WEAPONS[k] && WEAPONS[OUTFIT_WEAPONS[k][0]]; return w && w.special ? SPECIAL_OUTFIT_PRICE : OUTFIT_PRICE; };
 const hasOutfit = k => k === 'base' || !!(S && S.outfits && S.outfits[k]);
-const outfitOk = w => hasOutfit(outfitFor(w));
+const outfitOk = w => (window.MER2 && MER2.large && w === W) || hasOutfit(outfitFor(w)); /* au large d'une île, on n'y est pas encore : pas besoin de sa tenue */
 const customOutfit = () => S && S.custom && OUTFITS[S.custom] && hasOutfit(S.custom) ? S.custom : null;
 // 2.34 : transformé (Goku, Vegeta…), on garde son apparence de Saiyan partout, même dans un monde qui impose une tenue (on reste protégé tant qu'on possède cette tenue)
 // 2.47 : avec une tenue spéciale en tenue de base, on choisit d'afficher le personnage spécial ou sa propre apparence (S.keepLook) — les pouvoirs restent dans les deux cas
@@ -7352,7 +7352,7 @@ function mpAfterTravel(prev, target) {
   if (prev === 'commerce' && target !== 'commerce') { mkCloseStand(); MP.table = null; MP.trade = null; }
   else if (MP.table != null && prev !== target) { MP.table = null; MP.trade = null; } // on quitte la table de la Base
   if (WORLDS[prev] && WORLDS[prev].arena && prev !== target) { const rd = mpRound(); if (rd && rd.me && rd.me.entered && (rd.status === 'waiting' || rd.status === 'fighting')) api('POST', '/mp/arena/leave').catch(() => {}); }
-  if (WORLDS[target] && WORLDS[target].arena) setTimeout(() => { if (W && W.arena && !panelOpen) openPanel('arena'); }, 700);
+  if (WORLDS[target] && WORLDS[target].arena) setTimeout(() => { if (W && W.arena && !panelOpen && !(window.MER2 && MER2.large)) openPanel('arena'); }, 700);
   mpArenaHud();
 }
 function buildWorld(id) { const r = buildWorld0(id); hookRun('world', id); return r; } /* 2.166 : les modules ajoutent leurs objets au monde */
@@ -13172,6 +13172,7 @@ function travel(target, spawn, msg, after, mode) {
     if (!voyage && WORLDS[worldId] && worldId !== target) { startVoyage(worldId, target, arrive); return; }
     mode = 'boat';
   }
+  if (mode === 'glisse') { arrive(); return; } /* Grande Mer (module 285) : on passe d'une île à la mer sans chargement */
   if (mode !== 'death') sfx(mode === 'portal' ? 'portal' : mode === 'boat' ? 'splash' : mode === 'door' ? 'chest' : 'swish');
   showTransition(target, mode, msg);
   closePanel();
@@ -15542,7 +15543,7 @@ function update(dt) {
   if (player.spCd > 0) { player.spCd -= dt; if (frame % 10 === 0 || player.spCd <= 0) updateSpBtn(); }
   // collisions (on passe au-dessus d'un obstacle bas si on est plus haut que lui)
   const jy0 = player.jy || 0;
-  for (const c of colliders) { if ((player.soar && jy0 > 2.5) || (window.AX && AX.ghost) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
+  for (const c of colliders) { if (((player.soar || (window.enMontgolfiere && enMontgolfiere())) && jy0 > 2.5) || (window.AX && AX.ghost) || (player.emote && player.emote.lift)) break; /* assis sur un meuble : on ne le repousse pas */ /* en plein survol : rien ne bloque */ if (c.top != null && (jy0 >= c.top - 0.25 || (player.riding && c.top - jy0 <= MOUNT_STEP))) continue; /* une monture enjambe les rochers bas */ const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.5; if (d < r && d > 0.001) { player.pos.x = c.x + dx / d * r; player.pos.z = c.z + dz / d * r; } }
   // saut : gravité, atterrissage sur le sol ou sur un rocher
   if (player.soar) { player.vy = 0; const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, gmin = groundAt(player.pos.x, player.pos.z) + 1.2;
     if (player.soarY == null) player.soarY = SOAR_Y; if (up) player.soarY = Math.min(SOAR_MAX, player.soarY + 16 * dt); if (dn) player.soarY = Math.max(gmin, player.soarY - 16 * dt);
@@ -24682,7 +24683,7 @@ function startGame(user, save) {
   };
 
   /* mes 4 mondes : îles rondes et plates (pas de relief), comme la Base */
-  const OWN = new Set(['explo3_miroir', 'explo3_passe', 'explo3_ciel', 'explo3_grotte']);
+  const OWN = new Set(['explo3_miroir', 'explo3_passe', 'explo3_grotte']);
   try {
     if (typeof makeShape === 'function') {
       const baseShape = makeShape;
@@ -25140,13 +25141,10 @@ function startGame(user, save) {
   /* =========================================================
      3. MONTGOLFIÈRE (vol lent au-dessus de l'archipel)
      ========================================================= */
-  WORLDS.explo3_ciel = {name: __t('Ciel de l’archipel'), uni: 'origine', builder: 'explo3_ciel', theme: 'explo3_ciel', R: 96, req: 1, surEau: true, sub: __t('En montgolfière au-dessus des îles')};
-  THEMES.explo3_ciel = {ground: 0x2f8fd0, sand: 0x3aa0dc, sea: 0x3aa8e6, sky: 0xbfe6ff};
-  const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 58, PAD_TOP = 1.1;
+  /* la montgolfière vole au-dessus de la vraie Grande Mer (module 285) : elle décolle d'une île, passe au-dessus de l'eau et se pose sur une autre */
+  const BAL_N = 6, BAL_MIN = 2, BAL_MAX = 66, MER = 'k2_mer';
   const BAL = {on: false, alt: 6, t: 0, chests: [], g: null, flame: null, acc: 0, landing: false, isles: [], warnT: 0};
   /* 2.176 : la montgolfière emmène sur les autres îles : on atterrit sur l'île de son choix */
-  const ISLE_TOP = 1.4;
-  const isleOk = id => { const w = WORLDS[id]; return !!w && (S.level >= (w.req || 1) || (S.unlockedCosmos && id === 'hub_cosmos')); };
   const balGot = i => { const b = X().bal; return b.day === today() && (b.got || []).includes(i); };
   function balloonModel(scale) {
     const g = new THREE.Group();
@@ -25154,57 +25152,22 @@ function startGame(user, save) {
     add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.15, 1.7), bk), 0, -0.25, 0, g);
     [[0, 0.82], [0, -0.82], [0.82, 0], [-0.82, 0]].forEach(([x, z]) => add(new THREE.Mesh(new THREE.BoxGeometry(x ? 0.12 : 1.7, 1.0, z ? 0.12 : 1.7), bk), x, 0.25, z, g));
     [[0.75, 0.75], [-0.75, 0.75], [0.75, -0.75], [-0.75, -0.75]].forEach(([x, z]) => add(CYL(0.03, 0.03, 3.6, 0x5a3a22, 4), x * 1.4, 2.4, z * 1.4, g).rotation.set(z * 0.35, 0, -x * 0.35));
-    const cols = [0xd9475b, 0xffc933, 0x3f8fd9, 0x7ee081];
+    const cols = [0xd9475b, 0xffc933, 0x3f8fd9, 0x35c9c0];
     for (let k = 0; k < 4; k++) { const s = add(new THREE.Mesh(new THREE.SphereGeometry(2.7, 12, 10, k * Math.PI / 2, Math.PI / 2), lambert(cols[k])), 0, 6, 0, g); s.scale.y = 1.2; }
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.8, 12, 1, true), lambert(0xd9475b)), 0, 3.0, 0, g); nd(g, 'montgolfiere');
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.8, 12, 1, true), lambert(0xd9475b)), 0, 3.0, 0, g); nd(g, 'montgolfiere'); g.traverse(o => { o.userData.garde230 = true; }); /* pas de feuillage sur la toile */
     const fl = add(glowSprite(0xff9a3d, 1.4), 0, 3.0, 0, g);
     g.scale.setScalar(scale || 1);
     return {g, fl};
   }
-  /* la place de chaque île dans l'archipel : la même vue du ciel et dans la Grande Mer du sous-marin */
-  const places = window.ILES_ARCHIPEL = () => {
-    const l = ['ile_depart', 'base'].concat(Object.keys(UNIVERSES).map(u => UNIVERSES[u].hub)).filter((id, i, a) => WORLDS[id] && a.indexOf(id) === i), inner = Math.min(9, l.length);
-    return l.map((id, i) => { const ring = i < inner ? 0 : 1, n = ring ? l.length - inner : inner, j = ring ? i - inner : i, a = j / n * Math.PI * 2 + 0.4 + ring * 0.2, d = ring ? 76 : 40; return {id, i, x: Math.cos(a) * d, z: Math.sin(a) * d, r: 6 + (i % 2) * 2.5}; });
-  };
-  WORLD_BUILDERS.explo3_ciel = rand => {
-    BAL.chests = []; BAL.isles = []; BAL.on = true; BAL.t = 0; BAL.alt = PAD_TOP + 3; BAL.landing = false;
-    /* plateforme de départ au centre */
-    add(CYL(7, 8, 1.2, 0x7cc45a, 20), 0, 0.5, 0); add(CYL(4.2, 4.2, 0.25, 0xa0773f, 16), 0, PAD_TOP, 0);
-    colliders.push({x: 0, z: 0, r: 4.2, top: PAD_TOP});
-    addLabel(add(new THREE.Group(), 0, 0, 0), 2.2, __t('🎈 Plateforme : descends ici pour atterrir'), 'portal');
-    /* les îles de l'archipel, vues d'en haut */
-    const PL = places();
-    const trunk = lambert(0x7a5232);
-    W.mapIsles = [{x: 0, z: 0, r: 5, ground: 0xa0773f, sand: 0x7cc45a, name: __t('🎈 Plateforme')}]; /* dessinées sur la carte (drawMap) */
-    PL.forEach(({id, i, x, z, r}) => {
-      const w = WORLDS[id], T = THEMES[w.theme] || THEMES.prairie || {ground: 0x7ccf5a, sand: 0xf2dc94};
-      add(CYL(r + 2.4, r + 3.2, 0.6, T.sand || 0xf2dc94, 18), x, 0.2, z); add(CYL(r, r + 1.5, 1.5, T.ground || 0x7ccf5a, 18), x, 0.6, z);
-      const leaf = lambert(new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, 0, -0.12).getHex());
-      for (let k = 0; k < 4; k++) { const tx = x + Math.cos(k * 1.7 + i) * r * 0.55, tz = z + Math.sin(k * 1.7 + i) * r * 0.55; add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 5), trunk), tx, 2, tz); add(new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), leaf), tx, 3.6, tz); }
-      colliders.push({x, z, r: r + 1, top: ISLE_TOP});
-      BAL.isles.push({id, x, z, r: r + 1});
-      W.mapIsles.push({id, x, z, r, ground: T.ground || 0x7ccf5a, sand: T.sand || 0xf2dc94, name: w.name, lock: () => !isleOk(id)});
-      addLabel(add(new THREE.Group(), x, 0, z), 5, '🏝️ ' + esc(w.name) + '<br><span style="font-size:11px">' + (isleOk(id) ? __t('Descends dessus pour y aller') : __t('🔒 niveau ') + (w.req || 1)) + '</span>', 'portal');
-    });
-    /* nuages qui dérivent */
-    const cm = lambert(0xffffff, 0x8890a0);
-    const cloud = (x, y, z, s) => { const g = new THREE.Group(); g.position.set(x, y, z); worldGroup.add(g); for (let k = 0; k < 5; k++) { const m = add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cm), (k - 2) * 1.5 * s, (k % 2) * 0.6 * s, ((k * 7) % 3 - 1) * 0.9 * s, g); m.scale.set(1.5 * s, 0.9 * s, 1.2 * s); m.castShadow = false; } return g; };
-    for (let i = 0; i < 16; i++) {
-      const a = rand() * Math.PI * 2, d = 12 + rand() * 62, c = cloud(Math.cos(a) * d, 14 + rand() * 34, Math.sin(a) * d, 1.2 + rand() * 1.4), sp = (0.15 + rand() * 0.25) * (i % 2 ? 1 : -1), x0 = c.position.x;
-      animated.push(t => { c.position.x = x0 + Math.sin(t * 0.05 * sp + i) * 6; });
-    }
-    /* les coffres flottants du jour, chacun posé sur un petit nuage */
-    const r2 = rng(strHash('montgolfiere:' + today()) % 2147483000 + 3);
+  /* les coffres flottants du jour, chacun posé sur un petit nuage au-dessus de la mer */
+  HOOK.world.push(id => {
+    BAL.chests = []; if (id !== MER || !S) return; const r2 = rng(strHash('montgolfiere:' + today()) % 2147483000 + 3), cm = lambert(0xffffff, 0x8890a0);
     for (let i = 0; i < BAL_N; i++) {
-      const a = i / BAL_N * Math.PI * 2 + r2() * 0.8, d = 18 + r2() * 52, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 12 + r2() * 36;
-      cloud(x, y - 1.3, z, 1);
-      const g = chestAt(x, z, y, balGot(i)); const y0 = y;
-      animated.push(t => { g.position.y = y0 + Math.sin(t * 1.2 + i) * 0.35; g.rotation.y = t * 0.3 + i; });
-      BAL.chests.push({g, x, y, z, i});
+      const a = i / BAL_N * Math.PI * 2 + r2() * 0.8, d = 70 + r2() * 420, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 18 + r2() * 38, c = new THREE.Group(); c.position.set(x, y - 1.3, z); worldGroup.add(c);
+      for (let k = 0; k < 5; k++) { const m = add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cm), (k - 2) * 1.5, (k % 2) * 0.6, ((k * 7) % 3 - 1) * 0.9, c); m.scale.set(1.5, 0.9, 1.2); m.castShadow = false; }
+      const g = chestAt(x, z, y, balGot(i)); animated.push(t => { g.position.y = y + Math.sin(t * 1.2 + i) * 0.35; g.rotation.y = t * 0.3 + i; }); BAL.chests.push({g, x, y, z, i});
     }
-    /* la montgolfière du joueur */
-    const m = balloonModel(1); BAL.g = m.g; BAL.flame = m.fl; worldGroup.add(m.g);
-  };
+  });
   function balChest(c) {
     const o = X(); if (o.bal.day !== today()) o.bal = {day: today(), got: [], n: o.bal.n || 0};
     if (o.bal.got.includes(c.i)) return;
@@ -25215,62 +25178,45 @@ function startGame(user, save) {
     persist(); achCheck();
   }
   function balLand() {
-    if (worldId !== 'explo3_ciel' || BAL.landing) return;
-    BAL.landing = true; BAL.on = false; bottomHud('explo3_balHud', null); closePanel();
-    toast(__t('🎈 La montgolfière atterrit en douceur'), '#9fdcff');
-    goBack(__t('La montgolfière atterrit…'));
+    if (!BAL.on) return; const y = gAt(player.pos.x, player.pos.z); if (inSea(player.pos.x, player.pos.z) || y < -1) { toast(__t('🎈 Tu es au-dessus de l’eau : va au-dessus d’une île pour te poser'), '#9fdcff'); return; }
+    balFin(); player.jy = y; player.vy = 0; closePanel(); toast(__t('🎈 La montgolfière atterrit en douceur'), '#9fdcff'); updateBanner();
   }
-  function balLandOn(id) {
-    if (BAL.landing) return;
-    BAL.landing = true; BAL.on = false; bottomHud('explo3_balHud', null); closePanel();
-    const w = WORLDS[id]; toast(__tt`🎈 La montgolfière se pose sur ${w.name}`, '#9fdcff'); sfx('portal');
-    travel(id, 'center', `🎈 ${w.name}`, null, 'air');
-  }
+  function balFin() { BAL.on = false; if (BAL.g && BAL.g.parent) BAL.g.parent.remove(BAL.g); BAL.g = null; bottomHud('explo3_balHud', null); }
+  function balDebut(alt) { if (window.MER2.laisse) window.MER2.laisse(); BAL.on = true; BAL.t = 0; BAL.alt = alt; const m = balloonModel(1); BAL.g = m.g; BAL.flame = m.fl; m.g.userData.isHuman = m.g.userData.remote = true; worldGroup.add(m.g); if (player.riding) setRiding(false); player.soar = false; player.glide = false; player.jy = alt; player.vy = 0; }
+  window.enMontgolfiere = () => BAL.on; window.balFin = () => { if (BAL.on) balFin(); }; window.modeleMontgolfiere = balloonModel;
+  /* passer de l'île à la mer sans chargement (module 285) */
+  (window.MER2_VEH = window.MER2_VEH || []).push({on: () => BAL.on, garde: () => ({alt: BAL.alt, t: BAL.t, r: BAL.g ? BAL.g.rotation.y : 0}), remet: d => { balDebut(d.alt); BAL.t = Math.max(3, d.t); if (BAL.g) { BAL.g.position.set(player.pos.x, d.alt - 0.05, player.pos.z); BAL.g.rotation.y = d.r; } }});
   function balTick(dt) {
-    if (worldId !== 'explo3_ciel') { if (BAL.on) { BAL.on = false; bottomHud('explo3_balHud', null); } return; }
-    if (BAL.landing) { player.jy = BAL.alt; player.vy = 0; return; }
-    if (!BAL.on) { BAL.on = true; BAL.t = 0; BAL.alt = Math.max(BAL.alt || 0, PAD_TOP + 3); }
-    BAL.t += dt;
-    if (player.riding) { try { setRiding(false); } catch (e) { void e; } }
-    if (player.soar) player.soar = false;
-    const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, gmin = gAt(player.pos.x, player.pos.z) + BAL_MIN;
-    if (BAL.t < 2.5) BAL.alt += 4 * dt;
-    else if (up) BAL.alt += 6 * dt;
-    else if (dn) BAL.alt -= 6 * dt;
-    BAL.alt = Math.max(gmin, Math.min(BAL_MAX, BAL.alt));
-    player.jy = BAL.alt; player.vy = 0; player.glide = false;
-    if (BAL.g) { BAL.g.position.set(player.pos.x, BAL.alt - 0.05, player.pos.z); BAL.g.rotation.y = Math.sin(BAL.t * 0.4) * 0.15; }
-    if (BAL.flame) BAL.flame.scale.setScalar(up || BAL.t < 2.5 ? 2.2 + Math.random() * 0.6 : 1.1 + Math.sin(BAL.t * 6) * 0.15);
-    for (const c of BAL.chests) { if (c.g.userData.open) continue; if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 3.4 && Math.abs(BAL.alt - c.g.position.y) < 3.2) balChest(c); }
+    if (!BAL.on) return; if (!BAL.g || BAL.g.parent !== worldGroup || W.interior) { balFin(); return; }
+    BAL.t += dt; if (player.riding) { try { setRiding(false); } catch (e) { void e; } } if (player.soar) player.soar = false;
+    const up = keys['shift'] || FLY_UP, dn = keys['alt'] || FLY_DOWN, mer = inSea(player.pos.x, player.pos.z), sol = mer ? -0.9 : gAt(player.pos.x, player.pos.z), gmin = sol + BAL_MIN;
+    if (BAL.t < 2.5) BAL.alt += 5 * dt; else if (up) BAL.alt += 8 * dt; else if (dn) BAL.alt -= 8 * dt;
+    BAL.alt = Math.max(gmin, Math.min(BAL_MAX, BAL.alt)); player.jy = BAL.alt; player.vy = 0; player.glide = false;
+    BAL.g.position.set(player.pos.x, BAL.alt - 0.05, player.pos.z); BAL.g.rotation.y = Math.sin(BAL.t * 0.4) * 0.15; if (BAL.flame) BAL.flame.scale.setScalar(up || BAL.t < 2.5 ? 2.2 + Math.random() * 0.6 : 1.1 + Math.sin(BAL.t * 6) * 0.15);
+    if (worldId === MER) for (const c of BAL.chests) { if (c.g.userData.open) continue; if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 4.4 && Math.abs(BAL.alt - c.g.position.y) < 4) balChest(c); }
     { const bu = document.getElementById('bUp'), bd = document.getElementById('bDown'); if (bu && bu.style.display !== 'block') bu.style.display = 'block'; if (bd && bd.style.display !== 'block') bd.style.display = 'block'; }
-    if (BAL.t > 3 && Math.hypot(player.pos.x, player.pos.z) < 4 && BAL.alt <= PAD_TOP + BAL_MIN + 0.3) { balLand(); return; }
-    BAL.warnT -= dt;
-    if (BAL.t > 3) for (const is of BAL.isles) {
-      if (Math.hypot(player.pos.x - is.x, player.pos.z - is.z) > is.r || BAL.alt > ISLE_TOP + BAL_MIN + 0.4) continue;
-      if (!isleOk(is.id)) { if (BAL.warnT <= 0) { BAL.warnT = 3; toast(__tt`🔒 ${WORLDS[is.id].name} : niveau ${WORLDS[is.id].req} requis`, '#ff9a8b'); } BAL.alt += 3; break; }
-      balLandOn(is.id); return;
-    }
-    BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0;
-    if (mapOpen) { bottomHud('explo3_balHud', null); return; } /* ne cache pas les îles de la grande carte */
+    if (BAL.t > 3 && dn && !mer && BAL.alt <= gmin + 0.1 && !(worldId === MER)) { balLand(); return; }
+    BAL.acc += dt; if (BAL.acc < 0.2) return; BAL.acc = 0; if (mapOpen) { bottomHud('explo3_balHud', null); return; } /* ne cache pas les îles de la grande carte */
     const left = BAL_N - BAL.chests.filter(c => c.g.userData.open).length, keysTxt = IS_TOUCH ? '▲ ▼' : 'Maj / Alt';
-    bottomHud('explo3_balHud', __tt`🎈 ${Math.round(BAL.alt)} m · ☁️ coffres : ${left} · ${keysTxt} monter/descendre · descends sur une île pour y aller`);
+    bottomHud('explo3_balHud', `🎈 ${Math.round(BAL.alt)} m${worldId === MER ? ` · ☁️ coffres : ${left}` : ''} · ${keysTxt} monter/descendre · ${mer || worldId === MER ? __t('descends sur une île pour y aller') : __t('descends jusqu’en bas pour te poser')}`);
   }
-  HOOK.speed.push(() => (worldId === 'explo3_ciel' ? 0.55 : 1));
+  HOOK.speed.push(() => (BAL.on ? (worldId === MER ? 3.2 : 1.4) : 1)); HOOK.hurt.push(() => BAL.on ? 0 : 1); { const at0 = attack; attack = function () { if (BAL.on) return; return at0.apply(this, arguments); }; }
   function balBoard() {
-    if (worldId === 'explo3_ciel') { openPanel('explo3_bal'); return; }
+    if (BAL.on) { openPanel('explo3_bal'); return; }
     if (!W || !(attrHere() || W.baseIsle)) { toast(__t('🎈 La montgolfière t’attend sur l’Île de départ et ta Base, près du port.'), '#9fdcff'); return; }
     if (player.dying || (typeof voyage !== 'undefined' && voyage)) { toast(__t('Pas maintenant !'), '#ff9a8b'); return; }
     if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { toast(__t('🌪️ Impossible de décoller dans la tornade !'), '#ff9a8b'); return; }
-    saveRet(); BAL.alt = PAD_TOP + 3; BAL.t = 0;
-    toast(IS_TOUCH ? __t('🎈 Décollage ! ▲ pour monter, ▼ pour descendre. Attrape les coffres dans les nuages !') : __t('🎈 Décollage ! Maj pour monter, Alt (Option) pour descendre. Attrape les coffres dans les nuages !'), '#9fdcff');
-    travel('explo3_ciel', 'center', __t('Tu montes dans la montgolfière…'), () => { player.pos.set(0, 0, 0); player.jy = PAD_TOP + 3; }, 'air');
+    closePanel(); balDebut((player.jy || 0) + 2); sfx('swish');
+    toast(IS_TOUCH ? __t('🎈 Décollage ! ▲ pour monter, ▼ pour descendre. Va vers le large : toutes les îles sont là, même l’Île Céleste dans les nuages !') : __t('🎈 Décollage ! Maj pour monter, Alt (Option) pour descendre. Va vers le large : toutes les îles sont là, même l’Île Céleste dans les nuages !'), '#9fdcff');
   }
+  /* remonter à bord, au-dessus de la mer (après un saut en parachute, par exemple) */
+  window.balRepart = alt => travel(MER, 'center', __t('Tu remontes dans la montgolfière…'), () => { const o = window.MER2.ile('ile_depart'); player.pos.set(o.X - 120, 0, o.Z); balDebut(alt || 20); }, 'air');
   PANELS.explo3_bal = {
     title: () => __t('🎈 Montgolfière'),
     html: () => {
       const b = X().bal, n = b.day === today() ? (b.got || []).length : 0;
-      let h = __tt`<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de l’archipel. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : __t('Maj')} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
-      if (worldId === 'explo3_ciel') h += __t('<div class="item"><b>Atterrir</b><small>Descends sur une île pour y aller (il faut le bon niveau), descends sur la plateforme du centre pour revenir d’où tu viens, ou atterris tout de suite ici.</small><button class="btn green" data-act="explo3_balland">Atterrir maintenant</button></div>');
+      let h = __tt`<div class="item"><b>🎈 Montgolfière</b><small>Vole doucement au-dessus de la Grande Mer. Dirige-toi avec les flèches (ou le joystick), monte avec ${IS_TOUCH ? '▲' : __t('Maj')} et descends avec ${IS_TOUCH ? '▼' : 'Alt (Option)'}. Des coffres flottent dans les nuages : touche-les pour les ouvrir (${n}/${BAL_N} aujourd’hui, de nouveaux chaque jour).</small></div>`;
+      if (BAL.on) h += __t('<div class="item"><b>Atterrir</b><small>Va au-dessus d’une île (il faut le bon niveau), puis descends jusqu’en bas. Pour l’Île Céleste, vole jusqu’à elle, dans les nuages.</small><button class="btn green" data-act="explo3_balland">Atterrir ici</button></div>');
       else if (W && (attrHere() || W.baseIsle)) h += __t('<div class="item"><b>Décoller</b><small>La montgolfière est gratuite.</small><button class="btn green" data-act="explo3_balgo">Monter dans la montgolfière</button></div>');
       else h += __t('<div class="item"><b>Où la trouver ?</b><small>Sur l’Île de départ et ta Base, près du port.</small></div>');
       return h;
@@ -25290,14 +25236,13 @@ function startGame(user, save) {
     colliders.push({x, z, r: 1.3, air: BAL_AIR}); /* air : la toile est bien plus large que la nacelle, aucun arbre ne doit y pousser */
     interactables.push({pos: V3(x, 0, z), r: 2.8, label: __t('Monter dans la montgolfière (E)'), action: balBoard});
   });
-  CMDS['/montgolfiere'] = () => { if (worldId === 'explo3_ciel' || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
+  CMDS['/montgolfiere'] = () => { if (BAL.on || !(W && (attrHere() || W.baseIsle))) openPanel('explo3_bal'); else balBoard(); };
   CMDS['/montgolfiereok'] = () => {
     if (!admin()) return;
     const o = X(); o.bal = {day: today(), got: [], n: o.bal.n || 0}; persist();
     toast(__t('🎈 Test : coffres des nuages remplis'), '#9fdcff');
-    if (worldId === 'explo3_ciel') { BAL.chests.forEach(c => { c.g.userData.open = false; c.g.userData.lid.rotation.x = 0; }); const c = BAL.chests[0]; if (c) { player.pos.set(c.x + 4, 0, c.z); BAL.alt = c.y; } return; }
-    saveRet(); BAL.t = 0; BAL.alt = PAD_TOP + 3;
-    travel('explo3_ciel', 'center', __t('Montgolfière (test)'), () => { player.pos.set(0, 0, 0); }, 'air');
+    if (worldId === MER) { BAL.chests.forEach(c => { c.g.userData.open = false; c.g.userData.lid.rotation.x = 0; }); const c = BAL.chests[0]; if (c) { player.pos.set(c.x + 4, 0, c.z); if (BAL.on) BAL.alt = c.y; else balDebut(c.y); } return; }
+    window.balRepart(20);
   };
 
   /* =========================================================
@@ -37718,7 +37663,7 @@ function startGame(user, save) {
   /* =========================================================
      52. PARACHUTE : saute de la montgolfière et atterris sur la cible
      ========================================================= */
-  const WID = 'b052_saut', BALLOON = 'explo3_ciel', START_Y = 70, MIN_ALT = 15;
+  const WID = 'b052_saut', enBallon = () => !!(window.enMontgolfiere && enMontgolfiere()), START_Y = 70, MIN_ALT = 15;
   WORLDS[WID] = {name: __t('Saut en parachute'), uni: 'origine', builder: WID, theme: WID, R: 46, req: 1, sub: __t('Atterris au milieu de la cible !')};
   THEMES[WID] = {ground: 0x7cc95a, sand: 0xf2dc94, sea: 0x3aa8e6, sky: 0x9fd4ff};
   const J = {on: false, open: false, landed: false, t: 0, tx: 0, tz: 0, openAlt: 0, wx: 0, wz: 0, chute: null, hint: false};
@@ -37761,8 +37706,8 @@ function startGame(user, save) {
     const wa = Math.random() * Math.PI * 2, ws = 0.6 + Math.random() * 1.6; J.wx = Math.cos(wa) * ws; J.wz = Math.sin(wa) * ws;
   });
   function jump() {
-    if (worldId !== BALLOON && !(IS_ADMIN && S.cheats)) { toast(__t('🪂 Il faut d’abord monter dans la montgolfière (/montgolfiere) !'), '#ff9a8b'); return; }
-    if (worldId === BALLOON && (player.jy || 0) < MIN_ALT) { toast(__tt`🪂 Monte plus haut pour sauter : au moins ${MIN_ALT} m !`, '#ff9a8b'); return; }
+    if (!enBallon() && !(IS_ADMIN && S.cheats)) { toast(__t('🪂 Il faut d’abord monter dans la montgolfière (/montgolfiere) !'), '#ff9a8b'); return; }
+    if (enBallon() && (player.jy || 0) < MIN_ALT) { toast(__tt`🪂 Monte plus haut pour sauter : au moins ${MIN_ALT} m !`, '#ff9a8b'); return; }
     closePanel(); SD().plays++; persist();
     travel(WID, 'center', __t('🪂 Tu sautes de la montgolfière !'), () => {
       const a = Math.random() * Math.PI * 2; player.pos.set(J.tx + Math.cos(a) * 26, 0, J.tz + Math.sin(a) * 26); player.jy = START_Y; player.vy = 0;
@@ -37791,7 +37736,7 @@ function startGame(user, save) {
   }
   function back(balloon) {
     J.on = false; hudSet(null);
-    if (balloon) travel(BALLOON, 'center', __t('Tu remontes dans la montgolfière…'), () => { player.pos.set(0, 0, 0); player.jy = 4; }, 'air');
+    if (balloon) window.balRepart(20);
     else travel('ile_depart', 'dock', __t('Retour à l’Île de départ'));
   }
   HOOK.key.push(k => (k === ' ' && worldId === WID ? openChute() : false));
@@ -37799,7 +37744,7 @@ function startGame(user, save) {
   HOOK.hurt.push(() => (worldId === WID ? 0 : 1));
   HOOK.tick.push(dt => {
     /* rappel dans la montgolfière */
-    if (worldId === BALLOON) { if (!J.hint && (player.jy || 0) > MIN_ALT + 5) { J.hint = true; toast(__t('🪂 Envie de sauter ? Tape /parachute !'), '#9fdcff'); } return; }
+    if (enBallon()) { if (!J.hint && (player.jy || 0) > MIN_ALT + 5) { J.hint = true; toast(__t('🪂 Envie de sauter ? Tape /parachute !'), '#9fdcff'); } return; }
     J.hint = false;
     if (worldId !== WID || !J.on) return;
     J.t += dt;
@@ -61851,7 +61796,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
 
   /* ================= 3. ce qui cache le joueur devient transparent ================= */
   const EF = {t: 0, wg: null, b: new WeakMap(), L: new Map(), n: 0}, bx = new THREE.Box3(), rayon = new THREE.Ray(), but = new V(), pt = new V(), sz = new V();
-  const exclu = o => { const u = o.userData; return !o.visible || u.isSea || u.isWaves || u.isHuman || u.npcName || u.lot35 || u.trace230 || u.garde230 || o.isLight || o.isSprite || o.isPoints || o.isInstancedMesh || o.isMesh && u.noRelief; };
+  const exclu = o => { const u = o.userData; return !o.visible || u.isSea || u.isWaves || u.isHuman || u.npcName || u.lot35 || u.trace230 || u.garde230 || u.plein || o.isLight || o.isSprite || o.isPoints || o.isInstancedMesh || o.isMesh && u.noRelief; };
   function boite(o) {
     let q = EF.b.get(o); if (q && q.x === o.position.x && q.z === o.position.z) return q.b; if (EF.n <= 0) return null; EF.n--;
     q = {x: o.position.x, z: o.position.z, b: null}; EF.b.set(o, q); let simple = false; o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) simple = true; }); if (!simple) return null;
@@ -64764,7 +64709,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
 /* ===== Liste 10 (étape 5) : le sous-marin (/sousmarin), la Grande Mer qui relie toutes les îles, les bêtes lumineuses des grands fonds et le marché flottant (/marcheflottant) ===== */
 (() => {
   'use strict';
-  const K = window.K2, NX = window.NX, {item, btn, row} = K, TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, MER = 'k2_mer', KM = 5, LOIN = 470;
+  const K = window.K2, NX = window.NX, {item, btn, row} = K, TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, MER = 'k2_mer', LOIN = 1720;
   const put = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; }, lv = () => Math.max(1, S.level || 1), brille = (geo, c, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial(op ? {color: c, transparent: true, opacity: op, depthWrite: false} : {color: c}));
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), or = g => { S.gold = Math.round((S.gold + g) * 100) / 100; }, giveGold = g => { or(g); refreshHud(true); };
   const D = () => { const d = K.data('sousmarin', {c: 0, a: [0], b: {}, n: 0, ep: 0}); if (!Array.isArray(d.a)) d.a = [0]; if (!d.b || typeof d.b !== 'object' || Array.isArray(d.b)) d.b = {}; if (!PEINT[d.c]) d.c = 0; return d; };
@@ -64784,16 +64729,17 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
     const h = new THREE.Group(); h.position.set(0, 0.9, -2.75); g.add(h); for (let k = 0; k < 4; k++) { const p = B(0.24, 0.85, 0.07, 0xb8bfd0); p.position.y = 0.45; p.rotation.y = 0.5; const q = new THREE.Group(); q.rotation.z = k * TAU / 4; q.add(p); h.add(q); } h.add(SPH(0.2, fer));
     const pil = makeHumanoid({skin: 0xf0c090, shirt: c2, pants: fer, hat: c}); pil.g.scale.setScalar(0.72); put(g, pil.g, 0, 0.12, 1.4); g.userData.pil = pil;
     const co = new THREE.Group(); [-1, 1].forEach(s => { const m = new THREE.Mesh(new THREE.ConeGeometry(3.4, 15, 20, 1, true).translate(0, -7.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xfff2b0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending})); m.position.set(s * 0.85, 0.2, 2); m.rotation.set(0.12, s * 0.06, 0); m.castShadow = false; co.add(m); }); g.add(co); co.visible = false;
-    g.userData.h = h; g.userData.co = co; g.userData.garde230 = true; g.userData.noRelief = true; return g;
+    g.userData.h = h; g.userData.co = co; g.userData.garde230 = true; g.userData.noRelief = true; g.userData.isHuman = g.userData.remote = true; /* la caméra ne le prend pas pour un mur, et la carte ne le montre pas comme un habitant */ return g;
   }
   const SM = {on: false, g: null, park: null, it: null, ph: false, bord: 0, v: 0}, merIci = () => !!W && !W.interior && canSwim(), auLarge = () => worldId === MER;
-  const chemin = id => { const w = WORLDS[id]; if (!w) return null; const l = window.ILES_ARCHIPEL(), u = UNIVERSES[w.uni]; return l.find(o => o.id === id) || (w.uni === 'origine' ? null : l.find(o => u && o.id === u.hub)) || l[0]; };
+  const chemin = id => window.MER2.pres(id);
   const poser = (x, z, rot) => { ranger(); const g = coque(D().c); g.position.set(x, SWIM_Y + 0.15, z); g.rotation.y = rot || 0; g.userData.pil.g.visible = false; worldGroup.add(g); SM.park = {g, x, z, y: SWIM_Y}; };
   const ranger = () => { if (SM.park && SM.park.g.parent) SM.park.g.parent.remove(SM.park.g); SM.park = null; };
   function monter(x, z, y) {
+    if (window.MER2.laisse) window.MER2.laisse();
     if (SM.on || !merIci() || player.dying) return; if (player.riding) setRiding(false); if (player.soar) player.soar = false; if (player.emote) player.emote = null;
     ranger(); SM.on = true; SM.bord = 0; SM.ph = SM.ph || false; SM.t = 0; SM.g = coque(D().c); worldGroup.add(SM.g); if (x != null) player.pos.set(x, 0, z); player.jy = y == null ? SWIM_Y : y; player.diveY = player.jy; player.vy = 0; playerGroup.visible = false; SM.g.position.set(player.pos.x, player.jy, player.pos.z); SM.g.rotation.y = player.rot;
-    sfx('splash', 0.2); if (!D().n) toast(IS_TOUCH ? __t('🤿 ▼ pour descendre, ▲ pour remonter. Va tout droit vers le large pour rejoindre les autres îles !') : __t('🤿 Alt pour descendre, Maj pour remonter. Va tout droit vers le large pour rejoindre les autres îles !'), '#9fdcff'); D().n++; K.save(); barre();
+    if (window.MER2.enCours) { barre(); return; } sfx('splash', 0.2); if (!D().n) toast(IS_TOUCH ? __t('🤿 ▼ pour descendre, ▲ pour remonter. Va tout droit vers le large pour rejoindre les autres îles !') : __t('🤿 Alt pour descendre, Maj pour remonter. Va tout droit vers le large pour rejoindre les autres îles !'), '#9fdcff'); D().n++; K.save(); barre();
   }
   function descendre(garder) {
     if (!SM.on) return; SM.on = false; if (SM.g && SM.g.parent) SM.g.parent.remove(SM.g); const rot = SM.g ? SM.g.rotation.y : 0; SM.g = null; playerGroup.visible = true; if (garder) { poser(player.pos.x, player.pos.z, rot); SM.park.y = player.jy || SWIM_Y; SM.park.g.position.y = SM.park.y + 0.15; player.pos.x += cos(rot) * 2.6; player.pos.z -= sin(rot) * 2.6; } barre();
@@ -64810,13 +64756,11 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   }
   /* partir au large : on arrive dans la Grande Mer, à côté de l'île que l'on quitte */
   function auPort(de, ang) {
-    const c = chemin(de), a = ang == null ? Math.atan2(-c.z, -c.x) : ang, y = SM.on ? Math.max(-16, player.jy) : SWIM_Y; if (voyage || SM.part) return; SM.part = true; K.data('retour', {}).w = WORLDS[de] && !String(de).startsWith('k2') ? de : c.id;
-    travel(MER, 'center', __t('🌊 Cap sur le large…'), () => { SM.part = false; const d = c.r * KM + 34; player.rot = Math.PI / 2 - a; monter(c.x * KM + cos(a) * d, c.z * KM + sin(a) * d, y); }, 'boat'); setTimeout(() => { SM.part = false; }, 3000);
+    const c = chemin(de), a = ang == null ? Math.atan2(-c.Z, -c.X) : ang, y = SM.on ? Math.max(-16, player.jy) : SWIM_Y; if (voyage || SM.part) return; SM.part = true; K.data('retour', {}).w = WORLDS[de] && !String(de).startsWith('k2') ? de : c.id;
+    travel(MER, 'center', __t('🌊 Cap sur le large…'), () => { SM.part = false; const d = c.k === 'espace' ? 16 : c.bord(a) + window.MER2.SORTIE; player.rot = Math.PI / 2 - a; monter(c.X + cos(a) * d, c.Z + sin(a) * d, y); }, 'boat'); setTimeout(() => { SM.part = false; }, 3000);
   }
-  function auxCotes(o, a) {
-    if (voyage || SM.part) return; SM.part = true; const y = player.jy, w = WORLDS[o.id];
-    travel(o.id, 'center', '🏝️ ' + w.name, () => { SM.part = false; if (canSwim()) { const d = edgeR(a) + SWIM_FAR - 7; player.rot = Math.atan2(-cos(a), -sin(a)); monter(cos(a) * d, sin(a) * d, Math.max(-9, y)); } else toast(__t('Pas de mer ici : ton sous-marin t’attend. Tape /sousmarin pour repartir.'), '#9fdcff'); }, 'boat'); setTimeout(() => { SM.part = false; }, 3000);
-  }
+  /* passer d'une île à la mer sans chargement : on garde le sous-marin, ses phares et sa direction (module 285) */
+  (window.MER2_VEH = window.MER2_VEH || []).push({on: () => SM.on, garde: () => ({ph: SM.ph, auto: SM.auto, t: SM.t, v: SM.v, r: SM.g.rotation.y, z: SM.g.rotation.z, x: SM.g.rotation.x}), remet: (d, x, z, e) => { if (!canSwim()) { toast(__t('Pas de mer ici : ton sous-marin t’attend. Tape /sousmarin pour repartir.'), '#9fdcff'); return; } monter(x, z, Math.max(bedY(x, z) + 1.6, Math.min(SWIM_Y, e.jy))); if (!SM.on) return; SM.ph = d.ph; SM.auto = d.auto; SM.t = d.t; SM.v = d.v; SM.g.rotation.set(d.x, d.r, d.z); SM.lx = x; SM.lz = z; }, barre: () => barre()});
   HOOK.travel.push(() => { SM.on = false; SM.g = null; SM.park = null; playerGroup.visible = true; if (SM.nuit) { SM.nuit = false; scene.background && scene.background.isColor && NIGHT.base && NIGHT.base.bg && scene.background.copy(NIGHT.base.bg); skyDome.visible = true; } setTimeout(barre, 0); });
   const ride0 = setRiding; setRiding = function (on) { if (on && SM.on) return; return ride0.apply(this, arguments); };
   const soar0 = soarSet; soarSet = function (on) { if (on && SM.on) { K.bad(__t('Descends d’abord du sous-marin.')); return; } return soar0.apply(this, arguments); };
@@ -64829,28 +64773,33 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   /* ================= la Grande Mer ================= */
   let ILES = [];
   const vn = (x, z) => sin(x * 0.021 + 1.3) * cos(z * 0.018 - 0.7) * 5 + sin(x * 0.057 + z * 0.043) * 2.2 + sin(x * 0.13 - z * 0.11) * 0.7;
-  /* profondeur : -34 en général, une grande fosse noire entre les deux couronnes d'îles et un gouffre au sud ; ça remonte en pente vers chaque île */
+  /* profondeur : -34 en général, une grande fosse noire autour du phare du large et un gouffre au sud ; ça remonte en pente vers chaque île */
+  const CASE = 220, cases = new Map(), ranger2 = () => { cases.clear(); ILES.forEach(o => { if (o.k === 'eau' || o.k === 'ciel') return; const m = (o.k === 'espace' ? 9 : o.Rr) + 60; for (let i = Math.floor((o.X - m) / CASE); i <= Math.floor((o.X + m) / CASE); i++) for (let j = Math.floor((o.Z - m) / CASE); j <= Math.floor((o.Z + m) / CASE); j++) { const k = i * 1000 + j; if (!cases.has(k)) cases.set(k, []); cases.get(k).push(o); } }); };
   const fond = (x, z) => {
-    const d = hyp(x, z), f = Math.max(0, 1 - Math.abs(d - 292) / 34), gg = Math.max(0, 1 - hyp(x - 40, z - 96) / 40); let y = -34 + vn(x, z) - 34 * f * f * (3 - 2 * f) - 30 * gg * gg * (3 - 2 * gg);
+    const d = hyp(x, z), f = Math.max(0, 1 - Math.abs(d - 215) / 34), gg = Math.max(0, 1 - hyp(x - 40, z - 96) / 40); let y = -34 + vn(x, z) - 34 * f * f * (3 - 2 * f) - 30 * gg * gg * (3 - 2 * gg);
     const pente = (q, r0) => { if (q < r0 + 46) { const u = Math.max(0, Math.min(1, (r0 + 46 - q) / 46)); y = y + (-1.2 - y) * u * u * (3 - 2 * u); } };
-    pente(d, 9); for (const o of ILES) { const q = hyp(x - o.X, z - o.Z); if (q < o.Rr + 50) pente(q, o.Rr + 3); } return y;
+    pente(d, 9); for (const o of cases.get(Math.floor(x / CASE) * 1000 + Math.floor(z / CASE)) || []) { const q = hyp(x - o.X, z - o.Z), r0 = o.k === 'espace' ? 9 : o.Rr; if (q < r0 + 50) pente(q, (o.k === 'espace' ? 9 : o.bord(Math.atan2(z - o.Z, x - o.X))) + 6); } return y;
   };
+  /* la mer est immense : on ne dessine que le fond autour du plongeur, et il se redessine quand il avance */
+  const semis = (() => { const vif = [0xff6b8a, 0xff8a3d, 0xffd24a, 0xb48cff, 0x5ff0ff, 0xff9ac0]; return [
+    [() => new THREE.ConeGeometry(0.35, 5, 5).translate(0, 2.5, 0), 11, -36, -5, 0, (r, k) => ({s: 0.7 + r() * 0.7, h: 0.5 + r() * 1.5, rz: (r() - 0.5) * 0.3, c: [0x2f8a4a, 0x3aa85a, 0x1f6f4a, 0x7a9a2a][k % 4]})],
+    [() => new THREE.IcosahedronGeometry(1, 1), 5, -34, -4, 0, (r, k) => ({s: 0.5 + r() * 1.1, y: 0.3, c: vif[k % 6]})], [() => new THREE.TorusKnotGeometry(0.7, 0.2, 40, 5, 2, 3), 2.4, -34, -4, 0, (r, k) => ({s: 0.7 + r() * 0.9, y: 0.6, c: vif[(k + 2) % 6]})],
+    [() => new THREE.DodecahedronGeometry(1, 0), 6, -90, -3, 0, (r, k) => ({s: 0.8 + r() * 3.6, y: 0.2, c: [0x59627a, 0x6c6a72, 0x46506a][k % 3]})], [() => new THREE.CylinderGeometry(0.5, 1.3, 6, 7).translate(0, 3, 0), 5, -90, -48, 0, r => ({s: 0.8 + r(), h: 0.7 + r() * 0.9, c: 0x3a3444})], [() => new THREE.SphereGeometry(0.3, 8, 6), 9, -90, -40, 1, (r, k) => ({s: 0.6 + r() * 1.2, y: 0.2, c: [0x5ff0ff, 0x8aff9a, 0xff8af0, 0xffe27a][k % 4]})]]; })();
+  const PAT = 300, CEL = 60; let sol = null;
   function faireFond() {
-    const g = new THREE.Group(), lite = IS_TOUCH || !HQ(), seg = lite ? 110 : 190, T2 = LOIN * 2 + 90, geo = new THREE.PlaneGeometry(T2, T2, seg, seg).rotateX(-Math.PI / 2), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), A = new THREE.Color(0xe8d49a), Bb = new THREE.Color(0x4a5a78), r = rng(253);
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = fond(x, z); p.setY(i, y); c.copy(A).lerp(Bb, Math.max(0, Math.min(1, (-y - 4) / 40))).multiplyScalar(0.9 + sin(x * 0.4) * sin(z * 0.35) * 0.08); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors: true})));
-    /* algues, coraux, rochers et cheminées : une seule forme répétée par sorte, pour rester léger */
-    const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), seme = (geo2, n, ymin, ymax, mat, f) => { const m = new THREE.InstancedMesh(geo2, mat, n), cc = new THREE.Color(); let k = 0; for (let t = 0; t < n * 12 && k < n; t++) { const a = r() * TAU, d = 20 + Math.sqrt(r()) * (LOIN - 25), x = cos(a) * d, z = sin(a) * d, y = fond(x, z); if (y < ymin || y > ymax) continue; const o = f(k); e.set(o.rx || 0, r() * 6.28, o.rz || 0); q.setFromEuler(e); M4.compose(V3(x, y + (o.y || 0), z), q, V3(o.s, o.h || o.s, o.s)); m.setMatrixAt(k, M4); m.setColorAt(k, cc.setHex(o.c)); k++; } m.count = k; m.frustumCulled = false; g.add(m); };
-    const mat = o => new THREE.MeshLambertMaterial(o || {}), N = n => lite ? Math.ceil(n * 0.5) : n, vif = [0xff6b8a, 0xff8a3d, 0xffd24a, 0xb48cff, 0x5ff0ff, 0xff9ac0];
-    seme(new THREE.ConeGeometry(0.35, 5, 5).translate(0, 2.5, 0), N(900), -36, -5, mat(), k => ({s: 0.7 + r() * 0.7, h: 0.5 + r() * 1.5, rz: (r() - 0.5) * 0.3, c: [0x2f8a4a, 0x3aa85a, 0x1f6f4a, 0x7a9a2a][k % 4]}));
-    seme(new THREE.IcosahedronGeometry(1, 1), N(420), -34, -4, mat(), k => ({s: 0.5 + r() * 1.1, y: 0.3, c: vif[k % 6]}));
-    seme(new THREE.TorusKnotGeometry(0.7, 0.2, 40, 5, 2, 3), N(200), -34, -4, mat(), k => ({s: 0.7 + r() * 0.9, y: 0.6, c: vif[(k + 2) % 6]}));
-    seme(new THREE.DodecahedronGeometry(1, 0), N(520), -90, -3, mat(), k => ({s: 0.8 + r() * 3.6, y: 0.2, c: [0x59627a, 0x6c6a72, 0x46506a][k % 3]}));
-    seme(new THREE.CylinderGeometry(0.5, 1.3, 6, 7).translate(0, 3, 0), N(70), -90, -48, mat(), () => ({s: 0.8 + r(), h: 0.7 + r() * 0.9, c: 0x3a3444}));
-    seme(new THREE.SphereGeometry(0.3, 8, 6), N(320), -90, -40, new THREE.MeshBasicMaterial(), k => ({s: 0.6 + r() * 1.2, y: 0.2, c: [0x5ff0ff, 0x8aff9a, 0xff8af0, 0xffe27a][k % 4]}));
+    const g = new THREE.Group(), lite = IS_TOUCH || !HQ(), seg = lite ? 52 : 92, geo = new THREE.PlaneGeometry(PAT, PAT, seg, seg).rotateX(-Math.PI / 2), n = geo.attributes.position.count, r = rng(253); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors: true})); m.frustumCulled = false; g.add(m);
+    sol = {g, m, lite, pas: PAT / seg, x: 1e9, z: 1e9, cx: 1e9, cz: 1e9, im: semis.map(([f, d, , , vif]) => { const q = new THREE.InstancedMesh(f(), vif ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial(), Math.ceil(d * 25 * (lite ? 0.5 : 1)) + 8); q.frustumCulled = false; g.add(q); return q; })}; suitFond();
     /* bancs de poissons */
-    UW.schools = []; UW.cre = []; UW.weeds = []; UW.rays = null; SM.bancs = []; for (let k = 0; k < N(26); k++) { const b = new THREE.Group(), n = 6 + Math.floor(r() * 7), a = r() * TAU, d = 30 + r() * 400, F = []; for (let i = 0; i < n; i++) { const f = makeFish(FISH_COLS[k % FISH_COLS.length], 0.9 + r() * 0.7); f.position.set((r() - 0.5) * 6, (r() - 0.5) * 3, (r() - 0.5) * 6); b.add(f); F.push(f); } g.add(b); SM.bancs.push({b, F, x: cos(a) * d, z: sin(a) * d, ph: r() * 6, r: 8 + r() * 14, y: r()}); }
+    const N = q => lite ? Math.ceil(q * 0.5) : q; UW.schools = []; UW.cre = []; UW.weeds = []; UW.rays = null; SM.bancs = []; for (let k = 0; k < N(40); k++) { const b = new THREE.Group(), n2 = 6 + Math.floor(r() * 7), a = r() * TAU, d = 30 + Math.sqrt(r()) * 1100, F = []; for (let i = 0; i < n2; i++) { const f = makeFish(FISH_COLS[k % FISH_COLS.length], 0.9 + r() * 0.7); f.position.set((r() - 0.5) * 6, (r() - 0.5) * 3, (r() - 0.5) * 6); b.add(f); F.push(f); } g.add(b); SM.bancs.push({b, F, x: cos(a) * d, z: sin(a) * d, ph: r() * 6, r: 8 + r() * 14, y: r()}); }
     g.userData.noRelief = true; g.userData.exploWreck = true; g.userData.v118 = worldId; worldGroup.add(g); UW.bed = g; betes(g); epaves(g);
+  }
+  function suitFond() {
+    if (!sol || sol.g.parent !== worldGroup && sol.x < 1e8) return; const px = player.pos.x, pz = player.pos.z; if (hyp(px - sol.x, pz - sol.z) > 36) {
+      const X = Math.round(px / sol.pas) * sol.pas, Z = Math.round(pz / sol.pas) * sol.pas, geo = sol.m.geometry, p = geo.attributes.position, co = geo.attributes.color, c = new THREE.Color(), A = new THREE.Color(0xe8d49a), Bb = new THREE.Color(0x4a5a78); sol.x = X; sol.z = Z; sol.m.position.set(X, 0, Z);
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i) + X, z = p.getZ(i) + Z, y = fond(x, z); p.setY(i, y); c.copy(A).lerp(Bb, Math.max(0, Math.min(1, (-y - 4) / 40))).multiplyScalar(0.9 + sin(x * 0.4) * sin(z * 0.35) * 0.08); co.setXYZ(i, c.r, c.g, c.b); } p.needsUpdate = co.needsUpdate = true; geo.computeVertexNormals(); }
+    const cx = Math.floor(px / CEL), cz = Math.floor(pz / CEL); if (cx === sol.cx && cz === sol.cz) return; sol.cx = cx; sol.cz = cz; /* algues, coraux, rochers et cheminées : une seule forme répétée par sorte, toujours aux mêmes endroits */
+    const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cc = new THREE.Color(), n = sol.im.map(() => 0); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const r = rng(((cx + i + 500) * 1009 + (cz + j + 500) * 31 + 7) >>> 0); semis.forEach(([, d, ymin, ymax, , f], s) => { const nb = Math.floor(d * (sol.lite ? 0.5 : 1) + r()); for (let k = 0; k < nb; k++) { const x = (cx + i + r()) * CEL, z = (cz + j + r()) * CEL, y = fond(x, z), o = f(r, k), ry = r() * 6.28; if (y < ymin || y > ymax || n[s] >= sol.im[s].instanceMatrix.count) continue; e.set(0, ry, o.rz || 0); q.setFromEuler(e); M4.compose(V3(x, y + (o.y || 0), z), q, V3(o.s, o.h || o.s, o.s)); sol.im[s].setMatrixAt(n[s], M4); sol.im[s].setColorAt(n[s], cc.setHex(o.c)); n[s]++; } }); }
+    sol.im.forEach((m, s) => { m.count = n[s]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
   }
 
   /* ================= les bêtes lumineuses ================= */
@@ -64879,14 +64828,14 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   }
   function betes(g) {
     const r = rng(731); SM.bet = BET.map((b, i) => {
-      let x = 0, z = 0, y = 0; for (let t = 0; t < 400; t++) { const a = r() * TAU, prof = b.y > -90 && b.y < -40, d = prof ? 278 + r() * 28 : 70 + r() * 350; x = cos(a) * d; z = sin(a) * d; y = fond(x, z); const but = b.y < -90 ? y + 0.2 : b.y; if (ILES.some(o => hyp(x - o.X, z - o.Z) < o.Rr + 34)) continue; if ((SM.bp || []).some(q => hyp(q[0] - x, q[1] - z) < 60)) continue; if (b.y < -90 || y < but - 5) break; }
+      let x = 0, z = 0, y = 0; for (let t = 0; t < 400; t++) { const a = r() * TAU, prof = b.y > -90 && b.y < -40, d = prof ? 201 + r() * 28 : 70 + r() * 560; x = cos(a) * d; z = sin(a) * d; y = fond(x, z); const but = b.y < -90 ? y + 0.2 : b.y; if (ILES.some(o => hyp(x - o.X, z - o.Z) < o.Rr + 34)) continue; if ((SM.bp || []).some(q => hyp(q[0] - x, q[1] - z) < 60)) continue; if (b.y < -90 || y < but - 5) break; }
       SM.bp = i ? SM.bp : []; SM.bp.push([x, z]); const o = bete3D(b); g.add(o); return {b, g: o, x, z, y: b.y < -90 ? null : b.y, ph: r() * 6, vu: 0};
     }); SM.bp = [];
   }
   /* chaque jour, cinq épaves avec un coffre */
   const EP = 5; function epaves(g) {
     const r = rng(strHash('epaves253:' + K.ymd()) % 2147483000 + 7), d = D(); if (d.ej !== K.ymd()) { d.ej = K.ymd(); d.el = []; } SM.ep = [];
-    for (let i = 0; i < EP; i++) { let x, z, t = 0; do { const a = (i + r()) / EP * TAU, q = 90 + r() * 330; x = cos(a) * q; z = sin(a) * q; } while (++t < 60 && (ILES.some(o => hyp(x - o.X, z - o.Z) < o.Rr + 30) || fond(x, z) < -42));
+    for (let i = 0; i < EP; i++) { let x, z, t = 0; do { const a = (i + r()) / EP * TAU, q = 90 + r() * 620; x = cos(a) * q; z = sin(a) * q; } while (++t < 60 && (ILES.some(o => hyp(x - o.X, z - o.Z) < o.Rr + 30) || fond(x, z) < -42));
       const e = new THREE.Group(), bois = 0x6b4a2e; const c = put(e, B(4.4, 2, 11, bois), 0, 0.7, 0); put(e, B(3.6, 1, 9.8, 0x3a2818), 0, 1.4, 0); const m = put(e, CYL(0.22, 0.3, 8, 0x5a3a22, 7), 0, 4, 1); m.rotation.z = 0.7; put(e, B(3.8, 1.6, 2.6, 0x7a5636), 0, 2.4, -4); for (let k = 0; k < 4; k++) put(e, brille(new THREE.CircleGeometry(0.35, 8), 0x0a0d18), 2.21, 0.8, -3 + k * 2).rotation.y = Math.PI / 2; void c;
       const co = new THREE.Group(); put(co, B(1.5, 0.9, 1, 0x9b6a3e), 0, 0.45, 0); const cv = put(co, B(1.55, 0.35, 1.05, 0xffc933), 0, 1.05, 0); const l = put(co, glowSprite(0xffd84a, 4), 0, 1.4, 0); co.position.set(4.2, 0, 2); e.add(co); e.position.set(x, fond(x, z), z); e.rotation.set(0.05, r() * 6, 0.16); g.add(e); const pris = (d.el || []).includes(i); l.visible = !pris; if (pris) cv.rotation.x = -0.9; SM.ep.push({x, z, y: e.position.y, i, l, cv}); }
   }
@@ -64925,27 +64874,16 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
 
   /* ================= construire la Grande Mer ================= */
   K.world(MER, __t('La Grande Mer'), __t('Elle relie toutes les îles. Approche-toi d’une île pour y aller.'), 6, {sansHerbe: true, ground: 0x8a93a8, sand: 0xe8d49a, sea: 0x2a8fd0, sky: 0xa8dcff}, () => {
-    const w = W; w.mapMarks = []; w.mapIsles = []; w.mapR = LOIN; w.mer.loin = LOIN; colliders.length = 0;
-    ILES = window.ILES_ARCHIPEL().map(o => ({id: o.id, X: o.x * KM, Z: o.z * KM, Rr: o.r * KM * 0.82}));
+    const w = W; w.mapMarks = []; w.mapR = LOIN; w.mer.loin = LOIN; colliders.length = 0;
+    ILES = window.MER2.iles(); ranger2();
     /* le phare du large, au milieu */
     const ph = new THREE.Group(); worldGroup.add(ph); for (let i = 0; i < 6; i++) put(ph, CYL(1.7 - i * 0.12, 1.8 - i * 0.12, 1.5, i % 2 ? 0xd9343f : 0xffffff, 18), 0, 0.75 + i * 1.5, 0); put(ph, CYL(1.5, 1.5, 0.2, 0x2a2f45, 18), 0, 9.1, 0); put(ph, CYL(0.8, 0.8, 1.2, 0xffe9a0, 14, {basic: true}), 0, 9.8, 0); put(ph, mesh(new THREE.ConeGeometry(1.2, 1, 16), 0xd9343f), 0, 10.9, 0); const feu = put(ph, glowSprite(0xffe27a, 9), 0, 9.8, 0); colliders.push({x: 0, z: 0, r: 2}); animated.push(t => feu.scale.setScalar(8 + sin(t * 2) * 2)); K.exit(0, 4.2, 0x5ff0ff);
     interactables.push({pos: V3(4, 0, 1), r: 3.4, label: __t('Monter dans ton sous-marin'), action: () => { if (!SM.on) monter(17, 4); }});
-    /* les îles : à la même place que vues de la montgolfière, mais aussi grandes que de vraies îles à côté du sous-marin */
-    ILES.forEach((o, i) => {
-      const q = WORLDS[o.id], T = THEMES[q.theme] || THEMES.prairie, r = o.Rr, g = new THREE.Group(), R2 = rng(i * 97 + 11), so = T.ground || 0x7ccf5a, sa = T.sand || 0xf2dc94, h = 1.6; g.position.set(o.X, 0, o.Z); worldGroup.add(g); g.userData.noRelief = true;
-      put(g, CYL(r + 4, r + 13, 4.2, sa, 40), 0, -1.75, 0); const sol = put(g, CYL(r, r + 2.5, 2.2, so, 40), 0, 0.5, 0); sol.receiveShadow = true; const col = put(g, mesh(new THREE.SphereGeometry(r * 0.62, 22, 10, 0, TAU, 0, Math.PI / 2), new THREE.Color(so).offsetHSL(0, 0, -0.05).getHex()), r * 0.1, h - 0.3, -r * 0.12); col.scale.y = 0.42;
-      const f = new THREE.Color(so).offsetHSL(0.02, 0.05, -0.14).getHex(), n = 22, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.45, 2.6, 6).translate(0, 1.3, 0), M(0x7a5232), n), fe = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 4.4, 7).translate(0, 4.4, 0), M(f), n), m4 = new THREE.Matrix4(); for (let k = 0; k < n; k++) { const a = R2() * TAU, d = r * (0.72 + R2() * 0.22), s = 0.8 + R2() * 0.6; m4.makeScale(s, s, s).setPosition(cos(a) * d, h, sin(a) * d); tr.setMatrixAt(k, m4); fe.setMatrixAt(k, m4); } g.add(tr, fe); tr.castShadow = fe.castShadow = true;
-      for (let k = 0; k < 5; k++) { const a = 0.6 + k * 0.42, d = r * 0.68, m = new THREE.Group(); put(m, B(2.6, 2.2, 2.6, 0xfff2d8), 0, 1.1, 0); const t = put(m, mesh(new THREE.ConeGeometry(2.3, 1.7, 4), [0xd9475b, 0x3f8fd9, 0xffa63d][k % 3]), 0, 3, 0); t.rotation.y = Math.PI / 4; m.position.set(cos(a) * d, h, sin(a) * d); m.rotation.y = -a; g.add(m); }
-      const po = put(g, B(2.6, 0.3, 14, 0xa0773f), 0, 0.1, r + 8); void po; colliders.push({x: o.X, z: o.Z, r: r + 5});
-      const ecume = brille(new THREE.RingGeometry(r + 5.4, r + 7.4, 64).rotateX(-Math.PI / 2), 0xffffff, 0.45); put(g, ecume, 0, -0.55, 0); animated.push(t => { ecume.material.opacity = 0.32 + sin(t * 1.5 + i) * 0.16; });
-      addLabel(put(g, new THREE.Group(), 0, 0, 0), r * 0.27 + 7, '🏝️ ' + esc(q.name) + (ok(o.id) ? '' : '<br><span style="font-size:11px">' + __t('🔒 niveau ') + (q.req || 1) + '</span>'), 'portal');
-      W.mapIsles.push({id: o.id, x: o.X, z: o.Z, r: r + 1, ground: so, sand: sa, name: q.name, lock: () => !ok(o.id)});
-    });
     const va = worldGroup.children.find(c => c.userData.isWaves), me = worldGroup.children.find(c => c.userData.isSea); if (va) { va.geometry.dispose(); const n = HQ() && !IS_TOUCH ? 110 : 60; va.geometry = new THREE.PlaneGeometry(330, 330, n, n).rotateX(-Math.PI / 2); va.frustumCulled = false; } SM.va = va; SM.me = me; SM.pas = 330 / (HQ() && !IS_TOUCH ? 110 : 60);
     SM.feu = new THREE.SpotLight(0xfff0c0, 0, 46, 0.62, 0.55, 1.2); SM.feu.castShadow = false; SM.halo = new THREE.PointLight(0xffe9c0, 0, 17, 1.4); worldGroup.add(SM.feu, SM.feu.target, SM.halo); SM.bet = null; SM.ep = null; SM.bancs = []; SM.L = null; SM.arr = null; SM.vise = null; barques(); marques();
   });
   WORLDS[MER].mer = {loin: LOIN, fond, faire: faireFond}; WORLDS[MER].mapR = LOIN; const ok = id => { const w = WORLDS[id]; return !!w && (lv() >= (w.req || 1) || (S.unlockedCosmos && id === 'hub_cosmos')); };
-  const marques = () => { if (!W || !W.mer) return; const [x, z] = centre(); W.mapMarks = [{x, z, t: '⛵'}].concat((SM.bet || []).filter(o => D().b[o.b.k]).map(o => ({x: o.x, z: o.z, t: o.b.e}))); };
+  const marques = () => { if (!W || !W.mer) return; const [x, z] = centre(); W.mapMarks = [{x, z, t: '⛵'}].concat((SM.bet || []).filter(o => D().b[o.b.k]).map(o => ({x: o.x, z: o.z, t: o.b.e}))).concat(window.MER2 && window.MER2.marques ? window.MER2.marques() : []); };
 
   /* ================= à chaque image ================= */
   const FD = [0x1d6a96, 0x0b2f55, 0x01060f].map(c => new THREE.Color(c)), tmpC = new THREE.Color();
@@ -64960,12 +64898,13 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
     if (!S || !W) return; if (SM.on) {
       if (!merIci()) { descendre(); return; } SM.t += dt; player.air = AIR_MAX; if (player.soar) player.soar = false; if (player.kbv) player.kbv = null; playerGroup.visible = false;
       const b = bedY(player.pos.x, player.pos.z) + 1.6; if (player.diveY != null && player.diveY < b) player.diveY = Math.min(SWIM_Y, b);
-      if (auLarge()) { for (const o of ILES) { const d = hyp(player.pos.x - o.X, player.pos.z - o.Z); if (d < o.Rr + 15) { if (!ok(o.id)) { if (time - (SM.av || -9) > 4) { SM.av = time; toast(__tt`🔒 ${WORLDS[o.id].name} : niveau ${WORLDS[o.id].req} requis`, '#ff9a8b'); } const k = (o.Rr + 15) / Math.max(0.1, d); player.pos.x = o.X + (player.pos.x - o.X) * k; player.pos.z = o.Z + (player.pos.z - o.Z) * k; } else if (SM.t > 1) auxCotes(o, Math.atan2(player.pos.z - o.Z, player.pos.x - o.X)); break; } } }
-      else { const d = hyp(player.pos.x, player.pos.z); if (d > edgeAt(player.pos.x, player.pos.z) + SWIM_FAR - 1.5 && SM.t > 0.8 && !W.jeu) { SM.bord += dt; if (SM.bord > 0.35) { SM.bord = 0; auPort(worldId, Math.atan2(player.pos.z, player.pos.x)); return; } } else SM.bord = 0; if (!inSea(player.pos.x, player.pos.z)) { descendre(); return; } }
+      if (!auLarge() && !window.MER2.relie()) { const d = hyp(player.pos.x, player.pos.z); if (d > edgeAt(player.pos.x, player.pos.z) + SWIM_FAR - 1.5 && SM.t > 0.8 && !W.jeu && !window.MER2.ile(worldId)) { SM.bord += dt; if (SM.bord > 0.35) { SM.bord = 0; auPort(worldId, Math.atan2(player.pos.z, player.pos.x)); return; } } else SM.bord = 0; }
+      if (!auLarge() && !inSea(player.pos.x, player.pos.z)) { descendre(); return; }
       it(true, player.pos, __t('Sortir du sous-marin'), sortir);
     } else { const p = SM.park; if (p) { const near = hyp(player.pos.x - p.x, player.pos.z - p.z) < 5 && Math.abs((player.jy || 0) - p.y) < 5; p.g.position.y = p.y + 0.15 + sin(time * 1.4) * 0.08; it(near, V3(p.x, 0, p.z), __t('Remonter dans le sous-marin'), () => monter(p.x, p.z, p.y), 5); } else it(false); }
     if (!auLarge()) return; bougeBarques(); if (SM.va) { const s = SM.pas; SM.va.position.x = Math.round(player.pos.x / s) * s; SM.va.position.z = Math.round(player.pos.z / s) * s; SM.me.position.x = player.pos.x; SM.me.position.z = player.pos.z; }
     if (SM.oT != null && SM.onde) { SM.oT += dt; const s = 2 + SM.oT * 34; SM.onde.scale.set(s, 1, s); SM.onde.material.opacity = Math.max(0, 0.7 - SM.oT * 0.5); if (SM.oT > 1.5) { SM.oT = null; if (SM.onde.parent) SM.onde.parent.remove(SM.onde); } }
+    if (UW.on) suitFond();
     if (UW.on && SM.bet) {
       const px = player.pos.x, pz = player.pos.z, py = player.jy || 0; SM.bancs.forEach(b => { if (hyp(b.x - px, b.z - pz) > 90) { b.b.visible = false; return; } b.b.visible = true; const a = time * 0.12 + b.ph, x = b.x + cos(a) * b.r, z = b.z + sin(a) * b.r; b.b.position.set(x, Math.min(-4, fond(x, z) + 4 + b.y * 14), z); b.b.rotation.y = -a; b.F.forEach((f, i) => { f.userData.tail.rotation.y = sin(time * 12 + i) * 0.5; }); });
       let pres = null; SM.bet.forEach(o => { if (hyp(o.x - px, o.z - pz) > 110) { o.g.visible = false; return; } o.g.visible = true; const a = time * 0.16 + o.ph, R3 = o.y == null ? 3 : 9, x = o.x + cos(a) * R3, z = o.z + sin(a) * R3, y = o.y == null ? fond(x, z) + 0.1 : o.y + sin(time * 0.6 + o.ph) * 1.2; o.g.position.set(x, y, z); o.g.rotation.y = -a; o.g.userData.b.forEach(f => f(time + o.ph)); const d = hyp(x - px, z - pz, y - py); if (SM.on && d < 13 && !D().b[o.b.k]) { pres = o; o.vu += dt; if (o.vu > 1.2) trouve(o); } else if (d > 16) o.vu = 0; });
@@ -64976,26 +64915,26 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   const fleche = (x, z) => ['⬇️', '↘️', '➡️', '↗️', '⬆️', '↖️', '⬅️', '↙️'][(Math.round(Math.atan2(x - player.pos.x, z - player.pos.z) / (TAU / 8)) + 8) % 8];
   function infos() {
     if (!auLarge()) return; const pr = Math.max(0, Math.round(-(player.jy || 0) - 1.5)), [mx, mz] = centre(), dm = Math.round(hyp(mx - player.pos.x, mz - player.pos.z)), but = SM.but && ILES.find(o => o.id === SM.but);
-    let t = SM.on ? __tt`🌊 ${pr} m de fond` : SM.surB ? __t('⛵ Saute d’une barque à l’autre quand elles se croisent') : __t('🌊 La Grande Mer'); if (but) t += `<br>${fleche(but.X, but.Z)} ${esc(WORLDS[but.id].name)} · ${Math.max(0, Math.round(hyp(but.X - player.pos.x, but.Z - player.pos.z) - but.Rr))} m`; else if (SM.vise && time - SM.viseT < 25 && !D().b[SM.vise.b.k]) t += `<br>📡 ${fleche(SM.vise.x, SM.vise.z)} ${__tt`Bête inconnue à ${Math.round(hyp(SM.vise.x - player.pos.x, SM.vise.z - player.pos.z))} m, vers ${Math.round(-(SM.vise.y == null ? fond(SM.vise.x, SM.vise.z) : SM.vise.y))} m de fond`}`; else if (!SM.surB) t += `<br>⛵ ${fleche(mx, mz)} ${__tt`Marché flottant à ${dm} m`}`; if (IS_TOUCH) { K.hud('mer253', panelOpen || mapOpen ? null : t, '#5ff0ff'); return; } const el = document.getElementById('wSub'); if (el && SM.txt !== t + el.isConnected) { SM.txt = t + el.isConnected; el.innerHTML = t; }
+    let t = SM.on ? __tt`🌊 ${pr} m de fond` : SM.surB ? __t('⛵ Saute d’une barque à l’autre quand elles se croisent') : __t('🌊 La Grande Mer'); if (but) t += `<br>${fleche(but.X, but.Z)} ${esc(WORLDS[but.id].name)} · ${Math.max(0, Math.round(hyp(but.X - player.pos.x, but.Z - player.pos.z) - but.Rr))} m`; else if (SM.vise && time - SM.viseT < 25 && !D().b[SM.vise.b.k]) t += `<br>📡 ${fleche(SM.vise.x, SM.vise.z)} ${__tt`Bête inconnue à ${Math.round(hyp(SM.vise.x - player.pos.x, SM.vise.z - player.pos.z))} m, vers ${Math.round(-(SM.vise.y == null ? fond(SM.vise.x, SM.vise.z) : SM.vise.y))} m de fond`}`; else if (!SM.surB) t += `<br>⛵ ${fleche(mx, mz)} ${__tt`Marché flottant à ${dm} m`}`; if (window.MER2.hud) t = window.MER2.hud(t, fleche) || t; if (IS_TOUCH) { K.hud('mer253', panelOpen || mapOpen ? null : t, '#5ff0ff'); return; } const el = document.getElementById('wSub'); if (el && SM.txt !== t + el.isConnected) { SM.txt = t + el.isConnected; el.innerHTML = t; }
   }
   const up0 = update; update = function (dt) { const r = up0(dt); if (SM.on && SM.g && !voyage) { const g = SM.g, u = g.userData, b = !!(player.pos.x - (SM.lx || 0) || player.pos.z - (SM.lz || 0)), y = (player.jy || 0) + 0.15 + (UW.on ? 0 : sin(time * 1.6) * 0.07), da = Math.atan2(sin(player.rot - g.rotation.y), cos(player.rot - g.rotation.y)), vy = (y - g.position.y) / Math.max(0.01, dt); SM.lx = player.pos.x; SM.lz = player.pos.z; g.position.set(player.pos.x, y, player.pos.z); g.rotation.y += da * Math.min(1, dt * 6); g.rotation.z += (-da * 0.3 - g.rotation.z) * Math.min(1, dt * 4); g.rotation.x += (Math.max(-0.35, Math.min(0.35, -vy * 0.05)) - g.rotation.x) * Math.min(1, dt * 4); SM.v += ((b ? 1 : 0.12) - SM.v) * Math.min(1, dt * 3); u.h.rotation.z += dt * 16 * SM.v; u.co.visible = SM.ph && UW.on; u.l.forEach(l => l.material.color.setHex(SM.ph ? 0xfffbe0 : 0x8a8f9c)); sit(u.pil); if (UW.on && b && Math.random() < dt * 9) wxKick(g.position.x - sin(g.rotation.y) * 3, y + 1, g.position.z - cos(g.rotation.y) * 3, 0xdff6ff, 1, 1.2, 0.4, -2.5); } if (auLarge() && SM.feu && !voyage) lumiere(); return r; };
   const sit = h => { if (h.legL) { h.legL.rotation.x = h.legR.rotation.x = -1.4; h.armL.rotation.x = h.armR.rotation.x = -0.9; } };
-  NX.cam(() => { if (!SM.on || fpv || tpv || !auLarge()) return null; const y = player.jy || 0, n = innerWidth < innerHeight ? 1.25 : 1, u = UW.on ? 1 : 0; return [player.pos.x, y + (u ? 11 : 15) * n, player.pos.z + (u ? 15 : 19) * n, player.pos.x, y + 0.5, player.pos.z - 4]; });
+  NX.cam(() => { if (!SM.on || window.MER2.vue || fpv || tpv || !auLarge()) return null; const y = player.jy || 0, n = innerWidth < innerHeight ? 1.25 : 1, u = UW.on ? 1 : 0; return [player.pos.x, y + (u ? 11 : 15) * n, player.pos.z + (u ? 15 : 19) * n, player.pos.x, y + 0.5, player.pos.z - 4]; });
 
   /* ================= boutons et fenêtres ================= */
   { const st = document.createElement('style'); st.textContent = 'body.sm253 :is(#hotbar,#quests,#wname){display:none!important}body.sm253t #mbtns>:not(#bUp):not(#bDown):not(#bAtk){display:none!important}body.sm253t #sm253{bottom:auto!important;top:calc(196px + env(safe-area-inset-top))}body.sm253t #mer253{top:calc(250px + env(safe-area-inset-top))!important;width:min(250px,calc(100vw - 150px))!important}body.sm253m #wSub{font-size:13px;color:#1d2340;font-weight:700}'; document.head.appendChild(st); }
   const T0 = t => IS_TOUCH ? '' : ' ' + t;
-  function barre() { document.body.classList.toggle('sm253', SM.on); document.body.classList.toggle('sm253t', SM.on && IS_TOUCH); document.body.classList.toggle('sm253m', auLarge()); if (!auLarge()) K.hud('mer253', null); if (!SM.on) { NX.bar('sm253', null); return; } NX.bar('sm253', `<button class="btn" data-b="ph" title="${__t('Phares')}">💡${T0(__t('Phares'))}</button>${auLarge() ? `<button class="btn" data-b="so" title="${__t('Sonar')}">📡${T0(__t('Sonar'))}</button>` : ''}<button class="btn" data-b="ca" title="${__t('Où aller ?')}">🗺️${T0(__t('Où aller ?'))}</button><button class="btn red" data-b="so2" title="${__t('Sortir')}">🚪${T0(__t('Sortir'))}</button>`, b => { if (b === 'ph') { SM.ph = !SM.ph; SM.auto = SM.ph ? 1 : 0; sfx('item', 0.1); } else if (b === 'so') sonar(); else if (b === 'ca') openPanel('sm253'); else sortir(); }); }
+  function barre() { document.body.classList.toggle('sm253', SM.on); document.body.classList.toggle('sm253t', SM.on && IS_TOUCH); document.body.classList.toggle('sm253m', auLarge()); if (!auLarge()) K.hud('mer253', null); if (!SM.on) { NX.bar('sm253', null); return; } NX.bar('sm253', `<button class="btn" data-b="ph" title="${__t('Phares')}">💡${T0(__t('Phares'))}</button>${window.MER2.bouton ? window.MER2.bouton() : ''}${auLarge() ? `<button class="btn" data-b="so" title="${__t('Sonar')}">📡${T0(__t('Sonar'))}</button>` : ''}<button class="btn" data-b="ca" title="${__t('Où aller ?')}">🗺️${T0(__t('Où aller ?'))}</button><button class="btn red" data-b="so2" title="${__t('Sortir')}">🚪${T0(__t('Sortir'))}</button>`, b => { if (b === 'vue285') window.MER2.regarde(!window.MER2.vue); else if (b === 'ph') { SM.ph = !SM.ph; SM.auto = SM.ph ? 1 : 0; sfx('item', 0.1); } else if (b === 'so') sonar(); else if (b === 'ca') openPanel('sm253'); else sortir(); }); }
   function sortir() { if (!SM.on) return; const b = auLarge() && SM.ba && SM.ba.findIndex(q => hyp(q.x - player.pos.x, q.z - player.pos.z) < 10); if (auLarge() && b >= 0 && (player.jy || 0) > -3) { surBarque(b); return; } descendre(true); if (UW.on) toast(__t('🫧 Tu es dans l’eau : tu as 20 secondes d’air. Ton sous-marin t’attend ici.'), '#9fdcff'); }
   const images = {}; const portrait = b => { if (images[b.k]) return images[b.k]; try { if (!BESTI.r) bestiShot('slime'); const sc = new THREE.Scene(), g = bete3D(b), ca = new THREE.PerspectiveCamera(32, 1, 0.1, 60), r = BESTI.r, m = new THREE.Vector2(); sc.background = new THREE.Color(0x06142a); sc.add(new THREE.HemisphereLight(0xcfe8ff, 0x203050, 1.3)); g.userData.b.forEach(f => f(1.3)); g.rotation.y = 0.75; sc.add(g); const bx = new THREE.Box3(); g.traverse(o => { if (o.isMesh) bx.expandByObject(o); }); const c = bx.getCenter(V3(0, 0, 0)), t = bx.getSize(V3(0, 0, 0)).length(); ca.position.set(c.x, c.y + t * 0.35, c.z + t * 1.75); ca.lookAt(c); r.getSize(m); r.setSize(180, 180); r.render(sc, ca); images[b.k] = r.domElement.toDataURL('image/jpeg', 0.85); r.setSize(m.x, m.y); } catch (e) { images[b.k] = ''; } return images[b.k]; };
   PANELS.sm253 = {title: () => __t('🤿 Sous-marin'), html: () => {
-    const d = D(), n = Object.keys(d.b).length; let h = item(SM.on ? __t('Tu es dans ton sous-marin') : __t('Ton sous-marin'), __t('Pars de n’importe quelle île qui a la mer, va tout droit vers le large, et tu entres dans la Grande Mer. Toutes les îles y sont à la même place que vues de la montgolfière. Plus tu descends, plus il fait noir.')) + row((SM.on ? btn('sm253off', __t('Sortir'), '', 'red') : btn('sm253go', __t('Monter dans le sous-marin'), '', 'green')) + (auLarge() ? '' : btn('sm253mer', __t('Aller dans la Grande Mer'))) + btn('sm253mar', __t('⛵ Le marché flottant')));
-    h += `<h3>${__t('Cap sur une île')}</h3>` + row(window.ILES_ARCHIPEL().map(o => btn('sm253cap', (SM.but === o.id ? '🧭 ' : ok(o.id) ? '' : '🔒 ') + esc(WORLDS[o.id].name), ` data-k="${o.id}"${ok(o.id) ? '' : ' disabled'}`, SM.but === o.id ? 'gold' : '')).join(''));
+    const d = D(), n = Object.keys(d.b).length; let h = item(SM.on ? __t('Tu es dans ton sous-marin') : __t('Ton sous-marin'), __t('Pars de n’importe quelle île qui a la mer et va tout droit vers le large : toutes les îles sont là, à leur vraie place. Plus tu descends, plus il fait noir.')) + row((SM.on ? btn('sm253off', __t('Sortir'), '', 'red') : btn('sm253go', __t('Monter dans le sous-marin'), '', 'green')) + (auLarge() ? '' : btn('sm253mer', __t('Aller dans la Grande Mer'))) + btn('sm253mar', __t('⛵ Le marché flottant')));
+    h += `<h3>${__t('Cap sur une île')}</h3>` + row(window.MER2.mains().map(o => btn('sm253cap', (SM.but === o.id ? '🧭 ' : ok(o.id) ? '' : '🔒 ') + esc(WORLDS[o.id].name), ` data-k="${o.id}"${ok(o.id) ? '' : ' disabled'}`, SM.but === o.id ? 'gold' : '')).join(''));
     h += `<h3>${__tt`Bêtes lumineuses : ${n} / ${BET.length}`}</h3><small>${__t('Approche-toi et éclaire-les un instant. Le sonar (ou l’attaque) montre la plus proche.')}</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:6px">${BET.map(b => { const v = d.b[b.k]; return `<div class="item" style="text-align:center;padding:6px;margin:0"><img src="${portrait(b)}" alt="" style="width:100%;border-radius:8px;${v ? '' : 'filter:brightness(0) opacity(.55)'}"><b style="font-size:12px">${v ? nomB(b) : '???'}</b><small>${b.y < -90 ? __t('Posée au fond') : b.y < -40 ? __t('Grande fosse') : __tt`Vers ${-b.y} m`}</small></div>`; }).join('')}</div>`;
     h += `<h3>${__t('Peinture')}</h3>` + row(d.a.filter(i => PEINT[i]).map(i => btn('sm253p', nomP(i), ` data-k="${i}"`, d.c === i ? 'gold' : '')).join('')) + `<small>${__t('Azur le peintre vend d’autres couleurs au marché flottant.')}</small>`; return h + `<div class="item"><small>${__tt`Coffres d’épaves : ${(d.ej === K.ymd() && d.el || []).length} / ${EP} aujourd’hui`}</small></div>`;
   }};
   ACTS.sm253go = appeler; ACTS.sm253off = () => { closePanel(); sortir(); }; ACTS.sm253mer = () => { closePanel(); if (W && (W.jeu || W.arena || W.tower || W.race || (W.interior && W.interior !== 'chez_moi'))) { K.bad(__t('Retourne d’abord sur une île.')); return; } SM.auto = null; auPort(worldId); };
-  ACTS.sm253cap = b => { const k = b.dataset.k; SM.but = SM.but === k ? null : k; if (SM.but && !auLarge()) toast(__t('🧭 Cap choisi : va vers le large, la flèche te guidera.'), '#9fdcff'); if (SM.but && auLarge()) closePanel(); else renderPanel(); };
+  ACTS.sm253cap = b => { const k = b.dataset.k; window.MER2.vise(SM.but === k ? null : k); if (SM.but && !auLarge()) toast(__t('🧭 Cap choisi : va vers le large, la flèche te guidera.'), '#9fdcff'); if (SM.but && auLarge()) closePanel(); else renderPanel(); };
   ACTS.sm253p = b => { const i = +b.dataset.k, d = D(); if (!d.a.includes(i)) return; d.c = i; K.save(); if (SM.on) { const r = SM.g.rotation.y; worldGroup.remove(SM.g); SM.g = coque(i); SM.g.rotation.y = r; worldGroup.add(SM.g); } renderPanel(); };
   const auMarche = () => { const la = () => { const [x, z] = centre(); SM.but = null; monter(x + 16, z + 16); player.rot = Math.PI * 1.25; }; closePanel(); if (auLarge()) { if (SM.on) { const [x, z] = centre(); player.pos.set(x + 16, 0, z + 16); player.jy = player.diveY = SWIM_Y; } else la(); return; } if (voyage || (W && (W.jeu || W.arena || W.tower || W.race))) { K.bad(__t('Retourne d’abord sur une île.')); return; } K.data('retour', {}).w = W && !W.interior ? worldId : 'ile_depart'; travel(MER, 'center', __t('⛵ En route pour le marché flottant…'), la, 'boat'); }; ACTS.sm253mar = auMarche;
   PANELS.marche253 = {title: () => { const m = MAR[SM.mar || 0]; return `${m.e} ${__t(m.n)}`; }, html: () => {
@@ -65008,7 +64947,8 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   K.add({cmd: '/marcheflottant', alias: ['/barques'], run: auMarche, cat: 'aventure', title: __t('⛵ Marché flottant'), desc: __t('Sept marchands en barque voyagent sur la Grande Mer. Remonte à la surface à côté d’eux, puis saute d’une barque à l’autre.')});
   TUTO_EXTRA.push({t: __t('🤿 Sous-marin'), d: __t('Tape /sousmarin près de la mer. Va vers le large : la Grande Mer relie toutes les îles. Descends dans le noir avec tes phares pour trouver des bêtes lumineuses.')});
   ACH.push({id: 'mer253', name: __t('Explorateur des abysses'), what: __t('bêtes lumineuses trouvées'), t: [1, 7, 14], title: __t('Capitaine Nemo'), get: () => Object.keys((S && S.k2 && S.k2.sousmarin && S.k2.sousmarin.b) || {}).length}, {id: 'epave253', name: __t('Chasseur d’épaves'), what: __t('coffres d’épaves ouverts'), t: [1, 20, 100], title: __t('Pilleur d’épaves'), get: () => (S && S.k2 && S.k2.sousmarin && S.k2.sousmarin.ep) || 0});
-  K.tests.mer253 = () => ({SM, BET, bete3D, coque, fond, monter, descendre, sortir, appeler, auPort, auxCotes, get ILES() { return ILES; }, centre, barqueA, surBarque, MAR, jours, sonar, portrait, D, MER});
+  window.MER2_SM = {SM, monter, descendre, sortir, marques, centre};
+  K.tests.mer253 = () => ({SM, BET, bete3D, coque, fond, monter, descendre, sortir, appeler, auPort, infos, get ILES() { return ILES; }, centre, barqueA, surBarque, MAR, jours, sonar, portrait, D, MER});
 })();
 
 </script>
@@ -65470,7 +65410,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   function oie(chef) { const g = new THREE.Group(), co = chef ? 0xf6f2ea : 0x9a8468, ven = chef ? 0xffffff : 0xe8dcc8, noir = chef ? 0xf6f2ea : 0x23252f; const c = put(g, SPH(0.55, co, {}, 14, 10), 0, 0, 0); c.scale.set(0.85, 0.8, 1.7); const v = put(g, SPH(0.45, ven, {}, 12, 8), 0, -0.13, -0.1); v.scale.set(0.85, 0.75, 1.7); const cou = put(g, CYL(0.13, 0.2, 1.1, noir, 8), 0, 0.12, 1.25); cou.rotation.x = Math.PI / 2 - 0.12; const t = put(g, SPH(0.21, noir, {}, 10, 8), 0, 0.2, 1.85); t.scale.z = 1.25; if (!chef) put(g, SPH(0.14, 0xffffff, {}, 8, 6), 0, 0.1, 1.82).scale.set(1.45, 0.7, 0.8); const b = put(g, mesh(new THREE.ConeGeometry(0.1, 0.34, 7), chef ? 0xff9a3c : 0x2a2a30), 0, 0.17, 2.2); b.rotation.x = Math.PI / 2; [-1, 1].forEach(s => put(g, SPH(0.035, 0x10131c), s * 0.17, 0.26, 1.95)); const q = put(g, B(0.7, 0.06, 0.6, chef ? 0xe0e6f0 : 0x4a4038), 0, 0.05, -1.05); void q;
     const ai = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.35, 0.18, 0.1); g.add(a); const m = put(a, B(1.05, 0.08, 0.85, co), s * 0.52, 0, 0); void m; const f = new THREE.Group(); f.position.x = s * 1.03; a.add(f); const p = put(f, B(1.05, 0.05, 0.62, chef ? 0xd8dfe8 : 0x4a4038), s * 0.5, 0, -0.08); p.rotation.y = s * 0.18; return [a, f, s]; }); g.userData.ai = ai; g.userData.noRelief = true; g.userData.garde230 = true; return g; }
   const bat = (g, t, k) => g.userData.ai.forEach(([a, f, s]) => { a.rotation.z = s * sin(t) * 0.5 * k; f.rotation.z = s * (sin(t - 0.9) * 0.55 * k - 0.1); });
-  function route() { const l = K.tests.mer253().ILES.slice(), r = rng(saisonN() * 7 + 3), d = l.findIndex(o => o.id === 'ile_depart'), res = [l.splice(Math.max(0, d), 1)[0]]; while (res.length < 7 && l.length) { const c = res[res.length - 1], a = l.map(o => ({o, q: hyp(o.X - c.X, o.Z - c.Z)})).filter(e => e.q > 70).sort((x, y) => x.q - y.q).slice(0, 3); if (!a.length) break; const e = a[Math.floor(r() * a.length)]; res.push(e.o); l.splice(l.indexOf(e.o), 1); } return res; }
+  function route() { const l = K.tests.mer253().ILES.filter(o => !o.po && o.k !== 'espace'), r = rng(saisonN() * 7 + 3), d = l.findIndex(o => o.id === 'ile_depart'), res = [l.splice(Math.max(0, d), 1)[0]]; while (res.length < 7 && l.length) { const c = res[res.length - 1], a = l.map(o => ({o, q: hyp(o.X - c.X, o.Z - c.Z)})).filter(e => e.q > 70).sort((x, y) => x.q - y.q).slice(0, 3); if (!a.length) break; const e = a[Math.floor(r() * a.length)]; res.push(e.o); l.splice(l.indexOf(e.o), 1); } return res; }
   function partir() { closePanel(); if (voyage || player.dying) return; if (player.riding) setRiding(false); const la = () => {
     finOies(true); const R2 = route(), a = R2[0], b = R2[1], g = OI.root = new THREE.Group(); worldGroup.add(g); const h = Math.atan2(b.X - a.X, b.Z - a.Z); Object.assign(OI, {on: true, R: R2, i: 1, x: a.X, y: 34, z: a.Z, h, v: 17, vy: 0, t: 0, tr: [], or: [], r: 0, w: worldId}); OI.chef = oie(true); OI.chef.scale.setScalar(1.7); g.add(OI.chef); const p = makeHumanoid({skin: 0xf0c090, shirt: 0x3a8dff, pants: 0x2a3048, hair: 0x4a2f1b}); p.g.scale.setScalar(0.55); put(OI.chef, p.g, 0, -0.08, 0.05); NX.sit(p);
     OI.oi = Array.from({length: NOI}, (_, i) => { const m = oie(false), s = i % 2 ? 1 : -1, k = Math.floor(i / 2) + 1; g.add(m); return {m, sx: s * k * 1.95, sz: -k * 2.5, x: a.X, y: 34, z: a.Z, li: 1, ph: i * 1.3}; }); OI.oi.forEach(o => { o.x = OI.x + cos(h) * o.sx + sin(h) * o.sz; o.z = OI.z - sin(h) * o.sx + cos(h) * o.sz; });
@@ -65483,7 +65423,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   function arrivee() { const n = OI.oi.filter(o => !o.pe).length, d = dOi(), s = saisonN(), un = d.s !== s; OI.fin = 0.01; d.b = Math.max(d.b || 0, n); d.n++; if (un) { d.s = s; const g = Math.round((600 + 60 * (S.level || 1)) * (n / NOI) * 3); S.gold += g; refreshHud(true); if (n === NOI) K.jeton(3); toast(__tt`🪿 Voyage de la saison réussi : ${n} oies sur ${NOI} ! +${fmt(g)} $${n === NOI ? ' · +3 🎟️' : ''}`, '#ffd84a'); sfx('level', 0.3); } else gain('oies', 2, 0.6, __tt`🪿 Arrivée avec ${n} oies sur ${NOI} !`); K.save(); achCheck(); }
   function oiesTick(dt) {
     if (!OI.on) return; if (worldId !== OI.w || voyage) { OI.on = false; OI.root = null; playerGroup.visible = true; document.body.classList.remove('oies256'); NX.bar('oie256', null); K.hud('oie256h', null); return; } OI.t += dt; if (OI.fin) { OI.fin += dt; if (OI.fin > 5) { OI.fin = 0; finOies(); K.back(); return; } }
-    const j = NX.stick(), tx = clamp(j.x || 0, -1, 1), ty = clamp(j.y || 0, -1, 1); OI.r += (tx - OI.r) * Math.min(1, dt * 3.5); OI.h -= OI.r * dt * 1.05; OI.vy += (-ty * 8 - OI.vy) * Math.min(1, dt * 3); OI.y = clamp(OI.y + OI.vy * dt, 20, 50); OI.x += sin(OI.h) * OI.v * dt; OI.z += cos(OI.h) * OI.v * dt; const D0 = hyp(OI.x, OI.z); if (D0 > 470) { OI.x *= 470 / D0; OI.z *= 470 / D0; }
+    const j = NX.stick(), tx = clamp(j.x || 0, -1, 1), ty = clamp(j.y || 0, -1, 1); OI.r += (tx - OI.r) * Math.min(1, dt * 3.5); OI.h -= OI.r * dt * 1.05; OI.vy += (-ty * 8 - OI.vy) * Math.min(1, dt * 3); OI.y = clamp(OI.y + OI.vy * dt, 20, 50); OI.x += sin(OI.h) * OI.v * dt; OI.z += cos(OI.h) * OI.v * dt; const D0 = hyp(OI.x, OI.z); if (D0 > 1700) { OI.x *= 1700 / D0; OI.z *= 1700 / D0; }
     const c = OI.chef; c.position.set(OI.x, OI.y + sin(OI.t * 3) * 0.2, OI.z); c.rotation.order = 'YXZ'; c.rotation.set(-OI.vy * 0.035, OI.h, OI.r * 0.55); bat(c, OI.t * 7, 1);
     OI.oi.forEach((o, i) => { if (o.pe) { o.a = (o.a || 0) + dt; o.m.position.set(o.px + cos(o.a) * 5, o.y + sin(o.a * 2), o.pz + sin(o.a) * 5); o.m.rotation.y = -o.a; bat(o.m, OI.t * 12, 1.2); if (hyp(OI.x - o.px, OI.z - o.pz) < 13 && o.a > 1.2) { o.pe = 0; o.li = 0.7; o.x = o.m.position.x; o.z = o.m.position.z; bulle(o.m, 1.6, '💛'); sfx('item', 0.15); toast(__t('🪿 Elle a retrouvé le groupe !'), '#7ee0a1'); } return; }
       const X = OI.x + cos(OI.h) * o.sx + sin(OI.h) * o.sz, Z = OI.z - sin(OI.h) * o.sx + cos(OI.h) * o.sz, k = Math.min(1, dt * (3.4 - Math.floor(i / 2) * 0.28)), ax = o.x, az = o.z; o.x += (X - o.x) * k + sin(OI.h) * OI.v * dt * (1 - k) * 0.72; o.z += (Z - o.z) * k + cos(OI.h) * OI.v * dt * (1 - k) * 0.72; o.y += (OI.y - o.y) * k; const dedans = OI.nu.some(n => hyp(n.n.position.x - o.x, n.n.position.z - o.z) < 6 && Math.abs(n.n.position.y - o.y) < 5); o.li = clamp(o.li + (dedans ? -0.75 : 0.14) * dt, 0, 1); o.m.position.set(o.x + (dedans ? (Math.random() - 0.5) * 0.7 : 0), o.y + sin(OI.t * 2 + o.ph) * 0.35, o.z); o.m.rotation.y = Math.atan2(o.x - ax, o.z - az); o.m.rotation.z = OI.r * 0.4; bat(o.m, OI.t * (dedans ? 16 : 8) + o.ph, 1); if (o.li <= 0 && !OI.fin) { o.pe = 1; o.a = 0; o.px = o.x; o.pz = o.z; bulle(o.m, 1.6, '😢', 4); sfx('nope', 0.2); toast(__t('😢 Une oie s’est perdue dans l’orage ! Fais demi-tour pour la retrouver.'), '#ff9a8b'); } });
@@ -68670,6 +68610,511 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   fiche(__t('🎃 Les concours de la semaine'), __t('La citrouille la plus lourde (/citrouille) et le plus beau bonhomme de neige (/bonshommes, en hiver) gagnent le dimanche à 18 h, heure de Paris. Un nouveau concours commence le lundi.'));
   fiche(__t('🎬 Tes années en images'), __t('Tape /monannee pour voir le film de ton année. Les années passées gardent chacune leur bouton : tu peux les revoir quand tu veux.'));
   AIDE_EXTRA.push(__t('🗼 Tu cherches le bateau ? Il est au pied du phare.'), __t('🧊 Gelé au chat glacé ? Un ami te délivre en te touchant, et tout le monde est dégelé à la fin.'), __t('🎬 /monannee montre ton année en images, et les années d’avant.'));
+})();
+
+</script>
+<script id="mod-z285-mer-iles">
+/* ===== La Grande Mer, partie 1 : la carte des îles à leur vraie place et à leur vraie taille, leurs maquettes, le passage de la mer aux îles sans chargement, la vue vers le large et le décor des cinématiques en bateau ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, MER = 'k2_mer', TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  /* la place de chaque île, en mètres depuis le phare du large ; un troisième mot : c'est un monde des portails, posé près de son île principale (à partir de « Élevés »).
+     Tout le monde a la même carte : ne pas déplacer une île sans raison, et garder 92 m d'eau entre deux rivages. */
+  const PLAN = {ile_depart: [336, 0], base: [-248, 227], hub_origine: [29, -335], plaines: [243, -272, 'hub_origine'], foret: [-194, -304, 'hub_origine'], desert: [166, -501, 'hub_origine'], volcan: [-80, -525, 'hub_origine'], commerce: [211, 230], hub_sucre: [42, 345], guimauve: [-165, 443, 'hub_sucre'], sucettes: [258, 446, 'hub_sucre'], chocolat: [40, 576, 'hub_sucre'], sanctuaire: [-312, 16], hub_pirate: [-374, -163], crique: [-515, -2, 'hub_pirate'], epave: [-460, -371, 'hub_pirate'], tresor: [-657, -198, 'hub_pirate'], bac_a_sable: [404, 211], hub_abysses: [460, -175], abysses: [571, 14, 'hub_abysses'], recif: [468, -401, 'hub_abysses'], fosse: [678, -227, 'hub_abysses'], hippodrome: [-489, 304], hub_fee: [-300, -534], prairie_fee: [-203, -723, 'hub_fee'], bois_fee: [-483, -665, 'hub_fee'], palais: [-365, -909, 'hub_fee'], arene: [541, 418], hub_jungle: [-364, 536], jungle: [-223, 696, 'hub_jungle'], marais: [-586, 558, 'hub_jungle'], temple: [-456, 778, 'hub_jungle'], regate: [-644, 146], hub_desert: [59, -706], canyon: [276, -713, 'hub_desert'], pyramides: [-40, -907, 'hub_desert'], tempete: [223, -956, 'hub_desert'], combat3_baie: [265, 682], hub_glace: [721, 184], toundra: [818, -18, 'hub_glace'], blizzard: [819, 388, 'hub_glace'], ile_mystere: [-791, 30], hub_dino: [-4, 804], vallee: [195, 918, 'hub_dino'], volcan_prim: [-185, 954, 'hub_dino'], marecage: [34, 1106, 'hub_dino'], temple_enigmes: [480, -630], hub_cosmos: [-728, 311], montagne: [-692, -455], hub_ombre: [495, 678], hantee: [721, 640, 'hub_ombre'], cimetiere: [452, 902, 'hub_ombre'], chateau: [711, 882, 'hub_ombre'], ville_engloutie: [670, -526], hub_info: [-891, -196], circuits: [-1028, -7, 'hub_info'], reseau: [-929, -419, 'hub_info'], pixel: [-1125, -267, 'hub_info'], cloud: [-1275, -60, 'hub_info'], firewall: [-1150, -527, 'hub_info'], codesource: [-940, 235, 'hub_info'], arene_marbre: [888, -396], hub_celeste: [478, -846], nuages: [702, -765, 'hub_celeste'], aurore: [447, -1082, 'hub_celeste'], tonnerre: [703, -1022, 'hub_celeste'], arene_cristal: [-877, 496], hub_meca: [939, 200], usine: [1057, 14, 'hub_meca'], horlogerie: [1075, 381, 'hub_meca'], forteresse: [1241, 176, 'hub_meca'], ile_boss: [931, -180], hub_enfer: [-743, -682], fournaise: [-618, -874, 'hub_enfer'], riviere: [-973, -692, 'hub_enfer'], citadelle: [-861, -905, 'hub_enfer'], ile_goliath: [-711, 748], hub_arcane: [-415, 1023], runes: [-652, 983, 'hub_arcane'], tour: [-255, 1202, 'hub_arcane'], mana: [-534, 1232, 'hub_arcane'], sablier: [-791, 1198, 'hub_arcane'], cristallerie: [-361, 1440, 'hub_arcane'], illusions: [-892, 885, 'hub_arcane'], sanctum: [-44, 1364, 'hub_arcane'], ile_freres: [875, -633], hub_olympe: [-179, -1089], oliviers: [38, -1163, 'hub_olympe'], labyrinthe_mino: [-394, -1166, 'hub_olympe'], temple_dieux: [-174, -1315, 'hub_olympe'], sommet_olympe: [-415, -1423, 'hub_olympe'], ile_dragon: [1128, -236], hub_nippon: [949, 609], bambous: [989, 840, 'hub_nippon'], sakura: [1183, 616, 'hub_nippon'], chateau_shogun: [1242, 884, 'hub_nippon'], mont_sacre: [1335, 418, 'hub_nippon'], ile_double: [355, 1108], hub_micro: [-1128, 372], potager: [-1125, 608, 'hub_micro'], mare: [-1290, 200, 'hub_micro'], hub_western: [1063, -583], ville_west: [1018, -809, 'hub_western'], prairie_bisons: [1262, -467, 'hub_western'], canyon_serpent: [1268, -733, 'hub_western'], hub_jouets: [575, 1094], chateau_cubes: [805, 1125, 'hub_jouets'], circuit: [488, 1305, 'hub_jouets']};
+  const SORTIE = 38, ENTREE = 31, ALT = 38;
+  const M2 = window.MER2 = {MER, SORTIE, ALT, large: false, enCours: false, veh: window.MER2_VEH, vue: false};
+  const T_ = id => THEMES[(WORLDS[id] || {}).theme] || {}, lv = () => Math.max(1, S.level || 1);
+  const genre = id => { const T = T_(id); return T.space ? 'espace' : T.water ? 'eau' : T.sky2 ? 'ciel' : T.lava ? 'lave' : 'mer'; };
+  M2.ok = id => { const w = WORLDS[id]; return !!w && (!w.sanct || sanctActive()) && (lv() >= (w.req || 1) || (S.unlockedCosmos && id === 'hub_cosmos')); };
+  const refus = id => { const w = WORLDS[id]; return lv() < (w.req || 1) ? __tt`🔒 ${w.name} : niveau ${w.req} requis` : __tt`🔒 ${w.name} : il faut louer le Sanctuaire ou avoir le VIP`; };
+
+  /* ================= les îles : leur vraie côte ================= */
+  const TOUT = new Map();
+  Object.entries(PLAN).forEach(([id, [X, Z, po]], i) => {
+    if (!WORLDS[id]) return; const w = WORLDS[id]; let s = null, fait = false; const forme = () => { if (!fait) { fait = true; s = makeShape(id, w); } return s; };
+    const o = {id, i, X, Z, po: po || null, k: genre(id), get Rr() { const f = forme(); return w.R + (f ? f.max : 0); }, bord: a => { const f = forme(); if (!f) return w.R; const t = ((a / TAU) % 1 + 1) % 1 * f.ext.length, n = Math.floor(t) % f.ext.length, u = t - Math.floor(t); return w.R + f.ext[n] * (1 - u) + f.ext[(n + 1) % f.ext.length] * u; }};
+    TOUT.set(id, o);
+  });
+  M2.ile = id => TOUT.get(id) || null; M2.tout = () => [...TOUT.values()]; M2.iles = () => M2.tout().filter(o => !o.po || HQ()); M2.mains = () => M2.tout().filter(o => !o.po);
+  /* l'île d'où l'on part quand on est ailleurs (une mine, un jeu) : l'île principale du même univers */
+  M2.pres = id => { const w = WORLDS[id], u = w && UNIVERSES[w.uni]; return TOUT.get(id) || (w && w.uni !== 'origine' && u && TOUT.get(u.hub)) || TOUT.get('ile_depart'); };
+  window.ILES_ARCHIPEL = () => M2.mains().map(o => ({id: o.id, i: o.i, x: o.X, z: o.Z, r: o.Rr}));
+  /* distance jusqu'au rivage (négative sur l'île) */
+  M2.rive = (o, x, z) => { const dx = x - o.X, dz = z - o.Z, d = hyp(dx, dz); return d > o.Rr + 260 ? d - o.Rr : d - o.bord(Math.atan2(dz, dx)); };
+  M2.proche = (x, z, f) => { let b = null, m = 1e9; for (const o of M2.iles()) { if (f && !f(o)) continue; const d = M2.rive(o, x, z); if (d < m) { m = d; b = o; } } return b ? {o: b, d: m} : null; };
+  /* où l'on est dans la Grande Mer, même sur une île */
+  M2.ici = () => { if (worldId === MER) return [player.pos.x, player.pos.z]; const o = W && !W.interior && TOUT.get(worldId); return o ? [player.pos.x + o.X, player.pos.z + o.Z] : null; };
+  M2.HQ = () => HQ(); M2.relie = () => HQ() && !!W && !W.interior && TOUT.has(worldId) && canSwim() && !(typeof MP !== 'undefined' && MP.visit);
+
+  /* ================= les maquettes : une seule forme par île, avec ses couleurs, son port, son phare et ses maisons ================= */
+  const mat = new THREE.MeshLambertMaterial({vertexColors: true}), feuM = new THREE.MeshBasicMaterial({vertexColors: true}), rayM = new THREE.MeshBasicMaterial({color: 0xfff0b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false});
+  const G0 = {}, geo = (k, f) => G0[k] || (G0[k] = f().toNonIndexed()), cyl = n => geo('c' + n, () => new THREE.CylinderGeometry(1, 1, 1, n)), con = n => geo('k' + n, () => new THREE.ConeGeometry(1, 1, n)), box = () => geo('b', () => new THREE.BoxGeometry(1, 1, 1)), bou = () => geo('s', () => new THREE.SphereGeometry(1, 10, 7)), ico = () => geo('i', () => new THREE.IcosahedronGeometry(1, 0)), tor = () => geo('t', () => new THREE.TorusGeometry(1, 0.16, 6, 18));
+  class Fonte {
+    constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.nm = new THREE.Matrix3(); this.v = V3(0, 0, 0); this.k = new THREE.Color(); }
+    pose(g, col, x, y, z, sx, sy, sz, ry, rx, rz) {
+      this.e.set(rx || 0, ry || 0, rz || 0); this.q.setFromEuler(this.e); this.m.compose(V3(x, y, z), this.q, V3(sx, sy == null ? sx : sy, sz == null ? sx : sz)); if (this.base) this.m.premultiply(this.base); this.nm.getNormalMatrix(this.m); this.k.set(col);
+      const P = g.attributes.position, N = g.attributes.normal, v = this.v; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(this.m); this.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(this.nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(this.k.r, this.k.g, this.k.b); }
+    }
+    tri(a, b, c, ca, cb, cc) { const u = V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(V3(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize(); [[a, ca], [b, cb], [c, cc]].forEach(([q, k]) => { this.p.push(q[0], q[1], q[2]); this.n.push(u.x, u.y, u.z); this.c.push(k.r, k.g, k.b); }); }
+    fin() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeBoundingSphere(); this.p = this.n = this.c = null; return g; }
+  }
+  M2.Fonte = Fonte; M2.mat = mat; M2.formes = {cyl, con, box, bou, ico, tor}; /* pour les modules suivants */
+  const TOITS = {origine: 0xd9475b, sucre: 0xff8fc0, pirate: 0x8b5a2b, fee: 0xb48cff, jungle: 0x8a6a3a, sable: 0xe0a860, glace: 0x7ab8e0, dino: 0x9a7a4a, ombre: 0x4a3a5a, info: 0x39ff88, meca: 0xb07a44, arcane: 0x7a4fd0, olympe: 0xe8e0d0, nippon: 0xc0392b, micro: 0xe5484d, western: 0xa0623a, jouets: 0x3f8fd9, enfer: 0x7a2a1a, celeste: 0xffe27a, abyssal: 0x5ff0ff, cosmos: 0x8d8ac0};
+  /* un arbre du pays */
+  function arbre(F, uni, T, x, z, s, r, i) {
+    const tr = 0x6b4a2e, P = (g, c, y, sx, sy, dx, dz, ry, rx, rz) => F.pose(g, c, x + (dx || 0) * s, y * s, z + (dz || 0) * s, sx * s, sy * s, sx * s, ry, rx, rz), f = new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0.01, 0.05, -0.13).getHex();
+    if (uni === 'pirate' || uni === 'jungle' || uni === 'sable' || T.fam === 'sable') { P(cyl(5), 0x9b7a4a, 2.2, 0.22, 4.4, 0, 0, 0, 0, 0.1); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + i; F.pose(con(4), uni === 'sable' ? 0x7aa84a : 0x3a9a4a, x + (0.4 + cos(a) * 1.3) * s, 4.4 * s, z + sin(a) * 1.3 * s, 0.4 * s, 3 * s, 0.16 * s, -a, 0, -1.85); } }
+    else if (uni === 'glace' || T.fam === 'glace') { P(cyl(5), tr, 0.8, 0.3, 1.6); P(con(7), 0x5a8a8a, 2.6, 1.6, 2.6); P(con(7), 0xf4fbff, 4.1, 1.15, 2.1); }
+    else if (uni === 'sucre') { if (i % 2) { P(cyl(5), 0xffffff, 1.8, 0.16, 3.6); P(bou(), [0xff6b8a, 0x7ee0ff, 0xffc933][i % 3], 4.2, 1.15, 1.15); } else { P(cyl(5), 0xa0623a, 0.8, 0.3, 1.6); P(bou(), 0xffc4dc, 2.6, 1.6, 1.3); } }
+    else if (uni === 'ombre') { P(cyl(5), 0x3a3040, 1.8, 0.28, 3.6); [0.8, -0.7].forEach((q, k) => P(cyl(4), 0x3a3040, 3 + k * 0.4, 0.13, 1.9, q * 0.8, 0, k * 2, 0, -q)); }
+    else if (uni === 'western' || /desert/.test(String((T || {}).deco || ''))) { P(cyl(7), 0x4f8a4a, 1.6, 0.42, 3.2); [1, -1].forEach(k => { P(cyl(6), 0x4f8a4a, 1.7, 0.26, 1, k * 0.7, 0, 0, 0, Math.PI / 2); P(cyl(6), 0x4f8a4a, 2.4, 0.26, 1.4, k * 1.1, 0); }); }
+    else if (uni === 'nippon' || uni === 'fee') { P(cyl(5), tr, 1.1, 0.3, 2.2); const c = uni === 'nippon' ? 0xff9ac0 : [0xc48cff, 0xff9ad9, 0x8ae0c0][i % 3]; P(ico(), c, 3.1, 1.6, 1.25); P(ico(), c, 3.7, 1.1, 0.9, 0.9, 0.3); }
+    else if (uni === 'micro') { P(cyl(7), 0xf2ead2, 1.4, 0.42, 2.8); P(con(10), [0xe5484d, 0xffa03d][i % 2], 3.3, 1.8, 1.5); }
+    else if (uni === 'info' || uni === 'jouets') { const c = uni === 'info' ? [0x1f8a5a, 0x2fd08a] : [0xe5484d, 0xffc933, 0x3f8fd9, 0x5fbf4a]; for (let k = 0; k < 3; k++) P(box(), c[(i + k) % c.length], 0.8 + k * 1.5, 1.5 - k * 0.3, 1.5, 0, 0, k * 0.4); }
+    else if (uni === 'arcane') { P(con(5), 0xb48cff, 1.9, 0.75, 3.8, 0, 0, i, 0, 0.12); P(con(5), 0x7ad8ff, 1.2, 0.5, 2.3, 0.8, 0.3, i, 0, -0.35); }
+    else if (uni === 'meca') { P(cyl(8), 0x8a7a60, 1.7, 0.45, 3.4); P(cyl(8), 0xc98a3a, 3.5, 0.65, 0.4); }
+    else if (T.lava) { P(con(5), 0x4a2a24, 1.6, 0.9, 3.4, 0, 0, i); }
+    else { P(cyl(5), tr, 1, 0.3, 2); if (i % 3) { P(ico(), f, 3.1, 1.75, 1.6, 0, 0, r * 6); } else { P(con(7), f, 3, 1.7, 3); P(con(7), f, 4.5, 1.2, 2.3); } }
+  }
+  /* ce qui fait reconnaître l'île de loin */
+  function repere(F, L, o, w, T, r) {
+    const id = o.id, u = w.uni, P = (g, c, x, y, z, sx, sy, sz, ry, rx, rz) => F.pose(g, c, x, y, z, sx, sy, sz, ry, rx, rz), tour = (x, z, h, ra, c, t) => { P(cyl(10), c, x, h / 2, z, ra, h, ra); P(con(10), t, x, h + ra * 0.9, z, ra * 1.35, ra * 1.9, ra * 1.35); L.pose(box(), 0xffd98a, x, h * 0.72, z + ra * 0.98, 0.5, 0.8, 0.1); }, mont = (x, z, ra, h, c, c2) => { P(con(9), c, x, h / 2 - 0.3, z, ra, h, ra, 0.4); if (c2 != null) P(con(9), c2, x, h * 0.84 - 0.3, z, ra * 0.345, h * 0.345, ra * 0.345, 0.4); }, volcan = (x, z, ra, h) => { P(cyl(9), 0x5a4038, x, h * 0.18, z, ra, h * 0.4, ra); P(con(9), 0x6a4a40, x, h * 0.5, z, ra * 0.95, h, ra * 0.95); L.pose(cyl(9), 0xff7a2a, x, h * 0.83, z, ra * 0.33, h * 0.34, ra * 0.33); };
+    if (id === 'base') { P(box(), 0xf2e6c8, 0, 3, -9, 12, 6, 9); P(con(4), 0xc0392b, 0, 8, -9, 10.5, 5, 9, Math.PI / 4); [-3.5, 3.5].forEach(x => L.pose(box(), 0xffd98a, x, 3.4, -4.4, 1.6, 1.8, 0.2)); }
+    else if (id === 'montagne') { mont(0, -4, 27, 40, 0x8a8f9a, 0xffffff); mont(18, 8, 13, 17, 0x7a8088); }
+    else if (id === 'arene' || id === 'arene_marbre' || id === 'arene_cristal') { const c = id === 'arene' ? 0x8a7464 : id === 'arene_marbre' ? 0xf0ece0 : 0x9fe8ff; for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; P(box(), c, cos(a) * w.R * 0.6, 4, sin(a) * w.R * 0.6, 3, 8 + (k * 7 % 5), 6, -a); } }
+    else if (id === 'hippodrome') { for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; P(box(), 0xd8b98a, cos(a) * 44, 0.12, sin(a) * 30, 10, 0.2, 8, -a); } P(box(), 0xf4f4f4, 0, 3, -42, 34, 6, 7); P(box(), 0xd9475b, 0, 6.6, -42, 36, 0.7, 9); }
+    else if (id === 'commerce') { for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; P(box(), 0xb07a44, cos(a) * 19, 1.1, sin(a) * 19, 3.4, 2.2, 3); P(con(4), [0xd9475b, 0x3f8fd9, 0xffc933, 0x5fbf4a][k % 4], cos(a) * 19, 3.4, sin(a) * 19, 3.3, 2.2, 3.3, a); } tour(0, 0, 13, 2.6, 0xf2e6c8, 0x3f8fd9); }
+    else if (id === 'sanctuaire') { P(tor(), 0x8d8a80, 0, 5, -4, 5, 5, 5); L.pose(cyl(20), 0xc9a8ff, 0, 5, -4, 4.2, 0.2, 4.2, 0, Math.PI / 2); }
+    else if (id === 'temple_enigmes' || u === 'sable') { const n = id === 'temple_enigmes' ? 5 : 1; if (n > 1) for (let k = 0; k < n; k++) P(box(), k % 2 ? 0xd8b05a : 0xc89a48, 0, 1.4 + k * 2.6, -3, 20 - k * 3.8, 2.8, 20 - k * 3.8); else { P(con(4), 0xe0b870, -9, 8, -14, 15, 17, 15, Math.PI / 4); P(con(4), 0xd0a860, 13, 5, -17, 9, 10, 9, Math.PI / 4); } }
+    else if (id === 'ile_boss' || id === 'ile_goliath' || id === 'ile_freres' || id === 'ile_double') { for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.3; if (sin(a) > 0.8) continue; mont(cos(a) * (w.R - 5), sin(a) * (w.R - 5), 4 + k % 3, 9 + (k * 5 % 9), 0x6a6570); } L.pose(bou(), 0xff5a3a, 0, 1.5, 0, 2.4, 1.6, 2.4); }
+    else if (id === 'ile_dragon' || T.lava) { volcan(0, -w.R * 0.35, w.R * 0.42, w.R * 0.6); if (T.lava) { volcan(w.R * 0.42, w.R * 0.1, w.R * 0.2, w.R * 0.26); volcan(-w.R * 0.45, 0, w.R * 0.17, w.R * 0.22); } }
+    else if (id === 'ile_mystere') { mont(0, -8, 15, 18, new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, 0, -0.1).getHex()); L.pose(bou(), 0xd8a0ff, 0, 21, -8, 1.6); }
+    else if (id === 'regate') { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; P(cyl(5), 0xffffff, cos(a) * 11, 3, sin(a) * 11, 0.16, 6, 0.16); P(box(), [0xd9475b, 0x3f8fd9, 0xffc933][k % 3], cos(a) * 11 + 1.1, 5.2, sin(a) * 11, 2.2, 1.3, 0.1); } }
+    else if (id === 'bac_a_sable') { for (let k = 0; k < 26; k++) P(box(), [0xe5484d, 0xffc933, 0x3f8fd9, 0x5fbf4a, 0xb48cff][k % 5], (r() - 0.5) * 32, 1.2 + Math.floor(r() * 3) * 2.2, (r() - 0.5) * 30 - 3, 2.4); }
+    else if (id === 'ile_depart') { tour(0, -14, 12, 3, 0xf2e6c8, 0xd9475b); [-13, 13].forEach(x => { P(box(), 0xfff2d8, x, 2, -8, 6, 4, 5); P(con(4), 0x3f8fd9, x, 5.4, -8, 5.2, 3, 4.6, Math.PI / 4); }); }
+    else if (u === 'sucre') { [0, 1, 2].forEach(k => { P(cyl(18), [0xffe6a8, 0xff9ac0, 0xfff6e0][k], 0, 2 + k * 3.6, -13, 9 - k * 2.6, 3.6, 9 - k * 2.6); P(cyl(18), 0xffffff, 0, 3.9 + k * 3.6, -13, 9.2 - k * 2.6, 0.5, 9.2 - k * 2.6); }); P(bou(), 0xe5484d, 0, 13, -13, 1.5); }
+    else if (u === 'pirate') { P(bou(), 0xe8e0d0, 0, 7, -15, 8, 7, 7); [-2.8, 2.8].forEach(x => P(bou(), 0x1d1d28, x, 7.5, -8.6, 1.9)); P(box(), 0xe8e0d0, 0, 1.6, -10.5, 6, 3, 4); }
+    else if (u === 'fee') { tour(0, -14, 16, 2.6, 0xfff0ff, 0xff9ad9); tour(-6, -12, 10, 2, 0xf2e6ff, 0xb48cff); tour(6, -12, 11, 2, 0xf2e6ff, 0x8ae0ff); }
+    else if (u === 'jungle') { [0, 1, 2, 3].forEach(k => P(box(), k % 2 ? 0x7a8a5a : 0x8a8a68, 0, 1.5 + k * 3, -14, 17 - k * 4, 3, 17 - k * 4)); P(box(), 0x5a6a4a, 0, 14, -14, 4, 4, 4); }
+    else if (u === 'glace') { mont(-8, -14, 11, 20, 0xb8dcf0, 0xffffff); mont(9, -16, 9, 15, 0xa8d0ea, 0xffffff); P(bou(), 0xf4fbff, 13, 0.5, 4, 3.4, 3.2, 3.4); }
+    else if (u === 'dino') { mont(0, -15, 13, 20, 0x8a6a4a); [-10, 10].forEach(x => { for (let k = 0; k < 4; k++) P(tor(), 0xf2ead2, x, 0, -2 + k * 2.4, 3, 4, 3, 0); }); }
+    else if (u === 'ombre') { P(box(), 0x4a4058, 0, 5, -15, 12, 10, 8); [-7, 7].forEach(x => tour(x, -13, 15, 2.2, 0x544866, 0x2a2238)); tour(0, -17, 20, 2.6, 0x544866, 0x2a2238); }
+    else if (u === 'info') { [[-7, 14], [0, 21], [7, 11]].forEach(([x, h]) => { P(box(), 0x16223a, x, h / 2, -14, 5, h, 5); for (let k = 0; k < h / 2 - 1; k++) L.pose(box(), k % 2 ? 0x39ff88 : 0x5ff0ff, x, 1.6 + k * 2, -11.4, 4, 0.35, 0.15); }); }
+    else if (u === 'meca') { P(box(), 0x9a7a5a, 0, 4, -14, 16, 8, 9); [-5, 0, 5].forEach((x, k) => P(cyl(9), 0x6a5a4a, x, 9 + k, -15, 1.3, 9, 1.3)); P(tor(), 0xc98a3a, 0, 5, -9, 3.6, 3.6, 3.6); }
+    else if (u === 'arcane') { P(cyl(8), 0x3a3070, 0, 10, -14, 3.4, 20, 3.4); P(con(8), 0x7a4fd0, 0, 23.5, -14, 5, 7, 5); L.pose(ico(), 0x9ad8ff, 0, 30, -14, 2.2); }
+    else if (u === 'olympe') { P(box(), 0xf4efe2, 0, 0.8, -14, 19, 1.6, 12); for (let k = 0; k < 6; k++) [-9, -19].forEach(z => P(cyl(8), 0xffffff, -7.5 + k * 3, 5, z, 0.75, 7, 0.75)); P(box(), 0xf4efe2, 0, 9, -14, 18, 1.2, 12); P(con(4), 0xe8dcc0, 0, 11, -14, 13, 3.4, 8.4, Math.PI / 4); }
+    else if (u === 'nippon') { [0, 1, 2, 3].forEach(k => { P(box(), 0xf4ead8, 0, 2 + k * 4, -14, 8.6 - k * 1.5, 3, 8.6 - k * 1.5); P(con(4), 0xc0392b, 0, 4.4 + k * 4, -14, 8.8 - k * 1.5, 2, 8.8 - k * 1.5, Math.PI / 4); }); [-3, 3].forEach(x => P(cyl(7), 0xd9343f, x, 3, 12, 0.4, 6, 0.4)); P(box(), 0xd9343f, 0, 6.2, 12, 9, 0.7, 0.9); }
+    else if (u === 'micro') { P(cyl(12), 0xf6eed8, 0, 6, -14, 3, 12, 3); P(bou(), 0xe5484d, 0, 12, -14, 9.5, 6, 9.5); for (let k = 0; k < 7; k++) P(bou(), 0xffffff, cos(k * 0.9) * 6.6, 15.5, -14 + sin(k * 0.9) * 6.6, 1.2, 0.8, 1.2); }
+    else if (u === 'western') { mont(-13, -16, 7, 9, 0xb0623a); P(cyl(9), 0xb86a40, 12, 7, -16, 6, 14, 6); P(cyl(9), 0xc87a4a, 12, 14.5, -16, 6.6, 1.4, 6.6); P(box(), 0x9a6a40, 0, 3, -11, 9, 6, 6); P(box(), 0xb07a4a, 0, 5.4, -7.8, 10, 5, 0.5); }
+    else if (u === 'jouets') { [[-5, 0xe5484d], [0, 0xffc933], [5, 0x3f8fd9]].forEach(([x, c], k) => { P(box(), c, x, 2.5, -14, 4.8); if (k < 2) P(box(), 0x5fbf4a, x + 2.5, 7.3, -14, 4.8); }); P(box(), 0xff8a3d, 0, 12.1, -14, 4.8); }
+    else if (id === 'volcan') volcan(0, -8, 17, 26);
+    else if (id === 'hub_origine') { tour(0, -15, 14, 3, 0xe8e4f4, 0x7b6cff); P(tor(), 0xa99bff, 0, 3.6, -3, 3, 3, 3); }
+    else mont(-4, -w.R * 0.3, w.R * 0.32, w.R * 0.3, new THREE.Color(T.ground || 0x7ccf5a).offsetHSL(0, -0.04, -0.09).getHex());
+  }
+  const CACHE = new Map(); let nCache = 0;
+  M2.forme = id => {
+    let c = CACHE.get(id); if (c) { c.t = ++nCache; return c; }
+    const o = TOUT.get(id), w = WORLDS[id], T = T_(id), F = new Fonte(), L = new Fonte(), r = rng(strHash('maquette:' + id) % 2147483000 + 3), sol = new THREE.Color(T.ground || 0x7ccf5a), sab = new THREE.Color(T.sand || 0xf2dc94), ciel = o.k === 'ciel', n = IS_TOUCH ? 72 : 120, R0 = w.R;
+    /* le sol : la vraie côte, avec un peu de relief et des couleurs qui varient */
+    const AN = [0, 0.3, 0.55, 0.78, 0.93], ph = r() * 6, pt = (a, k) => { const e = o.bord(a), x = cos(a) * e * k, z = sin(a) * e * k; return [x, k > 0.9 ? 0.02 : 0.12 + (1 - k) * 0.5 + (sin(x * 0.1 + ph) + cos(z * 0.11 - ph) + 1.2) * 0.42 * Math.min(1, (1 - k) * 3), z]; }, tei = (a, k) => sol.clone().offsetHSL(0, 0, sin(a * 5 + k * 9 + ph) * 0.02 + cos(a * 11 - k * 6) * 0.015), bande = (a, b, ya, yb, f1, f2, c1, c2) => { const p = (an, f, y) => { const e = o.bord(an) + f; return [cos(an) * e, y, sin(an) * e]; }, A = p(a, f1, ya), B0 = p(b, f1, ya), C = p(b, f2, yb), D0 = p(a, f2, yb); F.tri(A, B0, C, c1, c1, c2); F.tri(A, C, D0, c1, c2, c2); };
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU, b = (i + 1) / n * TAU; for (let k = 0; k < AN.length; k++) { const k1 = AN[k], k2 = AN[k + 1] || 1, A = pt(a, k1), B0 = pt(b, k1), C = pt(b, k2), D0 = pt(a, k2), cA = tei(a, k1), cB = tei(b, k1), cC = tei(b, k2), cD = tei(a, k2); if (k) F.tri(A, B0, C, cA, cB, cC); F.tri(A, C, D0, cA, cC, cD); }
+      const mou = sab.clone().multiplyScalar(0.82); if (ciel) { bande(a, b, 0, -3, 0, 0, sab, sab); const p = an => { const e = o.bord(an); return [cos(an) * e, -3, sin(an) * e]; }, roc = new THREE.Color(0x9b8466); F.tri(p(a), p(b), [0, -26, 0], sab, sab, roc); }
+      else { bande(a, b, 0.02, -0.15, 0, 0.6, sol, sab); bande(a, b, -0.15, -0.15, 0.6, 4, sab, sab); bande(a, b, -0.15, -3.2, 4, 7.4, sab, mou); }
+    }
+    const port = !!(w.hub || w.boss || w.sanct || w.baseIsle || w.arena || w.market || w.depart || w.race), TX = TOITS[w.uni] || 0xd9475b, plein = w.hub || w.depart || w.baseIsle || w.market;
+    if (w.hub) { const H = HUB_STYLE[w.uni] || {}; F.pose(cyl(28), H.plaza || 0xc2b48f, 0, 0.16, 0, 12, 0.3, 12); for (let k = 0; k < 7; k++) { const a = 0.35 + k * 0.42 - (k > 3 ? -0.9 : 0), d = R0 * 0.66, x = cos(a + Math.PI) * d, z = sin(a + Math.PI) * d; if (Math.abs(x) < 9 && z < -6) continue; F.pose(box(), 0xfff2d8, x, 1.7, z, 4.4, 3.4, 4, -a); F.pose(con(4), TX, x, 4.6, z, 3.9, 2.6, 3.7, -a + Math.PI / 4); L.pose(box(), 0xffd98a, x * 0.86, 1.9, z * 0.86, 1.1, 1.1, 1.1, -a); } }
+    repere(F, L, o, w, T, r);
+    { const nb = Math.round((IS_TOUCH ? 16 : 28) * (o.Rr / 60)); for (let i = 0; i < nb; i++) { const a = r() * TAU; if (port && sin(a) > 0.93) continue; const k = plein ? 0.8 + r() * 0.14 : 0.45 + r() * 0.48, d = o.bord(a) * k; arbre(F, w.uni, T, cos(a) * d, sin(a) * d, 0.85 + r() * 0.7, r(), i); } }
+    const phare = port || o.k === 'lave' && w.hub; if (port && !ciel) { /* le ponton et le phare des voyages, exactement où ils sont sur l'île */
+      for (let i = 0; i < 6; i++) F.pose(box(), 0xa0773f, 0, 0.1, R0 - 2 + i * 1.7, 4, 0.25, 1.6); [-1, 1].forEach(k => { for (let i = 0; i < 4; i++) F.pose(cyl(5), 0x6b4a2e, k * 2, -0.2, R0 - 1 + i * 3, 0.15, 2, 0.15); });
+    }
+    const PH = port ? [-11.5, R0 + 2.5] : null; if (PH && !ciel) { const s = 1.25, [x, z] = PH, q = (g, c, y, ra, h) => F.pose(g, c, x, y * s, z, ra * s, h * s, ra * s); q(cyl(9), 0x8d8f99, -0.45, 2.5, 1.6); for (let k = 0; k < 6; k++) q(cyl(12), k % 2 ? 0xd1405a : 0xffffff, 0.8 + k, 1.45 - k * 0.08, 1); q(cyl(12), 0x2a3040, 6.4, 1.4, 0.25); L.pose(bou(), 0xffe27a, x, 7.3 * s, z, 0.7 * s); q(con(12), 0xd1405a, 8.4, 1.15, 1); }
+    if (CACHE.size > (IS_TOUCH ? 24 : 44)) { const v = [...CACHE.entries()].sort((a, b) => a[1].t - b[1].t)[0]; v[1].g.dispose(); v[1].l && v[1].l.dispose(); CACHE.delete(v[0]); }
+    c = {g: F.fin(), l: L.p.length ? L.fin() : null, ph: PH && !ciel ? [PH[0], 9.1, PH[1]] : null, t: ++nCache}; CACHE.set(id, c); return c;
+  };
+  /* la hauteur du sol d'une maquette (même calcul que plus haut) */
+  M2.sol = (id, x, z) => { const o = TOUT.get(id), ph = rng(strHash('maquette:' + id) % 2147483000 + 3)() * 6, k = hyp(x, z) / o.bord(Math.atan2(z, x)); return k > 1 ? -0.15 : k > 0.9 ? 0.05 : 0.12 + (1 - k) * 0.5 + (sin(x * 0.1 + ph) + cos(z * 0.11 - ph) + 1.2) * 0.42 * Math.min(1, (1 - k) * 3); };
+  const RAY = new THREE.ConeGeometry(5, 60, 12, 1, true).translate(0, -30, 0);
+  M2.maquette = id => { const c = M2.forme(id), g = new THREE.Group(), m = new THREE.Mesh(c.g, mat); m.matrixAutoUpdate = true; g.add(m); if (c.l) g.add(new THREE.Mesh(c.l, feuM)); if (c.ph) { const t = new THREE.Group(); t.position.set(...c.ph); [-1, 1].forEach(s => { const f = new THREE.Mesh(RAY, rayM); f.rotation.z = s * Math.PI / 2; t.add(f); }); g.add(t); g.userData.tour = t; } g.userData.noRelief = true; g.userData.garde230 = true; g.traverse(q => { q.castShadow = q.receiveShadow = false; q.userData.noRelief = true; q.userData.garde230 = true; }); return g; };
+
+  /* la ville de corail, posée au fond de la mer */
+  function sousLaMer(o) {
+    const g = new THREE.Group(), F = new Fonte(), L = new Fonte(), r = rng(strHash('corail:' + o.id) % 2147483000), C = [0xff7a8a, 0xffc933, 0xb48cff, 0x5fd8c8]; for (let k = 0; k < 26; k++) { const a = r() * TAU, d = 9 + r() * 22; F.pose(k % 3 ? con(6) : bou(), C[k % 4], cos(a) * d, 1.4, sin(a) * d, 1 + r() * 1.4, 2 + r() * 4, 1 + r() * 1.4); } for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, d = k ? 7 : 0, h = k ? 5 + k % 3 * 2 : 11; F.pose(cyl(10), 0xe6cf92, cos(a) * d, h / 2, sin(a) * d, 1.7, h, 1.7); F.pose(con(10), C[k % 4], cos(a) * d, h + 1.4, sin(a) * d, 2.3, 3, 2.3); L.pose(bou(), 0x8af6ff, cos(a) * d * 1.18, h * 0.6, sin(a) * d * 1.18, 0.6); }
+    g.add(new THREE.Mesh(F.fin(), mat), new THREE.Mesh(L.fin(), feuM)); const dome = new THREE.Mesh(new THREE.SphereGeometry(14, 24, 12, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhongMaterial({color: 0xbfe8ff, transparent: true, opacity: 0.25, shininess: 120, depthWrite: false})); dome.userData.noRelief = true; g.add(dome); const halo = glowSprite(0x5ff0ff, 60); halo.position.y = 9; g.add(halo); return g;
+  }
+  /* la rampe de la fusée, sur un petit îlot de métal */
+  function rampe() { const g = new THREE.Group(), F = new Fonte(), L = new Fonte(); F.pose(cyl(16), 0x8d93a8, 0, -1, 0, 9, 3, 9); F.pose(cyl(16), 0xc9cfda, 0, 0.6, 0, 7, 0.3, 7); F.pose(cyl(12), 0xf0f2f8, 0, 6, 0, 1.7, 8, 1.7); F.pose(con(12), 0xe5484d, 0, 11.6, 0, 1.7, 3.4, 1.7); [0, 1, 2].forEach(k => F.pose(box(), 0xe5484d, cos(k * 2.09) * 2, 2.6, sin(k * 2.09) * 2, 2.2, 3, 0.3, -k * 2.09)); F.pose(box(), 0x5b6282, 4.6, 6, 0, 0.7, 11, 0.7); F.pose(box(), 0x5b6282, 3.2, 8.4, 0, 2.6, 0.4, 0.6); L.pose(bou(), 0x5ff0ff, 0, 7.6, 1.5, 0.7); L.pose(bou(), 0xff5a5a, 4.6, 11.8, 0, 0.4); g.add(new THREE.Mesh(F.fin(), mat), new THREE.Mesh(L.fin(), feuM)); return g; }
+
+  /* ================= les îles autour de soi ================= */
+  const VUS = new Map(); let grp = null, t0 = 0;
+  const portee = () => M2.loin ? M2.loin : worldId === MER ? (HQ() ? (IS_TOUCH ? 430 : 560) : 250) : IS_TOUCH ? 400 : 540;
+  const origine = () => { if (worldId === MER) return [0, 0]; const o = TOUT.get(worldId); return o ? [o.X, o.Z] : null; };
+  function autour(tout) {
+    const O = origine(); if (!O || !grp || grp.parent !== worldGroup) return; const x = player.pos.x + O[0], z = player.pos.z + O[1], P = portee(), garde = new Set(); let neuf = 0;
+    const l = M2.iles().filter(o => o.id !== worldId).map(o => ({o, d: Math.max(0, hyp(o.X - x, o.Z - z) - o.Rr)})).filter(q => q.d < P).sort((a, b) => a.d - b.d).slice(0, M2.loin ? 26 : IS_TOUCH ? 9 : 16);
+    for (const {o} of l) { garde.add(o.id); if (VUS.has(o.id)) continue; if (!tout && neuf) continue; neuf++;
+      const g = o.k === 'espace' ? rampe() : o.k === 'eau' ? sousLaMer(o) : M2.maquette(o.id); g.position.set(o.X - O[0], o.k === 'ciel' ? ALT : o.k === 'eau' ? (worldId === MER ? W.mer.fond(o.X, o.Z) - 0.5 : -34) : 0, o.Z - O[1]); g.userData.noRelief = true; g.userData.garde230 = true; grp.add(g); VUS.set(o.id, g); }
+    VUS.forEach((g, id) => { if (!garde.has(id)) { grp.remove(g); VUS.delete(id); } });
+  }
+  M2.autour = autour; M2.vus = VUS; M2.force = () => { if (!grp && worldGroup && M2.ile(worldId)) { grp = new THREE.Group(); grp.userData.noRelief = true; worldGroup.add(grp); M2.prete = grp; } autour(true); if (!M2.loin && M2.prete) { if (M2.prete === grp) { worldGroup.remove(grp); grp = null; VUS.clear(); } M2.prete = null; } };
+  HOOK.world.push(id => {
+    VUS.clear(); grp = null; if (!S || !W || W.interior || !(id === MER || M2.relie())) return;
+    grp = new THREE.Group(); grp.userData.noRelief = true; worldGroup.add(grp);
+    if (HQ()) { /* on voit loin : le brouillard recule et la mer va jusqu'à l'horizon */
+      const T = T_(id), sombre = T.dim || T.storm || T.fog; if (scene.fog) { scene.fog.near = Math.max(scene.fog.near, sombre ? 60 : IS_TOUCH ? 110 : 150); scene.fog.far = Math.max(scene.fog.far, sombre ? 300 : IS_TOUCH ? 420 : 560); } const m = worldGroup.children.find(c => c.userData.isSea); if (m) m.scale.set(1.7, 1.7, 1); }
+    if (id === MER) { M2.large = false; W.mapIsles = []; M2.iles().forEach(o => { const q = WORLDS[o.id], T = T_(o.id); W.mapIsles.push({id: o.id, x: o.X, z: o.Z, r: o.Rr * 0.86, ground: T.ground || 0x7ccf5a, sand: T.sand || 0xf2dc94, name: q.name, po: o.po, lock: () => !M2.ok(o.id)}); if (o.po) return; const p = new THREE.Group(); p.position.set(o.X, o.k === 'ciel' ? ALT : 0, o.Z); worldGroup.add(p); addLabel(p, o.Rr * 0.3 + 12, (o.k === 'eau' ? '🪸 ' : o.k === 'ciel' ? '☁️ ' : o.k === 'espace' ? '🚀 ' : '🏝️ ') + esc(q.name) + (M2.ok(o.id) ? '' : '<br><span style="font-size:11px">' + (q.sanct && lv() >= (q.req || 1) ? '🔒' : __t('🔒 niveau ') + (q.req || 1)) + '</span>'), 'portal'); });
+      const f = TOUT.get('hub_cosmos'); if (f) interactables.push({pos: V3(f.X, 0, f.Z), r: 15, label: __t('Décoller vers la Station Orbitale'), action: () => entre(f)}); colliders.push(...M2.iles().filter(o => o.k === 'espace').map(o => ({x: o.X, z: o.Z, r: 8.6}))); teinte.k = -1; teinte.b = null; }
+    t0 = 0;
+  });
+  /* les îles qui n'ont pas de mer autour : une porte vers le large, près du port */
+  HOOK.world.push(id => { const o = TOUT.get(id); if (!S || !W || !o || o.k === 'mer' || W.interior) return; const x = 8, z = R - 4, g = new THREE.Group(); g.position.set(x, hAt(x, z), z); worldGroup.add(g); const p = CYL(0.12, 0.14, 2.6, 0x6b4a2e, 6); p.position.y = 1.3; g.add(p); const b = B(2.6, 1, 0.14, 0x3aa8e6); b.position.y = 2.3; g.add(b); addLabel(g, 3.4, __t('🌊 Vers la Grande Mer'), 'portal'); interactables.push({pos: V3(x, 0, z), r: 2.8, label: __t('Rejoindre la Grande Mer'), action: () => sors(o, null)}); });
+
+  /* les couleurs du ciel et de l'eau changent doucement quand on s'approche d'une île : elles sont déjà les bonnes au moment où l'on y entre */
+  const teinte = {k: -1, b: null, id: null}, tc = new THREE.Color();
+  function couleurs() {
+    if (worldId !== MER || !HQ() || !NIGHT.base || UW.on) return; const B0 = NIGHT.base, va = worldGroup.children.find(c => c.userData.isWaves), me = worldGroup.children.find(c => c.userData.isSea); if (!teinte.b || teinte.B0 !== B0) { teinte.B0 = B0; teinte.b = {bg: B0.bg && B0.bg.clone(), fog: B0.fog && B0.fog.clone(), top: B0.top.clone(), bottom: B0.bottom.clone(), hc: B0.hemiC.clone(), h: B0.hemiI, s: B0.sunI, va: va && va.material.color.clone(), me: me && me.material.color.clone()}; teinte.k = -1; }
+    const p = M2.proche(player.pos.x, player.pos.z, o => o.k === 'mer'); if (!p) return; let k = Math.max(0, Math.min(1, (150 - p.d) / 112)); k = Math.round(k * 50) / 50; if (k === teinte.k && (p.o.id === teinte.id || !k)) return; teinte.k = k; teinte.id = p.o.id; const T = T_(p.o.id), b = teinte.b, sky = new THREE.Color(T.sky || 0xa8dcff), hsl = {}; sky.getHSL(hsl); const top = sky.clone(); if (T.dim) top.offsetHSL(0, 0, -0.12); else top.setHSL((hsl.h + 0.02) % 1, Math.min(1, hsl.s * 1.1 + 0.15), Math.max(0.25, hsl.l - 0.22));
+    if (B0.bg) B0.bg.copy(b.bg).lerp(sky, k); if (B0.fog) B0.fog.copy(b.fog).lerp(sky, k); B0.top.copy(b.top).lerp(top, k); B0.bottom.copy(b.bottom).lerp(sky, k); B0.hemiC.copy(b.hc).lerp(tc.set(T.fam === 'ombre' ? 0xc8b0ff : T.dim ? 0xb8c4ff : 0xffffff), k); B0.hemiI = b.h + ((T.dim ? 0.55 : T.fam === 'sucre' ? 0.55 : 0.8) - b.h) * k; B0.sunI = b.s + ((T.dim || T.fam === 'sucre' ? 0.5 : 0.8) * (ULTRA() ? 1.08 : 1) - b.s) * k;
+    if (va && b.va) va.material.color.copy(b.va).lerp(tc.set(T.sea || 0x3aa8e6), k); if (me && b.me) me.material.color.copy(b.me).lerp(tc.set(T.sea || 0x3aa8e6).multiplyScalar(0.85), k); NIGHT.lastW = null;
+  }
+
+  /* ================= passer d'un monde à l'autre sans rien voir ================= */
+  /* chaque véhicule dit s'il est en route, ce qu'il faut garder et comment le remettre de l'autre côté */
+  const etat = () => ({jy: player.jy || 0, dy: player.diveY, so: player.soar, sy: player.soarY, rot: player.rot, vy: player.vy, air: player.air, gl: player.glide, v: M2.veh.map(v => v.on() ? v.garde() : null)});
+  const remet = (e, x, z) => { player.jy = e.jy; player.diveY = e.dy; player.vy = e.vy || 0; player.air = e.air; player.glide = e.gl; player.rot = e.rot; if (e.so && canFlyNow()) { player.soar = true; player.soarY = e.sy; } M2.veh.forEach((v, i) => { if (e.v[i]) v.remet(e.v[i], x, z, e); }); };
+  let gT = -9; M2.glisse = (id, x, z) => {
+    gT = time; const e = etat(), dx = x - player.pos.x, dz = z - player.pos.z; M2.enCours = true; try { travel(id, 'center', '', () => { player.pos.set(x, 0, z); }, 'glisse'); } finally { M2.enCours = false; }
+    if (worldId !== id) return false; player.pos.set(x, 0, z); M2.enCours = true; try { remet(e, x, z); } finally { M2.enCours = false; }
+    /* la caméra, le personnage et les compagnons font le même saut : à l'écran, rien ne bouge */
+    camera.position.x += dx; camera.position.z += dz; camPos.x += dx; camPos.z += dz; camera.updateMatrixWorld(); playerGroup.position.x += dx; playerGroup.position.z += dz; skyDome.position.copy(camera.position); sun.position.x += dx; sun.position.z += dz; sun.target.position.x += dx; sun.target.position.z += dz; if (typeof PET !== 'undefined') { (PET.objs || []).forEach(p => { p.g.position.x += dx; p.g.position.z += dz; }); if (PET.lastX != null) { PET.lastX = x; PET.lastZ = z; } }
+    M2.large = id !== MER; autour(true); updateBanner(); return true;
+  };
+  /* sortir d'une île vers la Grande Mer, ou y arriver d'ailleurs */
+  function sors(o, ang, sansV) {
+    if (voyage || M2.part || player.dying) return; const a = ang == null ? Math.atan2(-o.Z, -o.X) : ang, d = (o.k === 'espace' ? 14 : o.bord(a) + SORTIE), x = o.X + cos(a) * d, z = o.Z + sin(a) * d, e = etat(), quoi = {ciel: 'nuages', eau: 'bulles', espace: 'fusee'}[o.k], la = () => { player.pos.set(x, 0, z); if (ang == null) player.rot = Math.PI / 2 - a; if (o.k === 'ciel' && e.so) { e.jy = Math.max(12, ALT); e.sy = e.jy; } remet(e, x, z); if (sansV) return; if (!e.so && !e.v.some(Boolean) && !(inSea(player.pos.x, player.pos.z) && e.jy < -1)) (M2.defaut || (() => {}))(x, z); };
+    K.data('retour', {}).w = o.id; if (quoi) passage(quoi, MER, la); else { M2.part = true; travel(MER, 'center', __t('🌊 Cap sur le large…'), () => { M2.part = false; la(); }, 'boat'); setTimeout(() => { M2.part = false; }, 3000); }
+  }
+  M2.sors = sors;
+  /* une plongée, une montée dans les nuages ou un décollage, à la place du chargement */
+  const PAS = {bulles: ['#1d6a96', '#06203c', 'rgba(223,246,255,.85)', 'monte'], nuages: ['#bfe6ff', '#ffffff', 'rgba(255,255,255,.95)', 'descend'], fusee: ['#1a1440', '#05060f', '#ffffff', 'file'], feu: ['#ff8a3d', '#5a1408', '#ffe27a', 'monte']};
+  { const st = document.createElement('style'); st.textContent = '#pas285{position:fixed;inset:0;z-index:60;opacity:0;transition:opacity .6s ease;pointer-events:none;overflow:hidden}#pas285.on{opacity:1}#pas285 i{position:absolute;border-radius:50%}@keyframes p285monte{from{transform:translateY(110vh)}to{transform:translateY(-20vh)}}@keyframes p285descend{from{transform:translateY(-40vh) scale(1)}to{transform:translateY(130vh) scale(1.6)}}@keyframes p285file{from{transform:translateY(-20vh) scaleY(1)}to{transform:translateY(120vh) scaleY(14)}}#pas285 b{position:absolute;left:0;right:0;top:42%;text-align:center;color:#fff;font:700 26px Fredoka,system-ui,sans-serif;text-shadow:0 2px 0 #1d2340,0 0 12px #1d234099}@media (prefers-reduced-motion:reduce){#pas285 i{animation:none!important}}'; document.head.appendChild(st); }
+  function passage(k, id, la) {
+    if (M2.part || voyage) return; M2.part = true; const [c1, c2, c3, an] = PAS[k], el = document.createElement('div'); el.id = 'pas285'; let h = ''; for (let i = 0; i < 40; i++) { const s = k === 'nuages' ? 120 + Math.random() * 220 : k === 'fusee' ? 2 + Math.random() * 3 : 6 + Math.random() * 26; h += `<i style="left:${Math.random() * 104 - 6}%;top:0;width:${s}px;height:${k === 'nuages' ? s * 0.55 : s}px;background:${c3};opacity:${0.4 + Math.random() * 0.6};animation:p285${an} ${(0.7 + Math.random()).toFixed(2)}s ${(-Math.random()).toFixed(2)}s linear infinite"></i>`; }
+    el.style.background = `linear-gradient(180deg,${an === 'monte' ? c1 : c2},${an === 'monte' ? c2 : c1})`; el.innerHTML = h + `<b>${esc(WORLDS[id].name)}</b>`; document.body.appendChild(el); void el.offsetWidth; el.classList.add('on'); sfx(k === 'bulles' ? 'bubbles' : k === 'fusee' ? 'rocket' : 'swish'); M2.anim = {k, t: 0};
+    setTimeout(() => { M2.anim = null; M2.part = false; travel(id, 'center', '', la, 'glisse'); if (worldId === id) { M2.large = false; updateBanner(); } el.classList.remove('on'); setTimeout(() => el.remove(), 700); }, 1000);
+  }
+  /* arriver sur une île, depuis la mer */
+  function entre(o, a) {
+    if (voyage || M2.part || player.dying) return; if (!M2.ok(o.id)) { toast(refus(o.id), '#ff9a8b'); return; } if (o.k === 'espace') { passage('fusee', o.id); return; } if (o.k === 'eau') { passage('bulles', o.id); return; } if (o.k === 'ciel') { passage('nuages', o.id); return; }
+    const so = player.soar, jy = player.jy, la = () => { const d = edgeR(a) + 2.2; player.pos.set(cos(a) * d, 0, sin(a) * d); player.jy = -0.15; player.vy = 0; player.rot = Math.atan2(-cos(a), -sin(a)); if (so && canFlyNow()) { player.soar = true; player.soarY = Math.max(9, jy); } terre(); };
+    if (o.k === 'lave') { passage('feu', o.id, la); return; } M2.part = true; travel(o.id, 'center', '🏝️ ' + WORLDS[o.id].name, () => { M2.part = false; la(); }, 'boat'); setTimeout(() => { M2.part = false; }, 3000);
+  }
+  M2.entre = entre;
+  /* on vient de toucher la terre : c'est là seulement que l'île se présente */
+  function terre() { M2.large = false; updateBanner(); if (!W) return; K.data('retour', {}).w = worldId; toast('🏝️ ' + esc(W.name), '#7ee0a1'); sfx('step', 0.1); if (!outfitOk(W)) toast(__tt`Attention : il te faut la ${OUTFITS[outfitFor(W)].name} ici !`, '#ff9a8b'); if (W.arena) setTimeout(() => { if (W && W.arena && !panelOpen && !M2.large) openPanel('arena'); }, 700); }
+  const ub0 = updateBanner; updateBanner = function () { const r = ub0.apply(this, arguments); if (M2.large && W && worldId !== MER) { $('#wTitle').textContent = WORLDS[MER].name; $('#wSub').textContent = __tt`🏝️ ${W.name} : touche le rivage pour y aller`; } return r; };
+  const nonV = o => { if (time - (M2.av || -9) > 4) { M2.av = time; toast(refus(o.id), '#ff9a8b'); } };
+  function bords(dt) {
+    if (!S || !W || !running || voyage || player.dying || M2.part || SPEC.on || time - gT < 0.4 && time >= gT) return; const px = player.pos.x, pz = player.pos.z, jy = player.jy || 0;
+    if (worldId === MER) {
+      for (const o of M2.iles()) {
+        const q = hyp(px - o.X, pz - o.Z); if (q > o.Rr + 60) continue; const a = Math.atan2(pz - o.Z, px - o.X), d = q - o.bord(a);
+        if (o.k === 'espace') continue; if (o.k === 'eau') { if (q < 30 && jy < -17) { if (M2.ok(o.id)) entre(o, a); else { nonV(o); player.jy = -15; player.diveY = -15; } return; } continue; }
+        if (o.k === 'ciel') { if (d < 3 && jy > ALT - 14 && jy < ALT + 26) { if (M2.ok(o.id)) { entre(o, a); return; } nonV(o); pousse(o, a, 4); } continue; }
+        const lim = o.k === 'mer' && HQ() ? ENTREE : 6; if (d > lim || (lim === 6 && jy > 7)) continue; if (!M2.ok(o.id)) { nonV(o); pousse(o, a, lim + 0.5); return; }
+        if (lim === ENTREE) { if (!M2.glisse(o.id, px - o.X, pz - o.Z)) pousse(o, a, lim + 1); } else entre(o, a); return;
+      }
+      return;
+    }
+    const o = TOUT.get(worldId); if (!o || W.interior) return; const q = hyp(px, pz), d = q - edgeAt(px, pz);
+    if (M2.large && d < 4.4 && (!inSea(px, pz) || d < 0)) { if (jy < 6) terre(); }
+    if (!M2.large && d > 9 && canSwim() && M2.relie()) { M2.large = true; updateBanner(); }
+    if (M2.relie()) { if (d > SORTIE) M2.glisse(MER, px + o.X, pz + o.Z); return; }
+    /* graphismes normaux ou bas : on insiste un instant contre le bord, puis un petit chargement ; une île du ciel : seulement en volant */
+    if (typeof MP !== 'undefined' && MP.visit) return; const bord = canSwim() ? 38.4 : o.k === 'ciel' && player.soar ? 2.8 : 1e9; if (d > bord) { M2.b = (M2.b || 0) + dt; if (M2.b > 0.35) { M2.b = 0; sors(o, Math.atan2(pz, px)); } } else M2.b = 0;
+  }
+  const pousse = (o, a, d) => { const r = o.bord(a) + d; player.pos.x = o.X + cos(a) * r; player.pos.z = o.Z + sin(a) * r; };
+
+  /* ================= la vue vers le large ================= */
+  let vue0 = null;
+  M2.regarde = on => {
+    if (on === M2.vue) return; if (on) { vue0 = {fpv, tpv, orb, y: orbYaw, p: orbPitch}; fpv = tpv = false; orb = true; const I = M2.ici(), o = TOUT.get(worldId); let a = player.rot; if (o && I) a = Math.atan2(player.pos.x, player.pos.z); else if (worldId === MER) { const p = M2.proche(player.pos.x, player.pos.z); if (p && p.d < 300) a = Math.atan2(p.o.X - player.pos.x, p.o.Z - player.pos.z); } orbYaw = a + Math.PI; orbPitch = ORB_MIN; M2.vue = true; if (!M2.dejaVu) { M2.dejaVu = true; toast(IS_TOUCH ? __t('🌅 Glisse le doigt pour regarder autour de toi') : __t('🌅 Flèches ← → pour regarder autour de toi'), '#9fdcff'); } }
+    else { M2.vue = false; if (vue0) { fpv = vue0.fpv; tpv = vue0.tpv; orb = vue0.orb; orbYaw = vue0.y; orbPitch = vue0.p; } vue0 = null; } boutons();
+  };
+  const tv0 = toggleView; toggleView = function () { if (M2.vue) M2.regarde(false); return tv0.apply(this, arguments); };
+  const presEau = () => !!grp && !W.interior && !mgOpen && !voyage && (worldId === MER || hyp(player.pos.x, player.pos.z) > edgeAt(player.pos.x, player.pos.z) - 9);
+  M2.bouton = () => `<button class="btn" data-b="vue285" title="${__t('Vue vers le large')}">${M2.vue ? '⬇️' : '🌅'}${IS_TOUCH ? '' : ' ' + (M2.vue ? __t('Vue de haut') : __t('Vue vers le large'))}</button>`;
+  function boutons() { const seul = presEau() && !panelOpen && !M2.veh.some(v => v.on()); NX.bar('vue285', seul ? M2.bouton() : null, () => M2.regarde(!M2.vue)); M2.veh.forEach(v => v.barre && v.on() && v.barre()); }
+  { const st = document.createElement('style'); st.textContent = 'body:not(.touch) #vue285{left:auto!important;right:16px;transform:none!important;bottom:16px!important}body.touch #vue285{bottom:auto!important;left:12px!important;transform:none!important;top:calc(112px + env(safe-area-inset-top))}'; document.head.appendChild(st); }
+
+  /* ================= à chaque image ================= */
+  const up0 = update; update = function (dt) {
+    const r = up0(dt); if (!S || !W) return r; bords(dt); if (M2.anim) { const A = M2.anim; A.t += dt; if (A.k === 'nuages') player.jy = (player.jy || 0) + dt * 9; }
+    if (grp) { t0 -= dt; if (t0 <= 0) { t0 = 0.35; autour(false); boutons(); if (M2.vue && !presEau() && !M2.veh.some(v => v.on())) M2.regarde(false); } const n = nightAmount(); rayM.opacity = 0.13 * n; feuM.color.setScalar(0.62 + 0.38 * n); VUS.forEach((g, id) => { const t = g.userData.tour; if (t) { t.visible = n > 0.06; t.rotation.y = time * 0.55 + (TOUT.get(id).i % 7); } }); couleurs(); } else if (document.getElementById('vue285')) boutons();
+    if (M2.vue && !presEau()) M2.regarde(false); return r;
+  };
+
+  /* ================= la carte : on touche une île pour choisir son cap ================= */
+  const dm0 = drawMini; drawMini = function () { if (worldId !== MER) return dm0.apply(this, arguments); const c = mini, s = 150, k = 69 / 330, X = player.pos.x, Z = player.pos.z; c.clearRect(0, 0, s, s); c.save(); c.beginPath(); c.arc(75, 75, 75, 0, 7); c.clip(); c.fillStyle = '#2a8fd0'; c.fillRect(0, 0, s, s); const rond = (x, z, r, f, t) => { c.fillStyle = f; c.beginPath(); c.arc(75 + (x - X) * k, 75 + (z - Z) * k, r, 0, 7); c.fill(); if (t) c.stroke(); };
+    for (const o of M2.iles()) { if (hyp(o.X - X, o.Z - Z) > 330 + o.Rr * 1.3) continue; const T = T_(o.id); [[5, T.sand || 0xf2dc94], [0, T.ground || 0x7ccf5a]].forEach(([m, col]) => { c.fillStyle = '#' + tc.set(col).getHexString(); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, e = (o.bord(a) + m); c.lineTo(75 + (o.X - X + cos(a) * e) * k, 75 + (o.Z - Z + sin(a) * e) * k); } c.closePath(); c.fill(); }); } c.strokeStyle = '#1d2340'; c.lineWidth = 1; rond(0, 0, 3, '#ffe27a', 1); (W.mapMarks || []).forEach(m => { if (hyp(m.x - X, m.z - Z) < 330) { c.font = __t('13px sans-serif'); c.textAlign = 'center'; c.fillText(m.t, 75 + (m.x - X) * k, 80 + (m.z - Z) * k); } }); MP.remotes.forEach(q => { if (q.p && !q.p.iv && !q.p.sp) rond(q.x, q.z, 3.4, '#3a8dff', 1); }); const b = M2.cap && TOUT.get(M2.cap); if (b) { const a = Math.atan2(b.Z - Z, b.X - X); c.save(); c.translate(75 + cos(a) * 62, 75 + sin(a) * 62); c.rotate(a); c.fillStyle = '#ffc933'; c.beginPath(); c.moveTo(9, 0); c.lineTo(-5, -6); c.lineTo(-5, 6); c.closePath(); c.fill(); c.stroke(); c.restore(); }
+    c.translate(75, 75); c.rotate(-player.rot + Math.PI); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5); c.lineTo(-5, 5); c.closePath(); c.fill(); c.stroke(); c.restore(); };
+  /* la carte de la mer, dans une fenêtre ou en grand */
+  M2.dessine = (cv, css) => { const dpr = Math.min(2, devicePixelRatio || 1); if (cv.width !== css * dpr) { cv.width = cv.height = css * dpr; cv.style.width = cv.style.height = css + 'px'; } const c = cv.getContext('2d'), k = css / 2 / 1720, m = css / 2, P = (x, z) => [m + x * k, m + z * k]; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, css, css); c.fillStyle = '#2a8fd0'; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.strokeStyle = '#ffffff33'; [500, 1000, 1500].forEach(r => { c.beginPath(); c.arc(m, m, r * k, 0, 7); c.stroke(); });
+    const l = M2.iles(); l.forEach(o => { const T = T_(o.id), ok = M2.ok(o.id); [[14, T.sand || 0xf2dc94], [0, T.ground || 0x7ccf5a]].forEach(([mm, col]) => { c.globalAlpha = ok ? 1 : 0.55; c.fillStyle = '#' + tc.set(col).getHexString(); c.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, e = o.bord(a) + mm, q = P(o.X + cos(a) * e, o.Z + sin(a) * e); c.lineTo(q[0], q[1]); } c.closePath(); c.fill(); }); c.globalAlpha = 1; if (M2.cap === o.id) { const q = P(o.X, o.Z); c.strokeStyle = '#ffc933'; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1], (o.Rr + 30) * k, 0, 7); c.stroke(); } });
+    const pl = [], txt = (x, z, t, px, col) => { const [a, b0] = P(x, z); c.font = __tt`700 ${px}px Fredoka, sans-serif`; const w = c.measureText(t).width; for (const dy of [px * 0.35, px * 1.7, -px * 1.2]) { const b = b0 + dy, q = [a - w / 2, b - px, a + w / 2, b + 2]; if (pl.some(r => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3])) continue; pl.push(q); c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(29,35,64,.9)'; c.strokeText(t, a, b); c.fillStyle = col; c.fillText(t, a, b); return; } }, px = css < 480 ? 8.5 : 11.5, court = n => css < 480 ? n.replace(/^(?:Île|Pays|Cité|Station) (?:de la |de l’|des |du |de )?/, '') : n;
+    const I = M2.ici(); if (M2.cap && TOUT.get(M2.cap)) { const b = TOUT.get(M2.cap); if (I) { c.setLineDash([6, 5]); c.strokeStyle = '#ffc933'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(...P(I[0], I[1])); c.lineTo(...P(b.X, b.Z)); c.stroke(); c.setLineDash([]); } txt(b.X, b.Z, court(WORLDS[b.id].name), px + 2, '#ffe27a'); } c.font = __tt`${Math.round(px * 1.5)}px sans-serif`; c.textAlign = 'center'; c.fillText('🗼', m, m + 5); (worldId === MER && W.mapMarks || []).forEach(q => { const [a, b] = P(q.x, q.z); c.fillText(q.t, a, b + 5); });
+    l.filter(o => !o.po).forEach(o => txt(o.X, o.Z, (M2.ok(o.id) ? '' : '🔒 ') + court(WORLDS[o.id].name), px, M2.ok(o.id) ? '#fff' : '#dfe4f5')); if (css > 620) l.filter(o => o.po).forEach(o => txt(o.X, o.Z, WORLDS[o.id].name, 9, '#d8ecff')); if (I) { const [a, b] = P(I[0], I[1]); c.save(); c.translate(a, b); c.rotate(-player.rot + Math.PI); c.fillStyle = '#ff3b4e'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -9); c.lineTo(7, 7); c.lineTo(-7, 7); c.closePath(); c.fill(); c.stroke(); c.restore(); } };
+  M2.touche = (cv, ev) => { const r = cv.getBoundingClientRect(), k = 1720 * 2 / r.width, x = (ev.clientX - r.left - r.width / 2) * k, z = (ev.clientY - r.top - r.height / 2) * k; let b = null, m = 60; M2.iles().forEach(o => { const d = hyp(o.X - x, o.Z - z) - o.Rr; if (d < m) { m = d; b = o; } }); if (!b) return null; M2.vise(M2.cap === b.id ? null : b.id); return b; };
+  M2.vise = id => { M2.cap = id; window.MER2_SM.SM.but = id; if (id) { const o = TOUT.get(id), I = M2.ici(); toast(`🧭 ${esc(WORLDS[id].name)}${I ? ' · ' + Math.max(0, Math.round(M2.rive(o, I[0], I[1]))) + ' m' : ''}${M2.ok(id) ? '' : ' · ' + __t('🔒 niveau ') + (WORLDS[id].req || 1)}`, '#ffe27a'); } };
+  const db0 = drawBigMap; drawBigMap = function () { if (worldId !== MER) return db0.apply(this, arguments); const cv = $('#bigMapC'), b = cv.parentElement.getBoundingClientRect(); M2.dessine(cv, Math.floor(Math.max(200, Math.min(b.width, b.height, 900)))); };
+  $('#bigMapC').addEventListener('click', ev => { if (worldId !== MER) return; ev.stopPropagation(); if (M2.touche(ev.currentTarget, ev)) drawBigMap(); });
+  K.tests.mer285 = () => ({M2, TOUT, bords, passage, etat});
+})();
+
+</script>
+<script id="mod-z286-mer-navire">
+/* ===== La Grande Mer, partie 2 : piloter son bateau, l'équipage, le vent, la longue-vue, l'escale au phare du large, et tout ce qui vit en mer (bateaux, dauphins, mouettes, bateau fantôme, îlots, poissons du large) ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, M2 = window.MER2, SMX = window.MER2_SM, {item, btn, row} = K, MER = M2.MER, TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, V3 = (x, y, z) => new THREE.Vector3(x, y, z), ecart = (a, b) => Math.atan2(sin(a - b), cos(a - b)), lv = () => Math.max(1, S.level || 1);
+  const D = () => { const d = K.data('navire', {n: 0, il: {}, ft: 0, fn: -1, km: 0, po: 0}); if (!d.il || typeof d.il !== 'object' || Array.isArray(d.il)) d.il = {}; return d; };
+  const PONT = 2.35, ARR = 2.3; /* le barreur se tient à l'arrière, sur le château */
+
+  /* ================= un bateau aux couleurs de quelqu'un ================= */
+  const CLES = ['hull', 'deck', 'sail', 'trim', 'flag'], DEC = Object.keys(BOAT_DECOS), code = () => { const b = boatStyle(); return CLES.map(k => (+b[k] || 0).toString(16)).join('.') + '.' + DEC.reduce((n, k, i) => n + (b.deco && b.deco[k] ? 1 << i : 0), 0); };
+  const lisCode = c => { const l = String(c).split('.'); if (l.length !== 6) return null; const st = {}; CLES.forEach((k, i) => { const v = parseInt(l[i], 16); st[k] = v >= 0 && v <= 0xffffff ? v : BOAT_STYLE_DEF[k]; }); const m = +l[5] || 0; st.deco = {}; DEC.forEach((k, i) => { if (m >> i & 1) st.deco[k] = true; }); return st; };
+  /* makeVehicleMesh lit le bateau du joueur : on lui prête un instant celui d'un autre */
+  function bateau(st) { const b0 = S.boatStyle; if (st) S.boatStyle = Object.assign({name: ''}, st); try { const v = makeVehicleMesh('boat'); v.g.rotation.y = Math.PI; const g = new THREE.Group(); g.add(v.g); const fl = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2.2, 6).translate(0, -1.1, 0).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({color: 0xff5a4a})); fl.position.set(0, 9.4, -0.4); g.add(fl); g.userData.noRelief = g.userData.garde230 = g.userData.isHuman = g.userData.remote = true; return {g, v, fl}; } finally { S.boatStyle = b0; } }
+
+  /* ================= le vent : le même pour tout le monde, il tourne lentement ================= */
+  const vent = (t = srvNow()) => ({a: 1.9 * sin(t / 410000) + 1.3 * sin(t / 1130000 + 1) + t / 2900000 % TAU, f: 0.72 + 0.28 * sin(t / 300000)}), pousse = h => { const v = vent(); return 1 + 0.34 * v.f * cos(ecart(h, v.a)); };
+
+  /* ================= piloter ================= */
+  const BT = {on: false, g: null, h: 0, v: 0, x: 0, z: 0, park: null, pen: 0};
+  const merIci = () => !!W && !W.interior && canSwim();
+  function mettre(x, z, h, v) {
+    if (BT.on || !merIci() || player.dying) return false; if (EQ.on) quitte(); if (window.balFin) window.balFin(); if (SMX.SM.on) SMX.descendre(); if (player.riding) setRiding(false); if (player.soar) player.soar = false; if (player.emote) player.emote = null; oter(); const b = bateau(); Object.assign(BT, {on: true, b, g: b.g, h: h == null ? player.rot : h, v: v || 0, x, z, t: 0, pen: 0}); worldGroup.add(b.g); player.pos.set(x, 0, z); player.jy = PONT; player.vy = 0; player.diveY = null; player.glide = false; b.g.position.set(x, 0, z); b.g.rotation.y = BT.h; quai(false);
+    if (!M2.enCours) { sfx('horn', 0.2); const d = D(); if (!d.n) toast(IS_TOUCH ? __t('⛵ Dirige ton bateau avec le joystick. Avec le vent dans le dos, il va plus vite !') : __t('⛵ Dirige ton bateau avec les flèches ou ZQSD. Avec le vent dans le dos, il va plus vite !'), '#9fdcff'); d.n++; K.save(); } barre(); return true;
+  }
+  const oter = () => { if (BT.park && BT.park.g.parent) BT.park.g.parent.remove(BT.park.g); if (BT.park) { const i = interactables.indexOf(BT.park.it); if (i >= 0) interactables.splice(i, 1); } BT.park = null; };
+  /* on prend un autre transport : le bateau reste là où il est */
+  M2.laisse = () => { if (window.balFin) window.balFin(); if (BT.on) { BT.on = false; if (FISH.st) fishStop(); garer(); barre(); } if (EQ.on) quitte(); };
+  const quai = v => { if (worldGroup) worldGroup.children.forEach(o => { if (o.userData.quai286) o.visible = v; }); };
+  function garer() { oter(); const g = BT.g, x = BT.x, z = BT.z, it = {pos: V3(x, 0, z), r: 11, label: __t('Remonter sur ton bateau'), action: () => mettre(x, z, BT.h)}; BT.park = {g, it, x, z}; interactables.push(it); }
+  /* descendre : sur la plage si elle est tout près, sinon dans l'eau à côté du bateau */
+  function descendre(plage) {
+    if (!BT.on) return; const h = BT.h; BT.on = false; if (FISH.st) fishStop(); garer(); let ok = false; const q = hyp(BT.x, BT.z), a = Math.atan2(BT.z, BT.x), e = worldId === MER ? null : edgeR(a);
+    if (e != null && (plage || q - e < 17)) { const d = e + 2.4; player.pos.set(cos(a) * d, 0, sin(a) * d); player.jy = -0.15; player.rot = Math.atan2(-cos(a), -sin(a)); ok = true; }
+    if (!ok) { player.pos.set(BT.x + cos(h) * 3.4, 0, BT.z - sin(h) * 3.4); player.jy = SWIM_Y; player.diveY = SWIM_Y; } player.vy = 0; sfx(ok ? 'dock' : 'splash', 0.2); barre();
+  }
+  function appeler() {
+    if (BT.on) { descendre(); return; } if (EQ.on) { quitte(); return; } if (voyage || player.dying) { K.bad(__t('Pas maintenant !')); return; } if (W && W.interior) { K.bad(__t('Sors d’abord : ton bateau t’attend au port.')); return; } closePanel(); if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { K.bad(__t('🌪️ Impossible dans la tornade !')); return; }
+    if (merIci()) { if (worldId === MER) { inSea(player.pos.x, player.pos.z) ? mettre(player.pos.x, player.pos.z) : mettre(22, 8, 1); return; }
+      const nage = inSea(player.pos.x, player.pos.z), port = W.hub || W.depart || W.boss || W.baseIsle || W.market || W.arena || W.sanct || W.race; let a = nage || !port ? Math.atan2(player.pos.z, player.pos.x) : Math.PI / 2; if (!nage && !port && hyp(player.pos.x, player.pos.z) < 1) a = Math.PI / 2; const d = Math.max(edgeR(a) + 15, nage ? hyp(player.pos.x, player.pos.z) : 0); mettre(cos(a) * d, sin(a) * d, Math.PI / 2 - a); return; }
+    if (W && (W.jeu || W.arena || W.tower || W.race)) { K.bad(__t('Pas de mer ici pour ton bateau.')); return; } M2.sors(M2.pres(worldId), null);
+  }
+  M2.defaut = (x, z) => mettre(x, z, player.rot);
+  M2.veh.push({on: () => BT.on, garde: () => ({h: BT.h, v: BT.v, pen: BT.pen, st: BT.v}), remet: (d, x, z) => { if (mettre(x, z, d.h, d.v)) { BT.pen = d.pen; BT.t = 9; } }, barre: () => barre()});
+  HOOK.travel.push(id => { if (BT.on) NX.tx('cap286', {w: String(id)}); BT.on = false; BT.b = BT.g = null; BT.park = null; if (EQ.on) EQ.vu = time; setTimeout(barre, 0); });
+  const ride0 = setRiding; setRiding = function (on) { if (on && (BT.on || EQ.on)) return; return ride0.apply(this, arguments); };
+  const soar0 = soarSet; soarSet = function (on) { if (on && (BT.on || EQ.on)) { K.bad(__t('Descends d’abord du bateau.')); return; } return soar0.apply(this, arguments); };
+  const jump0 = tryJump; tryJump = function () { if (BT.on || EQ.on) return; return jump0.apply(this, arguments); };
+  const att0 = attack; attack = function () { if (BT.on) { peche(); return; } if (EQ.on) return; return att0.apply(this, arguments); };
+  HOOK.speed.push(() => BT.on || EQ.on ? 0.14 : 1); HOOK.hurt.push(() => BT.on || EQ.on ? 0 : 1);
+
+  /* ================= la barre de boutons ================= */
+  { const st = document.createElement('style'); st.textContent = 'body.bt286 :is(#hotbar,#quests,#wname,#bUp,#bDown){display:none!important}body.bt286.touch #mbtns>*{display:none!important}'; document.head.appendChild(st); }
+  const T0 = t => IS_TOUCH ? '' : ' ' + t, B0 = (k, e, t, c) => `<button class="btn${c ? ' ' + c : ''}" data-b="${k}" title="${t}" aria-label="${t}">${e}${T0(t)}</button>`;
+  function barre() {
+    const on = BT.on || EQ.on; document.body.classList.toggle('bt286', on); if (!on) { NX.bar('bar286', null); return; }
+    NX.bar('bar286', M2.bouton() + (BT.on ? B0('pe', '🎣', __t('Pêcher')) : '') + B0('ca', '🗺️', __t('Où aller ?')) + B0('so', '🚪', __t('Descendre'), 'red'), b => { if (b === 'vue285') M2.regarde(!M2.vue); else if (b === 'pe') peche(); else if (b === 'ca') openPanel('mer286'); else if (BT.on) descendre(); else quitte(); });
+  }
+  M2.hud = (t, fl) => { const l = t.split('<br>'); if (BT.on || EQ.on) { const p = Math.round((pousse(BT.on ? BT.h : EQ.h || 0) - 1) * 100), w = vent().a; l[0] = `⛵ ${__tt`${Math.round((BT.on ? BT.v : EQ.v || 0) * 1.9)} nœuds`} · 💨 ${fl(player.pos.x + sin(w) * 50, player.pos.z + cos(w) * 50)} ${p >= 0 ? '+' : ''}${p} %`; } if (FAN.txt) l.push(FAN.txt); return l.join('<br>'); };
+
+  /* ================= la pêche au large ================= */
+  const OU = __t('Au large, depuis ton bateau'), LARGE = {mer286_lune: [__t('Poisson-lune de haute mer'), 'r'], mer286_voilier: [__t('Voilier argenté'), 'e'], mer286_thon: [__t('Thon des tempêtes'), 'e'], mer286_regalec: [__t('Régalec, le roi des harengs'), 'l']};
+  Object.entries(LARGE).forEach(([k, [n, r]]) => { if (!FISH_DB[k]) FISH_DB[k] = {name: __t(n), rar: r, uni: OU}; });
+  const loin = () => { if (worldId !== MER || !BT.on) return false; const p = M2.proche(player.pos.x, player.pos.z); return !p || p.d > 80; };
+  const fp0 = fishPick; fishPick = function () { if (loin()) { const r = Math.random(); if (r < 0.03) return 'mer286_regalec'; if (r < 0.16) return Math.random() < 0.5 ? 'mer286_voilier' : 'mer286_thon'; if (r < 0.42) return 'mer286_lune'; } return fp0.apply(this, arguments); };
+  function peche() {
+    if (!BT.on) return; if (FISH.st) { fishPress(); return; } if (Math.abs(BT.v) > 1.2) { toast(__t('🎣 Arrête d’abord ton bateau pour pêcher.'), '#9fdcff'); return; } if (player.atkCd > 0) return; const i = S.weapons.indexOf('canne'); if (i < 0) { toast(__t('Il te faut une canne à pêche (60 $ à la forge)'), '#ff9a8b'); return; }
+    if (curWeaponId() !== 'canne') { if (i >= handCount()) { toast(__t('Mets d’abord ta canne à pêche dans une case de ta main (Sac).'), '#ff9a8b'); return; } S.slot = i; equip(); } BT.v = 0; const ok = fishCast(); if (ok) toast(loin() ? __t('🎣 Ta ligne est au large : de rares poissons vivent ici !') : __t('🎣 Va plus loin de toute île pour les poissons rares du large.'), '#9fdcff');
+  }
+  HOOK.fish.push(k => { if (LARGE[k]) { D().po++; achCheck(); } });
+
+  /* ================= l'équipage : monter sur le bateau d'un ami ================= */
+  const EQ = {on: false, id: 0, pl: 0, vu: 0}, PLACES = [[0.8, 3.4], [-0.8, 3.4], [0.8, 1.2], [-0.8, 1.2], [0, 4.6]];
+  const nomR = R => esc((R && R.p && R.p.pseudo) || '');
+  function embarque(id) { const R = MP.remotes.get(id); if (!R || !R.p || !R.p.bt286 || EQ.on || BT.on) return; if (SMX.SM.on) SMX.descendre(); if (player.riding) setRiding(false); player.soar = false; const pris = new Set(); MP.remotes.forEach(q => { if (q.p && +q.p.eq286 === id) pris.add(+q.p.pl286 || 0); }); const pl = PLACES.findIndex((_, i) => !pris.has(i)); if (pl < 0) { K.bad(__t('Ce bateau est plein.')); return; } Object.assign(EQ, {on: true, id, pl, vu: time, h: R.rot, v: 0, x: R.x, z: R.z}); K.data('retour', {}).w = W.interior || worldId === MER ? K.data('retour', {}).w : worldId; sfx('step'); toast(__tt`⛵ Tu es à bord du bateau de ${nomR(R)} : il t’emmène !`, '#7ee0a1'); NX.tx('bord286', {}, id); barre(); }
+  function quitte(msg) { if (!EQ.on) return; EQ.on = false; const h = EQ.h || 0; player.pos.set(EQ.x + cos(h) * 4, 0, EQ.z - sin(h) * 4); if (inSea(player.pos.x, player.pos.z)) player.jy = player.diveY = SWIM_Y; else player.jy = groundAt(player.pos.x, player.pos.z); player.vy = 0; if (msg) toast(msg, '#9fdcff'); barre(); }
+  M2.veh.push({on: () => EQ.on, garde: () => ({}), remet: (d, x, z) => { EQ.x = x; EQ.z = z; EQ.vu = time; player.jy = 1.1; }});
+  NX.rx.bord286 = (id, d, who) => { if (BT.on) toast(__tt`⛵ ${esc(who || '')} monte à bord de ton bateau !`, '#7ee0a1'); };
+  /* le capitaine change de monde : avec un petit chargement (graphismes normaux), l'équipage le suit */
+  NX.rx.cap286 = (id, d) => { if (!d || !EQ.on || EQ.id !== id || !WORLDS[d.w] || !(d.w === MER || M2.ile(d.w))) return; const w = d.w, hq = M2.HQ(); setTimeout(() => { if (!EQ.on || EQ.id !== id || worldId === w || voyage || !(w === MER || M2.ok(w))) return; const A = M2.ile(worldId), B2 = M2.ile(w), x = EQ.x + (A ? A.X : 0) - (B2 ? B2.X : 0), z = EQ.z + (A ? A.Z : 0) - (B2 ? B2.Z : 0), la = () => { EQ.vu = time; EQ.x = x; EQ.z = z; player.pos.set(x, 0, z); }; if (hq && (A || worldId === MER)) { M2.glisse(w, x, z); la(); } else travel(w, 'center', '⛵ ' + WORLDS[w].name, la, 'boat'); }, hq ? 60 : 1200); };
+  HOOK.state.push(st => { if (BT.on) { st.bt286 = code(); st.bv286 = Math.round(BT.v); st.x = +(BT.x).toFixed(2); st.z = +(BT.z).toFixed(2); st.rot = +BT.h.toFixed(2); } if (EQ.on) { st.eq286 = EQ.id; st.pl286 = EQ.pl; } if (window.enMontgolfiere && enMontgolfiere()) st.mg286 = 1; });
+  HOOK.remote.push((R, p) => {
+    if (!R || !R.root) return; const c = typeof p.bt286 === 'string' ? p.bt286 : ''; if ((R.bt286 || '') !== c) { R.bt286 = c; if (R.btG) R.root.remove(R.btG.g); R.btG = null; const st = c && lisCode(c); if (st) { R.btG = bateau(st); R.btG.g.position.set(0, -PONT, 0); R.root.add(R.btG.g); } R.root.userData.plein = !!st; /* on ne le rend pas transparent */ }
+    const m = !!p.mg286; if (!!R.mg286 !== m) { R.mg286 = m; if (R.mgG) R.root.remove(R.mgG); R.mgG = null; if (m && window.modeleMontgolfiere) { R.mgG = window.modeleMontgolfiere(1).g; R.root.add(R.mgG); } }
+  });
+
+  /* ================= à chaque image : le bateau avance ================= */
+  HOOK.tick.push(dt => {
+    if (!S || !W) return; if (EQ.on) { suit(dt); return; } if (!BT.on) return; if (!merIci() || !BT.g || BT.g.parent !== worldGroup) { BT.on = false; barre(); return; }
+    BT.t += dt; player.air = AIR_MAX; if (player.soar) player.soar = false; player.kbv = null; if (hyp(player.pos.x - BT.x, player.pos.z - BT.z) > 0.35) { BT.x = player.pos.x; BT.z = player.pos.z; BT.v *= 0.5; } /* la mer a repoussé le bateau */ const mx = player.pos.x - BT.x, mz = player.pos.z - BT.z, m = hyp(mx, mz), avance = m > 0.0005 && !FISH.st, max = (worldId === MER ? 25 : 13) * pousse(BT.h);
+    if (avance) { const q = Math.atan2(mx, mz), e = ecart(q, BT.h), tour = Math.max(-1, Math.min(1, e * 2)); BT.h += tour * dt * (0.75 + Math.min(1, BT.v / 10) * 0.75); BT.pen += (-tour * 0.13 - BT.pen) * Math.min(1, dt * 3); BT.v += (max * Math.max(0.18, cos(e)) - BT.v) * Math.min(1, dt * 0.9); } else { BT.v += (0 - BT.v) * Math.min(1, dt * 0.8); if (BT.v < 0.15) BT.v = 0; BT.pen *= 1 - Math.min(1, dt * 3); }
+    BT.x += sin(BT.h) * BT.v * dt; BT.z += cos(BT.h) * BT.v * dt; D().km += BT.v * dt / 1000;
+    if (worldId === MER) { const ph = hyp(BT.x, BT.z); if (ph < 17 && ph > 0.1) { BT.x *= 17 / ph; BT.z *= 17 / ph; BT.v *= 0.9; } ILOTS.forEach(([X, Z]) => { const d = hyp(BT.x - X, BT.z - Z); if (d < 9 && d > 0.1) { BT.x = X + (BT.x - X) / d * 9; BT.z = Z + (BT.z - Z) / d * 9; BT.v *= 0.9; } }); }
+    player.pos.x = BT.x; player.pos.z = BT.z; player.jy = PONT; player.vy = 0;
+    if (worldId !== MER) { const d = hyp(BT.x, BT.z) - edgeAt(BT.x, BT.z); if (d < 9) { if (BT.t > 1 && BT.v > 0.4) { descendre(true); return; } const k = (edgeAt(BT.x, BT.z) + 9) / Math.max(1, hyp(BT.x, BT.z)); BT.x *= k; BT.z *= k; player.pos.x = BT.x; player.pos.z = BT.z; } }
+  });
+  function suit(dt) {
+    const R = MP.remotes.get(EQ.id); player.air = AIR_MAX; player.kbv = null; if (R && R.p && R.p.bt286) { EQ.vu = time; EQ.x = R.x; EQ.z = R.z; EQ.h = R.rot; EQ.v = +R.p.bv286 || 0; } else if (time - EQ.vu > (R ? 2.5 : 12)) { quitte(__t('⛵ Le bateau s’est arrêté : tu es descendu.')); return; }
+    player.pos.x = EQ.x; player.pos.z = EQ.z; player.jy = 1.1; player.vy = 0;
+  }
+  const poseur = (y, dx, dz, h) => { const c = cos(h), s = sin(h); playerGroup.position.set(player.pos.x + c * dx + s * dz, y, player.pos.z - s * dx + c * dz); };
+  const up0 = update; update = function (dt) {
+    const r = up0(dt); if (!S || !W) return r; if (voyage) return r;
+    if (BT.on && BT.g) { const g = BT.g, y = -0.75 + sin(time * 1.5) * 0.12; g.position.set(BT.x, y, BT.z); g.rotation.set(sin(time * 1.1) * 0.015 - Math.min(0.05, BT.v * 0.002), BT.h, BT.pen + sin(time * 0.9) * 0.02, 'YXZ'); BT.b.v.anim(time); BT.b.fl.rotation.y = vent().a - BT.h + sin(time * 5) * 0.12; player.jy = PONT; poseur(y + PONT + 0.05, 0, -ARR, BT.h); playerGroup.rotation.y = 0; debout(BT.h, true); sillage(dt, BT.x, BT.z, BT.h, BT.v); }
+    if (EQ.on) { const [dx, dz] = PLACES[EQ.pl] || PLACES[0]; poseur(0.3 + sin(time * 1.5) * 0.12, dx, dz, EQ.h || 0); debout(EQ.h || 0, false); }
+    if (!BT.on && !EQ.on && P.g.userData.bt286) { P.g.userData.bt286 = false; P.g.rotation.x = 0; }
+    MP.remotes.forEach(R => { if (R.btG) { R.btG.v.anim(time); R.btG.fl.rotation.y = vent().a - R.rot; if (R.h && R.h.g) { R.h.g.position.z = -ARR; R.h.legL.rotation.x = R.h.legR.rotation.x = 0; } if (hyp(R.x - player.pos.x, R.z - player.pos.z) < 90) sillage(dt, R.x, R.z, R.rot, +R.p.bv286 || 0); } else if (R.p && R.p.eq286) { const q = MP.remotes.get(+R.p.eq286), moi = BT.on && +R.p.eq286 === MP.me, c = q && q.btG ? [q.x, q.z, q.rot] : moi ? [BT.x, BT.z, BT.h] : null, pl = PLACES[+R.p.pl286 || 0] || PLACES[0]; if (c) { const C = cos(c[2]), s = sin(c[2]); R.root.position.set(c[0] + C * pl[0] + s * pl[1], 0.35, c[1] - s * pl[0] + C * pl[1]); R.root.rotation.y = c[2]; } } if (R.mgG && R.h) R.h.legL.rotation.x = R.h.legR.rotation.x = 0; });
+    vie(dt); longueTick(dt); return r;
+  };
+  function debout(h, barreur) { player.rot = h; P.g.rotation.set(0, h, 0); P.g.position.set(0, 0, 0); P.g.userData.bt286 = true; P.legL.rotation.x = P.legR.rotation.x = 0; if (barreur && !FISH.st) { P.armL.rotation.x = P.armR.rotation.x = -1.05 + sin(time * 1.3) * 0.06; } }
+  let silT = 0; function sillage(dt, x, z, h, v) { if (v < 2) return; silT -= dt; if (silT > 0) return; silT = 0.1; [-1, 1].forEach(s => wxKick(x - sin(h) * 4.4 + cos(h) * s * 1.2, -0.6, z - cos(h) * 4.4 - sin(h) * s * 1.2, 0xffffff, 1, 1.4, 0.7, 6)); if (v > 7) wxKick(x + sin(h) * 5.4, -0.4, z + cos(h) * 5.4, 0xffffff, 2, 2.4, 1.6, 8); }
+  NX.cam(() => { if (!(BT.on || EQ.on) || M2.vue || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x, 19 * n, player.pos.z + 25 * n, player.pos.x, 1.5, player.pos.z - 7]; });
+
+  /* ================= au port : la barre du bateau et la longue-vue ================= */
+  HOOK.world.push(id => {
+    if (!S || !W || W.interior || !M2.ile(id) || !canSwim() || (typeof MP !== 'undefined' && MP.visit)) return; const port = W.hub || W.depart || W.boss || W.baseIsle || W.market || W.arena || W.sanct || W.race; if (!port) return;
+    interactables.push({pos: V3(0, 0, R + 6.4), r: 2.4, label: __t('Piloter ton bateau'), action: () => { player.rot = 0; appeler(); }});
+    const x = 5.6, z = R - 1.2, y = Math.max(-0.15, hAt(x, z)), g = new THREE.Group(), or = 0xd8a23a; g.position.set(x, y, z); [0, 1, 2].forEach(k => { const a = k * 2.09, l = CYL(0.05, 0.05, 1.7, 0x6b4a2e, 5); l.position.set(cos(a) * 0.32, 0.75, sin(a) * 0.32); l.rotation.set(-sin(a) * 0.38, 0, cos(a) * 0.38); g.add(l); }); const t = new THREE.Group(); t.position.y = 1.6; [[0.15, 0.7, -0.45], [0.18, 0.7, 0.15], [0.22, 0.6, 0.72]].forEach(([r, h, dz], i) => { const c = CYL(r, r - 0.02, h, i === 1 ? 0x7a4a2a : or, 12); c.rotation.x = Math.PI / 2; c.position.z = dz; t.add(c); }); t.rotation.x = -0.06; g.add(t); worldGroup.add(g); addLabel(g, 2.7, __t('🔭 Longue-vue'), 'portal'); colliders.push({x, z, r: 0.5}); interactables.push({pos: V3(x, 0, z), r: 2.3, label: __t('Regarder dans la longue-vue'), action: () => longue(x, y + 2.1, z + 1.4)});
+  });
+  const LV = {on: false};
+  function longue(x, y, z) {
+    if (LV.on || voyage) return; closePanel(); const I = M2.ici(), pr = I && M2.iles().filter(o => o.id !== worldId && o.k !== 'eau').map(o => ({o, d: M2.rive(o, I[0], I[1])})).filter(q => q.o.Z > I[1] - 60 || worldId === MER).sort((a, b) => a.d - b.d)[0], o0 = M2.ile(worldId), O = o0 ? [o0.X, o0.Z] : [0, 0]; Object.assign(LV, {on: true, x, y, z, O, h: pr ? Math.atan2(pr.o.X - O[0] - x, pr.o.Z - O[1] - z) : 0, v: 0.01, zo: 1, nom: '', fov: camera.fov}); document.body.classList.add('lv286'); M2.loin = 900; M2.force(); if (NIGHT.base) { LV.nb = NIGHT.base; LV.ff = [NIGHT.base.fogN, NIGHT.base.fogF]; NIGHT.base.fogN = 500; NIGHT.base.fogF = 1300; NIGHT.lastW = null; } camera.far = 1500; mgOpen = true;
+    const el = LV.el = document.createElement('div'); el.id = 'lv286'; el.className = 'pe'; el.innerHTML = `<div class="rond"></div><div class="nom" aria-live="polite"></div><div class="bas"><button class="btn" data-z="1">🔍 ${__t('Zoom')}</button><button class="btn green" data-c="1">🧭 ${__t('Mettre le cap')}</button><button class="btn red" data-x="1">${__t('Fermer')}</button></div>`; document.body.appendChild(el);
+    let p = null; el.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; p = [ev.clientX, ev.clientY]; try { el.setPointerCapture(ev.pointerId); } catch (e) { void e; } }); el.addEventListener('pointermove', ev => { if (!p) return; const k = camera.fov / 60 * 0.004; LV.h += (ev.clientX - p[0]) * k; LV.v = Math.max(-0.12, Math.min(0.5, LV.v + (ev.clientY - p[1]) * k)); p = [ev.clientX, ev.clientY]; }); ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, () => { p = null; })); el.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; if (b.dataset.x) ferme(); else if (b.dataset.z) LV.zo = LV.zo === 1 ? 2.2 : 1; else if (LV.o) M2.vise(LV.o.id); }); sfx('open', 0.1);
+  }
+  function ferme() { if (!LV.on) return; LV.on = false; if (LV.el) LV.el.remove(); LV.el = null; mgOpen = false; document.body.classList.remove('lv286'); M2.loin = 0; if (LV.nb && NIGHT.base === LV.nb) { [NIGHT.base.fogN, NIGHT.base.fogF] = LV.ff; NIGHT.lastW = null; } camera.far = 600; camera.fov = LV.fov; resize(); M2.force(); }
+  document.addEventListener('keydown', ev => { if (LV.on && ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); ferme(); } else if (LV.on && /^Arrow|^[zqsdwaZQSDWA]$/.test(ev.key)) { LV.k = LV.k || {}; LV.k[ev.key.toLowerCase()] = true; } }, true); document.addEventListener('keyup', ev => { if (LV.k) LV.k[ev.key.toLowerCase()] = false; }, true); HOOK.travel.push(ferme); K.pad.push((i, p) => { if (!LV.on || i !== 1) return false; if (p) ferme(); return true; });
+  NX.cam(() => LV.on ? [LV.x, LV.y, LV.z, LV.x + sin(LV.h) * cos(LV.v) * 10, LV.y + sin(LV.v) * 10, LV.z + cos(LV.h) * cos(LV.v) * 10] : null);
+  function longueTick(dt) {
+    if (!LV.on) return; const k = LV.k || {}, j = joy.active ? joy : {x: 0, y: 0}, z = LV.zo === 1 ? 0.55 : 0.25; LV.h -= ((k.arrowright || k.d ? 1 : 0) - (k.arrowleft || k.q || k.a ? 1 : 0) + j.x) * dt * z; LV.v = Math.max(-0.12, Math.min(0.5, LV.v + ((k.arrowup || k.z || k.w ? 1 : 0) - (k.arrowdown || k.s ? 1 : 0) - j.y) * dt * z * 0.7)); const f = (innerWidth < innerHeight ? 34 : 22) / LV.zo; if (Math.abs(camera.fov - f) > 0.05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 7); camera.updateProjectionMatrix(); }
+    let b = null; const x = LV.x + LV.O[0], y = LV.z + LV.O[1]; M2.iles().forEach(o => { if (o.id === worldId || o.k === 'eau') return; const d = hyp(o.X - x, o.Z - y); if (d > 900) return; const e = Math.abs(ecart(Math.atan2(o.X - x, o.Z - y), LV.h)); if (e < Math.atan(o.Rr / d) + 0.03 && d < (b ? b.d : 1e9)) b = {o, d}; }); LV.o = b && b.o; const n = b ? `<b>${esc(WORLDS[b.o.id].name)}</b><br>${M2.ok(b.o.id) ? '' : '🔒 '}${__tt`niveau ${WORLDS[b.o.id].req || 1}`} · ${Math.round(M2.rive(b.o, x, y))} m` : __t('Tourne la longue-vue pour trouver une île'); if (n !== LV.nom) { LV.nom = n; LV.el.querySelector('.nom').innerHTML = n; }
+  }
+  { const st = document.createElement('style'); st.textContent = '#lv286{position:fixed;inset:0;z-index:40;touch-action:none;cursor:grab}#lv286 .rond{position:absolute;inset:0;background:radial-gradient(circle at 50% 47%,transparent 0 min(41vw,41vh),#0b1020 calc(min(41vw,41vh) + 3px))}#lv286 .nom{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);background:#1d2340e6;color:#fff;border:3px solid #ffc933;border-radius:14px;padding:6px 14px;font:600 15px system-ui,sans-serif;text-align:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box}#lv286 .bas{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}body.lv286 :is(#stats,#mountBtns,#topr,#quests,#hotbar,#banner,#wname,#prompt,#mbtns,#chat,.nxbar,.lbl,#mer253){display:none!important}'; document.head.appendChild(st); }
+
+  /* ================= ce qui vit en mer ================= */
+  const ILOTS = [], MOTS = [__t('« Si tu lis ce message, tourne-toi vers le soleil : c’est toujours une bonne direction. » — Capitaine Moustache'), __t('« J’ai perdu ma chaussette gauche ici. Garde-la si tu la trouves. » — Un marin'), __t('« Le trésor n’était pas sur cette île. Ni sur la suivante. » — Barbe-Bleue'), __t('« Les dauphins aiment les bateaux rapides. Essaie avec le vent dans le dos ! »'), __t('« Une nuit, j’ai suivi un bateau tout vert dans la brume… »'), __t('« Le régalec existe, je l’ai vu ! Il vit loin, très loin de toutes les îles. »'), __t('« Ici, il n’y a qu’un palmier. Mais quel palmier ! »'), __t('« Bois de l’eau, mets un chapeau, et dis bonjour aux mouettes. »'), __t('« Celui qui trouvera tous les îlots sera un vrai navigateur. »')];
+  { const r = rng(2286); for (let t = 0; t < 4000 && ILOTS.length < 9; t++) { const a = Math.round(r() * 628) / 100, d = 300 + Math.round(r() * 1150), x = Math.round(cos(a) * d), z = Math.round(sin(a) * d); if (M2.tout().some(o => hyp(o.X - x, o.Z - z) < o.Rr + 34) || ILOTS.some(q => hyp(q[0] - x, q[1] - z) < 330)) continue; ILOTS.push([x, z]); } }
+  const PNJ = []; let vieG = null;
+  const nuitFan = () => { const n = Math.floor((srvNow() + DAY_MS / 2) / DAY_MS); return {n, ok: FAN.force > srvNow() || nightAmount() > 0.55 && rng(strHash('fantome:' + n) % 2147483000)() < 0.45}; }, FAN = {txt: '', t: 0, force: 0};
+  function voilier(c1, c2) { const g = new THREE.Group(), F = new M2.Fonte(), G = M2.formes; F.pose(G.box(), c1, 0, 0.1, 0, 2, 1, 5); F.pose(G.con(4), c1, 0, 0.1, 3.4, 1.4, 1.9, 0.7, 0, Math.PI / 2, 0); F.pose(G.box(), 0xd8b98a, 0, 0.62, 0, 1.7, 0.1, 4.6); F.pose(G.cyl(6), 0x6b4a2e, 0, 3, 0.4, 0.1, 5, 0.1); F.pose(G.box(), c2, 0, 3.4, -0.7, 0.07, 3, 2.1); F.pose(G.box(), 0xfff6e0, 0, 2.9, 1.3, 0.07, 2, 1.4); F.pose(G.box(), 0x9b6a3e, 0, 1, -1.8, 1.2, 0.8, 1); g.add(new THREE.Mesh(F.fin(), M2.mat)); const h = makeHumanoid({skin: 0xc98a5a, shirt: c2, pants: 0x3a4468, hat: 0xe8cf8a}); h.g.scale.setScalar(0.85); h.g.position.set(0, 0.65, -0.9); g.add(h.g); g.userData.h = h; g.userData.noRelief = g.userData.garde230 = g.userData.isHuman = g.userData.remote = true; return g; }
+  function dauphin() { const g = new THREE.Group(), F = new M2.Fonte(), G = M2.formes; F.pose(G.bou(), 0x6a8ab0, 0, 0, 0, 0.42, 0.45, 1.3); F.pose(G.bou(), 0xe8f0f8, 0, -0.14, 0.1, 0.35, 0.36, 1.1); F.pose(G.con(6), 0x6a8ab0, 0, -0.05, 1.45, 0.16, 0.6, 0.14, 0, Math.PI / 2); F.pose(G.con(4), 0x55759c, 0, 0.55, -0.1, 0.12, 0.6, 0.34, 0, -0.5); F.pose(G.box(), 0x55759c, 0, 0.05, -1.45, 1.1, 0.08, 0.4); [-1, 1].forEach(s => F.pose(G.box(), 0x55759c, s * 0.5, -0.15, 0.45, 0.7, 0.07, 0.3, 0, 0, s * 0.5)); g.add(new THREE.Mesh(F.fin(), M2.mat)); return g; }
+  function mouette() { const g = new THREE.Group(), c = SPH(0.22, 0xffffff, undefined, 7, 5); c.scale.z = 2; g.add(c); g.userData.a = [-1, 1].map(s => { const p = new THREE.Group(), a = B(1.1, 0.05, 0.34, 0xf0f4f8); a.position.x = s * 0.55; p.add(a); g.add(p); return [p, s]; }); g.traverse(o => { o.castShadow = false; }); return g; }
+  /* un trajet entre deux îles voisines, sans rien sur le chemin */
+  function trajets() { const l = M2.mains().filter(o => o.k === 'mer'), res = [], r = rng(4286); for (let i = 0; i < l.length && res.length < 11; i++) { const A = l[i], c = l.filter(o => o !== A).map(o => ({o, d: hyp(o.X - A.X, o.Z - A.Z)})).filter(q => q.d < 620).sort((a, b) => a.d - b.d); for (const {o: Bb, d} of c) { const ux = (Bb.X - A.X) / d, uz = (Bb.Z - A.Z) / d, p = u => [A.X + ux * u, A.Z + uz * u], u0 = A.Rr + 16, u1 = d - Bb.Rr - 16; if (u1 - u0 < 40) continue; let libre = true; for (let u = u0; u < u1 && libre; u += 12) { const [x, z] = p(u); if (hyp(x, z) < 130 || M2.tout().some(q => q !== A && q !== Bb && hyp(q.X - x, q.Z - z) < q.Rr + 16)) libre = false; } if (!libre || res.some(t => t.A === Bb && t.B === A)) continue; res.push({A, B: Bb, p0: p(u0), p1: p(u1), L: u1 - u0, ph: r() * 1e5}); break; } } return res; }
+  let TRA = null; HOOK.world.push(id => { vieG = null; PNJ.length = 0; FAN.g = null; FAN.txt = ''; if (id !== MER || !S) return; vieG = new THREE.Group(); vieG.userData.noRelief = true; worldGroup.add(vieG); TRA = TRA || trajets();
+    TRA.forEach((t, i) => { const g = voilier([0x8b5a30, 0x2f5fa8, 0x9b3a3a, 0x3f8a5a][i % 4], [0xffc933, 0xe5484d, 0x3f8fd9, 0xff8a3d, 0x7a4fd0][i % 5]); vieG.add(g); PNJ.push({t, g, dit: -99}); });
+    vieG.userData.da = [0, 1, 2].map(i => { const g = dauphin(); g.visible = false; vieG.add(g); return {g, t: 1.3 + i * 0.2, s: i % 2 ? 1 : -1, d: 5 + i * 1.4}; }); vieG.userData.mo = Array.from({length: 6}, (_, i) => { const g = mouette(); g.visible = false; vieG.add(g); return {g, ph: i * 1.05, r: 5 + i * 1.6}; });
+    ILOTS.forEach(([x, z], i) => { const g = new THREE.Group(), F = new M2.Fonte(), G = M2.formes; F.pose(G.con(16), 0xf2dc94, 0, -1.1, 0, 7.5, 3.4, 7.5); for (let k = 0; k < 5; k++) F.pose(G.ico(), 0x8d8f99, cos(k * 1.4) * 5.4, -0.5, sin(k * 1.4) * 5.4, 0.6 + k % 3 * 0.35); if (i % 3 !== 1) { F.pose(G.cyl(6), 0x9b7a4a, 0.3, 2.6, 0, 0.22, 4.8, 0.22, 0, 0, -0.13); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; F.pose(G.con(4), 0x3a9a4a, 0.6 + cos(a) * 1.4, 4.9, sin(a) * 1.4, 0.45, 3.2, 0.17, -a, 0, -1.85); } } if (i % 3 === 1) { F.pose(G.box(), 0x6b4a2e, 0.6, 0.8, 0, 2.4, 1.5, 6, 0.4, 0.12, 0.35); F.pose(G.cyl(6), 0x5a3a22, 0.4, 2.7, 0.6, 0.15, 5, 0.15, 0, 0, 0.6); } if (i % 3 === 2) F.pose(G.box(), 0x9b6a3e, -1.8, 0.55, 1.2, 1.1, 0.8, 0.8, 0.5); else { F.pose(G.cyl(8), 0x7ad8c8, -1.8, 0.5, 1.4, 0.2, 0.8, 0.2, 0, 1.2, 0.3); F.pose(G.cyl(8), 0xb07a44, -1.8, 0.62, 1.86, 0.1, 0.22, 0.1, 0, 1.2, 0.3); } const m = new THREE.Mesh(F.fin(), M2.mat); g.add(m); const e = glowSprite(0xffe27a, 5); e.position.set(-1.8, 1.4, 1.4); e.visible = !D().il[i]; g.add(e); g.userData.e = e; g.position.set(x, 0, z); vieG.add(g); colliders.push({x, z, r: 5.4}); ILOTS[i][2] = g; });
+  });
+  M2.marques = () => ILOTS.map(([x, z], i) => D().il[i] ? {x, z, t: '🏝️'} : null).filter(Boolean);
+  function decouvre(i) { const d = D(); if (d.il[i]) return; d.il[i] = K.ymd(); const n = Object.keys(d.il).length, g = 1200 + lv() * 70; S.gold += g; gainXp(40 + lv() * 12); sfx('quest'); if (ILOTS[i][2]) ILOTS[i][2].userData.e.visible = false; toast(__tt`🏝️ Îlot découvert (${n}/${ILOTS.length}) : +${fmt(g)} $. Il est maintenant sur ta carte.`, '#ffd84a'); toast('🍾 ' + __t(MOTS[i % MOTS.length]), '#9fdcff'); if (n === ILOTS.length) { S.gold += 15000; toast(__t('🏅 Tous les îlots découverts ! +15 000 $'), '#ffd84a'); } K.save(); achCheck(); }
+  function vie(dt) {
+    if (!vieG || worldId !== MER || vieG.parent !== worldGroup) return; const px = player.pos.x, pz = player.pos.z, t = srvNow() / 1000, sm = SMX.SM.on, v = BT.on ? BT.v : EQ.on ? EQ.v : sm && !UW.on ? SMX.SM.v * 20 : 0, h = BT.on ? BT.h : player.rot;
+    PNJ.forEach((b, i) => { const L = b.t.L, T = L / 6.5, u = ((t + b.t.ph) % (T * 2 + 24)), k = u < T ? u / T : u < T + 12 ? 1 : u < T * 2 + 12 ? 1 - (u - T - 12) / T : 0, al = u < T + 6; const s = k * k * (3 - 2 * k), x = b.t.p0[0] + (b.t.p1[0] - b.t.p0[0]) * s, z = b.t.p0[1] + (b.t.p1[1] - b.t.p0[1]) * s, d = hyp(x - px, z - pz); b.x = x; b.z = z; b.g.visible = d < 500 && !UW.on; if (!b.g.visible) return; const cap = Math.atan2(b.t.p1[0] - b.t.p0[0], b.t.p1[1] - b.t.p0[1]) + (al ? 0 : Math.PI); b.g.position.set(x, -0.55 + sin(time * 1.4 + i) * 0.1, z); b.g.rotation.set(0, b.g.rotation.y + ecart(cap, b.g.rotation.y) * Math.min(1, dt * 1.2), sin(time + i) * 0.03); const a = b.g.userData.h.armR; if (a) a.rotation.x = d < 32 ? -2.6 + sin(time * 8) * 0.4 : -0.4; if (d < 32 && time - b.dit > 45) { b.dit = time; sfx('horn', 0.3); dmgNum(V3(x, 3, z), [__t('👋 Ohé du bateau !'), __t('👋 Bon vent !'), __t('🐟 La pêche est bonne !'), __t('👋 Belle journée en mer !')][i % 4], '#ffffff', 2.5); } });
+    vieG.userData.da.forEach((q, i) => { const on = v > 9 && !UW.on && nightAmount() < 0.8; if (!on && q.t % 1.9 > 1.2) { q.g.visible = false; q.t = 1.3 + i * 0.2; return; } q.t += dt; const u = q.t % 1.9 / 1.2; q.g.visible = u < 1; if (u >= 1) return; const dx = q.s * q.d, dz = 1 + i * 2; q.g.position.set(px + cos(h) * dx + sin(h) * dz, -1.4 + sin(u * Math.PI) * 3, pz - sin(h) * dx + cos(h) * dz); q.g.rotation.set(-cos(u * Math.PI) * 0.9, h, 0, 'YXZ'); if (u < 0.12 || u > 0.88) wxKick(q.g.position.x, -0.5, q.g.position.z, 0xffffff, 1, 2, 1, 7); });
+    const p = M2.proche(px, pz, o => o.k !== 'eau' && o.k !== 'espace'), mo = !!p && p.d < 190 && p.d > 25 && !UW.on; vieG.userData.mo.forEach((m, i) => { m.g.visible = mo; if (!mo) return; const q = Math.min(26, p.d * 0.35), a = Math.atan2(p.o.X - px, p.o.Z - pz), b = time * 0.7 + m.ph, x = px + sin(a) * q + cos(b) * m.r, z = pz + cos(a) * q + sin(b) * m.r; m.g.position.set(x, 9 + i * 0.7 + sin(time + i) * 0.6, z); m.g.rotation.y = -b; m.g.userData.a.forEach(([w, s]) => { w.rotation.z = s * sin(time * 7 + i) * 0.5; }); }); if (mo && frame % 420 === 0) sfx('gull', 0.3);
+    ILOTS.forEach(([x, z], i) => { if (hyp(x - px, z - pz) < 13 && !UW.on && !(window.enMontgolfiere && enMontgolfiere()) && (player.jy || 0) < 12) decouvre(i); }); fantome(dt, t, px, pz);
+  }
+  /* le bateau fantôme : certaines nuits, il fait le tour du phare du large dans la brume */
+  function fantome(dt, t, px, pz) {
+    const N = nuitFan(); if (!N.ok || UW.on) { if (FAN.g) { vieG.remove(FAN.g); FAN.g = null; } FAN.txt = ''; FAN.t = 0; return; } const a = t * 10.5 / 212, x = cos(a) * 212, z = sin(a) * 212, d = hyp(x - px, z - pz);
+    if (!FAN.g) { const b = bateau({hull: 0x2a6a5a, deck: 0x2a6a5a, sail: 0x9affdf, trim: 0x9affdf, flag: 0x9affdf, deco: {}}), m = new THREE.MeshBasicMaterial({color: 0x8affdc, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide}), g = new THREE.Group(); b.g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); b.g.scale.setScalar(1.5); g.add(b.g); for (let i = 0; i < 9; i++) { const s = glowSprite(0x9adfd0, 13); s.material = s.material.clone(); s.material.opacity = 0.22; s.position.set(cos(i * 0.7) * 6, 0.5 + i % 3, sin(i * 0.7) * 9); g.add(s); } g.userData.noRelief = g.userData.garde230 = true; vieG.add(g); FAN.g = g; }
+    FAN.g.position.set(x, -0.4 + sin(time) * 0.3, z); FAN.g.rotation.y = Math.atan2(-sin(a), cos(a)); const deja = D().fn === N.n; if (deja) { FAN.txt = ''; return; } if (d < 420 && FAN.dit !== N.n) { FAN.dit = N.n; toast(__t('👻 Un bateau tout vert sort de la brume, près du phare du large… Suis-le sans le perdre !'), '#8affdc'); }
+    if (d < 48) { FAN.t += dt; FAN.p = 0; } else if (FAN.t > 0) { FAN.p = (FAN.p || 0) + dt; if (FAN.p > 7) { FAN.t = 0; toast(__t('👻 Tu as perdu le bateau fantôme… Il repasse près du phare !'), '#c9bfff'); } } FAN.txt = FAN.t > 0 ? `👻 ${Math.min(100, Math.floor(FAN.t / 40 * 100))} %` : d < 420 ? `👻 ${Math.round(d)} m` : '';
+    if (FAN.t >= 40) { const D0 = D(), g = 5000 + lv() * 220; D0.fn = N.n; D0.ft++; FAN.t = 0; S.gold += g; gainXp(100 + lv() * 30); const j = K.jeton ? K.jeton(3) : 0; sfx('level'); sparks(V3(px, 2, pz), 0x8affdc, 26, 0.8); toast(__tt`👻 Le capitaine fantôme te laisse son trésor : +${fmt(g)} $${j ? ` · +${j} 🎟️` : ''} !`, '#8affdc'); K.save(); achCheck(); }
+  }
+
+  /* ================= l'escale au phare du large, la carte et l'aide ================= */
+  HOOK.world.push(id => { if (id === MER && S) interactables.push({pos: V3(-3.6, 0, 1), r: 3.2, label: __t('Escale au phare du large'), action: () => openPanel('escale286')}); });
+  PANELS.escale286 = {title: () => __t('🗼 Escale au phare du large'), html: () => item(__t('Change de transport'), __t('Ici, au milieu de la Grande Mer, tu peux changer de transport et de tenue avant de repartir.')) + row(btn('es286', __t('⛵ Mon bateau'), ' data-k="b"', 'green') + btn('es286', __t('🤿 Mon sous-marin'), ' data-k="s"', 'green') + btn('es286', __t('🎈 Une montgolfière'), ' data-k="m"', 'green')) + row(btn('es286', __t('👕 Le vestiaire'), ' data-k="v"') + btn('es286', __t('🗺️ La carte'), ' data-k="c"'))};
+  ACTS.es286 = b => { const k = b.dataset.k; if (k === 'v') { openPanel('profile'); return; } if (k === 'c') { openPanel('mer286'); return; } closePanel(); if (worldId !== MER) return; if (k === 'b') mettre(22, 8, 1); else if (k === 's') SMX.monter(17, 4); else window.balRepart(12, true); };
+  PANELS.mer286 = {title: () => __t('🗺️ La Grande Mer'), html: () => { const d = D(); setTimeout(dessine, 0); return `<canvas id="cv286" role="img" aria-label="${__t('Carte de la Grande Mer')}" style="display:block;margin:0 auto;border-radius:50%;cursor:pointer;max-width:100%"></canvas><small style="text-align:center">${__t('Touche une île pour mettre le cap : une flèche et la distance te guident.')}</small>` + row((BT.on || EQ.on ? btn('bt286', __t('Descendre du bateau'), '', 'red') : btn('bt286', __t('⛵ Piloter mon bateau'), '', 'green')) + btn('sm253go', __t('🤿 Mon sous-marin')) + btn('boatdeco', __t('🎨 Personnaliser le bateau')) + (M2.cap ? btn('cap286', __t('Effacer le cap')) : '')) + item(__t('Ton carnet de bord'), __tt`Îlots découverts : ${Object.keys(d.il).length} / ${ILOTS.length} · Distance en bateau : ${Math.round(d.km * 10) / 10} km · Bateau fantôme suivi : ${d.ft} fois`); }};
+  function dessine() { const cv = document.getElementById('cv286'); if (!cv) return; const w = Math.max(220, Math.min(620, cv.parentElement.clientWidth - 4, innerHeight * 0.62)); M2.dessine(cv, Math.floor(w)); if (!cv._ok) { cv._ok = true; cv.addEventListener('click', ev => { if (M2.touche(cv, ev)) renderPanel(); }); } }
+  ACTS.bt286 = () => { closePanel(); appeler(); }; ACTS.cap286 = () => { M2.vise(null); renderPanel(); };
+  /* monter à bord du bateau d'un ami tout proche */
+  const eqIt = {pos: V3(0, -999, 0), r: 0, label: '', action: () => embarque(eqIt.id)}; HOOK.world.push(() => { interactables.push(eqIt); eqIt.r = 0; });
+  HOOK.tick.push(() => { if (frame % 10 || !S || BT.on || EQ.on) { if (BT.on || EQ.on) eqIt.r = 0; return; } let b = null, m = 13; MP.remotes.forEach((R, id) => { if (R.p && R.p.bt286) { const d = hyp(R.x - player.pos.x, R.z - player.pos.z); if (d < m) { m = d; b = {R, id}; } } }); eqIt.r = b ? 14 : 0; if (b) { eqIt.id = b.id; eqIt.pos.set(b.R.x, 0, b.R.z); eqIt.label = __tt`Monter sur le bateau de ${b.R.p.pseudo || ''}`; } });
+
+  K.add({cmd: '/monbateau', alias: ['/piloter', '/naviguer'], run: appeler, cat: 'aventure', title: __t('⛵ Piloter ton bateau'), desc: __t('Prends la barre de ton bateau au port, avec tes couleurs et tes voiles. Le vent te pousse, et tes amis peuvent monter à bord. Le voyage normal avec le capitaine existe toujours.'), test: ['/ilotsok', __t('Grande Mer : tous les îlots découverts'), () => { ILOTS.forEach((_, i) => { D().il[i] = D().il[i] || K.ymd(); if (ILOTS[i][2]) ILOTS[i][2].userData.e.visible = false; }); K.save(); }]});
+  K.add({cmd: '/cartemer', alias: ['/cap'], panel: 'mer286', cat: 'aventure', title: __t('🗺️ Carte de la Grande Mer'), desc: __t('Toutes les îles à leur vraie place. Touche une île pour mettre le cap dessus.'), test: ['/bateaufantome', __t('Bateau fantôme : il apparaît tout de suite pendant 5 minutes'), () => { FAN.force = srvNow() + 300000; D().fn = -1; toast(__t('👻 Le bateau fantôme tourne autour du phare du large.'), '#8affdc'); }]});
+  TUTO_EXTRA.push({t: __t('⛵ Ton bateau et la Grande Mer'), d: __t('Au bout du ponton, prends la barre de ton bateau. Toutes les îles sont dans la mer, à leur vraie place : touche leur rivage pour y aller. Le bouton 🌅 ouvre la vue vers le large.')});
+  ACH.push({id: 'ilots286', name: __t('Découvreur d’îlots'), what: __t('îlots découverts'), t: [1, 5, 9], title: __t('Navigateur'), get: () => Object.keys((S && S.k2 && S.k2.navire && S.k2.navire.il) || {}).length}, {id: 'fantome286', name: __t('Chasseur de fantôme'), what: __t('nuits à suivre le bateau fantôme'), t: [1, 5, 20], title: __t('Ami du capitaine fantôme'), get: () => (S && S.k2 && S.k2.navire && S.k2.navire.ft) || 0}, {id: 'large286', name: __t('Pêcheur du large'), what: __t('poissons rares du large'), t: [1, 20, 100], title: __t('Loup de mer'), get: () => (S && S.k2 && S.k2.navire && S.k2.navire.po) || 0});
+  if (typeof SAVE_LABELS !== 'undefined' && !SAVE_LABELS.navire) SAVE_LABELS.navire = __t('⛵ Ton bateau et la Grande Mer');
+  K.tests.nav286 = () => ({BT, EQ, FAN, LV, ILOTS, PNJ, LARGE, mettre, descendre, appeler, embarque, quitte, vent, pousse, peche, longue, ferme, decouvre, code, lisCode, bateau, D, loin, trajets: () => TRA});
+})();
+
+</script>
+<script id="mod-z287-mer-voyages">
+/* ===== La Grande Mer, partie 3 : les voyages en bateau se passent dans la vraie mer. On part du vrai port, on longe les vraies îles, on fait escale au phare du large et on arrive au vrai port ===== */
+(() => {
+  'use strict';
+  const M2 = window.MER2, hyp = Math.hypot, HAUT = 0.48, VMER = 40;
+  const idDe = w => Object.keys(WORLDS).find(k => WORLDS[k] === w), ileDe = w => { const id = idDe(w), o = id && M2.ile(id); return o || null; }, plat = o => !!o && (o.k === 'mer' || o.k === 'lave');
+  let PH = null; /* la phase en cours : traversée, escale… */
+
+  /* le phare du large, au milieu de la mer */
+  let phareG = null; const phare = () => { if (!phareG) { const F = new M2.Fonte(), G = M2.formes; F.pose(G.ico(), 0x7d808c, 0, -0.6, 0, 8, 2.6, 7); F.pose(G.ico(), 0x8d8f99, 4, -0.4, 3, 4, 2, 4); F.pose(G.cyl(14), 0xd8d2c0, 0, 1.6, 0, 4.4, 1, 4.4); for (let k = 0; k < 6; k++) F.pose(G.cyl(14), k % 2 ? 0xd1405a : 0xffffff, 0, 3 + k * 1.9, 0, 2.3 - k * 0.14, 1.9, 2.3 - k * 0.14); F.pose(G.cyl(14), 0x2a3040, 0, 14.4, 0, 2.2, 0.4, 2.2); F.pose(G.bou(), 0xffe27a, 0, 15.6, 0, 1.1); F.pose(G.con(14), 0xd1405a, 0, 17.4, 0, 1.9, 1.8, 1.9); phareG = F.fin(); } const m = new THREE.Mesh(phareG, M2.mat); return m; };
+  /* une île posée dans le décor du voyage ; les rayons du phare ne servent que la nuit */
+  const pose = (g, o, x, z, y) => { const m = M2.maquette(o.id); if (m.userData.tour) m.userData.tour.visible = false; m.position.set(x, y || 0, z); g.add(m); };
+  const MAX = IS_TOUCH ? 5 : 9;
+  /* les îles autour d'un point de la mer */
+  function autour(g, X, Z, sauf, garde) { M2.mains().filter(o => o !== sauf && plat(o)).map(o => ({o, x: o.X - X, z: o.Z - Z})).map(q => ({...q, d: hyp(q.x, q.z) - q.o.Rr})).filter(q => q.d < 560 && garde(q)).sort((a, b) => a.d - b.d).slice(0, MAX).forEach(q => pose(g, q.o, q.x, q.z)); }
+
+  /* la route : un vrai morceau de mer entre les deux îles, sans rien sur le chemin et avec de belles îles à regarder derrière */
+  function route(A, B, L, haut) {
+    const d = Math.max(1, hyp(B.X - A.X, B.Z - A.Z)), ux = (B.X - A.X) / d, uz = (B.Z - A.Z) / d, l = M2.mains().filter(plat).map(o => ({o, X: o.X, Z: o.Z, r: o.Rr})).concat({o: null, X: 0, Z: 0, r: 12}); let best = null;
+    for (let i = 0; i <= 8; i++) for (let v = -180; v <= 180; v += 18) {
+      const s = d <= L ? (d - L) / 2 : (d - L) * i / 8, cx = A.X + ux * s - uz * v, cz = A.Z + uz * s + ux * v; let n = -Math.abs(v) / 260, ok = true; const vus = [];
+      for (const q of l) { const px = (q.X - cx) * ux + (q.Z - cz) * uz, pz = -(q.X - cx) * uz + (q.Z - cz) * ux; if (px < -260 || px > L + 260) continue; if (!haut && px > -q.r - 40 && px < L + q.r + 40 && pz > -q.r - 13 && pz < q.r + 34) { ok = false; break; } if (Math.abs(pz) < 420) vus.push({q, px, pz}); if (px > -30 && px < L + 30 && pz < 0) n += (q.o ? 1 : 1.6) / (1 + Math.max(0, -pz - q.r) / 60); }
+      if (ok && (!best || n > best.n)) best = {n, cx, cz, vus};
+    }
+    if (!best) return null; const g = new THREE.Group(), t = new THREE.Group(); t.rotation.y = Math.atan2(uz, ux); g.add(t); best.vus.filter(v => v.pz < 60 || haut).sort((a, b) => Math.abs(a.pz) - Math.abs(b.pz)).slice(0, MAX).forEach(({q}) => { if (q.o) pose(t, q.o, q.X - best.cx, q.Z - best.cz); else { const m = phare(); m.position.set(-best.cx, 0, -best.cz); t.add(m); } }); g.userData.n = t.children.length; return g;
+  }
+
+  const env0 = vEnv; vEnv = function (kind, w, sea) {
+    const deco = env0.apply(this, arguments); if (!voyage || kind !== 'sea' && kind !== 'sky') return deco;
+    try {
+      const mer = kind === 'sea'; if (mer) { for (let i = deco.length - 1; i >= 0; i--) if (deco[i].o.geometry && deco[i].o.geometry.type === 'DodecahedronGeometry') { vRoot.remove(deco[i].o); deco.splice(i, 1); } if (vScene.fog) { vScene.fog.near = 130; vScene.fog.far = 620; } } else if (vScene.fog) vScene.fog.far = 460;
+      if (PH && PH.k === 'route') { const L = PH.v * PH.dur, g = route(PH.A, PH.B, L, !mer); if (g) { g.position.y = mer ? HAUT : -59.5; vRoot.add(g); if (mer) deco.forEach(d => { d.k *= PH.v / 18; }); deco.push({o: g, k: mer ? PH.v / 18 : 1, wrap: 0}); } }
+      else if (PH && PH.k === 'escale' && mer) { const g = new THREE.Group(); autour(g, 0, 0, null, q => q.z < -120); g.position.y = HAUT; vRoot.add(g); }
+    } catch (e) { console.warn('voyage287', e); } return deco;
+  };
+
+  /* le vrai port : la même île, le même ponton, le même phare, et les îles voisines à l'horizon */
+  const isl0 = vIsland; vIsland = function (w, side) {
+    const o = ileDe(w); if (!voyage || voyage.k1 === 'fly' || !plat(o) || envOf(w) !== 'sea' || !(w.hub || w.boss || w.sanct || w.baseIsle || w.arena || w.market || w.depart || w.race)) return isl0.apply(this, arguments);
+    const g = new THREE.Group(), t = new THREE.Group(), R0 = w.R; pose(t, o, 0, 0); autour(t, o.X, o.Z, o, q => q.x * -side < 60 && q.d > 20); t.rotation.y = -side * Math.PI / 2; g.add(t); if (side < 0) g.scale.z = -1; /* le phare reste derrière, il ne cache pas le personnage */ g.position.set(side * (R0 + 11), HAUT, 0); g.userData.sol = x => { const z = R0 + 11 - Math.abs(x), k = z / o.bord(Math.PI / 2); return Math.max(0.7, M2.sol(o.id, 0, z) + HAUT + (k > 1.02 ? -9 : 0.04)); }; PORT = g; return g;
+  };
+  let PORT = null; const marche = f => function () { const ph = f.apply(this, arguments), b = ph.build, t = ph.tick; ph.build = function () { PORT = null; PH = null; b.call(ph); }; ph.tick = function (p, s) { t.call(ph, p, s); const H = voyage && voyage.hero; if (PORT && H && H.parent === vRoot && Math.abs(H.position.x) > 9.5) H.position.y = Math.max(H.position.y, PORT.userData.sol(H.position.x)); if (PORT) recule(1.28, 5.4, 4.6); }; return ph; };
+  /* la caméra se tient plus loin et plus bas : on voit l'horizon et les îles */
+  const recule = (k, y, vise) => { const c = vCam.position; c.z *= k; c.y = y; vCam.lookAt(c.x + (c.x > 0 ? -1 : 1) * 0.2, vise, 0); };
+  vPhaseDepart = marche(vPhaseDepart); vPhaseArrive = marche(vPhaseArrive);
+  const O = {X: 0, Z: 0, Rr: 12}, dans = (ph, f) => { const b = ph.build; ph.build = function () { PH = f(ph); try { b.call(ph); } finally { PH = null; } }; return ph; };
+  const cr0 = vPhaseCross; vPhaseCross = function (kind, w) { const ph = cr0.apply(this, arguments); if (kind === 'boat') { ph.dur = 5.4; const t = ph.tick; ph.tick = function (p, s) { t.call(ph, p, s); const c = vCam.position; c.x *= 1.45; c.z *= 1.45; c.y = 4.8; vCam.lookAt(0, 4.1, 0); }; } return dans(ph, () => { if (kind !== 'boat' && kind !== 'air') return null; const V = voyage, A = V.i > 1 ? O : ileDe(V.from287) || O, B = V.i > 1 || V.k1 === V.k2 ? ileDe(V.to287) || O : O; return {k: 'route', A: A === B ? {X: A.X - 200, Z: A.Z} : A, B, dur: ph.dur, v: kind === 'boat' ? VMER : 22}; }); };
+  const st0 = vPhaseStop; vPhaseStop = function () {
+    const ph = st0.apply(this, arguments), b = ph.build; ph.build = function () { b.call(ph); /* la tour devient le vrai phare du large */ const g = ph.cab && ph.cab.parent; if (!g || !g.children.some(m => m.position.y === -1.2)) return; g.children.forEach(m => { if (m.position.x === -4 && m.position.z === -4.5 && m.position.y < 10) m.visible = false; }); const F = phare(); F.scale.setScalar(0.62); F.position.set(-4, -0.4, -5.5); g.add(F); };
+    return dans(ph, () => ({k: 'escale'}));
+  };
+  const fc0 = vPhaseFlyCross; vPhaseFlyCross = function (from, to) { return dans(fc0.apply(this, arguments), ph => { const A = ileDe(from) || O, B = ileDe(to) || O; return {k: 'route', A: A === B ? {X: A.X - 200, Z: A.Z} : A, B, dur: ph.dur, v: 34}; }); };
+  /* le voyage retient d'où l'on part et où l'on va */
+  const nx0 = vNext; vNext = function () { if (voyage && voyage.i < 0 && !voyage.from287) { voyage.from287 = TR.a; voyage.to287 = TR.b; } return nx0.apply(this, arguments); };
+  const TR = {a: null, b: null}, sv0 = startVoyage; startVoyage = function (a, b) { TR.a = WORLDS[a]; TR.b = WORLDS[b]; return sv0.apply(this, arguments); };
+  window.K2.tests.voy287 = () => ({route, ileDe});
 })();
 
 </script>

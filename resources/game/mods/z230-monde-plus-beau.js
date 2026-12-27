@@ -76,7 +76,7 @@
 
   /* ================= 3. ce qui cache le joueur devient transparent ================= */
   const EF = {t: 0, wg: null, b: new WeakMap(), L: new Map(), n: 0}, bx = new THREE.Box3(), rayon = new THREE.Ray(), but = new V(), pt = new V(), sz = new V();
-  const exclu = o => { const u = o.userData; return !o.visible || u.isSea || u.isWaves || u.isHuman || u.npcName || u.lot35 || u.trace230 || u.garde230 || o.isLight || o.isSprite || o.isPoints || o.isInstancedMesh || o.isMesh && u.noRelief; };
+  const exclu = o => { const u = o.userData; return !o.visible || u.isSea || u.isWaves || u.isHuman || u.npcName || u.lot35 || u.trace230 || u.garde230 || u.plein || o.isLight || o.isSprite || o.isPoints || o.isInstancedMesh || o.isMesh && u.noRelief; };
   function boite(o) {
     let q = EF.b.get(o); if (q && q.x === o.position.x && q.z === o.position.z) return q.b; if (EF.n <= 0) return null; EF.n--;
     q = {x: o.position.x, z: o.position.z, b: null}; EF.b.set(o, q); let simple = false; o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) simple = true; }); if (!simple) return null;
