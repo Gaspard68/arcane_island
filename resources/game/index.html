@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=09a0318913"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=78955a033f"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -40689,7 +40689,7 @@ function startGame(user, save) {
     Object.keys(WORLDS).forEach(id => {
       let ok = false; try { ok = isLastWorld(id); } catch (e) { void e; } if (!ok) return;
       let k = null; try { k = miniBossKey(id); } catch (e) { void e; } if (!k || !ENEMIES[k]) return;
-      out.push({k, id, how: __tt`Bats le mini-boss de ${WORLDS[id].name}`, old: () => !!(S.miniKills && S.miniKills[id] > 0)});
+      out.push({k, id, how: __tt`Bats le mini-boss du monde « ${WORLDS[id].name} »`, old: () => !!(S.miniKills && S.miniKills[id] > 0)});
     });
     LIST = out; return out;
   }
@@ -69363,16 +69363,16 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   const mur = (x, z, r) => colliders.push({x, z, r});
 
   /* ================= souder : tout un décor en un ou deux objets, avec les couleurs dans les sommets ================= */
-  const MAT = {n: new THREE.MeshPhongMaterial({color: 0xffffff, vertexColors: true, flatShading: true, shininess: 6}), b: new THREE.MeshBasicMaterial({color: 0xffffff, vertexColors: true})};
+  const MAT = {n: new THREE.MeshPhongMaterial({color: 0xffffff, vertexColors: true, flatShading: true, shininess: 6}), b: new THREE.MeshBasicMaterial({color: 0xffffff, vertexColors: true}), d: new THREE.MeshLambertMaterial({color: 0xffffff, vertexColors: true, side: THREE.DoubleSide})};
   MAT.n.userData.shared = MAT.b.userData.shared = true;
-  function souder(g) {
-    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = new THREE.Matrix4(), L = {n: [], b: []};
-    g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.material.color || o.material.transparent || o.material.map || o.material.side !== THREE.FrontSide || o.userData.libre290 || o.children.length) return; L[o.material.isMeshBasicMaterial ? 'b' : 'n'].push(o); });
-    ['n', 'b'].forEach(k => { const l = L[k]; if (l.length < 2) return; let n = 0; const P2 = l.map(o => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld)); n += q.attributes.position.count; return q; });
+  function souder(g, double) {
+    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = new THREE.Matrix4(), L = {n: [], b: [], d: []};
+    g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.material.color || o.material.transparent || o.material.map || (o.material.side !== THREE.FrontSide && !(double && o.material.side === THREE.DoubleSide && !o.material.isMeshBasicMaterial)) || o.userData.libre290 || o.children.length) return; L[o.material.side === THREE.DoubleSide ? 'd' : o.material.isMeshBasicMaterial ? 'b' : 'n'].push(o); });
+    ['n', 'b', 'd'].forEach(k => { const l = L[k]; if (l.length < 2) return; let n = 0; const P2 = l.map(o => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld)); n += q.attributes.position.count; return q; });
       const po = new Float32Array(n * 3), no = new Float32Array(n * 3), co = new Float32Array(n * 3); let a = 0;
       P2.forEach((q, i) => { const c = l[i].material.color, m = q.attributes.position.count; po.set(q.attributes.position.array, a * 3); no.set(q.attributes.normal.array, a * 3); for (let j = a; j < a + m; j++) { co[j * 3] = c.r; co[j * 3 + 1] = c.g; co[j * 3 + 2] = c.b; } a += m; q.dispose(); l[i].parent.remove(l[i]); l[i].geometry.dispose(); });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(po, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(no, 3)); geo.setAttribute('color', new THREE.BufferAttribute(co, 3)); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, MAT[k]); m.receiveShadow = true; m.castShadow = k === 'n'; g.add(m); });
+      const m = new THREE.Mesh(geo, MAT[k]); m.receiveShadow = true; m.castShadow = k === 'd' ? l.some(o => o.castShadow) : k === 'n'; g.add(m); });
     return g;
   }
   window.souder290 = souder;
@@ -69730,6 +69730,37 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
     + '#matin292{position:fixed;left:50%;top:calc(110px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 230px);overflow:auto;box-sizing:border-box;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:14px}#matin292 .titre{font-size:17px;text-align:center}#matin292 .ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:2px dashed #d8d2f0;padding-top:8px}#matin292 .ligne span{flex:1;min-width:0}#matin292 .ligne .btn{min-width:84px}#matin292 .vu{opacity:.6}body.touch #matin292{top:calc(206px + env(safe-area-inset-top));font-size:13px}@media (max-height:480px){body.touch #matin292{top:8px;max-height:calc(100vh - 16px)}}';
   document.head.appendChild(st);
   K.tests.agreable292 = {MATIN, ferme, dessine, inutile, plie};
+})();
+
+</script>
+<script id="mod-z293-commerce-leger">
+/* ===== Liste 12, n° 36 : l'Île du Commerce plus légère. Rien n'est enlevé : on regarde pendant quelques secondes ce qui ne bouge jamais,
+   puis chaque décor immobile est soudé en un seul objet (souder290). Ce qui bouge, brille ou se ramasse reste comme avant. ===== */
+(() => {
+  'use strict';
+  const K = window.K2, LIEUX = new Set(['commerce']), CASE = 24, C = {t: -1, f: null, vus: null, n: 0, file: []};
+  const visible = o => { for (let q = o; q && q !== worldGroup; q = q.parent) if (!q.visible) return false; return true; };
+  /* la place dans son décor : un bateau qui se balance bouge en entier, ses pièces restent soudées ensemble */
+  const M0 = new THREE.Matrix4(); const empreinte = o => { let g = o; while (g.parent && g.parent !== worldGroup) g = g.parent; const seul = g === o; if (!seul) M0.copy(g.matrixWorld).invert().multiply(o.matrixWorld); return (seul ? o.matrixWorld : M0).elements.map(v => Math.round(v * 500)).join() + '|' + o.material.color.getHex() + '|' + (o.material.emissive ? o.material.emissive.getHex() : 0) + '|' + visible(o); };
+  /* ce qui a une vie à soi : les personnages, les arbres et rochers à récolter, les objets surveillés par un autre module */
+  const exclus = () => { const s = new Set(harvest.map(h => h.obj)); enemies.forEach(e => s.add(e.g)); interactables.forEach(i => { if (i.obj) s.add(i.obj); if (i.g) s.add(i.g); }); if (P && P.g) s.add(P.g); MP.remotes.forEach(r => { if (r.h) s.add(r.h.g); }); return s; };
+  const libre = g => g.userData.isHuman || g.userData.nd || g.userData.list || g.userData.phare || g.userData.panneau;
+  const pieces = () => { const non = exclus(), l = []; worldGroup.children.forEach(g => { if (non.has(g) || libre(g)) return; g.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && o.material.color) { let q = o; while (q !== g && !non.has(q) && !libre(q)) q = q.parent; if (q === g) l.push(o); } }); }); return l; };
+  const releve = () => { worldGroup.updateMatrixWorld(true); const m = new Map(); pieces().forEach(o => m.set(o, empreinte(o))); return m; };
+  function compare() { const m = releve(); if (!C.vus) { C.vus = m; return; } for (const [o, e] of C.vus) if (m.get(o) !== e) C.vus.delete(o); }
+  /* prêt : les pièces immobiles par décor ; les objets posés seuls sont regroupés par quartier, pour que ceux derrière toi ne soient pas dessinés */
+  function prepare() {
+    const ok = new Set([...C.vus.keys()].filter(o => o.parent && visible(o) && !(o.material.emissive && o.material.emissive.getHex()) && o.material.opacity === 1)), q = new Map();
+    worldGroup.children.slice().forEach(g => { if (libre(g)) return; if (g.isMesh) { if (!ok.has(g) || g.children.length) return; const k = Math.round(g.position.x / CASE) + ',' + Math.round(g.position.z / CASE); if (!q.has(k)) q.set(k, []); q.get(k).push(g); return; }
+      let n = 0; g.traverse(o => { if (!o.isMesh) return; if (ok.has(o)) n++; else o.userData.libre290 = true; }); if (n > 2) C.file.push(() => { if (g.parent) window.souder290(g, true); }); });
+    q.forEach(l => { if (l.length > 2) C.file.push(() => { const g = new THREE.Group(); worldGroup.add(g); l.forEach(o => { if (o.parent === worldGroup) g.add(o); }); window.souder290(g, true); }); }); C.vus = null;
+  }
+  HOOK.world.push(id => { C.file = []; C.vus = null; C.n = 0; C.t = LIEUX.has(id) ? 1.2 : -1; });
+  HOOK.tick.push(dt => {
+    if (C.file.length) { const f = C.file.shift(); try { f(); } catch (e) { console.warn('commerce', e); } return; } /* un décor par image : pas de coup d'arrêt */
+    if (C.t < 0 || !LIEUX.has(worldId)) return; C.t -= dt; if (C.t > 0) return; compare(); C.n++; if (C.n < 5) C.t = 0.9; else { C.t = -1; prepare(); }
+  });
+  K.tests.commerce293 = C;
 })();
 
 </script>

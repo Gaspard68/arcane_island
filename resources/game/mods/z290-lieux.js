@@ -15,16 +15,16 @@
   const mur = (x, z, r) => colliders.push({x, z, r});
 
   /* ================= souder : tout un décor en un ou deux objets, avec les couleurs dans les sommets ================= */
-  const MAT = {n: new THREE.MeshPhongMaterial({color: 0xffffff, vertexColors: true, flatShading: true, shininess: 6}), b: new THREE.MeshBasicMaterial({color: 0xffffff, vertexColors: true})};
+  const MAT = {n: new THREE.MeshPhongMaterial({color: 0xffffff, vertexColors: true, flatShading: true, shininess: 6}), b: new THREE.MeshBasicMaterial({color: 0xffffff, vertexColors: true}), d: new THREE.MeshLambertMaterial({color: 0xffffff, vertexColors: true, side: THREE.DoubleSide})};
   MAT.n.userData.shared = MAT.b.userData.shared = true;
-  function souder(g) {
-    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = new THREE.Matrix4(), L = {n: [], b: []};
-    g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.material.color || o.material.transparent || o.material.map || o.material.side !== THREE.FrontSide || o.userData.libre290 || o.children.length) return; L[o.material.isMeshBasicMaterial ? 'b' : 'n'].push(o); });
-    ['n', 'b'].forEach(k => { const l = L[k]; if (l.length < 2) return; let n = 0; const P2 = l.map(o => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld)); n += q.attributes.position.count; return q; });
+  function souder(g, double) {
+    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = new THREE.Matrix4(), L = {n: [], b: [], d: []};
+    g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.material.color || o.material.transparent || o.material.map || (o.material.side !== THREE.FrontSide && !(double && o.material.side === THREE.DoubleSide && !o.material.isMeshBasicMaterial)) || o.userData.libre290 || o.children.length) return; L[o.material.side === THREE.DoubleSide ? 'd' : o.material.isMeshBasicMaterial ? 'b' : 'n'].push(o); });
+    ['n', 'b', 'd'].forEach(k => { const l = L[k]; if (l.length < 2) return; let n = 0; const P2 = l.map(o => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld)); n += q.attributes.position.count; return q; });
       const po = new Float32Array(n * 3), no = new Float32Array(n * 3), co = new Float32Array(n * 3); let a = 0;
       P2.forEach((q, i) => { const c = l[i].material.color, m = q.attributes.position.count; po.set(q.attributes.position.array, a * 3); no.set(q.attributes.normal.array, a * 3); for (let j = a; j < a + m; j++) { co[j * 3] = c.r; co[j * 3 + 1] = c.g; co[j * 3 + 2] = c.b; } a += m; q.dispose(); l[i].parent.remove(l[i]); l[i].geometry.dispose(); });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(po, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(no, 3)); geo.setAttribute('color', new THREE.BufferAttribute(co, 3)); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, MAT[k]); m.receiveShadow = true; m.castShadow = k === 'n'; g.add(m); });
+      const m = new THREE.Mesh(geo, MAT[k]); m.receiveShadow = true; m.castShadow = k === 'd' ? l.some(o => o.castShadow) : k === 'n'; g.add(m); });
     return g;
   }
   window.souder290 = souder;

@@ -28,7 +28,7 @@
     Object.keys(WORLDS).forEach(id => {
       let ok = false; try { ok = isLastWorld(id); } catch (e) { void e; } if (!ok) return;
       let k = null; try { k = miniBossKey(id); } catch (e) { void e; } if (!k || !ENEMIES[k]) return;
-      out.push({k, id, how: `Bats le mini-boss de ${WORLDS[id].name}`, old: () => !!(S.miniKills && S.miniKills[id] > 0)});
+      out.push({k, id, how: `Bats le mini-boss du monde « ${WORLDS[id].name} »`, old: () => !!(S.miniKills && S.miniKills[id] > 0)});
     });
     LIST = out; return out;
   }
