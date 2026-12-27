@@ -121,35 +121,8 @@
   }
   function claimable() { const s = SN(); const out = []; for (let t = 1; t <= tierOf(s.ps); t++) if (!s.got[t]) out.push(t); return out; }
 
-  PANELS.saison = {
-    title: () => '🎟️ Passe de saison',
-    html: () => {
-      const s = SN(); if (!s) return '';
-      const tr = tierOf(s.ps), inT = s.ps - tr * PER, C = claimable(), mt = seasonMount(s.id);
-      let h = `<div class="item"><b>${esc(seasonLabel(s.id))}</b><small>Passe GRATUIT : gagne des points de saison (PS) en jouant. Monstre +2 (doré, élite, boss : plus), poisson +5, filon miné +3, coffre au trésor +10, niveau gagné +20, défi du jour réussi +50. Encore ${daysLeft()} jour${daysLeft() > 1 ? 's' : ''} avant la nouvelle saison.</small>`;
-      h += `<div class="row" style="gap:8px;align-items:center;margin:6px 0"><b>${__t('Palier')} ${tr} / ${TIERS}</b><small>${fmt(s.ps)} PS au total</small></div>`;
-      h += tr >= TIERS ? bar(100, '#ffd84a') + '<small>Passe terminé, bravo !</small>' : bar(inT, '#7b6cff') + `<small>${inT} / ${PER} PS pour le palier ${tr + 1}</small>`;
-      if (mt) h += `<small>🏆 Palier 50 : <b>${esc(mountName(mt))} doré</b>, la monture exclusive de ce mois !</small>`;
-      h += `<div class="row" style="gap:6px;margin-top:6px"><button class="btn green" data-act="saison_all" ${C.length ? '' : 'disabled'}>Tout récupérer (${C.length})</button></div></div>`;
-      const row = t => {
-        const r = reward(t), got = !!s.got[t], can = !got && t <= tr;
-        const st = got ? '<b style="color:#2e9e5b">✓</b>' : can ? `<button class="btn green" style="padding:3px 10px" data-act="saison_claim" data-k="${t}">Récupérer</button>` : '<span>🔒</span>';
-        return `<div class="item" style="display:flex;flex-direction:row;gap:8px;align-items:center;padding:6px 10px;opacity:${got ? 0.6 : can ? 1 : 0.75};${t === 25 || t === TIERS ? 'border-color:#d98a00' : ''}"><span style="font-size:22px">${r.ico}</span><div style="flex:1"><b>${__t('Palier')} ${t}</b> <small>${esc(r.txt)}</small></div>${st}</div>`;
-      };
-      /* liste 8 : par groupes de 10 paliers ; seul celui où tu es est ouvert */
-      const now = Math.min(TIERS, C.length ? C[0] : tr + 1);
-      for (let a = 1; a <= TIERS; a += 10) {
-        const L = []; for (let t = a; t <= Math.min(TIERS, a + 9); t++) L.push(t);
-        const got = L.filter(t => s.got[t]).length, can = L.filter(t => !s.got[t] && t <= tr).length;
-        h += K2.fold('saison:' + a, `${__t('Paliers')} ${a} – ${L[L.length - 1]} · ${got === L.length ? '✅' : got + ' / ' + L.length}${can ? ' · 🎁 ' + can : ''}`, `<div class="bgrid" style="grid-template-columns:1fr;gap:6px">${L.map(row).join('')}</div>`, L.includes(now));
-      }
-      const T = Object.keys(s.titles);
-      if (T.length) h += `<div class="item"><b>🏅 Titres de saison</b><div class="row" style="gap:6px;flex-wrap:wrap">` + T.map(x => `<button class="btn ${S.title === x ? '' : 'alt'}" style="padding:4px 10px" data-act="saison_title" data-t="${esc(x)}">${esc(x)}</button>`).join('') + '</div></div>';
-      const H = Object.keys(s.hist).sort().reverse();
-      if (H.length) h += item('📜 Saisons passées', H.map(k => `${esc(seasonLabel(+k))} : palier ${s.hist[k].t}`).join('<br>'));
-      return h;
-    }
-  };
+  PANELS.saison = {title: () => '🎟️ Passe de saison', html: () => ''}; /* la fenêtre, en images, est dans le module 266 (liste 11, n° 9) */
+  window.passe266 = {SN, TIERS, PER, reward, claimable, tier: tierOf, days: daysLeft, label: seasonLabel, monture: () => seasonMount(SN().id)};
   ACTS.saison_claim = b => { if (claim(+b.dataset.k)) { hud(); save(); } renderPanel(); };
   ACTS.saison_all = () => {
     let n = 0; claimable().forEach(t => { if (claim(t, true)) n++; });
