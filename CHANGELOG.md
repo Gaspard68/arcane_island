@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.284.0](https://github.com/Gaspard68/arcane_island/compare/v2.283.0...v2.284.0) (2026-12-27)
+
+### Nouveautés
+
+* liste 12, 33 améliorations (Grande Mer facile, robots à ton niveau, voir avant d'acheter, lieux plus beaux) ([#47](https://github.com/Gaspard68/arcane_island/issues/47)) ([512483e](https://github.com/Gaspard68/arcane_island/commit/512483eeff96fe6f9a800ebe722bb25977be4ac4))
+
 ## [2.283.0](https://github.com/Gaspard68/arcane_island/compare/v2.282.2...v2.283.0) (2026-12-27)
 
 ### Nouveautés
