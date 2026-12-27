@@ -39,7 +39,7 @@
   const race = (r, id, title, txt, show, low, extra) => ({title: () => title, html: () => item('Comment jouer', txt) + robots(id) + (worldId === id ? row(btn('nx_race', r.phase === 'fini' ? '🔄 Encore !' : '🏁 Donner le départ', ` data-k="${id}"`, 'green') + btn('nx_quit', 'Quitter', '', 'red')) + (r.phase === 'fini' ? scoreItem(r, low, show) : '') : row(btn('nx_seul', '▶️ Jouer seul', ` data-k="${id}"`, 'green') + btn('nx_in', '👥 Y aller et attendre', ` data-k="${id}"`, 'alt'))) + '<small>Les amis qui sont là partent en même temps que toi.</small>' + (extra ? extra() : '')});
   ACTS.nx_race = b => { const r = NX.races[b.dataset.k]; if (r && r.phase !== 'on' && r.phase !== 'pret') r.launch(); }; ACTS.nx_quit = () => { closePanel(); K.back(); }; ACTS.nx_in = b => { const r = NX.races[b.dataset.k]; r.go2(r.msg || '🚩 C’est parti', () => openPanel(r.panel)); };
   ACTS.nx_seul = b => { const r = NX.races[b.dataset.k]; if (r) r.go2(r.msg || '🚩 C’est parti', () => { if (NX.humans()) openPanel(r.panel); else r.launch(); }); }; /* des joueurs sont déjà là : on ne lance pas la partie à leur place */
-  ACTS.nx_niv = b => { NX.nivVoulu(+b.dataset.k); K.refresh(); };
+  ACTS.nx_niv = b => { NX.nivVoulu(+b.dataset.k); renderPanel(); };
   NX.racePanel = race; NX.finish = finish; NX.crowd = crowd;
   PANELS.k2_sac = race(sac, SAC, '🥔 Course en sac', 'Appuie (ou Espace) juste quand tu retombes : le cercle devient vert. En rythme, tu sautes de plus en plus loin. Trop tôt, tu tombes ! Jusqu’à 8 joueurs.', NX.sec, true, () => NX.board('sac', NX.sec));
 
