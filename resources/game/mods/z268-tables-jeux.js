@@ -38,6 +38,7 @@
   let tT = 0; HOOK.tick.push(dt => { const T = cur; if (!T) return; tT += dt; if (tT < 0.25) return; const q = tT; tT = 0; if (T.hote !== moi()) { if (!MP.remotes.has(T.hote)) { ferme('La table est fermée'); return; } dessine(T); return; } T.j.slice().forEach(k => { if (k > 0 && k !== moi() && !MP.remotes.has(k)) parti(T, k); }); if (T.ph === 'jeu' && T.c.tick && T.c.tick(T, q)) pousse(T); else { T.re = (T.re || 0) + q; if (T.re > 4) { T.re = 0; pousse(T); } else dessine(T); } });
   HOOK.travel.push(() => { if (cur) quitter(); });
   const finBtns = T => row((T.hote === moi() ? `<button class="btn green" data-t="encore">🔄 ${__t('Encore !')}</button>` : `<small>⏳ ${__tt`${esc(nom(T.hote))} peut relancer une partie`}</small>`) + `<button class="btn red" data-t="quit">${__t('Quitter')}</button>`);
+  NX.tableFin = finBtns;
   const gagne = (T, cle, k) => { if (T.paye === T.id + '.' + T.s.n0) return; T.paye = T.id + '.' + T.s.n0; const d = K.data(cle, {n: 0}); d.n++; const g = NX.pay(cle, 4, k); K.save(); achCheck(); sfx('level', 0.2); if (g) toast(`+${fmt(g)} $`, '#ffc933'); };
   const champ = (id, ph, max) => `<input id="${id}" class="k2in" maxlength="${max}" placeholder="${ph}" autocomplete="off" aria-label="${ph}" style="flex:1;min-width:180px;min-height:46px;border:2px solid #1d2340;border-radius:10px;padding:4px 12px;font:600 17px system-ui,sans-serif">`;
   const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
