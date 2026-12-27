@@ -34,7 +34,7 @@
   EMOTES.perso = {name: 'Mon emote', alias: []}; EMOTE_EXTRA.perso = (t, s, Q, lift, h) => { const e = lis(h && h !== moi() ? h.e280 : JOUE); if (e) joue(e, t, Q); };
   const lance = i => { const d = D(); if (!d.l[i]) { openPanel('emo280'); return; } JOUE = d.l[i]; startEmote('perso'); if (player.emote && player.emote.k === 'perso') { d.j = (+d.j || 0) + 1; K.save(); achCheck(); } };
   /* les autres joueurs voient la vraie emote : ses chiffres partent avec la position, seulement pendant qu'elle joue */
-  HOOK.state.push(st => { if (player.emote && player.emote.k === 'perso' && JOUE) st.e280 = JOUE; });
+  window.emote280 = st => { if (player.emote && player.emote.k === 'perso' && JOUE) st.e280 = JOUE; }; HOOK.state.push(window.emote280);
   HOOK.remote.push((R, p) => { if (R && R.h) R.h.e280 = typeof p.e280 === 'string' && p.e280.length < 120 ? p.e280 : ''; });
 
   let AT = null;

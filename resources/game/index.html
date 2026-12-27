@@ -6464,6 +6464,7 @@ async function roleRefresh() {
 function rtSendState() {
   if (!RT.connected || !RT.wch || !RT.wready || !MP.on || !S || voyage || document.hidden) return;
   const st = {x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rot: +player.rot.toFixed(2), hp: Math.max(0, Math.round(S.hp)), max: maxHp(), o: outfitKey, w: curWeaponId(), a: MP.atk, lvl: S.level, ti: S.title || undefined, gt: guildTag() || undefined, ss: S.ssj || 0, pk: powerKey() !== outfitKey ? powerKey() : undefined, iv: (invisOn() || SPEC.on) ? 1 : undefined, sp: SPEC.on ? 1 : undefined, lk: lookStr() || undefined, vw: fpv ? 1 : tpv ? 2 : orb ? 3 : undefined, vp: fpv ? +fpvPitch.toFixed(2) : orb ? +orbPitch.toFixed(2) : undefined, ty: tpv ? +tpYaw.toFixed(2) : orb ? +orbYaw.toFixed(2) : undefined, pn: (panelOpen && !SPEC_ON) ? panelOpen : undefined, mn: Math.round(S.mana || 0), em: player.emote ? player.emote.k : undefined, el: player.emote && player.emote.lift ? +player.emote.lift.toFixed(2) : undefined, mt: player.riding && mountObj ? mountObj.type : undefined, mg: player.riding && mountObj && mountObj.gold ? 1 : undefined, mq: player.riding && mountObj && mountObj.nuit ? 1 : undefined, ml: player.riding && mountObj ? mountObj.ml : undefined, mp: player.riding && mountObj ? mountObj.mp : undefined, pt: petStateKey(), jy: +(player.jy || 0).toFixed(2), ar: armorSig(), as: player.atkStyle || null, wd: S.forged && S.forged[curWeaponId()] || undefined}; MP_STATE.forEach(fn => { try { Object.assign(st, fn() || {}); } catch (e) {} });
+  if (window.emote280) window.emote280(st); /* l'emote inventée part tout de suite avec son nom */
   if (MP.table != null) st.table = MP.table;
   if (MKT.myStand != null && W && W.market) st.stand = MKT.myStand;
   const now = performance.now(), prev = RT.last;
@@ -6486,8 +6487,9 @@ function rtStateIn(d, meta) {
   const id = +(meta && meta.user_id); if (!id || id === MP.me || !d || typeof d !== 'object') return;
   d = rxClean(d); RX_ID.forEach(k => delete d[k]); // son nom et son numéro viennent du serveur, jamais du message
   if (!RT.admins.has(id)) d.iv = d.sp = 0; // l'invisibilité est réservée aux admins
-  RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
+  const av = RT.live.get(id); RT.live.set(id, {s: d, t: performance.now(), pseudo: RT.members.get(id)});
   const R = MP.remotes.get(id);
+  if (av && R) Object.keys(av.s).forEach(k => { if (!(k in d)) delete R.p[k]; }); /* ce que l'autre joueur n'envoie plus est fini (emote, ailes, traces de pas…) */
   if (d.w && !WEAPONS[d.w] && d.wd && forgeBase(d.wd.b)) WEAPONS[d.w] = forgedDef(d.wd);
   if (R && R.o === d.o && (R.ss || 0) === (d.ss || 0) && (R.pk || '') === (d.pk || '') && (R.ar || '') === (d.ar || '') && (R.lk || '') === (d.lk || '') && R.w === d.w) { Object.assign(R.p, d); R.p.mt = d.mt || null; /* descendu de sa monture */ R.tx = d.x; R.tz = d.z; R.trot = d.rot || 0; mpAtkFromState(R, d); mpLabel(R); HOOK.remote.forEach(fn => { try { fn(R, R.p); } catch (e) {} }); }
   else mpSyncRemotes();
@@ -68215,7 +68217,7 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   EMOTES.perso = {name: __t('Mon emote'), alias: []}; EMOTE_EXTRA.perso = (t, s, Q, lift, h) => { const e = lis(h && h !== moi() ? h.e280 : JOUE); if (e) joue(e, t, Q); };
   const lance = i => { const d = D(); if (!d.l[i]) { openPanel('emo280'); return; } JOUE = d.l[i]; startEmote('perso'); if (player.emote && player.emote.k === 'perso') { d.j = (+d.j || 0) + 1; K.save(); achCheck(); } };
   /* les autres joueurs voient la vraie emote : ses chiffres partent avec la position, seulement pendant qu'elle joue */
-  HOOK.state.push(st => { if (player.emote && player.emote.k === 'perso' && JOUE) st.e280 = JOUE; });
+  window.emote280 = st => { if (player.emote && player.emote.k === 'perso' && JOUE) st.e280 = JOUE; }; HOOK.state.push(window.emote280);
   HOOK.remote.push((R, p) => { if (R && R.h) R.h.e280 = typeof p.e280 === 'string' && p.e280.length < 120 ? p.e280 : ''; });
 
   let AT = null;
