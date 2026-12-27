@@ -523,7 +523,7 @@
       let h = item('Change le style de ta maison', 'Chaque style s’achète une seule fois, ensuite tu peux changer quand tu veux. Tes amis voient ton style quand ils visitent ta Base !');
       Object.entries(HSTYLES).forEach(([k, St]) => {
         const own = !St.price || m.styles[k];
-        h += `<div class="item"><b>${cur === k ? '✅ ' : ''}${St.name}</b><small>${St.desc}</small>${cur === k ? '' : btn('maison_style', k, own ? 'Choisir' : `Acheter (${fmt(St.price)} $)`, own ? 'alt' : 'green')}</div>`;
+        h += `<div class="item"><b>${cur === k ? '✅ ' : ''}${St.name}</b><img class="ph289" src="/images/maisons/${k}.webp" alt="${St.name}" loading="lazy"><small>${St.desc}</small>${cur === k ? '' : btn('maison_style', k, own ? 'Choisir' : `Acheter (${fmt(St.price)} $)`, own ? 'alt' : 'green')}</div>`;
       });
       return h;
     }

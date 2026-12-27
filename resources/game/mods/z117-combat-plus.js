@@ -59,23 +59,34 @@
   };
   const SH = () => { S.shields = Object.assign({own: {}, on: null}, S.shields || {}); return S.shields; };
   HOOK.hurt.push(dmg => { const s = S && SH().on && SHIELDS[SH().on]; return s ? 1 - s.pct : 1; });
+  /* liste 12, n° 11 : chaque bouclier a sa forme (rond en bois, écu en fer, soleil en or, cristal, tête de dragon) */
+  function faire(k) {
+    const d = SHIELDS[k], g = new THREE.Group(), L = (c, e) => new THREE.MeshLambertMaterial(Object.assign({color: c}, e ? {emissive: e} : {})), met = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); g.add(q); return q; };
+    const m = L(d.color, k === 'diamant' ? 0x1c5a78 : k === 'dragon' ? 0x3a0808 : 0), or = L(0xffd45a), nuit = L(0x1d2340), rond = (r, e, mat, x) => { const q = met(new THREE.CylinderGeometry(r, r, e, k === 'diamant' ? 6 : 20), mat, x, 0, 0); q.rotation.z = Math.PI / 2; return q; };
+    if (k === 'fer') { const f = new THREE.Shape(); f.moveTo(-0.36, 0.42); f.quadraticCurveTo(0, 0.52, 0.36, 0.42); f.lineTo(0.34, -0.05); f.quadraticCurveTo(0.26, -0.42, 0, -0.58); f.quadraticCurveTo(-0.26, -0.42, -0.34, -0.05); f.closePath(); const geo = new THREE.ExtrudeGeometry(f, {depth: 0.07, bevelEnabled: false}); met(geo, m, 0.03, 0, 0).rotation.y = -Math.PI / 2; met(new THREE.BoxGeometry(0.04, 0.86, 0.09), L(0x5b6b8c), -0.05, -0.02, 0); met(new THREE.BoxGeometry(0.04, 0.09, 0.62), L(0x5b6b8c), -0.05, 0.12, 0); }
+    else { rond(0.44, 0.08, m, 0); rond(0.47, 0.05, k === 'bois' ? L(0x5a3a20) : k === 'or' ? L(0xc98a1a) : k === 'diamant' ? L(0xe8fbff) : or, 0.02); }
+    if (k === 'bois') [-0.26, 0, 0.26].forEach(z => met(new THREE.BoxGeometry(0.02, 0.8 - Math.abs(z), 0.03), L(0x6b4424), -0.045, 0, z));
+    if (k === 'or') for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = met(new THREE.BoxGeometry(0.03, 0.2, 0.05), L(0xfff0b0), -0.05, Math.cos(a) * 0.27, Math.sin(a) * 0.27); r.rotation.x = a; }
+    if (k === 'diamant') [[0, 0, 0.17], [0.2, 0.2, 0.09], [0.2, -0.2, 0.09], [-0.2, 0.2, 0.09], [-0.2, -0.2, 0.09]].forEach(([y, z, r]) => met(new THREE.OctahedronGeometry(r), L(0xc8f6ff, 0x2a7fa0), -0.07, y, z));
+    else if (k === 'dragon') { met(new THREE.BoxGeometry(0.16, 0.2, 0.26), m, -0.1, 0.02, 0); met(new THREE.BoxGeometry(0.14, 0.1, 0.18), m, -0.2, -0.05, 0); [-1, 1].forEach(s => { const c = met(new THREE.ConeGeometry(0.05, 0.28, 5), or, -0.08, 0.22, s * 0.14); c.rotation.x = s * 0.5; met(new THREE.SphereGeometry(0.04, 6, 5), new THREE.MeshBasicMaterial({color: 0xffe25a}), -0.19, 0.07, s * 0.09); }); }
+    else met(new THREE.SphereGeometry(0.11, 10, 8), k === 'or' ? or : nuit, -0.06, 0, 0);
+    g.position.set(-0.22, -0.45, 0.05); return g;
+  }
+  window.bouclier289 = {liste: SHIELDS, faire, a: SH};
   let mesh = null, meshFor = null;
   HOOK.tick.push(() => {
     if (!S || !P || !P.armL) return; const on = SH().on && SHIELDS[SH().on] ? SH().on : null;
     if (on === meshFor && (!mesh || mesh.parent === P.armL)) return;
     if (mesh && mesh.parent) mesh.parent.remove(mesh); mesh = null; meshFor = on; if (!on) return;
-    const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({color: SHIELDS[on].color});
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18), m); d.rotation.z = Math.PI / 2; g.add(d);
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshLambertMaterial({color: 0x1d2340})); boss.position.x = -0.06; g.add(boss);
-    g.position.set(-0.22, -0.45, 0.05); P.armL.add(g); mesh = g;
+    mesh = faire(on); P.armL.add(mesh);
   });
   PANELS.shields117 = {
     title: () => '🛡️ Boucliers',
     html: () => {
-      const s = SH(); let h = item('Comment ça marche', 'Un bouclier se porte au bras gauche et <b>bloque une partie de chaque coup</b> que tu reçois, tout le temps (en plus de la parade). Tu en portes un seul à la fois ; ceux que tu as achetés restent à toi.');
+      const s = SH(); /* une image par bouclier, sur ton personnage */ let h = item('Comment ça marche', 'Un bouclier se porte au bras gauche et <b>bloque une partie de chaque coup</b> que tu reçois, tout le temps (en plus de la parade). Tu en portes un seul à la fois ; ceux que tu as achetés restent à toi.');
       Object.entries(SHIELDS).forEach(([k, d]) => {
         const own = !!s.own[k], on = s.on === k;
-        h += `<div class="item"><b>🛡️ ${esc(d.name)} · −${Math.round(d.pct * 100)} % de dégâts</b><small>${own ? (on ? 'Tu le portes.' : 'À toi.') : fmt(d.price) + ' $'}</small><div class="row" style="gap:6px">${own ? (on ? btn('sh117', 'Le retirer', ` data-k="off"`, 'alt') : btn('sh117', 'Le porter', ` data-k="${k}"`, 'green')) : btn('sh117buy', `Acheter (${fmt(d.price)} $)`, ` data-k="${k}"`, S.gold >= d.price ? '' : 'alt')}</div></div>`;
+        h += `<div class="item"><img class="im289" data-i289="bo:${k}:1" alt=""><b>🛡️ ${esc(d.name)} · −${Math.round(d.pct * 100)} % de dégâts</b><small>${own ? (on ? 'Tu le portes.' : 'À toi.') : fmt(d.price) + ' $'}</small><div class="row" style="gap:6px">${btn('ess289', '👀 Essayer', ` data-t="bo" data-k="${k}"`, 'alt')}${own ? (on ? btn('sh117', 'Le retirer', ` data-k="off"`, 'alt') : btn('sh117', 'Le porter', ` data-k="${k}"`, 'green')) : btn('sh117buy', `Acheter (${fmt(d.price)} $)`, ` data-k="${k}"`, S.gold >= d.price ? '' : 'alt')}</div></div>`;
       });
       return h;
     }

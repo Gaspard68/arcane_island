@@ -147,7 +147,7 @@
     html: () => {
       const got = TROPHIES.filter(trOk).length;
       let h = `<small>Chaque grand exploit ajoute un trophée sur le mur du salon de ta maison. ${got} / ${TROPHIES.length} trophées.</small>${bar(got / TROPHIES.length * 100, '#ffc933')}<div class="bgrid">`;
-      TROPHIES.forEach(t => { const ok = trOk(t), v = Math.min(t.cur(), t.need); h += `<div class="item" style="gap:4px;padding:8px${ok ? ';background:#fff1c4;border-color:#e0a800' : ';opacity:.75'}"><b>${ok ? t.ico : '🔒'} ${esc(t.name())}</b><small>${esc(t.how)}</small><small>${ok ? '✓ Sur ton mur' : `${v} / ${t.need}`}</small></div>`; });
+      TROPHIES.forEach(t => { const ok = trOk(t), v = Math.min(t.cur(), t.need); h += `<div class="item" style="gap:4px;padding:8px${ok ? ';background:#fff1c4;border-color:#e0a800' : ';opacity:.85'}"><img class="im289" data-i289="tr:${t.id}:${ok ? 1 : 0}" alt=""><b>${ok ? t.ico : '🔒'} ${esc(t.name())}</b><small>${esc(t.how)}</small><small>${ok ? '✓ Sur ton mur' : `${v} / ${t.need}`}</small></div>`; });
       h += `</div><button class="btn alt" data-act="collection_succes" style="align-self:flex-start">🏅 Voir aussi mes succès</button>`;
       return h;
     }
@@ -155,6 +155,7 @@
   ACTS.collection_succes = () => openPanel('succes');
   CMDS['/trophees'] = () => openPanel('collection_trophees');
   CMDS['/mestrophees'] = () => openPanel('collection_trophees');
+  window.trophees289 = {liste: TROPHIES, ok: trOk, faire: t => trophyMesh(t)};
   function trophyMesh(t) {
     const g = new THREE.Group(), base = B(0.42, 0.1, 0.3, 0x3a2a20); base.position.y = 0.05; g.add(base);
     const top = new THREE.Group(); top.position.y = 0.38; g.add(top);

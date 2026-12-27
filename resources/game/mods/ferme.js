@@ -74,6 +74,7 @@
     html: () => {
       accrue(); const F = fm(), C = (gardenS() || {crops: {}}).crops;
       let h = item('Ta ferme sur l’île Base', `Achète des animaux : ils produisent tout seuls, même quand tu ne joues pas ! Chaque animal garde jusqu’à ${CAP} produits, alors pense à venir ramasser (touche E devant les enclos, ou le bouton ci-dessous). Donne-leur à manger : sans nourriture, ils produisent 2 fois moins vite.${W && W.baseIsle ? '' : ' <b>Les enclos sont sur l’île Base.</b>'}`);
+      h = '<div class="vue220 vue289" id="ferme289"></div>' + h;
       h += '<div class="bgrid">' + Object.entries(AN).map(([k, A]) => {
         const n = cnt(k), P = PROD[A.prod], nx = nextIn(k);
         return `<div class="item"><b>${A.ico} ${A.names} : ${n} / ${A.max}</b><small>1 ${P.name.toLowerCase()} ${P.ico} toutes les ${A.per / 60000} min par animal.<br>Prêts à ramasser : ${ready(k)} / ${cap(k)}${n ? (nx ? ` · prochain dans ${mins(nx)}` : ' · c’est plein !') : ''}</small>${n < A.max ? btn('ferme_buy', `Acheter (${fmt(A.price)} $)`, ` data-k="${k}"`, 'green') : '<small>Enclos complet</small>'}</div>`;
@@ -177,6 +178,7 @@
     const legs = [[0.32, 0.18], [0.32, -0.18], [-0.32, 0.18], [-0.32, -0.18]].map(([x, z]) => put(g, B(0.1, 0.46, 0.1, dark), x, 0.23, z));
     return {g, head, legs, sp: 0.5, kind: 'mouton', laine: g.children.slice(0, 4)};
   }
+  window.ferme289 = {AN, fm, cnt, ready, cap, faire: k => MAKERS[k]()};
   const MAKERS = {poule: makeHen, vache: makeCow, mouton: makeSheep};
   /* zone où les animaux se promènent : devant la cabane, dans l'enclos */
   const area = k => { const P = PENS[k]; return {x0: P.ox - P.w / 2 + 0.7, x1: P.ox + P.w / 2 - 0.7, z0: -P.d / 2 + 2, z1: P.d / 2 - 0.6}; };

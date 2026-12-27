@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=0f74c4789e"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=ee54bde98f"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -18863,7 +18863,7 @@ function startGame(user, save) {
     html: () => {
       const got = TROPHIES.filter(trOk).length;
       let h = __tt`<small>Chaque grand exploit ajoute un trophée sur le mur du salon de ta maison. ${got} / ${TROPHIES.length} trophées.</small>${bar(got / TROPHIES.length * 100, '#ffc933')}<div class="bgrid">`;
-      TROPHIES.forEach(t => { const ok = trOk(t), v = Math.min(t.cur(), t.need); h += `<div class="item" style="gap:4px;padding:8px${ok ? ';background:#fff1c4;border-color:#e0a800' : ';opacity:.75'}"><b>${ok ? t.ico : '🔒'} ${esc(t.name())}</b><small>${esc(t.how)}</small><small>${ok ? __t('✓ Sur ton mur') : `${v} / ${t.need}`}</small></div>`; });
+      TROPHIES.forEach(t => { const ok = trOk(t), v = Math.min(t.cur(), t.need); h += `<div class="item" style="gap:4px;padding:8px${ok ? ';background:#fff1c4;border-color:#e0a800' : ';opacity:.85'}"><img class="im289" data-i289="tr:${t.id}:${ok ? 1 : 0}" alt=""><b>${ok ? t.ico : '🔒'} ${esc(t.name())}</b><small>${esc(t.how)}</small><small>${ok ? __t('✓ Sur ton mur') : `${v} / ${t.need}`}</small></div>`; });
       h += __tt`</div><button class="btn alt" data-act="collection_succes" style="align-self:flex-start">🏅 Voir aussi mes succès</button>`;
       return h;
     }
@@ -18871,6 +18871,7 @@ function startGame(user, save) {
   ACTS.collection_succes = () => openPanel('succes');
   CMDS['/trophees'] = () => openPanel('collection_trophees');
   CMDS['/mestrophees'] = () => openPanel('collection_trophees');
+  window.trophees289 = {liste: TROPHIES, ok: trOk, faire: t => trophyMesh(t)};
   function trophyMesh(t) {
     const g = new THREE.Group(), base = B(0.42, 0.1, 0.3, 0x3a2a20); base.position.y = 0.05; g.add(base);
     const top = new THREE.Group(); top.position.y = 0.38; g.add(top);
@@ -23139,7 +23140,7 @@ function startGame(user, save) {
       let h = item(__t('Change la couleur de ton équipement'), __tt`Achète une teinture (${fmt(DYE_PRICE)} $ chacune, à garder pour toujours), puis colore l’arme que tu tiens ou ton armure.`);
       h += item(__tt`Arme en main : ${w ? esc(w.name) : 'aucune'}`, ca ? `Teinture : ${DYES[ca][0]}` : __t('Couleur d’origine')) + item(__t('Armure'), cr && DYES[cr] ? `Teinture : ${DYES[cr][0]}` : __t('Couleur d’origine'));
       h += `<div class="row" style="gap:6px;flex-wrap:wrap">${ca ? btn('teint_off', __t('Enlever (arme)'), ' data-k="arme"', 'red') : ''}${cr ? btn('teint_off', 'Enlever (armure)', ' data-k="armure"', 'red') : ''}</div>`;
-      h += '<div class="bgrid">' + Object.keys(DYES).map(k => `<div class="item"><b>${dot(k)} ${DYES[k][0]}</b>${T.owned[k] ? `<div class="row" style="gap:6px;flex-wrap:wrap">${w ? btn('teint_use', __t('Arme'), __tt` data-k="${k}" data-s="arme"`, 'green') : ''}${btn('teint_use', __t('Armure'), ` data-k="${k}" data-s="armure"`, 'green')}</div>` : btn('teint_buy', __tt`Acheter ${fmt(DYE_PRICE)} $`, ` data-k="${k}"`)}</div>`).join('') + '</div>';
+      h += '<div class="bgrid">' + Object.keys(DYES).map(k => `<div class="item"><b>${dot(k)} ${DYES[k][0]}</b>${T.owned[k] ? `<div class="row" style="gap:6px;flex-wrap:wrap">${w ? btn('teint_use', __t('Arme'), __tt` data-k="${k}" data-s="arme"`, 'green') : ''}${btn('teint_use', __t('Armure'), ` data-k="${k}" data-s="armure"`, 'green')}</div>` : btn('teint_buy', __tt`Acheter ${fmt(DYE_PRICE)} $`, ` data-k="${k}"`)}${btn('ess289', __t('👀 Essayer'), __tt` data-t="te" data-k="${k}"`, 'alt')}</div>`).join('') + '</div>';
       return h;
     }
   };
@@ -23190,6 +23191,8 @@ function startGame(user, save) {
       return mk0.apply(this, a);
     };
   }
+  /* liste 12, n° 11 : essayer une teinture sur la copie de ton personnage, sans l'acheter */
+  window.teinte289 = {liste: DYES, prix: DYE_PRICE, a: tn, met: (objs, k) => { const l = objs.flatMap(meshesOf).filter(o => !o.isSprite); if (k) remoteDye(l, k); else remoteUndye(l); return l; }};
   const RDY = new WeakMap(), RBOW = new Set();
   const remoteDye = (list, k) => { list.forEach(o => { if (!ORIG.has(o)) { ORIG.set(o, o.material); o.material = o.material.clone(); } const om = ORIG.get(o); if (DYES[k][1] != null) { dyeC.setHex(DYES[k][1]); teindre(o.material, om); } }); };
   const remoteUndye = list => { list.forEach(o => { const om = ORIG.get(o); if (om && o.material !== om) { o.material.color.copy(om.color); if (om.emissive) o.material.emissive.copy(om.emissive); } }); };
@@ -25467,6 +25470,7 @@ function startGame(user, save) {
     html: () => {
       accrue(); const F = fm(), C = (gardenS() || {crops: {}}).crops;
       let h = item(__t('Ta ferme sur l’île Base'), __tt`Achète des animaux : ils produisent tout seuls, même quand tu ne joues pas ! Chaque animal garde jusqu’à ${CAP} produits, alors pense à venir ramasser (touche E devant les enclos, ou le bouton ci-dessous). Donne-leur à manger : sans nourriture, ils produisent 2 fois moins vite.${W && W.baseIsle ? '' : __t(' <b>Les enclos sont sur l’île Base.</b>')}`);
+      h = '<div class="vue220 vue289" id="ferme289"></div>' + h;
       h += '<div class="bgrid">' + Object.entries(AN).map(([k, A]) => {
         const n = cnt(k), P = PROD[A.prod], nx = nextIn(k);
         return __tt`<div class="item"><b>${A.ico} ${A.names} : ${n} / ${A.max}</b><small>1 ${P.name.toLowerCase()} ${P.ico} toutes les ${A.per / 60000} min par animal.<br>Prêts à ramasser : ${ready(k)} / ${cap(k)}${n ? (nx ? __tt` · prochain dans ${mins(nx)}` : __t(' · c’est plein !')) : ''}</small>${n < A.max ? btn('ferme_buy', __tt`Acheter (${fmt(A.price)} $)`, ` data-k="${k}"`, 'green') : '<small>Enclos complet</small>'}</div>`;
@@ -25570,6 +25574,7 @@ function startGame(user, save) {
     const legs = [[0.32, 0.18], [0.32, -0.18], [-0.32, 0.18], [-0.32, -0.18]].map(([x, z]) => put(g, B(0.1, 0.46, 0.1, dark), x, 0.23, z));
     return {g, head, legs, sp: 0.5, kind: 'mouton', laine: g.children.slice(0, 4)};
   }
+  window.ferme289 = {AN, fm, cnt, ready, cap, faire: k => MAKERS[k]()};
   const MAKERS = {poule: makeHen, vache: makeCow, mouton: makeSheep};
   /* zone où les animaux se promènent : devant la cabane, dans l'enclos */
   const area = k => { const P = PENS[k]; return {x0: P.ox - P.w / 2 + 0.7, x1: P.ox + P.w / 2 - 0.7, z0: -P.d / 2 + 2, z1: P.d / 2 - 0.6}; };
@@ -27815,7 +27820,7 @@ function startGame(user, save) {
       let h = item(__t('Change le style de ta maison'), __t('Chaque style s’achète une seule fois, ensuite tu peux changer quand tu veux. Tes amis voient ton style quand ils visitent ta Base !'));
       Object.entries(HSTYLES).forEach(([k, St]) => {
         const own = !St.price || m.styles[k];
-        h += `<div class="item"><b>${cur === k ? '✅ ' : ''}${St.name}</b><small>${St.desc}</small>${cur === k ? '' : btn('maison_style', k, own ? __t('Choisir') : __tt`Acheter (${fmt(St.price)} $)`, own ? 'alt' : 'green')}</div>`;
+        h += `<div class="item"><b>${cur === k ? '✅ ' : ''}${St.name}</b><img class="ph289" src="/images/maisons/${k}.webp" alt="${St.name}" loading="lazy"><small>${St.desc}</small>${cur === k ? '' : btn('maison_style', k, own ? __t('Choisir') : __tt`Acheter (${fmt(St.price)} $)`, own ? 'alt' : 'green')}</div>`;
       });
       return h;
     }
@@ -35251,6 +35256,7 @@ function startGame(user, save) {
   HOOK.tick.push(dt => { if (POND && POND.feedT > 0) POND.feedT -= dt; });
 
   /* ---------- le menu ---------- */
+  (window.APERCU = window.APERCU || {}).b031 = {D, build: buildPond, prix: PRICE};
   PANELS.b031 = {
     title: () => __t('🎏 Bassin à koïs'),
     html: () => {
@@ -35650,6 +35656,7 @@ function startGame(user, save) {
   HOOK.world.push(() => { try { if (SC.on) scopeSet(false); if (S && W && W.baseIsle) buildHut(); else HUT = null; } catch (e) { console.warn('b034', e); } });
 
   /* ---------- menu et commandes ---------- */
+  (window.APERCU = window.APERCU || {}).b034 = {D, build: buildHut, prix: PRICE};
   PANELS.b034 = {
     title: () => __t('🌳 Cabane dans l’arbre'),
     html: () => {
@@ -35818,6 +35825,7 @@ function startGame(user, save) {
   });
 
   /* ---------- menu et commandes ---------- */
+  (window.APERCU = window.APERCU || {}).b035 = {D, build: buildPool, prix: PRICE};
   PANELS.b035 = {
     title: () => __t('🏊 Piscine'),
     html: () => {
@@ -35946,6 +35954,7 @@ function startGame(user, save) {
   });
 
   /* ---------- menu et commandes ---------- */
+  (window.APERCU = window.APERCU || {}).b036 = {D, build: buildTra, prix: PRICE};
   PANELS.b036 = {
     title: () => __t('🤸 Trampoline'),
     html: () => {
@@ -36324,6 +36333,7 @@ function startGame(user, save) {
   HOOK.world.push(() => { try { if (S && W && W.baseIsle) buildGreenhouse(); else GH = null; } catch (e) { console.warn('b039', e); } });
 
   /* ---------- menu ---------- */
+  (window.APERCU = window.APERCU || {}).b039 = {D, build: buildGreenhouse, prix: PRICE};
   PANELS.b039 = {
     title: () => __t('🌱 Ta serre'),
     html: () => {
@@ -45785,23 +45795,34 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   };
   const SH = () => { S.shields = Object.assign({own: {}, on: null}, S.shields || {}); return S.shields; };
   HOOK.hurt.push(dmg => { const s = S && SH().on && SHIELDS[SH().on]; return s ? 1 - s.pct : 1; });
+  /* liste 12, n° 11 : chaque bouclier a sa forme (rond en bois, écu en fer, soleil en or, cristal, tête de dragon) */
+  function faire(k) {
+    const d = SHIELDS[k], g = new THREE.Group(), L = (c, e) => new THREE.MeshLambertMaterial(Object.assign({color: c}, e ? {emissive: e} : {})), met = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); g.add(q); return q; };
+    const m = L(d.color, k === 'diamant' ? 0x1c5a78 : k === 'dragon' ? 0x3a0808 : 0), or = L(0xffd45a), nuit = L(0x1d2340), rond = (r, e, mat, x) => { const q = met(new THREE.CylinderGeometry(r, r, e, k === 'diamant' ? 6 : 20), mat, x, 0, 0); q.rotation.z = Math.PI / 2; return q; };
+    if (k === 'fer') { const f = new THREE.Shape(); f.moveTo(-0.36, 0.42); f.quadraticCurveTo(0, 0.52, 0.36, 0.42); f.lineTo(0.34, -0.05); f.quadraticCurveTo(0.26, -0.42, 0, -0.58); f.quadraticCurveTo(-0.26, -0.42, -0.34, -0.05); f.closePath(); const geo = new THREE.ExtrudeGeometry(f, {depth: 0.07, bevelEnabled: false}); met(geo, m, 0.03, 0, 0).rotation.y = -Math.PI / 2; met(new THREE.BoxGeometry(0.04, 0.86, 0.09), L(0x5b6b8c), -0.05, -0.02, 0); met(new THREE.BoxGeometry(0.04, 0.09, 0.62), L(0x5b6b8c), -0.05, 0.12, 0); }
+    else { rond(0.44, 0.08, m, 0); rond(0.47, 0.05, k === 'bois' ? L(0x5a3a20) : k === 'or' ? L(0xc98a1a) : k === 'diamant' ? L(0xe8fbff) : or, 0.02); }
+    if (k === 'bois') [-0.26, 0, 0.26].forEach(z => met(new THREE.BoxGeometry(0.02, 0.8 - Math.abs(z), 0.03), L(0x6b4424), -0.045, 0, z));
+    if (k === 'or') for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = met(new THREE.BoxGeometry(0.03, 0.2, 0.05), L(0xfff0b0), -0.05, Math.cos(a) * 0.27, Math.sin(a) * 0.27); r.rotation.x = a; }
+    if (k === 'diamant') [[0, 0, 0.17], [0.2, 0.2, 0.09], [0.2, -0.2, 0.09], [-0.2, 0.2, 0.09], [-0.2, -0.2, 0.09]].forEach(([y, z, r]) => met(new THREE.OctahedronGeometry(r), L(0xc8f6ff, 0x2a7fa0), -0.07, y, z));
+    else if (k === 'dragon') { met(new THREE.BoxGeometry(0.16, 0.2, 0.26), m, -0.1, 0.02, 0); met(new THREE.BoxGeometry(0.14, 0.1, 0.18), m, -0.2, -0.05, 0); [-1, 1].forEach(s => { const c = met(new THREE.ConeGeometry(0.05, 0.28, 5), or, -0.08, 0.22, s * 0.14); c.rotation.x = s * 0.5; met(new THREE.SphereGeometry(0.04, 6, 5), new THREE.MeshBasicMaterial({color: 0xffe25a}), -0.19, 0.07, s * 0.09); }); }
+    else met(new THREE.SphereGeometry(0.11, 10, 8), k === 'or' ? or : nuit, -0.06, 0, 0);
+    g.position.set(-0.22, -0.45, 0.05); return g;
+  }
+  window.bouclier289 = {liste: SHIELDS, faire, a: SH};
   let mesh = null, meshFor = null;
   HOOK.tick.push(() => {
     if (!S || !P || !P.armL) return; const on = SH().on && SHIELDS[SH().on] ? SH().on : null;
     if (on === meshFor && (!mesh || mesh.parent === P.armL)) return;
     if (mesh && mesh.parent) mesh.parent.remove(mesh); mesh = null; meshFor = on; if (!on) return;
-    const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({color: SHIELDS[on].color});
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18), m); d.rotation.z = Math.PI / 2; g.add(d);
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshLambertMaterial({color: 0x1d2340})); boss.position.x = -0.06; g.add(boss);
-    g.position.set(-0.22, -0.45, 0.05); P.armL.add(g); mesh = g;
+    mesh = faire(on); P.armL.add(mesh);
   });
   PANELS.shields117 = {
     title: () => __t('🛡️ Boucliers'),
     html: () => {
-      const s = SH(); let h = item(__t('Comment ça marche'), __t('Un bouclier se porte au bras gauche et <b>bloque une partie de chaque coup</b> que tu reçois, tout le temps (en plus de la parade). Tu en portes un seul à la fois ; ceux que tu as achetés restent à toi.'));
+      const s = SH(); /* une image par bouclier, sur ton personnage */ let h = item(__t('Comment ça marche'), __t('Un bouclier se porte au bras gauche et <b>bloque une partie de chaque coup</b> que tu reçois, tout le temps (en plus de la parade). Tu en portes un seul à la fois ; ceux que tu as achetés restent à toi.'));
       Object.entries(SHIELDS).forEach(([k, d]) => {
         const own = !!s.own[k], on = s.on === k;
-        h += __tt`<div class="item"><b>🛡️ ${esc(d.name)} · −${Math.round(d.pct * 100)} % de dégâts</b><small>${own ? (on ? __t('Tu le portes.') : __t('À toi.')) : fmt(d.price) + ' $'}</small><div class="row" style="gap:6px">${own ? (on ? btn('sh117', __t('Le retirer'), ` data-k="off"`, 'alt') : btn('sh117', __t('Le porter'), ` data-k="${k}"`, 'green')) : btn('sh117buy', __tt`Acheter (${fmt(d.price)} $)`, ` data-k="${k}"`, S.gold >= d.price ? '' : 'alt')}</div></div>`;
+        h += __tt`<div class="item"><img class="im289" data-i289="bo:${k}:1" alt=""><b>🛡️ ${esc(d.name)} · −${Math.round(d.pct * 100)} % de dégâts</b><small>${own ? (on ? __t('Tu le portes.') : __t('À toi.')) : fmt(d.price) + ' $'}</small><div class="row" style="gap:6px">${btn('ess289', __t('👀 Essayer'), ` data-t="bo" data-k="${k}"`, 'alt')}${own ? (on ? btn('sh117', __t('Le retirer'), ` data-k="off"`, 'alt') : btn('sh117', __t('Le porter'), ` data-k="${k}"`, 'green')) : btn('sh117buy', __tt`Acheter (${fmt(d.price)} $)`, ` data-k="${k}"`, S.gold >= d.price ? '' : 'alt')}</div></div>`;
       });
       return h;
     }
@@ -50399,6 +50420,8 @@ setInterval(() => {
   K2.clean = (on, nojoy, keep) => { document.body.classList.toggle('k2clean', !!on); const k = on && keep || []; document.body.classList.toggle('k2keep', k.length > 0); document.querySelectorAll('#mbtns>*').forEach(b => b.classList.toggle('k2k', k.includes(b.id))); document.body.classList.toggle('k2nojoy', !!(on && nojoy)); };
   HOOK.travel.push(() => K2.clean(false));
   HOOK.tick.push(() => { const o = !!(panelOpen || mapOpen); if (o !== K2.pan) { K2.pan = o; document.body.classList.toggle('k2pan', o); } });
+  /* le jeu peut être en pause dès que la fenêtre s'ouvre : les boutons du jeu se cachent tout de suite, sans attendre l'image suivante */
+  const ouvre0 = openPanel; openPanel = function () { const r = ouvre0.apply(this, arguments); if (panelOpen && !K2.pan) { K2.pan = true; document.body.classList.add('k2pan'); } return r; };
   /* la page a été rechargée pendant un de ces jeux : on revient sur une vraie île */
   HOOK.start.push(() => { K2.clean(false); if (String(worldId).startsWith('k2_')) { const b = K2.data('retour', {}).w; buildWorld(b && WORLDS[b] && !b.startsWith('k2') ? b : 'ile_depart'); player.pos.set(0, 0, 6); player.jy = groundAt(0, 6); player.vy = 0; persist(); } });
   /* une place libre près de ces endroits */
@@ -56250,7 +56273,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
     const h = makeHumanoid({skin: 0xf5c99b, shirt: 0xb03a2e, pants: 0x2a2350, hair: 0x4a2f1b}); put(worldGroup, h.g, 8, 0, 3.4); addLabel(h.g, 3.6, __t('🛎️ Rosalie'), 'npc'); put(worldGroup, B(4, 1.2, 1, 0x8b5a2b), 8, 0.6, 5); put(worldGroup, SPH(0.2, 0xffc933), 7, 1.35, 5); colliders.push({x: 8, z: 4.4, r: 1.7}); interactables.push({pos: new THREE.Vector3(8, 0, 6.6), r: 2.8, label: __t('Parler à Rosalie'), action: () => openPanel('k2_hotel')}); animated.push(t => { h.armR.rotation.x = -0.6 + Math.sin(t * 2) * 0.3; (H.an || []).forEach(c => { if (c.anim) try { c.anim(t, false); } catch (e) { c.anim = null; } }); }); [-8, 0].forEach(x => { put(worldGroup, CYL(1.2, 1.2, 0.3, 0x43b047, 16), x, 0.9, 4); put(worldGroup, CYL(0.15, 0.3, 0.9, 0x8b5a2b, 8), x, 0.45, 4); colliders.push({x, z: 4, r: 1}); }); rooms(); K.exit(0, 19, 0xffc933);
   }); WORLDS[HO].dedans = true;
   PANELS.k2_hotel = {title: () => __t('🛎️ Hôtel des montures'), html: () => { const d = HD(), free = allMounts().map(o => o.m).filter(m => !d.l.some(q => q.u === m.uid)); return item(__tt`${d.l.length} chambre${d.l.length > 1 ? 's' : ''} prise${d.l.length > 1 ? 's' : ''} sur ${ROOMS}`, __tt`Une monture en pension gagne ${PH} points d’expérience par heure, même quand tu ne joues pas (3 jours au plus). Pendant ce temps, tu ne peux pas la monter.`) + row(worldId === HO ? btn('nx_quit', __t('Quitter'), '', 'red') : btn('nx_hogo', __t('🛎️ Entrer dans l’hôtel'), '', 'green'))
-    + d.l.map(q => { const m = findMount(q.u); return __tt`<div class="item"><b>${mName(m)}</b><small>Niveau ${(window.nxMountRec(q.u) || {}).niv || 1} · +${xpOf(q)} points d’expérience gagnés</small>${row(btn('nx_hoout', __t('🐎 La reprendre'), ` data-k="${esc(q.u)}"`, 'green'))}</div>`; }).join('') + (d.l.length < ROOMS ? item(__t('Laisser une monture'), free.length ? K.select('nxhom', free.slice(0, 200).map(m => [m.uid, m.nick || m.name || (MOUNTS[m.type] || {}).name || m.type])) + row(btn('nx_hoin', __t('🛏️ La laisser ici'), '', 'green')) : __t('Tu n’as pas d’autre monture.')) : ''); }};
+    + d.l.map(q => { const m = findMount(q.u); return __tt`<div class="item"><b>${mName(m)}</b><small>Niveau ${(window.nxMountRec(q.u) || {}).niv || 1} · +${xpOf(q)} points d’expérience gagnés</small>${row(btn('nx_hoout', __t('🐎 La reprendre'), ` data-k="${esc(q.u)}"`, 'green'))}</div>`; }).join('') + (d.l.length < ROOMS ? item(__t('Laisser une monture'), free.length ? K.portraits('nxhom', null, free) + row(btn('nx_hoin', __t('🛏️ La laisser ici'), '', 'green')) : __t('Tu n’as pas d’autre monture.')) : ''); }};
   ACTS.nx_hogo = () => K.go(HO, __t('🛎️ Bienvenue à l’hôtel')); ACTS.nx_hoin = () => { const d = HD(), m = allMounts().map(o => o.m).find(q => String(q.uid) === K.val('nxhom')); if (!m || d.l.length >= ROOMS) return; if (S.selMount === m.uid && player.riding) setRiding(false); d.l.push({u: m.uid, t: srvNow()}); K.save(); rooms(); renderPanel(); toast(__t('🛏️ Elle est bien installée'), '#7ee0a1'); };
   ACTS.nx_hoout = b => { const d = HD(), q = d.l.find(x => String(x.u) === b.dataset.k); if (!q) return; const xp = xpOf(q); d.l.splice(d.l.indexOf(q), 1); d.n += xp; if (xp) window.nxMountXp(q.u, xp); K.save(); achCheck(); rooms(); renderPanel(); toast(__tt`🐎 La voilà, en pleine forme ! +${xp} d’expérience`, '#7ee0a1'); };
   K.add({cmd: '/hotel', alias: ['/pension', '/hotelmontures'], panel: 'k2_hotel', cat: 'collection', title: __t('🛎️ Hôtel des montures'), desc: __t('Laisse une monture en pension : elle gagne de l’expérience pendant que tu n’es pas là.')});
@@ -61133,7 +61156,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   const bh0 = buildHouse; buildHouse = function () { const r = bh0.apply(this, arguments); EXP = []; if (window.vil131 && window.vil131.skip) return r; /* au village, pas de maison au milieu de la place : la vitrine est devant chaque maison */ try { exposer(S.house, null, !visite()); } catch (e) { console.warn('vitrine', e); } return r; };
   window.vitrine220 = (H, tr, moi) => { if (moi || EXP.length < 12) exposer(H, tr, moi); };
   HOOK.tick.push(dt => { void dt; if (!EXP.length || !W || !W.baseIsle) return; for (const e of EXP) if (Math.hypot(e.g.position.x - player.pos.x, e.g.position.z - player.pos.z) < 45) { const t = time + e.ph, m = t % 9 > 6; e.c.anim(t, m, false); } });
-  pan('vitrine220', () => { if (visite()) return ['🏆 Vitrine à montures', item(__t('Tu es en visite'), __t('Reviens sur ta Base pour choisir les montures de ta vitrine.'))]; const L = lisse(S.house.vit), M0 = allMounts(); let h = item(__t('🏆 Trois montures devant ta maison'), __t('Choisis jusqu’à trois montures : elles bougent sur leur socle, et tes visiteurs voient leur nom. Tu peux toujours les monter.')); for (let i = 0; i < 3; i++) { const v = L[i]; h += `<div class="item"><b>Socle ${i + 1}</b>${v ? `<div style="text-align:center">${monImg(v.t, {type: v.t, lk: v.lk, gold: v.g, nuit: v.q, om: v.o}, '')}</div>` : ''}${row(K.select('vit220_' + i, [['', '— Vide —']].concat(M0.map(q => [q.m.uid, mountNm(q.m)])), v ? v.u : ''))}</div>`; } return ['🏆 Vitrine à montures', h + row(btn('vit220ok', __t('✅ Exposer ces montures'), '', 'green'))]; });
+  pan('vitrine220', () => { if (visite()) return ['🏆 Vitrine à montures', item(__t('Tu es en visite'), __t('Reviens sur ta Base pour choisir les montures de ta vitrine.'))]; const L = lisse(S.house.vit), M0 = allMounts(); const h = item(__t('🏆 Trois montures devant ta maison'), __t('Touche un socle, puis touche la monture à y mettre : elles bougent sur leur socle, et tes visiteurs voient leur nom. Tu peux toujours les monter.')) + K.portraits('vit220_', L.map(v => (v ? v.u : '')), M0.map(q => q.m), n => `Socle ${n + 1}`); return ['🏆 Vitrine à montures', h + row(btn('vit220ok', __t('✅ Exposer ces montures'), '', 'green'))]; });
   ACTS.vit220ok = () => { if (visite()) return; const vus = new Set(); S.house.vit = [0, 1, 2].map(i => { const m = findMount(+K.val('vit220_' + i)); if (!m || vus.has(m.uid)) return null; vus.add(m.uid); return {u: m.uid, t: m.type, lk: m.lk || undefined, g: m.gold ? 1 : undefined, q: m.nuit ? 1 : undefined, o: m.om ? 1 : undefined, v: ancien(m.type) ? 1 : undefined, n: String(mountNm(m)).replace(/<[^>]*>/g, '').slice(0, 60)}; }); restyleHouse(() => {}); renderPanel(); K.ok(__t('🏆 Ta vitrine est prête, devant ta maison')); };
   CMDS['/vitrine'] = () => openPanel('vitrine220'); ACTS.vit220 = () => openPanel('vitrine220');
   /* une monture vendue ou donnée quitte la vitrine */
@@ -61145,7 +61168,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   [['/modeles', 'collection', __t('🖼️ Galerie des modèles'), __t('Toutes les armes, montures et véhicules en 3D : tourne-les, zoome et regarde-les bouger.')], ['/meubles', 'collection', __t('🪑 Déplacer mes meubles'), __t('Dans ta maison : attrape un meuble, tourne-le et pose-le où tu veux, avec un bouton pour annuler.')], ['/vitrine', 'collection', __t('🏆 Vitrine à montures'), __t('Expose trois montures devant ta maison : elles bougent, et tes visiteurs voient leur nom.')]].forEach(([c, k, n, t]) => { ACT_INFO[c] = [k, n, t]; HELP_EXTRA.push(`<div class="item"><b>${n} (${c})</b><small>${t}</small></div>`); AIDE_EXTRA.push(`${n} (${c}) : ${t}`); });
   HELP_EXTRA.push(__t('<div class="item"><b>🔍 Voir une arme en 3D</b><small>Dans la boutique, la forge ou ton sac, touche l’image d’une arme : elle apparaît dans la main de ton personnage, avec son attaque.</small></div><div class="item"><b>🎨 Décorations gardées</b><small>Dans « Décorer ta maison », garde jusqu’à 5 décorations et change d’un clic.</small></div><div class="item"><b>⏱️ Retardateur photo</b><small>Dans le mode photo (touche Y), le bouton « Dans 5 secondes » laisse l’appareil posé : cours te placer devant avec tes amis.</small></div><div class="item"><b>🕰️ Ancien modèle d’une monture</b><small>Dans l’écurie, choisis entre l’ancien et le nouveau modèle de chaque monture.</small></div>'));
   window.montrer220 = montrer;
-  K.tests.fen220 = {voir, V3, M9, fais9, commencer, finir9, listes, VEHI, scVehicule, scArme, scMonture, get exp() { return EXP; }, changer, G};
+  K.tests.fen220 = {scene3, heros, boite, voir, V3, M9, fais9, commencer, finir9, listes, VEHI, scVehicule, scArme, scMonture, get exp() { return EXP; }, changer, G};
 })();
 
 </script>
@@ -69194,6 +69217,109 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
     + '@media (orientation:landscape){body.touch #vue285{top:auto!important;left:150px!important;bottom:calc(14px + env(safe-area-inset-bottom))!important}body.touch #mer253{top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(300px,calc(100vw - 460px))!important}}'
     + '@media (orientation:portrait){body.touch #vue285{top:auto!important;left:12px!important;bottom:calc(250px + env(safe-area-inset-bottom))!important}body.touch #mer253{top:auto!important;left:auto!important;right:8px;transform:none!important;bottom:calc(266px + env(safe-area-inset-bottom));font-size:12px!important}}';
   document.head.appendChild(st);
+})();
+
+</script>
+<script id="mod-z289-voir-avant">
+/* ===== Liste 12, étape 2 : voir avant d'acheter ou de jouer : essayer un bouclier ou une teinture, la ferme animée, l'aperçu transparent sur la Base,
+   choisir ses montures par leur portrait, les trophées en 3D et une vraie photo dans chaque fenêtre de jeu ===== */
+(() => {
+  'use strict';
+  const K = window.K2, NX = window.NX, {btn, row} = K, F3 = K.tests.fen220, sin = Math.sin, cos = Math.cos;
+
+  /* ================= les petites images en 3D, dessinées une par une ================= */
+  const IMG = {}, SOMBRE = new THREE.MeshBasicMaterial({color: 0x2b2f4a});
+  const MODELES = {
+    tr: (k, on) => { const T = window.trophees289, t = T.liste.find(q => q.id === k), g = T.faire(t); g.traverse(o => { if (!on) { if (o.isSprite) o.visible = false; else if (o.isMesh) o.material = SOMBRE; } }); return {g, a: 0.45, z: 1}; },
+    bo: k => { const g = window.bouclier289.faire(k); g.position.set(0, 0, 0); return {g, a: -1.05, z: 1}; }
+  };
+  function image(cle) {
+    if (IMG[cle]) return IMG[cle]; const [t, k, on] = cle.split(':'), o = MODELES[t](k, on === '1'), B3 = F3.scene3(), r = B3.lr, sc = B3.ls, cam = new THREE.PerspectiveCamera(30, 1, 0.05, 100), vif = F3.V3.on, m = new THREE.Vector2(), pr = r.getPixelRatio(); r.getSize(m);
+    if (vif) vif.g.visible = false; sc.add(o.g);
+    try { const b = F3.boite(o.g), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), d = Math.max(s.x, s.y, s.z, 0.2) * 2.15; r.setPixelRatio(1); r.setSize(160, 160, false); cam.position.set(c.x + sin(o.a) * d, c.y + d * 0.18, c.z + cos(o.a) * d); cam.lookAt(c); r.render(sc, cam); IMG[cle] = r.domElement.toDataURL('image/png'); }
+    catch (e) { console.warn('image 289', cle, e); IMG[cle] = ''; }
+    sc.remove(o.g); if (vif) vif.g.visible = true; r.setPixelRatio(pr); r.setSize(m.x, m.y, false); return IMG[cle];
+  }
+  const remplir = () => { const e = document.querySelector('#panelBody img[data-i289]:not([src])'); if (!e) return; const u = image(e.dataset.i289); if (u) e.src = u; else e.remove(); setTimeout(remplir, 0); };
+
+  /* ================= n° 11 : essayer un bouclier ou une teinture ================= */
+  function essaie(t, k0) {
+    const av = panelOpen, L = Object.keys(t === 'bo' ? window.bouclier289.liste : window.teinte289.liste); let k = k0, h, w, objets, arc = null;
+    const vire = () => { if (F3.V3.on) { BESTI.ls.remove(F3.V3.on.g); F3.V3.on = null; } };
+    const o = K.overlay('essai289', '<span data-t></span>', '<div class="vue220" data-v></div><div data-i style="margin:8px 0;text-align:center"></div><div class="row" data-b style="gap:6px;flex-wrap:wrap;justify-content:center"></div>', () => { vire(); if (av && !panelOpen) openPanel(av); });
+    const q = s => o.wrap.querySelector(s);
+    function dessine() {
+      vire(); h = F3.heros(); const g = new THREE.Group(); g.add(h.g); const id = curWeaponId(); w = null; if (id && WEAPONS[id]) { w = makeWeaponMesh(id); (w.userData.left ? h.handL : h.hand).add(w); if (w.userData.rest != null) w.rotation.x = w.userData.rest; }
+      if (t === 'bo') h.armL.add(window.bouclier289.faire(k)); else { const pieces = []; h.g.traverse(x => { if (x.isMesh && x.userData.armorPiece) pieces.push(x); }); objets = window.teinte289.met((w ? [w] : []).concat(pieces), k); arc = k === 'arc' ? objets : null; }
+      const c = new THREE.Color(); window.montrer220(q('[data-v]'), {g, yaw: t === 'bo' ? -0.75 : 0.55, y: 1.2, rad: 1.75, anim: s => { walkAnim(h, s, 0); if (t === 'bo') { const p = Math.max(0, sin(s * 1.6)); h.armL.rotation.x = -1.15 * p; h.armL.rotation.y = 0.5 * p; } if (arc) arc.forEach((x, i) => x.material.color.copy(c.setHSL((s / 4 + i * 0.03) % 1, 0.85, 0.55))); }});
+    }
+    function textes() {
+      let nom, info, act;
+      if (t === 'bo') { const d = window.bouclier289.liste[k], a = window.bouclier289.a(), own = a.own[k]; nom = `🛡️ ${__t(d.name)}`; info = __tt`Bloque ${Math.round(d.pct * 100)} % de chaque coup.`; act = own ? (a.on === k ? `<b>${__t('✅ Tu le portes')}</b>` : btn('', __t('Le porter'), ' data-k="prend"', 'green')) : btn('', __tt`Acheter (${fmt(d.price)} $)`, ` data-k="achete"${S.gold >= d.price ? '' : ' disabled'}`, 'green'); }
+      else { const d = window.teinte289.liste[k], a = window.teinte289.a(), own = a.owned[k]; nom = `🎨 ${__t(d[0])}`; info = __t('Ton arme et ton armure avec cette couleur.'); act = own ? `<b>${__t('✅ Tu as cette teinture')}</b>` : btn('', __tt`Acheter (${fmt(window.teinte289.prix)} $)`, ` data-k="achete"${S.gold >= window.teinte289.prix ? '' : ' disabled'}`, 'green'); }
+      q('[data-t]').innerHTML = nom; q('[data-i]').innerHTML = `<small>${info}</small>`; q('[data-b]').innerHTML = btn('', '◀', ` data-k="av" aria-label="${__t('Celui d’avant')}"`, 'alt') + act + btn('', '▶', ` data-k="ap" aria-label="${__t('Celui d’après')}"`, 'alt');
+    }
+    const tout = () => { dessine(); textes(); }; tout();
+    o.wrap.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; e.stopPropagation(); const a = b.dataset.k; if (a === 'av' || a === 'ap') { k = L[(L.indexOf(k) + (a === 'av' ? L.length - 1 : 1)) % L.length]; tout(); return; } if (t === 'bo') ACTS[a === 'achete' ? 'sh117buy' : 'sh117']({dataset: {k}}); else ACTS.teint_buy({dataset: {k}}); textes(); });
+  }
+  ACTS.ess289 = b => essaie(b.dataset.t, b.dataset.k);
+
+  /* ================= n° 12 : ta ferme, animée, avec ce qu'il y a à ramasser ================= */
+  const FE = {sig: '', o: null, yaw: 0.35};
+  function ferme() {
+    const vue = document.getElementById('ferme289'); if (!vue) return; const R3 = window.ferme289, ks = Object.keys(R3.AN), sig = ks.map(k => R3.cnt(k) + '/' + Math.min(8, R3.ready(k))).join();
+    if (FE.sig !== sig || !FE.o) {
+      FE.sig = sig; const g = new THREE.Group(), A = [], put = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; }; put(CYL(5.4, 5.6, 0.3, 0x7ccf5a, 40), 0, -0.15, 0); put(CYL(5.6, 5.1, 0.5, 0x9b7a4a, 40), 0, -0.5, 0);
+      for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; put(B(0.14, 0.7, 0.14, 0xf4efe2), cos(a) * 5.15, 0.35, sin(a) * 5.15); const l = put(B(1.08, 0.09, 0.07, 0xf4efe2), cos(a + 0.105) * 5.15, 0.45, sin(a + 0.105) * 5.15); l.rotation.y = -a - 0.105 + Math.PI / 2; }
+      ks.forEach((k, z) => { const n = R3.cnt(k), cz = (z - 1) * 2.7; for (let i = 0; i < Math.max(1, n); i++) { const a = R3.faire(k); a.x = a.x0 = (i - (Math.max(1, n) - 1) / 2) * (k === 'poule' ? 1.05 : 1.8) - 0.8; a.z0 = cz; a.ph = i * 1.9 + z; if (!n) a.g.traverse(m => { if (m.isMesh) m.material = SOMBRE; }); a.vide = !n; a.g.scale.multiplyScalar(k === 'poule' ? 1.5 : 1.1); put(a.g, a.x0, 0, cz); A.push(a); }
+        const q = Math.min(8, R3.ready(k)); if (q) { put(B(1.3, 0.3, 0.9, 0x9b6a3a), 3.6, 0.15, cz); for (let i = 0; i < q; i++) { const x = 3.15 + i % 4 * 0.3, y = 0.42, dz = cz - 0.18 + (i > 3 ? 0.36 : 0); if (k === 'poule') put(SPH(0.13, 0xfff3dc), x, y, dz).scale.y = 1.3; else if (k === 'vache') { put(CYL(0.1, 0.1, 0.32, 0xffffff, 10), x, y + 0.08, dz); put(CYL(0.05, 0.05, 0.1, 0x3a8dff, 8), x, y + 0.28, dz); } else put(SPH(0.17, 0xf4f1ea), x, y + 0.03, dz); } } });
+      FE.o = {g, yaw: FE.yaw, y: 0.6, rad: 3.1, anim: t => A.forEach(a => { if (a.vide) return; const s = sin(t * 0.35 + a.ph), v = cos(t * 0.35 + a.ph); a.g.position.x = a.x0 + s * 0.5; a.g.position.z = a.z0 + sin(t * 0.23 + a.ph) * 0.5; a.g.rotation.y = v > 0 ? 0 : Math.PI; if (a.legs) a.legs.forEach((l, i) => { l.rotation.z = sin(t * 7 + i * Math.PI) * 0.35 * Math.min(1, Math.abs(v) * 2); }); if (a.head) a.head.rotation.z = Math.max(0, sin(t * 0.9 + a.ph)) * (a.kind === 'poule' ? -0.7 : -0.35); })};
+    }
+    window.montrer220(vue, FE.o);
+  }
+
+  /* ================= n° 15 : choisir une monture en touchant son portrait ================= */
+  const CH = {i: 0, v: {}, L: {}};
+  K.portraits = (id, slots, montures, nom) => {
+    const cle = montures.length + ':' + id; if (!CH.v[id] || CH.cle !== cle || !document.getElementById('por289')) { CH.v[id] = slots ? [0, 1, 2].map(i => String(slots[i] || '')) : ['']; CH.cle = cle; CH.i = 0; } CH.L[id] = {slots, montures, nom}; return `<div id="por289" data-id="${id}">${corps(id)}</div>`;
+  };
+  function corps(id) {
+    const {slots, montures, nom} = CH.L[id], v = CH.v[id], im = m => monImg(m.type, m, ''), ici = slots ? v[CH.i] : v[0], trouve = u => montures.find(m => String(m.uid) === String(u));
+    let h = v.map((u, i) => `<input type="hidden" id="${id}${slots ? i : ''}" value="${esc(u)}">`).join('');
+    if (slots) h += `<div class="soc289">${v.map((u, i) => { const m = trouve(u); return `<button class="btn ${i === CH.i ? 'gold' : 'alt'}" data-act="por289s" data-i="${i}" aria-pressed="${i === CH.i}"><b>${nom(i)}</b>${m ? im(m) + `<small>${mountNm(m)}</small>` : `<span class="vid289">＋</span><small>${__t('Vide')}</small>`}</button>`; }).join('')}</div>`;
+    h += `<div class="gal220 por289">${slots && ici ? `<button class="btn red" data-act="por289" data-u=""><span class="vid289">✕</span>${__t('Laisser vide')}</button>` : ''}${montures.slice().sort((a, b) => (MOUNTS[b.type].speed || 0) - (MOUNTS[a.type].speed || 0)).slice(0, 200).map(m => { const pris = v.includes(String(m.uid)); return `<button class="btn ${String(m.uid) === String(ici) ? 'green' : 'alt'}" data-act="por289" data-u="${m.uid}" aria-pressed="${pris}"${pris && String(m.uid) !== String(ici) ? ' disabled' : ''}>${im(m)}<span>${mountNm(m)}</span></button>`; }).join('')}</div>`; return h;
+  }
+  const revoir = () => { const e = document.getElementById('por289'); if (e) { const g = e.querySelector('.por289'), y = g ? g.scrollTop : 0; e.innerHTML = corps(e.dataset.id); const g2 = e.querySelector('.por289'); if (g2) g2.scrollTop = y; monFill(); } };
+  ACTS.por289s = b => { CH.i = +b.dataset.i; revoir(); };
+  ACTS.por289 = b => { const id = document.getElementById('por289').dataset.id, s = CH.L[id].slots; CH.v[id][s ? CH.i : 0] = b.dataset.u; sfx('click', 0.15); revoir(); };
+
+  /* ================= n° 13 : l'aperçu transparent sur ta Base, avant de payer ================= */
+  const AP = {k: null, g: [], att: null}, NOM = {b031: __t('🎏 Le bassin'), b034: __t('🌳 La cabane dans l’arbre'), b035: __t('🏊 La piscine'), b036: __t('🤸 Le trampoline'), b039: __t('🌿 La serre')};
+  const achete = k => { const d = window.APERCU[k].D(); return k === 'b039' ? d.lvl : d.bought; };
+  function retire() { AP.g.forEach(g => g.parent && g.parent.remove(g)); AP.g = []; AP.k = null; NX.bar('ap289', null); }
+  function pose(k) {
+    retire(); if (!W || !W.baseIsle || MP.visit || achete(k)) return; const A = window.APERCU[k], d = A.D(), n = [colliders.length, interactables.length, animated.length], avant = new Set(worldGroup.children), ch = k === 'b039' ? 'lvl' : 'bought', v0 = d[ch];
+    /* on construit pour de vrai, puis on ne garde que l'image : ni murs, ni boutons, et rien n'est acheté */
+    try { d[ch] = 1; A.build(); } finally { d[ch] = v0; colliders.length = n[0]; interactables.length = n[1]; animated.length = n[2]; } AP.g = worldGroup.children.filter(o => !avant.has(o)); A.build();
+    if (!AP.g.length) { K.bad(__t('Il n’y a plus de place près de ta maison : range un peu ta Base.')); return; } AP.k = k;
+    AP.g.forEach(g => g.traverse(o => { if (o.isSprite) o.visible = false; if (!o.isMesh || !o.material) return; o.castShadow = false; o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = Math.min(0.55, (o.material.opacity || 1) * 0.55); if (o.material.emissive) o.material.emissive.setHex(0x1c4a70); o.material.depthWrite = false; }));
+    const b = new THREE.Box3().setFromObject(AP.g[0]), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), l = Math.max(s.x, s.z) / 2 + 2.2; let best = null; for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, x = c.x + cos(a) * l, z = c.z + sin(a) * l; if (!colliders.some(q => Math.hypot(q.x - x, q.z - z) < (q.r || 0.5) + 0.6) && !portals.some(q => q.pos && Math.hypot(q.pos.x - x, q.pos.z - z) < 4)) { best = [x, z]; break; } } if (best) { if (player.riding) setRiding(false); player.pos.set(best[0], 0, best[1]); player.jy = groundAt(best[0], best[1]); player.rot = Math.atan2(c.x - best[0], c.z - best[1]); }
+    NX.bar('ap289', `<span class="et289">👻 ${__t(NOM[k])} · ${fmt(A.prix)} $</span><button class="btn green" data-b="oui"${S.gold >= A.prix ? '' : ' disabled'}>${__t('✅ Je l’achète')}</button><button class="btn alt" data-b="non">${__t('Enlever l’aperçu')}</button>`, r => { const q = AP.k; if (r === 'non') { retire(); return; } if (!q || S.gold < window.APERCU[q].prix) return; retire(); openPanel(q); ACTS[q + '_buy']({dataset: {k: '1'}}); }); K.ok(__t('👻 Voilà ce que ça donnera. Rien n’est encore acheté !'));
+  }
+  ACTS.ap289 = b => { const k = b.dataset.k; if (!window.APERCU[k] || achete(k)) return; if (MP.visit) { K.bad(__t('Tu es en visite : reviens d’abord sur ta Base.')); return; } closePanel(); if (W.baseIsle) pose(k); else travel('base', 'center', '🏝️ ' + WORLDS.base.name, () => { AP.att = [k, 0.6]; }); };
+  HOOK.travel.push(retire); HOOK.world.push(() => { if (AP.k) retire(); }); HOOK.tick.push(dt => { if (AP.att && !voyage && W && W.baseIsle && (AP.att[1] -= dt) <= 0) { const k = AP.att[0]; AP.att = null; pose(k); } if (AP.k) { const o = 0.36 + 0.14 * sin(time * 2.4); AP.g.forEach(g => g.traverse(q => { if (q.isMesh) q.material.opacity = o; })); } });
+  Object.keys(NOM).forEach(k => { const h0 = PANELS[k].html; PANELS[k].html = function () { const h = h0.apply(this, arguments); return achete(k) ? h : h + `<div class="item"><b>${__t('👻 Voir avant d’acheter')}</b><small>${__t('Regarde-le en transparent sur ta Base, à sa vraie place, sans rien payer.')}</small>${row(btn('ap289', __t('👀 Voir sur ma Base'), ` data-k="${k}"`, 'violet'))}</div>`; }; });
+
+  /* ================= n° 17 : une vraie photo dans chaque fenêtre de jeu ================= */
+  const PH = new Set(/*fr*/'k2_sac k2_bouee k2_ninja k2_foot nx_banque nx_kite k2_chaises k2_prisonnier k2_hockey k2_oie k2_ricochet k2_dominos k2_ski k2_des k2_babyfoot k2_petanque k2_relais k2_escape k2_jetski k2_orchestre k2_pyramide k2_joute k2_escrime k2_soleil k2_lave k2_patate k2_objet k2_pistolets k2_maquette k2_soiree k2_chevaux k2_tourblocs k2_adeux k2_dragon k2_ciel k2_train k2_maestro k2_cuisine k2_mur k2_gendarmes k2_glace k2_toupies k2_mikado k2_wagonnet k2_slalom'.split(' '));
+  const rp0 = renderPanel; renderPanel = function () {
+    const r = rp0.apply(this, arguments); try { if (!panelOpen) return r; const b = $('#panelBody');
+      if (PH.has(panelOpen) && !b.querySelector('.jeu289')) { const i = new Image(); i.className = 'jeu289'; i.alt = ''; i.loading = 'lazy'; i.src = `/images/jeux/${panelOpen}.webp`; i.onerror = () => i.remove(); b.prepend(i); }
+      if (panelOpen === 'ferme') ferme(); if (b.querySelector('img[data-i289]')) setTimeout(remplir, 0);
+    } catch (e) { console.warn('289', e); } return r;
+  };
+  const st = document.createElement('style'); st.textContent = /*fr*/'.im289{width:84px;height:84px;object-fit:contain;display:block;margin:0 auto}.ph289{width:100%;max-width:440px;aspect-ratio:16/9;object-fit:cover;border:3px solid var(--ink);border-radius:12px;display:block;margin:6px auto}.jeu289{width:100%;max-height:min(34vh,300px);object-fit:cover;border:3px solid var(--ink);border-radius:14px;display:block;box-sizing:border-box;margin-bottom:8px;flex:none}.vue289{height:min(34vh,270px)!important;flex:none}.soc289{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.soc289 .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;white-space:normal}.soc289 .monph,.por289 .monph{width:62px;height:62px;object-fit:contain}.vid289{font-size:30px;line-height:62px;height:62px}.por289{max-height:46vh;overflow:auto;padding:2px}.et289{background:#1d2340e6;color:#fff;border-radius:12px;padding:8px 12px;font-weight:700}'; document.head.appendChild(st);
+  K.tests.voir289 = {image, essaie, pose, retire, AP, MODELES, PH};
 })();
 
 </script>
