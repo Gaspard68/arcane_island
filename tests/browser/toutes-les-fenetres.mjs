@@ -16,6 +16,10 @@ const CDN = (process.env.GAME_CDN_MAP && JSON.parse(fs.readFileSync(process.env.
 const TYPES = {'.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.svg': 'image/svg+xml'};
 
 let role = 'joueur'; /* joueur ou roi */
+/* l'heure du serveur : la vraie pour le joueur, pendant une invasion (heure impaire à Paris, 5 minutes passées) pour le roi, car des textes n'existent qu'à ces moments-là */
+const HEURE = 3600000, heureParis = t => Number(new Intl.DateTimeFormat('fr-FR', {hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris'}).formatToParts(t).find(x => x.type === 'hour').value);
+function pendantInvasion() { const t = Math.floor(Date.now() / HEURE) * HEURE + 5 * 60000; return heureParis(t) % 2 ? t : t + HEURE; }
+let decalage = 0;
 const server = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
   q.resume();
@@ -30,7 +34,7 @@ const server = http.createServer((q, r) => {
     if (u.pathname.startsWith('/api/')) {
       const p = u.pathname.slice(4);
       const j = p === '/me' ? {pseudo: 'Testeur', admin: role === 'roi', owner: role === 'roi', root: false, save: null, saved_at: 1, view_only: false} : p === '/save/stamp' ? {saved_at: 1} : {ok: true, things: [], list: [], items: [], players: [], data: [], rows: [], users: [], messages: [], saves: []};
-      r.writeHead(200, {'Content-Type': 'application/json', Date: new Date().toUTCString()});
+      r.writeHead(200, {'Content-Type': 'application/json', Date: new Date(Date.now() + decalage).toUTCString()});
       return r.end(JSON.stringify(j));
     }
     const f = path.join(ROOT, 'public', decodeURIComponent(u.pathname));
@@ -51,7 +55,7 @@ const FAUTES = [
 
 /* ouvre le jeu, puis chaque fenêtre l'une après l'autre */
 async function allPanels(who) {
-  role = who;
+  role = who; decalage = who === 'roi' ? pendantInvasion() - Date.now() : Number(process.env.DECALAGE_H || 0) * HEURE;
   const page = await (await browser.newContext(ecran())).newPage();
   const boot = new Set();
   page.on('pageerror', e => boot.add(String(e.message)));
