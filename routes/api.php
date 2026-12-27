@@ -27,6 +27,7 @@ use App\Http\Controllers\FriendbookController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\GameScoreController;
 use App\Http\Controllers\GiftCodeController;
+use App\Http\Controllers\GameTextController;
 use App\Http\Controllers\GroundMessageController;
 use App\Http\Controllers\GroupGiftController;
 use App\Http\Controllers\GuestbookController;
@@ -184,6 +185,7 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/party/join', [PartyGameController::class, 'join']);
         Route::post('/party/start', [PartyGameController::class, 'start']);
         Route::post('/party/leave', [PartyGameController::class, 'leave']);
+        Route::post('/mp/texte', [GameTextController::class, 'store']); // une phrase écrite dans un jeu à plusieurs
     });
     Route::middleware('throttle:mp-hit')->group(function () {
         Route::get('/raid', [GuildRaidController::class, 'show']);
