@@ -34,7 +34,7 @@ class GameTextController extends Controller
             'to' => ['present', 'array', 'max:'.self::PLAYERS],
             'to.*' => ['integer', 'distinct'],
         ]);
-        $text = trim(preg_replace('/\s+/u', ' ', $data['text']));
+        $text = trim((string) preg_replace('/\s+/u', ' ', $data['text'])); // un texte mal encodé devient vide
         if ($text === '') {
             return response()->json(['message' => 'Écris quelque chose d’abord.'], 422);
         }

@@ -48,6 +48,7 @@ class Liste11Test extends TestCase
         DB::table('mp_presence')->update(['session_id' => $s]);
         $this->as($a)->postJson('/api/mp/texte', $msg)->assertOk()->assertJsonPath('sent', 1);
         $this->as($a)->postJson('/api/mp/texte', ['text' => "\u{2003}\u{2003}"] + $msg)->assertStatus(422);
+        $this->as($a)->post('/api/mp/texte', ['text' => "\xff\xfe"] + $msg, ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('message', 'Écris quelque chose d’abord.'); // texte mal encodé
         $this->as($a)->postJson('/api/mp/texte', ['game' => 'autre'] + $msg)->assertStatus(422);
         DB::table('banned_words')->insert(['word' => 'zut', 'seconds' => 60, 'active' => true, 'created_by' => 'Test', 'created_at' => now(), 'updated_at' => now()]);
         $this->as($a)->postJson('/api/mp/texte', ['text' => 'zut alors'] + $msg)->assertStatus(403);
