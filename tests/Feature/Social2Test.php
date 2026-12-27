@@ -167,7 +167,7 @@ class Social2Test extends TestCase
         $this->as($a)->postJson('/api/nouvelles', ['type' => 'succes', 'name' => 'Chasseur'])->assertStatus(429);
         // on ne garde que les 500 dernières
         $u = DB::table('users')->where('pseudo', 'Bob')->first();
-        $max = (int) DB::table('server_news')->max('id');
+        $max = DB::table('server_news')->count();
         DB::table('server_news')->insert(array_map(fn ($i) => ['user_id' => $u->id, 'pseudo' => 'Bob', 'type' => 'boss', 'text' => 'x'.$i, 'created_at' => now(), 'updated_at' => now()], range(1, 600 - $max - 1)));
         NewsController::add(User::find($u->id), 'boss', 'le 600e');
         $this->assertSame(600, DB::table('server_news')->count());

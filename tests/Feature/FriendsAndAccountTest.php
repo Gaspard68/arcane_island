@@ -173,7 +173,7 @@ class FriendsAndAccountTest extends TestCase
         $this->as($a)->postJson('/api/mp/friends', ['pseudo' => 'Chloe'])->assertCreated();
         $done = false;
         DB::listen(function ($q) use (&$done) {
-            if (! $done && str_contains($q->sql, 'from "friendships"')) {
+            if (! $done && str_contains(str_replace('`', '"', $q->sql), 'from "friendships"')) {
                 $done = true;
                 DB::table('users')->where('pseudo', 'Bob')->delete(); // son compte disparaît juste après la lecture des amitiés
             }

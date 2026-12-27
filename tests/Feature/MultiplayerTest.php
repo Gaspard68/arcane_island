@@ -749,7 +749,7 @@ class MultiplayerTest extends TestCase
         // le boss est vaincu entre la lecture et le verrou (un autre joueur l'a fini juste avant)
         $done = false;
         DB::listen(function ($q) use (&$done) {
-            if (! $done && str_contains($q->sql, 'from "session_bosses" where "session_id" = ?')) {
+            if (! $done && str_contains(str_replace('`', '"', $q->sql), 'from "session_bosses" where "session_id" = ?')) {
                 $done = true;
                 DB::table('session_bosses')->update(['status' => 'won']);
             }
