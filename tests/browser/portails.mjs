@@ -73,6 +73,7 @@ const res = await page.evaluate(async () => {
   if (worldId !== 'hub_enfer') out.push('un portail trop fort laisse passer un joueur de niveau 1');
   /* la carte de la Grande mine montre la caverne (roche, lac), pas un plan de maison */
   buildWorld('mine_base'); S.world = 'mine_base'; player.pos.set(0, 0, W.R - 9);
+  await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); /* une tornade de l'île d'avant reste sur la carte jusqu'à l'image suivante */
   const cv = document.createElement('canvas'); cv.width = cv.height = 150; const cx = cv.getContext('2d'); drawMap(cx, 150, false);
   const k = 69 / (shapeMax() + 6), couleur = (x, z) => '#' + [...cx.getImageData(Math.round(75 + x * k), Math.round(75 + z * k), 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
   if (couleur(20, 20) !== '#5a524c') out.push(`carte de la Grande mine : pas de roche au milieu (${couleur(20, 20)})`);
