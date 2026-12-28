@@ -12,7 +12,7 @@
   const PAS_G = 16, NG = 224, OFF = NG * PAS_G / 2, gene = o => M2.iles().filter(q => q !== o).map(q => ({X: q.X, Z: q.Z, r: q.Rr, id: q.id})).concat(M2.ilots.map(([X, Z], i) => ({X, Z, r: 8, id: 'ilot' + i})), [{X: 0, Z: 0, r: 17, id: 'phare'}]);
   const CH = {o: null, n: -1, l: [], cout: null, p: null, i: 0}, carreau = v => max(0, min(NG - 1, Math.floor((v + OFF) / PAS_G))), milieu = c => (c + 0.5) * PAS_G - OFF;
   function preparer(o) {
-    CH.o = o; CH.n = M2.iles().length; CH.l = gene(o); CH.p = null; const C = CH.cout = new Uint8Array(NG * NG).fill(1);
+    CH.o = o; CH.n = M2.iles().length + M2.ver / 1e4; CH.l = gene(o); CH.p = null; const C = CH.cout = new Uint8Array(NG * NG).fill(1);
     CH.l.forEach(q => { const R2 = q.r + 30, a0 = carreau(q.X - R2), a1 = carreau(q.X + R2), b0 = carreau(q.Z - R2), b1 = carreau(q.Z + R2); for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const d = hypot(milieu(a) - q.X, milieu(b) - q.Z) - q.r, v = d < 8 ? 60 : d < 26 ? 4 : 1; if (v > C[b * NG + a]) C[b * NG + a] = v; } });
   }
   function chercher(x, z, o) {
@@ -24,7 +24,7 @@
   /* rien entre ces deux points ? (marge de 13 m autour de chaque rivage) */
   const libre = (x, z, u, v) => { const dx = u - x, dz = v - z, L = dx * dx + dz * dz || 1; return !CH.l.some(q => { const t = max(0, min(1, ((q.X - x) * dx + (q.Z - z) * dz) / L)), e = hypot(x + dx * t - q.X, z + dz * t - q.Z); return e < q.r + 13 && !(t === 0 && e < q.r + 20); }); };
   function route(x, z, o) {
-    if (CH.o !== o || CH.n !== M2.iles().length) preparer(o); if (CH.p) { let b = CH.i, m = 1e9; for (let i = max(0, CH.i - 3); i < min(CH.p.length, CH.i + 14); i++) { const d = hypot(CH.p[i][0] - x, CH.p[i][1] - z); if (d < m) { m = d; b = i; } } CH.i = b; if (m > 70) CH.p = null; } if (!CH.p) { CH.p = chercher(x, z, o); CH.i = 0; }
+    if (CH.o !== o || CH.n !== M2.iles().length + M2.ver / 1e4) preparer(o); if (CH.p) { let b = CH.i, m = 1e9; for (let i = max(0, CH.i - 3); i < min(CH.p.length, CH.i + 14); i++) { const d = hypot(CH.p[i][0] - x, CH.p[i][1] - z); if (d < m) { m = d; b = i; } } CH.i = b; if (m > 70) CH.p = null; } if (!CH.p) { CH.p = chercher(x, z, o); CH.i = 0; }
     const P = CH.p; let c = min(P.length - 1, CH.i + 2); for (let i = min(P.length - 1, CH.i + 26); i > c; i--) if (libre(x, z, P[i][0], P[i][1])) { c = i; break; } return atan2(P[c][0] - x, P[c][1] - z);
   }
   M2.auto = B => {

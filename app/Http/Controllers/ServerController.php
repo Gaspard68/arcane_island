@@ -24,7 +24,7 @@ class ServerController extends Controller
     public const MAX_BATCH = 100;
 
     /** Ce qu'un personnage ou un monstre créé par un admin peut faire (le jeu les applique). */
-    public const FUNCTIONS = ['parler', 'jeu', 'geler', 'soigner', 'blesser', 'cadeau', 'voyage', 'effet', 'vitesse', 'suivre', 'pousser'];
+    public const FUNCTIONS = ['parler', 'jeu', 'geler', 'soigner', 'blesser', 'cadeau', 'voyage', 'effet', 'vitesse', 'suivre', 'pousser', 'vendre', 'quete'];
 
     /** Les types d'un monstre posé (sans type : normal). Il peut en avoir plusieurs. */
     public const VARIANTS = ['dore', 'nocturne', 'ombre', 'paisible', 'malin', 'rapide', 'explosif', 'regen', 'invisible', 'blinde'];
@@ -46,6 +46,7 @@ class ServerController extends Controller
             'models' => (bool) ($s['models']['on'] ?? false), // les nouveaux modèles 3D sont montrés à tous (sinon : aux rois seulement)
             'gone' => array_column($s['gone'], 'id'),
             'islands' => DB::table('admin_islands')->selectRaw('COUNT(*) as n, SUM(public) as p, MAX(updated_at) as t')->get()->map(fn ($i) => $i->n.'-'.$i->p.'-'.$i->t)->first(),
+            'creations' => AdminCreationController::signature(),
             'things' => $last->n.'-'.$last->id, // change quand une chose est posée ou enlevée
             'shows' => LiveShowController::visible($me),
             'mod' => (bool) $me?->isMod(),
@@ -147,7 +148,7 @@ class ServerController extends Controller
     }
 
     /** Ce qu'on peut poser, et ce qu'on peut régler dessus. */
-    private static function thingRules(): array
+    public static function thingRules(): array
     {
         return [
             'kind' => ['required', 'in:'.implode(',', self::THINGS)],

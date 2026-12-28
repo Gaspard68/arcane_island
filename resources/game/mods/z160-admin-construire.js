@@ -12,7 +12,7 @@
   const games = () => { const bad = /^\/(touches|feux)$/; return Object.keys(ACT_INFO).filter(c => ACT_INFO[c][0] === 'jeux' && CMDS[c] && !bad.test(c)).map(c => [c, ACT_INFO[c][1]]).sort((a, b) => a[1].replace(/^\S+\s/, '').localeCompare(b[1].replace(/^\S+\s/, ''))); };
   const secs = l => l.map(n => [String(n), n < 60 ? `${n} secondes` : `${n / 60} minute${n > 60 ? 's' : ''}`]);
   const dur = (l, def, max) => ({l: 'Pendant', list: () => secs(l), def, free: {min: 1, max, unit: 'secondes'}});
-  const gifts = () => [['or', '💰 De l’argent'], ['potion', 'Potions de soin'], ['mpotion', 'Potions de mana'], ['bois', 'Bois'], ['pierre', 'Pierre'], ['niveau', '⭐ Des niveaux']].concat(loots().filter(([k]) => /^(ore|egg|weapon):/.test(k)).map(([k, n]) => [k.replace(':', '.'), n]), [['egg', 'Un œuf']]);
+  const gifts = () => [['or', '💰 De l’argent'], ['potion', 'Potions de soin'], ['mpotion', 'Potions de mana'], ['bois', 'Bois'], ['pierre', 'Pierre'], ['niveau', '⭐ Des niveaux']].concat(AX.loots().filter(([k]) => /^(ore|egg|weapon):/.test(k)).map(([k, n]) => [k.replace(':', '.'), n]), [['egg', 'Un œuf']]);
   /* chaque fonction : [nom, ses réglages]. Un réglage : {l: son nom, list: choix tout prêts, def, free: bornes si on peut écrire sa valeur}. Ils sont gardés ensemble : « or:12345:jour » */
   const FN = {
     parler: ['💬 Dire ses phrases', null],
@@ -31,7 +31,7 @@
   const EVERY = {heure: () => Math.floor(srvNow() / 3600000), une: () => 1};
   /* un cadeau : vrai si le joueur peut l'avoir maintenant (et c'est noté) */
   const droit = (id, k) => { if (k === 'toujours') return true; if (+k > 0) { const q = K.data('cadeauxAX', {}), t = srvNow(); if (t - (q[id] || 0) < k * 1000) return false; q[id] = t; return true; } if (!EVERY[k]) return K.daily('ax' + id, 1); const d = K.data('cadeauxAX', {}), n = EVERY[k](); if (d[id] === n) return false; d[id] = n; return true; };
-  AX.FN = FN;
+  AX.FN = FN; AX.gifts = gifts; AX.droit = droit;
   const fx = {speed: 1, speedT: 0, jumpT: 0, size: 1, sizeT: 0};
   AX.fx = fx;
   HOOK.speed.push(() => (fx.speedT > 0 ? fx.speed : 1));
@@ -73,6 +73,7 @@
       AX.fnSet[k + i] = set; return AX.lab(q.l, `<select aria-label="${esc(q.l)}" onchange="AX.fnSet['${k}${i}'](this.value)" style="min-height:40px;border:3px solid var(--ink);border-radius:10px;font:inherit;width:100%">${L.map(([a, b]) => `<option value="${esc(String(a))}"${String(a) === get() ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`);
     }).join('')) : ''); }).join('')}</div>`;
   };
+  AX.formes = {phrases: () => linesHtml(), fonctions: () => fnsHtml(), lignes: () => linesOf(), fns: () => fnsOf(), HAIR, SKIN};
   ACTS.ax_fn = b => { const f = AX.v.f, k = b.dataset.k; if (f[k] !== undefined) delete f[k]; else if (Object.keys(f).length >= 6) { K.bad('6 fonctions au plus'); return; } else f[k] = ''; renderPanel(); };
   const fnsOf = () => Object.entries(AX.v.f || {}).map(([k, v]) => (v ? {k, v} : {k}));
   const nbL = () => { let n = AX.v.nl || 4; for (let i = n; i < 8; i++) if (AX.v['l' + i]) n = i + 1; return n; };
@@ -204,7 +205,7 @@
     for (const t of list) if (!ON.ids.has(t.id)) { let o = null; const avant = new Set(worldGroup.children); try { o = AX.make[t.kind] ? AX.make[t.kind](t) : null; } catch (e) { console.warn('ax chose', e); worldGroup.children.filter(m => !avant.has(m)).forEach(m => worldGroup.remove(m)); /* jamais de statue impossible à enlever */ } ON.ids.set(t.id, o); }
     K.refresh('ax_build'); K.refresh('ax_npcs'); K.refresh('ax_mons');
   };
-  AX.things = () => list; AX.reload = load;
+  AX.things = () => list; AX.reload = load; /* fabriquer de nouveau ce qui dépend d'une création qui vient de changer */ AX.refaire = f => { let n = 0; ON.ids.forEach((o, id) => { const t = list.find(q => q.id === id); if (t && f(t)) { if (o) o.remove(); ON.ids.delete(id); n++; } }); if (n) load(); };
   const check = st => { const s = `${st.things}|${worldId}`; if (s === sig && ON.world === worldGroup) return; if (String(st.things).startsWith('0') && !ON.ids.size) { sig = s; list = []; ON.world = worldGroup; return; } sig = s; load(); };
   AX.on.push(check); HOOK.world.push(() => { sig = null; setTimeout(() => { if (AX.st) check(AX.st); }, 900); }); HOOK.tick.push(() => { if (AX.st && !voyage && sig === null && !loading && time % 3 < 0.05) check(AX.st); });
 
@@ -237,7 +238,7 @@
   const loots = () => [['', 'Rien de plus'], ['potion:potion', 'Potion de soin'], ['mpotion:mpotion', 'Potion de mana'], ['res:bois', 'Bois'], ['res:pierre', 'Pierre']].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, `Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
   PANELS.ax_mons = {title: () => (AX.v.id ? '✏️ Modifier le monstre' : '👾 Créer un monstre'), html: () => `<div class="item"><b>Son apparence</b>${row(AX.sel('base', 'Quel modèle ?', AX.kinds(false), 'slime') + AX.in('name', 'Son nom', 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', 'Couleur', COLS) + AX.color('color2', 'Deuxième couleur', COLS))}${AX.typesHtml()}</div>`
     + `<div class="item"><b>Sa force</b>${row(AX.in('hp', 'Vie', 'inputmode="numeric" maxlength="9"', '500') + AX.in('dmg', 'Dégâts', 'inputmode="numeric" maxlength="6"', '10') + AX.vitesse() + AX.in('level', 'Niveau (facultatif)', 'inputmode="numeric" maxlength="6" placeholder="selon l’île"') + AX.delai('Il revient après', '30'))}${row(AX.box('calm', '😌 Il n’attaque pas'))}</div>`
-    + `<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', 'Argent en plus', 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', 'Objet', loots(), '', true) + (AX.v.loot ? AX.in('qty', 'Combien ? (1 à 20)', 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
+    + `<div class="item"><b>Ce qu’il laisse quand il est battu</b>${row(AX.in('gold', 'Argent en plus', 'inputmode="numeric" maxlength="8"', '100') + AX.sel('loot', 'Objet', AX.loots(), '', true) + (AX.v.loot ? AX.in('qty', 'Combien ? (1 à 20)', 'inputmode="numeric" maxlength="2"', '1') + AX.chance() : ''))}</div>`
     + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', 'Quand le fait-il ?', WHEN.monstre))}${row(btn('ax_mkmon', AX.v.id ? '✅ Enregistrer' : '✅ Le créer devant moi', '', 'green') + (AX.v.id ? btn('ax_new', '➕ Nouveau', ' data-k="ax_mons"', 'alt') : ''))}</div>` + mineHtml('monstre', d => AX.typeNom(d, d.name || (ENEMIES[d.base] || {}).name || '?'))};
   const int = (v, a, b) => clamp(Math.round(+String(v).replace(/\s/g, '') || 0), a, b);
   ACTS.ax_mkmon = async b => {
