@@ -18,14 +18,16 @@
   const BT = {on: false, g: null, h: 0, v: 0, x: 0, z: 0, park: null, pen: 0};
   const merIci = () => !!W && !W.interior && canSwim();
   function mettre(x, z, h, v) {
-    if (BT.on || !merIci() || player.dying) return false; if (EQ.on) quitte(); if (window.balFin) window.balFin(); if (SMX.SM.on) SMX.descendre(); if (player.riding) setRiding(false); if (player.soar) player.soar = false; if (player.emote) player.emote = null; oter(); const b = bateau(); Object.assign(BT, {on: true, b, g: b.g, h: h == null ? player.rot : h, v: v || 0, x, z, t: 0, pen: 0}); worldGroup.add(b.g); player.pos.set(x, 0, z); player.jy = PONT; player.vy = 0; player.diveY = null; player.glide = false; b.g.position.set(x, 0, z); b.g.rotation.y = BT.h; quai(false);
+    if (BT.on || !merIci() || player.dying) return false; if (EQ.on) quitte(); if (window.balFin) window.balFin(); if (SMX.SM.on) SMX.descendre(); if (player.riding) setRiding(false); if (player.soar) player.soar = false; if (player.emote) player.emote = null; oter(); const b = bateau(); Object.assign(BT, {on: true, b, g: b.g, h: h == null ? player.rot : h, v: v || 0, x, z, t: 0, pen: 0}); worldGroup.add(b.g); player.pos.set(x, 0, z); player.jy = PONT; player.vy = 0; player.diveY = null; player.glide = false; b.g.position.set(x, 0, z); b.g.rotation.y = BT.h; quai();
     if (!M2.enCours) { sfx('horn', 0.2); const d = D(); if (!d.n) toast(IS_TOUCH ? __t('⛵ Dirige ton bateau avec le joystick. Avec le vent dans le dos, il va plus vite !') : __t('⛵ Dirige ton bateau avec les flèches ou ZQSD. Avec le vent dans le dos, il va plus vite !'), '#9fdcff'); d.n++; K.save(); } barre(); return true;
   }
   const oter = () => { if (BT.park && BT.park.g.parent) BT.park.g.parent.remove(BT.park.g); if (BT.park) { const i = interactables.indexOf(BT.park.it); if (i >= 0) interactables.splice(i, 1); } BT.park = null; };
   /* on prend un autre transport : le bateau reste là où il est */
   M2.laisse = () => { if (window.balFin) window.balFin(); if (BT.on) { BT.on = false; if (FISH.st) fishStop(); garer(); barre(); } if (EQ.on) quitte(); };
-  const quai = v => { if (worldGroup) worldGroup.children.forEach(o => { if (o.userData.quai286) o.visible = v; }); };
-  function garer() { oter(); const g = BT.g, x = BT.x, z = BT.z, it = {pos: V3(x, 0, z), r: 11, label: __t('Remonter sur ton bateau'), action: () => mettre(x, z, BT.h)}; BT.park = {g, it, x, z}; interactables.push(it); }
+  /* tu n'as qu'un bateau : celui du ponton disparaît quand tu navigues ou quand tu as laissé le tien ailleurs sur l'île */
+  let QU = null; const auQuai = () => QU && QU.parent === worldGroup ? QU : QU = worldGroup && worldGroup.children.find(o => o.userData.quai286) || null, quai = () => { const q = auQuai(); if (q) q.visible = !BT.on && !(BT.park && BT.park.g.parent === worldGroup); };
+  /* près du ponton, le bateau reprend sa place au quai ; ailleurs, il reste là où on l'a laissé */
+  function garer() { oter(); const g = BT.g, x = BT.x, z = BT.z, q = auQuai(); if (q && hyp(q.position.x - x, q.position.z - z) < 24) { if (g.parent) g.parent.remove(g); quai(); return; } const it = {pos: V3(x, 0, z), r: 11, label: __t('Remonter sur ton bateau'), action: () => mettre(x, z, BT.h)}; BT.park = {g, it, x, z}; interactables.push(it); quai(); }
   /* descendre : sur la plage si elle est tout près, sinon dans l'eau à côté du bateau */
   function descendre(plage) {
     if (!BT.on) return; const h = BT.h; BT.on = false; if (FISH.st) fishStop(); garer(); let ok = false; const q = hyp(BT.x, BT.z), a = Math.atan2(BT.z, BT.x), e = worldId === MER ? null : edgeR(a);
