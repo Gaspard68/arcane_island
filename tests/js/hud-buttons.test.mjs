@@ -12,3 +12,9 @@ test('les boutons Multijoueur, Vue et Apparaître ont bien une action', () => {
   }
   assert.ok(html.includes("$('#bMp').onclick = () => openMpPanel();"), 'Multijoueur doit ouvrir le panneau multijoueur');
 });
+
+test('pendant un voyage, l’auto-clic se cache avec les autres boutons (il passait sous l’image du bateau)', () => {
+  const regle = html.split('\n').find(l => l.startsWith('body.voyaging #hud'));
+  assert.ok(regle, 'règle qui cache les boutons pendant le voyage introuvable');
+  assert.ok(regle.includes('body.voyaging #b105chip') && regle.includes('visibility:hidden!important'), 'l’auto-clic doit être caché pendant le voyage');
+});
