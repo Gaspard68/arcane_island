@@ -58,7 +58,7 @@
     if (!skyOk()) { toast('Va dehors, dans un monde d’un univers, pour voir le ciel', '#ff9a8b'); return; }
     if (!isNight()) { toast('Les étoiles ne se voient que la nuit : reviens quand il fait noir 🌙', '#ff9a8b'); return; }
     closePanel(); mgOpen = true;
-    const cs = tonight(W.uni), wrap = document.createElement('div');
+    const cs = tonight(W.uni), wrap = document.createElement('div'); wrap.id = 'b077_ciel';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(5,8,25,.78);display:flex;align-items:center;justify-content:center;padding:12px';
     wrap.innerHTML = `<div class="card" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:100%"><b>🔭 Le ciel de l’${esc(UNIVERSES[W.uni].name)} cette nuit</b><small>Touche les étoiles brillantes dans l’ordre des numéros pour dessiner la constellation.</small><canvas width="360" height="360" style="width:min(360px,80vw);height:min(360px,80vw);border-radius:12px;border:3px solid var(--ink);touch-action:none;cursor:pointer"></canvas><b data-msg="1"> </b><button class="btn red" data-close="1">Fermer (Échap)</button></div>`;
     document.body.appendChild(wrap);

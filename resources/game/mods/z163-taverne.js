@@ -7,7 +7,7 @@
   /* la boucle d'un jeu dans une fenêtre : pas de 1/120 s pour le flipper, arrêt quand on ferme */
   const loop = (o, f) => { let last = performance.now(); const go = now => { if (!o.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; f(dt); requestAnimationFrame(go); }; requestAnimationFrame(go); };
   const keysOn = (o, down, up) => { const kd = ev => { if (!o.open) { document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true); return; } if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) return; if (down(ev.key.toLowerCase(), ev.repeat)) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, ku = ev => { if (o.open && up) up(ev.key.toLowerCase()); }; document.addEventListener('keydown', kd, true); document.addEventListener('keyup', ku, true); };
-  let PADF = null; K.pad.push((i, p) => PADF && PADF.o.open ? PADF.f(i, p) : false);
+  let PADF = null; (K.padOv = K.padOv || []).push((i, p) => PADF && PADF.o.open ? PADF.f(i, p) : false);
 
   /* ================= la salle ================= */
   const FIGHTERS = [{n: 'Pip le mousse', p: 3.4, shirt: 0x3a8dff, hair: 0xc9a26a, prize: 0.6}, {n: 'Berta la forgeronne', p: 5, shirt: 0xb5532a, hair: 0x4a2f1b, prize: 1.2}, {n: 'Grokk l’ogre', p: 6.6, shirt: 0x4f7a3a, hair: 0x1d1d28, skin: 0x8fbf6a, prize: 2.2}];
