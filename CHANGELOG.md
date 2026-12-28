@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.288.0](https://github.com/Gaspard68/arcane_island/compare/v2.287.0...v2.288.0) (2026-12-28)
+
+### Nouveautés
+
+* le bateau fantôme voyage entre les îles, avec 10 trajets différents, et la carte montre son chemin ([#56](https://github.com/Gaspard68/arcane_island/issues/56)) ([a8fe383](https://github.com/Gaspard68/arcane_island/commit/a8fe3834315a6a3ef49992b83fad5ba606bd2ea5))
+
 ## [2.287.0](https://github.com/Gaspard68/arcane_island/compare/v2.286.0...v2.287.0) (2026-12-28)
 
 ### Nouveautés
