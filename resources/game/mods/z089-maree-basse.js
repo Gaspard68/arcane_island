@@ -14,11 +14,13 @@
   const SLOT = 40 * 60000, OFF = 25 * 60000, DUR = 6 * 60000, GAP = 24, ISR = 5;
   const T = {force: 0, on: false, a0: 0, base: 0, half: 0, g: null, it: null, key: null, t: 0, warned: null, orig: null};
 
+  const libre = s => !PHENO.pris(3, s, s + DUR); /* une éclipse ou la faible gravité au même moment : la mer attend la fois d'après */
+  PHENO.add(3, (a, b) => { if (T.force > srvNow() && T.force - DUR < b && T.force > a) return true; const s = Math.floor(a / SLOT) * SLOT + OFF; return s < b && s + DUR > a && libre(s); });
   function win() {
     const now = srvNow(); if (T.force > now) return {start: T.force - DUR, end: T.force, id: 'test'};
-    const s = Math.floor(now / SLOT) * SLOT + OFF; return now >= s && now < s + DUR ? {start: s, end: s + DUR, id: 'm' + s} : null;
+    const s = Math.floor(now / SLOT) * SLOT + OFF; return now >= s && now < s + DUR && libre(s) ? {start: s, end: s + DUR, id: 'm' + s} : null;
   }
-  const nextStart = () => { const now = srvNow(), s = Math.floor(now / SLOT) * SLOT + OFF; return s + DUR > now ? s : s + SLOT; };
+  const nextStart = () => { const now = srvNow(); let s = Math.floor(now / SLOT) * SLOT + OFF; if (s + DUR <= now) s += SLOT; while (!libre(s)) s += SLOT; return s; };
   const okWorld = () => W && !W.interior && !W.arena && !W.tower && !voyage && typeof canSwim === 'function' && canSwim();
 
   const SHAPE_OK = () => !!(W && !W.interior);

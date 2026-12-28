@@ -15,8 +15,10 @@
   /* passage du créneau n : {start, n, a} ou null */
   function plan(n) {
     const h = strHash('b082:' + n); if (h % 100 >= 45) return null;
-    return {start: n * SLOT + 60000 + (Math.floor(h / 100) % 9) * 60000, n: 1 + Math.floor(h / 900) % 3, a: (Math.floor(h / 2700) % 628) / 100, id: n};
+    const start = n * SLOT + 60000 + (Math.floor(h / 100) % 9) * 60000; if (PHENO.pris(4, start, start + DUR)) return null;
+    return {start, n: 1 + Math.floor(h / 900) % 3, a: (Math.floor(h / 2700) % 628) / 100, id: n};
   }
+  PHENO.add(4, (a, b) => { if (BW.force && BW.force.start < b && BW.force.start + DUR > a) return true; const p = plan(Math.floor(a / SLOT)); return !!p && p.start < b && p.start + DUR > a; });
   function current() {
     const now = srvNow();
     if (BW.force && now < BW.force.start + DUR) return BW.force;

@@ -141,13 +141,13 @@
     const d = SD();
     let h = `<div class="item"><b>🪂 Saut en parachute</b><small>Dans la montgolfière, monte à au moins ${MIN_ALT} m puis saute (/parachute). En chute libre, ouvre ton parachute (${IS_TOUCH ? 'bouton Saut' : 'Espace'}), dirige-toi vers la cible et attention au vent ! Centre = 100 points, et +10 si tu ouvres ton parachute tard (sous 20 m).</small>`
       + `<small>🏆 Record : <b>${d.best ? d.best + ' points' : '—'}</b> · sauts : ${d.plays} · dans le mille : ${d.wins} · 💰 récompense du jour : ${d.paid ? 'déjà prise' : 'disponible'}</small>`;
-    if (worldId === BALLOON) h += '<div class="row" style="gap:6px"><button class="btn green" data-act="b052_go">Sauter !</button></div>';
+    if (enBallon()) h += '<div class="row" style="gap:6px"><button class="btn green" data-act="b052_go">Sauter !</button></div>';
     else h += '<div class="row" style="gap:6px"><button class="btn" data-act="b052_bal">🎈 Aller à la montgolfière</button></div>';
     return h + '</div>';
   }};
   ACTS.b052_go = () => jump();
   ACTS.b052_bal = () => { closePanel(); if (CMDS['/montgolfiere']) CMDS['/montgolfiere']('', []); };
-  CMDS['/parachute'] = () => { if (worldId === BALLOON) jump(); else openPanel(P); };
+  CMDS['/parachute'] = () => { if (enBallon()) jump(); else openPanel(P); };
   CMDS['/parachuteok'] = () => { if (!isAdm()) return; SD().paid = 0; persist(); jump(); };
 
   HELP_EXTRA.push('<div class="item"><b>🪂 Parachute</b><small>Dans la montgolfière, monte haut puis tape /parachute : tu sautes ! Ouvre ton parachute avec Espace (ou Saut), vise la cible au sol et attention au vent. Record et petite récompense une fois par jour.</small></div>');

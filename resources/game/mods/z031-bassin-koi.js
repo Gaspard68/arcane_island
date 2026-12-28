@@ -105,6 +105,7 @@
   HOOK.tick.push(dt => { if (POND && POND.feedT > 0) POND.feedT -= dt; });
 
   /* ---------- le menu ---------- */
+  (window.APERCU = window.APERCU || {}).b031 = {D, build: buildPond, prix: PRICE};
   PANELS.b031 = {
     title: () => '🎏 Bassin à koïs',
     html: () => {

@@ -32,13 +32,14 @@
   /* ================= 34. la gazette du village ================= */
   const GZ = window.nxGazette = {d: null, no: 0}, GD = () => K.data('gazette', {seen: ''});
   GZ.load = async quiet => {
-    if (!K.online()) return; let r; try { r = await api('GET', '/village/journal'); } catch (e) { return; } GZ.no = r.status === 404 ? 1 : 0; GZ.d = r.ok ? r.data : null;
+    if (!K.online()) return; let r; try { r = await api('GET', '/village/journal'); } catch (e) { GZ.err = true; K.refresh('k2_gazette'); return; } GZ.no = r.status === 404 ? 1 : 0; const bon = r.ok && r.data && Array.isArray(r.data.records); GZ.d = bon ? r.data : null; GZ.err = !bon && !GZ.no;
     if (GZ.d && quiet && GD().seen !== String(GZ.d.week)) toast('🗞️ La gazette du village est sortie : tape /gazette', '#ffc933'); K.refresh('k2_gazette');
   };
   const GAMES = {duels: 'aux duels'}, gname = g => GAMES[g] || (NX.gname && NX.gname[g]) || g;
   const col = (t, h) => `<div style="break-inside:avoid;margin:0 0 12px"><div style="font:800 17px Georgia,serif;border-bottom:2px solid #3a2a18;margin-bottom:4px">${t}</div><div style="font:15px/1.4 Georgia,serif">${h}</div></div>`;
+  ACTS.gaz288 = () => { GZ.err = false; renderPanel(); GZ.load(); };
   PANELS.k2_gazette = {title: () => '🗞️ La gazette du village', html: () => {
-    if (!K.online()) return item('Il faut un compte en ligne', 'La gazette raconte la semaine de ton village.'); if (GZ.no) return item('Tu n’as pas encore de village', 'Rejoins un village avec /village : sa gazette sort chaque dimanche matin.'); const d = GZ.d; if (!d) return item('Chargement…', '');
+    if (!K.online()) return item('Il faut un compte en ligne', 'La gazette raconte la semaine de ton village.'); if (GZ.no) return item('Tu n’as pas encore de village', 'Rejoins un village avec /village : sa gazette sort chaque dimanche matin.'); const d = GZ.d; if (!d) return GZ.err ? K.panne('gaz288') : item('Chargement…', '');
     const names = l => l.map(esc).join(', '), s = n => (n > 1 ? 's' : ''), w = d.war;
     let h = d.photo ? col('📷 La photo de la semaine', `<img src="${esc(d.photo.data)}" alt="Photo de ${esc(d.photo.pseudo)}" style="width:100%;border:3px solid #3a2a18;box-sizing:border-box"><i>${esc(d.photo.caption || '')} (${esc(d.photo.pseudo)})</i>`) : '';
     if (w) h += col('⚔️ Village contre village', w === d.village ? 'Notre village a gagné les épreuves ! La statue est sur la place.' : `Le village ${esc(w)} a gagné cette fois. La revanche est pour le mois prochain !`);

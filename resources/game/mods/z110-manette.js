@@ -99,7 +99,7 @@
   }
   function focusables() {
     const root = rootNow(); if (!root) return [];
-    return [...root.querySelectorAll('button, input, select, textarea, a[href], [data-act], [data-pgrid]')].filter(el => {
+    return [...root.querySelectorAll('button, summary, input, select, textarea, a[href], [data-act], [data-pgrid]')].filter(el => {
       if (el.disabled) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
       const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none';
     });
@@ -231,20 +231,20 @@
       let ok = false; try { ok = Array.from(navigator.getGamepads() || []).some(p => p && p.connected); } catch (e) { void e; }
       let h = `<div class="item" style="background:${ok ? '#eafbe9' : '#fff3e0'}"><b>${ok ? __t('🎮 Une manette est branchée') : __t('Aucune manette détectée')}</b><small>${__t('Branche une manette (Xbox, PlayStation…) à l’ordinateur, en fil ou en Bluetooth, puis appuie sur un de ses boutons. Elle marche sur ordinateur dans Chrome, Edge et Firefox.')}</small></div>`;
       if (window.dessinPad232) h += window.dessinPad232();
-      h += `<div class="item" style="gap:4px"><b>${__t('Toujours pareil')}</b><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
-        + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`;
-      h += `<div class="item" style="gap:4px"><b>${__t('Jouer ensemble')}</b><small>${__t('📨 Une invitation à l’écran (base, ami, duel) : croix pour choisir Accepter ou Refuser, Y pour appuyer.')}</small><small>${__t('📍 Choisis l’action « Marquer un endroit pour ton groupe » sur un bouton, plus bas, pour poser un repère sans clavier.')}</small></div>`;
-      h += `<div class="item" style="gap:4px"><b>${__t('Dans les jeux')}</b><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small></div>`;
+      h += K2.fold(/*fr*/'padFixe', __t('Toujours pareil'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
+        + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`, false);
+      h += K2.fold(/*fr*/'padEnsemble', __t('Jouer ensemble'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('📨 Une invitation à l’écran (base, ami, duel) : croix pour choisir Accepter ou Refuser, Y pour appuyer.')}</small><small>${__t('📍 Choisis l’action « Marquer un endroit pour ton groupe » sur un bouton, plus bas, pour poser un repère sans clavier.')}</small></div>`, false);
+      h += K2.fold(/*fr*/'padJeux', __t('Dans les jeux'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small></div>`, false);
       h += `<div class="item" style="gap:6px"><b>${__t('Réglages')}</b>`
         + `<label class="row" style="gap:6px;align-items:center"><small>${__t('Vitesse du joystick droit')}</small><input id="b110sens" type="range" min="1" max="10" value="${OPT.sens}" style="flex:1"><b>${OPT.sens}</b></label>`
         + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('b110inv', OPT.inv ? __t('↕️ Haut / bas inversés : oui') : __t('↕️ Haut / bas inversés : non'), '', OPT.inv ? 'green' : 'alt')}${btn('b110vib', OPT.vib ? __t('📳 Vibrations : oui') : __t('📳 Vibrations : non'), '', OPT.vib ? 'green' : 'alt')}</div></div>`;
-      h += `<div class="item"><b>${__t('Les boutons au choix')}</b><small>${__t('Touche « Changer » puis appuie sur le bouton de la manette que tu veux. Comme sur PC, chaque action a son bouton ; un bouton ne fait qu’une action.')}</small></div>`;
-      h += '<div class="bgrid">' + ACTS_PAD.map(([a, nm]) => {
+      let choix = `<small>${__t('Touche « Changer » puis appuie sur le bouton de la manette que tu veux. Comme sur PC, chaque action a son bouton ; un bouton ne fait qu’une action.')}</small>`;
+      choix += '<div class="bgrid">' + ACTS_PAD.map(([a, nm]) => {
         const bs = Object.keys(BTN).filter(i => actOf(i) === a).map(i => BTN[i]);
         const mod = Object.keys(BIND).some(i => BIND[i] === a || (DEF[i] === a && BIND[i] !== undefined));
         return `<div class="item"${mod ? ' style="background:#fff7d6"' : ''}><b>${esc(nm)}</b><small>${waitAct === a ? '<b>' + __t('Appuie sur un bouton de la manette…') + '</b>' : bs.length ? esc(bs.join(' · ')) : __t('(aucun bouton)')}</small>`
           + `<div class="row" style="gap:6px;flex-wrap:wrap">${waitAct === a ? btn('b110cancel', __t('Annuler'), '', 'alt') : btn('b110bind', __t('Changer'), ` data-k="${a}"`)}</div></div>`;
-      }).join('') + '</div>';
+      }).join('') + '</div>'; h += K2.fold('pad:choix', __t('Les boutons au choix'), choix, !!waitAct);
       h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${btn('b110reset', '↺ ' + __t('Tous les boutons d’origine'), '', 'red')}${btn('cmd', '⌨️ ' + __t('Touches du clavier'), ' data-cmd="/touches"', 'alt')}</div>`;
       return h;
     }

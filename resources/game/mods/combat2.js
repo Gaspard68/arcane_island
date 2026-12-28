@@ -322,14 +322,15 @@
   }
   PANELS.combat2_secrets = {title: () => '🌟 Boss secrets', html: () => {
     let h = '<small>Chaque univers cache un <b>boss secret</b>. Trouve les <b>3 pierres-indices</b> qui brillent en bleu dans les mondes de cet univers : le boss apparaît alors dans un de ses mondes (une fois par jour). Récompense : de l’argent, un <b>titre unique</b> et peut-être un <b>œuf doré</b> !</small>';
-    for (const u of sbUnis()) {
+    const parts = {ici: '', reste: '', faits: ''}, ici = W && W.uni; for (const u of sbUnis()) {
       const cl = clues(u), r = sbRec(u), bw = WORLDS[sbBossWorld(u)];
       let where = '';
       if (cl.length >= 3) where = 'Le boss t’attend dans : <b>' + esc(bw.name) + '</b>' + (r.day === DAY() ? ' (déjà vaincu aujourd’hui, reviens demain)' : '');
       else { const miss = [0, 1, 2].filter(i => !cl.includes(i)).map(i => WORLDS[sbClueWorld(u, i)].name); where = 'Pierres à trouver dans : ' + esc([...new Set(miss)].join(', ')); }
-      h += '<div class="item boss249' + (r.n ? '' : ' non') + '">' + K2.monPic(sbKind(u)) + '<b>' + (r.n ? '✅ ' : '❓ ') + esc(UNIVERSES[u].name) + '</b><span class="pi249">' + [0, 1, 2].map(i => '<i class="' + (cl.includes(i) ? 'ok' : '') + '"></i>').join('') + '</span><b>' + (r.n ? esc(ENEMIES[sbKind(u)].name) + ' · ' : '') + 'pierres ' + Math.min(3, cl.length) + ' / 3</b><small>' + where + ' · Victoires : ' + r.n + (r.n ? ' · titre « ' + esc(sbTitle(u)) + ' »' : '') + '</small></div>';
+      parts[u === ici ? 'ici' : r.n ? 'faits' : 'reste'] += '<div class="item boss249' + (r.n ? '' : ' non') + '">' + K2.monPic(sbKind(u)) + '<b>' + (r.n ? '✅ ' : '❓ ') + esc(UNIVERSES[u].name) + '</b><span class="pi249">' + [0, 1, 2].map(i => '<i class="' + (cl.includes(i) ? 'ok' : '') + '"></i>').join('') + '</span><b>' + (r.n ? esc(ENEMIES[sbKind(u)].name) + ' · ' : '') + 'pierres ' + Math.min(3, cl.length) + ' / 3</b><small>' + where + ' · Victoires : ' + r.n + (r.n ? ' · titre « ' + esc(sbTitle(u)) + ' »' : '') + '</small></div>';
     }
-    return h + titlesHtml();
+    const nb = t => t.split('boss249').length - 1; if (parts.ici) h += '<b>📍 Dans l’univers où tu es</b>' + parts.ici; if (parts.reste) h += K2.fold('secrets:reste', '❓ À trouver (' + nb(parts.reste) + ')', parts.reste, !parts.ici); if (parts.faits) h += K2.fold('secrets:faits', '✅ Déjà battus (' + nb(parts.faits) + ')', parts.faits, false);
+    return h + K2.fold('secrets:titres', '🏅 Tes titres', titlesHtml(), false);
   }};
   HOOK.kill.push(e => { if (e && e.c2secret) { const u = e.c2secret; e.c2secret = null; sbWin(u); } });
 

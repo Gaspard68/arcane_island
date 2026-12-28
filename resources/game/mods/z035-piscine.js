@@ -136,6 +136,7 @@
   });
 
   /* ---------- menu et commandes ---------- */
+  (window.APERCU = window.APERCU || {}).b035 = {D, build: buildPool, prix: PRICE};
   PANELS.b035 = {
     title: () => '🏊 Piscine',
     html: () => {

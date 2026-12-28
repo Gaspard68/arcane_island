@@ -98,6 +98,7 @@
   HOOK.world.push(() => { try { if (S && W && W.baseIsle) buildGreenhouse(); else GH = null; } catch (e) { console.warn('b039', e); } });
 
   /* ---------- menu ---------- */
+  (window.APERCU = window.APERCU || {}).b039 = {D, build: buildGreenhouse, prix: PRICE};
   PANELS.b039 = {
     title: () => '🌱 Ta serre',
     html: () => {

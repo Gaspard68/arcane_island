@@ -15,7 +15,8 @@
   const NO_WORLDS = ['montagne'];
   const G = {force: 0, t: 0, hud: null, fx: null, jump0: null, best: 0};
 
-  function win(n) { return strHash('b086:' + n) % 100 < 35 ? {start: n * HOUR + OFF, end: n * HOUR + OFF + DUR, id: 'h' + n} : null; }
+  function win(n) { return strHash('b086:' + n) % 100 < 35 && !PHENO.pris(2, n * HOUR + OFF, n * HOUR + OFF + DUR) ? {start: n * HOUR + OFF, end: n * HOUR + OFF + DUR, id: 'h' + n} : null; }
+  PHENO.add(2, (a, b) => { if (G.force > srvNow() && G.force - DUR < b && G.force > a) return true; const w = win(Math.floor(a / HOUR)); return !!w && w.start < b && w.end > a; });
   function current() {
     const now = srvNow(); if (G.force > now) return {start: G.force - DUR, end: G.force, id: 'test'};
     const w = win(Math.floor(now / HOUR)); return w && now >= w.start && now < w.end ? w : null;

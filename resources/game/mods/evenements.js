@@ -39,7 +39,7 @@
   /* d'après l'horloge : invasion en cours (heure impaire, minutes 0 à 14) ou bientôt (heure paire, minutes 55 à 59) */
   function invClock() { const [h, m] = parisHM(srvNow()); return {on: h % 2 === 1 && m < 15, soon: h % 2 === 0 && m >= 55, h, m}; }
   const invActive = () => { const d = INV.data; if (d && d.id && d.active && srvNow() < d.ends_ms) return d.status === 'on'; return invClock().on; };
-  const invPct = () => INV.data ? Math.min(100, INV.data.pct) : 0;
+  const invPct = () => Math.min(100, (INV.data && INV.data.pct) || 0); /* au tout début, le serveur n’a pas encore créé l’invasion : 0 % */
   function invSet(d) {
     const was = INV.data, inv = d ? d.invasion : null; INV.data = inv ? Object.assign({next_ms: d.next_ms}, inv) : (d ? {next_ms: d.next_ms, none: true} : null);
     if (inv && inv.status === 'won' && was && was.status === 'on' && was.id === inv.id) { toast('🛡️ L’invasion est repoussée ! Bravo à tous les défenseurs !', '#ffc933'); sfx('level', 0.3); }
@@ -217,6 +217,7 @@
       travel(IG_ID, 'center', `🏝️ L’île de ta guilde [${IG.data.guild.tag}]`, null, 'portal');
     });
   }
+  window.guilde290 = () => ({c: gColor(), sortir: igExit});
   function igExit() { const back = ev().from, to = back && WORLDS[back] && back !== IG_ID ? back : 'hub_origine'; travel(to, 'center', 'Retour à ' + WORLDS[to].name, null, 'portal'); }
   PANELS.evenements_ile = {
     title: () => '🏝️ Île de guilde',

@@ -17,7 +17,7 @@
     H.r = NX.race({id: c.id, panel: c.panel, msg: c.msg, ready: (r, solo) => {
       if (H.G) H.G.e.forEach(e => { if (e.h && e.h.g.parent) e.h.g.parent.remove(e.h.g); if (e.ring && e.ring.parent) e.ring.parent.remove(e.ring); });
       const l = solo ? [meK()] : ids(), n = c.size(l.length, r), e = l.slice(0, Math.max(n, l.length)).map(k => ({k})); while (e.length < n) e.push({k: -1});
-      const rnd = rng((r.seed || 1) + 7); H.G = {e: e.map((x, i) => ({k: x.k, n: NAMES[i % 8], i, t: i % 2, o: 0, x: 0, z: 0, r: 0, vx: 0, vz: 0})), s: {}, rnd}; H.old = {}; c.init(H.G, r); const m = H.mine(); if (m >= 0) { const q = H.G.e[m]; player.pos.set(q.x, 0, q.z); player.rot = q.r; }
+      const rnd = rng((r.seed || 1) + 7); H.G = {e: e.map((x, i) => ({k: x.k, n: NAMES[i % 8], i, t: i % 2, o: 0, x: 0, z: 0, r: 0, vx: 0, vz: 0})), s: {}, rnd}; H.old = {}; c.init(H.G, r); const m = H.mine(); H.G.e.forEach((e, i) => { e.adv = i !== m && !(c.teams && m >= 0 && e.t === H.G.e[m].t); }); if (m >= 0) { const q = H.G.e[m]; player.pos.set(q.x, 0, q.z); player.rot = q.r; }
       K.clean(true, c.nojoy, c.keep || []); if (c.start) c.start(H.G, m);
     }, go: () => {}, stop: () => { K.clean(false); K.hud(c.panel + 'H', null); NX.bar(c.panel + 'B', null); if (c.stop) c.stop(); }, tick: (r, dt) => {
       const G = H.G; if (!G || !r.phase) return; const run = r.phase === 'on', me = H.mine(), b = boss();
@@ -40,9 +40,9 @@
     return H;
   };
   NX.rx.hg = (id, d) => { const H = GAMES[d.w]; if (!H || worldId !== d.w || !boss() || H.r.phase !== 'on' || !d.a || typeof d.a !== 'object') return; const i = H.G.e.findIndex(e => e.k === id); if (i >= 0) H.c.on(H.G, i, d.a); };
-  const done = (c, r, o) => { const d = K.data(c.key, {n: 0, wins: 0}); d.n++; if (o.win) d.wins++; const g = NX.pay(c.key, 5, o.win ? 2 : o.k || 0.7); K.save(); achCheck(); sfx('level', 0.2); if (o.win) { if (window.nxHumeur) window.nxHumeur(P, 'joie', 4); if (window.nxFete) window.nxFete(); } toast(o.txt + (g ? ` · +${fmt(g)} $` : ''), '#ffc933'); setTimeout(() => { if (worldId === c.id && r.phase === 'fini') openPanel(c.panel); }, 2800); };
+  const done = (c, r, o) => { const d = K.data(c.key, {n: 0, wins: 0}); d.n++; if (o.win) d.wins++; const g = NX.pay(c.key, 5, (o.win ? 2 : o.k || 0.7) * NX.prix(c.id, o.win)); K.save(); achCheck(); sfx('level', 0.2); if (o.win) { if (window.nxHumeur) window.nxHumeur(P, 'joie', 4); if (window.nxFete) window.nxFete(); } toast(o.txt + (g ? ` · +${fmt(g)} $` : ''), '#ffc933'); setTimeout(() => { if (worldId === c.id && r.phase === 'fini') openPanel(c.panel); }, 2800); };
   /* un robot marche vers un endroit */
-  const go = (e, x, z, sp, dt) => { const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), s = d > 0.15 ? Math.min(sp, d / Math.max(dt, 0.01)) : 0; e.vx = d ? dx / d * s : 0; e.vz = d ? dz / d * s : 0; e.x += e.vx * dt; e.z += e.vz * dt; return d; };
+  const nv = (e, a, b, c) => NX.nv(e, a, b, c), go = (e, x, z, v, dt) => { const sp = v * nv(e, 0.82, 1, 1.08), dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), s = d > 0.15 ? Math.min(sp, d / Math.max(dt, 0.01)) : 0; e.vx = d ? dx / d * s : 0; e.vz = d ? dz / d * s : 0; e.x += e.vx * dt; e.z += e.vz * dt; return d; };
   const once = (o, k, v, f) => { if (o[k] !== v) { const p = o[k]; o[k] = v; if (p !== undefined || f.first) f(v, p); } };
   { const st = document.createElement('style'); st.textContent = 'body.k2clean :is(#k2_chaisesH,#k2_prisonnierH,#k2_hockeyH,#k2_oieH){top:calc(8px + env(safe-area-inset-top))!important}'; document.head.appendChild(st); }
   const seats = (list, look) => NX.crowd(list, look);
@@ -62,7 +62,7 @@
     host: (G, dt) => {
       const s = G.s, now = srvNow(), al = G.e.filter(e => !e.o);
       if (s.m === 'wait' && now > s.t) { if (al.length <= 1) { s.fin = 1; return; } s.n++; s.c = al.length - 1; s.q = Array(s.c).fill(-1); s.m = 'walk'; s.t = now + 5000 + Math.random() * 7000; }
-      else if (s.m === 'walk' && now > s.t) { s.m = 'sit'; s.t = now + 12000; al.forEach(e => { e.w = 0.25 + Math.random() * 0.85; }); }
+      else if (s.m === 'walk' && now > s.t) { s.m = 'sit'; s.t = now + 12000; al.forEach(e => { e.w = (0.25 + Math.random() * 0.85) * nv(e, 1.8, 1, 0.5); }); }
       else if (s.m === 'sit' && (now > s.t || !s.q.includes(-1))) { const out = al.filter(e => !s.q.includes(e.i)); if (out.length < al.length) out.forEach(e => { e.o = al.length - out.length + 1; }); s.m = 'wait'; s.t = now + 2600; }
       G.e.forEach(e => { if (e.k >= 0) return; if (e.o) { const a = e.i * 0.8 + 0.6; go(e, Math.sin(a) * 17, Math.cos(a) * 17, 6, dt); return; } const k = s.q.indexOf(e.i); if (k >= 0 && s.m !== 'walk') { const p = cpos(k, s.c); e.x = p[0]; e.z = p[1]; e.r = p[2]; e.vx = e.vz = 0; return; }
         if (s.m === 'sit') { if ((e.w -= dt) > 0) { e.vx = e.vz = 0; return; } let b = -1, bd = 99; s.q.forEach((v, j) => { if (v !== -1) return; const p = cpos(j, s.c), d = Math.hypot(p[0] - e.x, p[1] - e.z); if (d < bd) { bd = d; b = j; } }); if (b >= 0) { const p = cpos(b, s.c); go(e, p[0], p[1], 7.2, dt); if (bd < 1.1) s.q[b] = e.i; } else e.vx = e.vz = 0; }
@@ -92,7 +92,7 @@
   });
   /* le camp où chacun a le droit d'être : son côté, ou la prison derrière les autres */
   const zone = e => { const s = e.t ? 1 : -1; return e.o ? (s < 0 ? [PL + 0.6, PL + 4.8] : [-PL - 4.8, -PL - 0.6]) : s < 0 ? [-PL + 0.4, -0.6] : [0.6, PL - 0.4]; }, foes = (G, e) => G.e.filter(q => q.t !== e.t && !q.o);
-  const throwB = (G, e, a) => { const b = G.s.b.find(q => q[5] === 1 && q[6] === e.i); if (!b) return false; let best = 0.55, ra = a; foes(G, e).forEach(q => { const w = Math.atan2(q.x - e.x, q.z - e.z), df = Math.abs(Math.atan2(Math.sin(w - a), Math.cos(w - a))); if (df < best) { best = df; ra = w; } }); if (e.k < 0) ra = a; b[0] = e.x + Math.sin(ra) * 0.9; b[1] = e.z + Math.cos(ra) * 0.9; b[2] = 1.5; b[3] = Math.sin(ra) * 23; b[4] = Math.cos(ra) * 23; b[5] = 2; b[7] = 0; G.s.n = (G.s.n || 0) + 1; foes(G, e).forEach(q => { if (q.k < 0 && Math.random() < 0.2) q.cat = srvNow() + 1500; }); return true; };
+  const throwB = (G, e, a) => { const b = G.s.b.find(q => q[5] === 1 && q[6] === e.i); if (!b) return false; let best = 0.55, ra = a; foes(G, e).forEach(q => { const w = Math.atan2(q.x - e.x, q.z - e.z), df = Math.abs(Math.atan2(Math.sin(w - a), Math.cos(w - a))); if (df < best) { best = df; ra = w; } }); if (e.k < 0) ra = a; b[0] = e.x + Math.sin(ra) * 0.9; b[1] = e.z + Math.cos(ra) * 0.9; b[2] = 1.5; b[3] = Math.sin(ra) * 23; b[4] = Math.cos(ra) * 23; b[5] = 2; b[7] = 0; G.s.n = (G.s.n || 0) + 1; foes(G, e).forEach(q => { if (q.k < 0 && Math.random() < nv(q, 0.08, 0.2, 0.4)) q.cat = srvNow() + 1500; }); return true; };
   const pris = host({id: PB, panel: 'k2_prisonnier', key: 'prisonnier', msg: '🏐 Sur le terrain', keep: ['bAtk'], teams: true, size: n => Math.max(8, n + n % 2),
     init: G => { G.e.forEach((e, i) => { const s = e.t ? 1 : -1, n = i >> 1; e.x = ((n % 4) - 1.5) * 4.6; e.z = s * (6 + (n % 2) * 5); e.r = e.t ? Math.PI : 0; }); G.s = {b: [[-4, -1.5, 0.48, 0, 0, 0, -1, 0], [4, 1.5, 0.48, 0, 0, 0, -1, 0]], n: 0, ev: null, l: [0, 0]}; if (G.e.length > 12) G.s.b.push([0, 0, 0.48, 0, 0, 0, -1, 0]); },
     start: (G, m) => { const t = m >= 0 && G.e[m].t; toast(t ? '🟦 Tu es avec les bleus' : '🟥 Tu es avec les rouges', t ? '#6fb4ff' : '#ff9a8b'); },
@@ -109,10 +109,10 @@
             else { e.o = 1; if (th.o) th.o = 0; ev('touche', th.i, e.i); b[5] = 0; b[3] *= -0.25; b[4] *= -0.25; b[2] = 0.48; } break; }
           if (b[5] === 2 && b[7] > 1.25) b[5] = 0;
         } else { b[2] = Math.max(0.48, b[2] - dt * 4); const f = Math.pow(0.12, dt); b[3] *= f; b[4] *= f; if (Math.abs(b[1]) > PL - 0.2 && Math.abs(b[1]) < PL + 0.7 && Math.abs(b[4]) < 1) b[4] = -Math.sign(b[1]) * 2; if (Math.abs(b[1]) < 0.8 && Math.abs(b[4]) < 0.6 && r.time() > 6) b[4] = (bi % 2 ? 1 : -1) * 1.6;
-          for (const e of G.e) if (Math.hypot(e.x - b[0], e.z - b[1]) < 1.15 && !s.b.some(q => q[5] === 1 && q[6] === e.i)) { b[5] = 1; b[6] = e.i; b[7] = 0; e.w = 0.5 + Math.random() * 0.9; break; } }
+          for (const e of G.e) if (Math.hypot(e.x - b[0], e.z - b[1]) < 1.15 && !s.b.some(q => q[5] === 1 && q[6] === e.i)) { b[5] = 1; b[6] = e.i; b[7] = 0; e.w = (0.5 + Math.random() * 0.9) * nv(e, 1.5, 1, 0.6); break; } }
         if (Math.abs(b[0]) > PW) { b[0] = Math.sign(b[0]) * PW; b[3] *= -0.6; } if (Math.abs(b[1]) > PL + 4.9) { b[1] = Math.sign(b[1]) * (PL + 4.9); b[4] *= -0.6; if (b[5] === 2) b[5] = 0; }
       });
-      G.e.forEach(e => { if (e.k >= 0) return; const [a, z] = zone(e), h = s.b.find(q => q[5] === 1 && q[6] === e.i); if (h) { e.vx = e.vz = 0; if ((e.w -= dt) <= 0) { const l = foes(G, e); if (l.length) { const q = l[Math.floor(Math.random() * l.length)]; e.r = Math.atan2(q.x - e.x, q.z - e.z); throwB(G, e, e.r + (Math.random() - 0.5) * 0.34); } } return; }
+      G.e.forEach(e => { if (e.k >= 0) return; const [a, z] = zone(e), h = s.b.find(q => q[5] === 1 && q[6] === e.i); if (h) { e.vx = e.vz = 0; if ((e.w -= dt) <= 0) { const l = foes(G, e); if (l.length) { const q = l[Math.floor(Math.random() * l.length)]; e.r = Math.atan2(q.x - e.x, q.z - e.z); throwB(G, e, e.r + (Math.random() - 0.5) * 0.34 * nv(e, 2.2, 1, 0.4)); } } return; }
         const fr = s.b.filter(q => q[5] === 0 && q[1] > a - 0.5 && q[1] < z + 0.5).sort((p, q) => Math.hypot(p[0] - e.x, p[1] - e.z) - Math.hypot(q[0] - e.x, q[1] - e.z))[0], fl = s.b.find(q => q[5] === 2 && G.e[q[6]] && G.e[q[6]].t !== e.t); let x, y, sp = 4.6;
         if (fl && !e.o && Math.hypot(fl[0] - e.x, fl[1] - e.z) < 9 && !(e.cat > now)) { x = e.x + (e.x > fl[0] ? 3 : -3); y = e.z; sp = 4; } else if (fr && G.e.filter(q => q.k < 0 && q.t === e.t && q.o === e.o).sort((p, q) => Math.hypot(p.x - fr[0], p.z - fr[1]) - Math.hypot(q.x - fr[0], q.z - fr[1]))[0] === e) { x = fr[0]; y = fr[1]; sp = 5.6; } else { x = Math.sin(time * 0.5 + e.i * 1.9) * (PW - 2); y = (a + z) / 2 + Math.cos(time * 0.4 + e.i) * (z - a) * 0.36; }
         go(e, x, y, sp, dt); e.x = clamp(e.x, -PW + 0.4, PW - 0.4); e.z = clamp(e.z, a, z); });

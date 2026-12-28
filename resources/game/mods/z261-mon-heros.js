@@ -114,9 +114,14 @@
   { const u0 = update; update = function (dt) {
     remet(); const r = u0.apply(this, arguments); if (S && W && running && P && P.torso) try { image1(dt); } catch (e) { if (!ME.err) { ME.err = 1; console.warn('style 261', e); } } return r; }; }
   function image1(dt) {
-    const v = lire(code()); if (player.riding) v.m = ''; habille(ME, P, v, monPx()); vivre(ME, P, time, dt, player.soar || !player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.6 ? 2 : P._ga > 0.3 ? 1 : 0, player.atkT < 1 || player.emote || player.hug ? 'coup' : true);
+    const v = lire(code()); if (player.riding) v.m = ''; habille(ME, P, v, monPx()); vivre(ME, P, time, dt, player.soar || !player.swim && (player.jy || 0) > groundAt(player.pos.x, player.pos.z) + 0.6 ? 2 : P._ga > 0.3 ? 1 : 0, player.atkT < 1 || player.emote || player.hug ? 'coup' : true); if (ME.h261 && ME.h261.p && ME.h261.p.g) transparent(ME.h261.p.g, dt);
     if (MP.on) MP.remotes.forEach((R, id) => { if (!R.h || !R.p) return; const q = R.v261; if (!q) { if (R.h261) { habille(R, R.h, {}, ''); R.h261 = null; } return; } if (q.t) demande(id, q.t); const o = q.t && TS.l.get(id); habille(R, R.h, q, o && o.px || ''); vivre(R, R.h, time, dt, (R.jy || 0) > 0.6 ? 2 : R.h._ga > 0.3 ? 1 : 0, R.atkT < 1 || R.p.em || R.mount ? 'coup' : true); });
     if (PR.recu && Date.now() > PR.recu.fin) rendu(true); if (PR.donne && Date.now() > PR.donne.fin) { PR.donne = null; toast('☂️ Ton parapluie est revenu.', '#9fdcff'); }
+  }
+  /* liste 12, n° 5 : vu de haut, ton parapluie devient transparent pour toi (les autres le voient normal) */
+  let voile = 1; function transparent(g, dt) {
+    const d = camera.position.distanceTo(player.pos), haut = !fpv && (camera.position.y - (player.jy || 0) - 1.5) / Math.max(1, d) > 0.42; voile += ((haut ? 0.34 : 1) - voile) * Math.min(1, dt * 5);
+    g.traverse(o => { if (!o.isMesh || o.parent === g.userData.go) return; if (!o.userData.v288) { o.userData.v288 = 1; o.material = o.material.clone(); o.material.transparent = true; } o.material.opacity = voile; o.material.depthWrite = voile > 0.9; });
   }
   HOOK.state.push(st => { if (!S) return; const c = code(); if (c !== '||||') st.h261 = c; });
   HOOK.remote.push((R, p) => { if (!R || R.c261 === (p.h261 || '')) return; R.c261 = p.h261 || ''; R.v261 = R.c261 ? lire(R.c261) : null; });

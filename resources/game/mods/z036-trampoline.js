@@ -96,6 +96,7 @@
   });
 
   /* ---------- menu et commandes ---------- */
+  (window.APERCU = window.APERCU || {}).b036 = {D, build: buildTra, prix: PRICE};
   PANELS.b036 = {
     title: () => '🤸 Trampoline',
     html: () => {

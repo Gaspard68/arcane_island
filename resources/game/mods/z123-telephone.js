@@ -284,17 +284,17 @@
   let shotT = 25;
   function takeShot() {
     try {
-      renderer.render(scene, camera);
       const src = renderer.domElement, w = 480, h = Math.max(1, Math.round(w * src.height / Math.max(1, src.width)));
-      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h);
-      const url = c.toDataURL('image/jpeg', 0.6); if (url.length < 2000) return;
-      const L = JSON.parse(lsGet(SHOT_KEY, '[]')); L.push(url); while (L.length > 5) L.shift();
-      lsSet(SHOT_KEY, JSON.stringify(L));
+      if (typeof createImageBitmap !== 'function') return;
+      createImageBitmap(src, {resizeWidth: w, resizeHeight: h}).then(im => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); im.close();
+        c.toBlob(b => { if (!b || b.size < 1500) return; const f = new FileReader(); f.onload = () => { try { const L = JSON.parse(lsGet(SHOT_KEY, '[]')); L.push(f.result); while (L.length > 5) L.shift(); lsSet(SHOT_KEY, JSON.stringify(L)); } catch (e) { void e; } }; f.readAsDataURL(b); }, 'image/jpeg', 0.6);
+      }).catch(e => { void e; });
     } catch (e) { void e; }
   }
   HOOK.tick.push(dt => {
     if (!running || voyage || panelOpen || (typeof UW !== 'undefined' && UW.on)) return;
-    shotT -= dt; if (shotT <= 0) { shotT = 240; takeShot(); }
+    shotT -= dt; if (shotT <= 0) { shotT = 240; Promise.resolve().then(takeShot); } /* liste 12, n° 4 : juste après l'image du jeu, sans la redessiner ni attendre */
   });
 
   /* ---- l’écran d’attente quand il n’y a pas de connexion ---- */
