@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=c3aa263944"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=d6e2033100"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -836,7 +836,7 @@ const WEAPONS = {
   trident_marees:{name:__t('Trident des marées'),type:'staff',icon:'staff',dmg:75,mana:12,cd:0.5,speed:22,color:0x4fd8ff,effect:'wave',quest:true},
   sceptre_stellaire:{name:__t('Sceptre stellaire'),type:'staff',icon:'staff',dmg:320,mana:16,cd:0.5,speed:26,color:0xc9bfff,effect:'pierce',quest:true},
   disque:{name:__t('Disque'),type:'melee',icon:'disc',dmg:27.3,range:12.5,arc:6.3,cd:0.8,color:0x5ff0ff,uni:'origine',price:3500,glow:true,disc:true,treasure:true,special:{name:__t('Lancer du disque'),type:'disc'}},
-  grimoire:{name:__t('Grimoire du Néant'),type:'book',icon:'book',dmg:0,range:4.5,arc:2.6,cd:0.55,color:0x3b2a66,quest:true}
+  grimoire:{name:__t('Grimoire du Néant'),type:'book',icon:'book',dmg:0,range:125,arc:6.3,cd:0.55,color:0x3b2a66,quest:true}
 };
 const ORES = {fer:{name:__t('Fer'),color:0xb7b7c2},mithril:{name:__t('Mithril'),color:0x8fe3ff},ambre:{name:__t('Ambre'),color:0xffa63d},titane:{name:__t('Titane stellaire'),color:0xdfe6ff},cristal:{name:__t('Cristal de nébuleuse'),color:0xff7ad9},matiere:{name:__t('Matière noire'),color:0x4b3a86},perle:{name:__t('Perle des abysses'),color:0xe8f4ff},rubis:{name:__t('Rubis du désert'),color:0xe0115f},etherite:{name:__t('Éthérite'),color:0xbfe8ff},or:{name:__t('Or des pharaons'),color:0xffd700},astralite:{name:__t('Astralite'),color:0xfff27a}};
 const ITEMS = {potion:__t('Potion de soin'), mpotion:__t('Potion de mana')}; // 2.74 : potion de mana
@@ -6846,7 +6846,7 @@ function mpAtkFx(w, d, near) {
   const style = d.st, col = d.c != null ? d.c : 0xffffff;
   if (near) sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing', 0.08);
   if (w.type === 'melee' || w.type === 'book') {
-    if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range); else slashArc(style, w.range, w.arc, col);
+    if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range, col); else slashArc(style, w.range, w.arc, col);
     if (style === 'chop' || style === 'overhead') { const f = forward(), px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); shockPush(px, pz, 2.6, {me: true}); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); } // coup d'un autre joueur : il nous repousse
   } else {
     const f = forward(), start = player.pos.clone().add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(f, 0.9), nm = norm(w.name);
@@ -12184,8 +12184,9 @@ function releaseAttack(id, w, style) {
   sfx(style === 'gun' ? 'gun' : w.type === 'bow' ? 'bow' : w.type === 'staff' ? 'magic' : w.type === 'book' ? 'book' : (style === 'chop' || style === 'overhead') ? 'heavy' : 'swing');
   const f = forward(), col = w.type === 'book' ? 0xb48cff : (S.enchants[id] ? new THREE.Color(ENCHANTS[S.enchants[id]].color).getHex() : (w.glow ? w.color : 0xffffff));
   if (w.type === 'melee' || w.type === 'book') {
-    if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range); else slashArc(style, w.range, w.arc, col);
+    if (w.disc) discSpinFx(w.range, w.color); else if (style === 'thrust') thrustFx(w.range, col); else if (w.type === 'book') bookFx(w.range, col); else slashArc(style, w.range, w.arc, col);
     let hits = 0;
+    const near = w.type === 'book' ? Object.assign({}, w, {range: DISC.R}) : w; // l'onde géante du grimoire ne touche au loin que les monstres : filons et joueurs (duel) seulement à la portée du disque
     for (const e of enemies) {
       if (e.dead) continue;
       const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
@@ -12195,16 +12196,16 @@ function releaseAttack(id, w, style) {
       if (Math.abs(da) > (style === 'thrust' ? Math.max(w.arc, 0.7) : w.arc) / 2 && d > 1.4) continue;
       hitEnemy(e, w, id, f); hits++;
     }
-    for (const o of oreNodes) { if (o.respawn > 0) continue; if (o.pos.distanceTo(player.pos) < w.range + 1.2) mineOre(o); }
-    mpMeleeHits(w, id, style);
+    for (const o of oreNodes) { if (o.respawn > 0) continue; if (o.pos.distanceTo(player.pos) < near.range + 1.2) mineOre(o); }
+    mpMeleeHits(near, id, style);
     // coup circulaire du disque : un coup de hache sur les 3 arbres les plus proches à portée (5 m)
     if (w.disc) harvest.filter(h => h.kind !== 'bois' && h.respawn <= 0).map(h => [h, Math.hypot(h.pos.x - player.pos.x, h.pos.z - player.pos.z) - h.r0]).filter(([, d]) => d < w.range).sort((a2, b2) => a2[1] - b2[1]).slice(0, 3).forEach(([h]) => hitHarvest(h));
     if (w.disc) harvest.filter(h => h.kind === 'bois' && h.respawn <= 0).map(h => [h, Math.hypot(h.pos.x - player.pos.x, h.pos.z - player.pos.z) - h.r0]).filter(([, d]) => d < w.range).sort((a2, b2) => a2[1] - b2[1]).slice(0, 3).forEach(([h]) => hitHarvest(h));
     const tool = w.disc ? null : w.icon === 'pick' ? 'pierre' : w.icon === 'axe' ? 'bois' : null;
     if (tool) { let best = null, bd = 1e9; for (const h of harvest) { if (h.respawn > 0 || (h.kind !== tool && !(tool === 'pierre' && h.kind === 'cristalmine'))) continue; const dx = h.pos.x - player.pos.x, dz = h.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d > w.range + h.r0 + 0.8) continue; let da = Math.atan2(dx, dz) - player.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 1.2 && d > 1.5) continue; if (d < bd) { bd = d; best = h; } } if (best) hitHarvest(best); }
-    else if (!harvestTip) { for (const h of harvest) if (h.respawn <= 0 && h.pos.distanceTo(player.pos) < w.range + h.r0 + 0.5) { harvestTip = true; toast(__t('Astuce : une pioche casse les rochers (pierre) et les cristaux de la mine, une hache coupe les arbres (bois)')); break; } }
+    else if (!harvestTip) { for (const h of harvest) if (h.respawn <= 0 && h.pos.distanceTo(player.pos) < near.range + h.r0 + 0.5) { harvestTip = true; toast(__t('Astuce : une pioche casse les rochers (pierre) et les cristaux de la mine, une hache coupe les arbres (bois)')); break; } }
     if (style === 'chop' || style === 'overhead') { const px = player.pos.x + f.x * w.range * 0.6, pz = player.pos.z + f.z * w.range * 0.6; spRing(px, pz, 2.2, 0xfff2d6, 0.35); shockPush(px, pz, 2.6); for (let i = 0; i < 4; i++) puff(px + (Math.random() - 0.5), pz + (Math.random() - 0.5)); camShake = Math.max(camShake, style === 'chop' ? 0.35 : 0.2); }
-    if (hits) { hitStop = Math.max(hitStop, style === 'chop' ? 0.075 : 0.045); camShake = Math.max(camShake, 0.12 + hits * 0.03); }
+    if (hits) { hitStop = Math.max(hitStop, style === 'chop' ? 0.075 : 0.045); camShake = Math.max(camShake, 0.12 + Math.min(hits, 12) * 0.03); }
   } else {
     const y0 = 1.45 + (player.riding ? 1 : 0), start = player.pos.clone().add(new THREE.Vector3(0, y0, 0)).addScaledVector(f, 0.9);
     if (w.type === 'boomerang') { const bm = makeBoomMesh(w.color, w.glow); bm.scale.setScalar(1.4); bm.position.copy(start); scene.add(bm); if (weaponMesh) weaponMesh.visible = false;
@@ -12360,7 +12361,14 @@ function thrustFx(range, color) {
   const streaks = []; for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, range * 0.7), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.8, blending: ADD, depthWrite: false})); st.position.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.4, range * 0.5); g.add(st); streaks.push(st); }
   fxs.push({mesh: g, mat: cone.material, life: 0.2, max: 0.2, upd: p => { cone.material.opacity = 0.6 * (1 - p); cone.scale.set(1 - p * 0.5, 1 + p * 0.3, 1 - p * 0.5); streaks.forEach(st => { st.position.z = range * (0.5 + p * 0.4); st.material.opacity = 0.8 * (1 - p); }); }});
 }
-function bookFx(range) { spRing(player.pos.x, player.pos.z, range, 0xb48cff, 0.4); const f = forward(); for (let i = 0; i < 6; i++) sparks(player.pos.clone().addScaledVector(f, 1 + i * 0.5), 0xb48cff, 4, 1.4); }
+/* le Grimoire du Néant : la même onde que le disque, en 10 fois plus grand (elle passe par-dessus le relief, sinon les collines la cachent) */
+function bookFx(range, color) {
+  const g = new THREE.Group(); g.position.copy(player.pos); g.position.y = (player.jy || 0) + 0.36 * (P && P.g ? P.g.scale.y : 1) + (player.riding ? 1 : 0); scene.add(g);
+  const mk = (r0, col, opacity) => { const m = new THREE.Mesh(new THREE.RingGeometry(range * r0, range, 128), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, depthTest: false, fog: false})); m.rotation.x = -Math.PI / 2; m.renderOrder = 5; g.add(m); return m; };
+  const ring = mk(0.55, color, 0.45), edge = mk(0.94, 0xffffff, 0.9); // sans mélange lumineux : sur l'herbe claire, on ne la verrait presque pas
+  fxs.push({mesh: g, mat: ring.material, life: 1, max: 1, upd: p => { const k = 0.02 + Math.pow(p, 1.3) * 0.98; ring.scale.set(k, k, 1); edge.scale.set(k, k, 1); ring.material.opacity = 0.5 * (1 - p * p); edge.material.opacity = 0.9 * (1 - p * p); }});
+  spRing(player.pos.x, player.pos.z, DISC.R, color, 0.4); shockPush(player.pos.x, player.pos.z, DISC.R, {me: !!MP_REAL, force: 14}); // elle repousse les autres joueurs seulement de près, comme le disque
+}
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 function glowSprite(color, size) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color, transparent: true, blending: ADD, depthWrite: false})); sp.scale.setScalar(size); return sp; }
 function makeArrow(color, magic) {
@@ -13837,6 +13845,7 @@ function renderPanel() {
     <div class="item"><b>Changer de vue</b><small>Touche V, ou le bouton de vue du menu (il porte le nom de la vue suivante). Dans l’ordre : vue de haut → vue libre (écran tactile) ou vue tournante (PC) → 1re personne → vue du dragon. <b>Vue libre</b>, sur écran tactile : glisse le doigt sur l’écran pour tourner la caméra autour de toi, la monter ou la baisser. <b>Vue tournante</b>, sur PC : les flèches ← et → tournent la caméra autour de toi, Z/Q/S/D pour bouger. Les deux partent de la vue de haut.</small></div>
     <div class="item"><b>Vue à la 1re personne</b><small>Touche V (ou le bouton de vue du menu) jusqu’à « 1re personne » pour voir par les yeux de ton personnage. Sur PC : flèches ← et → pour tourner la caméra, Z/S (ou flèches ↑/↓) pour avancer et reculer, Q/D pour un pas de côté. Sur mobile : joystick haut/bas pour avancer, gauche/droite pour tourner. Tu attaques droit devant toi.</small></div>
     <div class="item"><b>Le Disque</b><small>Arme rare : on ne la trouve que dans les trésors cachés (5 % de chance par trésor creusé à la pelle). Son coup frappe tout autour de toi, jusqu’à 5 m (un personnage mesure 1 m). Son spécial (G ou bouton Spécial) le lance. S’il touche un animal sauvage, il tourne autour de lui pendant 6 secondes : l’animal est immobilisé et chaque coup fait 15 dégâts de plus que le précédent (tous ses dégâts sont multipliés par ta transformation de Goku ou Vegeta), puis le disque revient. Il ne peut pas le faire deux lancers de suite : le lancer d’après rebondit seulement. Recharge : 1 seconde après l’avoir rattrapé. Sinon (boss, obstacles, filons), il rebondit d’ennemi en ennemi (vers le plus proche dans les 5 m), sur les obstacles et le bord de l’île, puis revient après 5 rebonds, ou s’il n’a rien touché pendant 5 secondes. Chaque rebond augmente ses dégâts de 10 % (+10 % après 1 rebond, +50 % après 5). Chaque impact sur un filon de minerai compte comme un coup, et il rebondit dessus. Lancé, il coupe les arbres d’un coup et passe au travers ; son coup circulaire donne un coup de hache aux 3 arbres les plus proches à portée (4 coups pour en abattre un). En revenant, il frappe les ennemis (avec le bonus de ses rebonds) et donne un coup aux filons qu’il traverse. Rappuie pour le rappeler plus tôt.</small></div>
+    <div class="item"><b>Le Grimoire du Néant</b><small>Son coup envoie la même onde que le Disque, mais 10 fois plus grande : elle part tout autour de toi, jusqu’à 50 m, et bat tous les monstres touchés en un seul coup. Les filons de minerai et les joueurs en duel ne sont touchés que jusqu’à 5 m.</small></div>
     <div class="item"><b>Grande mine</b><small>Entre dans la petite mine de la Base (au nord-est) : dedans, une immense caverne avec 55 filons de minerai de tous les univers, des rochers à casser à la pioche pour la pierre, une voie ferrée avec son wagonnet, un grand puits, une grotte de cristal, un lac souterrain et un camp de mineurs. Tout repousse vite.</small></div>
     <div class="item"><b>Intérieur de ta maison</b><small>Une fois la porte construite, entre dans ta maison : 5 pièces reliées par des portes. Le salon (entrée, coffre d’armes et d’animaux) mène à la cuisine, à la chambre (ton lit pour dormir) et à la salle de bain ; la cuisine mène à l’atelier. Dans chaque pièce, le chevalet « Décorer » (ou le bouton du chantier) permet de choisir la couleur des murs, du sol et des tissus, et les meubles de la pièce : cheminée, piano, aquarium… ; fourneau, évier, marmite… ; armoire, bureau, peluche… ; baignoire avec canard, douche, lavabo… ; établi, enclume, forge, présentoir de tes armes et de tes minerais…</small></div>
     <div class="item"><b>Personnaliser ta maison</b><small>Dans le chantier de ta maison (une fois les murs construits) : choisis les couleurs des murs, rondins, étage, toit et porte, donne un nom à ta maison (affiché au-dessus) et ajoute des décorations : jardinières, lanternes, drapeau, banc, boîte aux lettres, statue dorée, guirlande lumineuse, citrouilles, grand arbre.</small></div>
