@@ -38,7 +38,7 @@
     if (BT.on) { descendre(); return; } if (EQ.on) { quitte(); return; } if (voyage || player.dying) { K.bad(__t('Pas maintenant !')); return; } if (W && W.interior) { K.bad(__t('Sors d’abord : ton bateau t’attend au port.')); return; } closePanel(); if (typeof WX !== 'undefined' && WX.tor && WX.tor.caught) { K.bad(__t('🌪️ Impossible dans la tornade !')); return; }
     if (merIci()) { if (worldId === MER) { inSea(player.pos.x, player.pos.z) ? mettre(player.pos.x, player.pos.z) : mettre(22, 8, 1); return; }
       const nage = inSea(player.pos.x, player.pos.z), port = W.hub || W.depart || W.boss || W.baseIsle || W.market || W.arena || W.sanct || W.race; let a = nage || !port ? Math.atan2(player.pos.z, player.pos.x) : Math.PI / 2; if (!nage && !port && hyp(player.pos.x, player.pos.z) < 1) a = Math.PI / 2; const d = Math.max(edgeR(a) + 15, nage ? hyp(player.pos.x, player.pos.z) : 0); mettre(cos(a) * d, sin(a) * d, Math.PI / 2 - a); return; }
-    if (W && (W.jeu || W.arena || W.tower || W.race)) { K.bad(__t('Pas de mer ici pour ton bateau.')); return; } M2.sors(M2.pres(worldId), null);
+    if (W && (W.jeu && !M2.ile(worldId) || W.arena || W.tower || W.race)) { K.bad(__t('Pas de mer ici pour ton bateau.')); return; } M2.sors(M2.pres(worldId), null);
   }
   M2.defaut = (x, z) => mettre(x, z, player.rot);
   M2.veh.push({on: () => BT.on, garde: () => ({h: BT.h, v: BT.v, pen: BT.pen, st: BT.v}), remet: (d, x, z) => { if (mettre(x, z, d.h, d.v)) { BT.pen = d.pen; BT.t = 9; } }, barre: () => barre()});

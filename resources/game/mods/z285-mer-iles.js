@@ -14,11 +14,17 @@
 
   /* ================= les îles : leur vraie côte ================= */
   const TOUT = new Map();
-  Object.entries(PLAN).forEach(([id, [X, Z, po]], i) => {
+  const place = (id, [X, Z, po], i) => {
     if (!WORLDS[id]) return; const w = WORLDS[id]; let s = null, fait = false; const forme = () => { if (!fait) { fait = true; s = makeShape(id, w); } return s; };
     const o = {id, i, X, Z, po: po || null, k: genre(id), get Rr() { const f = forme(); return w.R + (f ? f.max : 0); }, bord: a => { const f = forme(); if (!f) return w.R; const t = ((a / TAU) % 1 + 1) % 1 * f.ext.length, n = Math.floor(t) % f.ext.length, u = t - Math.floor(t); return w.R + f.ext[n] * (1 - u) + f.ext[(n + 1) % f.ext.length] * u; }};
     TOUT.set(id, o);
-  });
+  };
+  Object.entries(PLAN).forEach(([id, q], i) => place(id, q, i));
+  /* les îles créées par les admins : leur place est choisie dans /ilesmer */
+  M2.ver = 0; M2.ajoute = (id, X, Z) => { place(id, [X, Z], 200 + TOUT.size); CACHE.delete(id); M2.ver++; }; M2.retire = id => { if (!PLAN[id] && TOUT.delete(id)) { CACHE.delete(id); M2.ver++; } };
+  /* vrai si une île de rayon Rr tient là : 92 m d'eau autour, loin du phare et des îlots, et pas au bord du monde */
+  M2.libre = (X, Z, Rr, sauf) => hyp(X, Z) + Rr < 1640 && hyp(X, Z) > Rr + 120 && !M2.tout().some(o => o.id !== sauf && hyp(o.X - X, o.Z - Z) < o.Rr + Rr + 92) && !(M2.ilots || []).some(q => hyp(q[0] - X, q[1] - Z) < Rr + 40);
+  M2.cherche = (Rr, sauf, pres) => { const [x0, z0] = pres || [0, 0]; for (let d = pres ? 0 : 200; d < 3200; d += 24) for (let i = 0, n = Math.max(1, Math.round(d / 9)); i < n; i++) { const a = i / n * TAU + d, X = Math.round(x0 + cos(a) * d), Z = Math.round(z0 + sin(a) * d); if (M2.libre(X, Z, Rr, sauf)) return [X, Z]; } return null; };
   M2.ile = id => TOUT.get(id) || null; M2.tout = () => [...TOUT.values()]; M2.iles = () => M2.tout().filter(o => !o.po || HQ()); M2.mains = () => M2.tout().filter(o => !o.po);
   /* l'île d'où l'on part quand on est ailleurs (une mine, un jeu) : l'île principale du même univers */
   M2.pres = id => { const w = WORLDS[id], u = w && UNIVERSES[w.uni]; return TOUT.get(id) || (w && w.uni !== 'origine' && u && TOUT.get(u.hub)) || TOUT.get('ile_depart'); };

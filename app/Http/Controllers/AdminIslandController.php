@@ -40,13 +40,15 @@ class AdminIslandController extends Controller
         $color = ['required', 'integer', 'between:0,16777215'];
         $d = $request->validate([
             'name' => ['required', 'string', 'max:40', 'not_regex:/[<>"&]/'], 'universe' => ['required', 'string', 'max:40', 'not_regex:/[<>"&]/'], // montrés dans la carte et les portails
-            'data' => ['required', 'array:kind,ground,sand,sea,sky,size,lmin,lmax,deco,relief,music,welcome'],
+            'data' => ['required', 'array:kind,ground,sand,sea,sky,size,lmin,lmax,deco,relief,music,welcome,univ,mer'],
             'data.kind' => ['required', 'in:'.implode(',', self::KINDS)],
             'data.ground' => $color, 'data.sand' => $color, 'data.sea' => $color, 'data.sky' => $color,
             'data.size' => ['required', 'integer', 'between:18,80'],
             'data.lmin' => ['required', 'integer', 'between:1,100000'], 'data.lmax' => ['required', 'integer', 'between:1,100000', 'gte:data.lmin'],
             'data.deco' => ['nullable', 'string', 'max:30', 'regex:/^[a-z0-9_]*$/'], 'data.relief' => ['nullable', 'boolean'],
             'data.music' => ['nullable', 'string', 'max:20', 'regex:/^[a-zA-Z0-9_]*$/'], 'data.welcome' => ['nullable', 'string', 'max:120'],
+            'data.univ' => ['nullable', 'integer', 'min:1'], // l'univers créé auquel elle appartient
+            'data.mer' => ['nullable', 'array:x,z'], 'data.mer.x' => ['required_with:data.mer', 'integer', 'between:-2500,2500'], 'data.mer.z' => ['required_with:data.mer', 'integer', 'between:-2500,2500'], // sa place dans la Grande Mer
         ]);
         $row = ['name' => trim($d['name']), 'universe' => trim($d['universe']), 'data' => json_encode($d['data'], JSON_UNESCAPED_UNICODE), 'updated_at' => now()];
         if ($id !== null) {
