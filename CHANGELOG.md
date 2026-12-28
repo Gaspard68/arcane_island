@@ -1,5 +1,12 @@
 # Historique des versions d'Arcane Island
 
+## [2.284.2](https://github.com/Gaspard68/arcane_island/compare/v2.284.1...v2.284.2) (2026-12-28)
+
+### Corrections
+
+* la vue libre et la vue tournante marchent dans tous les lieux où on se promène ([#46](https://github.com/Gaspard68/arcane_island/issues/46)) ([80a2832](https://github.com/Gaspard68/arcane_island/commit/80a28322c68f04cbd380375d08883faef5364006))
+* le bouton de l’auto-clic ne passe plus sous l’image du bateau pendant un voyage ([#45](https://github.com/Gaspard68/arcane_island/issues/45)) ([67345ee](https://github.com/Gaspard68/arcane_island/commit/67345eeff25ced16f2221056c958fe7f23033c67))
+
 ## [2.284.1](https://github.com/Gaspard68/arcane_island/compare/v2.284.0...v2.284.1) (2026-12-27)
 
 ### Corrections
