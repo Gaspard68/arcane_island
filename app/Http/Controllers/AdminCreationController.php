@@ -16,7 +16,7 @@ class AdminCreationController extends Controller
     public const KINDS = ['univers', 'arme', 'monstre', 'pnj', 'minerai'];
 
     /** Ce qui peut rester dans le sac d'un joueur : on ne l'enlève jamais vraiment après l'avoir montré. */
-    public const BAG = ['arme', 'minerai'];
+    public const BAG = ['arme', 'minerai', 'monstre']; // un monstre peut être une monture ou un compagnon
 
     public const MAX = 80; // de chaque sorte
 
@@ -26,7 +26,7 @@ class AdminCreationController extends Controller
 
     public const SPECIALS = ['shock', 'charge', 'breath', 'volley', 'bolt', 'pull', 'heal'];
 
-    public const SHAPES = ['blob', 'quad', 'mush', 'tree', 'beetle', 'scorpion', 'humanoid', 'dragon', 'dino', 'bird', 'fish', 'octo', 'worm', 'ghost', 'frog', 'jelly', 'ray'];
+    public const SHAPES = ['blob', 'quad', 'mush', 'tree', 'beetle', 'scorpion', 'humanoid', 'dragon', 'dino', 'bird', 'fish', 'octo', 'worm', 'ghost', 'frog', 'jelly', 'ray', 'twister', 'spiky', 'cube'];
 
     public const SKINS = ['fur', 'scales', 'chitin', 'rock', 'metal', 'skin', 'bark', 'cloth', 'feather', 'bone', 'gel', 'crystal', 'ghost', 'wet'];
 
@@ -90,7 +90,7 @@ class AdminCreationController extends Controller
         return $this->changed($request, $id);
     }
 
-    /** Effacer. Une arme ou un minerai déjà montré reste dans le sac des joueurs qui en ont. */
+    /** Effacer. Une arme, un minerai ou un monstre (monture, compagnon) déjà montré reste chez les joueurs qui en ont. */
     public function destroy(Request $request, int $id): JsonResponse
     {
         $me = ServerController::admin($request);
@@ -123,18 +123,19 @@ class AdminCreationController extends Controller
     {
         $color = ['required', 'integer', 'between:0,16777215'];
         $text = fn (int $max) => ['nullable', 'string', 'max:'.$max];
+        $like = ['nullable', 'string', 'regex:/^[a-z0-9_]{1,40}$/']; // la vraie arme, créature ou île du jeu dont elle prend le modèle
         $data = fn (string $keys) => ['required', 'array:univ,'.$keys];
 
         return match ($kind) {
-            'univers' => ['data' => $data('icon,color,text,home'), 'data.icon' => ['required', 'string', 'max:8', 'not_regex:/[<>"&\w]/'], 'data.color' => $color, 'data.text' => $text(200), 'data.home' => ['nullable', 'integer', 'min:1']],
-            'arme' => ['data' => $data('type,model,color,color2,scale,dmg,range,cd,mana,effect,glow,price,special,spname,desc'),
-                'data.type' => ['required', 'in:'.implode(',', self::WEAPON_TYPES)], 'data.model' => ['required', 'regex:/^[a-z]{2,16}$/'],
+            'univers' => ['data' => $data('icon,color,text,home,style'), 'data.icon' => ['required', 'string', 'max:8', 'not_regex:/[<>"&\w]/'], 'data.color' => $color, 'data.text' => $text(200), 'data.home' => ['nullable', 'integer', 'min:1'], 'data.style' => $like],
+            'arme' => ['data' => $data('type,model,like,color,color2,scale,dmg,range,cd,mana,effect,glow,price,special,spname,desc'),
+                'data.type' => ['required', 'in:'.implode(',', self::WEAPON_TYPES)], 'data.model' => ['required', 'regex:/^[a-z]{2,16}$/'], 'data.like' => $like,
                 'data.color' => $color, 'data.color2' => ['nullable', 'integer', 'between:0,16777215'], 'data.scale' => ['required', 'numeric', 'between:0.5,2.5'],
                 'data.dmg' => ['required', 'integer', 'between:1,100000'], 'data.range' => ['required', 'numeric', 'between:1.5,30'], 'data.cd' => ['required', 'numeric', 'between:0.15,3'],
                 'data.mana' => ['nullable', 'integer', 'between:0,500'], 'data.effect' => ['nullable', 'in:'.implode(',', self::EFFECTS)], 'data.glow' => ['nullable', 'boolean'],
                 'data.price' => ['required', 'integer', 'between:0,100000000'], 'data.special' => ['nullable', 'in:'.implode(',', self::SPECIALS)], 'data.spname' => $text(30), 'data.desc' => $text(120)],
-            'monstre' => ['data' => $data('shape,skin,color,color2,size,hp,dmg,speed,parts,gold,item,special,spname,desc'),
-                'data.shape' => ['required', 'in:'.implode(',', self::SHAPES)], 'data.skin' => ['nullable', 'in:'.implode(',', self::SKINS)],
+            'monstre' => ['data' => $data('shape,like,skin,color,color2,size,hp,dmg,speed,parts,gold,item,special,spname,desc'),
+                'data.shape' => ['required', 'in:'.implode(',', self::SHAPES)], 'data.like' => $like, 'data.skin' => ['nullable', 'in:'.implode(',', self::SKINS)],
                 'data.color' => $color, 'data.color2' => $color, 'data.size' => ['required', 'numeric', 'between:0.4,6'],
                 'data.hp' => ['required', 'integer', 'between:1,1000000'], 'data.dmg' => ['required', 'integer', 'between:0,10000'], 'data.speed' => ['required', 'numeric', 'between:0,10'],
                 'data.parts' => ['nullable', 'array', 'max:8'], 'data.parts.*' => ['distinct', 'in:'.implode(',', self::PARTS)], 'data.boss' => ['nullable', 'boolean'],

@@ -49,6 +49,8 @@
   };
   /* un monde qui n'est pas dans la liste prend la couleur de son sol ; un portail fermé est plus sombre */
   const couleurMonde = (id, c, ferme) => { const o = new THREE.Color(CONTOUR[id] || c); return ferme ? o.multiplyScalar(0.55) : o; };
+  /* la copie d'un monde du jeu, tant que ses couleurs n'ont pas changé, a le même portail que lui */
+  const jumeau = id => { const w = WORLDS[id], o = w && WORLDS[w.modele]; return o && o.theme === w.theme ? w.modele : id; };
   /* un cadenas doré devant et derrière les portails fermés */
   function cadenas(g) {
     const m = c => new THREE.MeshLambertMaterial({color: new THREE.Color(c).multiplyScalar(0.55)}), M1 = (geo, mat) => { const e = new THREE.Mesh(geo, mat); e.castShadow = true; return e; };
@@ -61,13 +63,13 @@
     try {
       const g = worldGroup.children[n]; if (!g || !WORLDS[target]) return r;
       const [, anneau, disc, tourb] = g.children; tourb.visible = false; disc.visible = false;
-      const t = peinture(target).clone(); t.needsUpdate = true; t.repeat.set(0.5, 1); t.wrapS = THREE.MirroredRepeatWrapping;
+      const t = peinture(jumeau(target)).clone(); t.needsUpdate = true; t.repeat.set(0.5, 1); t.wrapS = THREE.MirroredRepeatWrapping;
       /* l'image ondule un peu, comme vue à travers de l'eau, et glisse doucement : on dirait une fenêtre */
       const u = {t: {value: 0}}, m = new THREE.MeshBasicMaterial({map: t, side: THREE.DoubleSide, color: locked ? 0x6a6f80 : 0xffffff}); m.onBeforeCompile = s => { s.uniforms.ond230 = u.t; s.fragmentShader = 'uniform float ond230;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec2 q230 = vUv + vec2(sin(vUv.y * 26.0 + ond230 * 2.2), cos(vUv.x * 40.0 + ond230 * 1.7)) * 0.0045; vec4 texelColor = mapTexelToLinear(texture2D(map, q230)); diffuseColor *= texelColor;'); }; m.customProgramCacheKey = () => 'portail230';
       const vue = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40), m); vue.position.y = 2; vue.userData.portail230 = target; g.add(vue);
       const halo = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.52, 40), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false})); halo.position.set(0, 2, 0.02); g.add(halo); const h2 = halo.clone(); h2.position.z = -0.02; g.add(h2);
       /* l'anneau d'origine reste : c'est le contour, à la couleur du monde d'arrivée (plus sombre si le portail est fermé) */
-      anneau.material = anneau.material.clone(); anneau.material.color.copy(couleurMonde(target, color, locked)); /* copie du matériau d'origine : l'anneau garde ses facettes */
+      anneau.material = anneau.material.clone(); anneau.material.color.copy(couleurMonde(jumeau(target), color, locked)); /* copie du matériau d'origine : l'anneau garde ses facettes */
       if (locked) cadenas(g); const ph = x * 0.7 + z;
       animated.push(q => { u.t.value = q; t.offset.x = 0.25 + Math.sin(q * 0.12 + ph) * 0.24; halo.material.opacity = (locked ? 0.15 : 0.4) + Math.sin(q * 3 + ph) * 0.1; });
     } catch (e) { console.warn('portail', target, e); }
