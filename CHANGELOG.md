@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.286.0](https://github.com/Gaspard68/arcane_island/compare/v2.285.1...v2.286.0) (2026-12-28)
+
+### Nouveautés
+
+* un bouton « Piloter » en haut de la fenêtre du bateau ([#55](https://github.com/Gaspard68/arcane_island/issues/55)) ([50fb2ed](https://github.com/Gaspard68/arcane_island/commit/50fb2ededb7d04c0cea2bfd3212fa35914dd7565))
+
 ## [2.285.1](https://github.com/Gaspard68/arcane_island/compare/v2.285.0...v2.285.1) (2026-12-28)
 
 ### Corrections

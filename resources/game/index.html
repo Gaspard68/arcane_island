@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=501e254634"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=1080dcc68e"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -5043,11 +5043,14 @@ function adminDespawn() {
   const ev = {world: worldId, what: 'despawn', n: 1, x: 0, z: 0, seed: Math.floor(Math.random() * 1e9), at: srvNow()}; applySpawn(ev);
   if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: 1, x: 0, z: 0, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); }).catch(() => {});
 }
-function spawnFront(d) { const f = forward(); let x = player.pos.x + f.x * (d || 6), z = player.pos.z + f.z * (d || 6); const e = edgeAt(x, z) - 2, dd = Math.hypot(x, z); if (!W.interior && dd > e) { x *= e / dd; z *= e / dd; } return [x, z]; }
+function spawnFront(d, eau) { const f = forward(); if (eau && document.body.classList.contains('bt286')) d = 14; /* devant la proue de son bateau */ let x = player.pos.x + f.x * (d || 6), z = player.pos.z + f.z * (d || 6); const e = edgeAt(x, z) - 2, dd = Math.hypot(x, z);
+  /* un personnage peut arriver sur l'eau (dans une barque) : assez loin du bord pour qu'elle ne touche pas la plage */
+  if (eau && canSwim() && dd > e + 2 && (inSea(x, z) || inSea(player.pos.x, player.pos.z))) { const k = Math.max(1, (e + 11) / dd); return [x * k, z * k]; }
+  if (!W.interior && dd > e) { x *= e / dd; z *= e / dd; } return [x, z]; }
 // l'admin choisit : ça apparaît chez lui tout de suite, et le serveur le transmet à tous les joueurs du même monde (au même endroit)
 function adminSpawn(what, n) {
   if (!IS_ADMIN) { toast(__t('Réservé aux admins'), '#ff9a8b'); return; }
-  n = Math.max(1, Math.min(20, n || 1)); const [x, z] = spawnFront(what === 'tornade' ? 14 : what === 'miniboss' ? 8 : 6);
+  n = Math.max(1, Math.min(20, n || 1)); const [x, z] = spawnFront(what === 'tornade' ? 14 : what === 'miniboss' ? 8 : 6, /^pnj/.test(what));
   const ev = {world: worldId, what, n, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, seed: Math.floor(Math.random() * 1e9), at: srvNow()};
   if (!applySpawn(ev)) return;
   if (online) api('POST', '/spawns', {world: ev.world, what: ev.what, n: ev.n, x: ev.x, z: ev.z, seed: ev.seed}).then(r => { if (r.ok) SPAWN.mine.add(r.data.id); else toast(__t('Pas envoyé aux autres joueurs : ') + apiError(r.data), '#ff9a8b'); }).catch(() => {});
@@ -5130,7 +5133,8 @@ function applySpawn0(ev, by) {
     for (let i = 0; i < n; i++) { const e = spawnMonster(kind, tame, r), a = i * 2.4, d = i ? 1.5 + (i % 5) * 0.4 : 0; e.pos.set(ev.x + Math.cos(a) * d, 0, ev.z + Math.sin(a) * d); e.pos.y = hAt(e.pos.x, e.pos.z); e.home.copy(e.pos); e.wander.copy(e.pos); e.spawned = true; puff(e.pos.x, e.pos.z, 0xc9bfff); }
     if (!by) toast(__tt`✨ ${n} × ${ENEMIES[kind].name} (visible par tous)`, '#c9bfff'); return true; }
   // PNJ du village (ils parlent comme chez eux), arbres, rochers, filons, coffre au trésor
-  const at = i => { const a = i * 2.4, d = i ? 2.2 + (i % 5) * 0.6 : 0; return [ev.x + Math.cos(a) * d, ev.z + Math.sin(a) * d]; }, lift = () => { const o = worldGroup.children[worldGroup.children.length - 1]; if (o) o.position.y += hAt(o.position.x, o.position.z); };
+  const surEau = /^pnj/.test(what) && inSea(ev.x, ev.z) ? (l => { for (let i = 0; l.length < n && i < 400; i++) { const d = 6.8 * Math.sqrt(i), x = ev.x + Math.cos(i * 2.4) * d, z = ev.z + Math.sin(i * 2.4) * d; if (!i || Math.hypot(x, z) > edgeAt(x, z) + 8) l.push([x, z]); } return l; })([]) : null; // sur l'eau : une barque chacun, sans qu'elles se touchent
+  const at = i => { if (surEau) return surEau[i]; const a = i * 2.4, d = i ? 2.2 + (i % 5) * 0.6 : 0; return [ev.x + Math.cos(a) * d, ev.z + Math.sin(a) * d]; }, lift = () => { const o = worldGroup.children[worldGroup.children.length - 1]; if (o) o.position.y += hAt(o.position.x, o.position.z); };
   if (/^mer:/.test(what)) { if (!canSwim()) return say(__t('Il faut une vraie mer pour ça (pas de lave, pas d’espace)')); const kind = what.slice(4), [cx, cz] = [ev.x, ev.z];
     let x = cx, z = cz; const d0 = Math.hypot(x, z), e0 = edgeAt(x, z) + 9; if (d0 < e0) { const k = e0 / (d0 || 1); x = (d0 ? x : 1) * k; z *= k; } // toujours dans la mer
     for (let i = 0; i < n; i++) { const a2 = i * 2.4, dd = i ? 2 + i * 0.6 : 0; const made = seaSpawnAt(kind, x + Math.cos(a2) * dd, z + Math.sin(a2) * dd, r); SPAWN.seaMade.push(made.school ? made.school : made); }
@@ -16399,9 +16403,10 @@ const VERSIONS = [
   ['2.284.2', 'Le bouton de l’auto-clic ne passe plus sous l’image du bateau pendant un voyage (#45) ; La vue libre et la vue tournante marchent dans tous les lieux où on se promène (#46)'],
   ['2.284.3', 'La carte de la Grande Mer montre moins de noms, en plus petit, et la mini-carte change de taille en mer (#49)'],
   ['2.285.0', 'Les images des animaux s’affichent dans « Ton sac à dos », au lieu d’un texte bizarre (#50) ; Sur ordinateur, les boutons du menu restent tout en haut, bien alignés et sans toucher le bord de l’écran (#51) ; Le Grimoire du Néant envoie la même onde que le disque, en 10 fois plus grand (#53)'],
-  ['2.285.1', 'Plus de deuxième bateau garé quand on arrive sur une île avec le sien (#54)']
+  ['2.285.1', 'Plus de deuxième bateau garé quand on arrive sur une île avec le sien (#54)'],
+  ['2.286.0', 'Un bouton « Piloter » en haut de la fenêtre du bateau (#55)']
 ];
-const GAME_VERSION = '2.285.1'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
+const GAME_VERSION = '2.286.0'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
    NOUVELLE VERSION : petit panneau pour les joueurs connectés,
    mise à jour sans quitter l'écran de jeu (on revient au même endroit)
@@ -53464,7 +53469,7 @@ setInterval(() => {
   const COLS = [['', __t('Couleur normale')], ['16777215', __t('⚪ Blanc')], ['2235956', __t('⚫ Noir')], ['9079446', __t('🩶 Gris')], ['14693933', __t('🔴 Rouge')], ['16747069', __t('🟠 Orange')], ['16763187', __t('🟡 Jaune')], ['6274890', __t('🟢 Vert')], ['2063949', __t('🌲 Vert foncé')], ['6287615', __t('🩵 Bleu clair')], ['3837439', __t('🔵 Bleu')], ['11832575', __t('🟣 Violet')], ['16751296', __t('🩷 Rose')], ['9132587', __t('🟤 Marron')], ['16766026', __t('✨ Doré')]];
   const HAIR = COLS.slice(1), SKIN = [['16111003', __t('Claire')], ['14725248', __t('Mate')], ['10183744', __t('Brune')], ['6965804', __t('Foncée')], ['10279813', __t('🟢 Verte')], ['10275066', __t('🔵 Bleue')], ['12228863', __t('🟣 Violette')]];
   const num = v => (v === '' || v === undefined || v === null ? undefined : +v);
-  const wild = () => { if (isBasePlace(worldId) || String(worldId).startsWith('k2') || !W || W.interior) { K.bad(__t('Pas dans une maison ou un jeu : va sur une île')); return false; } return true; };
+  const MER = 'k2_mer', wild = pnj => { if (pnj && worldId === MER) return true; /* sur la Grande Mer, on ne pose que des personnages (dans une barque) */ if (isBasePlace(worldId) || String(worldId).startsWith('k2') || !W || W.interior) { K.bad(__t('Pas dans une maison ou un jeu : va sur une île')); return false; } return true; };
 
   /* =========================== les fonctions (30 et 31) =========================== */
   const games = () => { const bad = /^\/(touches|feux)$/; return Object.keys(ACT_INFO).filter(c => ACT_INFO[c][0] === 'jeux' && CMDS[c] && !bad.test(c)).map(c => [c, ACT_INFO[c][1]]).sort((a, b) => a[1].replace(/^\S+\s/, '').localeCompare(b[1].replace(/^\S+\s/, ''))); };
@@ -53654,7 +53659,7 @@ setInterval(() => {
   /* lire et dessiner ce qui est posé sur cette île */
   let sig = null, list = [], loading = false, encore = false;
   const load = async () => {
-    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') || W.interior) return; if (loading) { encore = true; return; } loading = true; encore = false;
+    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') && worldId !== MER || W.interior) return; if (loading) { encore = true; return; } loading = true; encore = false;
     const w = worldId, g = worldGroup; let r; try { r = await api('GET', `/monde/${encodeURIComponent(w)}/choses`); } catch (e) { r = null; } loading = false; if (encore) { load(); return; } /* quelque chose a été posé ou enlevé pendant la lecture */
     if (worldGroup !== g || w !== worldId) { sig = null; return; } if (!r || !r.ok) { sig = null; return; }
     if (ON.world !== g) { ON.world = g; ON.ids.clear(); } list = r.data.things; const keep = new Set(list.map(t => t.id));
@@ -53668,7 +53673,7 @@ setInterval(() => {
 
   /* =========================== les trois fenêtres =========================== */
   const put = async (kind, data, label) => {
-    const v = AX.v, [fx, fz] = spawnFront(4), at = v.id ? {x: v.px, z: v.pz} : {x: fx, z: fz}, rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
+    const v = AX.v, [fx, fz] = spawnFront(kind === 'pnj' && inSea(player.pos.x, player.pos.z) ? 7 : 4, kind === 'pnj'), at = v.id ? {x: v.px, z: v.pz} : {x: fx, z: fz}, rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
     const body = {world: worldId, kind, x: +(+at.x).toFixed(2), z: +(+at.z).toFixed(2), rot: +rot.toFixed(2), data}; const d = await post('/choses' + (v.id ? '/' + v.id : ''), body); if (!d) return false;
     if (!v.id) AX.did(label, async () => { const r = await post(`/choses/${d.id}/enlever`, {}); AX.poll(); return r; });
     AX.last = {kind, data}; K.ok(v.id ? __t('✅ Changé pour tout le monde') : __tt`${label} : tout le monde le voit`); await AX.poll(); sfx('item', 0.3); return true;
@@ -53690,7 +53695,7 @@ setInterval(() => {
   const WHEN = {pnj: [['parler', __t('Quand on lui parle')], ['approche', __t('Dès qu’on s’approche')]], monstre: [['toucher', __t('Quand il touche un joueur')], ['approche', __t('Dès qu’on s’approche')], ['mort', __t('Quand il est battu')]]};
   PANELS.ax_npcs = {title: () => (AX.v.id ? __t('✏️ Modifier le personnage') : __t('🧑 Créer un personnage')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Capitaine Moustache"') + AX.size())}${row(AX.color('skin', __t('Peau'), SKIN) + AX.color('shirt', __t('Haut'), HAIR, '3837439') + AX.color('pants', __t('Pantalon'), HAIR, '2235956') + AX.color('hair', __t('Cheveux'), [['', __t('Aucun')]].concat(HAIR), '9132587') + AX.color('hat', __t('Chapeau'), [['', __t('Aucun')]].concat(HAIR)))}</div>` + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', __t('Quand le fait-il ?'), WHEN.pnj))}${row(btn('ax_mkpnj', AX.v.id ? __t('✅ Enregistrer') : __t('✅ Le créer devant moi'), '', 'green') + (AX.v.id ? btn('ax_new', __t('➕ Nouveau'), ' data-k="ax_npcs"', 'alt') : ''))}</div>` + mineHtml('pnj', d => d.name)};
   ACTS.ax_mkpnj = async b => { const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad(__t('Donne-lui un nom')); return; } if (fns.some(f => f.k === 'parler') && !lines.length) { K.bad(__t('Écris au moins une phrase, ou enlève « Dire ses phrases »')); return; } const look = {}; ['skin', 'shirt', 'pants', 'hair', 'hat'].forEach(k => { if (v[k]) look[k] = +v[k]; }); b.disabled = true; if (await put('pnj', {name: v.name.trim(), size: +v.size, look, lines, fns, when: v.when}, '🧑 ' + v.name.trim())) closePanel(); else b.disabled = false; };
-  AX.cmd('/creerpnj', __t('🧑 Créer un personnage'), __t('Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions.'), () => { if (wild()) { AX.open('ax_npcs'); AX.poll(); } }, __t('Construire'));
+  AX.cmd('/creerpnj', __t('🧑 Créer un personnage'), __t('Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions. Sur l’eau, il arrive dans une barque.'), () => { if (wild(true)) { AX.open('ax_npcs'); AX.poll(); } }, __t('Construire'));
 
   const loots = () => [['', __t('Rien de plus')], ['potion:potion', __t('Potion de soin')], ['mpotion:mpotion', __t('Potion de mana')], ['res:bois', __t('Bois')], ['res:pierre', __t('Pierre')]].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, __tt`Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
   PANELS.ax_mons = {title: () => (AX.v.id ? __t('✏️ Modifier le monstre') : __t('👾 Créer un monstre')), html: () => __tt`<div class="item"><b>Son apparence</b>${row(AX.sel('base', __t('Quel modèle ?'), AX.kinds(false), 'slime') + AX.in('name', __t('Son nom'), 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', __t('Couleur'), COLS) + AX.color('color2', __t('Deuxième couleur'), COLS))}${AX.typesHtml()}</div>`
@@ -69897,6 +69902,65 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   fiche(__t('☀️ La carte du matin et les quêtes repliées'), __t('À ta première partie du jour, une seule carte réunit ton cadeau, tes choses à faire et les nouvelles. Le panneau des quêtes se replie d’un clic sur son titre (/plierquetes) et se range tout seul chez toi et dans les jeux.'));
   AIDE_EXTRA.push(__t('🧭 Touche une île sur la carte de la mer : ton bateau y va tout seul.'), __t('🤖 Trop facile ? Choisis des robots forts (/robots) : tu gagnes plus.'), __t('👀 « Essayer » et « Voir sur ma Base » montrent le résultat avant de payer.'));
   TUTO_EXTRA.push({t: __t('🧭 Voyager sans te perdre'), d: __t('Fais ton premier voyage guidé (/premiervoyage), puis touche une île sur la carte de la mer : le bateau suit le cap tout seul.')}, {t: __t('▶️ Jouer seul en un clic'), d: __t('Ouvre un jeu et touche « Jouer seul ». Choisis des robots faciles pour apprendre, puis forts pour gagner des étoiles (/robots).')}, {t: __t('👀 Essaie avant d’acheter'), d: __t('Maisons, boucliers, teintures et grandes constructions se regardent gratuitement avant de payer.')});
+})();
+
+</script>
+<script id="mod-z295-pnj-barque">
+/* ===== Un personnage qu'un admin fait apparaître sur l'eau (/spawn, /creerpnj) arrive debout dans une barque ===== */
+(() => {
+  'use strict';
+  const K = window.K2, TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const PONT = -0.55, COULEURS = [0xe2574c, 0x3a9fe0, 0xffc933, 0x35b87a, 0xb48cff]; /* la hauteur du plancher, et le liseré de la coque */
+
+  function coque(c) {
+    const g = new THREE.Group(), bois = 0x8b5a30, fonce = 0x6b4220, put = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+    put(B(2.2, 1, 4.2, bois), 0, -0.5, 0).receiveShadow = true;
+    for (let i = -2; i <= 2; i++) put(B(0.04, 0.02, 4.1, fonce), i * 0.42, 0.01, 0);
+    [-1, 1].forEach(s => {
+      put(B(0.16, 0.5, 4.2, bois), s * 1.1, 0.2, 0); put(B(0.24, 0.1, 4.3, c), s * 1.1, 0.48, 0);
+      const p = put(mesh(new THREE.ConeGeometry(1.13, 1.5, 4, 1).rotateY(Math.PI / 4), bois), 0, -0.26, s * 2.84); p.rotation.x = s * Math.PI / 2; p.scale.set(1.38, 1, 0.92);
+      put(B(2.3, 0.1, 0.16, c), 0, 0.48, s * 2.1); put(B(2, 0.12, 0.5, 0xb07a44), 0, 0.3, s * 1.6);
+      const r = put(new THREE.Group(), s * 1.2, 0.55, -0.5); const m = CYL(0.05, 0.05, 2.6, 0xd8b98a, 6); m.position.y = -0.5; r.add(m); const l = B(0.34, 0.8, 0.07, 0xd8b98a); l.position.y = -1.9; r.add(l); r.rotation.z = s * 0.95; g.userData[s < 0 ? 'rameG' : 'rameD'] = r;
+    });
+    put(CYL(0.05, 0.05, 1.5, fonce, 6), 0, 0.9, 2.3); put(SPH(0.17, 0xffd27a, {basic: true}), 0, 1.7, 2.3); put(glowSprite(0xffb84a, 1.8), 0, 1.7, 2.3);
+    /* la caméra ne la prend pas pour un mur, et le relief de l'île ne la déplace pas */
+    g.userData.noRelief = g.userData.garde230 = g.userData.barque295 = true; return g;
+  }
+
+  /* met une barque sous le personnage h. « bouge » dit s'il peut quitter sa place (fonction « Suivre le joueur ») : sa barque l'emmène, et reste au bord quand il va à terre */
+  function embarquer(g, it, taille, bouge) {
+    const x0 = g.position.x, z0 = g.position.z, n = strHash('barque:' + x0.toFixed(1) + ':' + z0.toFixed(1)) >>> 0, s = clamp(taille || 1, 0.7, 6), b = coque(COULEURS[n % COULEURS.length]), ph = n % 628 / 100, monde = worldGroup;
+    b.scale.setScalar(s); b.rotation.order = 'YXZ'; b.rotation.y = n % 1000 / 1000 * TAU; b.position.set(x0, PONT, z0); g.position.y = PONT; g.userData.fixe217 = true; /* il ne part pas se promener dans l'eau */ monde.add(b);
+    const cs = [-1.7, 0, 1.7].map(o => { const c = {x: 0, z: 0, r: 1.25 * s, top: PONT, o: o * s}; colliders.push(c); return c; }); const portee = it ? Math.max(it.r, 3.4 + 1.6 * s) : 0;
+    const place = () => cs.forEach(c => { c.x = b.position.x + sin(b.rotation.y) * c.o; c.z = b.position.z + cos(b.rotation.y) * c.o; }); place();
+    const anime = t => {
+      if (!b.parent || !g.parent || worldGroup !== monde) { retire(); return; }
+      const x = g.position.x, z = g.position.z, mer = !bouge || inSea(x, z), dx = x - b.position.x, dz = z - b.position.z, d = hyp(dx, dz), y = PONT + sin(t * 1.4 + ph) * 0.05; let rame = 0;
+      if (mer && d > 0.001) { const a = Math.atan2(dx, dz) - b.rotation.y; b.rotation.y += Math.atan2(sin(a), cos(a)) * 0.08; b.position.x = x; b.position.z = z; place(); rame = 1; }
+      if (it) it.r = document.body.classList.contains('bt286') ? portee + 6 : portee; /* on lui parle en nageant, ou de plus loin depuis son bateau */
+      b.position.y = y; b.rotation.x = sin(t * 1.1 + ph) * 0.02; b.rotation.z = sin(t * 0.9 + ph) * 0.03; if (mer) g.position.y = y;
+      if (!bouge) { const px = player.pos.x - x, pz = player.pos.z - z; if (hyp(px, pz) < 9) { const a = Math.atan2(px, pz) - g.rotation.y; g.rotation.y += Math.atan2(sin(a), cos(a)) * 0.08; } } /* il se tourne vers celui qui approche */
+      const w = rame ? sin(t * 5) * 0.5 : sin(t * 0.8 + ph) * 0.05; b.userData.rameG.rotation.x = b.userData.rameD.rotation.x = w;
+    };
+    const retire = () => { if (b.parent) b.parent.remove(b); [[animated, [anime]], [colliders, cs]].forEach(([l, q]) => q.forEach(o => { const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); })); };
+    animated.push(anime); return {b, cs, retire};
+  }
+
+  /* /spawn : les barques sont créées en même temps que les personnages, donc /despawn les enlève aussi */
+  const spawn0 = applySpawn0; applySpawn0 = function (ev) {
+    const n = worldGroup.children.length, ni = interactables.length, ok = spawn0.apply(this, arguments);
+    if (ok && /^pnj/.test(ev.what)) worldGroup.children.slice(n).filter(g => g.userData.npcName && inSea(g.position.x, g.position.z)).forEach(g => {
+      const p = g.position; g.rotation.set(0, Math.atan2(player.pos.x - p.x, player.pos.z - p.z), 0);
+      embarquer(g, interactables.slice(ni).find(i => i.pos && hyp(i.pos.x - p.x, i.pos.z - p.z) < 0.01), 1, false);
+    });
+    return ok;
+  };
+  /* /creerpnj : il reste là jusqu'à ce qu'un admin l'enlève */
+  const pnj0 = AX.make.pnj; AX.make.pnj = t => {
+    const n = worldGroup.children.length, ni = interactables.length, o = pnj0(t), g = worldGroup.children.slice(n).find(q => q.userData.npcName); if (!g || !inSea(t.x, t.z)) return o;
+    const q = embarquer(g, interactables[ni], t.data.size, true); return {remove() { q.retire(); o.remove(); }};
+  };
+  K.tests.barque295 = () => ({barques: () => worldGroup.children.filter(o => o.userData.barque295), PONT});
 })();
 
 </script>

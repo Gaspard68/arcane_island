@@ -6,7 +6,7 @@
   const COLS = [['', 'Couleur normale'], ['16777215', '⚪ Blanc'], ['2235956', '⚫ Noir'], ['9079446', '🩶 Gris'], ['14693933', '🔴 Rouge'], ['16747069', '🟠 Orange'], ['16763187', '🟡 Jaune'], ['6274890', '🟢 Vert'], ['2063949', '🌲 Vert foncé'], ['6287615', '🩵 Bleu clair'], ['3837439', '🔵 Bleu'], ['11832575', '🟣 Violet'], ['16751296', '🩷 Rose'], ['9132587', '🟤 Marron'], ['16766026', '✨ Doré']];
   const HAIR = COLS.slice(1), SKIN = [['16111003', 'Claire'], ['14725248', 'Mate'], ['10183744', 'Brune'], ['6965804', 'Foncée'], ['10279813', '🟢 Verte'], ['10275066', '🔵 Bleue'], ['12228863', '🟣 Violette']];
   const num = v => (v === '' || v === undefined || v === null ? undefined : +v);
-  const wild = () => { if (isBasePlace(worldId) || String(worldId).startsWith('k2') || !W || W.interior) { K.bad('Pas dans une maison ou un jeu : va sur une île'); return false; } return true; };
+  const MER = 'k2_mer', wild = pnj => { if (pnj && worldId === MER) return true; /* sur la Grande Mer, on ne pose que des personnages (dans une barque) */ if (isBasePlace(worldId) || String(worldId).startsWith('k2') || !W || W.interior) { K.bad('Pas dans une maison ou un jeu : va sur une île'); return false; } return true; };
 
   /* =========================== les fonctions (30 et 31) =========================== */
   const games = () => { const bad = /^\/(touches|feux)$/; return Object.keys(ACT_INFO).filter(c => ACT_INFO[c][0] === 'jeux' && CMDS[c] && !bad.test(c)).map(c => [c, ACT_INFO[c][1]]).sort((a, b) => a[1].replace(/^\S+\s/, '').localeCompare(b[1].replace(/^\S+\s/, ''))); };
@@ -196,7 +196,7 @@
   /* lire et dessiner ce qui est posé sur cette île */
   let sig = null, list = [], loading = false, encore = false;
   const load = async () => {
-    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') || W.interior) return; if (loading) { encore = true; return; } loading = true; encore = false;
+    if (!W || voyage || isBasePlace(worldId) || String(worldId).startsWith('k2') && worldId !== MER || W.interior) return; if (loading) { encore = true; return; } loading = true; encore = false;
     const w = worldId, g = worldGroup; let r; try { r = await api('GET', `/monde/${encodeURIComponent(w)}/choses`); } catch (e) { r = null; } loading = false; if (encore) { load(); return; } /* quelque chose a été posé ou enlevé pendant la lecture */
     if (worldGroup !== g || w !== worldId) { sig = null; return; } if (!r || !r.ok) { sig = null; return; }
     if (ON.world !== g) { ON.world = g; ON.ids.clear(); } list = r.data.things; const keep = new Set(list.map(t => t.id));
@@ -210,7 +210,7 @@
 
   /* =========================== les trois fenêtres =========================== */
   const put = async (kind, data, label) => {
-    const v = AX.v, [fx, fz] = spawnFront(4), at = v.id ? {x: v.px, z: v.pz} : {x: fx, z: fz}, rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
+    const v = AX.v, [fx, fz] = spawnFront(kind === 'pnj' && inSea(player.pos.x, player.pos.z) ? 7 : 4, kind === 'pnj'), at = v.id ? {x: v.px, z: v.pz} : {x: fx, z: fz}, rot = v.id && !v.turn ? v.pr : Math.atan2(player.pos.x - at.x, player.pos.z - at.z);
     const body = {world: worldId, kind, x: +(+at.x).toFixed(2), z: +(+at.z).toFixed(2), rot: +rot.toFixed(2), data}; const d = await post('/choses' + (v.id ? '/' + v.id : ''), body); if (!d) return false;
     if (!v.id) AX.did(label, async () => { const r = await post(`/choses/${d.id}/enlever`, {}); AX.poll(); return r; });
     AX.last = {kind, data}; K.ok(v.id ? '✅ Changé pour tout le monde' : `${label} : tout le monde le voit`); await AX.poll(); sfx('item', 0.3); return true;
@@ -232,7 +232,7 @@
   const WHEN = {pnj: [['parler', 'Quand on lui parle'], ['approche', 'Dès qu’on s’approche']], monstre: [['toucher', 'Quand il touche un joueur'], ['approche', 'Dès qu’on s’approche'], ['mort', 'Quand il est battu']]};
   PANELS.ax_npcs = {title: () => (AX.v.id ? '✏️ Modifier le personnage' : '🧑 Créer un personnage'), html: () => `<div class="item"><b>Son apparence</b>${row(AX.in('name', 'Son nom', 'maxlength="30" placeholder="Capitaine Moustache"') + AX.size())}${row(AX.color('skin', 'Peau', SKIN) + AX.color('shirt', 'Haut', HAIR, '3837439') + AX.color('pants', 'Pantalon', HAIR, '2235956') + AX.color('hair', 'Cheveux', [['', 'Aucun']].concat(HAIR), '9132587') + AX.color('hat', 'Chapeau', [['', 'Aucun']].concat(HAIR)))}</div>` + linesHtml() + fnsHtml() + `<div class="item">${row(AX.sel('when', 'Quand le fait-il ?', WHEN.pnj))}${row(btn('ax_mkpnj', AX.v.id ? '✅ Enregistrer' : '✅ Le créer devant moi', '', 'green') + (AX.v.id ? btn('ax_new', '➕ Nouveau', ' data-k="ax_npcs"', 'alt') : ''))}</div>` + mineHtml('pnj', d => d.name)};
   ACTS.ax_mkpnj = async b => { const v = AX.v, lines = linesOf(), fns = fnsOf(); if (!String(v.name || '').trim()) { K.bad('Donne-lui un nom'); return; } if (fns.some(f => f.k === 'parler') && !lines.length) { K.bad('Écris au moins une phrase, ou enlève « Dire ses phrases »'); return; } const look = {}; ['skin', 'shirt', 'pants', 'hair', 'hat'].forEach(k => { if (v[k]) look[k] = +v[k]; }); b.disabled = true; if (await put('pnj', {name: v.name.trim(), size: +v.size, look, lines, fns, when: v.when}, '🧑 ' + v.name.trim())) closePanel(); else b.disabled = false; };
-  AX.cmd('/creerpnj', '🧑 Créer un personnage', 'Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions.', () => { if (wild()) { AX.open('ax_npcs'); AX.poll(); } }, 'Construire');
+  AX.cmd('/creerpnj', '🧑 Créer un personnage', 'Choisis son nom, ses vêtements, ses phrases et ce qu’il fait : ouvrir un mini-jeu, geler, soigner, donner un cadeau, faire voyager… Il peut avoir jusqu’à 6 fonctions. Sur l’eau, il arrive dans une barque.', () => { if (wild(true)) { AX.open('ax_npcs'); AX.poll(); } }, 'Construire');
 
   const loots = () => [['', 'Rien de plus'], ['potion:potion', 'Potion de soin'], ['mpotion:mpotion', 'Potion de mana'], ['res:bois', 'Bois'], ['res:pierre', 'Pierre']].concat(Object.keys(ORES).map(k => ['ore:' + k, ORES[k].name]), Object.keys(PET_UNI).map(k => ['egg:' + k, `Œuf (${UNIVERSES[k] ? UNIVERSES[k].name : k})`]), Object.keys(WEAPONS).filter(k => /^[a-z0-9_]{1,40}$/.test(k) && !WEAPONS[k].forged).map(k => ['weapon:' + k, '⚔️ ' + WEAPONS[k].name]));
   PANELS.ax_mons = {title: () => (AX.v.id ? '✏️ Modifier le monstre' : '👾 Créer un monstre'), html: () => `<div class="item"><b>Son apparence</b>${row(AX.sel('base', 'Quel modèle ?', AX.kinds(false), 'slime') + AX.in('name', 'Son nom', 'maxlength="30" placeholder="Slime royal"') + AX.size())}${row(AX.color('color', 'Couleur', COLS) + AX.color('color2', 'Deuxième couleur', COLS))}${AX.typesHtml()}</div>`
