@@ -11,6 +11,11 @@
   const homes = new Map(); let groups = [], pinBox = null;
   const wide = () => !document.body.matches('.touch,.calm90,.simple134,.duo137');
   const shut = () => groups.forEach(g => { g.el.classList.remove('open'); g.head.setAttribute('aria-expanded', 'false'); });
+  /* la liste ouverte reste entière à l'écran, même si le menu a été déplacé tout à gauche ou plus bas */
+  const garder = list => {
+    list.style.translate = list.style.maxHeight = ''; if (!wide()) return; const r = list.getBoundingClientRect(), sc = r.width / list.offsetWidth || 1;
+    if (r.left < 8) list.style.translate = Math.ceil((8 - r.left) / sc) + 'px 0'; if (r.bottom > innerHeight - 8) list.style.maxHeight = Math.max(120, Math.floor((innerHeight - 12 - r.top) / sc)) + 'px';
+  };
   const setup = () => {
     if (!MB) return; document.body.classList.add('m177');
     if (!pinBox) {
@@ -21,7 +26,7 @@
       MB.querySelectorAll('.mgrp').forEach(el => {
         const t = el.querySelector('b'), head = document.createElement('button'), list = document.createElement('div'); head.className = 'btn violet mcat177'; head.type = 'button'; head.textContent = t.textContent + ' ▾'; head.setAttribute('aria-expanded', 'false'); list.className = 'mlist177';
         Array.from(el.querySelectorAll('.btn')).forEach(b => list.appendChild(b)); el.append(head, list); const g = {el, head, list, name: t.textContent}; groups.push(g);
-        head.addEventListener('click', ev => { ev.stopPropagation(); const on = !el.classList.contains('open'); shut(); el.classList.toggle('open', on); head.setAttribute('aria-expanded', String(on)); if (on) { const b = Array.from(list.children).find(x => x.offsetParent); if (b && ev.detail === 0) b.focus(); } });
+        head.addEventListener('click', ev => { ev.stopPropagation(); const on = !el.classList.contains('open'); shut(); el.classList.toggle('open', on); head.setAttribute('aria-expanded', String(on)); if (on) { garder(list); const b = Array.from(list.children).find(x => x.offsetParent); if (b && ev.detail === 0) b.focus(); } });
       });
       document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.mgrp')) shut(); }, true);
       MB.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.classList.contains('mcat177')) shut(); });
@@ -34,11 +39,14 @@
     if (!pinBox) return; const want = wide() ? pins() : [];
     Array.from(pinBox.children).forEach(b => { if (!want.includes(keyOf(b))) { const h = homes.get(b); if (h) h.list.insertBefore(b, h.next && h.next.parentNode === h.list ? h.next : null); } });
     want.forEach(k => { const b = Array.from(MB.querySelectorAll('.mlist177 .btn')).find(x => keyOf(x) === k); if (b) { homes.set(b, {list: b.parentNode, next: b.nextSibling}); pinBox.appendChild(b); } });
+    pinBox.classList.toggle('trois', pinBox.children.length > 4); MB.classList.toggle('adm177on', IS_ADMIN);
     $id('adm177').style.display = IS_ADMIN ? '' : 'none';
   };
   css.textContent = `#pins177{display:none}.mcat177{display:none!important}.mlist177{display:contents}
-${PC} #menuBtns{max-width:430px;align-items:flex-start}${PC} #pins177{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;width:100%}
-${PC} #menuBtns .mgrp{display:block;position:relative}${PC} .mcat177{display:block!important}
+/* des lignes de même largeur, bien alignées : 5 ou 6 boutons choisis sur deux lignes de trois, puis tous les menus sur une seule ligne */
+${PC} #menuBtns{width:min(430px,calc((100vw - 24px) / var(--bz96,1)));max-width:none;box-sizing:border-box;align-items:flex-start}${PC} #menuBtns.adm177on{width:min(470px,calc((100vw - 24px) / var(--bz96,1)))}
+${PC} #pins177{display:flex;gap:6px;flex-wrap:wrap;width:100%}${PC} #pins177.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}${PC} #pins177 .btn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+${PC} #menuBtns .mgrp{display:block;position:relative;flex:1 1 auto}${PC} .mcat177{display:block!important;width:100%;white-space:nowrap}
 ${PC} .mlist177{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:46;flex-direction:column;gap:6px;width:max-content;max-width:280px;max-height:calc(100vh - 150px);overflow:auto;padding:10px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink)}
 ${PC} .mgrp.open .mlist177{display:flex}${PC} .mlist177 .btn{width:100%;text-align:left;font-size:14px;min-height:38px}${PC} #menuBtns .mlist177 [data-open="activites"]{display:block}
 ${PC} #topr:has(.mgrp.open){z-index:45}`;
