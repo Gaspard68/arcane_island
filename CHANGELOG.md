@@ -1,5 +1,20 @@
 # Historique des versions d'Arcane Island
 
+## [2.285.0](https://github.com/Gaspard68/arcane_island/compare/v2.284.3...v2.285.0) (2026-12-28)
+
+### Nouveautés
+
+* le Grimoire du Néant envoie la même onde que le disque, en 10 fois plus grand ([#53](https://github.com/Gaspard68/arcane_island/issues/53)) ([169cad4](https://github.com/Gaspard68/arcane_island/commit/169cad410307ee3d79eefe59bb21cb87c8e5a3e5))
+
+### Corrections
+
+* les images des animaux s’affichent dans « Ton sac à dos », au lieu d’un texte bizarre ([#50](https://github.com/Gaspard68/arcane_island/issues/50)) ([e739fec](https://github.com/Gaspard68/arcane_island/commit/e739fec07fab15c6ce28cc7739b1fc377396fdc9))
+* sur ordinateur, les boutons du menu restent tout en haut, bien alignés et sans toucher le bord de l’écran ([#51](https://github.com/Gaspard68/arcane_island/issues/51)) ([97ef774](https://github.com/Gaspard68/arcane_island/commit/97ef7747533f2c0a47f2b81b790bc84da56606ba))
+
+### Technique
+
+* league/commonmark 2.12.0 (faille signalée aujourd'hui, la mise en ligne était bloquée) ([#52](https://github.com/Gaspard68/arcane_island/issues/52)) ([6115bcb](https://github.com/Gaspard68/arcane_island/commit/6115bcbcd74c0705a329afac48e36c0ebb7af956))
+
 ## [2.284.3](https://github.com/Gaspard68/arcane_island/compare/v2.284.2...v2.284.3) (2026-12-28)
 
 ### Corrections
