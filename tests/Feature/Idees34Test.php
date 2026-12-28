@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AdminIslandController;
 use App\Http\Controllers\BingoController;
 use App\Support\GameEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -299,7 +300,7 @@ class Idees34Test extends TestCase
         foreach (['', '/publier', '/effacer'] as $u) {
             $this->as('Chef')->postJson("/api/admin/iles/$id$u", $isle + ['public' => true])->assertNotFound();
         }
-        DB::table('admin_islands')->insert(array_fill(0, 30, ['name' => 'x', 'universe' => 'x', 'data' => '{}', 'by_pseudo' => 'Chef']));
+        DB::table('admin_islands')->insert(array_fill(0, AdminIslandController::MAX, ['name' => 'x', 'universe' => 'x', 'data' => '{}', 'by_pseudo' => 'Chef']));
         $this->as('Chef')->postJson('/api/admin/iles', $isle)->assertStatus(422);
     }
 

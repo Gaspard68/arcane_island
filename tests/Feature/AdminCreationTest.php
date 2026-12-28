@@ -50,9 +50,11 @@ class AdminCreationTest extends TestCase
     public static function creations(): array
     {
         return [
-            'univers' => ['univers', ['icon' => '🍯', 'color' => 5, 'text' => 'Tout en miel']],
+            'univers' => ['univers', ['icon' => '🍯', 'color' => 5, 'text' => 'Tout en miel', 'style' => 'olympe']],
             'arme' => ['arme', self::ARME],
+            'vraie arme du jeu' => ['arme', ['like' => 'trident_marees'] + self::ARME],
             'monstre' => ['monstre', self::MONSTRE],
+            'vrai monstre du jeu' => ['monstre', ['shape' => 'twister', 'like' => 'kitsune'] + self::MONSTRE],
             'pnj' => ['pnj', ['size' => 1, 'look' => ['skin' => 1], 'lines' => ['Salut'], 'when' => 'parler', 'fns' => [['k' => 'vendre', 'v' => 'weapon.crea_a1:500'], ['k' => 'quete', 'v' => 'crea_m2:10:weapon.crea_a1:1']]]],
             'minerai' => ['minerai', ['color' => 7, 'price' => 30]],
         ];
@@ -79,6 +81,8 @@ class AdminCreationTest extends TestCase
             'réglage inconnu' => ['arme', ['triche' => 1] + self::ARME],
             'forme inconnue' => ['monstre', ['shape' => 'x'] + self::MONSTRE],
             'deux fois la même partie' => ['monstre', ['parts' => ['aura', 'aura']] + self::MONSTRE],
+            'modèle au nom dangereux' => ['monstre', ['like' => '<b>'] + self::MONSTRE],
+            'style au nom dangereux' => ['univers', ['icon' => '🍯', 'color' => 1, 'style' => '../x']],
             'icône dangereuse' => ['univers', ['icon' => '<b>', 'color' => 1]],
             'minerai gratuit' => ['minerai', ['color' => 1, 'price' => 0]],
         ];
@@ -111,14 +115,14 @@ class AdminCreationTest extends TestCase
         $u = $this->cree('univers', ['icon' => '🍯', 'color' => 5], 'Miel');
         $this->cree('arme', self::ARME + ['univ' => $u], 'Dard');
         $this->cree('arme', self::ARME, 'Ailleurs');
-        $isle = ['name' => 'Ruche', 'universe' => 'Miel', 'data' => ['kind' => 'normal', 'ground' => 1, 'sand' => 2, 'sea' => 3, 'sky' => 4, 'size' => 40, 'lmin' => 5, 'lmax' => 9, 'univ' => $u, 'mer' => ['x' => 1500, 'z' => -300]]];
+        $isle = ['name' => 'Ruche', 'universe' => 'Miel', 'data' => ['kind' => 'normal', 'ground' => 1, 'sand' => 2, 'sea' => 3, 'sky' => 4, 'size' => 40, 'lmin' => 5, 'lmax' => 9, 'univ' => $u, 'like' => 'canyon', 'vie' => true, 'mer' => ['x' => 1500, 'z' => -300]]];
         $this->as('Chef')->postJson('/api/admin/iles', array_replace_recursive($isle, ['data' => ['mer' => ['x' => 9000]]]))->assertStatus(422);
         $this->as('Chef')->postJson('/api/admin/iles', $isle)->assertOk();
         $this->as('Alice')->postJson("/api/admin/atelier/$u/publier", ['public' => true])->assertForbidden();
 
         $this->as('Chef')->postJson("/api/admin/atelier/$u/publier", ['public' => true])->assertOk();
         $this->assertSame(['Miel', 'Dard'], $this->noms('Alice'));
-        $this->as('Alice')->getJson('/api/iles')->assertJsonPath('list.0.name', 'Ruche')->assertJsonPath('list.0.data.mer', ['x' => 1500, 'z' => -300]);
+        $this->as('Alice')->getJson('/api/iles')->assertJsonPath('list.0.name', 'Ruche')->assertJsonPath('list.0.data.mer', ['x' => 1500, 'z' => -300])->assertJsonPath('list.0.data.like', 'canyon')->assertJsonPath('list.0.data.vie', true);
 
         $this->as('Chef')->postJson("/api/admin/atelier/$u/publier", ['public' => false])->assertOk();
         $this->assertSame(['Dard'], $this->noms('Alice')); // des joueurs en ont peut-être une dans leur sac
@@ -135,6 +139,14 @@ class AdminCreationTest extends TestCase
         foreach (['', '/publier', '/effacer'] as $u) {
             $this->as('Chef')->postJson("/api/admin/atelier/$id$u", ['kind' => 'arme', 'name' => 'x', 'data' => self::ARME, 'public' => true])->assertNotFound();
         }
+    }
+
+    public function test_effacer_un_monstre_deja_montre_le_laisse_a_ceux_qui_l_ont_en_monture(): void
+    {
+        $id = $this->cree('monstre', self::MONSTRE, 'Rouquin');
+        $this->as('Chef')->postJson("/api/admin/atelier/$id/publier", ['public' => true])->assertOk();
+        $this->as('Chef')->postJson("/api/admin/atelier/$id/effacer")->assertOk()->assertJsonPath('list.0.gone', true);
+        $this->assertSame(['Rouquin'], $this->noms('Alice'));
     }
 
     public function test_effacer_enleve_aussi_ce_qui_est_pose_sur_les_iles(): void

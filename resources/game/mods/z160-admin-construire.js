@@ -104,9 +104,9 @@
   const speakTo = (obj, y, name) => text => { AX.sayBubble(obj, y, text, 6); log(`${name} : ${text}`, '#fff3b0'); };
   const makeDecor = t => {
     const d = t.data, k = DEC[d.type]; if (!k) return null; const g = new THREE.Group(), s = d.size || 1, a0 = animated.length, r = k[1](g, d.color === undefined ? '' : d.color, d); if (window.nxArbres && (d.type === 'arbre' || d.type === 'sapin')) window.nxArbres.habille(g); g.position.set(t.x, groundAt(t.x, t.z), t.z); g.rotation.y = t.rot || 0; g.scale.setScalar(s); worldGroup.add(g);
-    const an = animated.slice(a0), col = r ? {x: t.x, z: t.z, r: (r.r || r) * s} : null; if (r && r.top) col.top = groundAt(t.x, t.z) + r.top * s; if (col) colliders.push(col); let it = null;
+    const an = animated.slice(a0), tr = t.rot || 0, cols = (r && r.l ? r.l : r ? [[0, 0, r.r || r]] : []).map(([x, z, q]) => ({x: t.x + (x * Math.cos(tr) + z * Math.sin(tr)) * s, z: t.z + (z * Math.cos(tr) - x * Math.sin(tr)) * s, r: q * s})); if (r && r.top) cols[0].top = groundAt(t.x, t.z) + r.top * s; colliders.push(...cols); let it = null;
     if (d.type === 'banc') { it = {pos: new THREE.Vector3(t.x, 0, t.z), r: 2.4 * Math.max(1, s), label: 'S’asseoir', action: () => sitAt(t.x, t.z, t.rot || 0, 0.3 * s)}; interactables.push(it); }
-    return {remove() { worldGroup.remove(g); an.forEach(f => off(animated, f)); if (col) off(colliders, col); if (it) off(interactables, it); }};
+    return {remove() { worldGroup.remove(g); an.forEach(f => off(animated, f)); cols.forEach(c => off(colliders, c)); if (it) off(interactables, it); }};
   };
   const makePnj = t => {
     const d = t.data, L = d.look || {}, h = makeHumanoid({skin: L.skin || 0xf5d59b, shirt: L.shirt || 0x3a8dff, pants: L.pants || 0x2e3561, hair: L.hair, hat: L.hat}), g = h.g, s = d.size || 1, name = d.name || 'Personnage';
