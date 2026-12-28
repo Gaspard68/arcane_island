@@ -29,6 +29,11 @@
   const layKey = () => (document.body.classList.contains('duo137') ? 'DUO' : document.body.classList.contains('touch') ? (innerWidth >= innerHeight ? 'TH' : 'TV') : 'PC');
   const LAY = () => { if (!S) return {}; if (!S.lay95 || typeof S.lay95 !== 'object' || Array.isArray(S.lay95)) S.lay95 = {}; return S.lay95; };
   let EDIT = null; /* {draft, key, before} pendant la fenêtre d’essai */
+  /* ordinateur : rien ne touche le bord de l'écran. Le menu et les quêtes changent de hauteur (quêtes repliées…) : on retient leur haut (t), pas leur milieu, sinon ils descendent tout seuls */
+  const bord = () => (layKey() === 'PC' ? 10 : 0), PAR_LE_HAUT = ['topr', 'quests'];
+  const avecHaut = (id, pos, h) => { if (PAR_LE_HAUT.includes(id)) pos.t = +(pos.y - h / 2 / innerHeight).toFixed(4); return pos; };
+  /* une ancienne place du menu, dans la moitié droite et retenue par son milieu, n'est plus juste : le menu reprend son coin, tout en haut */
+  const rangeMenu = L => { const p = L.topr; if (layKey() !== 'PC' || !p || p.t != null || p.x < 0.5) return L; const N = {...L}; delete N.topr; return N; };
   const curLayout = () => { const k = layKey(); if (EDIT) return EDIT.draft[k] || {}; const L = LAY()[k]; return L && typeof L === 'object' && !Array.isArray(L) ? L : {}; };
 
   function placeOne(id, pos) {
@@ -38,7 +43,7 @@
     const r = el.getBoundingClientRect(); if (!r.width) return;
     const sc = el.offsetWidth ? r.width / el.offsetWidth : 1;
     const hw = r.width / 2, hh = r.height / 2;
-    const tx = Math.max(hw, Math.min(innerWidth - hw, pos.x * innerWidth)), ty = Math.max(hh, Math.min(innerHeight - hh, pos.y * innerHeight));
+    const m = bord(), tx = Math.max(hw + m, Math.min(innerWidth - hw - m, pos.x * innerWidth)), ty = Math.max(hh + m, Math.min(innerHeight - hh - m, pos.t != null ? pos.t * innerHeight + hh : pos.y * innerHeight));
     const dx = (tx - (r.left + hw)) / (sc || 1), dy = (ty - (r.top + hh)) / (sc || 1);
     el.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
   }
@@ -58,10 +63,12 @@
       const f = freePos(id); if (f) { placeOne(id, f); autoMoved.add(id); }
     });
   }
+  /* ordinateur : seules les pièces toujours à l'écran poussent le menu ; un message ou une étiquette qui passe (nom de l'arme, brouillard…) ne le fait jamais bouger */
+  const TOUJOURS = ['stats', 'hotbar', 'mountBtns', 'confortWheel', 'chat', 'b105chip'];
   function otherRects(id) {
     const me = $id(id), out = [];
     for (const [oid] of PIECES.filter(pieceOk).concat(EXTRA_OBST.map(x => [x]))) {
-      if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
+      if (oid === id || oid === 'joyzone') continue; if (id === 'topr' && bord() && !TOUJOURS.includes(oid)) continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
     }
@@ -71,23 +78,23 @@
   /* la place libre la plus proche (en fraction d'écran), ou null si la place actuelle est déjà libre */
   function freePos(id) {
     const el = $id(id); if (!vis(el)) return null;
-    const r = el.getBoundingClientRect(), others = otherRects(id);
+    const r = el.getBoundingClientRect(), others = otherRects(id), m = bord();
     if (!hits(r, others)) return null;
     const w = r.width, h = r.height, cx = r.left + w / 2, cy = r.top + h / 2;
     for (let d = 8; d < Math.max(innerWidth, innerHeight); d += 8) {
       const steps = Math.max(8, Math.round(d / 6));
       for (let i = 0; i < steps; i++) {
         const a = i / steps * Math.PI * 2, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
-        if (x - w / 2 < 0 || y - h / 2 < 0 || x + w / 2 > innerWidth || y + h / 2 > innerHeight) continue;
+        if (x - w / 2 < m || y - h / 2 < m || x + w / 2 > innerWidth - m || y + h / 2 > innerHeight - m) continue;
         const c = {left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2};
-        if (!hits(c, others)) return {x: +(x / innerWidth).toFixed(4), y: +(y / innerHeight).toFixed(4)};
+        if (!hits(c, others)) return avecHaut(id, {x: +(x / innerWidth).toFixed(4), y: +(y / innerHeight).toFixed(4)}, h);
       }
     }
     return null;
   }
   let applied = new Set();
   function applyLay() {
-    const L = curLayout();
+    const L = rangeMenu(curLayout());
     applied.forEach(id => { if (!L[id]) { const el = $id(id); if (el) el.style.translate = ''; } });
     applied = new Set(Object.keys(L));
     applied.forEach(id => placeOne(id, L[id]));
@@ -163,7 +170,7 @@
     const r0 = h.getBoundingClientRect(), ox = e.clientX - (r0.left + r0.width / 2), oy = e.clientY - (r0.top + r0.height / 2);
     const move = ev => {
       const k = layKey(); EDIT.draft[k] = EDIT.draft[k] || {};
-      const pos = {x: +((ev.clientX - ox) / innerWidth).toFixed(4), y: +((ev.clientY - oy) / innerHeight).toFixed(4)};
+      const pos = avecHaut(id, {x: +((ev.clientX - ox) / innerWidth).toFixed(4), y: +((ev.clientY - oy) / innerHeight).toFixed(4)}, r0.height);
       EDIT.draft[k][id] = pos; EDIT.changed = true;
       if (h.dataset.ghost) { h.style.left = (pos.x * innerWidth - h.offsetWidth / 2) + 'px'; h.style.top = (pos.y * innerHeight - h.offsetHeight / 2) + 'px'; return; }
       placeOne(id, pos);
