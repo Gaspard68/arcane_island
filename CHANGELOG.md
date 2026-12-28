@@ -1,5 +1,15 @@
 # Historique des versions d'Arcane Island
 
+## [2.290.0](https://github.com/Gaspard68/arcane_island/compare/v2.289.0...v2.290.0) (2026-12-28)
+
+### Nouveautés
+
+* un clavier à l’écran pour écrire à la manette, avec le bouton central ([#59](https://github.com/Gaspard68/arcane_island/issues/59)) ([dfde35e](https://github.com/Gaspard68/arcane_island/commit/dfde35e2269242c27fc28a7fd94f9f40dfffd479))
+
+### Corrections
+
+* mise à jour de sécurité de la vérification des adresses email ([#60](https://github.com/Gaspard68/arcane_island/issues/60)) ([9fcbd76](https://github.com/Gaspard68/arcane_island/commit/9fcbd766782ad1b46518f3575790ba479d3fea01))
+
 ## [2.289.0](https://github.com/Gaspard68/arcane_island/compare/v2.288.0...v2.289.0) (2026-12-28)
 
 ### Nouveautés
