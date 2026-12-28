@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.289.0](https://github.com/Gaspard68/arcane_island/compare/v2.288.0...v2.289.0) (2026-12-28)
+
+### Nouveautés
+
+* la Grande Mer se joue à la manette et avec 4 nouvelles touches, et le tuto complet, l’aide et l’anglais sont à jour ([#58](https://github.com/Gaspard68/arcane_island/issues/58)) ([30a292b](https://github.com/Gaspard68/arcane_island/commit/30a292b576a0bb08432f17d342dc3242cfb8f9ed))
+
 ## [2.288.0](https://github.com/Gaspard68/arcane_island/compare/v2.287.0...v2.288.0) (2026-12-28)
 
 ### Nouveautés
