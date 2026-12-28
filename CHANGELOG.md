@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.287.0](https://github.com/Gaspard68/arcane_island/compare/v2.286.0...v2.287.0) (2026-12-28)
+
+### Nouveautés
+
+* les personnages qu’un admin fait apparaître sur l’eau arrivent dans une barque ([#57](https://github.com/Gaspard68/arcane_island/issues/57)) ([286b26d](https://github.com/Gaspard68/arcane_island/commit/286b26dc58e911fb0ae5a3b16f86130f5f7e36fd))
+
 ## [2.286.0](https://github.com/Gaspard68/arcane_island/compare/v2.285.1...v2.286.0) (2026-12-28)
 
 ### Nouveautés
