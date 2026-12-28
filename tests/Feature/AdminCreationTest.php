@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AdminCreationController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -62,7 +63,8 @@ class AdminCreationTest extends TestCase
     {
         $body = ['kind' => $kind, 'name' => ' Miel ', 'data' => $data];
         $this->as('Alice')->postJson('/api/admin/atelier', $body)->assertForbidden();
-        $this->as('Chef')->postJson('/api/admin/atelier', $body)->assertOk()->assertJsonPath('list.0.kind', $kind)->assertJsonPath('list.0.name', 'Miel')->assertJsonPath('list.0.public', false)->assertJsonPath('list.0.data', $data)->assertJsonPath('list.0.by', 'Chef');
+        $r = $this->as('Chef')->postJson('/api/admin/atelier', $body)->assertOk()->assertJsonPath('list.0.kind', $kind)->assertJsonPath('list.0.name', 'Miel')->assertJsonPath('list.0.public', false)->assertJsonPath('list.0.by', 'Chef');
+        $this->assertSame(Arr::sortRecursive($data), Arr::sortRecursive($r->json('list.0.data'))); // MySQL range les clés du JSON dans un autre ordre
         $this->assertSame([], $this->noms('Alice'));
         $this->assertSame(['Miel'], $this->noms('Chef'));
     }
