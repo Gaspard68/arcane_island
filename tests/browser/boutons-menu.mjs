@@ -76,11 +76,12 @@ await Promise.all([[1024, 640], [1280, 720], [1536, 730], [1920, 1080]].map(asyn
   const hauts = await page.evaluate(() => {
     document.body.classList.remove('bz96'); const haut = () => Math.round(document.getElementById('topr').getBoundingClientRect().top), q = document.getElementById('quests');
     S.lay95 = {PC: {topr: {x: 0.95, y: 0.5}}}; lay95apply(); const coin = haut();
-    S.lay95 = {PC: {topr: {x: 0.6, y: 0.5, t: 0.2}}}; lay95apply(); const avant = haut(); q.style.display = 'none'; lay95apply(); const apres = haut(); q.style.display = '';
-    return {coin, avant, apres};
+    document.getElementById('hotbar').style.visibility = 'hidden'; q.style.height = '150px'; /* des quêtes dépliées, toujours de la même hauteur */
+    S.lay95 = {PC: {topr: {x: 0.6, y: 0.5, t: 0.15}}}; lay95apply(); const avant = haut(); q.style.display = 'none'; lay95apply(); const apres = haut();
+    return {coin, avant, apres, voulu: Math.round(innerHeight * 0.15)};
   });
   verifie(hauts.coin === 12, `${w}×${h} : une ancienne place laisse le menu à ${hauts.coin} px du haut`);
-  verifie(hauts.avant === hauts.apres, `${w}×${h} : le menu bouge quand les quêtes se replient (${hauts.avant} → ${hauts.apres} px)`);
+  verifie(hauts.avant === hauts.apres && Math.abs(hauts.avant - hauts.voulu) < 2, `${w}×${h} : le menu bouge quand les quêtes se replient (${hauts.avant} → ${hauts.apres} px)`);
   await page.close();
 }));
 await browser.close(); server.close();

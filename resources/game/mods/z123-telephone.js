@@ -63,10 +63,12 @@
       const f = freePos(id); if (f) { placeOne(id, f); autoMoved.add(id); }
     });
   }
+  /* ordinateur : seules les pièces toujours à l'écran poussent le menu ; un message ou une étiquette qui passe (nom de l'arme, brouillard…) ne le fait jamais bouger */
+  const TOUJOURS = ['stats', 'hotbar', 'mountBtns', 'confortWheel', 'chat', 'b105chip'];
   function otherRects(id) {
     const me = $id(id), out = [];
     for (const [oid] of PIECES.filter(pieceOk).concat(EXTRA_OBST.map(x => [x]))) {
-      if (oid === id || oid === 'joyzone') continue; const el = $id(oid);
+      if (oid === id || oid === 'joyzone') continue; if (id === 'topr' && bord() && !TOUJOURS.includes(oid)) continue; const el = $id(oid);
       if (!vis(el) || (me && (me.contains(el) || el.contains(me)))) continue;
       const r = el.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(r);
     }
