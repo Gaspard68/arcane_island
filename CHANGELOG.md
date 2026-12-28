@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.284.3](https://github.com/Gaspard68/arcane_island/compare/v2.284.2...v2.284.3) (2026-12-28)
+
+### Corrections
+
+* la carte de la Grande Mer montre moins de noms, en plus petit, et la mini-carte change de taille en mer ([#49](https://github.com/Gaspard68/arcane_island/issues/49)) ([24cddaf](https://github.com/Gaspard68/arcane_island/commit/24cddaf117c69ed2951f4277f9a28e5f90a6494d))
+
 ## [2.284.2](https://github.com/Gaspard68/arcane_island/compare/v2.284.1...v2.284.2) (2026-12-28)
 
 ### Corrections
