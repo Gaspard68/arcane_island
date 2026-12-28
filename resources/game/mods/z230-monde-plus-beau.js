@@ -90,6 +90,7 @@
   function chercher() {
     const vus = new Set(); EF.n = 90; P.g.getWorldPosition(but); but.y += 1.4; pt.copy(but).sub(camera.position); const d = pt.length(); if (d < 2) return vus; rayon.origin.copy(camera.position); rayon.direction.copy(pt).normalize();
     for (const o of worldGroup.children) { if (exclu(o)) continue; const b = boite(o); if (!b) continue; if (b.containsPoint(camera.position) || rayon.intersectBox(b, pt) && pt.distanceTo(camera.position) < d - 0.9 && b.max.y > but.y + 0.2) vus.add(o); }
+    if (orbOn() && ORB_WALL.voir && ORB_WALL.wg === worldGroup) ORB_WALL.voir.forEach(o => { for (let q = o; q; q = q.parent) if (vus.has(q)) return; vus.add(o); }); /* vue libre sous un toit */
     enemies.forEach(e => vus.delete(e.g)); if (typeof mountObj !== 'undefined' && mountObj) vus.delete(mountObj.g); return vus;
   }
   function effacer(dt) {

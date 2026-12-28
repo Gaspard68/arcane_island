@@ -108,7 +108,7 @@
   };
   function debout(h, barreur) { player.rot = h; P.g.rotation.set(0, h, 0); P.g.position.set(0, 0, 0); P.g.userData.bt286 = true; P.legL.rotation.x = P.legR.rotation.x = 0; if (barreur && !FISH.st) { P.armL.rotation.x = P.armR.rotation.x = -1.05 + sin(time * 1.3) * 0.06; } }
   let silT = 0; function sillage(dt, x, z, h, v) { if (v < 2) return; silT -= dt; if (silT > 0) return; silT = 0.1; [-1, 1].forEach(s => wxKick(x - sin(h) * 4.4 + cos(h) * s * 1.2, -0.6, z - cos(h) * 4.4 - sin(h) * s * 1.2, 0xffffff, 1, 1.4, 0.7, 6)); if (v > 7) wxKick(x + sin(h) * 5.4, -0.4, z + cos(h) * 5.4, 0xffffff, 2, 2.4, 1.6, 8); }
-  NX.cam(() => { if (!(BT.on || EQ.on) || M2.vue || LV.on || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x, 19 * n, player.pos.z + 25 * n, player.pos.x, 1.5, player.pos.z - 7]; });
+  NX.cam(() => { if (!(BT.on || EQ.on) || M2.vue || LV.on || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x, 19 * n, player.pos.z + 25 * n, player.pos.x, 1.5, player.pos.z - 7]; }, true);
 
   /* ================= au port : la barre du bateau et la longue-vue ================= */
   HOOK.world.push(id => {

@@ -124,7 +124,7 @@
     makeDock('boat'); spawnEnemy('double', false, Math.random); const e = enemies[enemies.length - 1]; e.pos.set(0, 0, -6); e.home.set(0, 0, -6); BM.e = e; BM.body = e.g.userData.dbl;
   };
   /* caméra plus haute : on voit venir les attaques */
-  NX.cam(dt => { if (worldId !== ID || fpv || tpv || player.dying) return null; const e = BM.e, on = e && !e.dead && e.aggro, k = Math.min(1, dt * 2.5); BM.cx = (BM.cx || 0) + ((on ? clamp((e.pos.x - player.pos.x) * 0.4, -6, 6) : 0) - (BM.cx || 0)) * k; BM.cz = (BM.cz || 0) + ((on ? clamp((e.pos.z - player.pos.z) * 0.4, -7, 5) : -2) - (BM.cz || 0)) * k; const x = player.pos.x + BM.cx, z = player.pos.z + BM.cz; return [x, (player.jy || 0) * 0.4 + 20, z + 17, x, 0.5, z - 1.5]; });
+  NX.cam(dt => { if (worldId !== ID || fpv || tpv || player.dying) return null; const e = BM.e, on = e && !e.dead && e.aggro, k = Math.min(1, dt * 2.5); BM.cx = (BM.cx || 0) + ((on ? clamp((e.pos.x - player.pos.x) * 0.4, -6, 6) : 0) - (BM.cx || 0)) * k; BM.cz = (BM.cz || 0) + ((on ? clamp((e.pos.z - player.pos.z) * 0.4, -7, 5) : -2) - (BM.cz || 0)) * k; const x = player.pos.x + BM.cx, z = player.pos.z + BM.cz; return [x, (player.jy || 0) * 0.4 + 20, z + 17, x, 0.5, z - 1.5]; }, true);
   NX.turns.push(() => worldId === ID && BM.inv > 0 ? 0 : null); /* à l'envers : « en avant » recule */
   HOOK.speed.push(() => worldId === ID && BM.gel > 0 ? 0.45 : 1);
   HOOK.tick.push(dt => {

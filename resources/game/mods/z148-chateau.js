@@ -73,6 +73,7 @@
   /* devant la catapulte, les flèches du clavier servent à viser */
   HOOK.speed.push(() => worldId === ID && C.cur && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => keys[k]) ? 0 : 1);
   /* à la catapulte, on voit le château de haut */
+  CAM_FIXE.push(() => worldId === ID && !!C.cur && C.on);
   const update0 = update; update = function (dt) { const r = update0(dt); if (worldId === ID && C.cur && C.on && !voyage) { const c = C.cur; camera.position.set(c.x, 21, c.z + 17); camera.lookAt(c.x * 0.4, 0, -10); camPos.copy(camera.position); } return r; };
   HOOK.world.push(id => { if (id === ID) return; [...C.rocks, ...C.arrows].forEach(o => scene.remove(o.m)); C.rocks = []; C.arrows = []; C.cur = null; C.on = false; ctrl(); K.hud('k2ch', null); });
   K.pad.push((i, p) => { /* manette : croix pour viser, A ou X pour tirer, B pour lâcher la catapulte */

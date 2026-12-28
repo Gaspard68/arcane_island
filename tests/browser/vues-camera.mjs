@@ -3,6 +3,8 @@
  * Ouvre le vrai jeu dans Chrome, une fois comme un PC et une fois comme un téléphone, et vérifie que :
  * la vue part exactement de la vue de haut, qu'elle tourne (flèches ← → sur PC, doigt sur téléphone) sans changer de distance,
  * que « avancer » suit la caméra, et qu'un jeu qui place lui-même la caméra garde la sienne.
+ * Puis, dans les lieux qui ont leur propre caméra (banque, cirque, labyrinthe de maïs…) : la vue part de cette caméra et tourne aussi.
+ * Et sous un toit ou contre un mur, la caméra ne se colle pas au joueur.
  * Lancer : node tests/browser/vues-camera.mjs   (CHROME=/chemin/vers/chrome si besoin)
  */
 import http from 'node:http';
@@ -97,12 +99,35 @@ async function commun(page, nom, bouton, tourner, joystick) {
   return {debut, apres};
 }
 
+/* les lieux où on se promène avec une caméra à eux, et les lieux avec un toit : un quart de tour, puis on avance */
+const LIEUX = ['k2_banque', 'k2_cirque', 'k2_livre', 'k2_cimes', 'k2_envers', 'k2_gonfle', 'k2_moulins', 'k2_observatoire', 'k2_mais', 'k2_glace', 'ile_double'], TOITS = ['k2_aqua', 'k2_orchestre', 'k2_train', 'k2_oie'];
+const lieux = page => page.evaluate(({L, T}) => {
+  const out = [], joue = n => { for (let i = 0; i < n; i++) { closePanel(); mgOpen = false; update(1 / 30); } }, rel = () => { const c = camera.position.clone().sub(P.g.getWorldPosition(new THREE.Vector3())); c.y -= 1.2; return c; };
+  const va = id => { buildWorld(id); player.portalLock = 1e9; enemies.forEach(e => { e.dead = true; e.respawn = 1e9; }); player.pos.set(0, 0, 2); player.jy = player.vy = 0; fpv = tpv = orb = false; orbYaw = 0; orbPitch = ORB_PITCH; joue(id === 'ile_double' ? 60 : 3); /* sa caméra glisse un peu avant de se poser */ };
+  for (const id of [...L, ...T]) {
+    va(id); const haut = rel(); orb = true; joue(1); if (rel().distanceTo(haut) > 0.05) out.push(`${id} : la vue ne part pas de la caméra du lieu`);
+    orbLook(Math.PI / 2, 0); joue(40); const c = rel(); if (Math.abs(Math.atan2(c.x, c.z) - Math.PI / 2) > 0.1) out.push(`${id} : la caméra ne tourne pas`);
+    if (T.includes(id) && c.length() < 8) out.push(`${id} : la caméra se colle au joueur (${c.length().toFixed(1)} m)`);
+    const h0 = Math.asin(c.y / c.length()), haute = ORB_WALL.h > 0.05; /* déjà montée au-dessus d'un mur */ orbLook(0, 0.4); joue(20); const c2 = rel(); if (!haute && Math.asin(c2.y / c2.length()) < h0 + 0.2) out.push(`${id} : la caméra ne monte pas`);
+    player.pos.set(0, 0, 2); joue(1); const x = player.pos.x, z = player.pos.z; keys.z = true; joue(5); keys.z = false; if (player.pos.x > x - 0.4 || Math.abs(player.pos.z - z) > 0.4) out.push(`${id} : « avancer » ne suit pas la caméra`);
+  }
+  /* sur la Grande Mer, dans son bateau et dans le sous-marin ; puis la vue vers le large, qu'on tourne et qu'on quitte */
+  const tour = nom => { orb = false; orbYaw = 0; orbPitch = ORB_PITCH; joue(3); const h = rel(); orb = true; joue(1); if (rel().distanceTo(h) > 0.3) out.push(`${nom} : la vue ne part pas de la caméra du lieu`); orbLook(Math.PI / 2, 0); joue(30); const c = rel(); if (Math.abs(Math.atan2(c.x, c.z) - Math.PI / 2) > 0.1) out.push(`${nom} : la caméra ne tourne pas`); };
+  S.level = 300; setGfx('eleve'); const NAV = K2.tests.nav286(); va('ile_depart'); travel('k2_mer', 'center', '', () => {}, 'glisse'); NAV.mettre(110, 0, 0); tour('bateau');
+  MER2.regarde(true); joue(5); const a0 = orbYaw; orbLook(1, 0); joue(5); if (orbYaw === a0 || !orbOn()) out.push('bateau : la vue vers le large ne tourne pas'); MER2.regarde(false); joue(3); NAV.descendre();
+  MER2_SM.monter(110, 0, -3); tour('sous-marin'); MER2_SM.descendre();
+  /* les échecs gardent leur caméra */
+  va('k2_echecs'); orb = true; orbLook(1, 0); joue(3); if (orbYaw !== 0) out.push('k2_echecs : la vue tourne pendant la partie');
+  orb = false; return out;
+}, {L: LIEUX, T: TOITS});
+
 const pc = async () => {
   const page = await ouvrir({viewport: {width: 640, height: 360}});
   const r = await commun(page, 'Vue tournante (PC)', 'Vue tournante', async () => {
     await page.keyboard.down('ArrowRight'); await page.evaluate(() => { for (let i = 0; i < 30; i++) update(1 / 60); }); await page.keyboard.up('ArrowRight');
   }, false);
   verifie(r.apres.a < r.debut.a && proche(r.apres.h, r.debut.h), 'Vue tournante (PC) : la flèche droite doit tourner sans changer la hauteur');
+  (await lieux(page)).forEach(t => out.push(t));
 };
 const telephone = async () => {
   const page = await ouvrir({viewport: {width: 800, height: 400}, hasTouch: true, isMobile: true});
@@ -119,6 +144,9 @@ const telephone = async () => {
   await commun(page, 'Vue libre (téléphone)', 'Vue libre', () => glisse(120, 0), true);
   const a = await camera(page); await glisse(0, -80); const b = await camera(page); await glisse(0, 80); await glisse(0, 80); const c = await camera(page);
   verifie(b.h < a.h - 0.2 && c.h > b.h + 0.2, `Vue libre (téléphone) : le doigt ne change pas la hauteur (${a.h}, ${b.h}, ${c.h})`);
+  /* le doigt marche aussi dans un lieu qui a sa propre caméra */
+  await page.evaluate(() => { buildWorld('k2_cirque'); player.portalLock = 1e9; player.pos.set(0, 0, 2); fpv = tpv = false; orb = true; orbYaw = 0; orbPitch = ORB_PITCH; closePanel(); mgOpen = false; });
+  const d = await camera(page); await glisse(120, 0); const e = await camera(page); verifie(Math.abs(e.a - d.a) > 0.2, 'Vue libre (téléphone) : le doigt ne tourne pas la caméra dans le cirque');
   for (let i = 0; i < 6; i++) await glisse(0, -140);
   verifie((await camera(page)).h > 0.2, 'Vue libre (téléphone) : la caméra passe sous le sol');
 };

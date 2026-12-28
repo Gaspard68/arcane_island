@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=8be424f0d5"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=25bb87e858"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -3598,22 +3598,38 @@ let fpv = false, tpv = false, tpYaw = 0, fpvPitch = 0, tpLift = 0; /* tpLift (2.
 /* vue libre (tactile, on glisse le doigt) et vue tournante (PC, flèches ← →) : la même caméra, qui part exactement de la vue de haut et tourne autour du joueur */
 const ORB_DIST = Math.hypot(21, 17), ORB_PITCH = Math.atan2(21, 17), ORB_MIN = 0.25, ORB_MAX = 1.45;
 let orb = false, orbYaw = 0, orbPitch = ORB_PITCH; try { orb = localStorage.getItem(VIEW_KEY) === 'orb'; } catch (e) {}
-const orbOn = () => orb && !(window.NX && NX.camOn); /* un jeu qui place lui-même la caméra garde sa caméra et ses commandes */
+const CAM_FIXE = []; /* les jeux qui placent la caméra eux-mêmes, sans passer par NX.cam (karts, échecs, château) : f() dit si la partie est en cours */
+const orbOn = () => orb && !(window.NX && NX.camOn) && !CAM_FIXE.some(f => f()); /* un jeu qui place lui-même la caméra garde sa caméra et ses commandes */
 const orbLook = (dYaw, dPitch) => { if (!orbOn()) return; orbYaw += dYaw; orbPitch = Math.max(ORB_MIN, Math.min(ORB_MAX, orbPitch + dPitch)); };
 const viewBtnText = () => { const n = fpv ? __t('Vue du dragon') : tpv ? __t('Vue de haut') : orb ? __t('1re personne') : IS_TOUCH ? __t('Vue libre') : __t('Vue tournante'); return IS_TOUCH ? n : n + ' (V)'; };
 /* un bâtiment ou un grand panneau entre la caméra et le joueur : la caméra passe devant (seuls les grands objets comptent, pas les arbres ni les habitants) */
-const ORB_WALL = {wg: null, t: 0, L: [], ray: new THREE.Raycaster(), n: 0, max: ORB_DIST, d: ORB_DIST};
+const ORB_WALL = {wg: null, t: 0, L: [], ray: new THREE.Raycaster(), n: 0, max: ORB_DIST, d: ORB_DIST, up: 0, h: 0, from: new THREE.Vector3(), dos: new THREE.Vector3(), voir: null};
 function orbWalls() {
   ORB_WALL.wg = worldGroup; ORB_WALL.t = time + 3; ORB_WALL.L = []; const skip = new Set(); enemies.forEach(e => skip.add(e.g)); harvest.forEach(h => skip.add(h.obj)); worldGroup.updateMatrixWorld(true);
   for (const r of worldGroup.children) { if (skip.has(r) || r.userData.isHuman || r.userData.npcName) continue; r.traverseVisible(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || !o.material || o.material.transparent) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || !o.material || o.material.transparent && !(o.material.userData && o.material.userData.voile230)) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const size = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (size > 2.2 && size < 40) ORB_WALL.L.push(o); }); }
 }
-function orbDist(look, dir, dt) { // dir : du joueur vers la caméra (longueur 1)
-  const full = ORB_DIST * camZoom, w = ORB_WALL; if (orbYaw === 0 && orbPitch === ORB_PITCH) return w.d = w.max = full; // au départ : exactement la vue de haut
+/* où mettre la caméra autour du joueur : renvoie le décalage. S'il n'y a pas la place derrière lui (mur, montagne, vitre), la caméra monte au lieu de se coller à son dos */
+const orbDir = (yaw, pitch) => camOff.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+function orbPose(look, full, pitch, dt) {
+  const w = ORB_WALL; if (orbYaw === 0 && orbPitch === ORB_PITCH) { w.voir = null; w.d = w.max = full; w.up = w.h = 0; return orbDir(0, pitch).multiplyScalar(full); } // au départ : exactement la vue de haut
   if (w.wg !== worldGroup || time > w.t || time < w.t - 3) { orbWalls(); w.n = 0; }
-  if (w.n-- <= 0) { w.n = 3; w.ray.set(look, dir); w.ray.far = full; w.ray.camera = camera; const h = w.ray.intersectObjects(w.L, false)[0]; w.max = h ? Math.max(4.5, h.distance - 0.8) : full; }
-  const to = Math.min(full, w.max); w.d += (to - w.d) * Math.min(1, dt * (to < w.d ? 14 : 3)); return w.d;
+  if (w.n-- <= 0) {
+    w.n = 3; w.ray.far = full; w.ray.camera = camera; let best = -1; w.voir = null; const assez = Math.min(8, full * 0.6);
+    for (let p = pitch; ; p = Math.min(ORB_MAX, p + 0.2)) {
+      const o = orbDir(orbYaw, p); w.from.copy(look).addScaledVector(o, full); w.ray.set(w.from, w.dos.copy(o).negate());
+      /* on regarde d'abord depuis la caméra : un mur ou un plafond qu'on ne voit pas de dehors (les pièces sans toit) ne gêne pas */
+      let libre = full; if (w.ray.intersectObjects(w.L, false).length) { w.ray.set(look, o); const h = w.ray.intersectObjects(w.L, false)[0]; if (h) libre = h.distance - 0.8; }
+      if (libre > best + 0.5) { best = libre; w.up = p - pitch; w.max = Math.max(4.5, libre); }
+      if (libre >= assez) break;
+      if (p >= ORB_MAX) { /* rien n'est libre (sous un toit, dans un couloir) : la caméra garde sa distance et ce qui cache le joueur devient transparent (module 230) */
+        w.up = 0; w.max = full; const o2 = orbDir(orbYaw, pitch); w.ray.set(w.from.copy(look).addScaledVector(o2, full), w.dos.copy(o2).negate()); w.voir = new Set(w.ray.intersectObjects(w.L, false).map(q => q.object)); break;
+      }
+    }
+  }
+  const to = Math.min(full, w.max); w.d += (to - w.d) * Math.min(1, dt * (to < w.d ? 14 : 3)); w.h += (w.up - w.h) * Math.min(1, dt * 6);
+  return orbDir(orbYaw, Math.min(Math.max(pitch, ORB_MAX), pitch + w.h)).multiplyScalar(Math.min(w.d, full));
 }
 function toggleView() {
   if (orb) { orb = false; fpv = true; } else if (!fpv && !tpv) { orb = true; orbYaw = 0; orbPitch = ORB_PITCH; } else if (fpv) { fpv = false; tpv = true; tpYaw = player.rot + Math.PI; } else tpv = false;
@@ -15513,7 +15529,7 @@ function update(dt) {
       const turn = (keys['arrowleft'] ? 1 : 0) - (keys['arrowright'] ? 1 : 0); if (tpv) tpYaw += turn * 2.2 * dt; else orbLook(turn * 2.2 * dt, 0);
       mx = (keys['d'] ? 1 : 0) - (keys['q'] || keys['a'] ? 1 : 0) + (joy.active ? joy.x : 0);
       mz = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) + (joy.active ? joy.y : 0);
-      const cy = tpv ? tpYaw : orbYaw, c = Math.cos(cy), s2 = Math.sin(cy), rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
+      const tl = !tpv && window.NX && NX.libre ? NX.turn() : null, cy = tpv ? tpYaw : orbYaw + (tl == null ? 0 : tl - Math.PI), c = Math.cos(cy), s2 = Math.sin(cy), rx = mx * c + mz * s2, rz = -mx * s2 + mz * c; mx = rx; mz = rz;
       if (tpv && IS_TOUCH && (mx || mz)) { const want = Math.atan2(mx, mz) + Math.PI, dd = Math.atan2(Math.sin(want - tpYaw), Math.cos(want - tpYaw)); tpYaw += dd * Math.min(1, dt * 0.9); } // sur mobile, la caméra se replace doucement derrière
     }
   }
@@ -15765,7 +15781,7 @@ function update(dt) {
   let off;
   if (tpv) { // vue du dragon : derrière le personnage, plus bas pour voir loin devant
     camOff.set(Math.sin(tpYaw) * (22 - tpLift * 0.6) * camZoom, (7 + tpLift) * camZoom + (drg ? drg.pos.y * 0.3 : 0), Math.cos(tpYaw) * (22 - tpLift * 0.6) * camZoom); off = camOff;
-  } else if (orb) { const h = Math.cos(orbPitch); off = camOff.set(Math.sin(orbYaw) * h, Math.sin(orbPitch), Math.cos(orbYaw) * h); off.multiplyScalar(orbDist(look, off, dt)); // vue libre / tournante : sur une sphère autour du joueur
+  } else if (orb) { off = window.NX && NX.libre ? camOff.set(0, 21 * camZoom, 17 * camZoom) : orbPose(look, ORB_DIST * camZoom, orbPitch, dt); // (NX.libre : le lieu a sa caméra, NX.camGo la fait tourner) vue libre / tournante : sur une sphère autour du joueur
   } else { off = camOff.set(0, 21 * camZoom, 17 * camZoom); }
   camPos.copy(look).add(off); camLook.copy(look);
   camera.position.copy(camPos);
@@ -16367,7 +16383,7 @@ const VERSIONS = [
   ['2.282.2', 'On peut de nouveau dessiner sur le mur de graffitis, et /fermerile rouvre la bonne fenêtre (#41)'],
   ['2.283.0', 'Les cris des montures sont de vrais enregistrements (#42)'],
   ['2.284.0', 'Liste 12, 33 améliorations (Grande Mer facile, robots à ton niveau, voir avant d\'acheter, lieux plus beaux) (#47)'],
-  ['2.284.1', 'L’invasion affiche 0 % à son tout début, au lieu de « NaN % » (#48)']
+  ['2.284.1', 'L’invasion affiche 0 % à son tout début, au lieu d’un texte bizarre (#48)']
 ];
 const GAME_VERSION = '2.284.1'; // = la dernière ligne de VERSIONS (lue aussi par le serveur pour /version)
 /* =========================================================
@@ -51566,6 +51582,7 @@ setInterval(() => {
   /* devant la catapulte, les flèches du clavier servent à viser */
   HOOK.speed.push(() => worldId === ID && C.cur && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => keys[k]) ? 0 : 1);
   /* à la catapulte, on voit le château de haut */
+  CAM_FIXE.push(() => worldId === ID && !!C.cur && C.on);
   const update0 = update; update = function (dt) { const r = update0(dt); if (worldId === ID && C.cur && C.on && !voyage) { const c = C.cur; camera.position.set(c.x, 21, c.z + 17); camera.lookAt(c.x * 0.4, 0, -10); camPos.copy(camera.position); } return r; };
   HOOK.world.push(id => { if (id === ID) return; [...C.rocks, ...C.arrows].forEach(o => scene.remove(o.m)); C.rocks = []; C.arrows = []; C.cur = null; C.on = false; ctrl(); K.hud('k2ch', null); });
   K.pad.push((i, p) => { /* manette : croix pour viser, A ou X pour tirer, B pour lâcher la catapulte */
@@ -51653,6 +51670,7 @@ setInterval(() => {
   const at0 = attack; attack = function () { if (worldId === ID && KA.phase) { useItem(); return; } return at0.apply(this, arguments); };
   const jump0 = tryJump; tryJump = function () { if (worldId === ID && KA.phase) { useItem(); return; } return jump0.apply(this, arguments); };
   const ride0 = setRiding; setRiding = function (on) { if (on && worldId === ID && KA.phase) { K.bad(__t('Tu es déjà dans un kart !')); return; } return ride0.apply(this, arguments); };
+  CAM_FIXE.push(() => worldId === ID && !!KA.phase && !!KA.me);
   const up0 = update; update = function (dt) { const r = up0(dt); if (worldId === ID && KA.phase && KA.me && !voyage) { const m = KA.me; KA.yaw = KA.yaw == null ? m.h : KA.yaw + Math.atan2(Math.sin(m.h - KA.yaw), Math.cos(m.h - KA.yaw)) * Math.min(1, dt * 5); const f = 9 + Math.max(0, m.v) * 0.09; camera.position.set(m.x - Math.sin(KA.yaw) * f, 5.2, m.z - Math.cos(KA.yaw) * f); camera.lookAt(m.x + Math.sin(KA.yaw) * 5, 1.2, m.z + Math.cos(KA.yaw) * 5); camPos.copy(camera.position); } return r; };
   HOOK.world.push(id => { if (id !== ID) { if (KA.g && KA.g.parent) KA.g.parent.remove(KA.g); KA.phase = null; KA.me = null; KA.bots = []; KA.yaw = null; bar(); K.hud('k2ka', null); return; } animated.push(() => { if (!KA.phase || !KA.me) return; const m = KA.me; playerGroup.rotation.y = m.h + (m.spin > 0 ? m.spin * 11 : 0); if (weaponMesh) weaponMesh.visible = false; sit(P); P.g.position.set(0, 0.05, -0.25); KA.g.userData.w.forEach((w, i) => { w.children[0].rotation.x += m.v * 0.03; if (i < 2) w.rotation.y = (m.st || 0) * 0.4; }); }); });
   HOOK.state.push(st => { if (worldId === ID && KA.phase && KA.me) { st.k2k = KA.me.done ? 1e5 + KA.me.done : prog(KA.me); st.rot = +KA.me.h.toFixed(2); } });
@@ -51760,6 +51778,7 @@ setInterval(() => {
   HOOK.tick.push(dt => { if (worldId !== CID) return; player.pos.set(0, 0, TI * 6); player.jy = 0; player.vy = 0; if (player.riding) setRiding(false); const A = CH.anim; if (A) { A.t += dt; const fight = !!A.v, run = 0.55, u = clamp(A.t / run, 0, 1), sx = A.x1 - A.x0, sz = A.z1 - A.z0, L = Math.hypot(sx, sz) || 1, k = fight ? Math.max(0, 1 - 1.3 / L) : 1; if (A.t < run) { A.a.g.position.set(A.x0 + sx * k * u, Math.sin(u * Math.PI) * 0.8, A.z0 + sz * k * u); A.a.g.rotation.y = Math.atan2(sx, sz); } else if (fight && A.t < run + 1.3) { const f = A.t - run, h = Math.floor(f / 0.42), w = Math.sin((f % 0.42) / 0.42 * Math.PI) * 0.8; A.v.g.rotation.y = Math.atan2(-sx, -sz); A.a.g.position.set(A.x0 + sx * k + sx / L * (h % 2 ? 0 : w), 0, A.z0 + sz * k + sz / L * (h % 2 ? 0 : w)); A.v.g.position.set(px(A.v.i) - sx / L * (h % 2 ? w : 0), 0, pz(A.v.i) - sz / L * (h % 2 ? w : 0)); if (h >= A.hits) { A.hits = h + 1; sfx('hit', 0.1); sparks(new THREE.Vector3((A.a.g.position.x + A.v.g.position.x) / 2, 1.2, (A.a.g.position.z + A.v.g.position.z) / 2), h === 2 ? 0xffc933 : 0xffffff, 8, 0.5); } if (h >= 2) { A.v.g.rotation.z = Math.min(1.5, (f - 0.84) * 4); A.v.g.position.y = -Math.max(0, f - 1) * 2; } } else { CH.anim = null; A.end(); } } CH.ps.forEach(o => { try { o.c.anim(time + o.i, !!(A && A.a === o)); } catch (e) { void e; } }); });
   const jumpable = tryJump; tryJump = function () { if (worldId === CID) return; return jumpable.apply(this, arguments); }; const atk0 = attack; attack = function () { if (worldId === CID) return; return atk0.apply(this, arguments); };
   HOOK.speed.push(() => worldId === CID ? 0 : 1);
+  CAM_FIXE.push(() => worldId === CID);
   const upd0 = update; update = function (dt) { const r = upd0(dt); if (worldId === CID && !voyage) { const s = CH.me ? 1 : -1, nar = innerWidth / innerHeight < 0.8 ? clamp(0.7 / (innerWidth / innerHeight), 1, 1.8) : 1; playerGroup.visible = false; camera.position.set(0, 20.5 * nar, 19.5 * s * nar); camera.lookAt(0, 0, 1.6 * s); camPos.copy(camera.position); } return r; };
   HOOK.world.push(id => { playerGroup.visible = true; if (id !== CID) CH.anim = null; bar(); });
   PANELS.k2_echecs = {title: () => NAMES.echecs, html: () => item(__t('Un vrai jeu d’échecs'), __t('Chaque pièce est un monstre : slime = pion, golem = tour, pégase = cavalier, spectre = fou, harpie = dame, pharaon = roi. Quand une pièce en prend une autre, elles se battent ! Touche ta pièce, puis une case verte ou rouge.')) + __tt`<div class="item"><b>Contre le jeu</b><small>Tu as les blancs. Victoires : ${D().ech}</small>${row([__t('🙂 Facile'), __t('😐 Moyen'), __t('😈 Difficile')].map((t, i) => btn('k2_chsolo', t, ` data-k="${i}"`, ['green', 'violet', 'red'][i])).join(''))}</div>` + friendHtml('echecs')};
@@ -53884,9 +53903,17 @@ setInterval(() => {
   K.pad.push((i, p) => { if (![0, 2, 7].includes(i) || !TAP.some(([w]) => w())) return false; if (p) tapGo(); return true; });
   /* les commandes de déplacement, pour les jeux qui bougent le joueur eux-mêmes : gauche/droite et avant/arrière, de -1 à 1 */
   NX.stick = () => { if (busy()) return {x: 0, y: 0}; let x = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['q'] || keys['a'] || keys['arrowleft'] ? 1 : 0), y = (keys['z'] || keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0); if (joy.active) { x += joy.x * 1.2; y -= joy.y * 1.2; } return {x: clamp(x, -1, 1), y: clamp(y, -1, 1)}; };
-  /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null */
-  const CAMS = []; NX.cam = f => CAMS.push(f); const up0 = update;
-  NX.camGo = dt => { NX.camOn = false; if (!voyage) for (const f of CAMS) { const c = f(dt); if (c) { camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); NX.camOn = true; break; } } };
+  /* une caméra choisie par le jeu en cours : f() renvoie [position, regard] ou null.
+     NX.cam(f, true) : un lieu où on se promène. La vue libre et la vue tournante y marchent aussi : elles partent de la caméra du lieu et tournent autour du joueur. */
+  const CAMS = []; NX.cam = (f, libre) => CAMS.push([f, !!libre]); const up0 = update, lk = new THREE.Vector3();
+  function tourne(c, dt) {
+    P.g.getWorldPosition(lk); lk.y += 1.2; const x = c[0] - lk.x, y = c[1] - lk.y, z = c[2] - lk.z, d = Math.hypot(x, y, z) || 1;
+    const k = Math.min(1, (Math.abs(Math.atan2(Math.sin(orbYaw), Math.cos(orbYaw))) + Math.abs(orbPitch - ORB_PITCH)) / 0.5); /* 0 : exactement la caméra du lieu ; 1 : autour du joueur */
+    const o = orbPose(lk, d * camZoom, clamp(Math.asin(y / d) + orbPitch - ORB_PITCH, ORB_MIN, ORB_MAX), dt), m = (a, b) => a + (b - a) * k;
+    return [m(c[0], lk.x + o.x), m(c[1], lk.y + o.y), m(c[2], lk.z + o.z), m(c[3], lk.x), m(c[4], lk.y), m(c[5], lk.z)];
+  }
+  NX.camGo = dt => { const avant = NX.libre; NX.camOn = NX.libre = false; if (!voyage) for (const [f, libre] of CAMS) { let c = f(dt); if (c) { if (libre && orb) { c = tourne(c, dt); NX.libre = true; } camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); camPos.copy(camera.position); NX.camOn = !NX.libre; break; } }
+    if (avant && orb && !NX.libre && !NX.camOn && !voyage) { P.g.getWorldPosition(lk); lk.y += 1.2; camera.position.copy(lk).add(orbPose(lk, ORB_DIST * camZoom, orbPitch, 0)); camera.lookAt(lk); camPos.copy(camera.position); } }; /* on quitte le lieu : pas une image de travers */
   update = function (dt) { const r = up0(dt); NX.camGo(dt); return r; };
   /* direction « en avant » quand la caméra du jeu tourne : f() renvoie un angle ou null */
   const TURN = []; NX.turns = TURN; NX.turn = () => { for (const f of TURN) { const a = f(); if (a != null) return a; } return null; };
@@ -54509,7 +54536,7 @@ setInterval(() => {
     makeDock('boat'); spawnEnemy('double', false, Math.random); const e = enemies[enemies.length - 1]; e.pos.set(0, 0, -6); e.home.set(0, 0, -6); BM.e = e; BM.body = e.g.userData.dbl;
   };
   /* caméra plus haute : on voit venir les attaques */
-  NX.cam(dt => { if (worldId !== ID || fpv || tpv || player.dying) return null; const e = BM.e, on = e && !e.dead && e.aggro, k = Math.min(1, dt * 2.5); BM.cx = (BM.cx || 0) + ((on ? clamp((e.pos.x - player.pos.x) * 0.4, -6, 6) : 0) - (BM.cx || 0)) * k; BM.cz = (BM.cz || 0) + ((on ? clamp((e.pos.z - player.pos.z) * 0.4, -7, 5) : -2) - (BM.cz || 0)) * k; const x = player.pos.x + BM.cx, z = player.pos.z + BM.cz; return [x, (player.jy || 0) * 0.4 + 20, z + 17, x, 0.5, z - 1.5]; });
+  NX.cam(dt => { if (worldId !== ID || fpv || tpv || player.dying) return null; const e = BM.e, on = e && !e.dead && e.aggro, k = Math.min(1, dt * 2.5); BM.cx = (BM.cx || 0) + ((on ? clamp((e.pos.x - player.pos.x) * 0.4, -6, 6) : 0) - (BM.cx || 0)) * k; BM.cz = (BM.cz || 0) + ((on ? clamp((e.pos.z - player.pos.z) * 0.4, -7, 5) : -2) - (BM.cz || 0)) * k; const x = player.pos.x + BM.cx, z = player.pos.z + BM.cz; return [x, (player.jy || 0) * 0.4 + 20, z + 17, x, 0.5, z - 1.5]; }, true);
   NX.turns.push(() => worldId === ID && BM.inv > 0 ? 0 : null); /* à l'envers : « en avant » recule */
   HOOK.speed.push(() => worldId === ID && BM.gel > 0 ? 0.45 : 1);
   HOOK.tick.push(dt => {
@@ -54645,7 +54672,7 @@ setInterval(() => {
   const pickP = to => { if (!ST[BK.st] || !ST[BK.st].p[to] || performance.now() - BK.at < 400) return; BK.pg = to; page(); };
   HOOK.travel.push(() => { NX.bar('nxbk', null); }); HOOK.speed.push(() => worldId === LI ? 0.8 : 1); HOOK.hurt.push(() => worldId === LI || worldId === LU ? 0 : 1);
   HOOK.tick.push(() => { if (worldId !== LI || !BK.sc) return; const u = Math.min(1, (time - BK.born) / 0.5); BK.sc.scale.y = 0.05 + 0.95 * u * (2 - u); }); /* le décor se déplie comme dans un livre animé */
-  NX.cam(() => worldId === LI ? [player.pos.x * 0.35, 9.5, 21, player.pos.x * 0.2, 1.4, -2] : null);
+  NX.cam(() => worldId === LI ? [player.pos.x * 0.35, 9.5, 21, player.pos.x * 0.2, 1.4, -2] : null, true);
   PANELS.nx_livre = {title: () => __t('📖 Le livre magique'), html: () => { const d = K.data('livre', {fins: {}, n: 0}); return item(__t('Entre dans l’histoire'), __t('Tu entres dans le livre et tu choisis la suite. Chaque histoire a quatre fins : trouve-les toutes !')) + Object.entries(ST).map(([k, s]) => { const e = Object.entries(s.p).filter(([, p]) => !p[2]), n = e.filter(([q]) => d.fins[k + q]).length; return item(s.n, __tt`Fins trouvées : ${n} sur ${e.length}${n ? ' · ' + e.filter(([q]) => d.fins[k + q]).map(([, p]) => p[3]).join(', ') : ''}`) + row(btn('nx_lire', __t('📖 Lire'), ` data-k="${k}"`, 'green')); }).join(''); }};
   ACTS.nx_lire = b => { BK.st = b.dataset.k; BK.pg = 'a'; if (worldId === LI) { closePanel(); page(); } else K.go(LI, __t('📖 Tu entres dans le livre…')); };
   ACH.push({id: 'nx_livre', name: __t('Mille et une fins'), what: __t('fins découvertes dans le livre magique'), t: [1, 6, 12], title: __t('Conteur'), get: () => S.k2 && S.k2.livre ? Object.keys(S.k2.livre.fins).length : 0});
@@ -54700,7 +54727,7 @@ setInterval(() => {
     if (r.phase === 'on') { if (G.bag && p.z > 27) { const v = Math.max(1, Math.round(TIME - r.time())); r.end(v); const d = K.data('banque', {n: 0, best: 0}); d.n++; d.best = Math.max(d.best, v); const mates = [...r.res.keys()].length, g = NX.pay('banque', 5, 3 + v / 80 + mates * 0.5); K.save(); achCheck(); sfx('level', 0.2); NX.bar('nxbqs', null); toast(__tt`🏃 Évadé avec l’or ! Il restait ${K.mmss(v)}${g ? ` · +${fmt(g)} $` : ''}`, '#ffc933'); setTimeout(() => { if (worldId === BQ && bq.phase === 'fini') openPanel('nx_banque'); }, 2400); } else if (r.time() > TIME) { r.end(0); K.bad(__t('⏰ Trop tard, les renforts arrivent !')); setTimeout(() => { if (worldId === BQ && bq.phase === 'fini') openPanel('nx_banque'); }, 1800); } }
     hud(r);
   }});
-  HOOK.speed.push(() => worldId === BQ && G.bag ? 0.82 : 1); NX.cam(() => worldId === BQ ? [player.pos.x, 17, player.pos.z + 9.5, player.pos.x, 0.5, player.pos.z - 1] : null); NX.tap(() => worldId === BQ && !!G.crack, spin);
+  HOOK.speed.push(() => worldId === BQ && G.bag ? 0.82 : 1); NX.cam(() => worldId === BQ ? [player.pos.x, 17, player.pos.z + 9.5, player.pos.x, 0.5, player.pos.z - 1] : null, true); NX.tap(() => worldId === BQ && !!G.crack, spin);
   PANELS.nx_banque = NX.racePanel(bq, BQ, __t('🏦 Braquage de la banque des gobelins'), __t('Coupe les 3 alarmes, ouvre le coffre (arrête l’aiguille 3 fois dans le vert), prends l’or et ressors. Évite la lumière des gardes : cache-toi dans les cercles verts. À plusieurs, partagez-vous les alarmes : c’est bien plus rapide !'), v => v ? __tt`évadé, ${K.mmss(v)} restantes` : __t('attrapé'), false, () => { const d = K.data('banque', {n: 0, best: 0}); return d.n ? item(__t('Tes casses réussis'), __tt`${d.n} · le plus rapide : il restait ${K.mmss(d.best)}`) : ''; });
   ACH.push({id: 'nx_banque', name: __t('Gentleman cambrioleur'), what: __t('braquages réussis'), t: [1, 5, 25], title: __t('Roi du casse'), get: () => S.k2 && S.k2.banque ? S.k2.banque.n : 0});
   K.add({cmd: '/braquage', panel: 'nx_banque', cat: 'jeux', title: __t('🏦 Banque des gobelins'), desc: __t('Évite les gardes, ouvre le coffre et ressors avec l’or, seul ou à plusieurs')});
@@ -54809,7 +54836,7 @@ setInterval(() => {
     (C.lv || []).forEach(m => { const dy = m.position.y - player.jy; m.visible = !(dy > 0 && Math.hypot(m.position.x - p.x, m.position.z - p.z - 6) < 13); }); /* les feuilles ne cachent pas le joueur */
     (C.nut || []).forEach(n => { if (!n.got && Math.hypot(n.x - p.x, n.z - p.z) < 1.5 && Math.abs(player.jy - n.y) < 2) { n.got = 1; n.g.visible = false; const d = CD(); d.gl[n.i] = 1; const k = Object.keys(d.gl).length; S.gold += 250; sfx('item', 0.1); toast(__tt`🌰 Noisette ${k} sur 8 · +250 $`, '#e0b060'); if (k === 8) { d.n++; const g = 4000 + S.level * 40; S.gold += g; if (typeof eggGive === 'function') eggGive('origine', false); toast(__tt`🐿️ L’écureuil est ravi ! +${fmt(g)} $ et un œuf de compagnon`, '#ffc933'); } K.save(); achCheck(); } });
   });
-  HOOK.hurt.push(() => worldId === CI ? 0 : 1); NX.cam(() => worldId === CI && !fpv && !tpv ? [player.pos.x, (player.jy || 0) + 13, player.pos.z + 15, player.pos.x, (player.jy || 0) + 0.5, player.pos.z - 3] : null);
+  HOOK.hurt.push(() => worldId === CI ? 0 : 1); NX.cam(() => worldId === CI && !fpv && !tpv ? [player.pos.x, (player.jy || 0) + 13, player.pos.z + 15, player.pos.x, (player.jy || 0) + 0.5, player.pos.z - 3] : null, true);
   const STALL = [['pot', __t('🧪 3 potions de soin'), 300, () => { S.inv.potion = (S.inv.potion || 0) + 3; }], ['mpot', __t('🔷 3 potions de mana'), 400, () => { S.inv.mpotion = (S.inv.mpotion || 0) + 3; }], ['miel', __t('🍯 Miel des cimes (potion de vitesse)'), 900, () => { S.elixirs = S.elixirs || {}; S.elixirs.vitesse = (S.elixirs.vitesse || 0) + 1; }], ['plume', __t('🪶 Plume de vent (potion de vol)'), 2500, () => { S.elixirs = S.elixirs || {}; S.elixirs.vol = (S.elixirs.vol || 0) + 1; }], ['oeuf', __t('🥚 Œuf de compagnon'), 4000, () => eggGive('origine', false)]];
   PANELS.nx_cimes = {title: () => __t('🌳 Cimes-la-Haute'), html: () => { const d = CD(), op = hour() >= 6 && hour() < 12, here = worldId === CI; return item(__t('La ville dans les arbres'), __t('Des cabanes, des ponts et deux toboggans. Le marché n’ouvre que le matin, de 6 h à midi (heure de Paris).')) + (here ? '' : row(btn('nx_cigo', __t('🌳 Y aller'), '', 'green'))) + item(op ? __t('🧺 Le marché est ouvert') : __t('🧺 Le marché est fermé'), op ? __t('Tout est moins cher qu’ailleurs, une fois de chaque par jour.') : __t('Reviens demain matin entre 6 h et midi !')) + (op && here ? row(STALL.map(([k, n, c]) => btn('nx_cibuy', `${n} · ${fmt(c)} $`, ` data-k="${k}"`)).join('')) : '') + item(__t('🐿️ Les noisettes'), __tt`Trouve les 8 noisettes du jour pour l’écureuil : ${d.d === K.ymd() ? Object.keys(d.gl).length : 0} sur 8.`); }};
   ACTS.nx_cigo = () => K.go(CI, __t('🌳 Tu grimpes vers les cimes…')); ACTS.nx_cibuy = b => { const s = STALL.find(q => q[0] === b.dataset.k); if (!s || worldId !== CI || !(hour() >= 6 && hour() < 12)) return; if (S.gold < s[2]) { K.bad(__t('Pas assez d’argent')); return; } if (!K.daily('cimes' + s[0], 1)) { K.bad(__t('Déjà acheté aujourd’hui')); return; } S.gold -= s[2]; s[3](); K.save(); sfx('item', 0.1); K.ok(__t('Merci ! Bonne journée dans les cimes')); renderPanel(); };
@@ -54961,7 +54988,7 @@ setInterval(() => {
     if (!CO.edit && performance.now() - (CO.at || 0) > 20000) { CO.at = performance.now(); cload(); }
     (CO.tr || []).forEach(t => { if (Math.hypot(p.x - t.x, p.z - t.z) < 1.9 && (player.jy || 0) < 0.4 && (player.vy || 0) <= 0 && !player.riding) { player.jy = 0.72; player.vy = 13; tone(220, 0.15, {type: 'sine', slide: 520, vol: 0.08}); } });
     const e = CO.edit; if (e) { const x = Math.round((p.x + Math.sin(player.rot) * 2.8) * 2) / 2, z = Math.round((p.z + Math.cos(player.rot) * 2.8) * 2) / 2; e.it.x = x; e.it.z = z; e.m.position.set(x, 0.05, z); const w = whereAt(x, z), ok = !!w; if (e.ok !== ok) { e.ok = ok; e.m.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = ok ? 0.85 : 0.25; } }); } } });
-  NX.cam(() => String(worldId).startsWith('k2_coloc_') && !fpv && !tpv ? [player.pos.x, 15 + (player.jy || 0) * 0.4, player.pos.z + 12, player.pos.x, 0.8, player.pos.z - 1] : null); HOOK.hurt.push(() => String(worldId).startsWith('k2_coloc_') ? 0 : 1);
+  NX.cam(() => String(worldId).startsWith('k2_coloc_') && !fpv && !tpv ? [player.pos.x, 15 + (player.jy || 0) * 0.4, player.pos.z + 12, player.pos.x, 0.8, player.pos.z - 1] : null, true); HOOK.hurt.push(() => String(worldId).startsWith('k2_coloc_') ? 0 : 1);
   const whereAt = (x, z) => { const h = CO.d && CO.d.home; return !h ? null : inLiv(x, z) ? 'salon' : inRoom(h.room, x, z) ? 'chambre' : null; }, listOf = w => { const h = CO.d.home; return w === 'salon' ? h.living : h.members.find(m => m.room === h.room).decor; };
   const save = async (w, l) => { const d = await K.call('POST', '/coloc/decor', {where: w, items: l}); if (d) { cset(d); decor(); sfx('item', 0.1); } return d; };
   const stop = () => { if (CO.edit) { if (CO.edit.m.parent) CO.edit.m.parent.remove(CO.edit.m); CO.edit = null; } NX.bar('nxco', null); };
@@ -55145,7 +55172,7 @@ setInterval(() => {
     player.pos.set(-1.7, 0, 3.5); player.rot = 0; player.vy = 0; const tr = a.tr; let y = 0, spin = 0, bow = 0; if (tr) { tr.t += dt; const u = Math.min(1, tr.t / 0.8), s = Math.sin(u * Math.PI); if (tr.f === 0) y = s * 2.6; else if (tr.f === 1) { spin = u * TAU; y = s * 0.8; } else if (tr.f === 2) bow = s * 0.5; else { y = s * 1.9; Z.ring.visible = u < 1; Z.ring.position.set(1.6, 2.6, 3.5); } if (u >= 1) a.tr = null; } player.jy = y * 0.6; if (a.m) { a.m.g.position.set(1.8, y, 3.5); a.m.g.rotation.set(bow, spin, 0); a.m.anim(time, y > 0.1 || !tr); } player.rot = spin;
     if (a.end) return; const q = a.seq[a.i]; if (!q) { finish(); return; } if (a.t > q.at + 0.6) { a.i++; a.combo = 0; a.app = Math.max(0, a.app - 6); dmgNum(player.pos, __t('Raté…'), '#ff9a8b', 4.5); return; } const w = clamp((q.at - a.t) / 1.2, 0, 1); K.hud('nxcq', `<span style="display:inline-flex;align-items:center;justify-content:center;width:66px;height:66px;border-radius:50%;font-size:32px;border:4px solid ${Math.abs(a.t - q.at) < 0.4 ? '#5fe07a' : '#ffc933'};box-shadow:0 0 0 ${Math.round(w * 26)}px #ffc93333;margin:${Math.round(w * 4)}px 0">${FIG[q.f][0]}</span><br><b>${FIG[q.f][1]} !</b> · figure ${a.i + 1}/${a.seq.length}<br>👏 <span style="display:inline-block;width:150px;height:10px;border-radius:6px;background:#ffffff33;vertical-align:middle"><i style="display:block;width:${a.app}%;height:100%;border-radius:6px;background:#ffc933"></i></span>`, '#ffc933');
   });
-  HOOK.speed.push(() => worldId === CI && Z.act ? 0 : 1); HOOK.hurt.push(() => worldId === CI ? 0 : 1); NX.cam(() => worldId === CI ? Z.act ? [0, 6, 16.5, 0, 3, 0] : [player.pos.x * 0.6, 9, Math.min(21, player.pos.z + 13), player.pos.x * 0.6, 2.5, player.pos.z - 3] : null);
+  HOOK.speed.push(() => worldId === CI && Z.act ? 0 : 1); HOOK.hurt.push(() => worldId === CI ? 0 : 1); NX.cam(() => worldId === CI && Z.act ? [0, 6, 16.5, 0, 3, 0] : null); NX.cam(() => worldId === CI ? [player.pos.x * 0.6, 9, Math.min(21, player.pos.z + 13), player.pos.x * 0.6, 2.5, player.pos.z - 3] : null, true);
   { const keyF = {1: 0, 2: 1, 3: 2, 4: 3}; document.addEventListener('keydown', e => { if (Z.act && !e.repeat && keyF[e.key] != null) { e.preventDefault(); e.stopImmediatePropagation(); hit(keyF[e.key]); } }, true); } K.pad.push((i, p) => { if (!Z.act || i > 3) return false; if (p) hit([0, 1, 2, 3][i]); return true; });
   PANELS.nx_cirque = {title: () => __t('🎪 Le cirque du dimanche'), html: () => { const d = ZD(), o = sunday(); return item(o ? __t('🎪 Le chapiteau est ouvert !') : __t('Le grand spectacle, c’est dimanche'), o ? __t('Fais un numéro avec ta monture : réussis les figures au bon moment et gagne les applaudissements (récompense 3 fois par jour).') : __t('En semaine, le chapiteau sert aux répétitions : tu peux t’entraîner, sans récompense.')) + (worldId === CI ? row(btn('nx_cistart', o ? __t('🎪 Faire mon numéro') : __t('🎯 Répéter'), '', 'green')) + __t('<small>Boutons à l’écran, touches 1 à 4, ou les quatre boutons de la manette.</small>') : row(btn('nx_cigo2', __t('🎪 Entrer sous le chapiteau'), '', 'green'))) + (d.n ? item(__t('Ton meilleur numéro'), __tt`${d.best} sur 100 · ${d.n} spectacle${d.n > 1 ? 's' : ''}`) : ''); }};
   ACTS.nx_cigo2 = () => K.go(CI, __t('🎪 Mesdames et messieurs…')); ACTS.nx_cistart = () => { if (worldId === CI && !Z.act) start(sunday()); };
@@ -61897,6 +61924,7 @@ ${PC} #topr:has(.mgrp.open){z-index:45}`;
   function chercher() {
     const vus = new Set(); EF.n = 90; P.g.getWorldPosition(but); but.y += 1.4; pt.copy(but).sub(camera.position); const d = pt.length(); if (d < 2) return vus; rayon.origin.copy(camera.position); rayon.direction.copy(pt).normalize();
     for (const o of worldGroup.children) { if (exclu(o)) continue; const b = boite(o); if (!b) continue; if (b.containsPoint(camera.position) || rayon.intersectBox(b, pt) && pt.distanceTo(camera.position) < d - 0.9 && b.max.y > but.y + 0.2) vus.add(o); }
+    if (orbOn() && ORB_WALL.voir && ORB_WALL.wg === worldGroup) ORB_WALL.voir.forEach(o => { for (let q = o; q; q = q.parent) if (vus.has(q)) return; vus.add(o); }); /* vue libre sous un toit */
     enemies.forEach(e => vus.delete(e.g)); if (typeof mountObj !== 'undefined' && mountObj) vus.delete(mountObj.g); return vus;
   }
   function effacer(dt) {
@@ -64321,7 +64349,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
     [[-10, -36], [10, -36]].forEach(([x, z]) => { const p = W0(B(3.4, 1.4, 5, 0x8a9480)); p.position.set(x, 0.7, z); [-1, 0, 1].forEach(k => { const o = W0(B(0.9, 1, 1.2, 0x9aa592)); o.position.set(x + k * 1.05, 0.5, z + 3); }); }); makeDock('boat'); spawnEnemy('goliath', false, Math.random); const e = enemies[enemies.length - 1]; e.pos.set(0, 0, -8); e.home.set(0, 0, -8); e.def = Object.assign({}, e.def, {size: 3.76}); e.g.scale.setScalar(3.76); GL.e = e;
   };
   /* il est immense au début : la caméra recule pour le voir en entier */
-  NX.cam(() => { const e = GL.e; if (worldId !== GO || !e || e.dead || GL.fuite || fpv || tpv || e.def.size < 1.6 || !e.aggro) return null; const k = e.def.size; return [player.pos.x, 9 + k * 3.2, player.pos.z + 10 + k * 3.4, (player.pos.x + e.pos.x) / 2, k * 0.9, (player.pos.z + e.pos.z) / 2]; });
+  NX.cam(() => { const e = GL.e; if (worldId !== GO || !e || e.dead || GL.fuite || fpv || tpv || e.def.size < 1.6 || !e.aggro) return null; const k = e.def.size; return [player.pos.x, 9 + k * 3.2, player.pos.z + 10 + k * 3.4, (player.pos.x + e.pos.x) / 2, k * 0.9, (player.pos.z + e.pos.z) / 2]; }, true);
   /* ================= n° 22 : les deux frères ================= */
   const FR = 'ile_freres', DU = {e: [], t: [0, 0]}, FN = [__t('Brasier'), __t('Givre')], FC = [0xff6a2a, 0x5fc8ff];
   ['a', 'b'].forEach((q, i) => { ENEMIES['frere_' + q] = {name: FN[i], shape: 'humanoid', color: FC[i], accent: i ? 0xdff4ff : 0xffe27a, size: 2.1, hp: 520, dmg: 10, speed: 3.9, h: 2.6, boss: true, brain: (e, dt, d) => frere(e, i, dt, d)}; });
@@ -65011,7 +65039,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   }
   const up0 = update; update = function (dt) { const r = up0(dt); if (SM.on && SM.g && !voyage) { const g = SM.g, u = g.userData, b = !!(player.pos.x - (SM.lx || 0) || player.pos.z - (SM.lz || 0)), y = (player.jy || 0) + 0.15 + (UW.on ? 0 : sin(time * 1.6) * 0.07), da = Math.atan2(sin(player.rot - g.rotation.y), cos(player.rot - g.rotation.y)), vy = (y - g.position.y) / Math.max(0.01, dt); SM.lx = player.pos.x; SM.lz = player.pos.z; g.position.set(player.pos.x, y, player.pos.z); g.rotation.y += da * Math.min(1, dt * 6); g.rotation.z += (-da * 0.3 - g.rotation.z) * Math.min(1, dt * 4); g.rotation.x += (Math.max(-0.35, Math.min(0.35, -vy * 0.05)) - g.rotation.x) * Math.min(1, dt * 4); SM.v += ((b ? 1 : 0.12) - SM.v) * Math.min(1, dt * 3); u.h.rotation.z += dt * 16 * SM.v; u.co.visible = SM.ph && UW.on; u.l.forEach(l => l.material.color.setHex(SM.ph ? 0xfffbe0 : 0x8a8f9c)); sit(u.pil); if (UW.on && b && Math.random() < dt * 9) wxKick(g.position.x - sin(g.rotation.y) * 3, y + 1, g.position.z - cos(g.rotation.y) * 3, 0xdff6ff, 1, 1.2, 0.4, -2.5); } if (auLarge() && SM.feu && !voyage) lumiere(); return r; };
   const sit = h => { if (h.legL) { h.legL.rotation.x = h.legR.rotation.x = -1.4; h.armL.rotation.x = h.armR.rotation.x = -0.9; } };
-  NX.cam(() => { if (!SM.on || window.MER2.vue || fpv || tpv || !auLarge()) return null; const y = player.jy || 0, n = innerWidth < innerHeight ? 1.25 : 1, u = UW.on ? 1 : 0; return [player.pos.x, y + (u ? 11 : 15) * n, player.pos.z + (u ? 15 : 19) * n, player.pos.x, y + 0.5, player.pos.z - 4]; });
+  NX.cam(() => { if (!SM.on || window.MER2.vue || fpv || tpv || !auLarge()) return null; const y = player.jy || 0, n = innerWidth < innerHeight ? 1.25 : 1, u = UW.on ? 1 : 0; return [player.pos.x, y + (u ? 11 : 15) * n, player.pos.z + (u ? 15 : 19) * n, player.pos.x, y + 0.5, player.pos.z - 4]; }, true);
 
   /* ================= boutons et fenêtres ================= */
   { const st = document.createElement('style'); st.textContent = 'body.sm253 :is(#hotbar,#quests,#wname){display:none!important}body.sm253t #mbtns>:not(#bUp):not(#bDown):not(#bAtk){display:none!important}body.sm253t #sm253{bottom:auto!important;top:calc(196px + env(safe-area-inset-top))}body.sm253t #mer253{top:calc(250px + env(safe-area-inset-top))!important;width:min(250px,calc(100vw - 150px))!important}body.sm253m #wSub{font-size:13px;color:#1d2340;font-weight:700}'; document.head.appendChild(st); }
@@ -65154,7 +65182,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
     if (EV.ph === 'tourne') { EV.t += dt; if (EV.saut) return; const u = Math.max(0, Math.min(1, (EV.t - 0.9) / 3.4)), k = u * u * (3 - 2 * u); EV.g.rotation.z = Math.PI * (1 - k); player.jy = sin(k * Math.PI) * 2.6; player.vy = 0; player.pos.x *= 1 - dt; player.pos.z += (3 - player.pos.z) * dt; camShake = Math.max(camShake, u > 0 && u < 1 ? 0.06 : 0); if (u >= 1) { EV.ph = 'fini'; player.jy = 0; colliders.length = 0; EV.meu.forEach(o => colliders.push({x: -o.x, z: o.z, r: 1.6})); EV.tra.forEach(t => { t.b.visible = false; }); const d = dE(); d.n++; K.save(); gain('envers', 2, EV.faux ? 0.8 : 1.3, EV.faux ? __t('🏠 La maison est à l’endroit !') : __t('🏠 La maison est à l’endroit, du premier coup !')); achCheck(); montre(); } }
     const L = 12.2; player.pos.x = Math.max(-L, Math.min(L, player.pos.x)); player.pos.z = Math.max(-L, Math.min(L + 0.4, player.pos.z)); if (frame % 30 === 0) montre();
   }
-  NX.cam(() => { if (!at(EN) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x * 0.55, 5.4 + player.jy * 0.35, Math.min(24, player.pos.z + 11.5 * n), player.pos.x * 0.75, 2.6 + player.jy * 0.5, player.pos.z - 4]; }); HOOK.speed.push(() => (worldId === EN && (EV.saut || EV.ph === 'tourne') ? 0 : 1));
+  NX.cam(() => { if (!at(EN) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x * 0.55, 5.4 + player.jy * 0.35, Math.min(24, player.pos.z + 11.5 * n), player.pos.x * 0.75, 2.6 + player.jy * 0.5, player.pos.z - 4]; }, true); HOOK.speed.push(() => (worldId === EN && (EV.saut || EV.ph === 'tourne') ? 0 : 1));
   const enversGo = () => { if (at(EN)) { closePanel(); buildWorld(EN); player.pos.set(0, 0, 8); return; } aller(EN, __t('🙃 La maison à l’envers'), 0, 8); };
 
   /* ================= n° 48 : le château gonflable ================= */
@@ -65184,7 +65212,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
     if (frame % 10 === 0) K.hud('gon254', panelOpen ? null : GF.ph === 'fini' ? `🏆 ${temps(GF.t)}` : `⭐ ${GF.n} / ${NE} · 🎈 ${G.pv} · ⏱️ ${temps(GF.t)}`, '#ff7ab0');
   }
   function fini() { const d = dG(), t = GF.t, rec = !d.best || t < d.best; GF.ph = 'fini'; GF.G.f = 0; if (rec) d.best = Math.round(t * 10) / 10; d.n++; K.save(); gain('gonfle', 3, 1.2, __tt`🎈 Sire Pouêt s’envole en faisant pouêt ! ${temps(t)}${rec ? ' 🏅 record !' : ''}`); achCheck(); setTimeout(() => { if (at(GO)) openPanel('gon254'); }, 4200); }
-  NX.cam(() => { if (!at(GO) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.35 : 1, y = player.jy || 0; return [player.pos.x * 0.86, 8 + y * 0.8, player.pos.z + 15 * n, player.pos.x * 0.94, 2.2 + y * 0.85, player.pos.z - 5]; });
+  NX.cam(() => { if (!at(GO) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.35 : 1, y = player.jy || 0; return [player.pos.x * 0.86, 8 + y * 0.8, player.pos.z + 15 * n, player.pos.x * 0.94, 2.2 + y * 0.85, player.pos.z - 5]; }, true);
   { const j1 = tryJump; tryJump = function () { if (!at(GO)) return j1.apply(this, arguments); if (busy() || player.dying) return; if (Math.abs((player.jy || 0) - groundAt(player.pos.x, player.pos.z)) < 0.12 && (player.vy || 0) < 0.5) { player.vy = 15; sfx('swing', 0.1); } }; }
   PANELS.gon254 = {title: () => __t('🎈 Le château gonflable'), html: () => { const d = dG(); return item(__t('Tout rebondit : le sol, les murs et le gardien'), __tt`Attrape les ${NE} étoiles en montant de tour en tour. Garde ${IS_TOUCH ? __t('le bouton de saut') : __t('Espace')} appuyé pour rebondir plus haut. Puis saute trois fois sur la tête de Sire Pouêt.`) + (d.best ? item(__t('🏅 Ton record'), temps(d.best)) : '') + row(btn('gon254', at(GO) ? __t('Recommencer') : __t('Y aller'), '', 'green') + (at(GO) ? btn('quit254', __t('Partir'), '', 'red') : '')); }};
   ACTS.gon254 = () => { closePanel(); if (at(GO)) { buildWorld(GO); player.pos.set(0, 0, 20); player.jy = 0; } else aller(GO, __t('🎈 Le château gonflable'), 0, 20); }; ACTS.quit254 = () => { closePanel(); K.back(); };
@@ -65222,7 +65250,7 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   }
   /* le premier pas du plus court chemin entre deux cases */
   function pas(x0, y0, x1, y1) { const g = MZ.g, key = (x, y) => y * NM + x, de = new Map([[key(x1, y1), null]]), f = [[x1, y1]]; if (!g[y0] || g[y0][x0]) return [x1, y1]; for (let i = 0; i < f.length; i++) { const [x, y] = f[i]; if (x === x0 && y === y0) return de.get(key(x, y)) || [x1, y1]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (!g[Y] || g[Y][X] !== 0 || de.has(key(X, Y))) continue; de.set(key(X, Y), [x, y]); f.push([X, Y]); } } return null; }
-  NX.cam(() => { if (!at(MA) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.35 : 1; return [player.pos.x, 12.5 * n, player.pos.z + 5.5 * n, player.pos.x, 0.8, player.pos.z - 0.6]; });
+  NX.cam(() => { if (!at(MA) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.35 : 1; return [player.pos.x, 12.5 * n, player.pos.z + 5.5 * n, player.pos.x, 0.8, player.pos.z - 0.6]; }, true);
   PANELS.mais254 = {title: () => __t('🌽 Le labyrinthe de maïs'), html: () => { const d = dM(); return item(__tt`Récolte n° ${d.r}`, __t('Trouve la sortie et ramasse les 5 épis d’or. Quand tu sors, le champ est récolté et il repousse autrement. La nuit, un épouvantail te suit : il s’arrête dès que tu le regardes.')) + row(btn('mais254', at(MA) ? __t('Entrer dans le nouveau champ') : __t('Y aller'), '', 'green') + btn('mais254n', d.nuit ? __t('🌙 Toujours la nuit : oui') : __t('🌙 Toujours la nuit : non'), '', d.nuit ? 'gold' : 'alt') + (at(MA) ? btn('quit254', __t('Partir'), '', 'red') : '')) + item(__t('🌽 Champs terminés'), `${d.n}${d.nu ? ` · 🎃 ${d.nu}` : ''}`); }};
   ACTS.mais254 = () => { closePanel(); if (at(MA)) { buildWorld(MA); player.pos.set(pos(1), 0, 33); player.jy = 0; } else aller(MA, __t('🌽 Le labyrinthe de maïs'), pos(1), 33); }; ACTS.mais254n = () => { const d = dM(); d.nuit = d.nuit ? 0 : 1; K.save(); renderPanel(); };
   { const n0 = nightAmount; nightAmount = function () { const n = n0.apply(this, arguments); return worldId === MA && S && dM().nuit ? 1 : n; }; }
@@ -65364,11 +65392,11 @@ html.tx248,html.tx248 *{cursor:ew-resize!important}html.ty248,html.ty248 *{curso
   }
   const bulle = i => toast(`💬 <b>${__t(HAB[i][0])}</b> : ${__t(HAB[i][2])}`, '#ffe27a');
   function finG() { VG.fini = 1; const d = dV(); d.n++; K.save(); VG.mi.forEach(m => { m.g.visible = false; }); VG.ra.visible = false; gain('glacefin', 1, 3, __t('☀️ Toute la ville est réveillée !')); achCheck(); for (let k = 0; k < 5; k++) setTimeout(() => { if (at(GL)) sparks(V3((Math.random() - 0.5) * 30, 6, (Math.random() - 0.5) * 30), 0xffd84a, 24, 0.7); }, k * 350); setTimeout(() => { if (at(GL)) openPanel('gla255'); }, 5000); }
-  NX.cam(() => { if (!at(GL) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.4 : 1; return [player.pos.x * 0.45, 37 * n, player.pos.z * 0.4 + 25 * n, player.pos.x * 0.45, 0, player.pos.z * 0.4 + 1]; });
+  NX.cam(() => { if (!at(GL) || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.4 : 1; return [player.pos.x * 0.45, 37 * n, player.pos.z * 0.4 + 25 * n, player.pos.x * 0.45, 0, player.pos.z * 0.4 + 1]; }, true);
   PANELS.gla255 = {title: () => __t('❄️ La ville sous la glace'), html: () => { const d = dV(); return item(__t('Des rues gelées depuis mille ans'), __t('Le cristal de soleil envoie un rayon. Tourne les miroirs pour le guider jusqu’à la porte 🎯 : la glace fond et quelqu’un se réveille. Il y a six portes, et les miroirs changent à chaque visite.')) + row(btn('gla255', at(GL) ? __t('Recommencer') : __t('Y aller'), '', 'green') + (at(GL) ? btn('quit255', __t('Partir'), '', 'red') : '')) + __tt`<h3>Habitants réveillés : ${d.a.length} / ${HAB.length}</h3>` + HAB.map((h, i) => d.a.includes(i) ? item(`🙂 ${__t(h[0])}`, `« ${__t(h[2])} »`) : item('🧊 ???', __t('Encore gelé'))).join(''); }};
   ACTS.gla255 = () => { closePanel(); if (at(GL)) { buildWorld(GL); player.pos.set(0, 0, 21); } else aller(GL, __t('❄️ La ville sous la glace'), 4, 22); };
 
-  NX.cam(() => { if (fpv || tpv || voyage) return null; const n = innerWidth < innerHeight ? 1.35 : 1, x = player.pos.x, z = player.pos.z; if (worldId === MO) return [x * 0.92, 17 * n, z * 0.92 + 21 * n, x * 0.92, 3, z * 0.92 - 4]; if (worldId === OB) return [x * 0.7, 9 * n, z * 0.8 + 19 * n, x * 0.6, 4.5, z * 0.7 - 8]; return null; });
+  NX.cam(() => { if (fpv || tpv || voyage) return null; const n = innerWidth < innerHeight ? 1.35 : 1, x = player.pos.x, z = player.pos.z; if (worldId === MO) return [x * 0.92, 17 * n, z * 0.92 + 21 * n, x * 0.92, 3, z * 0.92 - 4]; if (worldId === OB) return [x * 0.7, 9 * n, z * 0.8 + 19 * n, x * 0.6, 4.5, z * 0.7 - 8]; return null; }, true);
   HOOK.tick.push(dt => { if (!W || !S || voyage) return; if (worldId === MO) moulinsTick(dt); else if (worldId === GL) glaceTick(dt); }); HOOK.travel.push(() => { ['mou255', 'gla255'].forEach(k => K.hud(k, null)); if (VI.o && VI.o.open) VI.o.close(); });
   K.add({cmd: '/observatoire', alias: ['/grandtelescope'], panel: 'obs255', cat: 'collection', title: __t('🔭 Le grand observatoire'), desc: __t('Un télescope au sommet : cherche les planètes, prends-les en photo et remplis l’atlas du ciel.'), test: ['/atlasok', 'Observatoire : atlas complet', () => { const d = dO(); AS.forEach(a => { d.a[a.k] = 3; }); K.save(); }]});
   K.add({cmd: '/moulins', alias: ['/ileauxmoulins'], panel: 'mou255', cat: 'aventure', title: __t('🌬️ L’île aux moulins'), desc: __t('Tourne chaque moulin face au vent pour allumer toute l’île. Attention aux cordes qui les relient !'), test: ['/moulinsok', __t('Moulins : tout régler'), () => { if (at(MO) && !ML.fini) { ML.a.fill(ML.p.v); gagneM(); } }]});
@@ -69084,7 +69112,7 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
   };
   function debout(h, barreur) { player.rot = h; P.g.rotation.set(0, h, 0); P.g.position.set(0, 0, 0); P.g.userData.bt286 = true; P.legL.rotation.x = P.legR.rotation.x = 0; if (barreur && !FISH.st) { P.armL.rotation.x = P.armR.rotation.x = -1.05 + sin(time * 1.3) * 0.06; } }
   let silT = 0; function sillage(dt, x, z, h, v) { if (v < 2) return; silT -= dt; if (silT > 0) return; silT = 0.1; [-1, 1].forEach(s => wxKick(x - sin(h) * 4.4 + cos(h) * s * 1.2, -0.6, z - cos(h) * 4.4 - sin(h) * s * 1.2, 0xffffff, 1, 1.4, 0.7, 6)); if (v > 7) wxKick(x + sin(h) * 5.4, -0.4, z + cos(h) * 5.4, 0xffffff, 2, 2.4, 1.6, 8); }
-  NX.cam(() => { if (!(BT.on || EQ.on) || M2.vue || LV.on || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x, 19 * n, player.pos.z + 25 * n, player.pos.x, 1.5, player.pos.z - 7]; });
+  NX.cam(() => { if (!(BT.on || EQ.on) || M2.vue || LV.on || fpv || tpv) return null; const n = innerWidth < innerHeight ? 1.3 : 1; return [player.pos.x, 19 * n, player.pos.z + 25 * n, player.pos.x, 1.5, player.pos.z - 7]; }, true);
 
   /* ================= au port : la barre du bateau et la longue-vue ================= */
   HOOK.world.push(id => {
