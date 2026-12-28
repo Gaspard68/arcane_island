@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.293.0](https://github.com/Gaspard68/arcane_island/compare/v2.292.0...v2.293.0) (2026-12-28)
+
+### Nouveautés
+
+* les univers créés sont pareils que ceux du jeu (place, portails, vrais modèles 3D, copie d'un univers) ([#63](https://github.com/Gaspard68/arcane_island/issues/63)) ([4c58130](https://github.com/Gaspard68/arcane_island/commit/4c58130fdd7d736a943447bbd5868e13df9171c8))
+
 ## [2.292.0](https://github.com/Gaspard68/arcane_island/compare/v2.291.0...v2.292.0) (2026-12-28)
 
 ### Nouveautés
