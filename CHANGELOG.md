@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.292.0](https://github.com/Gaspard68/arcane_island/compare/v2.291.0...v2.292.0) (2026-12-28)
+
+### Nouveautés
+
+* créer un univers de zéro depuis le tableau de bord (îles, armes, monstres, personnages, minerais) ([#62](https://github.com/Gaspard68/arcane_island/issues/62)) ([4143c42](https://github.com/Gaspard68/arcane_island/commit/4143c42f5b888a9a9d2fee8f50c98efc7ec5d669))
+
 ## [2.291.0](https://github.com/Gaspard68/arcane_island/compare/v2.290.0...v2.291.0) (2026-12-28)
 
 ### Nouveautés
