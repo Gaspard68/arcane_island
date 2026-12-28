@@ -22,8 +22,9 @@
     ['voler', __t('Voler'), 'voler'], ['autoclic', __t('Auto-clic (VIP)'), 'n'], ['vue', __t('Changer de vue'), 'vue'], ['roue', __t('Roue des emotes'), 'roue'],
     ['armePrec', __t('Arme précédente'), null], ['armeSuiv', __t('Arme suivante'), null], ['menu', __t('Menu (fenêtre ouverte : la fermer)'), null],
     ['role', __t('Action de groupe (mon rôle)'), null], ['cri', __t('Cri de ta monture'), null], ['sac', __t('Sac'), 'sac'], ['quetes', __t('Quêtes'), 'quetes'], ['ecurie', __t('Écurie'), 'ecurie'], ['carte', __t('Grande carte'), null],
-    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['duo', __t('Jouer à deux sur cet écran'), null], ['sacpret', __t('Prendre le sac prêt suivant'), null], ['graph', __t('Graphismes'), null], ['repere', __t('Marquer un endroit pour ton groupe'), null], ['sauver', __t('Sauvegarder tout de suite'), null], ['ou', __t('Où trouver ça ?'), null], ['minicarte', __t('Taille de la mini-carte'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
+    ['commandes', __t('Commandes'), 'commandes'], ['joueurs', __t('Multijoueur'), 'joueurs'], ['village', __t('Village entre amis'), null], ['notifs', __t('Notifications'), null], ['simple', __t('Écran simple (oui / non)'), null], ['coffre', __t('Ouvrir un coffre de session'), null], ['serie', __t('Série, compagnons, rivaux et mystère'), null], ['duo', __t('Jouer à deux sur cet écran'), null], ['sacpret', __t('Prendre le sac prêt suivant'), null], ['graph', __t('Graphismes'), null], ['repere', __t('Marquer un endroit pour ton groupe'), null], ['sauver', __t('Sauvegarder tout de suite'), null], ['ou', __t('Où trouver ça ?'), null], ['minicarte', __t('Taille de la mini-carte'), null], ['bateau', __t('Piloter ton bateau, ou en descendre'), null], ['cartemer', __t('Carte de la Grande Mer'), null], ['cap', __t('Rendre la barre au bateau (il suit le cap)'), null], ['tchat', __t('Tchat'), 'enter'], ['son', __t('Couper le son'), 'son']
   ];
+  const MER_ACT = {bateau: () => CMDS['/monbateau'](''), cartemer: () => openPanel('mer286'), cap: () => window.MER2.rendre()};
   const ACT = {}; ACTS_PAD.forEach(a => { ACT[a[0]] = a; });
   /* les touches du PC par défaut, si le module des touches au choix n'est pas là */
   const PC_DEF = {saut: ' ', interagir: 'e', potion: 'h', mana: 'u', special: 'g', transfo: 't', monture: 'r', voler: 'f', vue: 'v', roue: '0', sac: 'i', quetes: 'j', ecurie: 'b', commandes: 'c', joueurs: 'p', son: 'm'};
@@ -62,6 +63,7 @@
     if (a === 'repere') { if (running && !panelOpen && CMDS['/repere']) try { CMDS['/repere'](''); } catch (e) { void e; } return; } /* liste 6 */
     if (a === 'ou') { if (running && !panelOpen && CMDS['/outrouver']) try { CMDS['/outrouver'](''); } catch (e) { void e; } return; } /* liste 8 */
     if (a === 'minicarte') { if (running && !panelOpen && CMDS['/minicarte']) try { CMDS['/minicarte'](''); } catch (e) { void e; } return; }
+    if (MER_ACT[a]) { if (down && running && !panelOpen && !winOpen() && window.MER2) try { MER_ACT[a](); } catch (e) { void e; } return; } /* la Grande Mer */
     if (a === 'sauver') { if (running && CMDS['/sauvegarde']) try { CMDS['/sauvegarde'](''); } catch (e) { void e; } return; }
     if (a === 'graph') { if (running && !panelOpen && CMDS['/graphismes']) try { CMDS['/graphismes'](''); } catch (e) { void e; } return; }
     if (a === 'duo') { if (running && !panelOpen && CMDS['/deuxjoueurs']) try { CMDS['/deuxjoueurs'](); } catch (e) { void e; } return; }
@@ -75,13 +77,13 @@
       return;
     }
     if (a === 'menu') { if (winOpen()) key('escape', true); else if (running) { try { openPanel('cmds'); } catch (e) { void e; } } return; }
-    if (a === 'carte') { if (typeof mapOpen !== 'undefined' && mapOpen) key('escape', true); else if (running && !panelOpen) try { openBigMap(); } catch (e) { void e; } return; }
+    if (a === 'carte') { if (typeof mapOpen !== 'undefined' && mapOpen) key('escape', true); else if (running && !panelOpen) try { if (window.MER2 && worldId === window.MER2.MER) openPanel('mer286'); /* en mer : la carte où la croix choisit une île */ else openBigMap(); } catch (e) { void e; } return; }
     const k = pcKey(a); if (k) key(k, down);
   }
 
   /* ---------- fenêtres : aller d'un bouton à l'autre ---------- */
   const fcss = document.createElement('style');
-  fcss.textContent = '.padFocus{outline:4px solid #ffd84a!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(29,35,64,.55)!important}';
+  fcss.textContent = '.padFocus{outline:4px solid #ffd84a!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(29,35,64,.55)!important}#padCell#padCell{visibility:visible!important}' /* une règle cache ce qui flotte au-dessus d'une fenêtre ouverte : pas le carré jaune */;
   document.head.appendChild(fcss);
   /* la fenêtre du dessus : une fenêtre du menu, ou une grande fenêtre à part (dessin, mélodie, bataille navale…) */
   const winRoot = () => { const L = document.querySelectorAll('.k2ov'); return L.length ? L[L.length - 1] : panelOpen ? document.getElementById('panel') : null; };
@@ -89,8 +91,10 @@
   const barRoot = () => winRoot() || winOpen() ? null : document.querySelector('#k2ctrl, #k2bar') || [...document.querySelectorAll('.nxbar, #axbar')].find(e => e.offsetWidth && e.querySelector('button')) || null;
   const rootNow = () => winRoot() || barRoot();
   const scroller = () => { const r = winRoot(); return !r ? null : r.id === 'panel' ? document.getElementById('panelBody') : r.querySelector('.card'); };
-  let lastBox = null, cell = {x: 0, y: 0}, cellEl = null; /* le carré choisi dans un dessin (data-pgrid="colonnes,lignes") */
+  let lastBox = null, cell = {x: 0, y: 0}, neuf = true, cellEl = null; /* le carré choisi dans un dessin (data-pgrid="colonnes,lignes") */
   const gridOf = el => { const g = el && el.dataset && el.dataset.pgrid; if (!g) return null; const [w, h] = g.split(',').map(Number), r = el.getBoundingClientRect(), k = Math.min(r.width / w, r.height / h); return {w, h, k, x: r.left + (r.width - w * k) / 2, y: r.top + (r.height - h * k) / 2}; };
+  /* la carte de la mer : le nom de l'île sous le carré jaune s'affiche, comme avec la souris */
+  const survole = (el, g) => { if (el.dataset.psurvol != null) el.dispatchEvent(new PointerEvent('pointermove', {clientX: g.x + (cell.x + 0.5) * g.k, clientY: g.y + (cell.y + 0.5) * g.k, pointerType: 'mouse', bubbles: true})); };
   function showCell() {
     const g = gridOf(focusEl); if (!g) { if (cellEl) { cellEl.remove(); cellEl = null; } return; }
     cell.x = Math.max(0, Math.min(g.w - 1, cell.x)); cell.y = Math.max(0, Math.min(g.h - 1, cell.y));
@@ -108,6 +112,7 @@
     if (focusEl && focusEl !== el) focusEl.classList.remove('padFocus');
     focusEl = el; if (!el) return;
     el.classList.add('padFocus');
+    if (neuf && el.dataset.psurvol != null) { const g = gridOf(el); neuf = false; cell.x = g.w >> 1; cell.y = g.h >> 1; } /* carte de la mer : le carré part du milieu, là où tu es */
     try { el.scrollIntoView({block: 'nearest', inline: 'nearest'}); } catch (e) { void e; }
     lastBox = el.getBoundingClientRect();
   }
@@ -118,7 +123,7 @@
       setFocus(near && near[0] < 24 ? near[1] : L.find(el => el.id !== 'panelClose' && !('x' in el.dataset)) || L[0]); if (!near || near[0] >= 24) return;
     }
     const g = gridOf(focusEl);
-    if (g) { const nx = cell.x + dx, ny = cell.y + dy; if (nx >= 0 && ny >= 0 && nx < g.w && ny < g.h) { cell.x = nx; cell.y = ny; return; } }
+    if (g) { const nx = cell.x + dx, ny = cell.y + dy; if (nx >= 0 && ny >= 0 && nx < g.w && ny < g.h) { cell.x = nx; cell.y = ny; survole(focusEl, g); return; } }
     if (dx && focusEl.type === 'range') { const st = (+focusEl.max - +focusEl.min) / 20 || 1; focusEl.value = +focusEl.value + dx * Math.max(st, +focusEl.step || 0); ['input', 'change'].forEach(n => focusEl.dispatchEvent(new Event(n, {bubbles: true}))); return; }
     const r0 = focusEl.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
     let best = null, bs = 1e9;
@@ -181,7 +186,7 @@
       if (v) scrollPanel(Math.sign(v) * Math.pow((Math.abs(v) - DEAD) / (1 - DEAD), 1.5), dt);
     } else if (rm > DEAD) look(Math.abs(rx) > DEAD * 0.7 ? rx : 0, Math.abs(ry) > DEAD * 0.7 ? ry : 0, dt);
     if (focusEl && (!rootNow() || !rootNow().contains(focusEl))) setFocus(null);
-    if (!rootNow()) lastBox = null;
+    if (!rootNow()) { lastBox = null; neuf = true; }
     showCell();
     /* boutons */
     gp.buttons.forEach((b, i) => {
@@ -200,6 +205,7 @@
         if (i === 12) return moveFocus(0, -1); if (i === 13) return moveFocus(0, 1); if (i === 14) return moveFocus(-1, 0); if (i === 15) return moveFocus(1, 0);
         if (i === 0) return pressFocus();
         if (i === 1 || i === 9) { const r = winRoot(), x = r.id !== 'panel' && r.querySelector('[data-x]'); if (x) x.click(); else key('escape', true); return; }
+        if (i === 6 || i === 7) { const z = winRoot().querySelector(`[data-pzoom="${i === 6 ? '-' : '+'}"]`); if (z) { z.click(); const g = gridOf(focusEl); if (g) survole(focusEl, g); } return; } /* LT / RT : zoom de la carte de la mer */
         if (i === 4 || i === 5) { const pb = scroller(); if (pb) pb.scrollTop += (i === 5 ? 1 : -1) * pb.clientHeight * 0.85; return; }
         return;
       }
@@ -208,6 +214,8 @@
       if (typeof K2 !== 'undefined' && K2.pad && K2.pad.some(f => { try { return f(i, p); } catch (e) { void e; return false; } })) return;
       const bar = barRoot();
       if (bar) {
+        /* au bord de l'eau et sur ton bateau : Y parle à celui qui est tout près tant que la croix n'a rien choisi, et B oublie le bouton choisi */
+        if (bar.id === 'vue285' || bar.id === 'bar286') { const ch = bar.contains(focusEl); if (i === 3 && !ch && curInteract) return doAct('interagir', p); if (i === 1 && ch) { if (p) setFocus(null); return; } }
         if (i >= 12 && i <= 15) { if (p) moveFocus(i === 14 ? -1 : i === 15 ? 1 : 0, i === 12 ? -1 : i === 13 ? 1 : 0); return; }
         if (bar.id === 'axbar' || bar.classList.contains('nxbar')) { /* Y appuie : A reste le saut ; sans choix, c'est le premier bouton */
           if (i === 3 && (bar.contains(focusEl) || bar.id !== 'axbar')) { if (p) { if (!bar.contains(focusEl)) moveFocus(0, 1); pressFocus(); } return; }
@@ -234,7 +242,7 @@
       h += K2.fold(/*fr*/'padFixe', __t('Toujours pareil'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('Joystick gauche : se déplacer (fenêtre ouverte : faire défiler).')}</small><small>${__t('Joystick droit : regarder à gauche, à droite, en haut et en bas (en vue de dessus : zoom, et il passe en vue de derrière si tu le pousses sur le côté).')}</small>`
         + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`, false);
       h += K2.fold(/*fr*/'padEnsemble', __t('Jouer ensemble'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('📨 Une invitation à l’écran (base, ami, duel) : croix pour choisir Accepter ou Refuser, Y pour appuyer.')}</small><small>${__t('📍 Choisis l’action « Marquer un endroit pour ton groupe » sur un bouton, plus bas, pour poser un repère sans clavier.')}</small></div>`, false);
-      h += K2.fold(/*fr*/'padJeux', __t('Dans les jeux'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small></div>`, false);
+      h += K2.fold(/*fr*/'padJeux', __t('Dans les jeux'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small><small>${__t('⛵ Bateau : joystick gauche pour naviguer, croix pour choisir un bouton en bas de l’écran, Y pour appuyer (ou pour parler à quelqu’un tout près), B pour oublier le bouton choisi.')}</small><small>${__t('🗺️ Carte de la Grande Mer : la croix déplace le carré jaune et montre le nom de l’île, A met le cap dessus, LT / RT pour dézoomer ou zoomer.')}</small></div>`, false);
       h += `<div class="item" style="gap:6px"><b>${__t('Réglages')}</b>`
         + `<label class="row" style="gap:6px;align-items:center"><small>${__t('Vitesse du joystick droit')}</small><input id="b110sens" type="range" min="1" max="10" value="${OPT.sens}" style="flex:1"><b>${OPT.sens}</b></label>`
         + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('b110inv', OPT.inv ? __t('↕️ Haut / bas inversés : oui') : __t('↕️ Haut / bas inversés : non'), '', OPT.inv ? 'green' : 'alt')}${btn('b110vib', OPT.vib ? __t('📳 Vibrations : oui') : __t('📳 Vibrations : non'), '', OPT.vib ? 'green' : 'alt')}</div></div>`;
@@ -260,7 +268,7 @@
   window.m110 = {noms: ACTS_PAD, BTN, actOf, doAct, moveFocus, pressFocus, look, BIND: () => BIND, setWait: a => { waitAct = a; }, OPT};
 
   HELP_EXTRA.push(`<div class="item"><b>🎮 ${__t('Jouer à la manette (/manette)')}</b><small>${__t('Branche une manette Xbox ou PlayStation à l’ordinateur. Joystick gauche pour bouger, joystick droit pour regarder autour de toi. Dans les fenêtres : joystick pour faire défiler, croix pour choisir un bouton, A pour appuyer, B pour fermer. Chaque bouton se change dans /manette, comme les touches du clavier.')}</small></div>`);
-  AIDE_EXTRA.push(__t('🎮 /manette : jouer avec une manette Xbox ou PlayStation (boutons au choix)'));
+  AIDE_EXTRA.push(__t('🎮 /manette : jouer avec une manette Xbox ou PlayStation (boutons au choix)'), __t('⛵ À la manette, sur la carte de la mer : la croix choisit une île, A met le cap dessus'));
   ACTIVITIES.push([__t('🎮 Jouer à la manette'), '/manette']);
   ACT_INFO['/manette'] = ['jeux', __t('🎮 Jouer à la manette'), __t('Branche une manette Xbox ou PlayStation à l’ordinateur et joue sans clavier. Chaque bouton se choisit.')];
   CMD_EXTRA.push([__t('Jouer à la manette (boutons au choix)'), '/manette', false]);
