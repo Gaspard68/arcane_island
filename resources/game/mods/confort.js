@@ -107,7 +107,8 @@
     ['voler', 'Voler', 'f'], ['special', 'Attaque spéciale', 'g'], ['transfo', 'Transformation', 't'], ['potion', 'Potion de vie', 'h'],
     ['mana', 'Potion de mana', 'u'], ['sac', 'Sac', 'i'], ['quetes', 'Quêtes', 'j'], ['ecurie', 'Écurie', 'b'],
     ['commandes', 'Commandes', 'c'], ['vue', 'Changer de vue', 'v'], ['joueurs', 'Multijoueur', 'p'], ['son', 'Couper le son', 'm'],
-    ['roue', 'Roue des emotes', '0']
+    ['roue', 'Roue des emotes', '0'],
+    ['bateau', 'Piloter ton bateau, ou en descendre', '8'], ['cartemer', 'Carte de la Grande Mer', '9'], ['cap', 'Rendre la barre au bateau (il suit le cap)', ';'], ['minicarte', 'Taille de la mini-carte', ':']
   ];
   const DEF = {}; ACTIONS.forEach(([a, , d]) => { DEF[a] = d; });
   let BIND = {}; try { BIND = JSON.parse(lsGet('confort_touches', '{}')) || {}; } catch (e) { BIND = {}; }
@@ -121,7 +122,7 @@
     ACTIONS.forEach(([a]) => { const b = keyOf(a); if (a === 'roue') TR[b] = 'roue'; else if (b !== DEF[a]) TR[b] = a; });
   }
   buildTR();
-  const keyName = k => k === ' ' ? 'Espace' : k === 'shift' ? 'Maj' : k.length === 1 ? k.toUpperCase() : k;
+  const keyName = k => k === ' ' ? 'Espace' : k === 'shift' ? 'Maj' : /^[;:]$/.test(k) ? `«\u00a0${k}\u00a0»` : k.length === 1 ? k.toUpperCase() : k;
   let waitKey = null, FAKE = false;
   function fakeKey(type, key, rep) {
     FAKE = true;
