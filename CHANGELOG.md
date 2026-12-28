@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.285.1](https://github.com/Gaspard68/arcane_island/compare/v2.285.0...v2.285.1) (2026-12-28)
+
+### Corrections
+
+* plus de deuxième bateau garé quand on arrive sur une île avec le sien ([#54](https://github.com/Gaspard68/arcane_island/issues/54)) ([78d8d6e](https://github.com/Gaspard68/arcane_island/commit/78d8d6e02eceb12c8de41a6db3b525713c4b5d8a))
+
 ## [2.285.0](https://github.com/Gaspard68/arcane_island/compare/v2.284.3...v2.285.0) (2026-12-28)
 
 ### Nouveautés
