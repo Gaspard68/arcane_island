@@ -6,7 +6,7 @@
   const boucle = (o, f) => { let l = performance.now(); const go = n => { if (!o.open) return; const dt = Math.min(0.05, (n - l) / 1000); l = n; if (!document.hidden) f(dt); requestAnimationFrame(go); }; requestAnimationFrame(go); };
   const touches = (o, bas, haut) => { const kd = ev => { if (!o.open) { document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true); return; } if (bas(ev.key.toLowerCase(), ev.repeat)) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, ku = ev => { if (o.open && haut) haut(ev.key.toLowerCase()); }; document.addEventListener('keydown', kd, true); document.addEventListener('keyup', ku, true); };
   const police = n => /*fr*/`800 ${n}px Baloo 2, system-ui, sans-serif`, rond = (c, x, y, w, h, r, f) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); if (f) { c.fillStyle = f; c.fill(); } };
-  let PAD = null; K.pad.push((i, p) => PAD && PAD.o.open ? PAD.f(i, p) : false);
+  let PAD = null; (K.padOv = K.padOv || []).push((i, p) => PAD && PAD.o.open ? PAD.f(i, p) : false);
   const gauche = k => k === 'arrowleft' || k === 'q' || k === 'a', droite = k => k === 'arrowright' || k === 'd', haut = k => k === 'arrowup' || k === 'z' || k === 'w', bas = k => k === 'arrowdown' || k === 's';
   function finPartie(jeu, score, o, rejouer) {
     const vieux = NX.mine(jeu), d = K.data('arcade234', {n: 0}); d.n++; d[jeu] = (d[jeu] || 0) + 1; NX.score(jeu, score); const seuil = {casse: 1500, serpent: 15, blocs: 2000}[jeu], g = NX.pay('arcade234', 6, clamp(score / seuil, 0.2, 2)); K.save(); achCheck(); sfx(score > vieux ? 'level' : 'die', 0.2);

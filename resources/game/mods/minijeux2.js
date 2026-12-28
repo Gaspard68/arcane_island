@@ -44,7 +44,7 @@
     if (panelOpen) closePanel();
     if (typeof chatOpen !== 'undefined' && chatOpen && typeof closeChat === 'function') closeChat();
     mgOpen = true; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
-    const wrap = document.createElement('div'); wrap.id = 'mj2Wrap';
+    const wrap = document.createElement('div'); wrap.id = 'mj2Wrap'; wrap.dataset.g = id;
     wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.72);padding:8px;box-sizing:border-box;touch-action:none';
     wrap.innerHTML = `<div class="card" style="padding:10px;max-width:100%;max-height:100%;display:flex;flex-direction:column;gap:6px;align-items:center;box-sizing:border-box;overflow:auto">`
       + `<div class="row" style="gap:8px;justify-content:space-between;align-items:center;width:100%;flex-wrap:wrap"><b style="font-size:19px">${g.name}</b><span class="row" style="gap:6px"><button class="btn alt" id="mj2Again">Rejouer</button><button class="btn red" id="mj2Quit">Quitter</button></span></div>`

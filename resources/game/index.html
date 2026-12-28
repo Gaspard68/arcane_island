@@ -83,7 +83,7 @@ addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if 
 </script>
 <script id="i18n-loader">/* 2.163 : langue du jeu (français ou anglais) — choisie dans Compte ; l'anglais charge /lang/en.js (fait par npm run i18n) */
 var __LANG_CODE = 'fr'; try { __LANG_CODE = localStorage.getItem('arcane_lang') === 'en' ? 'en' : 'fr'; } catch (e) {}
-if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=dd551fedbb"><\/script>'); document.documentElement.lang = 'en'; }
+if (__LANG_CODE === 'en') { document.write('<script src="/lang/en.js?v=818cc752c0"><\/script>'); document.documentElement.lang = 'en'; }
 function __t(s) { var L = window.__LANG; if (!L || typeof s !== 'string') return s; var v = L[s]; return v == null ? s : v; }
 function __tt(st) { var L = window.__LANG, k = st[0], i, o; for (i = 1; i < st.length; i++) k += '{' + (i - 1) + '}' + st[i]; var vals = Array.prototype.slice.call(arguments, 1), v = L && L[k];
   if (v == null) { o = st[0]; for (i = 1; i < st.length; i++) o += vals[i - 1] + st[i]; return o; } return v.replace(/\{(\d+)\}/g, function (m, d, at, all) { return __tSuffix(String(vals[+d]), all.slice(0, at)); }); }
@@ -14953,7 +14953,7 @@ function mgWorldOf(id) { const w = Object.values(WORLDS).find(x => x.mg === id);
 function startMinigame(id) {
   sfx('mgstart');
   const g = MINIGAMES[id], R2 = MG_RULES[g.type], col = g.color || '#ffe27a'; mgOpen = true; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
-  const card = $('#mgCard'); $('#mg').style.display = 'flex';
+  const card = $('#mgCard'); $('#mg').style.display = 'flex'; $('#mg').dataset.g = g.type;
   let keyFn = null; const setKey = fn => { if (keyFn) document.removeEventListener('keydown', keyFn); keyFn = fn; if (fn) document.addEventListener('keydown', fn); };
   const close = () => { mgClear(); setKey(null); $('#mg').style.display = 'none'; mgOpen = false; };
   const done = Object.keys(S.minigames).length, already = !!S.minigames[id];
@@ -29031,7 +29031,7 @@ function startGame(user, save) {
     if (panelOpen) closePanel();
     if (typeof chatOpen !== 'undefined' && chatOpen && typeof closeChat === 'function') closeChat();
     mgOpen = true; atkHeld = false; Object.keys(keys).forEach(k => keys[k] = false);
-    const wrap = document.createElement('div'); wrap.id = 'mj2Wrap';
+    const wrap = document.createElement('div'); wrap.id = 'mj2Wrap'; wrap.dataset.g = id;
     wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,24,48,.72);padding:8px;box-sizing:border-box;touch-action:none';
     wrap.innerHTML = `<div class="card" style="padding:10px;max-width:100%;max-height:100%;display:flex;flex-direction:column;gap:6px;align-items:center;box-sizing:border-box;overflow:auto">`
       + `<div class="row" style="gap:8px;justify-content:space-between;align-items:center;width:100%;flex-wrap:wrap"><b style="font-size:19px">${g.name}</b><span class="row" style="gap:6px"><button class="btn alt" id="mj2Again">Rejouer</button><button class="btn red" id="mj2Quit">Quitter</button></span></div>`
@@ -41302,7 +41302,7 @@ function startGame(user, save) {
     if (!skyOk()) { toast(__t('Va dehors, dans un monde d’un univers, pour voir le ciel'), '#ff9a8b'); return; }
     if (!isNight()) { toast(__t('Les étoiles ne se voient que la nuit : reviens quand il fait noir 🌙'), '#ff9a8b'); return; }
     closePanel(); mgOpen = true;
-    const cs = tonight(W.uni), wrap = document.createElement('div');
+    const cs = tonight(W.uni), wrap = document.createElement('div'); wrap.id = 'b077_ciel';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(5,8,25,.78);display:flex;align-items:center;justify-content:center;padding:12px';
     wrap.innerHTML = __tt`<div class="card" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:100%"><b>🔭 Le ciel de l’${esc(UNIVERSES[W.uni].name)} cette nuit</b><small>Touche les étoiles brillantes dans l’ordre des numéros pour dessiner la constellation.</small><canvas width="360" height="360" style="width:min(360px,80vw);height:min(360px,80vw);border-radius:12px;border:3px solid var(--ink);touch-action:none;cursor:pointer"></canvas><b data-msg="1"> </b><button class="btn red" data-close="1">Fermer (Échap)</button></div>`;
     document.body.appendChild(wrap);
@@ -44001,6 +44001,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         __t('<b>Où écrire à la manette</b> : dans une fenêtre, choisis une case avec la croix et appuie sur A / Croix, le clavier s’ouvre dedans. Une case de nombre montre seulement des chiffres. L’écran de connexion marche aussi : écris ton pseudo, Y / Triangle passe au mot de passe, et encore Y / Triangle pour jouer.'),
         __t('<b>Et le sac ?</b> Le bouton central ouvrait le sac avant : il ouvre maintenant le clavier. Sur une manette PlayStation, le sac est sur le pavé tactile. Sur Xbox, tape /manette et choisis un bouton pour « Sac ». Si tu avais déjà mis une autre action sur le bouton central, elle y reste : choisis un bouton pour « Clavier à l’écran ».'),
         __t('<b>Dans les fenêtres</b> : le <b>joystick gauche</b> (ou le droit) fait défiler la fenêtre · la <b>croix</b> passe d’un bouton à l’autre (il est entouré en jaune) · A / Croix appuie dessus · LB / RB montent ou descendent d’une page · B / Rond ou Start ferment la fenêtre.'),
+        __t('<b>🎮 Les mini-jeux</b> : ils se jouent tous à la manette. Joystick gauche : un pointeur jaune à l’écran. A : toucher ; garde A appuyé pour glisser (billard, golf, tir à l’arc, dessin, tangram). Croix : aller d’un bouton à l’autre. LB / RB : le bouton d’avant ou d’après. Joystick droit : faire défiler. X : Espace. Y : Entrée. B ou Start : quitter.'),
+        __t('<b>Les jeux aux flèches</b> (serpent, blocs, luge, danse, taquin, rythme, course de scarabées) : la croix ou le joystick font les flèches, A fait Espace. 💣 Champ de mines : A creuse, Y pose un drapeau. 🫧 Billes : croix ← et → pour viser, A pour tirer. 🔭 Télescope : joystick pour chercher, LT / RT pour zoomer, LB / RB pour la netteté, A pour la photo.'),
         __t('<b>Dans les jeux</b> : ♟️ échecs : la croix choisit une case (cadre jaune), A joue, Y ouvre tes parties, Select quitte · 🏰 catapulte : croix pour viser, A ou X pour tirer, B pour la lâcher · 🏎️ karts : joystick gauche pour tourner, A ou X pour lancer ton bonus · 🎨 dessins et mélodie : la croix déplace le carré jaune, A colorie ou pose la note · 🏗️ atelier des parcours : la croix choisit un bouton en haut de l’écran, Y appuie dessus, A saute · réglette : croix ← et →.'),
         __t('<b>En bateau</b> : joystick gauche = naviguer · croix = choisir un bouton en bas de l’écran, puis Y pour appuyer · Y sans rien choisir = parler à quelqu’un tout près · B = oublier le bouton choisi. <b>Sur la carte de la Grande Mer</b> : la croix déplace le carré jaune et montre le nom de l’île, A met le cap dessus, LT / RT dézooment ou zooment. Dans /manette, tu peux aussi mettre sur un bouton : piloter ton bateau, la carte de la Grande Mer, et rendre la barre au bateau.'),
         __t('<b>Réglages</b> (dans /manette) : vitesse du joystick droit, inverser le haut et le bas, et vibrations quand tu prends un coup (oui ou non).'),
@@ -45107,7 +45109,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   document.head.appendChild(fcss);
   /* la fenêtre du dessus : une fenêtre du menu, ou une grande fenêtre à part (dessin, mélodie, bataille navale…) */
   const ecranConnexion = () => { const e = running ? null : document.getElementById('login'); return e && e.offsetWidth ? e : null; };
-  const winRoot = () => { const L = document.querySelectorAll('.k2ov'); return L.length ? L[L.length - 1] : panelOpen ? document.getElementById('panel') : ecranConnexion(); };
+  const winRoot = () => { const L = document.querySelectorAll('.k2ov'); return L.length ? L[L.length - 1] : (window.jeux298 && window.jeux298.racine()) || (panelOpen ? document.getElementById('panel') : ecranConnexion()); };
   /* les barres de boutons pendant le jeu : la croix choisit, A appuie (Y dans l’atelier des parcours, où A sert à sauter) */
   const barRoot = () => winRoot() || winOpen() ? null : document.querySelector('#k2ctrl, #k2bar') || [...document.querySelectorAll('.nxbar, #axbar')].find(e => e.offsetWidth && e.querySelector('button')) || null;
   const winOuEcran = () => !!winRoot() || winOpen();
@@ -45194,8 +45196,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const dt = Math.min(0.1, lastT ? ((ts || performance.now()) - lastT) / 1000 : 0.016); lastT = ts || performance.now();
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = Array.from(pads || []).find(p => p && p.connected);
-    const cl = window.clav297;
-    if (!gp) { if (cl && cl.on) cl.ferme(); if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
+    const cl = window.clav297, jx = window.jeux298; /* clavier à l'écran, mini-jeux */
+    if (!gp) { if (jx) jx.sortie(); if (cl && cl.on) cl.ferme(); if (usingJoy) { joy.active = false; joy.x = joy.y = 0; usingJoy = false; } return; }
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, m = Math.hypot(ax, ay), rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, rm = Math.hypot(rx, ry);
     /* clavier à l'écran : toute la manette sert à écrire */
     if (cl && cl.on) {
@@ -45207,15 +45209,17 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
     const ro = window.roue233; if (roueT && !ro.on && performance.now() - roueT > 320) { ro.ouvrir(); if (!ro.on) roueT = 0; }
     if (ro && ro.on) { ro.viser(rm > m ? rx : ax, rm > m ? ry : ay, 0.45); joy.active = false; joy.x = joy.y = 0; gp.buttons.forEach((b, i) => { const p = pressed(b); if (!p && prev[i] && /^arme/.test(actOf(i))) { roueT = 0; ro.fermer(); } prev[i] = p; }); return; }
     /* déplacement : on ne touche pas au joystick tactile s'il est utilisé */
-    if (!joy.active || joy.id === 'pad') {
+    if (jx && jx.monde(ax, ay)) { if (usingJoy) { joy.active = false; joy.x = joy.y = 0; joy.id = null; usingJoy = false; } } /* longue-vue, mode photo : le joystick tourne la caméra */
+    else if (!joy.active || joy.id === 'pad') {
       if (m > DEAD && running && !winOpen()) { const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; joy.active = true; joy.id = 'pad'; joy.x = ax * k; joy.y = ay * k; usingJoy = true; try { mouse.active = false; } catch (e) { void e; } }
       else if (usingJoy) { joy.active = false; joy.x = joy.y = 0; joy.id = null; usingJoy = false; }
     }
+    const dansJeu = jx && jx.tour(winRoot(), ax, ay, dt); /* mini-jeu : le joystick gauche joue, le droit fait défiler */
     if (winRoot()) {
-      const v = Math.abs(ay) > DEAD ? ay : Math.abs(ry) > DEAD ? ry : 0;
+      const v = !dansJeu && Math.abs(ay) > DEAD ? ay : Math.abs(ry) > DEAD ? ry : 0;
       if (v) scrollPanel(Math.sign(v) * Math.pow((Math.abs(v) - DEAD) / (1 - DEAD), 1.5), dt);
     } else if (rm > DEAD) look(Math.abs(rx) > DEAD * 0.7 ? rx : 0, Math.abs(ry) > DEAD * 0.7 ? ry : 0, dt);
-    if (focusEl && (!rootNow() || !rootNow().contains(focusEl))) setFocus(null);
+    if (focusEl && (!rootNow() || !rootNow().contains(focusEl))) { setFocus(null); const b = winRoot() && lastBox, el = b && focusables().find(q => { const r = q.getBoundingClientRect(); return Math.hypot(r.left - b.left, r.top - b.top) < 8; }); if (el) setFocus(el); } /* fenêtre redessinée : le bouton au même endroit reste choisi */
     if (!rootNow()) { lastBox = null; neuf = true; }
     showCell();
     /* boutons */
@@ -45231,6 +45235,8 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         waitAct = null; prev[i] = true; if (panelOpen === 'b110') renderPanel(); return;
       }
       if (cl && actOf(i) === 'clavier' && winOuEcran() && ![0, 1, 4, 5, 6, 7, 9, 12, 13, 14, 15].includes(i)) { if (p) cl.ouvre(); return; } /* ces boutons servent déjà dans les fenêtres */
+      if (jx && jx.bouton(i, p)) return;
+      if (p && i === 0 && panelOpen === 'forge' && FORGE.game) { fgStrike(); return; } /* la forge : A frappe */
       if (winRoot()) { /* fenêtre : croix = aller d'un bouton à l'autre, A = appuyer, B = fermer, LB/RB = page */
         if (!p) return;
         if (i === 12) return moveFocus(0, -1); if (i === 13) return moveFocus(0, 1); if (i === 14) return moveFocus(-1, 0); if (i === 15) return moveFocus(1, 0);
@@ -45274,7 +45280,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
         + `<small>${__t('Fenêtre ouverte : croix pour aller d’un bouton à l’autre, A / Croix pour appuyer, B / Rond pour fermer, LB / RB pour monter ou descendre d’une page.')}</small><small>${__t('Dessin : la croix déplace le carré jaune, A colorie. Réglette : croix ← et → pour changer la valeur.')}</small></div>`, false);
       h += K2.fold(/*fr*/'padClavier', __t('⌨️ Écrire à la manette'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('Bouton central : ouvre le clavier à l’écran, pour le tchat ou pour la case de la fenêtre ouverte. Appuyer sur A sur une case l’ouvre aussi.')}</small><small>${__t('Croix ou joystick gauche : changer de touche. A / Croix : écrire. Y / Triangle : Entrée. X / Carré : effacer. B / Rond : fermer.')}</small><small>${__t('LT : majuscules (deux fois : tout en majuscules). RT : accents et signes. LB / RB : bouger le curseur.')}</small><small>${__t('Le bouton central ouvre plutôt un menu de l’ordinateur (Xbox, Steam) ? Mets « Clavier à l’écran » sur un autre bouton, plus bas.')}</small></div>`, false);
       h += K2.fold(/*fr*/'padEnsemble', __t('Jouer ensemble'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('📨 Une invitation à l’écran (base, ami, duel) : croix pour choisir Accepter ou Refuser, Y pour appuyer.')}</small><small>${__t('📍 Choisis l’action « Marquer un endroit pour ton groupe » sur un bouton, plus bas, pour poser un repère sans clavier.')}</small></div>`, false);
-      h += K2.fold(/*fr*/'padJeux', __t('Dans les jeux'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small><small>${__t('⛵ Bateau : joystick gauche pour naviguer, croix pour choisir un bouton en bas de l’écran, Y pour appuyer (ou pour parler à quelqu’un tout près), B pour oublier le bouton choisi.')}</small><small>${__t('🗺️ Carte de la Grande Mer : la croix déplace le carré jaune et montre le nom de l’île, A met le cap dessus, LT / RT pour dézoomer ou zoomer.')}</small></div>`, false);
+      h += K2.fold(/*fr*/'padJeux', __t('Dans les jeux'), `<div style="display:flex;flex-direction:column;gap:4px"><small>${__t('🎮 Tous les mini-jeux : le joystick gauche déplace un pointeur jaune, A touche (garde A appuyé pour glisser), B quitte. La croix ou LB / RB vont d’un bouton à l’autre, X fait Espace et Y fait Entrée.')}</small><small>${__t('🐍 Jeux aux flèches (serpent, blocs, luge, danse, taquin, rythme) : croix ou joystick, et A pour Espace. 💣 Champ de mines : A creuse, Y pose un drapeau.')}</small><small>${__t('🔭 Longue-vue et mode photo : joystick gauche pour regarder, LT / RT pour zoomer, B pour quitter. En mode photo, A prend la photo.')}</small><small>${__t('♟️ Échecs : croix pour choisir une case, A pour jouer, Y pour tes parties, Select pour quitter.')}</small><small>${__t('🏰 Catapulte : croix pour viser (↑ plus loin, ↓ moins loin), A ou X pour tirer, B pour la lâcher.')}</small><small>${__t('🏎️ Karts : joystick gauche pour tourner, A ou X pour lancer ton bonus. 🪢 Tir à la corde : A au bon moment.')}</small><small>${__t('🏗️ Atelier des parcours : croix pour choisir un bouton en haut, Y pour appuyer, A pour sauter. 🎬 Revoir mon combat : croix et A.')}</small><small>${__t('🔘 Boutons en bas de l’écran (ricochets, dominos, ski, jeu de l’oie…) : croix pour choisir, Y pour appuyer. 🁫 Dominos : joystick pour bouger le rond rouge, X pour dessiner.')}</small><small>${__t('⛵ Bateau : joystick gauche pour naviguer, croix pour choisir un bouton en bas de l’écran, Y pour appuyer (ou pour parler à quelqu’un tout près), B pour oublier le bouton choisi.')}</small><small>${__t('🗺️ Carte de la Grande Mer : la croix déplace le carré jaune et montre le nom de l’île, A met le cap dessus, LT / RT pour dézoomer ou zoomer.')}</small></div>`, false);
       h += `<div class="item" style="gap:6px"><b>${__t('Réglages')}</b>`
         + `<label class="row" style="gap:6px;align-items:center"><small>${__t('Vitesse du joystick droit')}</small><input id="b110sens" type="range" min="1" max="10" value="${OPT.sens}" style="flex:1"><b>${OPT.sens}</b></label>`
         + `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('b110inv', OPT.inv ? __t('↕️ Haut / bas inversés : oui') : __t('↕️ Haut / bas inversés : non'), '', OPT.inv ? 'green' : 'alt')}${btn('b110vib', OPT.vib ? __t('📳 Vibrations : oui') : __t('📳 Vibrations : non'), '', OPT.vib ? 'green' : 'alt')}</div></div>`;
@@ -45297,7 +45303,7 @@ ${D} #mgCard{background:#20243f;color:#eef0ff}
   document.addEventListener('input', e => { if (e.target && e.target.id === 'b110sens') { OPT.sens = Math.max(1, Math.min(10, +e.target.value || 5)); lsSet('pad_sens', String(OPT.sens)); const bb = e.target.parentElement && e.target.parentElement.querySelector('b'); if (bb) bb.textContent = OPT.sens; } });
   CMDS['/manette'] = () => openPanel('b110');
   CMDS['/gamepad'] = CMDS['/manette'];
-  window.m110 = {noms: ACTS_PAD, BTN, actOf, doAct, moveFocus, pressFocus, look, BIND: () => BIND, setWait: a => { waitAct = a; }, OPT, racine: winRoot, ouverte: winOpen, choisi: () => focusEl};
+  window.m110 = {noms: ACTS_PAD, BTN, actOf, doAct, moveFocus, pressFocus, look, BIND: () => BIND, setWait: a => { waitAct = a; }, OPT, racine: winRoot, ouverte: winOpen, choisi: () => focusEl, vise: setFocus, focusables};
 
   HELP_EXTRA.push(`<div class="item"><b>🎮 ${__t('Jouer à la manette (/manette)')}</b><small>${__t('Branche une manette Xbox ou PlayStation à l’ordinateur. Joystick gauche pour bouger, joystick droit pour regarder autour de toi. Dans les fenêtres : joystick pour faire défiler, croix pour choisir un bouton, A pour appuyer, B pour fermer. Chaque bouton se change dans /manette, comme les touches du clavier.')}</small></div>`);
   AIDE_EXTRA.push(__t('🎮 /manette : jouer avec une manette Xbox ou PlayStation (boutons au choix)'), __t('⛵ À la manette, sur la carte de la mer : la croix choisit une île, A met le cap dessus'));
@@ -54004,7 +54010,7 @@ setInterval(() => {
   /* la boucle d'un jeu dans une fenêtre : pas de 1/120 s pour le flipper, arrêt quand on ferme */
   const loop = (o, f) => { let last = performance.now(); const go = now => { if (!o.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; f(dt); requestAnimationFrame(go); }; requestAnimationFrame(go); };
   const keysOn = (o, down, up) => { const kd = ev => { if (!o.open) { document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true); return; } if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) return; if (down(ev.key.toLowerCase(), ev.repeat)) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, ku = ev => { if (o.open && up) up(ev.key.toLowerCase()); }; document.addEventListener('keydown', kd, true); document.addEventListener('keyup', ku, true); };
-  let PADF = null; K.pad.push((i, p) => PADF && PADF.o.open ? PADF.f(i, p) : false);
+  let PADF = null; (K.padOv = K.padOv || []).push((i, p) => PADF && PADF.o.open ? PADF.f(i, p) : false);
 
   /* ================= la salle ================= */
   const FIGHTERS = [{n: __t('Pip le mousse'), p: 3.4, shirt: 0x3a8dff, hair: 0xc9a26a, prize: 0.6}, {n: __t('Berta la forgeronne'), p: 5, shirt: 0xb5532a, hair: 0x4a2f1b, prize: 1.2}, {n: __t('Grokk l’ogre'), p: 6.6, shirt: 0x4f7a3a, hair: 0x1d1d28, skin: 0x8fbf6a, prize: 2.2}];
@@ -62465,7 +62471,7 @@ body.deux232 #panel{position:fixed;width:min(720px,calc(50vw - 24px))!important;
   const boucle = (o, f) => { let l = performance.now(); const go = n => { if (!o.open) return; const dt = Math.min(0.05, (n - l) / 1000); l = n; if (!document.hidden) f(dt); requestAnimationFrame(go); }; requestAnimationFrame(go); };
   const touches = (o, bas, haut) => { const kd = ev => { if (!o.open) { document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true); return; } if (bas(ev.key.toLowerCase(), ev.repeat)) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, ku = ev => { if (o.open && haut) haut(ev.key.toLowerCase()); }; document.addEventListener('keydown', kd, true); document.addEventListener('keyup', ku, true); };
   const police = n => /*fr*/`800 ${n}px Baloo 2, system-ui, sans-serif`, rond = (c, x, y, w, h, r, f) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); if (f) { c.fillStyle = f; c.fill(); } };
-  let PAD = null; K.pad.push((i, p) => PAD && PAD.o.open ? PAD.f(i, p) : false);
+  let PAD = null; (K.padOv = K.padOv || []).push((i, p) => PAD && PAD.o.open ? PAD.f(i, p) : false);
   const gauche = k => k === 'arrowleft' || k === 'q' || k === 'a', droite = k => k === 'arrowright' || k === 'd', haut = k => k === 'arrowup' || k === 'z' || k === 'w', bas = k => k === 'arrowdown' || k === 's';
   function finPartie(jeu, score, o, rejouer) {
     const vieux = NX.mine(jeu), d = K.data('arcade234', {n: 0}); d.n++; d[jeu] = (d[jeu] || 0) + 1; NX.score(jeu, score); const seuil = {casse: 1500, serpent: 15, blocs: 2000}[jeu], g = NX.pay('arcade234', 6, clamp(score / seuil, 0.2, 2)); K.save(); achCheck(); sfx(score > vieux ? 'level' : 'die', 0.2);
@@ -70196,6 +70202,230 @@ body.doux265 #voyFlash{display:none}body.doux265 #lvlFx .rays{opacity:.35;animat
 
   HELP_EXTRA.push(`<div class="item"><b>${__t('⌨️ Écrire à la manette')}</b><small>${__t('Appuie sur le bouton central : un clavier s’ouvre à l’écran. Croix pour changer de touche, A pour écrire, Y pour Entrée, X pour effacer, B pour fermer. Dans une fenêtre, choisis une case et appuie sur A. Si l’ordinateur garde le bouton central pour lui, choisis un autre bouton dans /manette.')}</small></div>`);
   AIDE_EXTRA.push(__t('⌨️ À la manette, le bouton central ouvre un clavier à l’écran pour écrire'));
+})();
+
+</script>
+<script id="mod-z298-jeux-manette">
+/* ===== Module 298 : tous les mini-jeux à la manette =====
+   Le module 110 lit la manette et demande ici, à chaque image, si un mini-jeu est ouvert.
+   - un pointeur à l'écran : le joystick gauche le déplace, A touche, A gardé appuyé fait glisser (billard, golf, tir à l'arc, dessin…) ;
+   - les jeux aux flèches (serpent, luge, danse, taquin…) : la croix et le joystick font les flèches ;
+   - les jeux à boutons : la croix va d'un bouton à l'autre, LB / RB aussi, même quand la croix sert au jeu ;
+   - X : Espace, Y : Entrée (drapeau au démineur), B ou Start : quitter. */
+(() => {
+  'use strict';
+  const M = window.m110; if (!M) return;
+  const DOIGT = 29800, DEAD = 0.22, CROIX = [12, 13, 14, 15];
+  const FLECHES = {12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight'}, GD = {14: 'ArrowLeft', 15: 'ArrowRight'};
+
+  /* ---------- les jeux qui ne s'ouvrent pas dans une fenêtre .k2ov ---------- */
+  const RACINES = '#mg,#billard,#mj2Wrap,#b054_wrap,#b055_wrap,#b056_wrap,#b057_wrap,#b058_wrap,#b059_wrap,#b060_wrap,#b075_play,#b077_ciel,#fete_game,#fete_instr,#fete_ride';
+  const QUITTER = '#mgQuit,#bilClose,#mj2Quit,[data-k="ov_quit"],[data-k="quit"],[data-a="close"],#fete_gClose,#fete_rideOff,[data-close],[data-x]';
+  /* le bouton à choisir tout de suite quand il est là : jouer, rejouer */
+  const PREMIER = '#mgGo,#mgAgain,.mj2fin .btn.green,#fete_gPlay';
+  const racine = () => { if (!mgOpen) return null; return [...document.querySelectorAll(RACINES)].reverse().find(e => e.getClientRects().length) || null; };
+
+  /* ---------- les réglages de chaque jeu ----------
+     mode : ce que fait A au début (touches : Espace, bouton : le bouton choisi, pointeur) ; croix : les touches de la croix ;
+     tire : après la croix, A fait Espace (viser à la croix, puis tirer) ; stick : 'croix' (le joystick fait comme la croix) ou 'rien' ; bt : d'autres boutons (touche du clavier ou fonction) */
+  const ESPACE = {mode: 'touches', stick: 'rien'}, FL = {mode: 'touches', croix: FLECHES, stick: 'croix'};
+  const regle = (r, sens) => { const e = r.querySelector('input[type="range"]'); if (e) pousse(e, +e.value + sens * (+e.max - +e.min) / 25); };
+  const clique = q => r => { const b = r.querySelector(q); if (b) b.click(); };
+  const JEUX = {
+    'mg:race': FL, 'mg:icepuzzle': FL, 'mg:rhythm': FL, 'mg:flappy': ESPACE, 'mg:billiard': ESPACE, 'mg:claw': ESPACE, 'mg:vines': ESPACE, 'mg:reflex': ESPACE,
+    'mg:shooter': {croix: GD}, 'mg:catcher': {croix: GD}, 'mg:catch': {mode: 'pointeur'},
+    'mj2Wrap:rythme': {mode: 'touches', croix: {14: 'd', 13: 'f', 12: 'j', 15: 'k'}, stick: 'croix'}, 'mj2Wrap:luge': {mode: 'touches', croix: {12: 'ArrowUp'}, stick: 'croix'}, 'mj2Wrap:bowling': ESPACE,
+    b056_wrap: FL, b057_wrap: FL, b058_wrap: FL, b060_wrap: {croix: {14: 'ArrowLeft', 15: 'ArrowRight', 13: 'ArrowDown'}, tire: true},
+    k2serpent: FL, k2blocs: FL, k2rune: {mode: 'touches', croix: FLECHES, stick: 'rien'}, /* l'école de magie lit déjà le joystick */ bu252: {croix: GD, tire: true}, cre263: {croix: GD, tire: true}, neige282: {croix: FLECHES, tire: true}, boites283: {croix: FLECHES, tire: true}, tan270: {croix: GD, bt: {2: 'f'}},
+    ob255: {mode: 'touches', croix: FLECHES, stick: 'croix', bt: {0: clique('[data-p]'), 4: r => regle(r, -1), 5: r => regle(r, 1), 6: clique('[data-z="-1"]'), 7: clique('[data-z="1"]')}},
+    k2mines: {bt: {3: () => drapeau()}}
+  };
+  /* fenêtres où l'on regarde un objet : elles gardent la croix et le défilement */
+  const SANS = new Set(['voir220', 'essai249', 'essai261', 'essai289', 'pose250v', 'habille282', 'emote280', 'k2capw', 'k2rate', 'nxrate', 'k2statue', 'b075_play', 'fete_instr', 'fete_ride']);
+
+  let R = null, C = {}, zone = null, premier = null, mode = '', px = 0, py = 0, tenu = null, capture = null, dessin = null, aide = null, aideT = 0;
+  const cles = {}, pris = {}, vues = new Set();
+  const visible = e => !!e && e.getClientRects().length > 0;
+  const milieu = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  /* ---------- la surface de jeu : le plus grand dessin de la fenêtre ---------- */
+  function surface(r) {
+    if (SANS.has(r.id)) return null;
+    if (r.id === 'mg') return r.querySelector('#mgArea:not(.mgcount)');
+    let mieux = null, aire = 0;
+    for (const e of r.querySelectorAll('canvas,svg')) { const b = e.getBoundingClientRect(); if (b.width < 120 || b.height < 100 || b.width * b.height <= aire) continue; aire = b.width * b.height; mieux = e; }
+    return mieux;
+  }
+  const config = r => JEUX[r.id + ':' + (r.dataset.g || '')] || JEUX[r.id] || {};
+
+  /* ---------- le pointeur ---------- */
+  const css = document.createElement('style');
+  css.textContent = '#padPointeur#padPointeur{visibility:visible!important;position:fixed;z-index:99990;pointer-events:none;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #ffd84a;box-shadow:0 0 0 2px #1d2340,inset 0 0 0 2px #1d2340;box-sizing:border-box}#padPointeur::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffd84a;box-shadow:0 0 0 1.5px #1d2340}#padPointeur.appuie{transform:scale(.78);background:#ffd84a66}'
+    + '#padAide#padAide{visibility:visible!important;position:fixed;z-index:99989;pointer-events:none;left:50%;top:6px;transform:translateX(-50%);max-width:min(620px,calc(100% - 24px));box-sizing:border-box;background:#1d2340f0;color:#fff;border:2px solid #ffd84a;border-radius:12px;padding:6px 12px;font:700 13px system-ui,sans-serif;text-align:center}';
+  document.head.appendChild(css);
+  function montre() {
+    if (mode !== 'pointeur') { if (dessin) { dessin.remove(); dessin = null; } return; }
+    if (!dessin) { dessin = document.createElement('div'); dessin.id = 'padPointeur'; document.body.appendChild(dessin); }
+    dessin.style.left = px + 'px'; dessin.style.top = py + 'px'; dessin.classList.toggle('appuie', !!tenu);
+  }
+  function explique() {
+    if (vues.has(R.id)) return; vues.add(R.id);
+    const l = [];
+    if (C.stick !== 'croix' && C.stick !== 'rien') l.push(__t('le joystick bouge le pointeur'));
+    l.push(C.croix ? __t('croix : jouer') : __t('la croix choisit un bouton'), mode === 'touches' ? __t('A : jouer') : __t('A : toucher, ou garder pour glisser'));
+    if (C.croix || C.stick) l.push(__t('LB / RB : les boutons de la fenêtre'));
+    l.push(__t('B : quitter'));
+    if (!aide) { aide = document.createElement('div'); aide.id = 'padAide'; document.body.appendChild(aide); }
+    aide.textContent = '🎮 ' + l.join(' · '); aideT = performance.now() + 5000;
+  }
+
+  /* ---------- faire comme une souris ---------- */
+  /* le navigateur refuse de garder un pointeur qu'il ne connaît pas : pour le nôtre, on s'en occupe */
+  const P = Element.prototype, natif = {set: P.setPointerCapture, rel: P.releasePointerCapture, has: P.hasPointerCapture};
+  P.setPointerCapture = function (id) { if (id === DOIGT) { capture = this; return undefined; } return natif.set.call(this, id); };
+  P.releasePointerCapture = function (id) { if (id === DOIGT) { capture = null; return undefined; } return natif.rel.call(this, id); };
+  P.hasPointerCapture = function (id) { return id === DOIGT ? capture === this : natif.has.call(this, id); };
+  const envoie = (el, type, x, y, o) => el.dispatchEvent(new PointerEvent(type, Object.assign({pointerId: DOIGT, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: -1, buttons: tenu ? 1 : 0}, o)));
+  const souris = (el, type, x, y, o) => el.dispatchEvent(new MouseEvent(type, Object.assign({bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons: tenu ? 1 : 0, detail: 1}, o)));
+  const dessous = (x, y) => { const e = document.elementFromPoint(x, y); return e && R && R.contains(e) ? e : null; };
+  /* juste à côté d'un bouton, ça compte aussi */
+  function cible() {
+    const e = dessous(px, py), touche = e && e.closest('button,a[href],input,select,textarea,label,summary,canvas,svg,[data-act]');
+    if (touche) return e;
+    const pres = M.focusables().map(b => { const r = b.getBoundingClientRect(); return [Math.hypot(Math.max(r.left - px, 0, px - r.right), Math.max(r.top - py, 0, py - r.bottom)), b]; }).sort((a, b) => a[0] - b[0])[0];
+    return pres && pres[0] < 26 ? pres[1] : e;
+  }
+  function pousse(el, v) { el.value = v; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, {bubbles: true}))); }
+  const reglette = el => { const r = el.getBoundingClientRect(); pousse(el, +el.min + (+(el.max || 100) - +el.min) * Math.max(0, Math.min(1, (px - r.left) / (r.width || 1)))); };
+  function appuie(el, x, y) {
+    if (!el) return; tenu = {el, x, y, range: el.matches('input[type="range"]')}; capture = null;
+    if (tenu.range) { reglette(el); return; }
+    envoie(el, 'pointerdown', x, y, {button: 0}); souris(el, 'mousedown', x, y);
+  }
+  function lache() {
+    if (!tenu) return; const t = tenu, vise = mode === 'pointeur', x = vise ? px : t.x, y = vise ? py : t.y, el = capture || (vise ? dessous(x, y) : t.el) || t.el, pris0 = capture; tenu = null; capture = null;
+    if (t.range) return;
+    const la = el.isConnected ? el : R && R.isConnected ? R : document.body;
+    envoie(la, 'pointerup', x, y, {button: 0}); souris(la, 'mouseup', x, y);
+    /* le clic : au même endroit, ou sur ce qui contient les deux */
+    let c = pris0 || t.el; if (!c.isConnected) return; const proche = !pris0 && vise && Math.hypot(x - t.x, y - t.y) < 26;
+    if (!pris0 && !proche) while (c && !c.contains(el)) c = c.parentElement;
+    if (!c) return;
+    if (window.clav297 && window.clav297.ecrit(c)) { window.clav297.ouvre(c); return; }
+    if (c.tagName === 'SELECT') { c.focus(); try { c.showPicker(); } catch (e) { void e; } return; }
+    souris(c, 'click', x, y);
+  }
+  /* clic droit sous le pointeur : le drapeau du démineur */
+  function drapeau() {
+    const el = cible(); if (!el || mode !== 'pointeur') return;
+    envoie(el, 'pointerdown', px, py, {button: 2, buttons: 2}); envoie(el, 'pointerup', px, py, {button: 2}); souris(el, 'contextmenu', px, py, {button: 2});
+  }
+
+  /* ---------- faire comme le clavier ---------- */
+  const touche = (k, bas, repete) => { const el = R && R.isConnected ? R : document.body; el.dispatchEvent(new KeyboardEvent(bas ? 'keydown' : 'keyup', {key: k, bubbles: true, cancelable: true, repeat: !!repete})); };
+  function enfonce(source, k) { if (cles[source]) return; cles[source] = {k, t: performance.now() + 340}; touche(k, true); }
+  function releve(source) { const c = cles[source]; if (!c) return; delete cles[source]; if (!Object.values(cles).some(o => o.k === c.k)) touche(c.k, false); }
+  function repete() { const n = performance.now(); for (const s of Object.keys(cles)) { const c = cles[s]; if (c && n > c.t) { c.t = n + 45; touche(c.k, true, true); } } }
+  /* le joystick comme une croix */
+  function croixStick(ax, ay, table) {
+    const m = Math.hypot(ax, ay), d = m < 0.45 ? 0 : Math.abs(ax) > Math.abs(ay) ? (ax < 0 ? 14 : 15) : ay < 0 ? 12 : 13, k = table[d];
+    if (cles.stick && cles.stick.k !== k) releve('stick'); if (k) enfonce('stick', k);
+  }
+
+  function tout(relacheAussi) { if (relacheAussi) lache(); tenu = null; capture = null; Object.keys(cles).forEach(releve); }
+  function entre(r) {
+    const z = surface(r), p = [...r.querySelectorAll(PREMIER)].find(e => !e.disabled && visible(e)) || null;
+    if (r === R && !!z === !!zone && p === premier) { zone = z; return; }
+    const neuf = r !== R; tout(false); R = r; zone = z; premier = p; C = config(r);
+    if (p) { mode = 'bouton'; M.vise(p); return; }
+    if (!z) { mode = 'bouton'; if (neuf && !r.classList.contains('k2ov')) { const b = M.focusables().find(e => !e.matches(QUITTER)); if (b) M.vise(b); } return; }
+    if (z.dataset.pgrid || z.querySelector('[data-pgrid]')) { mode = 'bouton'; M.vise(z.dataset.pgrid ? z : z.querySelector('[data-pgrid]')); }
+    else {
+      mode = C.mode || (r.id !== 'mg' || z.querySelector('canvas') ? 'pointeur' : 'bouton'); [px, py] = milieu(z);
+      const b = mode === 'bouton' ? M.focusables().find(e => z.contains(e)) : null; M.vise(b || null);
+    }
+    explique();
+  }
+  function sortie() { if (!R) return; tout(false); R = null; zone = null; premier = null; mode = ''; C = {}; montre(); if (aide) { aide.remove(); aide = null; } }
+
+  /* ---------- à chaque image : true si le joystick gauche sert au jeu ---------- */
+  function tour(r, ax, ay, dt) {
+    if (aide && performance.now() > aideT) { aide.remove(); aide = null; }
+    if (!r || r.id === 'panel' || r.id === 'login') { sortie(); return false; }
+    entre(r); repete();
+    if (!zone) { montre(); return false; }
+    if (C.stick === 'croix') croixStick(ax, ay, C.croix);
+    else if (C.stick !== 'rien') {
+      const m = Math.hypot(ax, ay);
+      if (m > DEAD) {
+        if (mode !== 'pointeur') { if (tenu) lache(); const f = M.choisi(); if (mode === 'bouton' && f && R.contains(f) && !f.dataset.pgrid) [px, py] = milieu(f); mode = 'pointeur'; M.vise(null); }
+        const v = Math.pow(Math.min(1, (m - DEAD) / (1 - DEAD)), 1.7) * Math.max(420, Math.min(1000, innerWidth * 0.85)), x0 = px, y0 = py;
+        px = Math.max(2, Math.min(innerWidth - 3, px + ax / m * v * dt)); py = Math.max(2, Math.min(innerHeight - 3, py + ay / m * v * dt));
+        if (tenu && tenu.range) reglette(tenu.el);
+        else { const el = capture || dessous(px, py); if (el) { const o = {movementX: px - x0, movementY: py - y0}; envoie(el, 'pointermove', px, py, o); souris(el, 'mousemove', px, py, o); } }
+      }
+    }
+    montre(); return true;
+  }
+
+  const lateral = d => {
+    const L = M.focusables().filter(e => !e.matches('canvas,[data-pgrid],' + QUITTER)); if (!L.length) return;
+    if (tenu) lache(); const i = L.indexOf(M.choisi()); mode = 'bouton'; M.vise(L[i < 0 ? (d > 0 ? 0 : L.length - 1) : (i + d + L.length) % L.length]);
+  };
+  function quitte(r) { const b = r.querySelector(QUITTER); if (b) b.click(); else touche('Escape', true); }
+
+  /* ---------- un bouton appuyé ou relâché : true si le jeu s'en sert ---------- */
+  function bouton(i, p) {
+    if (!p) { const f = pris[i]; if (!f) return false; delete pris[i]; f(); return true; }
+    if (!R) return false;
+    const rien = () => {}, r = R, garde = f => { pris[i] = f; return true; }, cle = k => { enfonce(i, k); return garde(() => releve(i)); };
+    if (i === 1 || i === 9) { if (r.classList.contains('k2ov')) return false; quitte(r); return garde(rien); }
+    if (i === 0 && (mode === 'bouton' || (mode === 'pointeur' && (cible() || r).closest('button')))) return presse(garde);
+    if (K2.padOv && r.classList.contains('k2ov')) { const f = K2.padOv.find(g => g(i, true)); if (f) return garde(() => f(i, false)); } /* taverne et arcade : leurs propres boutons */
+    if (!zone) return false;
+    const special = C.bt && C.bt[i]; if (special) { if (typeof special === 'string') return cle(special); special(r); return garde(rien); }
+    if (CROIX.includes(i)) {
+      if (C.croix) { if (!C.croix[i]) return garde(rien); if (tenu) lache(); if (C.mode === 'touches' || C.tire) { mode = 'touches'; M.vise(null); } return cle(C.croix[i]); }
+      if (mode === 'bouton') return false;
+      /* du pointeur aux boutons : le plus proche */
+      if (tenu) lache(); const b = M.focusables().map(e => { const [x, y] = milieu(e); return [Math.hypot(x - px, y - py), e]; }).sort((a, c) => a[0] - c[0])[0];
+      if (b) { mode = 'bouton'; M.vise(b[1]); } return garde(rien);
+    }
+    if (i === 0) { if (mode === 'touches') return cle(' '); return presse(garde); }
+    if (i === 4 || i === 5) { lateral(i === 5 ? 1 : -1); return garde(rien); }
+    if (i === 2) return cle(' ');
+    if (i === 3) return cle('Enter');
+    return false;
+  }
+  function presse(garde) {
+    if (mode === 'pointeur') { appuie(cible(), px, py); return garde(lache); }
+    const el = M.choisi(); if (!el || !R.contains(el) || el.dataset.pgrid || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return false;
+    appuie(el, ...milieu(el)); return garde(lache);
+  }
+
+  /* ---------- en plein jeu : longue-vue de la cabane, mode photo, orchestre ---------- */
+  const PHOTO = {0: ' ', 2: ' ', 1: 'Escape', 9: 'Escape', 3: 't', 4: '-', 6: '-', 5: '+', 7: '+'}, LUNETTE = {1: 'Escape', 9: 'Escape', 3: 'Escape', 4: '-', 6: '-', 5: '+', 7: '+'};
+  const NOTES = {14: 'ArrowLeft', 2: 'ArrowLeft', 13: 'ArrowDown', 0: 'ArrowDown', 15: 'ArrowRight', 1: 'ArrowRight'};
+  const regarde = () => (panelOpen || mgOpen ? null : document.body.classList.contains('mj-photo') ? PHOTO : document.getElementById('b034Scope') ? LUNETTE : null);
+  function monde(ax, ay) {
+    if (!regarde()) { if (!R) ['gx', 'gy'].forEach(releve); return false; }
+    [['gx', ax, 'ArrowLeft', 'ArrowRight'], ['gy', ay, 'ArrowUp', 'ArrowDown']].forEach(([s, v, a, b]) => { const k = Math.abs(v) < 0.4 ? null : v < 0 ? a : b; if (cles[s] && cles[s].k !== k) releve(s); if (k) enfonce(s, k); });
+    return true;
+  }
+  function boutonMonde(i, p) {
+    if (!p) return false;
+    const t = regarde(), k = t ? t[i] || FLECHES[i] : !panelOpen && !mgOpen && document.getElementById('orch242') ? NOTES[i] : null;
+    if (!k) return !!t;
+    enfonce(i, k); pris[i] = () => releve(i); return true;
+  }
+
+  /* une vraie souris qui bouge reprend la main */
+  addEventListener('pointermove', e => { if (e.isTrusted && e.pointerType === 'mouse' && mode === 'pointeur' && !tenu && (e.movementX || e.movementY)) { px = e.clientX; py = e.clientY; montre(); } }, true);
+
+  window.jeux298 = {racine, tour, bouton: (i, p) => bouton(i, p) || boutonMonde(i, p), monde, sortie: () => { sortie(); Object.keys(pris).forEach(i => delete pris[i]); }, get mode() { return mode; }, get zone() { return zone; }, ou: () => [px, py], va: (x, y) => { px = x; py = y; mode = 'pointeur'; M.vise(null); montre(); }};
+
+  HELP_EXTRA.push(`<div class="item"><b>${__t('🎮 Les mini-jeux à la manette')}</b><small>${__t('Tous les mini-jeux se jouent à la manette. Joystick gauche : le pointeur. A : toucher, ou garder appuyé pour glisser. Croix et LB / RB : aller d’un bouton à l’autre. X : Espace. Y : Entrée. B : quitter.')}</small></div>`);
+  AIDE_EXTRA.push(__t('🎮 À la manette, tous les mini-jeux se jouent : joystick pour le pointeur, A pour toucher, B pour quitter'));
 })();
 
 </script>
