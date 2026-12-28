@@ -49,7 +49,7 @@ const browser = await ouvrir();
 /* ce qui ne doit jamais s'afficher : une valeur cassée, un morceau de code, ou un petit mot qui devrait avoir une apostrophe */
 const FAUTES = [
   ['valeur cassée', /\b(?:undefined|NaN|Infinity)\b|\[object \w+\]|Invalid Date/],
-  ['morceau de code', /\$\{|__tt?[(`]|<\/?(?:b|small|div|span)>/],
+  ['morceau de code', /\$\{|__tt?[(`]|<\/?(?:b|small|div|span)>|\b(?:alt|class|src|style)="/],
   ['apostrophe oubliée', /(?<![\p{L}’'-])(?:le|la|de|du|ma|ta|sa|je|que|ne|se|me|te)\s(?!(?:onz|oui|ouistiti|uns?|une|ou|et|à|a|au|en|y|est|il|elle)(?![\p{L}]))(?=[aàâeéèêiîoôuû]\p{L}{2})[\p{L}]+/iu]
 ].map(([nom, re]) => [nom, re.source, re.flags]);
 
