@@ -1,5 +1,11 @@
 # Historique des versions d'Arcane Island
 
+## [2.291.0](https://github.com/Gaspard68/arcane_island/compare/v2.290.0...v2.291.0) (2026-12-28)
+
+### Nouveautés
+
+* tous les mini-jeux se jouent à la manette, avec un pointeur à l’écran ([#61](https://github.com/Gaspard68/arcane_island/issues/61)) ([42d41f1](https://github.com/Gaspard68/arcane_island/commit/42d41f19d13ea3867e8c1e85b132b0343288f181))
+
 ## [2.290.0](https://github.com/Gaspard68/arcane_island/compare/v2.289.0...v2.290.0) (2026-12-28)
 
 ### Nouveautés
